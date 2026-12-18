@@ -56,6 +56,8 @@ Both [Windows media preparations and the ordinary GNOME login](../status.md#pack
 
 [Windows sign-out and recovery](../status.md#windows-logout-during-an-upload-at-bcb582c1) passed on the first cold restore with two originals and a quiet final scan.
 
+[Windows pipe loss, a locked original and offline album recovery](../status.md#inventory-worker-measurements-and-windows-recovery-at-bcb582c1) passed. The corrected inventory observer passed 29 host tests.
+
 ### Earlier packages and controls
 
 [Fedora logout during upload](../status.md#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified `d0e8d92e`.

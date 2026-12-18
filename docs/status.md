@@ -41,6 +41,8 @@ Both [Windows media preparations and the ordinary GNOME login](#package-and-inst
 
 [Windows sign-out and recovery](#windows-logout-during-an-upload-at-bcb582c1) passed on the first cold restore with two originals and a quiet final scan.
 
+[Windows pipe loss, a locked original and offline album recovery](#inventory-worker-measurements-and-windows-recovery-at-bcb582c1) passed. The corrected inventory observer passed 29 host tests.
+
 ### Earlier packages and controls
 
 [Fedora logout during upload](#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified `d0e8d92e`.
@@ -23255,6 +23257,57 @@ The supervisor confirmed shutdown and removed the child disk and key.
 | `win-snapshot-01/session-end/inputs.json` | `d6152dc5e52f863341a8fccad4ad9428f5f1cba89e89677e0d3e000dad52ff25` |
 | `win-snapshot-01/session-end/native-com1-result.json` | `c95c6e4b8ccc2fd789c0608e7cd994f13d2e759d1dc55a34c0da2ecc86f7474f` |
 | `win-snapshot-01/session-end/installation.json` | `b6961bee341366509641900f69f13e279e5607f26fb587969937f301cba3aae1` |
+
+### Inventory worker measurements and Windows recovery at bcb582c1
+
+Restores two through four passed individual readback. The four editor
+pipe and logging cases each kept the first upload and ended the watcher
+with exit code zero. The 8 MiB NTFS original survived both lock controls,
+the locked scan and the released scan with its original digest. The peer
+served it once and recorded zero mutations. The offline album trial
+checked the reopened editor and recovery of the 257th photo on NTFS.
+All three children shut down and their disks were removed.
+
+The [earlier Ubuntu run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49229749065)
+failed three inventory assertions that also failed on Fedora 45.
+The source list changed at `fea47882`. The interoperation observer
+fell back to an older worker for both Ubuntu architectures and Fedora.
+The source manifest and all 24 files matched the package tree and
+[the other Ubuntu run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49226662894).
+For each architecture the two runs had identical worker hashes. The
+readback checked both build receipts, the integrated subject and the
+second launch. The four temporary ZIPs were removed after verification.
+
+Two clean offline Fedora 45 builds of the inventory worker produced
+the same executable and receipt. The observer now selects these three
+measurements for the exact manifest. The test checks each source file,
+a modified manifest, the earlier recursive worker and the host and
+architecture limits. All 29 interoperation tests passed with a private
+D-Bus. This is a QA worker. The package binaries did not change.
+The complete hosted installed handover still needs a successful run.
+
+At `b80abb45`, [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50188118251)
+and [feasibility](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50188109225)
+passed. Both [CodeQL jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50188118028)
+failed during analysis. The separate [assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50188109383)
+had two pending Ubuntu jobs. The Windows ARM64 job ended with zero
+steps and no assigned runner. The experimental release build passed
+in its own workflow.
+
+The independent functional review of the filesystem and persistence
+paths found no new demonstrated regression. It identified a missing
+observation for worker loss after a local deletion mark and before the
+remote trash response. RI-AC04 remains open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-snapshot-01/pipe-loss/native-com1-result.json` | `d9dbe84fda8fc1ea8543af82db779d5ba18780037a2766837630862a1e882941` |
+| `win-snapshot-01/ntfs-unchanged/native-com1-result.json` | `e32f0cbb5b597dcbc158917f8595109324474dfc10007473ccc8b34ebd40b711` |
+| `win-snapshot-01/offline-membership/native-com1-result.json` | `855126e6b5ac3eabff867f3866f3be3f0025d3c0e3dfde0ec0a05b8657df650b` |
+| `inventory-interop-01/evidence.sha256` | `ec52775a883bad653dbf05af3be02bfa825501e646ee514ef056cc453bbe3cd4` |
+| `inventory-interop-01/review.txt` | `038656e7eff9f66792695b6bbc44b0b6e45646d6fb77524666275044bfb2107c` |
+| `inventory-interop-01/unit.log` | `4805d0b5139c09c041bef4dc34961dbeafb66bd74eac395b7c4686262d3ca1a3` |
+| `filesystem-review-01/evidence.sha256` | `fa4c85c2955380617d71079d5d543f7ed7fae12aedea00955643d1a1bb76793f` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
