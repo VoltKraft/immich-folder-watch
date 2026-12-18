@@ -136,15 +136,15 @@ For a small clone and interruption test without Windows, set
 
 ### Sign-out, clock recovery, album names and graphics
 
-Use the original `6db1b8ec` x64 ZIP and its double-build receipt.
+Use the original `56a25007` x64 ZIP and its double-build receipt.
 Follow the [session change procedure](session_end.md) for the isolated
 `ifw-ui` account. Check the [clock control](clock_notifications.py) at
 `$controls/8fb49b5/windows-x64/immich-folder-watch-windows-x64.zip`.
 Set `controls` to `artifacts/rust/prototype` for the default layout.
 Verify the [separate graphics build](../../windows-device-recovery/README.md)
 before setup. Export `IFW_QA_DEVICE_INPUT` and `IFW_QA_DEVICE_COMPILER_SHA256`
-as described there. For `6db1b8ec` the expected `compiler.json` SHA-256 is
-`44bf71f75a39e3bacd20549fa1e59dd31913703bfbc434dbda3cd2301d4e3613`.
+as described there. For `56a25007` the expected `compiler.json` SHA-256 is
+`e2b63e5386e8f3bc894835a76ca373e5f8cdf1d00bdc234cfb143f617c179735`.
 For the earlier `d0e8d92e` comparison use
 `49a35fc05ef73e8338b7749af3a98b0deb0ea8c8a13265bf134f4b01fadbb088`.
 Retain the verified diagnostic pair through replay.
@@ -183,16 +183,16 @@ python3 -B "$vm/verify_snapshot_batch.py" "${inputs[@]}" "${cases[@]}" \
 Require all four native results, unchanged provisioning, the original
 clock control, the exact diagnostic compiler receipt and the verified
 shutdown and cleanup of every copy. Keep results for `bc7b7918` and
-`d0e8d92e` separate from those for `6db1b8ec`.
+`d0e8d92e` separate from those for `56a25007`.
 
 ### Job Notebook on a separate cold desktop
 
 Append `desktop-consumer` to the preceding `cases` array before starting
 the batch. Use the same order during replay. The child can also run alone
 without any diagnostic build. Place the [verified Job Notebook files](../../desktop-consumer/README.md#native-checks)
-in `$controls/6db1b8ece884a478711654c55f791936b1730699/local-1218/desktop-consumer-windows-x64`.
+in `$controls/56a250079d0ebbe4f2751c9714648ad801ea706e/local-1218/desktop-consumer-windows-x64`.
 The original Actions archive has SHA-256
-`3e48d4fe6bc9c64cf898953f221f39efd93f2dfd4097bf45c02be24344b39fa6`.
+`d4beb96739f67f7a86bb09ed72db2ff1547f02a6d910933fec1437a23cbceb4f`.
 For `d0e8d92e`, keep its own files in
 `$controls/d0e8d92e854256ad7416fcade700aa41049c9293/local-1217/desktop-consumer-windows-x64`.
 The earlier Actions archive has SHA-256
@@ -224,7 +224,7 @@ Keep `video.json` beside the clip. This example uses Bash.
 ```bash
 vm=tools/rust-qa/windows-local/desktop-connection
 kit=artifacts/rust/prototype/3a7713c/checks/upload-new-in-place/windows-in-place-kit
-checks=artifacts/rust/prototype/6db1b8ece884a478711654c55f791936b1730699/local-1218/checks
+checks=artifacts/rust/prototype/56a250079d0ebbe4f2751c9714648ad801ea706e/local-1218/checks
 clip_dir=artifacts/rust/prototype/d0e8d92e854256ad7416fcade700aa41049c9293/local-1217/checks/gnome-45-01/video-media
 inputs=("$windows_package" "$windows_receipt" "$new_evidence")
 cases=(pipe-loss ntfs-unchanged no-tray offline-membership membership-interruption
@@ -280,7 +280,7 @@ the original packaged binaries and a fresh synthetic profile per attempt.
 ## Loss of the editor during upload on Windows
 
 Run [the four pipe cases](../../prototype/editor-disconnect.md) in one
-standard console with the Windows x64 ZIP at `6db1b8ec`. Use the original
+standard console with the Windows x64 ZIP at `56a25007`. Use the original
 double-build receipt. The [observer](pipe_loss.py) starts each case with
 an empty temporary profile and a new loopback peer. Each peer holds a
 different request open while the worker detects the editor's exit.
@@ -320,7 +320,7 @@ Windows memory-mapped access is outside this observation.
 ## Start without a notification area
 
 Use the [fresh guest checks](../README.md) with the original Windows x64
-ZIP at `6db1b8ec` and its double-build receipt. Run the offline trial with
+ZIP at `56a25007` and its double-build receipt. Run the offline trial with
 one standard console account.
 
 ```sh
@@ -347,7 +347,7 @@ The tray restart test covers losing an existing notification area.
 ## Interrupted uploads and Explorer notifications on one offline console
 
 Use the [fresh guest checks](../README.md) and a new encrypted disk. The
-[observer](clock_notifications.py) accepts the `6db1b8ec`, `bcb582c1`, `d0e8d92e` or `bc7b7918` Windows x64 ZIP
+[observer](clock_notifications.py) accepts the `56a25007`, `6db1b8ec`, `bcb582c1`, `d0e8d92e` or `bc7b7918` Windows x64 ZIP
 and its matching double-build receipt. Keep the original `8fb49b5` control
 at `artifacts/rust/prototype/8fb49b5/windows-x64/immich-folder-watch-windows-x64.zip`.
 The supervisor checks its archive, revision and worker digest before boot.
@@ -1162,7 +1162,7 @@ in `installation.json`. Use a separate run for the 512-directory album compariso
 
 ## Live membership changes and Windows naming rules
 
-Use the [fresh guest checks](../README.md) with the original `6db1b8ec`, `d0e8d92e` or
+Use the [fresh guest checks](../README.md) with the original `56a25007`, `d0e8d92e` or
 `bc7b7918` Windows x64 ZIP, its matching double-build receipt and an empty output
 directory. The [worker observer](album_names.py) runs on a separate
 encrypted NTFS console without a network adapter. It shares the package

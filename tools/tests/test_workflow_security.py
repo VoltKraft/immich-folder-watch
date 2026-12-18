@@ -452,9 +452,9 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         trigger, job = source.split("\njobs:\n", 1)
         self.assertEqual(re.findall(r"^  ([a-z_]+):$", trigger, re.M), ["push", "workflow_dispatch"])
         self.assertEqual(re.findall(r"^      - '([^']+)'$", trigger, re.M), [".github/workflows/" + WINDOWS_REFERENCE_LINK])
-        self.assertIn("default: '6db1b8ec'", trigger)
-        self.assertIn("options: ['6db1b8ec', 'bcb582c1', 'd0e8d92e', '589014bd']", trigger)
-        self.assertIn("REFERENCE: ${{ github.event_name == 'push' && '6db1b8ec' || inputs.reference }}", job)
+        self.assertIn("default: '56a25007'", trigger)
+        self.assertIn("options: ['56a25007', '6db1b8ec', 'bcb582c1', 'd0e8d92e', '589014bd']", trigger)
+        self.assertIn("REFERENCE: ${{ github.event_name == 'push' && '56a25007' || inputs.reference }}", job)
         self.assertIn("    runs-on: windows-2025\n", job)
         self.assertIn("        role: [desktop, worker]\n", job)
         self.assertIn("      NATIVE_TARGET: x86_64-pc-windows-msvc\n", job)
@@ -464,6 +464,7 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
             ("d0e8d92e", "d0e8d92e854256ad7416fcade700aa41049c9293"),
             ("bcb582c1", "bcb582c189ec9a4f81e98ce75241614e716cdd5d"),
             ("6db1b8ec", "6db1b8ece884a478711654c55f791936b1730699"),
+            ("56a25007", "56a250079d0ebbe4f2751c9714648ad801ea706e"),
         ])
         self.assertIn("default { throw 'Unknown reference package' }", job)
         self.assertEqual(re.findall(r"^          git (.+)$", job, re.M), ["switch --detach $revision"])
@@ -482,12 +483,12 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         normalized = re.sub(r"^(      - uses: actions/[\w-]+)@[0-9a-f]{40}(?: # [^\n]*)?$",
                             r"\1@PINNED", source, flags=re.M)
         self.assertEqual(hashlib.sha256(normalized.encode("utf-8")).hexdigest(),
-                         "4c7686ec6c8211d20b95cd6d24eb53adbc66a06cadf7b8e15e881ee42fcd9c74")
+                         "991b33cd039863d4b4131177369162096ba0f83a15b046a62e455d4865a1e76e")
         # Only these two Python files come from the triggering revision. Review their
         # executable behavior before allowing a change to this hosted compiler exception.
         observers = ROOT / "tools/rust-qa/prototype/offline/windows"
         for name, digest in {
-            "reference_link.py": "24925becde13e69401ae9974f3d32814d5cb61dda7aaf0ae2889b688ab7a04b6",
+            "reference_link.py": "60b43d715304e93211af3573ed75d4c17b79159b34702fe50b558b6c927211a2",
             "coff_inputs.py": "f44b78b9897206ad1897aab46b351d09b8b3744b9bff1c5206d1658a2650f539",
         }.items():
             with self.subTest(observer=name):

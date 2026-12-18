@@ -173,7 +173,8 @@ class ReplayTests(unittest.TestCase):
 
     def test_notebook_cannot_substitute_for_different_provisioning(self):
         batch = replay.batch
-        self.assertEqual(set(batch.NOTEBOOKS), {batch.candidate_pair.REVISION, batch.candidate_pair.SESSION_MONITOR,
+        self.assertEqual(set(batch.NOTEBOOKS), {batch.candidate_pair.REVISION, batch.candidate_pair.DIRECTORY_RECHECK,
+                                                batch.candidate_pair.SESSION_MONITOR,
                                                 batch.candidate_pair.DISCONNECT})
         with self.assertRaisesRegex(ValueError, 'pinned Windows Job Notebook'):
             batch.options(batch.CONSUMER, self.root, revision=batch.candidate_pair.PREVIOUS)

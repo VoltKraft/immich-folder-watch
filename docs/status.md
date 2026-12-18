@@ -11,15 +11,15 @@ worker inputs changed with the filesystem adapter. The Linux inventory
 also changed for the earlier launch probe. Both historical and current
 file digests were checked against their own Git revisions. The worker
 manifest has SHA-256 `2032d7103c376fcdf13a45ee52cbf8b1dc569336a96a141f189f2215fb0cbf17`.
-Repeat the Fedora and Ubuntu worker measurements, package builds,
-Rust suites and native acceptance. Retain the previous packages as controls.
+Repeat the Ubuntu worker measurements and native acceptance. Retain the
+previous packages as controls.
 
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548905)
 and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548914)
-builds target `56a250079d0ebbe4f2751c9714648ad801ea706e`.
+builds passed at `56a250079d0ebbe4f2751c9714648ad801ea706e`.
 The [current parity table](rust/candidate-56a25007-parity.md) covers the
 application-selected recovery and settings paths. The previous x64
-results are controls. Verify the package identities before testing.
+results are controls. Use the verified packages for native testing.
 
 The native desktop workflow reported 82 unfinished runs on December 18.
 Some had finished both Linux jobs and were waiting for Windows ARM64.
@@ -28,7 +28,9 @@ queue separately for each target and worker manifest digest. Windows
 keeps its existing queue. The [graphics diagnostic](../tools/rust-qa/windows-device-recovery/build.py)
 selects the current package revision. Its three host tests passed.
 
-[All 777 Rust tests](#private-packages-at-56a25007) passed. Two Fedora builds reproduced the inventory worker and receipt. The Linux ARM64 Flatpak passed. Windows ARM64 compiled and its MSI is pending.
+[All 777 Rust tests](#private-packages-at-56a25007) passed. Two Fedora builds reproduced the inventory worker and receipt. Both experimental ARM64 package builds passed.
+
+[All four builds and the runtime comparison](#verified-package-inputs-at-56a25007) passed. GNOME passed 29 local cases and their independent replay. The remaining desktop and installation trials are open.
 
 ### Package controls at 6db1b8ec
 
@@ -24223,8 +24225,8 @@ The upgrade helper keeps the preceding approved entry and adds this
 bundle for a signed first import and an update from `6db1b8ec`. The
 41 helper selection tests and 49 login fixture tests passed. The private
 host helper is built separately. Installed trials remain open.
-The Linux ARM64 package build passed. Windows ARM64 compiled. Its MSI
-requires a separate job. No ARM64 runtime result is implied.
+The separate Linux ARM64 Flatpak and Windows ARM64 MSI builds passed.
+No ARM64 runtime result is implied.
 
 | File in `checks/` | SHA-256 |
 | --- | --- |
@@ -24236,6 +24238,52 @@ requires a separate job. No ARM64 runtime result is implied.
 | `helper-pins-01/helper.patch` | `3e5f53c6c5445fffdc14741e58be94111c37677119bfc491ce7dd264af0ec54b` |
 | `helper-pins-01/helper.log` | `7e96493daf4af10df8b59b930cbcebcd1967fb87318c58a57e74979d4ad3b278` |
 | `helper-pins-01/login.log` | `663e42b8e666624994199376d5c6585eec03989b7d0dffb58d2f7910a2848ccb` |
+
+### Verified package inputs at 56a25007
+
+The [four private packages](rust/candidate-artifacts.md#application-paths-at-56a25007)
+and all 20 original archives matched their Actions records. The separate
+Windows workspace matched artifact 17250317977, SHA-256
+`8bd669d5293a2f1dd9ee05cca2ecbadc48c2a6dbc36efe09b20d1d232855a72a`.
+The two independent runtime reports matched for ten images and eight
+compiler roles. All eight workspace checks passed. Both Job Notebook
+graphs matched the archived builds. The only changes in the five local
+crates were the four verified filesystem sources. RI-AC02 passed.
+
+The Windows source comparison restored 475 original archives. Two
+separate compiler DVDs and their manifests matched exactly. The report
+under `artifacts/rust/prototype/56a2500/offline/windows-current/media-comparison.json`
+has SHA-256 `6d4a387bff9f9c41ebe39070d3e12b4fb7d8c53542776e297615d2b1d55e9fe6`.
+The duplicate was removed. A first Cargo output test lacked the new disc
+identity. With that identity recorded, all nine tests and the complete
+112-test Windows offline suite passed. Both [installer input discs](../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-56a25007)
+matched and both extractions recovered all eleven files. The portable
+and installer builds in the local guest remain separate requirements.
+
+Two source comparisons matched the same worksheet. The review covered
+177 Cargo trees including 303 reconstructed files. The 19 tree comparison
+tests passed. The file comparisons do not close the license review.
+
+The first 29 GNOME cases passed and their reports passed independent
+replay. They included a live album poll, filter entry, rejected and
+undone folder changes, permission changes, account history, order, log
+display, tray operation and startup settings. The desktop user initially
+could not register an inotify watch. After the approved pause of the
+sync client, all 32 probe watches worked. The original host limits
+remained unchanged. The other desktop groups run separately.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archives.sha256` | `9da73195d1a46cc50b51bebd3bdd807ea295df3a6c7eca7276167bd282c76099` |
+| `runtime-review-01/summary.json` | `3f4ef6230dec58711e57a3ecf3140f4511c11397189e39927878d7374816bb05` |
+| `runtime-review-01/compare-01.json` | `61b2cd867524aadf18637a7303e4b17f56fb5c67beaca6656c98b745aed1c8c0` |
+| `device-inputs-01/record.json` | `30e22f399d0fb36a77f1c7f820b18e8ead475696d1650f1325b95838d6225a27` |
+| `msi-control-prep/media-verification.json` | `5242d5f0eba0fa2121ba3962454e188712001996b4a318edf1502d77e7e3f9e9` |
+| `offline-inventory-01/notice-files-01.json` | `580b86d3bff6414fc99c22c2c02ea587aac84f83d5ae7c10eca517cd515aeac8` |
+| `cargo-remaining-trees-01/verified.json` | `09a0bad134d5b1243351934c3e4dfe0340318af36213575864d545b30fa2f9f1` |
+| `cargo-remaining-trees-01/reconstructed/verified.json` | `43fade155b0c2add2975694c860e8d0f7d59aee1ea672deb79af89d9f2ff688a` |
+| `pin-tests-01/windows-suite.log` | `c18e2eeb4f55d39aaa38d029a6187cb74514191c880718870b910369cca4225e` |
+| `linux-run-01/gnome-local-01/completed.json` | `21e7a574879e23018dccdee0b2f004d17cd79937be72d3309d1e49b46be3a2b1` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

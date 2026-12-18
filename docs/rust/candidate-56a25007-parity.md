@@ -8,13 +8,13 @@ for this row yet. Both ARM64 targets require package builds only.
 
 | Requirement | Linux x64 observations | Windows x64 observations | Open native comparisons |
 | --- | --- | --- | --- |
-| PAR-01 · Sources and modes | — | — | Check all three folder modes, edits, imports and both Documents providers. |
+| PAR-01 · Sources and modes | [Folder edits and startup settings](../status.md#verified-package-inputs-at-56a25007) | — | Check all three folder modes, edits, imports and both Documents providers. |
 | PAR-02 · Albums and deletion | — | — | Verify mirror scope, independent albums, recovery and local and remote removal. |
-| PAR-03 · Filters, order and retries | — | — | Compare exclusions, upload ordering, batching, retries and native watches. |
+| PAR-03 · Filters, order and retries | [Filters and order](../status.md#verified-package-inputs-at-56a25007) | — | Compare exclusions, upload ordering, batching, retries and native watches. |
 | PAR-04 · History and replay | — | — | Check large and active histories, journal replay, power loss, the original recovery path and return to the shipping product. |
-| PAR-05 · Transport and permissions | — | — | Check HTTPS, video, permission changes and the [paired exchange](candidate-checks.md#both-x64-desktops). |
-| PAR-06 · Editor and feedback | — | — | Check validation, progress, keyboard navigation, graphics recovery and resource limits. |
+| PAR-05 · Transport and permissions | [Permission changes](../status.md#verified-package-inputs-at-56a25007) | — | Check HTTPS, video, permission changes and the [paired exchange](candidate-checks.md#both-x64-desktops). |
+| PAR-06 · Editor and feedback | [Appearance and logs](../status.md#verified-package-inputs-at-56a25007) | — | Check validation, progress, keyboard navigation, graphics recovery and resource limits. |
 | PAR-07 · Language and accessibility | — | — | Check both languages, screen readers, input methods, scaling and contrast. |
-| PAR-08 · Startup and ownership | — | — | Check competing writers, tray lifecycle, login updates and WPF ownership. |
-| PAR-09 · Packages and upgrades | — | — | Check both offline Windows builds, portable startup, installation, upgrades, repairs, uninstall and rollback. |
+| PAR-08 · Startup and ownership | [Autostart and tray](../status.md#verified-package-inputs-at-56a25007) | — | Check competing writers, tray lifecycle, login updates and WPF ownership. |
+| PAR-09 · Packages and upgrades | — | [Two pairs of offline input discs](../status.md#verified-package-inputs-at-56a25007) | Check both offline Windows builds, portable startup, installation, upgrades, repairs, uninstall and rollback. |
 | PAR-10 · Notifications | — | — | Check warning replacement, completion and activation of the intended profile. |

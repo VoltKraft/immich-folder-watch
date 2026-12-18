@@ -162,6 +162,8 @@ class LocalCompilerMediaTests(unittest.TestCase):
                 '1ca24f2a3e4227884c67ab0de46ec199b93f47056fb717af90446984e994e0bd',
             'bcb582c189ec9a4f81e98ce75241614e716cdd5d':
                 '4a0090ce247339266b5715e84058d127bf9df934434e2ed2b60cf50eeca54fb4',
+            '6db1b8ece884a478711654c55f791936b1730699':
+                'd9404909a4731e2cd8fd06e07bc74a313223519abe02b80b878cfd1de9c3083d',
         }
         for revision, expected in controls.items():
             with self.subTest(revision=revision), tempfile.TemporaryDirectory() as name:

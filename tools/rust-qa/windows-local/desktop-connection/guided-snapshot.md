@@ -15,10 +15,10 @@ power cuts and the two cases with a nonce-bound, writable NTFS test volume.
 Keep the existing installation and update lifecycle checks separate.
 
 From the repository root, set `windows_iso`, `python_zip`, `windows_package`
-and `windows_receipt` to the verified original inputs. For `6db1b8ec`,
+and `windows_receipt` to the verified original inputs. For `56a25007`,
 use its [pinned x64 ZIP and executable pair](candidate_pair.py) with
 the double-build receipt from the same revision. Keep both batch outputs
-separate from the `bcb582c1` comparison. Use new private output paths for
+separate from the `6db1b8ec` comparison. Use new private output paths for
 both batches. Run one command at a time after the host storage,
 slot and memory checks in the [local VM guide](../README.md).
 

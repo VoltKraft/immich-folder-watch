@@ -62,6 +62,9 @@ class Build:
 
 HISTORICAL = Build(REV, DVD_SHA, INPUT_SHA, PORTABLE_SHA, REFERENCE_SHA, Path('offline/isolated'))
 CANDIDATE_MEDIA = {
+    '56a250079d0ebbe4f2751c9714648ad801ea706e': (
+        '09fc44d7c6fad577205fab2beecefc5253609a26a2e12813e27373e46a027dd1',
+        'bdd5b0f782bc4743d3a1ce49bead120a87d2f3b08f70d8129e88bf6db6b9a62c'),
     '6db1b8ece884a478711654c55f791936b1730699': (
         'f5f86cacda46418bc9777da2872ceccc1b673259c3efe5ba028badf143d6efa3',
         '96dea105fcbd0d274f3b02fcf2dc85f3ed6edb2c729ff3e69b4912fd9d1078bf'),
@@ -637,6 +640,15 @@ MSI_UPDATE_2407 = MsiBuild(
     reference='f9e6842d73cc936a996d919fbc052e68a69eb11dc56152903e23a07a21049b7e',
     installer='de9733b1ffb26c8f73268e80dc25796e5d4352450accbe7ba671cfc64900ce6c',
     message_tools=MSI_UPDATE_2395.message_tools, collection='local-1218')
+MSI_UPDATE_2420 = MsiBuild(
+    revision='56a250079d0ebbe4f2751c9714648ad801ea706e',
+    dvd='6b328c5a2807307c9b46bea1e1e10466917ce4098bceac70096d95fc0a65a548',
+    manifest='8ba9448f36259850c0d0606c079a6e72211ca22815f6879e10359abbcfdb2073',
+    bootstrap='43971a97d9c27e26250ef691c3a03a81dcc29812dabcc9f645d909154b99e71b',
+    portable='0bd25c8d00eb58db765de5901c22c75f07f0e577ca781bdd97d5d9b2dd1ff0ee',
+    reference='e0b4492bcf6bebcaff996ac71282c0d13f001f33f8085ea4df2303f214d03e7a',
+    installer='103ff95f0f83706ca792c918c45ff35d583de570f19fb256d6639ca904f5b461',
+    message_tools=MSI_UPDATE_2407.message_tools, collection='local-1218')
 MSI_BUILDS = {build.revision: build for build in (
     MSI_BUILD, MSI_UPDATE_1965, MSI_UPDATE_2020, MSI_UPDATE_2028, MSI_UPDATE_2038, MSI_UPDATE_2061,
     MSI_UPDATE_2071, MSI_UPDATE_2079, MSI_UPDATE_2091, MSI_UPDATE_2105, MSI_UPDATE_2113, MSI_UPDATE_2126,
@@ -645,7 +657,7 @@ MSI_BUILDS = {build.revision: build for build in (
     MSI_UPDATE_2197, MSI_UPDATE_2209, MSI_UPDATE_2217, MSI_UPDATE_2222, MSI_UPDATE_2231,
     MSI_UPDATE_2237, MSI_UPDATE_2255, MSI_UPDATE_2264, MSI_UPDATE_2269, MSI_UPDATE_2273, MSI_UPDATE_2277,
     MSI_UPDATE_2302, MSI_UPDATE_2307, MSI_UPDATE_2313, MSI_UPDATE_2335, MSI_UPDATE_2370, MSI_UPDATE_2395,
-    MSI_UPDATE_2407)}
+    MSI_UPDATE_2407, MSI_UPDATE_2420)}
 MSI_FILES = {'stdout.log', 'stderr.log', 'prototype.msi', 'build.json'}
 
 

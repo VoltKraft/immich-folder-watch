@@ -9,7 +9,7 @@ import runpy
 HERE = Path(__file__).resolve().parent
 MODE = 'session-end'
 PINS = runpy.run_path(str(HERE/'candidate_pair.py'))
-REVISIONS = (PINS['DISCONNECT'], PINS['SESSION_MONITOR'], PINS['REVISION'])
+REVISIONS = (PINS['DISCONNECT'], PINS['SESSION_MONITOR'], PINS['DIRECTORY_RECHECK'], PINS['REVISION'])
 GUI, WORKER = 'immich-folder-watch.exe', 'immich-folder-watch-worker.exe'
 
 

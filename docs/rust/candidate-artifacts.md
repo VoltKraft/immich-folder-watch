@@ -1,5 +1,26 @@
 # Private Rust candidate artifacts
 
+## Application paths at `56a25007`
+
+The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548905)
+and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548914)
+builds passed at `56a250079d0ebbe4f2751c9714648ad801ea706e`.
+The [20 original archives](candidate-56a25007.sha256) and the separate
+[Windows x64 test archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548823/artifacts/17250317977)
+matched their Actions identifiers, sizes and SHA-256 digests. Both hosted
+GNOME comparisons passed. Both MSIs matched their repeated builds.
+The [runtime comparison](../status.md#verified-package-inputs-at-56a25007)
+covers ten program images and eight compiler roles. ARM64 is experimental.
+Use [6db1b8ec](#directory-revalidation-at-6db1b8ec) for the upgrade comparison.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `0bd25c8d00eb58db765de5901c22c75f07f0e577ca781bdd97d5d9b2dd1ff0ee` |
+| Windows x64 MSI 0.2.2420 | `103ff95f0f83706ca792c918c45ff35d583de570f19fb256d6639ca904f5b461` |
+| Windows ARM64 MSI 0.2.2420 (experimental) | `93c8b68824ac9ada546672fe30ac36897a934611a568543d88d3f247e82d315f` |
+| Linux x64 Flatpak | `1d845ee86c22cc83a1a4c11f1e26718bd870e7295326473ceed1c045a4974a8e` |
+| Linux ARM64 Flatpak (experimental) | `7a163791b0f612230be93f2e200dc7d42a9f451e85c588319e00d8c54575f3d9` |
+
 ## Directory revalidation at `6db1b8ec`
 
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958277)

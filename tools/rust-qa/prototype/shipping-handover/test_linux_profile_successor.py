@@ -89,5 +89,17 @@ class DirectoryRecheckSuccessor(ProfileSuccessor):
             check(earlier, self.next, self.bundle)
 
 
+class ApplicationPathsSuccessor(ProfileSuccessor):
+    def setUp(self):
+        super().setUp()
+        self.first['commit'] = 'e39ff2ddedce3e6ba6d02ca5f2b001bc2ac415c9e6baa0b726b39c7e08c41a95'
+        self.next['commit'] = '6671ea4a7897c008d5042012cdb26e3a433c07161678554157064219a34c4d8a'
+
+    def test_reject_skipped_predecessor(self):
+        earlier = dict(self.first, commit='4faffd4eb8c92d4def38bd8705bfcbdf3f83b134f7e880df5cc5095afb60dbeb')
+        with self.assertRaises(ValueError):
+            check(earlier, self.next, self.bundle)
+
+
 if __name__ == '__main__':
     unittest.main()

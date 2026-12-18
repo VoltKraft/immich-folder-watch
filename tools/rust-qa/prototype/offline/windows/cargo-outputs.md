@@ -1,6 +1,6 @@
 # Cargo outputs outside the two Windows link captures
 
-For the [compiler guest](README.md) at `6db1b8ec`, `bcb582c1` or `d0e8d92e`, append
+For the [compiler guest](README.md) at `56a25007`, `6db1b8ec`, `bcb582c1` or `d0e8d92e`, append
 `--observe-cargo-outputs` to both the preparation command and the one
 native invocation of `guest_vm.py`. Use a new output directory for each.
 The option changes only the disposable session script and the required

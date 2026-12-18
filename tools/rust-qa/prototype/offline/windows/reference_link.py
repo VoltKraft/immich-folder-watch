@@ -14,7 +14,8 @@ import tomllib
 CONTROL = '589014bd62d2fed1c67958b826e7429aeced0bf1'
 DISCONNECT = 'd0e8d92e854256ad7416fcade700aa41049c9293'
 PREVIOUS = 'bcb582c189ec9a4f81e98ce75241614e716cdd5d'
-CANDIDATE = '6db1b8ece884a478711654c55f791936b1730699'
+DIRECTORY_RECHECK = '6db1b8ece884a478711654c55f791936b1730699'
+CANDIDATE = '56a250079d0ebbe4f2751c9714648ad801ea706e'
 TARGET = 'x86_64-pc-windows-msvc'
 LINKER = '9f3aa9de13df67e33628e552f0560d72923b45d7c9f81f9f3cd2b8191f3c8e62'
 BINARIES = {'worker': 'immich-folder-watch-worker.exe', 'desktop': 'immich-folder-watch.exe'}
@@ -24,6 +25,10 @@ IMAGES = {
         'desktop': '9c31f2f63b5fc31d95afa62ac4980f6e78d397708130a1bbbfcbb7014183fff9',
     },
     CANDIDATE: {
+        'worker': '9968a6bf89d1e1f1a1b638b643bfac52c52ab389c3c60d5d4e1413851bd524b5',
+        'desktop': '8a02933b2546016046c84fba47f67fd2fc70b62309cf430f055b0ac0fc7a8187',
+    },
+    DIRECTORY_RECHECK: {
         'worker': '0fe65de4ab8369c105112d2722c47b6386e1bc6b355e018cf8ea9e4f60e4b342',
         'desktop': '062f36e94e5b705c6afd0fb4da079d0ea857d9494562cc090256be74e813c372',
     },
@@ -38,6 +43,10 @@ IMAGES = {
 }
 RECEIPTS = {
     CANDIDATE: {
+        'worker': '103f7ae09e00ce92879fb8fc1857fd2ea608a327ba78f70caeb96091d2f07724',
+        'desktop': 'd78f40c89cc089421017a5b48ab2df104d0d5290d0bddcae0a92cf605110f012',
+    },
+    DIRECTORY_RECHECK: {
         'worker': '46f3ca514ac2071f93538c03c8c0081c3ebb666732f97df61419582806295b42',
         'desktop': '0d32b93187731cb1d6a49598411f6caced72012074ac25f2752fa865f8bee86b',
     },
@@ -52,6 +61,10 @@ RECEIPTS = {
 }
 RECEIPT_CONTENTS = {
     CANDIDATE: {
+        'worker': '4a17ce05f748d83e4eda04df6190090a7d700c4f792369715505473f716cedf5',
+        'desktop': 'c7af43bb424f4d82a899cc7cb7626ac9cf15966d572d9de87941210fd58fc632',
+    },
+    DIRECTORY_RECHECK: {
         'worker': 'eb278cf7b1d2a04a8443801e695614ba970ef41dc1997c53b4d861a55a71ddc8',
         'desktop': '2779a1dca5ae06bc1533dc013dc4072cc3a22bf07a40ded74777c6ba142c2c8c',
     },
@@ -66,6 +79,14 @@ RECEIPT_CONTENTS = {
 }
 SOURCE = {
     CANDIDATE: {
+        'run': 50349548914,
+        'compilerArtifactId': 17250857423,
+        'compilerArchiveSha256': 'e2382d0cfaa17589025533ef0d99b6f1e5200c79cfe75e037d30a11cafae4a8a',
+        'payloadArtifactId': 17251527343,
+        'payloadArchiveSha256': 'b8989d898b1a75e0a8167c0921d9acd428cc012ce35cf13d6e78770e0715cd23',
+        'packageSha256': '0bd25c8d00eb58db765de5901c22c75f07f0e577ca781bdd97d5d9b2dd1ff0ee',
+    },
+    DIRECTORY_RECHECK: {
         'run': 50237958281,
         'compilerArtifactId': 17201216125,
         'compilerArchiveSha256': '38023af0b56842b7417ed52455910b9a948fe1538077e5e574d4c14946547c27',

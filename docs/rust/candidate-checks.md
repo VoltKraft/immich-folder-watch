@@ -2,12 +2,14 @@
 
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548905)
 and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548914)
-builds target `56a250079d0ebbe4f2751c9714648ad801ea706e`.
+builds passed at `56a250079d0ebbe4f2751c9714648ad801ea706e`.
 The [current parity table](candidate-56a25007-parity.md) covers the
 application-selected recovery and settings paths. The previous x64
-results are controls. Verify the package identities before testing.
+results are controls. Use the verified packages for native testing.
 
-[All 777 Rust tests](../status.md#private-packages-at-56a25007) passed. Two Fedora builds reproduced the inventory worker and receipt. The Linux ARM64 Flatpak passed. Windows ARM64 compiled and its MSI is pending.
+[All 777 Rust tests](../status.md#private-packages-at-56a25007) passed. Two Fedora builds reproduced the inventory worker and receipt. Both experimental ARM64 package builds passed.
+
+[All four builds and the runtime comparison](../status.md#verified-package-inputs-at-56a25007) passed. GNOME passed 29 local cases and their independent replay. The remaining desktop and installation trials are open.
 
 ### Package controls at 6db1b8ec
 
@@ -911,11 +913,11 @@ database contents and raw desktop recordings out of issue reports.
 
 ## Windows x64
 
-Use the [6db1b8ec payload](candidate-artifacts.md#directory-revalidation-at-6db1b8ec)
+Use the [56a25007 payload](candidate-artifacts.md#application-paths-at-56a25007)
 and matching double-build receipt for all 18 [cold snapshot cases](../../tools/rust-qa/windows-local/desktop-connection/README.md#additional-offline-and-immich-tests-from-a-cold-snapshot).
 For the [two MSI upgrades](#repeat-the-private-msi-upgrade) start each
-from a clean guest and check version 0.2.2407 under ProductCode
-`{E0C066E7-FE6F-523A-B5A8-E0ED42169D4C}`.
+from a clean guest and check version 0.2.2420 under ProductCode
+`{1ED7B19E-6781-52CA-95F0-7CFB435F8803}`.
 
 For [`bc7b7918`](candidate-artifacts.md#windows-hidden-editor-at-bc7b7918)
 use the verified ZIP and double-build receipt with the
@@ -1013,7 +1015,7 @@ disk. In both cases use the successor's own ZIP and receipt. The x64
 For the original 0.2.1877 check, use revision
 `182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d` and ProductCode
 `{2DFF1320-AE0D-5E5D-AA59-61CC789818F2}`. The PowerShell example
-below checks 0.2.2407.
+below checks 0.2.2420.
 
 Use the [Server 2025 Desktop Experience VM guide](../../tools/rust-qa/windows-local/README.md)
 and a healthy backing on reliable storage. Exclude both backing chains
@@ -1072,10 +1074,10 @@ Keep MSI administration in the disposable VM.
 ### Repeat the private MSI upgrade
 
 Run this additional check on a fresh VM. Keep the 0.1.4 compatibility
-trial above separate. Extract the [0.2.2395 control](candidate-artifacts.md#gnome-session-monitor-at-bcb582c1)
-and [0.2.2407 candidate](candidate-artifacts.md#directory-revalidation-at-6db1b8ec)
+trial above separate. Extract the [0.2.2407 control](candidate-artifacts.md#directory-revalidation-at-6db1b8ec)
+and [0.2.2420 candidate](candidate-artifacts.md#application-paths-at-56a25007)
 into separate directories. Verify both archive and package digests.
-Set `old` and `new` to those directories. Use the 0.2.2407 portable
+Set `old` and `new` to those directories. Use the 0.2.2420 portable
 ZIP and `windows-package.json` for both runs. The previous
 [0.2.2264](candidate-artifacts.md#flatpak-login-and-notifications-at-37a79e77)
 to [0.2.2269](candidate-artifacts.md#additional-source-credits-at-2d37d918)
@@ -1121,9 +1123,9 @@ places the event resource in the shared 64-bit Common Files folder.
 ```powershell
 $ErrorActionPreference = 'Stop'
 $record = Get-Content -LiteralPath .\build.json -Raw | ConvertFrom-Json
-if ($record.revision -ne '6db1b8ece884a478711654c55f791936b1730699' -or
-    $record.productCode -ne '{E0C066E7-FE6F-523A-B5A8-E0ED42169D4C}' -or
-    $record.version -ne '0.2.2407' -or $record.architecture -ne 'x64') {
+if ($record.revision -ne '56a250079d0ebbe4f2751c9714648ad801ea706e' -or
+    $record.productCode -ne '{1ED7B19E-6781-52CA-95F0-7CFB435F8803}' -or
+    $record.version -ne '0.2.2420' -or $record.architecture -ne 'x64') {
     throw 'Unexpected installer receipt'
 }
 $installed = Join-Path $env:ProgramFiles 'Immich Folder Watch Rust Prototype'

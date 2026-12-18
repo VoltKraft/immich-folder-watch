@@ -1152,6 +1152,24 @@ a guest. The previous driver for `bcb582c1` is available at `6db1b8ec`.
 | Expected `build.json` | `f9e6842d73cc936a996d919fbc052e68a69eb11dc56152903e23a07a21049b7e` |
 | Expected `prototype.msi` | `de9733b1ffb26c8f73268e80dc25796e5d4352450accbe7ba671cfc64900ce6c` |
 
+### Preparation at 56a25007
+
+The [six Windows inputs](../../../../docs/rust/candidate-56a25007.sha256)
+matched both MSI receipts and portable packages. Two separately assembled
+x64 discs matched byte for byte at 546,738,176 bytes each. Both extractions
+matched all eleven inputs. The previous driver for `6db1b8ec` is available at
+`56a25007`. Native compilation requires a separate guest run.
+
+| 0.2.2420 input or expected output | SHA-256 |
+| --- | --- |
+| `archive-verification.json` | `b0b3f7fd66244f8fb82b15a47fcf610a41c8dd8bbd6d34b9a1d9626df166c873` |
+| `media-verification.json` | `5242d5f0eba0fa2121ba3962454e188712001996b4a318edf1502d77e7e3f9e9` |
+| `msi-inputs.iso` | `6b328c5a2807307c9b46bea1e1e10466917ce4098bceac70096d95fc0a65a548` |
+| `files/inputs.json` | `8ba9448f36259850c0d0606c079a6e72211ca22815f6879e10359abbcfdb2073` |
+| `files/offline_msi.py` | `db9a34c7f16b33cb9328d85e0940e8bdd9f9efc05daf32b005393e3e5ff30067` |
+| Expected `build.json` | `e0b4492bcf6bebcaff996ac71282c0d13f001f33f8085ea4df2303f214d03e7a` |
+| Expected `prototype.msi` | `103ff95f0f83706ca792c918c45ff35d583de570f19fb256d6639ca904f5b461` |
+
 ## Prepare on Linux
 
 Run in the complete local repository. Supply the original WiX SDK NuGet
@@ -1163,7 +1181,7 @@ tools, libraries and full repository history.
 ```sh
 set -eu
 umask 077
-revision=6db1b8ece884a478711654c55f791936b1730699
+revision=56a250079d0ebbe4f2751c9714648ad801ea706e
 inputs=artifacts/rust/prototype/$revision/local-1218
 compiler=artifacts/rust/prototype/170eb55/offline/windows-current/guest-media/files
 qa=tools/rust-qa/prototype/msi
@@ -1212,7 +1230,7 @@ its own reviewed pins.
 ```sh
 set -eu
 umask 077
-revision=6db1b8ece884a478711654c55f791936b1730699
+revision=56a250079d0ebbe4f2751c9714648ad801ea706e
 inputs=artifacts/rust/prototype/$revision/local-1218
 media="$inputs/checks/msi-control-prep"
 supervisor=tools/rust-qa/prototype/offline/windows/guest_vm.py

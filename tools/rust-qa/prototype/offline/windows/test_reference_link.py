@@ -98,7 +98,8 @@ class ReferenceLinkTests(unittest.TestCase):
 
     @patch('builtins.print')
     def test_exact_images_and_their_replayed_indexes(self, _):
-        runs = {link.DISCONNECT: 50066321065, link.PREVIOUS: 50179344517, link.CANDIDATE: 50237958281}
+        runs = {link.DISCONNECT: 50066321065, link.PREVIOUS: 50179344517, link.DIRECTORY_RECHECK: 50237958281,
+                link.CANDIDATE: 50349548914}
         self.assertEqual(set(link.IMAGES), {link.CONTROL, *runs})
         for records in (link.SOURCE, link.RECEIPTS, link.RECEIPT_CONTENTS):
             self.assertEqual(records.keys(), runs.keys())
@@ -129,11 +130,12 @@ class ReferenceLinkTests(unittest.TestCase):
                     self.assertEqual(set(p.name for p in path.iterdir()), {'index.json', 'comparison.json'})
 
     @patch('builtins.print')
-    def test_identical_worker_pe_still_needs_its_own_revision_receipt(self, _):
+    def test_each_worker_pe_needs_its_own_revision_receipt(self, _):
         for revision, other in permutations(link.SOURCE, 2):
             with self.subTest(revision=revision, other=other):
                 image = link.IMAGES[other]['worker']
-                self.assertEqual(image, link.IMAGES[revision]['worker'])
+                same_image = link.CANDIDATE not in (revision, other)
+                self.assertEqual(image == link.IMAGES[revision]['worker'], same_image)
                 self.assertNotEqual(link.RECEIPTS[revision]['worker'], link.RECEIPTS[other]['worker'])
                 index = json.dumps(dict(imageSha256=image, linkerSha256=link.LINKER)).encode()
                 receipt = dict(sha256=image, revision=other)
@@ -142,7 +144,7 @@ class ReferenceLinkTests(unittest.TestCase):
                         self.assertRaisesRegex(ValueError, 'pinned candidate'):
                     link.report(revision, 'worker', path, {}, receipt, link.RECEIPTS[other]['worker'], index)
                 result = json.loads((path/'comparison.json').read_bytes())
-                self.assertIs(result['matchesImage'], True)
+                self.assertIs(result['matchesImage'], same_image)
                 self.assertIs(result['matchesReceiptBytes'], False)
                 self.assertIs(result['matchesReceipt'], False)
                 self.assertIs(result['matchesOriginal'], False)

@@ -846,7 +846,7 @@ reads UTF-8 source data using the locale encoding.
 set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline/windows
-revision=6db1b8ece884a478711654c55f791936b1730699
+revision=56a250079d0ebbe4f2751c9714648ad801ea706e
 download=artifacts/rust/prototype/$revision/local-1218
 base=artifacts/rust/prototype/${revision:0:7}/offline/windows-current
 export LC_ALL=C.UTF-8
@@ -926,7 +926,7 @@ case "$revision" in
   f6ca516cc64acf0c6591f03946548c9c3cc12851|83b43f00850439d494ff33454609e686cacbaa27|\
   ebfbe9f5d7c3e378711365d47216f0a448ed8cdc|9bd98eb0b94a4d401a4d246d66b240247d0b6395|\
   bc7b7918849bf5d16f182fd3b583315599b774b5|d0e8d92e854256ad7416fcade700aa41049c9293|\
-  bcb582c189ec9a4f81e98ce75241614e716cdd5d|6db1b8ece884a478711654c55f791936b1730699)
+  bcb582c189ec9a4f81e98ce75241614e716cdd5d|6db1b8ece884a478711654c55f791936b1730699|56a250079d0ebbe4f2751c9714648ad801ea706e)
     credits=artifacts/rust/prototype/37a79e7706d19b9ec4c5e167e1f9dca2fa01c917/local-1215/checks/source-credits-01
     review=$credits/profile/artifacts/rust/combined-profile/runs/confirmed-01 ;;
 esac
@@ -954,7 +954,7 @@ guest=(python3 -B "$qa/guest_vm.py" --revision "$revision" --ram 3072
 attempt=01
 case "$revision" in
   d0e8d92e854256ad7416fcade700aa41049c9293) guest+=(--observe-cargo-outputs); attempt=02 ;;
-  bcb582c189ec9a4f81e98ce75241614e716cdd5d|6db1b8ece884a478711654c55f791936b1730699)
+  bcb582c189ec9a4f81e98ce75241614e716cdd5d|6db1b8ece884a478711654c55f791936b1730699|56a250079d0ebbe4f2751c9714648ad801ea706e)
     guest+=(--observe-cargo-outputs) ;;
 esac
 "${guest[@]}" --output "$media/prepare-$attempt" --prepare-only
@@ -966,7 +966,7 @@ It leaves `guestStarted` false. After the
 [local infrastructure checks](../../../windows-local/README.md) and once
 the exclusive VM slot is free, start the fresh offline installation.
 The supervisor automatically provisions the separate NTFS checkout on D.
-For `6db1b8ec`, `bcb582c1` and `d0e8d92e` retain the
+For `56a25007`, `6db1b8ec`, `bcb582c1` and `d0e8d92e` retain the
 [two additional Cargo output records](cargo-outputs.md)
 from that same build. Use a fresh attempt number for any repeat.
 

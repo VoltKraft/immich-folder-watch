@@ -34,6 +34,7 @@ DEVICE_COMPILERS = {
     'd0e8d92e854256ad7416fcade700aa41049c9293': '49a35fc05ef73e8338b7749af3a98b0deb0ea8c8a13265bf134f4b01fadbb088',
     'bcb582c189ec9a4f81e98ce75241614e716cdd5d': '22c8a5cfe7e1f21372319f25560a9b931f0cf33b24bfbe871ba42c81cfcf5699',
     '6db1b8ece884a478711654c55f791936b1730699': '44bf71f75a39e3bacd20549fa1e59dd31913703bfbc434dbda3cd2301d4e3613',
+    '56a250079d0ebbe4f2751c9714648ad801ea706e': 'e2b63e5386e8f3bc894835a76ca373e5f8cdf1d00bdc234cfb143f617c179735',
 }
 EXTRA_OBSERVERS = ('clock-notifications', 'album-names', 'device-recovery')
 STANDARD_OBSERVERS = ('no-tray', 'ntfs-unchanged', 'pipe-loss', 'session-end', *EXTRA_OBSERVERS)
@@ -43,8 +44,10 @@ NOTEBOOKS = {
                                 '7fc051200f720d6e8b9243430871d70e884ca31f856b38560f4efad2325d363e'),
     candidate_pair.SESSION_MONITOR: ('local-1218', '4810ad405a11ec35cccae39f4d9be39112e52cf811fd8e0fcaad5c5362f57e02',
                               'e30e4f27fb5bbff2325e07521b8330f285eba1b291a7d4d5fc97e1f747c4deb3'),
-    candidate_pair.REVISION: ('local-1218', 'c62b87fbd5ada60d3d927f98ee81b5e1fdc7c3a4ad8453f0bf3788ece4359dd1',
+    candidate_pair.DIRECTORY_RECHECK: ('local-1218', 'c62b87fbd5ada60d3d927f98ee81b5e1fdc7c3a4ad8453f0bf3788ece4359dd1',
                               'ec249ac3e19ff7b4f58a9e964fb73b494a846a1188369377f73200a7fce6a123'),
+    candidate_pair.REVISION: ('local-1218', '35daa90379b211a21318c6c1f6e396c6fb59c671a53904c7a1c92abb20660cbc',
+                              'ef4b05d9d6c720ca1fd3ed9f74608258084a3cb3d0e778679fa39ae12b91e9ba'),
 }
 TRIALS = (CONSUMER, 'connection-history', 'connection-details', 'tray-restart',
           'cleanup-permissions', 'screen-reader', *STANDARD_OBSERVERS, *CONTROLS, 'build-language', ntfs.MODE)

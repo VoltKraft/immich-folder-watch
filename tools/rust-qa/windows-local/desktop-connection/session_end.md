@@ -3,7 +3,7 @@
 This [RDS-02](../../../../docs/rust-desktop-standard.md#rds-02-lifecycle-and-concurrency)
 observer uses the unchanged Windows x64 editor and watcher for a real
 sign-out on an isolated guest console. Both logins must use the same
-[pinned pair](candidate_pair.py). The previous `bcb582c1` pair remains
+[pinned pair](candidate_pair.py). The previous `6db1b8ec` pair remains
 available separately under its own `local-1218`. The [pipe-loss comparison](../../prototype/editor-disconnect.md)
 closes worker pipes without signing out.
 
@@ -19,7 +19,7 @@ The optional `IFW_TEST_PWSH` points to a local PowerShell parser.
 ```sh
 set -eu
 umask 077
-revision=6db1b8ece884a478711654c55f791936b1730699
+revision=56a250079d0ebbe4f2751c9714648ad801ea706e
 inputs=artifacts/rust/prototype/$revision/local-1218
 vm=tools/rust-qa/windows-local/desktop-connection
 product_zip="$inputs/windows-payload-x64/immich-folder-watch-windows-x64.zip"

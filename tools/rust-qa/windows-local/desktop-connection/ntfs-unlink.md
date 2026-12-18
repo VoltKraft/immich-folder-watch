@@ -7,7 +7,7 @@ original Windows x64 double-build ZIP and JSON receipt. Download the
 compiler job on that same commit and record its Actions SHA-256. Keep
 the original artifact ZIP intact. Use a new evidence directory.
 
-For `6db1b8ec` use the [x64 workspace archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958341/artifacts/17201101614)
+For `56a25007` use the [x64 workspace archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548823/artifacts/17250317977)
 from the same revision. Keep the [earlier `d0e8d92e` workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50066321060/artifacts/17122733622)
 separate under `local-1217`. Its SHA-256 is
 `230589bacc57a2a7ff1b068d903395c9f6841f4731cfbc34ce3a6c245b10829c`.
@@ -20,12 +20,12 @@ on a host with enough healthy local storage for the encrypted disposable disk.
 ```sh
 set -eu
 umask 077
-revision=6db1b8ece884a478711654c55f791936b1730699
+revision=56a250079d0ebbe4f2751c9714648ad801ea706e
 inputs=artifacts/rust/prototype/$revision/local-1218
 windows_package="$inputs/windows-payload-x64/immich-folder-watch-windows-x64.zip"
 windows_receipt="$inputs/windows-payload-x64/windows-package.json"
 workspace_zip="$inputs/extra/rust-workspace-windows-x64-$revision.zip"
-actions_sha256=62bafde1303e95d60c6a694a58e4417e40671099f4a77e0552096cae072fecd9
+actions_sha256=8bd669d5293a2f1dd9ee05cca2ecbadc48c2a6dbc36efe09b20d1d232855a72a
 python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
   "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
   --storage encrypted-local --guest-ram-mib 4096 --trial ntfs-unlink \
@@ -141,7 +141,7 @@ private directories for each case. Earlier receipts omit this group.
 
 ## First scan with an upload-only child
 
-For packages in `PEER_REVISIONS`, including `bc7b7918`, `d0e8d92e`, `bcb582c1` and `6db1b8ec`,
+For packages in `PEER_REVISIONS`, including `bc7b7918`, `d0e8d92e`, `bcb582c1`, `6db1b8ec` and `56a25007`,
 keep the earlier six imports and
 run the [one-shot comparison](../../prototype/peer_tombstone.py) on the
 same guest. Set `IFW_NTFS_PEER_CONTROL` before the command above if the
