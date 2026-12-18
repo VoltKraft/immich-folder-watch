@@ -10,6 +10,10 @@ The previous package is disqualified.
 
 [All four packages and 772 Rust tests](../status.md#private-packages-and-camera-restart-at-6db1b8ec) passed. Camera restart passed 200 fresh profiles and 12 desktop trials. Native acceptance remains open.
 
+[Runtime and hosted reconstructions](../status.md#runtime-and-hosted-reconstructions-at-6db1b8ec) passed. RI-AC02 is satisfied. Native installation and the separate license review remain open.
+
+[Windows Core and Linux worker histories](../status.md#windows-core-and-linux-worker-histories-at-6db1b8ec) passed 32 Windows comparisons and 80 Linux cases. The stock Documents mount check still needs a free host watch.
+
 ## Earlier packages and controls
 
 All [four private packages at `bcb582c1`](candidate-artifacts.md#gnome-session-monitor-at-bcb582c1)

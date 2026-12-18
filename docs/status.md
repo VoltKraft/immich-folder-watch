@@ -12,6 +12,10 @@ The previous package is disqualified.
 
 [All four packages and 772 Rust tests](#private-packages-and-camera-restart-at-6db1b8ec) passed. Camera restart passed 200 fresh profiles and 12 desktop trials. Native acceptance remains open.
 
+[Runtime and hosted reconstructions](#runtime-and-hosted-reconstructions-at-6db1b8ec) passed. RI-AC02 is satisfied. Native installation and the separate license review remain open.
+
+[Windows Core and Linux worker histories](#windows-core-and-linux-worker-histories-at-6db1b8ec) passed 32 Windows comparisons and 80 Linux cases. The stock Documents mount check still needs a free host watch.
+
 ### Earlier packages and controls
 
 The [device recovery fixture](../tools/rust-qa/windows-device-recovery/README.md)
@@ -23726,6 +23730,107 @@ and RI-AC09 conclusions remain open.
 | `next-snapshots-pins.json` | `82925e5f49180f5de5338b10f5ea9b9c934cc0ea3ac74e9c20c7a744ce876407` |
 | `msi-control-prep/media-verification.json` | `901e8ff43d686679015a58452d79fbde25d12d540a150cf2bd4e274f5c39f5b0` |
 | `msi-control-prep/prepare-01/inputs.json` | `70acb796fc2eb93a00fc0846fa3e59f46002ef0d46a2d40ad719dfa31d523f99` |
+
+### Runtime and hosted reconstructions at 6db1b8ec
+
+An independent static review confirmed RI-AC02 on the four original
+packages. The two comparisons matched all ten program images and eight
+compiler roles against the preceding runtime inventories. The five
+x64 programs were checked directly. Windows portable startup needs
+VCRUNTIME140.dll. Linux uses Freedesktop 26.08. All eight workspace
+checks passed. The two Job Notebook graphs included five local crates
+and 35 source files. The native lifecycle checks are separate. The
+private Flatpak upgrade helper at `1953cc6d` passed 63 Rust tests using
+the same release dependencies. The first test wrapper looked for the
+libraries in the old output path. A separate compilation of the tests
+used the actual library paths. The temporary build directory was removed.
+
+The [Linux reconstruction](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50241521118)
+and [object comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50241520884)
+passed at `9fcc4757`. All 1,197 common host packages had identical versions.
+The modified protocol matched 295 compiler units. The new executable
+had the marker at offset 2,106,384. Both assembly regenerations and
+both provenance reports matched. The [Windows reference build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50241520931)
+matched both program identities and compiler receipts. The hosted
+comparison covered 166 captured editor files and 173 worker files.
+The 23 Windows snapshot media preparations checked all program identities
+and removed their staging data. Local execution is separate.
+
+The archive review matched five embedded fonts per target, 2,025 files,
+2,753 ranges and 101 protocol records. It preserved the separate README
+acknowledgement, 39 duplicate warnings and 222 corresponding requirements.
+Of 177 source trees, 172 matched unmodified and five were reconstructed.
+All 189 reader controls and five further negative controls passed.
+The two link comparisons matched 1,045 program rows, 916 target entries
+and 274 variants. They cannot establish code exclusion for the Linux
+editor's zbus-lockstep or the Windows editor's presser and worker's libc.
+The 271 Cargo conclusions and eleven MSI entries per architecture remain
+open under RI-AC09. The separate [candidate ledger](rust/candidate-6db1b8ec.sha256)
+identifies the package inputs.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `runtime-review-01/compare-02.json` | `204a932868ecfc3823a5657ca936243991f07f86324a83878bd4ba6b16845aeb` |
+| `host-helper-qa-01/evidence.sha256` | `0f3bf84c8cec5747c2601953b02eb072d68f6e17ef5c3f096fb6ddc3e800a6ac` |
+| `linux-replay-01/hosted.json` | `10a3690e8084ff1459181731df147ce45854ef49faeb5251dc9fae447fc7add8` |
+| `relink-x64-03/evidence.sha256` | `f592d814f761461c468d09b57506f5cfa4a4e766566cc71b0afd1ba9517562af` |
+| `native-objects-01/checks.sha256` | `3966ce1ce53370a8607a3c35a26a7ef1b941e824ee39bd9734050efba14b037e` |
+| `hosted-comparisons-01/windows-evidence.sha256` | `70ae38a522293155bb9ad1ea153d73657128a3ca81677bd16139a034c8ec6213` |
+| `hosted-comparisons-01/windows-readback.json` | `5b0361116c097f6e99f252bc2aff669e925ac265ee7b2a105c9d0d596c1cac3f` |
+| `observer-preflight.json` | `281e145cf546afc9a06c326a8231845dc6f9c7892d52a0feef538629ceafe224` |
+| `in-place-inputs.json` | `6638e5c126b1995881ac1273f43f220b33e753ca57cca29d0cceb4c7976dd89f` |
+| `offline-inventory-01/evidence.sha256` | `30e40a532f6cf9cad8b517cf80f61fe063853fc31b27e64bd9414f139f76e1cd` |
+| `offline-inventory-01/cross.json` | `623e29d713498e4f77a118d4fab373ee7cd179aaaf69d2226f1437a1dec6a17d` |
+| `cargo-remaining-trees-01/verified.json` | `20f3bf0996f3f1cfcf8572dc5eee7e28261f64ba4d25876f3309d82a051aeec7` |
+| `cargo-rebuilt-01/verified.json` | `3adcfdb3120b692b8adafe573617bf66f7fe8854a560d88664669c0126378543` |
+| `notice-replay-01/verified.json` | `2d9452cba3fab42a58ef48b4a4c7bb5dbb0a8620e5b9d6ccc53dd8fb200198f6` |
+| `cargo-link-evidence-01/summary.json` | `ec691d533814a7dbddea4824674d96b5646cd2c7fa62219532d5cbe3e04f3ba3` |
+| `cargo-link-evidence-02/summary.json` | `ec691d533814a7dbddea4824674d96b5646cd2c7fa62219532d5cbe3e04f3ba3` |
+
+### Windows Core and Linux worker histories at 6db1b8ec
+
+The local Windows x64 Server Core guest used one temporary disk, no
+network adapter and 22 read-only test discs. The 28 ordinary results
+include historical controls, the workspace path comparison
+and the packaged worker. Four additional interrupted trash requests
+passed. The two readbacks agreed. The guest shut down normally without
+block errors. The final image check passed and removing the scratch
+tree released 7,764,516,864 allocated bytes. The historical Btrfs
+corruption count stayed at 725 with all other counts zero.
+
+The packaged worker passed the 512 and 513 album directory trials,
+the live arrival and Stop checks, and three 100,001-file comparisons
+for filtered entries, retained history and the first eligible batch.
+These do not cover the separate large profile import or the installed
+Windows editor.
+
+On Linux, 34 cases under a separate UID covered watches, 257-file
+operations, batch timing and large histories. Another 46 distinct
+short cases passed in three groups. The first 32 ran under Bubblewrap.
+The signed overlapping upload control then timed out. A fresh watch
+returned ENOSPC on the desktop account. The reason for the timeout
+remains unconfirmed. The remaining four signed comparisons passed
+under a separate UID. That container lacked ostree for the following
+case. The last ten passed in the original Bubblewrap environment.
+The combined readback checked all six signed comparisons and both
+interrupted attempts. The Linux editor disconnect run is separate.
+
+The direct camera directory and the Documents provider with cooperative
+locking each passed detach and return with two uploads and no repeat.
+The preflight for the stock provider stopped at the host watch limit.
+Repeat all three together before closing the camera check.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-core-01/evidence.sha256` | `97873deef8007e7d757e595caa5f24f39ed59ca018cd33b2d32d47ebdd3e63a9` |
+| `linux-run-01/watch-uid-01/evidence.sha256` | `124d95849c3df292f6dffe99fce6bcc78808a98082bd2c72a67a313a4339af99` |
+| `linux-run-01/worker-257-uid-01/evidence.sha256` | `1485b78491093bf3079009fd805d7dcd3018ebaba1c97e4a7b684febc350a0d4` |
+| `linux-run-01/worker-watch-01/evidence.sha256` | `07931e0975667e8253978ae47139b20a10fa9dab54f61bc1092030bc87579aea` |
+| `linux-run-01/worker-large-01/evidence.sha256` | `3c1b984fc3d29ddf3b5fd7d6f3d3fc874736f16fd56987830793fd6ef6c39e9a` |
+| `linux-run-01/editor-disconnect-01/evidence.sha256` | `21f22f7f5eb93458917839337ecab7bfd2314ab867de2f18c939360b8fc2627d` |
+| `uid-remaining-01/review-all.json` | `8ab086e562f04ec2846c5ad48395212c227942e959cb66d82b1733b8587debe5` |
+| `mount-prep-01/series-002/native.json` | `bd50f48d3186882214f657b66639d962e33ead5445938516b16f6cad94fc953e` |
+| `mount-prep-01/series-002/documents.json` | `0c884a790a6c83b8acacbe5f7736b2b905ffdcbb0f0d0ebe0ec74b21af76f7b4` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

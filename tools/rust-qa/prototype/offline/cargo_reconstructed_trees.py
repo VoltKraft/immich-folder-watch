@@ -18,6 +18,7 @@ finally:
 
 
 REPORTS = {
+    audit.GRANT: '20f3bf0996f3f1cfcf8572dc5eee7e28261f64ba4d25876f3309d82a051aeec7',
     audit.REVISION: '76b92d8c4f81de7a116c7c7823fbf4196c219d1f380744af5cbb477210e575b3',
     audit.DISCONNECT: 'bb37e7dcaba172c8e7c4aae5e7e47a323e0923926a647d565beb7373f3bf07f3',
     audit.SESSION: '6eb10a5dce676a9bf4716efe47acbc0afc4506994442e4be3a327b6f04774856',
