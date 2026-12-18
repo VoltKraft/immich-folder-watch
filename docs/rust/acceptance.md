@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | Pending at `56a25007`. [Previous build](candidate-artifacts.md#directory-revalidation-at-6db1b8ec) passed at `6db1b8ec` |
-| Linux ARM64 | aarch64 Flatpak | Pending at `56a25007`. [Previous build](candidate-artifacts.md#directory-revalidation-at-6db1b8ec) passed at `6db1b8ec` |
+| Windows ARM64 | ARM64 MSI | [Build passed](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548914) at `56a25007`. [Previous build](candidate-artifacts.md#directory-revalidation-at-6db1b8ec) passed at `6db1b8ec` |
+| Linux ARM64 | aarch64 Flatpak | [Build passed](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548905) at `56a25007`. [Previous build](candidate-artifacts.md#directory-revalidation-at-6db1b8ec) passed at `6db1b8ec` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -36,6 +36,8 @@ builds target `56a250079d0ebbe4f2751c9714648ad801ea706e`.
 The [current parity table](candidate-56a25007-parity.md) covers the
 application-selected recovery and settings paths. The previous x64
 results are controls. Verify the package identities before testing.
+
+[All 777 Rust tests](../status.md#private-packages-at-56a25007) passed. Two Fedora builds reproduced the inventory worker and receipt. The two experimental ARM64 package builds passed.
 
 ### Package controls at 6db1b8ec
 

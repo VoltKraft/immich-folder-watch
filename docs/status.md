@@ -28,6 +28,8 @@ queue separately for each target and worker manifest digest. Windows
 keeps its existing queue. The [graphics diagnostic](../tools/rust-qa/windows-device-recovery/build.py)
 selects the current package revision. Its three host tests passed.
 
+[All 777 Rust tests](#private-packages-at-56a25007) passed. Two Fedora builds reproduced the inventory worker and receipt. The two experimental ARM64 package builds passed.
+
 ### Package controls at 6db1b8ec
 
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958277)
@@ -24196,6 +24198,43 @@ failed.
 | --- | --- |
 | `win-guided-regular-01/verified.json` | `9d4e2e1f6ed763092b44ad854bbd86f7b83857b211a9d8315675ae706ba0720b` |
 | `win-guided-regular-01/installation.json` | `32b798886ca98969a7a6e25ea5b03302da3e7ea15d6dfb1e60823489b1ea145a` |
+
+### Private packages at 56a25007
+
+The offline suite checked 547 Git files and passed formatting and Clippy.
+The 777 tests include three new filesystem tests and two earlier Flatpak
+upgrade tests. The 32 handle and 46 filesystem tests ran under an
+isolated UID because the host watch probe returned errno 28. The four separate TLS cases account for all four deferred
+worker tests. The final checksum command initially failed because the
+scratch cleanup excluded its own manifest. A separate readback verified
+the test logs, fresh Git archive, independent totals and exact changes
+in test names against the previous suite. The retained files now have
+a separate checksum manifest. The build directory was removed.
+
+Two isolated Fedora 45 builds produced byte-identical inventory workers
+and receipts. The 24 inputs include four changed filesystem sources.
+Both temporary trees were removed. The [Linux queue selector](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50350670222)
+passed. Both Ubuntu measurements and the installed handover remain open.
+
+The Linux x64 package matched its archive and compiler inputs. A private
+reimport confirmed Flatpak commit
+`6671ea4a7897c008d5042012cdb26e3a433c07161678554157064219a34c4d8a`.
+The upgrade helper keeps the preceding approved entry and adds this
+bundle for a signed first import and an update from `6db1b8ec`. The
+41 helper selection tests and 49 login fixture tests passed. The private
+host helper is built separately. Installed trials remain open.
+Both ARM64 build jobs succeeded. No ARM64 runtime result is implied.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `rust-suites/summary.json` | `cc93ea5d534a2743d83caee951c4a1429fd4195290dd3766f89d7a1597427a5b` |
+| `rust-suites/independent.json` | `adbf58c63c0796c3bf28ce91c9d2f2269c383e85b866736b465757030e8d32e5` |
+| `rust-suites/evidence.sha256` | `4c23f77f098e85c5d31e6ad15f84bf2ec37cce403a0534fa37dd4b766f0ded55` |
+| `inventory-interop-01/fedora-reviewed.json` | `f6bfedb16077c7c2db94ccce40a85183d779d37d4d64c4d61f94d41dc9b47788` |
+| `inventory-interop-01/evidence.sha256` | `d3967f484ee37c7a4fe831d14127968b7da5f14b2872a6226b4a21e60684045e` |
+| `helper-pins-01/helper.patch` | `3e5f53c6c5445fffdc14741e58be94111c37677119bfc491ce7dd264af0ec54b` |
+| `helper-pins-01/helper.log` | `7e96493daf4af10df8b59b930cbcebcd1967fb87318c58a57e74979d4ad3b278` |
+| `helper-pins-01/login.log` | `663e42b8e666624994199376d5c6585eec03989b7d0dffb58d2f7910a2848ccb` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

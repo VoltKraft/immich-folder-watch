@@ -7,6 +7,8 @@ The [current parity table](candidate-56a25007-parity.md) covers the
 application-selected recovery and settings paths. The previous x64
 results are controls. Verify the package identities before testing.
 
+[All 777 Rust tests](../status.md#private-packages-at-56a25007) passed. Two Fedora builds reproduced the inventory worker and receipt. The two experimental ARM64 package builds passed.
+
 ### Package controls at 6db1b8ec
 
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958277)

@@ -541,10 +541,14 @@ class Login(unittest.TestCase):
         session_path, session = sources.package(sources.SESSION_REVISION)
         self.assertEqual(session["commit"], "4faffd4eb8c92d4def38bd8705bfcbdf3f83b134f7e880df5cc5095afb60dbeb")
         self.assertEqual(session_path.parent.parent.name, "local-1218")
+        paths_path, paths = sources.package(sources.PATHS_REVISION)
+        self.assertEqual(paths["commit"], "6671ea4a7897c008d5042012cdb26e3a433c07161678554157064219a34c4d8a")
+        self.assertEqual(paths_path.parent.parent.name, "local-1218")
         documents_path, documents = sources.package(sources.DOCUMENTS_REVISION)
         self.assertEqual(documents["commit"], "e39ff2ddedce3e6ba6d02ca5f2b001bc2ac415c9e6baa0b726b39c7e08c41a95")
         self.assertEqual(documents_path.parent.parent.name, "local-1218")
         for key in ("sha256", "receiptSha256", "commit", "images"):
+            self.assertNotEqual(paths[key], documents[key])
             self.assertNotEqual(documents[key], session[key])
             self.assertNotEqual(session[key], disconnect[key])
             self.assertNotEqual(disconnect[key], hidden[key])
@@ -561,6 +565,8 @@ class Login(unittest.TestCase):
             self.assertNotEqual(credits[key], portal[key])
             self.assertNotEqual(old[key], new[key])
         for revision, original, other, other_path in (
+                (sources.PATHS_REVISION,paths,documents,documents_path),
+                (sources.DOCUMENTS_REVISION,documents,paths,paths_path),
                 (sources.DOCUMENTS_REVISION,documents,session,session_path),
                 (sources.SESSION_REVISION,session,documents,documents_path),
                 (sources.SESSION_REVISION,session,disconnect,disconnect_path),

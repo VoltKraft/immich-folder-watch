@@ -8,7 +8,8 @@ Use this test for the x64 Flatpak at `00ef48f4`, `bb98cf11`, `37a79e77`,
 [the `586c6c36` activation build](../../../../../docs/rust/candidate-artifacts.md#windows-retained-activation-at-586c6c36),
 [the `bc7b7918` hidden editor build](../../../../../docs/rust/candidate-artifacts.md#windows-hidden-editor-at-bc7b7918),
 [the `d0e8d92e` upload fix](../../../../../docs/rust/candidate-artifacts.md#editor-disconnect-at-d0e8d92e),
-the `bcb582c1` session monitor or the `6db1b8ec` Documents portal fix.
+the `bcb582c1` session monitor, the `6db1b8ec` Documents portal fix or the
+`56a25007` recovery path change.
 The original observers and the private output directory stay at `00ef48f4`. The
 [private menu check](../menu-guest/README.md) covers the app grid.
 The [two-profile comparison](../README.md) launches a GNOME login
@@ -68,7 +69,7 @@ evidence in the same locations. Check both sets of detached metadata
 against the signed deployment and verify the OSTree objects before launch.
 
 ```sh
-candidate=6db1b8ece884a478711654c55f791936b1730699
+candidate=56a250079d0ebbe4f2751c9714648ad801ea706e
 env HOME="$PWD/$out" TMPDIR="$PWD/$out" python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 1
 ```
 
@@ -76,7 +77,7 @@ After independently checking the new package, add one `PACKAGES` entry
 in [sources.py](sources.py). Use the full Git commit as the key. The
 pair contains the SHA-256 of `build.json` followed by the SHA-256 of
 `immich-folder-watch.flatpak`. The two files must be together under
-that commit's `local-1218/rust-flatpak-x86_64` for `bcb582c1` and `6db1b8ec`,
+that commit's `local-1218/rust-flatpak-x86_64` for `bcb582c1`, `6db1b8ec` and `56a25007`,
 `local-1217/rust-flatpak-x86_64` for `d0e8d92e`,
 `local-1216/rust-flatpak-x86_64` for `83b43f00`, `ebfbe9f5`,
 `9bd98eb0`, `3c272064`, `eb9e9adb`, `89770be3`, `586c6c36` and `bc7b7918`,
@@ -219,7 +220,7 @@ or startup in a personal desktop profile.
 
 ## End the session during an upload
 
-Use this additional test only for the reviewed `6db1b8ec`, `bcb582c1` and
+Use this additional test only for the reviewed `56a25007`, `6db1b8ec`, `bcb582c1` and
 `d0e8d92e` Flatpaks. It uses the same signed Live image, runtime bundles
 and storage budget. The guest supervisor provides a synthetic peer on its
 own loopback interface. This mode runs without Docker or an application
@@ -241,7 +242,7 @@ Only the automatically created GNOME Live account inside the disposable
 guest is logged out.
 
 ```sh
-candidate=6db1b8ece884a478711654c55f791936b1730699
+candidate=56a250079d0ebbe4f2751c9714648ad801ea706e
 python3 -IB -m unittest discover -s "$qa" -p 'test_*.py'
 env HOME="$PWD/$out" TMPDIR="$PWD/$out" python3 -IB "$qa/launch.py" \
   --revision "$candidate" --attempt 1 --logout-upload
@@ -249,7 +250,7 @@ env HOME="$PWD/$out" TMPDIR="$PWD/$out" python3 -IB "$qa/launch.py" \
 python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 1 --logout-upload --launch
 ```
 
-The preflight and run directories use the suffix `-logout-upload-6db1b8ec-01`.
+The preflight and run directories use the suffix `-logout-upload-56a25007-01`.
 Preserve `prepared.json`, `inputs.sha256`, `events.jsonl` and the final
 `verified.json`. Inspect the last confirmed stage if the guest stopped early.
 
