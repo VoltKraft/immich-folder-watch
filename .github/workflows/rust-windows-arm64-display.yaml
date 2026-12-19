@@ -11,6 +11,7 @@ on:
       - 'tools/rust-qa/windows-warm-window/**'
       - 'tools/rust-qa/windows-launcher/retained_subject.py'
       - 'tools/rust-qa/windows-launcher/local_build.py'
+      - 'tools/rust-qa/yaml/restore.py'
       - 'tools/rust-qa/windows-launcher/window_quit.py'
       - 'tools/rust-qa/windows-launcher/window-quit.ps1'
       - 'tools/rust-qa/windows-launcher/window-quit-keys.ps1'

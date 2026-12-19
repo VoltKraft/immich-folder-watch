@@ -19,6 +19,12 @@ selects the SDK executable, and `--offline` requires cached inputs and disables
 NuGet advisory retrieval. Each Rust build uses a new empty Cargo home, the
 filtered directory source, and `--frozen`, even after online acquisition.
 
+The inventory worker's `restore.py` uses that same private YAML cache
+at `artifacts/rust/yaml-assessment/private-cache`. The GUI acquisition
+can contain separate copies of the same crate. Keep these out of the
+worker's search path, which requires exactly one match. For an earlier
+isolated cache use `--offline --cargo-home <private-cargo-home>`.
+
 **Upload only the exact output directory.** The sibling `private-cache` may
 contain the original upstream base64 archive with its excluded promotional logo;
 it must not be published or uploaded. `private-work` contains disposable builds.

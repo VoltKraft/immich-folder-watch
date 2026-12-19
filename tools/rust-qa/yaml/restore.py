@@ -26,11 +26,17 @@ def restore(cache, vendor, archive, offline):
         raise ValueError("The filtered worker sources differ from the audited archive")
 
 
-if __name__ == "__main__":
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cargo-home", type=Path, default=ROOT / "artifacts/rust/assessment-cache")
+    # Match the standalone YAML review. The GUI cache can also contain
+    # directly acquired copies of the same archives after an AT-SPI replay.
+    parser.add_argument("--cargo-home", type=Path, default=ROOT / "artifacts/rust/yaml-assessment/private-cache")
     parser.add_argument("--vendor", type=Path, required=True)
     parser.add_argument("--archive", type=Path, required=True)
     parser.add_argument("--offline", action="store_true")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     restore(args.cargo_home.resolve(), args.vendor.resolve(), args.archive.resolve(), args.offline)
+
+
+if __name__ == "__main__":
+    main()

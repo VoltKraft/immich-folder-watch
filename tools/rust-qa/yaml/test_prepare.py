@@ -5,6 +5,9 @@ from pathlib import Path
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
+
+import restore
 
 from prepare import PROMOTION, bundle, digest, file_digest, source_files
 
@@ -15,6 +18,18 @@ class SourceFilterTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         self.archive = self.root / "source.crate"
+
+    def test_worker_restore_keeps_gui_archives_out_of_the_yaml_cache(self):
+        args = ["--vendor", str(self.root / "vendor"), "--archive", str(self.archive)]
+        with patch.object(restore, "ROOT", self.root), patch.object(restore, "restore") as run:
+            restore.main(args)
+            cache = self.root / "artifacts/rust/yaml-assessment/private-cache"
+            self.assertEqual(run.call_args.args[0], cache.resolve())
+            restore.main([*args, "--offline"])
+            self.assertEqual(run.call_args.args[0], cache.resolve())
+            self.assertTrue(run.call_args.args[-1])
+            restore.main([*args, "--offline", "--cargo-home", str(self.root / "custom")])
+            self.assertEqual(run.call_args.args[0], (self.root / "custom").resolve())
 
     def package(self, entries):
         with tarfile.open(self.archive, "w:gz") as archive:
