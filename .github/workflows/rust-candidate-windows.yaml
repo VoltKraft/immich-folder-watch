@@ -109,6 +109,11 @@ jobs:
           name: windows-compiler-${{ matrix.arch }}-${{ github.sha }}
           path: artifacts/compiled
 
+      - name: Check the guarded installer recipe before packaging
+        run: |
+          python3 -IB -m unittest discover -s tools/rust-qa/prototype/msi -p test_candidate.py
+          python3 -IB -m unittest discover -s tools/rust-qa/prototype/offline -p test_notice_inventory.py
+
       - name: Reconstruct the reviewed source inventory and compare two portable packages
         shell: bash
         run: |
@@ -129,6 +134,12 @@ jobs:
           done
           cmp artifacts/payload/*.zip artifacts/repeat/*.zip
           cp -r artifacts/compiled/{message-resource,process-guard} artifacts/payload/
+          prefix="immich-folder-watch-windows-$ARCH"
+          unzip -p "artifacts/payload/$prefix.zip" "$prefix/third-party-notices.zip" > "$RUNNER_TEMP/notices.zip"
+          for crate in pxfm vello; do
+            credit="rust/audit/notices/$crate-credits.txt"
+            unzip -p "$RUNNER_TEMP/notices.zip" "repository/$credit" | cmp "$credit" -
+          done
 
       - name: Reconstruct the x64 compiler inputs offline
         if: matrix.arch == 'x64'

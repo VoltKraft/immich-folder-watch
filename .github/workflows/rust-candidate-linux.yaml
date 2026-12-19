@@ -66,6 +66,7 @@ jobs:
           /usr/bin/python3 -B tools/rust-qa/combined-profile/run.py --output "$REVIEW"
           /usr/bin/python3 -B tools/rust-qa/prototype/test_build_linux.py
           /usr/bin/python3 -B tools/rust-qa/prototype/test_portable_notices.py
+          /usr/bin/python3 -IB -m unittest discover -s tools/rust-qa/prototype/offline -p test_notice_inventory.py
           /usr/bin/python3 -B tools/rust-qa/prototype/flatpak/test_bundle_time.py
 
       - name: Compile the release pair offline and verify the reimported bundle

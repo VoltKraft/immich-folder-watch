@@ -267,6 +267,145 @@ class MessageRebuild(unittest.TestCase):
         with patch.object(offline.subprocess, 'run', side_effect=altered), self.assertRaisesRegex(ValueError, 'DLL differs'):
             self.run_driver()
 
+    def test_external_message_tools_are_checked_before_the_private_rebuild(self):
+        import offline_msi_private as private
+
+        self.toolchain.parent.mkdir(parents=True)
+        (self.tools / 'rust').rename(self.toolchain)
+        self.enterContext(patch.object(private.candidate, 'ROOT', self.project))
+        self.enterContext(patch.object(private.shutil, 'which', side_effect=lambda name:
+                          str((self.toolchain / 'bin' if name == 'rustc.exe' else self.sdk) / name)))
+        facts = dict(revision=self.control.revision)
+
+        def compile_messages(revision, output):
+            self.assertEqual(revision, self.control.revision)
+            output.mkdir()
+            for name, tool in self.receipt['tools'].items():
+                path = self.toolchain / self.linker if name == 'rust-lld.exe' else self.sdk / name
+                tool['path'] = str(path.resolve(strict=True))
+            (output / 'compiler.json').write_text(json.dumps(self.receipt))
+            (output / self.dll.name).write_bytes(self.dll.read_bytes())
+
+        self.enterContext(patch.dict(private.candidate.MESSAGE, build=compile_messages))
+        private.rebuild_messages(self.payload, self.work, facts)
+        (self.sdk / 'mc.exe').write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError, 'mc.exe'):
+            private.rebuild_messages(self.payload, self.work, facts)
+
+    def test_failed_network_check_stops_before_the_private_link(self):
+        import offline_msi_private as private
+
+        self.enterContext(patch.object(private.sys, 'platform', 'win32'))
+        self.enterContext(patch.dict(private.os.environ, PROCESSOR_ARCHITECTURE='AMD64', SystemRoot='windows'))
+        with patch.object(private.subprocess, 'run', side_effect=RuntimeError('offline VM')) as guard, \
+                self.assertRaisesRegex(RuntimeError, 'offline VM'):
+            private.check_guest()
+        self.assertIn('Get-NetAdapter', guard.call_args.args[0][-1])
+        self.assertTrue(guard.call_args.kwargs['check'])
+
+
+class PrivateReplay(unittest.TestCase):
+    def setUp(self):
+        import offline_msi_private as private
+        import test_candidate
+        import test_process_guard
+
+        self.private = private
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.area = self.root / 'work'
+        self.payload = self.root / 'payload.zip'
+        self.receipt = self.root / 'build.json'
+        self.revision = test_candidate.REVISION
+
+        test_candidate.inputs(self.root, 'x64')
+        guard = private.process_guard
+        image = test_process_guard.image(0x8664)
+        sha = hashlib.sha256(image).hexdigest()
+        record = guard.receipt_for('x64', self.revision, sha, sha,
+                                   test_process_guard.codegen(offline.TARGET), guard.LIBRARIES['x64'])
+        self.git = self.enterContext(patch.object(private.candidate.subprocess, 'check_output',
+                                     side_effect=[self.revision, 'false', '100'] * 3))
+        self.facts = private.inventory.windows_recipe(self.root, 'x64', self.revision, record, private=True)
+        self.facts.update(sha256='a'*64, repeatedSha256='a'*64)
+        self.receipt.write_text(json.dumps(self.facts))
+        metadata = dict(revision=self.revision, packageSha256=self.facts['archiveSha256'],
+                        repeatSha256=self.facts['archiveSha256'],
+                        entries={k: v for k, v in self.facts['files'].items() if k != 'SHA256SUMS'})
+        self.members = {name: (self.root / name).read_bytes()
+                        for name in (offline.PORTABLE, offline.MESSAGE, offline.COMPILER)}
+        self.members.update({private.GUARD: image, private.GUARD_RECORD: json.dumps(record),
+                             private.PORTABLE_RECORD: json.dumps(metadata)})
+        self.pack()
+
+    def pack(self):
+        with zipfile.ZipFile(self.payload, 'w') as package:
+            for name, data in self.members.items():
+                package.writestr(name, data)
+
+    def verify(self):
+        return self.private.inspect(self.payload, self.receipt, self.revision, offline.digest(self.payload),
+                                    offline.digest(self.receipt), self.area)
+
+    def test_check_only_replays_the_source_bound_recipe_without_linking_or_staging_tools(self):
+        with patch.object(self.private.candidate, 'compile_msi') as link:
+            self.assertEqual(self.verify(), self.facts)
+        link.assert_not_called()
+        self.assertFalse((self.area / 'payload' / self.private.GUARD).exists())
+        self.assertFalse(list(self.area.rglob('*.nupkg')))
+
+    def test_payload_and_receipt_hashes_are_both_checked_before_unpacking(self):
+        for ph, rh in [('0'*64, offline.digest(self.receipt)), (offline.digest(self.payload), '0'*64)]:
+            with self.assertRaisesRegex(ValueError, 'SHA-256'):
+                self.private.inspect(self.payload, self.receipt, self.revision, ph, rh, self.area)
+            self.assertFalse(self.area.exists())
+
+    def test_vendor_or_unmatched_binder_cannot_authorize_private_replay(self):
+        for change in (dict(sdkSha256=self.private.candidate.build.WIX), dict(sourceBinder={}),
+                       dict(sourceBinder=dict(host='arm64')), dict(repeatedSha256='0'*64)):
+            self.receipt.write_text(json.dumps(dict(self.facts, **change)))
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, 'double-build|recipe'):
+                self.verify()
+
+    def test_changed_guard_or_added_tool_in_authenticated_payload_stops_the_build(self):
+        for name in (self.private.GUARD_RECORD, self.private.GUARD, 'wix.nupkg'):
+            with self.subTest(name=name), patch.dict(self.members, {name: b'{}'}):
+                self.pack()
+                with self.assertRaisesRegex(ValueError, 'guard|members'):
+                    self.verify()
+
+    def test_rebuild_refuses_an_unpinned_sdk_before_invoking_any_tools(self):
+        with patch.object(self.private, 'check_guest') as guest, self.assertRaisesRegex(ValueError, 'SHA-256'):
+            self.private.rebuild(self.area, self.facts, offline.digest(self.receipt), self.payload, self.root/'out')
+        guest.assert_not_called()
+
+    def test_rebuild_recompiles_the_guard_and_requires_both_original_output_hashes(self):
+        private = self.private
+        sdk = self.root / 'private.nupkg'
+        sdk.write_bytes(b'local test only')
+        self.enterContext(patch.object(private.candidate, 'PRIVATE_SDK', offline.digest(sdk)))
+        self.enterContext(patch.object(private, 'check_guest'))
+        self.enterContext(patch.object(private, 'rebuild_messages'))
+        link = self.enterContext(patch.object(private.candidate, 'compile_msi'))
+        for wrong in ('prototype.msi', 'build.json', None):
+            output = self.root / ('result-' + str(wrong))
+
+            def repeat(*args, **kwargs):
+                output.mkdir()
+                for name in ('prototype.msi', 'build.json'):
+                    (output / name).write_bytes((name if name != wrong else 'changed').encode())
+
+            facts = dict(self.facts, sha256=hashlib.sha256(b'prototype.msi').hexdigest())
+            link.side_effect = repeat
+            args = (self.area, facts, hashlib.sha256(b'build.json').hexdigest(), sdk, output)
+            if wrong:
+                with self.assertRaisesRegex(ValueError, wrong):
+                    private.rebuild(*args)
+            else:
+                private.rebuild(*args)
+            link.assert_called_with(self.area / 'payload', sdk, output, 'x64', self.revision, private=True)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -1,5 +1,98 @@
 # Disconnected Windows x64 installer assembly
 
+## Offline check with the source-built SDK
+
+Use [offline_msi_private.py](offline_msi_private.py) for the guarded
+x64 candidate built with the reduced 179-file SDK. Run from a clean
+full checkout at the package commit. The archived driver and disc
+procedures below remain specific to the earlier precompiled SDK.
+Keep their inputs separate. The new verifier reads the candidate files
+directly and never creates a compiler disc. Only the operator's local
+machine needs the private NuGet package.
+
+For a Linux recipe comparison use Python 3.11+, Git, GNU coreutils and
+unzip. Set `revision` to the full commit. Set `payload` and `installer`
+to the original `windows-payload-x64-<revision>.zip` and
+`private-rust-msi-x64-<revision>.zip` from the same
+[Windows workflow](../../../../.github/workflows/rust-candidate-windows.yaml).
+Obtain `payload_hash` and `installer_hash` independently from the Actions
+artifact digests, in lowercase hex without the `sha256:` prefix.
+
+```bash
+set -euo pipefail
+umask 077
+test "$(git rev-parse HEAD)" = "$revision"
+test "$(git rev-parse --is-shallow-repository)" = false
+printf '%s  %s\n' "$payload_hash" "$payload" "$installer_hash" "$installer" | sha256sum --strict --check
+review=$(mktemp -d)
+unzip -p "$installer" build.json > "$review/build.json"
+receipt_hash=$(unzip -p "$installer" SHA256SUMS | awk '$2 == "build.json" { print $1 }')
+python3 -IB tools/rust-qa/prototype/msi/offline_msi_private.py "$revision" "$payload" "$review/build.json" \
+  --payload-sha256 "$payload_hash" --receipt-sha256 "$receipt_hash"
+printf '%s\n' "$revision" "$payload_hash" "$receipt_hash"
+```
+
+Expect `recipeMatched: true` and `rebuilt: false`. This checks the six
+payload members, the original guard and compiler record, the portable
+package and event inputs and the recipe including the Windows XML bytes,
+compiler identity and package UUID. It never loads WiX. Keep the printed
+values separately from the input files for the guest comparison.
+
+### Disconnected Windows x64 comparison
+
+**Not run.** Use a licensed disposable [local VM](../../windows-local/README.md)
+with a standard test account, Python x64 3.11+, Git for Windows,
+PowerShell 7.4+, .NET Framework 4.7.2 or newer and the matching Visual
+Studio C++ and Windows SDK tools. See the [Microsoft review](../../../../docs/rust/wix-microsoft.md).
+Use the exact SDK and VC tool versions in the payload's
+`message-resource/compiler.json`. Check out the full candidate history.
+Stage the verified native Rust distribution with
+`bash tools/rust-qa/install-toolchain.sh x86_64-pc-windows-msvc` in Git Bash.
+Stage only the original payload ZIP and authenticated `build.json` as
+reference inputs. No reference MSI is needed.
+
+Before disconnecting, follow the [private WiX procedure](../../../../docs/rust/wix-sdk-build.md#synthetic-msi-qualification)
+through the source hash check. Keep the private package in a fresh
+operator-owned directory on that machine. Run the following in PowerShell
+from the repository root. Never include the package in an offline kit.
+
+```powershell
+$qa = 'tools/rust-qa/prototype/msi'
+$sdk = Join-Path $env:TEMP 'ifw-private.nupkg'
+python -IB "$qa/wix_sdk_build.py" $tar $dotnet $vs --bind-fixtures --save-private $sdk > "$env:TEMP\ifw-sdk.json"
+if ($LASTEXITCODE) { throw 'Private SDK compilation failed' }
+if ((Get-FileHash $sdk).Hash -ne 'e34cf0f5c7b5d8f9e48558d4e7145a3faf42698dc822e4dc392685cc82448938') {
+    throw 'Unexpected reduced SDK'
+}
+```
+
+Disconnect all guest network adapters. In the same session set
+`$revision`, `$payload_hash` and `$receipt_hash` to the verified values and
+`$payload` and `$receipt` to the read-only local input paths. Choose a new
+NTFS output directory.
+
+```powershell
+$env:GITHUB_WORKSPACE = (Get-Location).Path
+. ./tools/rust-qa/enter-windows-build.ps1 -Architecture x64
+$output = Join-Path $env:TEMP 'ifw-offline-checked'
+python -IB "$qa/offline_msi_private.py" $revision $payload $receipt `
+    --payload-sha256 $payload_hash --receipt-sha256 $receipt_hash --rebuild $sdk $output
+if ($LASTEXITCODE) { throw 'Independent offline link failed' }
+Get-FileHash "$output/prototype.msi", "$output/build.json"
+```
+
+Expect `rebuilt: true` and matching hashes for both files. The verifier
+checks the three message tools before rebuilding the resource DLL.
+Only the resolved tool paths may change in its compiler record. The
+original resource receipt still contributes to the package identity.
+The native builder compiles a fresh guard twice and links two MSIs.
+The guard supplied with the payload serves only as comparison evidence.
+Keep the results private and dispose of the guest after recording the
+checks. This test leaves the [cold portable build](../offline/windows/native-guest.md),
+actual installation and upgrade, rollback and installed notices separate.
+
+## Historical disc comparisons
+
 This private comparison starts at the boundary between the payload and link
 jobs in the private Windows workflow.
 It accepts the original portable ZIP, message DLL and message compiler

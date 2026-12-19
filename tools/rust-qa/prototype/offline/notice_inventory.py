@@ -728,9 +728,12 @@ def linux(archive, revision, arch, files, credits, excerpts, zbus):
 
 PRE_DOCUMENT_REVIEW = 'ddebb1f8a463b4f15ee1e1e5607a3b80d85ac676a954e92f5cc4febfa2ec6ba2'
 # The second revision shares the upgrade table checker with the fixture binder.
+# The third verifies the compiler identity and creator for the private SDK.
+# All three use the same installed-document evidence and SPDX decisions.
 DOCUMENT_REVIEWS = {
     '870a78e191a687392539b8c5bedb1a19b1bf776bd1d223e9c1eda08bfb375ed7',
     '76ced956a04361cf3ad64185497d5ecab1a9c1967ec626d2a4d0fa7421dd8a7e',
+    'c5b52635479a95b7eec6b235ce3d9e2a8ea6ad03e2b74a88268a741b7f27b36a',
 }
 
 
