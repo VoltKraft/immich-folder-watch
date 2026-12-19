@@ -105,7 +105,17 @@ def save_upload_source(argv, env, inbox, peer, **settings):
     invoke(argv, env, 'save', draft)
 
 
-def live_batch(worker, root, env):
+def uploads_visible(report, expected, system_log_unavailable):
+    """Wait for full upload records and require the selected log sink's exact outcome."""
+    suffix = ' System log unavailable. Saved in this profile.' if system_log_unavailable else ''
+    lines = [line.partition('[Information] Worker: ')[2] for line in report['activity']
+             if 'Worker: Upload succeeded for ' in line]
+    wanted = [message + suffix for message in expected]
+    assert lines == wanted[:len(lines)], (lines, wanted)
+    return len(lines) == len(wanted)
+
+
+def live_batch(worker, root, env, system_log_unavailable):
     profile, inbox = root / 'batch-profile', root / 'Batch'
     inbox.mkdir()
     argv = [worker, '--profile', profile]
@@ -125,23 +135,20 @@ def live_batch(worker, root, env):
                     initial, = state(db)['sync_entries']
                     assert initial['asset_id'] == first_id and watcher.poll() is None
                     first_line = f'Upload succeeded for {inbox / "existing.jpg"} (Album: , AssetId: {first_id}).'
-                    snapshot = wait_report(updates, lambda r: any(s.endswith(first_line) for s in r['activity']), 8)
-                    assert sum(s.endswith(first_line) for s in snapshot['activity']) == 1
+                    snapshot = wait_report(updates, lambda r: uploads_visible(r, [first_line], system_log_unavailable), 8)
                     assert all(second_id not in line for line in snapshot['activity'])
                 finally:
                     peer.release.set()
                 done = wait_report(reports, lambda r: r['uploaded'] == 2, 15)
                 assert not done['failed'] and stop(watcher) == 0
             second_line = f'Upload succeeded for {inbox / FILENAME} (Album: , AssetId: {second_id}).'
-            final = wait_report(updates, lambda r: any(s.endswith(second_line) for s in r['activity']), 8)
-            assert sum(s.endswith(first_line) for s in final['activity']) == 1
-            assert sum(s.endswith(second_line) for s in final['activity']) == 1
+            wait_report(updates, lambda r: uploads_visible(r, [first_line, second_line], system_log_unavailable), 8)
             reader.stdin.close()
             assert reader.wait(timeout=8) == 0
         assert {row['asset_id'] for row in state(db)['sync_entries']} == {first_id, second_id}
         assert [p['id'] for p in peer.posts] == [first_id, second_id]
         return dict(firstId=first_id, secondId=second_id, firstVisibleDuringSecondUpload=True,
-                    confirmedPhotos=2, successLines=2)
+                    confirmedPhotos=2, successLines=2, systemLogUnavailable=system_log_unavailable)
 
 
 class RefuseUpload(Peer):
@@ -198,7 +205,10 @@ def file_errors(worker, root, env, old):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('worker', type=Path)
-    parser.add_argument('--old-control', action='store_true', help='check the earlier unmasked CLI reports')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--old-control', action='store_true', help='check the earlier unmasked CLI reports')
+    modes.add_argument('--expect-system-log-unavailable', action='store_true',
+                       help='require both upload lines to report the unavailable system log')
     args = parser.parse_args()
     worker = args.worker.resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix='ifw-live-history-') as name:
@@ -210,7 +220,7 @@ def main():
                       fileErrors=file_errors(worker, root, env, args.old_control))
         if not args.old_control:
             result['history'] = history(worker, root, env)
-            result['batch'] = live_batch(worker, root, env)
+            result['batch'] = live_batch(worker, root, env, args.expect_system_log_unavailable)
         print(json.dumps(result, indent=2))
 
 

@@ -27,10 +27,13 @@ class ProfileSuccessor(unittest.TestCase):
         check(self.first, self.next, self.bundle)
 
     def test_reject_other_commits_and_ref(self):
+        def changed(commit):
+            return commit[:-1] + ('1' if commit.endswith('0') else '0')
+
         for first, later in (
                 (self.next, dict(self.first, bundleSha256=self.next['bundleSha256'])),
-                (dict(self.first, commit=self.first['commit'][:-1] + '0'), self.next),
-                (self.first, dict(self.next, commit=self.next['commit'][:-1] + '0')),
+                (dict(self.first, commit=changed(self.first['commit'])), self.next),
+                (self.first, dict(self.next, commit=changed(self.next['commit']))),
                 (self.first, dict(self.next, ref=self.next['ref'] + '-other'))):
             with self.subTest(first=first, later=later), self.assertRaises(ValueError):
                 check(first, later, self.bundle)
@@ -97,6 +100,18 @@ class ApplicationPathsSuccessor(ProfileSuccessor):
 
     def test_reject_skipped_predecessor(self):
         earlier = dict(self.first, commit='4faffd4eb8c92d4def38bd8705bfcbdf3f83b134f7e880df5cc5095afb60dbeb')
+        with self.assertRaises(ValueError):
+            check(earlier, self.next, self.bundle)
+
+
+class StopSuccessor(ProfileSuccessor):
+    def setUp(self):
+        super().setUp()
+        self.first['commit'] = '6671ea4a7897c008d5042012cdb26e3a433c07161678554157064219a34c4d8a'
+        self.next['commit'] = '4f720ee5a9c50303e6d61eb1405742ecf6320ace86689e44dbd1fad234d77e40'
+
+    def test_reject_skipped_predecessor(self):
+        earlier = dict(self.first, commit='e39ff2ddedce3e6ba6d02ca5f2b001bc2ac415c9e6baa0b726b39c7e08c41a95')
         with self.assertRaises(ValueError):
             check(earlier, self.next, self.bundle)
 

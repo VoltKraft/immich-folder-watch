@@ -4,7 +4,7 @@ from typing import NamedTuple
 
 CONTROL = 'cf96c667483b4b6d4bffa360eac7872e8fbd4976'
 CANDIDATE = '182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d'
-ARCHIVED = '56a250079d0ebbe4f2751c9714648ad801ea706e'
+ARCHIVED = '07e3a7efc245916cccf2236985b6cb91d56fd93c'
 ARCHIVE = 'portable/immich-folder-watch-linux-x64.tar.gz'
 RECEIPT = 'flatpak/build.json'
 BUNDLE = 'flatpak/immich-folder-watch.flatpak'
@@ -22,6 +22,9 @@ INPUTS = {
     '6db1b8ece884a478711654c55f791936b1730699': ArchiveInput(
         50237958277, 17201246010, 'candidate-6db1b8ec.sha256',
         '4b8c6882b21d91c197f69fe6f4acc4f9ac2fa9e27b80d2e4d792ceddaa152024'),
+    '07e3a7efc245916cccf2236985b6cb91d56fd93c': ArchiveInput(
+        50489928469, 17309764893, 'candidate-07e3a7ef.sha256',
+        'a8c4060b1fe0e66db972789aa6f1510f0deaa80c734bfc87be36e39e50872c4e'),
     '56a250079d0ebbe4f2751c9714648ad801ea706e': ArchiveInput(
         50349548905, 17250058549, 'candidate-56a25007.sha256',
         '3411d0b438745233000170132a2b6d2129d481a5c74ac0f4546a45cd87b9c051'),
@@ -227,6 +230,10 @@ OUTPUTS = {
         'c9bf5c7908543a8639a4dac819562277534153f9553f5f6e54d641d0a86ee8d7',
         '32e066b48d730678f6cae2d4d2516b5d26bbf66aed733fbb5df12cb3ad9ca2b6',
         '56a5807b54f00aefa071efa3210104e50f4cf70cd94fa78cf28e0b71c345737a'),
+    '07e3a7efc245916cccf2236985b6cb91d56fd93c': (
+        'd670afd2126e872d5eca218dfadaba6476ed0b42401fcfe5dd9a2eea0a61b614',
+        '8cacbd4de654d40915e564479139d37e72978320c03aaf4eab11f8bade525009',
+        '6bc6044430d86c8b5d80c4b2dfeaa5e61fb2bf44dfd7e99a7be89767cb086f97'),
     '56a250079d0ebbe4f2751c9714648ad801ea706e': (
         '845625f9b552dd2e1d2300dfd6b6f2c75a0ab9663316348ea568a7f39028ed48',
         '2e43d3ae4e0882c45f01522320b371dc3cce921b96f868ceb36502e71d25169f',

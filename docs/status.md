@@ -132,6 +132,30 @@ All 103 Cargo controls passed. Check donor notices and the descriptions
 derived from UAX #44 separately. The remaining 133 source decisions
 and the actual package assessment are open.
 
+### Linux desktop and source replay at 07e3a7ef
+
+All four jobs in the [private Linux build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928469)
+passed, including the portable and installed GNOME smoke tests. All ten
+Linux Actions ZIPs matched their original IDs, byte counts and SHA-256
+digests. The [archive list](rust/candidate-07e3a7ef.sha256) begins with
+the verified Linux downloads. Both private replay workflows now select
+the authenticated x64 source archive and all three output digests.
+18 replay tests and 27 installed successor tests passed. The new
+OSTree commit ends in zero, so the negative test must choose a different
+digit when corrupting it. Only the previous installed control may advance
+through the new adjacent pair.
+
+The [live log](../tools/rust-qa/prototype/live_log.py) observer timed out
+twice when the normal system journal was absent. Its new opt-in mode
+requires the complete profile fallback suffix in both upload records.
+Both synthetic controls and separate packaged trials with a private
+journal and without a journal passed. No change to product logging.
+
+All 18 earlier x64 Flatpak controls were recovered from authenticated
+downloads. The login suite passed 49 of 51 checks. One historical case
+still lacks the local `00ef48f4` menu receipt and another skipped the
+private `bb98cf11` run 05. No new desktop observation was inferred.
+
 ## Cloud handoff after the upload stop fix
 
 Use the [Cloud instructions](rust/codex-cloud.md) on `rewrite/rust` and

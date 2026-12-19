@@ -440,6 +440,10 @@ input or EOF. A refused filename containing a synthetic API key exercises
 live progress, file errors and saved activity. Use `--old-control` on
 `2261254` for the earlier unmasked CLI reports.
 
+In an isolated session without a system log, append
+`--expect-system-log-unavailable`. Both upload lines must include the exact
+profile fallback. Run the ordinary journal trial separately.
+
 To check the permission report in the GNOME editor, run
 `gnome_desktop.py --exe /path/to/immich-folder-watch --output /private/new-directory --check-permission-draft`.
 The private HTTP peer can hold the last permission request while the user
