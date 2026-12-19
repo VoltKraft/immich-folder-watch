@@ -86,6 +86,43 @@ The two large import probes repeated with the same reports after adding
 the blank-identity guards. These were isolated tests without a live user
 profile. The log comparison used a private journal receiver.
 
+### Linux package and private host helper for 07e3a7ef
+
+The [x64 and experimental aarch64 jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928469)
+built both bundles. The x64 job used an isolated Immich 3.4.2 server
+and verified ten permissions, original bytes and no duplicate on restart.
+The x64 package worker has SHA-256
+`eeb322300b685aff6f16ce06bb6df38fe0f451fc6093be9b0ed6659e1fed7dfb`.
+All seven portable checksums passed. The Stop and disconnect observers
+passed four cases each. Eleven additional comparisons passed, including
+the private journal receiver with 48 records, synchronization, checkpoint
+recovery, overlapping deletion, remote names, album removal, connection
+stop, native watch, batching, connection history and status. The namespace
+script also passed with the packaged worker.
+
+The [archived imports](../tools/rust-qa/prototype/shipping-handover/README.md#import-the-archived-signed-worker-profiles)
+passed on this x64 worker with both synthetic .NET donors from
+`182d21a4`. Two read-only containers had only loopback, fresh temporary
+homes and empty OSTree repositories. Each donor passed five database
+states in three modes and three refusals without a matching WAL index.
+The report digests for x64 and ARM64 donor data were
+`be238176c0db2f5a2acc501a229c39337fd9fad55553243335abf05e0ddec4e2`
+and `c735dd9876209789bed1cc39f396c7d2feafc7112e80eb5d80a5bbf1a16f8f7d`.
+
+The [private upgrade helper](../tools/rust-qa/prototype/flatpak/README.md#authorize-an-installed-x64-successor)
+proposal matched the x64 bundle, original receipt, portable pair,
+compiler, inventory, OSTree metadata and permissions after reimport.
+The reviewed patch digest was
+`91031eaebfc25930567ad39765aff91dbafcc8e3620e214723d8f1a8b5c8b110`.
+Keep this helper separate from the four packages. Its two new Rust
+tests passed. The repeated Cloud run passed 778 selected Rust tests,
+all six deferred or opt-in tests separately, four HTTP cases and six
+loopback comparisons. All 41 generator, 22 logout, six mount, five
+release-link and twelve performance harness tests passed, as did the
+new login receipt comparison. Two historical login tests initially lacked
+`00ef48f4` and a private historical result was unavailable. The actual
+signed desktop transition, guest login, logout and performance remain open.
+
 ## Cloud handoff after the upload stop fix
 
 Use the [Cloud instructions](rust/codex-cloud.md) on `rewrite/rust` and

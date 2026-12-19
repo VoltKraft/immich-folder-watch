@@ -1,6 +1,8 @@
 # Fedora Workstation login check
 
-Use this test for the x64 Flatpak at `00ef48f4`, `bb98cf11`, `37a79e77`,
+Use the x64 Flatpak at `07e3a7ef` for the upload shutdown check.
+`56a25007` is excluded because of the earlier shutdown failure.
+Historical controls include `00ef48f4`, `bb98cf11`, `37a79e77`,
 `2d37d918`, `58d54666`, `f6ca516c`, `83b43f00`, `ebfbe9f5`, `9bd98eb0`,
 [the `3c272064` tray build](../../../../../docs/rust/candidate-artifacts.md#windows-tray-activation-at-3c272064),
 [the `eb9e9adb` rendering build](../../../../../docs/rust/candidate-artifacts.md#windows-scan-rendering-at-eb9e9adb),
@@ -8,7 +10,7 @@ Use this test for the x64 Flatpak at `00ef48f4`, `bb98cf11`, `37a79e77`,
 [the `586c6c36` activation build](../../../../../docs/rust/candidate-artifacts.md#windows-retained-activation-at-586c6c36),
 [the `bc7b7918` hidden editor build](../../../../../docs/rust/candidate-artifacts.md#windows-hidden-editor-at-bc7b7918),
 [the `d0e8d92e` upload fix](../../../../../docs/rust/candidate-artifacts.md#editor-disconnect-at-d0e8d92e),
-the `bcb582c1` session monitor, the `6db1b8ec` Documents portal fix or the
+the `bcb582c1` session monitor, the `6db1b8ec` Documents portal fix and the
 `56a25007` recovery path change.
 The original observers and the private output directory stay at `00ef48f4`. The
 [private menu check](../menu-guest/README.md) covers the app grid.
@@ -60,16 +62,28 @@ volume ran short during the GL import after the Platform installation.
 
 ## Another reviewed package on the same runtime
 
-Keep the same `qa` and `out` values and reuse the verified runtime
-export. Run a separate preflight for each candidate. When the checkout
-has less free space than OSTree requires, set `TMPDIR` to a private
-directory on a filesystem with enough room for the temporary runtime
-repository. Keep `HOME`, both original bundles and the persistent
+The candidate receipt and held-upload controls can be checked without
+a guest. The full `test_login.py` suite also needs the older local package
+archives and the original menu receipt. From the repository root run
+
+```sh
+qa=tools/rust-qa/prototype/flatpak/login-guest
+python3 -IB -m unittest discover -s "$qa" -p test_login.py -k test_stop_candidate
+python3 -IB -m unittest discover -s "$qa" -p test_end_upload.py
+```
+
+Check the OSTree commit and both image digests in the receipt.
+The held-upload inputs must be byte-identical to `d0e8d92e`.
+For the guest, keep the same `qa` and `out` values from preparation above
+and reuse the verified runtime export. Run a separate preflight for each
+candidate. When the checkout has less free space than OSTree requires,
+set `TMPDIR` to a private directory on a filesystem with enough room for
+the temporary runtime repository. Keep `HOME`, both original bundles and the persistent
 evidence in the same locations. Check both sets of detached metadata
 against the signed deployment and verify the OSTree objects before launch.
 
 ```sh
-candidate=56a250079d0ebbe4f2751c9714648ad801ea706e
+candidate=07e3a7efc245916cccf2236985b6cb91d56fd93c
 env HOME="$PWD/$out" TMPDIR="$PWD/$out" python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 1
 ```
 
@@ -77,7 +91,8 @@ After independently checking the new package, add one `PACKAGES` entry
 in [sources.py](sources.py). Use the full Git commit as the key. The
 pair contains the SHA-256 of `build.json` followed by the SHA-256 of
 `immich-folder-watch.flatpak`. The two files must be together under
-that commit's `local-1218/rust-flatpak-x86_64` for `bcb582c1`, `6db1b8ec` and `56a25007`,
+that commit's `cloud-1219/rust-flatpak-x86_64` for `07e3a7ef`,
+`local-1218/rust-flatpak-x86_64` for `bcb582c1`, `6db1b8ec` and `56a25007`,
 `local-1217/rust-flatpak-x86_64` for `d0e8d92e`,
 `local-1216/rust-flatpak-x86_64` for `83b43f00`, `ebfbe9f5`,
 `9bd98eb0`, `3c272064`, `eb9e9adb`, `89770be3`, `586c6c36` and `bc7b7918`,
@@ -100,10 +115,8 @@ menu test are required. Run the launch with the normal host home.
 Leave the host account, system installation and desktop unchanged.
 
 ```sh
-# Select just one revision once the slot is free.
-python3 -IB "$qa/launch.py" --attempt 1 --launch
-# For a later pair, use the candidate from its preflight.
-# python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 1 --launch
+# Select the same revision and attempt as the candidate preflight.
+python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 1 --launch
 ```
 
 QEMU uses 4096 MiB, a virtual graphics device, no NIC, no host shares
@@ -220,9 +233,9 @@ or startup in a personal desktop profile.
 
 ## End the session during an upload
 
-Use this additional test only for the reviewed `56a25007`, `6db1b8ec`, `bcb582c1` and
-`d0e8d92e` Flatpaks. It uses the same signed Live image, runtime bundles
-and storage budget. The guest supervisor provides a synthetic peer on its
+Run this additional test on `07e3a7ef`. The pinned earlier session-end
+packages are historical controls. Use the same signed Live image, runtime
+bundles and storage budget. The guest supervisor provides a synthetic peer on its
 own loopback interface. This mode runs without Docker or an application
 relay. The seed includes the three
 pinned [editor disconnect](../../editor-disconnect.md) Python inputs
@@ -242,7 +255,7 @@ Only the automatically created GNOME Live account inside the disposable
 guest is logged out.
 
 ```sh
-candidate=56a250079d0ebbe4f2751c9714648ad801ea706e
+candidate=07e3a7efc245916cccf2236985b6cb91d56fd93c
 python3 -IB -m unittest discover -s "$qa" -p 'test_*.py'
 env HOME="$PWD/$out" TMPDIR="$PWD/$out" python3 -IB "$qa/launch.py" \
   --revision "$candidate" --attempt 1 --logout-upload
@@ -250,7 +263,7 @@ env HOME="$PWD/$out" TMPDIR="$PWD/$out" python3 -IB "$qa/launch.py" \
 python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 1 --logout-upload --launch
 ```
 
-The preflight and run directories use the suffix `-logout-upload-56a25007-01`.
+The preflight and run directories use the suffix `-logout-upload-07e3a7ef-01`.
 Preserve `prepared.json`, `inputs.sha256`, `events.jsonl` and the final
 `verified.json`. Inspect the last confirmed stage if the guest stopped early.
 

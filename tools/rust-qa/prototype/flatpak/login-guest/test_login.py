@@ -491,6 +491,23 @@ class Login(unittest.TestCase):
             with self.assertRaises(ValueError):
                 sources.package_record(other, fresh, bundle.stat().st_size)
 
+    def test_stop_candidate_against_its_own_receipt(self):
+        path, pin = sources.package(sources.STOP_REVISION)
+        self.assertEqual(path.parent.parent.name, "cloud-1219")
+        self.assertEqual(pin["commit"], "4f720ee5a9c50303e6d61eb1405742ecf6320ace86689e44dbd1fad234d77e40")
+        self.assertEqual(pin["images"], {
+            "immich-folder-watch": "71e7f256f51fc938a9948662d924df7b8d70dffc1434909d2368adda9941a4a4",
+            "immich-folder-watch-worker": "eeb322300b685aff6f16ce06bb6df38fe0f451fc6093be9b0ed6659e1fed7dfb",
+        })
+        receipt = json.loads(path.with_name("build.json").read_bytes())
+        with self.assertRaises(ValueError):
+            sources.package_record(sources.PATHS_REVISION, receipt, path.stat().st_size)
+        old_receipt, old_bundle = sources.PACKAGES[sources.PATHS_REVISION]
+        for pair in ((old_receipt, pin["sha256"]), (pin["receiptSha256"], old_bundle)):
+            with self.subTest(pair=pair), patch.dict(sources.PACKAGES, {sources.STOP_REVISION: pair}):
+                with self.assertRaises(ValueError):
+                    sources.package(sources.STOP_REVISION)
+
     def test_candidate_and_driver_packages_cannot_be_mixed(self):
         driver = "00ef48f4fca976135323ff8f360a69aab3244cb1"
         candidate = "bb98cf11ca2b64e9f710f77fe8d7f1dbee013170"

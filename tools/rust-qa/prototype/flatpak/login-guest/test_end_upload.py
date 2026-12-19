@@ -53,7 +53,8 @@ def sample():
 
 class Archive(unittest.TestCase):
     def test_candidate_uses_the_same_held_reply_inputs_and_its_own_receipt(self):
-        for revision in (sources.SESSION_REVISION, sources.DOCUMENTS_REVISION, sources.PATHS_REVISION):
+        for revision in (sources.SESSION_REVISION, sources.DOCUMENTS_REVISION, sources.PATHS_REVISION,
+                         sources.STOP_REVISION):
             with self.subTest(revision=revision):
                 events, report = sample()
                 report["revision"] = revision

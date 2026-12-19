@@ -33,14 +33,14 @@ Use the Linux x64 host with the private Flatpak inputs described in the
 [signed handover](../../prototype/shipping-handover/README.md), the pinned
 December 2 Platform and GL deployments, and the original candidate bundle
 beside its `build.json`. The default path is under
-`artifacts/rust/prototype/<full revision>/local-1218/rust-flatpak-x86_64/`.
+`artifacts/rust/prototype/<full revision>/cloud-1219/rust-flatpak-x86_64/`.
 Use `--bundle PATH` if that verified download lives elsewhere. Run from
 the repository root with Python 3.12 or newer.
 
 ```bash
 qa=tools/rust-qa/performance/product
 revision=$(cd "$qa" && python3 -B -c 'import compare; print(compare.REVISION)')
-out="artifacts/rust/prototype/$revision/local-1218/checks/gnome-budget"
+out="artifacts/rust/prototype/$revision/cloud-1219/checks/gnome-budget"
 python3 -B "$qa/compare.py" --check-inputs
 python3 -B -m unittest discover -s "$qa" -p 'test_*.py'
 ```
