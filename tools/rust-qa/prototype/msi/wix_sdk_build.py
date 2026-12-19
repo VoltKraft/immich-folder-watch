@@ -435,7 +435,8 @@ def package(layout, dotnet):
     return report
 
 
-def build(source, dotnet, vs, *, binder=False):
+def build(source, dotnet, vs, *, binder=False, save_private=None):
+    require(save_private is None or binder, 'Cannot export the full SDK')
     require(sys.platform == 'win32', 'Requires Windows and Visual Studio')
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
@@ -463,6 +464,10 @@ def build(source, dotnet, vs, *, binder=False):
             report['binding'] = binding.qualify(archive, report['package'], root)
             audit.check_binding(report, audit.host_files(files, 'x64'))
             report.update(sdkExecuted=True, msiBuilt=True)
+            if save_private is not None:
+                verify_layout(report, True)
+                require(binding.build.digest(archive) == binding.candidate.PRIVATE_SDK, 'Review normalized SDK digest')
+                put(save_private, archive.read_bytes())
         return report
 
 
@@ -492,7 +497,9 @@ if __name__ == '__main__':
         parser.add_argument(argument, type=Path)
     parser.add_argument('--bind-fixtures', action='store_true',
                         help='Omit merge and validation assets and bind two synthetic targets twice')
+    parser.add_argument('--save-private', type=Path, help='Retain the verified reduced package locally for direct binding')
     args = parser.parse_args()
-    receipt = build(args.source.resolve(), args.dotnet.resolve(), args.vs.resolve(), binder=args.bind_fixtures)
+    receipt = build(args.source.resolve(), args.dotnet.resolve(), args.vs.resolve(),
+                    binder=args.bind_fixtures, save_private=args.save_private)
     verify_layout(receipt, args.bind_fixtures)
     print(json.dumps(receipt, indent=2, sort_keys=True))

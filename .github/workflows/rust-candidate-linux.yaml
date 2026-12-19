@@ -76,6 +76,12 @@ jobs:
           /usr/bin/python3 -B "$proto/build_linux.py" "$GITHUB_SHA" --arch "$ARCH" "${options[@]}" \
             --notices "$REVIEW/inventory.json" --output "$OUT/portable"
           archive="$OUT/portable/immich-folder-watch-$PLATFORM.tar.gz"
+          # Check the two final source decisions in the actual portable notices.
+          tar -xOzf "$archive" "immich-folder-watch-$PLATFORM/third-party-notices.zip" > "$RUNNER_TEMP/notices.zip"
+          for crate in pxfm vello; do
+            credit="rust/audit/notices/$crate-credits.txt"
+            unzip -p "$RUNNER_TEMP/notices.zip" "repository/$credit" | cmp "$credit" -
+          done
           read -r digest _ < <(sha256sum "$archive")
           /usr/bin/python3 -B "$proto/flatpak/build.py" --revision "$GITHUB_SHA" --arch "$ARCH" \
             --archive "$archive" --sha256 "$digest" --notices "$REVIEW/inventory.json" --output "$OUT/flatpak"

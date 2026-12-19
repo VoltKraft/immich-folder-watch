@@ -1,4 +1,5 @@
 """Build and independently inspect the private MSI's immediate process check."""
+import argparse
 import json
 import os
 from pathlib import Path
@@ -184,3 +185,15 @@ def compile_guard(destination, arch, revision):
         with (destination / BINARY).open('xb') as out:
             out.write(image.read_bytes())
         return receipt
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('arch', choices=TARGETS)
+    parser.add_argument('revision')
+    parser.add_argument('output', type=Path)
+    args = parser.parse_args()
+    receipt = compile_guard(args.output, args.arch, args.revision)
+    with (args.output / 'compiler.json').open('x', encoding='utf-8', newline='\n') as stream:
+        json.dump(receipt, stream, indent=2, sort_keys=True)
+        stream.write('\n')

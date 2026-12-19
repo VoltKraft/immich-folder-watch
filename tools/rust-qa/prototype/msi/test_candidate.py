@@ -81,6 +81,30 @@ class PrivateInstaller(unittest.TestCase):
             facts, path = candidate.prepare(folder, Path(work), arch, REVISION, guard)
             return facts, ET.parse(path)
 
+    def test_private_recipe_replaces_sdk_and_preserves_upgrade_family(self):
+        for arch in candidate.TARGETS:
+            with self.subTest(arch=arch), tempfile.TemporaryDirectory() as work:
+                inputs(Path(work), arch)
+                guard = dict(revision=REVISION, architecture=arch, target=candidate.TARGETS[arch],
+                             sha256='d' * 64, repeatedSha256='d' * 64)
+
+                def recipe(private, receipt):
+                    with patch.object(candidate.subprocess, 'check_output', side_effect=[REVISION, 'false', '100']):
+                        return inventory.windows_recipe(Path(work), arch, REVISION, receipt, private=private)
+
+                old, new = recipe(False, guard), recipe(True, guard)
+                self.assertEqual(new['sdkSha256'], candidate.PRIVATE_SDK)
+                self.assertEqual(old['sdkSha256'], build.WIX)
+                self.assertEqual(new['sourceBinder']['host'], 'x64')
+                self.assertNotEqual(new['packageCode'], old['packageCode'])
+                for field in ('productCode', 'upgradeCode', 'processGuard', 'files', 'templateSha256'):
+                    self.assertEqual(new[field], old[field])
+                with self.assertRaisesRegex(ValueError, 'native guard'):
+                    recipe(True, None)
+                with self.assertRaisesRegex(ValueError, 'Different private SDK'):
+                    candidate.private_tools(Path(work) / ('immich-folder-watch-windows-' + arch + '.zip'),
+                                            Path(work) / 'tools')
+
     def test_guard_replaces_both_util_actions_before_refusal(self):
         ns = candidate.NAMESPACE
         for arch, target in candidate.TARGETS.items():

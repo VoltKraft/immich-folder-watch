@@ -56,6 +56,10 @@ class SdkTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'layout'):
                 sdk.verify_layout(report, False)
 
+    def test_full_sdk_cannot_be_exported(self):
+        with self.assertRaisesRegex(ValueError, 'Cannot export'):
+            sdk.build(None, None, None, save_private=Path('never.nupkg'))
+
     def test_require_the_original_archive_before_staging(self):
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work)

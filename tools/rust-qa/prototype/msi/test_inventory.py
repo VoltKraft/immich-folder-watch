@@ -177,7 +177,7 @@ class ProcessGuardInventory(unittest.TestCase):
                 patch.object(inventory, 'portable_members', return_value=({}, portable)):
             inventory.main([str(p) for p in (self.msi, self.receipt, self.portable, self.output)]
                            + ['--event-compiler', str(self.compiler), '--process-guard'])
-            recipe.assert_called_once_with(self.portable.parent, 'x64', self.recipe['revision'], self.guard)
+            recipe.assert_called_once_with(self.portable.parent, 'x64', self.recipe['revision'], self.guard, private=False)
 
     def test_guard_dll_receipt_and_source_inventory(self):
         self.run_inventory()

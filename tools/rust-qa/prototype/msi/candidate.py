@@ -20,6 +20,8 @@ ROOT = HERE.parents[3]
 sys.path.insert(0, str(HERE.parent))
 import windows_codegen
 
+# Normalized reduced SDK at 13ff2f92. The full compile-only layout is never executable here.
+PRIVATE_SDK = 'e34cf0f5c7b5d8f9e48558d4e7145a3faf42698dc822e4dc392685cc82448938'
 TARGETS = {arch: target for target, arch in windows_codegen.ARCHITECTURES.items()}
 FAMILIES = {'x64': build.FAMILY, 'arm64': uuid.uuid5(build.FAMILY, 'experimental arm64')}
 NAMESPACE = '{http://wixtoolset.org/schemas/v4/wxs}'
@@ -88,7 +90,7 @@ def source(work, arch, *, guarded=False):
     return path
 
 
-def prepare(inputs, work, arch, revision, guard=None):
+def prepare(inputs, work, arch, revision, guard=None, *, private=False):
     facts = identity(arch, revision)
     target = facts['target']
     prefix = 'immich-folder-watch-windows-' + arch
@@ -149,37 +151,70 @@ def prepare(inputs, work, arch, revision, guard=None):
                  builderSha256=build.digest(Path(__file__)), baseBuilderSha256=build.digest(Path(build.__file__)),
                  templateSha256=build.digest(template),
                  eventMessages=dict(name=dll.name, sha256=build.digest(dll), compilerSha256=build.digest(compiler)))
+    if private:
+        import wix_sdk_bind as binder
+        if guard is None:
+            raise ValueError('The private SDK requires the native guard')
+        binder.wix_microsoft.check_template(template.read_bytes(), arch)
+        facts.update(sdkSha256=PRIVATE_SDK, sourceBinder=dict(
+            host='x64', compilerSha256=binder.BINDER, sourceSha256=binder.wix_microsoft.WIX_SOURCE,
+            creator=binder.CREATOR))
     facts['packageCode'] = '{' + str(uuid.uuid5(FAMILIES[arch], json.dumps(facts, sort_keys=True))).upper() + '}'
     return facts, template
 
 
-def compile_msi(inputs, sdk, destination, arch, revision):
-    if sys.platform != 'win32' or build.digest(sdk) != build.WIX:
+def private_tools(sdk, folder):
+    """Select the reviewed x64 CLI even for ARM64 packages. Never unpack the SDK as a tree."""
+    import wix_sdk_bind as binder
+    if build.digest(sdk) != PRIVATE_SDK:
+        raise ValueError('Different private SDK')
+    with zipfile.ZipFile(sdk) as archive:
+        files = {name: binder.sha(archive.read(name)) for name in archive.namelist()
+                 if name.startswith(binder.HOST)}
+    selected = binder.extract(sdk, dict(sha256=PRIVATE_SDK, files=files), folder)
+    if binder.canonical(selected) != binder.BINDER:
+        raise ValueError('Different private compiler')
+    return selected
+
+
+def compile_msi(inputs, sdk, destination, arch, revision, *, private=False, guard_inputs=None):
+    if sys.platform != 'win32' or build.digest(sdk) != (PRIVATE_SDK if private else build.WIX):
         raise ValueError('Native Windows and the pinned WiX 6.0.2 SDK are required')
     import process_guard
     destination.mkdir(parents=True, exist_ok=False)
     with tempfile.TemporaryDirectory(dir=destination) as tmp:
         area = Path(tmp)
         tools = 'tools/net472/' + arch + '/'
-        guard = process_guard.compile_guard(area, arch, revision)
         binary = area / 'process-guard.dll'
+        if guard_inputs is None:
+            guard = process_guard.compile_guard(area, arch, revision)
+        else:
+            guard = json.loads((guard_inputs / 'compiler.json').read_bytes())
+            shutil.copyfile(guard_inputs / binary.name, binary)
         process_guard.verify_guard(binary, arch, guard)
-        with zipfile.ZipFile(sdk) as archive:
-            for name in archive.namelist():
-                if name.startswith(tools):
-                    archive.extract(name, area)
+        if private:
+            tools = 'binder'
+            selected = private_tools(sdk, area / tools)
+        else:
+            with zipfile.ZipFile(sdk) as archive:
+                for name in archive.namelist():
+                    if name.startswith(tools):
+                        archive.extract(name, area)
         results = []
         for iteration in ('1', '2'):
             work = area / iteration
             work.mkdir()
-            facts, template = prepare(inputs, work, arch, revision, guard)
+            facts, template = prepare(inputs, work, arch, revision, guard, private=private)
             msi = work / 'prototype.msi'
             command = [area / tools / 'wix.exe', 'build', '-arch', arch, '-pdbtype', 'none',
                        '-d', 'ProcessGuard=' + str(binary),
                        '-d', 'EventMessages=' + str(work / build.EVENT_DLL), '-d', 'Payload=' + str(work / 'files'),
                        '-d', 'Version=' + facts['version'], '-d', 'ProductCode=' + facts['productCode'],
                        '-intermediateFolder', work / 'obj', '-o', msi, template]
-            subprocess.run(command, cwd=work, check=True, timeout=300)
+            if private and selected != {p.name: build.digest(p) for p in (area / tools).iterdir()}:
+                raise ValueError('Compiler files changed')
+            subprocess.run(command, cwd=work, check=True, timeout=300,
+                           env=dict(os.environ, WIX_EXTENSIONS=str(work / 'extensions')))
             build.normalize_summary(msi, facts['packageCode'])
             build.normalize_root_time(msi)
             results.append((facts, build.digest(msi)))
@@ -198,5 +233,8 @@ if __name__ == '__main__':
     parser.add_argument('inputs', type=Path)
     parser.add_argument('sdk', type=Path)
     parser.add_argument('destination', type=Path)
+    parser.add_argument('--private', action='store_true', help='Require the independent 179-file SDK')
+    parser.add_argument('--guard-inputs', type=Path, help='Native guard and compiler receipt for the target')
     args = parser.parse_args()
-    compile_msi(args.inputs.resolve(), args.sdk, args.destination.resolve(), args.arch, args.revision)
+    compile_msi(args.inputs.resolve(), args.sdk, args.destination.resolve(), args.arch, args.revision,
+                private=args.private, guard_inputs=args.guard_inputs)

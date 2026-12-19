@@ -319,11 +319,11 @@ def resource_pin(facts):
     return update.RESOURCE
 
 
-def windows_recipe(directory, arch, revision, guard=None):
+def windows_recipe(directory, arch, revision, guard=None, *, private=False):
     """Reconstruct the bytes emitted by ElementTree on the native WiX host."""
     import candidate
     with tempfile.TemporaryDirectory() as work:
-        expected, template = candidate.prepare(directory, Path(work), arch, revision, guard=guard)
+        expected, template = candidate.prepare(directory, Path(work), arch, revision, guard=guard, private=private)
         # The XML writer uses native newlines even with encoding='utf-8'.
         # Only the Windows byte stream is admissible, including its derived UUID.
         xml = template.read_bytes().replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
@@ -453,12 +453,15 @@ def verify_candidate(msi, facts, portable, compiler):
     """Repeat the recipe from the original portable ZIP and check the compiled transaction."""
     arch = facts['architecture']
     require(compiler == portable.parent / 'message-resource/compiler.json', 'Use the original candidate inputs')
-    expected = windows_recipe(portable.parent, arch, facts['revision'], facts.get('processGuard'))
+    expected = windows_recipe(portable.parent, arch, facts['revision'], facts.get('processGuard'),
+                              private='sourceBinder' in facts)
     require(expected == {k: v for k, v in facts.items() if k not in ('sha256', 'repeatedSha256')},
             'MSI recipe differs from the original product inputs')
     summary = subprocess.check_output(['msiinfo', 'suminfo', msi], text=True, env={**os.environ, 'LC_ALL': 'C'})
     require(re.search(rf'^template:\s*{arch};', summary, re.I | re.M) and
             facts['packageCode'].lower() in summary.lower(), 'Unexpected MSI platform or package code')
+    if 'sourceBinder' in facts:
+        require(facts['sourceBinder']['creator'] in summary, 'Unexpected source-built MSI creator')
     rows = table(msi, 'InstallExecuteSequence')
     sequence = {r['Action']: int(r['Sequence']) for r in rows}
     if 'processGuard' in facts:

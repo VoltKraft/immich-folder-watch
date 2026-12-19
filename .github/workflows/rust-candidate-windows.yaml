@@ -46,6 +46,14 @@ jobs:
           python -B tools/rust-qa/platform-logs/build_message_dll.py --revision $env:GITHUB_SHA --target $env:NATIVE_TARGET --output artifacts/rust/local-vm-inputs/message-resource
           exit $LASTEXITCODE
 
+      - name: Compile the native process guard twice for the target
+        shell: pwsh
+        run: |
+          . ./tools/rust-qa/enter-windows-build.ps1 -Architecture $env:ARCH
+          $guard = 'artifacts/rust/local-vm-inputs/process-guard'
+          python -B tools/rust-qa/prototype/msi/process_guard.py $env:ARCH $env:GITHUB_SHA $guard
+          if ($LASTEXITCODE) { throw 'Guard compilation failed' }
+
       - name: Compile the launcher and worker
         shell: pwsh
         run: |
@@ -68,6 +76,7 @@ jobs:
             artifacts/rust/local-vm-inputs/prototype-desktop/
             artifacts/rust/local-vm-inputs/prototype-worker/
             artifacts/rust/local-vm-inputs/message-resource/
+            artifacts/rust/local-vm-inputs/process-guard/
           if-no-files-found: error
           retention-days: 14
 
@@ -119,7 +128,7 @@ jobs:
               --output "artifacts/$folder"
           done
           cmp artifacts/payload/*.zip artifacts/repeat/*.zip
-          cp -r artifacts/compiled/message-resource artifacts/payload/
+          cp -r artifacts/compiled/{message-resource,process-guard} artifacts/payload/
 
       - name: Reconstruct the x64 compiler inputs offline
         if: matrix.arch == 'x64'
@@ -163,13 +172,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { arch: x64, runner: windows-2025, target: x86_64-pc-windows-msvc }
-          - { arch: arm64, runner: windows-11-arm, target: aarch64-pc-windows-msvc }
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+        arch: [x64, arm64]
+    runs-on: windows-2025
+    timeout-minutes: 25
     env:
       ARCH: ${{ matrix.arch }}
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+      DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE: '1'
+      NUGET_CLI_LANGUAGE: en-US
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -180,17 +191,51 @@ jobs:
           name: windows-payload-${{ matrix.arch }}-${{ github.sha }}
           path: artifacts/payload
 
-      - name: Install the pinned native compiler for the installer guard
-        shell: bash
-        run: bash tools/rust-qa/install-toolchain.sh "${{ matrix.target }}"
-
-      - name: Compile the process guard and both private installers twice
+      - name: Acquire the pinned source TAR in disposable storage
         shell: pwsh
         run: |
-          . ./tools/rust-qa/enter-windows-build.ps1 -Architecture $env:ARCH
-          Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/wixtoolset.sdk/6.0.2/wixtoolset.sdk.6.0.2.nupkg" -OutFile artifacts/wixtoolset.sdk.nupkg
-          python -B tools/rust-qa/prototype/msi/candidate.py $env:ARCH $env:GITHUB_SHA artifacts/payload artifacts/wixtoolset.sdk.nupkg artifacts/linked
-          exit $LASTEXITCODE
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Expected a disposable hosted runner' }
+          $finder = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $finder -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'Visual Studio C++ tools missing' }
+          $instance = & $finder -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -format json | ConvertFrom-Json
+          if ($instance.installationPath -ne $vs) { throw 'Different compiler instance' }
+          @{
+              image = $env:ImageOS
+              imageVersion = $env:ImageVersion
+              runner = $env:RUNNER_ENVIRONMENT
+              product = $instance.productId
+              installationVersion = $instance.installationVersion
+              channel = $instance.channelId
+              displayVersion = $instance.catalog.productDisplayVersion
+          } | ConvertTo-Json > host.json
+          "VSROOT=$vs" >> $env:GITHUB_ENV
+          $tar = Join-Path $env:RUNNER_TEMP 'wix-source.tar.gz'
+          Invoke-WebRequest 'https://codeload.github.com/wixtoolset/wix/tar.gz/b3f340393117094a75ea8ced77f2357e4aa095e7' -OutFile $tar
+          if ((Get-FileHash -Algorithm SHA256 $tar).Hash -ne '9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30') {
+              throw 'WiX source archive differs'
+          }
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: |
+            6.0.428
+            10.0.401
+
+      - name: Compile the private SDK and bind the actual product twice on x64
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tar = Join-Path $env:RUNNER_TEMP 'wix-source.tar.gz'
+          $dotnet = Split-Path (Get-Command dotnet.exe).Source
+          $sdk = Join-Path $env:RUNNER_TEMP 'private.nupkg'
+          $qa = 'tools/rust-qa/prototype/msi'
+          python -IB "$qa/wix_sdk_build.py" $tar $dotnet $env:VSROOT --bind-fixtures --save-private $sdk > sdk.json
+          if ($LASTEXITCODE) { throw 'Private SDK compilation failed' }
+          python -B "$qa/candidate.py" $env:ARCH $env:GITHUB_SHA artifacts/payload $sdk artifacts/linked --private --guard-inputs artifacts/payload/process-guard
+          if ($LASTEXITCODE) { throw 'Product binding failed' }
+          Move-Item sdk.json,host.json artifacts/linked/
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -250,6 +295,13 @@ jobs:
              and .experimental == ($arch == "arm64")
              and .target == (if $arch == "arm64" then "aarch64-pc-windows-msvc" else "x86_64-pc-windows-msvc" end)' \
             artifacts/linked/build.json
+          jq -e --slurpfile product artifacts/linked/build.json '
+            .binding.synthetic == true and .binding.installed == false and .signed == false
+            and .binding.compilerFiles == 34 and .binding.compilerSha256 == $product[0].sourceBinder.compilerSha256
+            and .sourceSha256 == $product[0].sourceBinder.sourceSha256 and $product[0].sourceBinder.host == "x64"
+            and (.package.files | length) == 179 and .package.sha256 == .package.repeatedSha256
+            and .package.sha256 == $product[0].sdkSha256' artifacts/linked/sdk.json
+          cmp <(jq -S .processGuard artifacts/linked/build.json) <(jq -S . artifacts/payload/process-guard/compiler.json)
           read -r msi_digest _ < <(sha256sum artifacts/linked/prototype.msi)
           read -r payload_digest _ < <(sha256sum "artifacts/payload/immich-folder-watch-windows-$ARCH.zip")
           if [[ "$ARCH" == x64 ]]; then
@@ -286,7 +338,7 @@ jobs:
               and any(.files[]; (.fileName | endswith("/README.md")) and .licenseConcluded == "AGPL-3.0-only")
               and any(.files[]; (.fileName | endswith("/LICENSE")) and .licenseConcluded == "LicenseRef-FSF-Verbatim")
               and .hasExtractedLicensingInfos[0].licenseId == "LicenseRef-FSF-Verbatim"'
-          sha256sum prototype.msi companion.zip build.json | tee SHA256SUMS
+          sha256sum prototype.msi companion.zip build.json sdk.json host.json | tee SHA256SUMS
           sha256sum --strict --check SHA256SUMS
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
