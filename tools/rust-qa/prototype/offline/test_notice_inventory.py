@@ -170,6 +170,35 @@ class NoticeTests(unittest.TestCase):
                             licenseDeclared='MIT', licenseConcluded=audit.UNKNOWN, downloadLocation='upstream',
                             checksums=audit.msi.checksums('a'*64))
 
+    def test_shader_only_evidence_requires_the_exact_replacement_grant_and_receipt(self):
+        kit = audit.kit_source
+        prefix = kit.EGUI
+        key = 'egui-wgpu v0.37.0'
+        names = ['repository/rust/audit/notices/' + path for path in ('egui-MIT', 'samples-8.md')]
+        notices = {n: audit.sha((audit.fonts.ROOT/n.removeprefix('repository/')).read_bytes()) for n in names}
+        receipt = dict(archiveSha256=kit.DERIVED[prefix], reviewSha256=audit.sha(kit.REVIEW.read_bytes()))
+        files, tree = audit.PROJECTED_TREES[prefix]
+        compiler = dict(files=files, compilerTreeSha256=tree, originalSha256=kit.PINS[prefix],
+                        transformations=kit.changes(prefix))
+        shaders = {'src/egui.wgsl': 'a227b209c9cfe5129927ac4dacc4a4790c28c07592943d62e101c131083af925',
+                   'src/texture_copy.wgsl': 'b5f7873cceca89e13932ce8d32e487feed2124f414e9959fc7dbe4a5d33939c6'}
+        row = dict(self.row, archiveSha256=kit.PINS[prefix], compilerTree=compiler, notices=names,
+                   sourceProjection=receipt, verifiedReconstruction=receipt, retainedShaderInputs=shaders)
+        del row['sourceAttributions']
+        package = dict(self.package, name='egui-wgpu', versionInfo='0.37.0', checksums=[], downloadLocation=audit.UNKNOWN)
+
+        def verify(record, texts=notices):
+            return audit.cargo_rows(dict(packages={key: record}, notices=texts), [package])
+
+        self.assertEqual(verify(row), {key: row})
+        for field, value in [('retainedShaderInputs', {'src/egui.wgsl': '0'*64}),
+                             ('verifiedReconstruction', {}), ('notices', names[1:]),
+                             ('reviewedTopLevelLicense', 'Apache-2.0')]:
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                verify(dict(row, **{field: value}))
+        with self.assertRaises(ValueError):
+            verify(row, {**notices, names[1]: 'a'*64})
+
     def test_supply_list_refuses_mixed_revisions_and_changed_archive_bytes(self):
         revision = '0'*40
         with tempfile.TemporaryDirectory() as tmp:

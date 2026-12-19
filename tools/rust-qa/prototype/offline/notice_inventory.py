@@ -530,6 +530,22 @@ def check_texts(key, row, notices):
             'Unmatched protocol grant for ' + key)
 
 
+def check_projected_shader(row, notices):
+    """The replacement WGSL has a separate grant instead of an upstream attribution range."""
+    projected_archive(kit_source.EGUI, row)
+    change, = kit_source.changes(kit_source.EGUI)
+    shaders = {change['path']: change['filtered_sha256'],
+               'src/texture_copy.wgsl': 'b5f7873cceca89e13932ce8d32e487feed2124f414e9959fc7dbe4a5d33939c6'}
+    grants = {
+        'repository/rust/audit/notices/egui-MIT': '95ca92f5f8ea5231f1580b3a2a799e8260af3114b900e1def5355a7f44bcf60c',
+        'repository/rust/audit/notices/samples-8.md': 'ee5142242b3f70b03753303010de1c4f620a01aa28fed4e75be3ce05d3c9932e',
+    }
+    require(row.get('reviewedTopLevelLicense') == 'MIT' and row.get('retainedShaderInputs') == shaders
+            and not row.get('sourceAttributions') and not row.get('protocolGrants')
+            and all(name in row['notices'] and notices.get(name) == digest for name, digest in grants.items()),
+            'Unexpected projected shader or license evidence')
+
+
 def cargo_rows(manifest, packages):
     """Match every Cargo identity and distinguish unmodified archives from private compiler trees."""
     cargo = [p for p in packages if p['SPDXID'].startswith('SPDXRef-Cargo-')]
@@ -549,9 +565,12 @@ def cargo_rows(manifest, packages):
                     and package['downloadLocation'] == (UNKNOWN if private else row['upstreamArchive']),
                     'Inconsistent upstream or modified source for ' + key)
         if package['licenseConcluded'] == UNKNOWN:
-            require(row.get('reviewedTopLevelLicense') and row.get('compilerTree') and row.get('archiveSha256')
-                    and (row.get('sourceAttributions') or row.get('protocolGrants')),
-                    'Missing open Cargo evidence for ' + key)
+            if key == 'egui-wgpu v0.37.0' and row.get('sourceProjection'):
+                check_projected_shader(row, manifest['notices'])
+            else:
+                require(row.get('reviewedTopLevelLicense') and row.get('compilerTree') and row.get('archiveSha256')
+                        and (row.get('sourceAttributions') or row.get('protocolGrants')),
+                        'Missing open Cargo evidence for ' + key)
             unresolved[key] = row
     return unresolved
 
