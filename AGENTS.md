@@ -102,15 +102,16 @@ against the candidate's actual guide, license text, revision and digests.
 against the four original notice archives using the historical inventory.
 Keep current inputs separate. Include `--review-17` in the
 [combined review](docs/rust/cargo-notice-review-07e3a7ef.md#offline-replay).
-For [ordinary kits](docs/rust/source-kit-trial.md) check both upstream
-identity and the three delivered archives. Reject retained originals
+For [ordinary kits](docs/rust/cargo-regular-8.md) check both upstream
+identity and the nine modified archives. Reject retained originals
 and verify the projected vendor trees, target notices and XML feature
 guard. Keep historical kits and license decisions separate. Check
 installed notices and Linux relink materials before distribution.
 For [WiX source builds](docs/rust/wix-framework-probe.md), distinguish
 managed compilation, the [compile-only helper comparison](docs/rust/wix-framework-probe.md#observed-helper-builds)
-and full SDK and installer qualification. Keep Windows x64 execution
-on the local VM. Retain only the helper receipts in Actions.
+and [SDK assembly](docs/rust/wix-sdk-build.md) from installer qualification.
+Keep Windows x64 execution on the local VM. Retain only the JSON
+receipts for WiX compilation in Actions.
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check
 the SQLite and ring sources against their packaged notices.

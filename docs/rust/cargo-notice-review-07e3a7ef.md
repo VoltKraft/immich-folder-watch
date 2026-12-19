@@ -45,10 +45,10 @@ permission to copy the articles or their diagrams.
 
 The [regular kits](source-kit-trial.md) now exclude the Intel comment
 and the AT-SPI graph omits the lockstep sources. These two historical
-questions drop out of the new source set. Eight issues from this list
-still affect it. The separate [WiX 6.0.2 Framework build](wix-framework-probe.md)
-and [C++ builds](wix-framework-probe.md#observed-helper-builds) cover
-individual components. No package is cleared for distribution.
+questions dropped out at `01bab378`. The [next six replacements](cargo-regular-8.md)
+leave pxfm and vello_common open for the regular sources. All ten
+originals remain open in this historical review. The [WiX SDK build](wix-sdk-build.md)
+has separate evidence. No package is cleared for distribution.
 
 ## Review of the last 25 keys
 

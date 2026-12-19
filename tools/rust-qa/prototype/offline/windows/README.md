@@ -6,11 +6,11 @@ the workflow assembles `windows-x64-sources.tar` with
 compiler directories archived separately with flat member names and the
 portable ZIP. It checks the three binaries and compiler receipts against
 the ZIP. The four locks retain the registry checksums. Of 472 registry
-archives the kit carries 469 originals and three reduced archives under
+archives the kit carries 463 originals and nine modified archives under
 their existing filenames. `kit.json` records their actual SHA-256 digests
 in `inputs.projectedArchives`. The [source review](../../../kit-sources.json)
-pins the reduced `libc 0.2.191`, `libm 0.2.16` and `quick-xml 0.41.0`.
-Both assembly and replay reject an extra copy of any of these three
+pins the [modified inputs](../../../../../docs/rust/cargo-regular-8.md).
+Both assembly and replay reject an extra copy of any of these nine
 original archives, including under another filename.
 
 | Current compiler input | Receipt SHA-256 | Vendor TAR SHA-256 |
@@ -115,8 +115,8 @@ The check restores the private Git checkout, checks the two vendor trees against
 the compiler receipts, prepares the embedded fonts and reviewed text renderer,
 regenerates the worker's Windows source receipt, and resolves the desktop lock
 with frozen Cargo. It writes `sources.json` to the new directory. Expect
-`originals` to be 469 and the three `projectedArchives` digests to match
-`kit.json` for a reduced kit. Earlier receipts count only originals. This step
+`originals` to be 463 and the nine `projectedArchives` digests to match
+`kit.json`. Earlier kits carry three modified archives or only originals. This step
 also runs on Linux x64 with the same Rust/Cargo release and the Windows target
 requested for dependency selection.
 
