@@ -1,6 +1,6 @@
 # Fedora Workstation login check
 
-Use the x64 Flatpak at [`af03720d`](../../../../../docs/rust/candidate-checks.md#gnome-at-af03720d) for the upload shutdown check.
+Use the x64 Flatpak at [`c77a5a00`](../../../../../docs/rust/candidate-checks.md#gnome-at-c77a5a00) for the upload shutdown check.
 `56a25007` is excluded because of the earlier shutdown failure.
 Historical controls include `00ef48f4`, `bb98cf11`, `37a79e77`,
 `2d37d918`, `58d54666`, `f6ca516c`, `83b43f00`, `ebfbe9f5`, `9bd98eb0`,
@@ -68,7 +68,7 @@ archives and the original menu receipt. From the repository root run
 
 ```sh
 qa=tools/rust-qa/prototype/flatpak/login-guest
-python3 -IB -m unittest discover -s "$qa" -p test_login.py -k test_paired_candidate
+python3 -IB -m unittest discover -s "$qa" -p test_login.py -k test_runtime_candidate
 python3 -IB -m unittest discover -s "$qa" -p test_end_upload.py
 ```
 
@@ -83,7 +83,7 @@ evidence in the same locations. Check both sets of detached metadata
 against the signed deployment and verify the OSTree objects before launch.
 
 ```sh
-candidate=af03720db80a6bea63d3183c8def3a8851b4f468
+candidate=c77a5a00379ad3899d7860458a85ad81f07f77d2
 env HOME="$PWD/$out" TMPDIR="$PWD/$out" python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 1
 ```
 
@@ -91,7 +91,8 @@ After independently checking the new package, add one `PACKAGES` entry
 in [sources.py](sources.py). Use the full Git commit as the key. The
 pair contains the SHA-256 of `build.json` followed by the SHA-256 of
 `immich-folder-watch.flatpak`. The two files must be together under
-that commit's `cloud-50549451511/rust-flatpak-x86_64` for `af03720d`,
+that commit's `cloud-50553290308/rust-flatpak-x86_64` for `c77a5a00`,
+`cloud-50549451511/rust-flatpak-x86_64` for `af03720d`,
 `cloud-1219/rust-flatpak-x86_64` for `07e3a7ef`,
 `local-1218/rust-flatpak-x86_64` for `bcb582c1`, `6db1b8ec` and `56a25007`,
 `local-1217/rust-flatpak-x86_64` for `d0e8d92e`,
@@ -234,7 +235,7 @@ or startup in a personal desktop profile.
 
 ## End the session during an upload
 
-Run this additional test on `af03720d`. The pinned earlier session-end
+Run this additional test on `c77a5a00`. The pinned earlier session-end
 packages are historical controls. Use the same signed Live image, runtime
 bundles and storage budget. The guest supervisor provides a synthetic peer on its
 own loopback interface. This mode runs without Docker or an application
@@ -256,7 +257,7 @@ Only the automatically created GNOME Live account inside the disposable
 guest is logged out.
 
 ```sh
-candidate=af03720db80a6bea63d3183c8def3a8851b4f468
+candidate=c77a5a00379ad3899d7860458a85ad81f07f77d2
 python3 -IB -m unittest discover -s "$qa" -p 'test_*.py'
 env HOME="$PWD/$out" TMPDIR="$PWD/$out" python3 -IB "$qa/launch.py" \
   --revision "$candidate" --attempt 1 --logout-upload
@@ -264,7 +265,7 @@ env HOME="$PWD/$out" TMPDIR="$PWD/$out" python3 -IB "$qa/launch.py" \
 python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 1 --logout-upload --launch
 ```
 
-The preflight and run directories use the suffix `-logout-upload-af03720d-01`.
+The preflight and run directories use the suffix `-logout-upload-c77a5a00-01`.
 Preserve `prepared.json`, `inputs.sha256`, `events.jsonl` and the final
 `verified.json`. Inspect the last confirmed stage if the guest stopped early.
 

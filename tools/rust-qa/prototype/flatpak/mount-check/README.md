@@ -1,8 +1,8 @@
 # Remove and reconnect a private Linux camera folder
 
 Use the extracted Linux x64 package at
-[`af03720d`](../../../../../docs/rust/candidate-checks.md#gnome-at-af03720d).
-The observer also accepts the historical `07e3a7ef` pair. It selects
+[`c77a5a00`](../../../../../docs/rust/candidate-checks.md#gnome-at-c77a5a00).
+The observer also accepts the historical `af03720d` and `07e3a7ef` pairs. It selects
 the two expected hashes using the package's `REVISION.txt`. The trial drives the
 [ordinary editor on a private GNOME desktop](../../gnome_desktop.py).
 The Documents cases use a real [directory grant](../gnome_trial.py) and
@@ -25,7 +25,7 @@ two commands after the assignments need neither a desktop nor a network.
 
 ```sh
 tests=tools/rust-qa/prototype/flatpak/mount-check
-base=artifacts/rust/prototype/af03720db80a6bea63d3183c8def3a8851b4f468/cloud-50549451511
+base=artifacts/rust/prototype/c77a5a00379ad3899d7860458a85ad81f07f77d2/cloud-50553290308
 # Use the freshly extracted directory from the GNOME procedure above.
 exe="$bin/immich-folder-watch"
 provider=artifacts/rust/portal-reference-build/sdk-flock-03/build/document-portal/xdg-document-portal

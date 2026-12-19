@@ -264,3 +264,116 @@ using that commit and its compiler and payload archives. Expect an empty
 the installed `third-party-notices.zip` with the portable copy. A matching
 text inventory cannot establish the exact functions retained in either
 program or approve external redistribution.
+
+## Select the Rust terms per executable
+
+[The component review](../../tools/rust-qa/prototype/offline/windows/rust_grants.py)
+binds the paired Rust report to each editor or worker receipt and executable
+hash. It checks all 28 target library archive hashes per target, the 20
+inputs identified in each link, the source records and the 94 original
+texts. It also checks the previous compiler-rt terms, Abseil credit in
+`native-supplement.md` and the separate division notice described below.
+The [MSI observer](../../tools/rust-qa/prototype/msi/llvm_review.py)
+compares those inputs with the actual installer and portable receipts.
+An `openSourceComparisons` result of `[]` covers these Rust inputs only.
+The complete application and package require separate conclusions.
+
+| Library or portion | Selection for the two Windows targets |
+| --- | --- |
+| alloc, panic_unwind, rustc-std-workspace-alloc, rustc-std-workspace-core, unwind and windows-link | MIT under the verified Rust grants above |
+| std, std_detect and core | MIT including backtrace, Crossbeam, stdarch and memchr credits. Preserve Unicode-3.0 with the core data |
+| addr2line, adler2, cfg-if, libc, memchr, miniz_oxide, object and rustc-demangle | MIT from each locked version. Keep the extra adler2 0BSD text |
+| hashbrown | MIT and the Apache-2.0 grant for the SwissTable port. Keep Abseil attribution with it |
+| gimli | Apache-2.0 including the separate rust-dwarf header |
+| compiler_builtins | MIT for the choice in its manifest along with mandatory MIT and Apache-2.0 WITH LLVM-exception. Keep compiler-rt credits, bundled libm and division permissions separately |
+| libm in compiler_builtins | MIT including two CORE-MATH excerpts, BSD-2-Clause for two Schultz excerpts, SunPro for 47 developer notices, `LicenseRef-Sun-2004` for the four remaining Sun notices |
+
+The 1993 Sun notices name SunPro or SunSoft. The 2004 texts in `exp`,
+`pow`, `k_tan` and `k_tanf` omit that developer clause. The output
+includes both 2004 forms as extracted license text. Keep all original
+notices in either case. This selection concerns the target libraries.
+Application Cargo builds of similarly named crates require their own
+review. For example, redistribution of the full Rust source archive
+would bring in platform code and source comments beyond these Windows
+binaries, including Intel manual quotations in the x86 detection code.
+
+### Accompanying division notice
+
+**Keep [windows-division-notice.txt](windows-division-notice.txt) with
+the private distribution.** Its SHA-256 is
+`98f5cf62d06475ed574207a73c0abafd645e37dcec46eb810b25d6ad1c71465c`.
+This separate material supplies the two BSD notices missing from the
+installer's runtime credits. For a binary copy, clause 2 requires the
+copyright, conditions and disclaimer in the documentation or other
+accompanying material. Supply it when transferring the ZIP, MSI or
+individual x64 program. An isolated installer omits that material.
+Source redistribution must retain the notices under clause 1. Keep the
+Apache-2.0 license in the runtime credits alongside the separate notice.
+
+The Rust module `int/specialized_div_rem/mod.rs` lines 11–12 traces its
+origin to [specialized-div-rem 1.0.0](https://crates.io/crates/specialized-div-rem/1.0.0).
+That archive declares MIT or Apache-2.0. Its `LICENSE-APACHE` names
+Aaron Kutch in 2018. Select Apache-2.0 and preserve this attribution for
+both targets. The x64 specialization at lines 217–228 uses
+`asymmetric.rs`. Its lines 45–47 and the upstream crate's
+`src/asymmetric.rs` lines 116–118 identify the CodeProject adaptation.
+The ARM64 path at lines 143–165 uses a different implementation.
+Include the same file with both packages for consistent delivery.
+Only x64 adds BSD-2-Clause for this adaptation.
+
+The [12 June 2014 article](https://web.archive.org/web/20140612184125id_/http://www.codeproject.com/Tips/785014/UInt-Division-Modulus)
+and [3 July 2023 copy](https://web.archive.org/web/20230703121507id_/https://www.codeproject.com/Tips/785014/UInt-Division-Modulus)
+credit Jacob F. W. in 2014. Both apply the linked BSD license to article
+and source. The [contemporary OSI page](https://web.archive.org/web/20140620230500id_/http://opensource.org:80/licenses/bsd-license.php)
+gives the two-clause template. The notice uses the article's credit and
+year in that template. The [linked ZIP](https://web.archive.org/web/20241116203501id_/https://www.codeproject.com/KB/recipes/785014/UInt128.zip)
+contains a November 2014 `UInt128/uint128_divmod.cpp` with its own 2013
+Jacob Wells notice. Keep that exact license too. The ZIP disclaimer
+uses “COPYRIGHT OWNER” where the article template uses “COPYRIGHT HOLDER”.
+
+The complete `divmod128by128` function matches in both article snapshots
+and that ZIP after HTML decoding and whitespace normalization. Its
+normalized SHA-256 is
+`c0581bdef9c5e8abe80477edbaff6de3d832f119e4a84d5dc77cf6103c826fb2`.
+The Rust version uses different language constructs and names. The
+explicit source references and corresponding operations support retaining
+the upstream terms. The [Hacker's Delight permissions](https://web.archive.org/web/20140313003119id_/http://www.hackersdelight.org:80/permissions.htm)
+allow use, copying and distribution of the site's code with or without
+modification and waive attribution. That grant excludes the site's prose
+and pictures.
+
+### Reproduce the division comparison
+
+Use the verified `rust-src` archive from the paired comparison. Run these
+commands in the checkout with Python 3.13 and curl. Omit `--fetch` on
+offline replay with the same six cached files. An unavailable or changed
+snapshot requires review. The script never runs downloaded code.
+
+```sh
+observer=tools/rust-qa/prototype/offline/windows
+python3.13 -IB -m unittest discover -s "$observer" -p test_rust_grants.py
+mkdir -p "$work/division"
+python3.13 -IB "$observer/division_sources.py" "$work/rust-src.tar.xz" \
+  "$work/division" --fetch > "$work/division.json"
+sha256sum docs/rust/windows-division-notice.txt "$work/division.json"
+```
+
+Expect five tests, the accompanying notice hash above and comparison
+SHA-256 `a53240818f8752fe87df5e4e5581432854389bebe9b8a22f461b877aa883829d`.
+The report identifies all six snapshots, source paths and original hashes.
+
+For the historical rehearsal only, set `oldQA` to the verified private
+`af03720d` QA ZIP and `oldReport` to its paired `windows-rust-std.json`.
+Git must contain the full runtime credit revision below.
+
+```sh
+python3.13 -IB "$observer/rust_grants.py" "$oldQA" "$oldReport" \
+  c77a5a00379ad3899d7860458a85ad81f07f77d2 > "$work/rehearsal.json"
+sha256sum "$work/rehearsal.json"
+```
+
+All four original receipts passed this rehearsal. Expect SHA-256
+`f59c8730da769da9d270bb9cdcd6f04b939d536ddf0a7ac11f8177deac20dfa6`
+and `delivery` set to `rehearsal`. This intentionally compares old
+receipts with newer texts. For an actual delivery use the paired MSI
+review on its own archives. No Windows program runs during these checks.

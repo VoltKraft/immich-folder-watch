@@ -154,7 +154,7 @@ actual product revision and authenticated pair below for acceptance.
 Both [af03720d installers](msi-llvm-review.md) passed this comparison
 twice with the same report. Their native installation remains pending.
 
-| ZIP member class | x64 | ARM64 experimental |
+| ZIP member class at `af03720d` | x64 | ARM64 experimental |
 | --- | ---: | ---: |
 | Identical source excerpts with a copying or retention record | 1,130 | 1,129 |
 | Identical whole Cargo files | 447 | 445 |
@@ -176,7 +176,26 @@ SHA-256 of those four fields serialized by Python
 compiler projection, source notice or excerpt fails the comparison.
 The replacement crate has independent archive, tree, import-library
 and notice [pins](../../tools/rust-qa/prototype/gnullvm_notices.py).
-The guide may add only its reviewed Windows paragraph and new revision.
+For `af03720d` the guide adds only its reviewed Windows paragraph and
+new revision. A successor must also list the runtime credit file once,
+immediately after `ports-17.md`. The two changes travel together.
+
+- [The native supplement](../../rust/audit/notices/native-supplement.md)
+  replaces the voluntary Trust quotation with a reference and an original
+  summary. This changes one of the 57 original Git documents.
+- [The Windows Rust runtime credits](windows-rust-std.md#windows-runtime-credit-file)
+  add one document. The separately indexed `documents.runtimeCredits`
+  checks its full digest, all **42** quoted blocks and the **96** source
+  names. The source check matched all 94 entries in the authenticated
+  Rust supplement plus the two compiler-rt files. Retain the notices for
+  both date ranges and the full historical MIT grant.
+- The [c77a5a00 readback](msi-llvm-review.md) confirmed **1,648 x64 and 1,645 ARM64**
+  entries in the original paired installers.
+  In-memory synthetic comparisons on both architectures reproduced
+  these counts and all previous source-excerpt decisions. The historical
+  profiles reproduced the collection and excerpt records from the
+  archived `af03720d` report. The synthetic review did not install or
+  inspect any successor MSI.
 
 ### Decisions on portions
 
@@ -242,17 +261,17 @@ the [native contributions and conditions](mingw-rights.md) separately.
 
 The [collection check](../../tools/rust-qa/prototype/msi/notice_collections.py)
 covers the 17 Markdown documents in [the notice directory](../../rust/audit/notices)
-and three plain text credit files. The source review used `df6299b1`.
-The original pair contains identical copies of 19 of the 20 documents.
-The twentieth is the MinGW credit file. Run the package comparison below
-to bind all 20 to a new pair. The incomplete x64 `e21ffcf5` build is excluded.
+and three plain text credit files. The Rust runtime file has its own
+source index outside this set. Only the native supplement changes within
+the 20 documents relative to `af03720d`. Run the package comparison below
+to bind all credits to a new pair. The incomplete x64 `e21ffcf5` build is excluded.
 
 The checker preserves every introduction, link and change record in the
-document hashes. It indexes **193** fenced quotations (**168** distinct
+document hashes. It indexes **192** fenced quotations (**167** distinct
 byte strings including final line endings) and **21** plain text sections
-by inclusive line range, subject and SHA-256. Thirteen quotations match
-digests printed in the texts. A subject describes what to retain, not
-an SPDX license. Apply the project's AGPL-3.0-only terms to its original
+by inclusive line range, subject and SHA-256. The historical profile has
+193 quotations and 168 distinct texts. Thirteen quotations match digests
+printed in the texts. The subjects identify material to retain. Apply the project's AGPL-3.0-only terms to its original
 commentary and modifications only. Preserve the following material with
 the relevant copies even when the code described is absent on Windows.
 
@@ -266,7 +285,7 @@ the relevant copies even when the code described is absent on Windows.
 | `libc-resolution.md`, `reduced-sources.md` | No fenced reproductions. Keep the project's account of removals, citations and upstream rights. References to excluded helpers or policies do not put those files into the ZIP. |
 | `math-resolution.md` | Preserve both public-domain statements and identify the respective sources. |
 | `native-followup.md` | Keep each Rust and Rand credit, SQLite donor terms including the separate Fossil and Go grants, both Sun notices and the ARM three-condition grant. |
-| `native-supplement.md` | Retain Rust and Apache notices, the complete W3C 2015 terms and request-target attribution. See the separate Trust text question below. |
+| `native-supplement.md` | Retain Rust and Apache notices, the complete W3C 2015 terms and request-target attribution. Keep the Trust citation and full BSD text as described below. |
 | `portable-source-credits.md` | Preserve the archive index, donor permissions, conduct-policy attribution, links and changes (lines 447–472), rustix choice and both W3C texts. |
 | `ports-17.md` | Preserve the encoding_rs choice and credits, YAML terms and Chromium notice. Refer to the reduced-source record for obsolete partial-review comments. |
 | `ports-followup.md`, `ports-resolution.md` | Keep Crypto++, terminal, Boost, WebKit and test donors, the RFC 6125 legend, clipboard, parser and graph grants and separate Stack Overflow attribution. |
@@ -308,28 +327,31 @@ the corresponding sources. Keep the Team credit at
 `data-followup.md:1116–1117` in binary documentation, respect the
 advertising restriction and retain the limited Adobe patent conditions.
 
-**Trust text still open.** The [IETF 2009 terms](https://trustee.ietf.org/wp-content/uploads/IETF-TLP-4.pdf)
+**Trust reference and BSD notice.** The [IETF 2009 terms](https://trustee.ietf.org/wp-content/uploads/IETF-TLP-4.pdf)
 §3.c.iii cover the attributed unchanged [RFC 7230 prose](cargo-native-review.md)
 and [RFC 6125 parenthetical](cargo-ports-followup.md). The
 [Trust FAQ](https://trustee.ietf.org/about/faq/) calls for reproduction
 of the applicable BSD text or legend for the ABNF code component.
-The checker confirms the §4.c text at `native-supplement.md:336–361`
-with year 2014 and the §3.c–d text at 292–329, allowing layout and page
-breaks. The latter is a separate voluntary quotation of the provisions
-themselves. [RFC 5378 §1.f](https://www.rfc-editor.org/rfc/rfc5378#section-1)
+The checker confirms the full §4.c text at `native-supplement.md:298–323`
+with year 2014, allowing page layout in the Trust transcript. The RFC
+attribution through line 285 and everything from the ABNF introduction
+onward match the previous file byte for byte. The new text at lines
+286–292 cites the effective date, version and exact clauses. The file's
+SHA-256 is `0b941eb4ca6a7058b557598a8aa4682bfbcf65c3f5dbbd775460daa15119c419`.
+
+The historical file at `af03720d` reproduces the §3.c–d text at lines
+292–329 and the §4.c text at 336–361. [RFC 5378 §1.f](https://www.rfc-editor.org/rfc/rfc5378#section-1)
 defines IETF Documents as RFCs and Internet-Drafts. The Trust's PDF
 does not establish that it is itself such a document or a covered
-contribution. Seek confirmation under §3.e before relying on this
-permission for that quotation, or replace only the voluntary quotation
-in a future pair with an original summary and precise citation. Preserve
-the RFC credits and full BSD terms and update the source worksheets
-and checks for the new bytes. No request was sent.
+contribution. The new summary eliminates the need to rely on permission
+for that optional quotation. This change does not clear historical copies.
+No request was sent.
 
 The [manifest and portable SPDX](../../tools/rust-qa/prototype/portable_sbom.py)
 repeat the original Granit grant. The guide includes project prose.
 CC0-1.0 applies to the SPDX data. A ZIP-level expression still needs to
 account for these separate materials, the limited RFC excerpt rights
-and copying of the Trust terms. Keep the ZIP and MSI private.
+and the terms attached to the runtime texts. Keep the ZIP and MSI private.
 
 ### Repeat the source check
 
@@ -347,7 +369,7 @@ tlp=$out/tlp.txt
 pdftotext -layout "$out/tlp.pdf" "$tlp"
 python3.13 -IB -m unittest discover -s "$m" -p test_notice_collections.py
 python3.13 -IB "$m/notice_collections.py" "$tlp" > "$out/collections.json"
-echo "a4034c66d9d5dca558f266b9ac8df546455ddefea768e23923098a88cd459640  $out/collections.json" | sha256sum --strict --check -
+echo "0c33dbb85519a248278e4ea3aa3be3da13a35a2f6f61d856f6b63a72fe47f95e  $out/collections.json" | sha256sum --strict --check -
 ```
 
 This passed for the checkout. The report says `checkoutOnly: true`.
@@ -370,12 +392,19 @@ for pass in 1 2; do
   python3.13 -IB "$m/notice_delta.py" "$revision" "$terms" "$artifacts" --tlp "$tlp" > "$out/$pass.json"
 done
 cmp "$out/1.json" "$out/2.json"
-jq -e '.synthetic == false and .distributionApproved == false
-  and .targets.x64.members == 1647 and .targets.arm64.members == 1644
+jq -e --arg rev "$revision" '
+  ($rev == "af03720db80a6bea63d3183c8def3a8851b4f468") as $old
+  | .revision == $rev and .synthetic == false and .distributionApproved == false
+  and (if $old then .targets.x64.members == 1647 and .targets.arm64.members == 1644
+       else .targets.x64.members == 1648 and .targets.arm64.members == 1645 end)
   and (.targets.x64.excerpts | length) == 1130 and (.targets.arm64.excerpts | length) == 1129
   and all(.targets[]; (.msiSha256 | length) == 64 and .licenseConcluded == "NOASSERTION"
     and (.documents.verbatimFSF | length) == 5 and (.documents.combinedCredits | length) == 20
-    and .documents.collections.quotations == 193 and .documents.collections.uniqueQuotations == 168
+    and (if $old then .documents.collections.quotations == 193
+         and .documents.collections.uniqueQuotations == 168 and .documents.runtimeCredits == null
+         else .documents.collections.quotations == 192 and .documents.collections.uniqueQuotations == 167
+         and .documents.runtimeCredits.uniqueTexts == 42 and (.documents.runtimeCredits.sources | length) == 96
+         and .documents.updatedNotice.sha256 == "0b941eb4ca6a7058b557598a8aa4682bfbcf65c3f5dbbd775460daa15119c419" end)
     and (.documents.references.present | length) == 31 and (.documents.references.linkOnly | length) == 3)
   and .targets.x64.documents.collections == .targets.arm64.documents.collections' "$out/1.json"
 jq '.targets.x64.documents.combinedCredits' "$out/1.json"
@@ -383,6 +412,139 @@ jq '.targets.x64.documents.combinedCredits' "$out/1.json"
 
 The check binds the supplied MSI digest, build receipt, installed notice
 hash and companion SPDX to the portable files. Stop if any digest differs.
-The synthetic mode reads just `$example/{x64,arm64}/result` and records
-no MSI hash. It cannot satisfy this check. New product and installed
-Windows x64 comparisons were not run for the initial synthetic review.
+For a synthetic replay use `--synthetic` and pass `$example` instead of
+`$artifacts`. This mode reads only `$example/{x64,arm64}/result`, allows
+historical fixtures with the original supplement and guide, rejects
+mixed profiles and records no MSI hash. It cannot satisfy the product
+check. Native Windows x64 installation remains untested here.
+
+### SPDX File decision for the installed ZIP
+
+**Retain `licenseConcluded=NOASSERTION` for the archive.** This is a
+reviewed decision under [SPDX 2.3 §8.5](https://spdx.github.io/spdx-spec/v2.3.1/file-information/#85-concluded-license-field).
+There are demonstrable grants inside the file. `NONE` would mean no
+license is available. Sections 8.6 and 8.7 distinguish detected license
+information from the terms governing the file. Keep the list of detected
+terms in the worksheet while it is partial. The [observer](../../tools/rust-qa/prototype/msi/notice_composition.py)
+copies the installed File record into `proposedFile`, verifies SHA-1 and
+SHA-256 and adds a reason under `licenseComments`. It leaves both
+companions unchanged. This JSON is supporting evidence, not a new SPDX
+document or distribution approval.
+
+The [AND operator](https://spdx.github.io/spdx-spec/v2.3.1/SPDX-license-expressions/#d43-conjunctive-and-operator)
+can express simultaneous obligations once the applicable grants are
+identified. A union of the license names visible in this ZIP would
+include unselected alternatives, tests, third-party images and support
+code absent from the archive. The project declaration covers original
+project contributions. CC0-1.0 covers the SPDX data. Neither establishes
+the terms of all quoted material.
+
+**Member decisions.** The observer records 23 whole-member selections
+on each architecture. These cover the project's guide (AGPL-3.0-only),
+the CONNECT patch (MIT AND AGPL-3.0-only), the SQLite header
+(`blessing`), ring's build script (ISC), five FSF license documents
+(`LicenseRef-FSF-Verbatim`) and fourteen documents offering an MIT
+choice. Each MIT choice requires the corresponding Cargo package's
+permission notice. Keep the FSF texts as received, including both GPLv2
+editions. The address and Library/Lesser references differ between them.
+The copying permission matches in all five, allowing for line wrapping.
+
+The [original text scan](#copying-obligations-and-limits) found no
+selected match in **41 whole Cargo files** per architecture. The observer
+assigns each a subject from the authenticated worksheet and checks the
+full digest. The following counts are per package archive.
+
+| Count | Text identified | Treatment |
+| ---: | --- | --- |
+| 14 | Ten COPYRIGHT files, two COPYING files, half's DEP5 and typenum's choice | Select MIT for these documents. Preserve all options. Keep the separate WHATWG, Unicode and test credits for the actual data. |
+| 8 | Apache terms in adler2, three Fontations packages, two getrandom versions, rand and rand_core | Preserve all operative clauses. Compare the variants below. |
+| 3 | Apache source headers for guillotiere, ring's Fiat input and shlex | Keep the headers and accompanying complete terms. |
+| 11 | Six Zlib texts, two Unlicense copies, two Fuchsia BSD-2-Clause copies and one 0BSD text | Preserve the alternatives with all notices, including the Zlib source conditions. |
+| 5 | Tectonic credit, once_cell permission, author list, image attribution and ring index | Preserve the donor grants and credits. The winit attribution identifies a CC BY-SA image. It contains no copy of that image. |
+
+**Apache wording.** The [ASF permits reuse](https://www.apache.org/foundation/license-faq.html#mod-license)
+of the unchanged license and explains cosmetic changes. The observer
+compares sections 1–9 through the end marker with the
+[ASF original](https://www.apache.org/licenses/LICENSE-2.0.txt), present
+byte for byte in ten files including `encoding_rs-0.8.44/LICENSE-APACHE`
+(SHA-256 `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`).
+It counts repeated blocks within files separately. The successor fixtures
+contain 194 occurrences in 186 x64 members and 193 in 185 ARM64 members.
+Of these, 189 or 188 match after whitespace and HTTPS normalization.
+Two point directly to the license URL. Three omit the clause markers
+(a)–(d) in section 4 while retaining the wording of all four conditions.
+No source text is normalized in the packages. Additional exceptions,
+attributions and support notices outside the matched range remain
+separate. In particular `ring-0.17.14/LICENSE-BoringSSL` includes the
+Go and Chromium BSD terms after the Apache text.
+
+**RFC excerpts.** For the new profile the observer checks the following
+inclusive lines inside the digest-named text members, including comment
+markers and line endings. The line numbers refer to the uncompressed
+members, not byte offsets into the compressed ZIP.
+
+| Prefix under `source-notices/` | Lines | Selected permission |
+| --- | ---: | --- |
+| `2e07242141d` | 6–10 | `LicenseRef-RFC7230-Excerpt` for the attributed unchanged prose |
+| `2e07242141d` | 13–16 | BSD-3-Clause for the ABNF, including non-endorsement |
+| `32f149eec64` | 3–4 | `LicenseRef-RFC6125-Excerpt` for the attributed unchanged parenthetical |
+
+[SPDX §10.2](https://spdx.github.io/spdx-spec/v2.3.1/other-licensing-information-detected/#102-extracted-text-field)
+shows how to represent an actual short reference when that is all the
+file contains. The worksheet uses distinct local names for the two RFCs
+and copies the precise references from the supplements into
+`extractedReferences`, with links to the Trust terms. Keep the full
+provisions available for review. The references confer no permission
+to edit the quoted prose. The old profile omits the optional Trust
+quotation from the observer output and leaves its separate question open.
+
+**Remaining scope questions.** The 499-byte
+[ring license index](cargo-math-resolution.md#ring-grant-scope)
+identifies ISC for new code and separate terms for borrowed code.
+Cargo's `Apache-2.0 AND ISC` describes the package. The index does not
+specify which grant governs its own explanatory text. Retain the index
+and both grants. Confirm the scope for this documentation before choosing
+a narrower expression. For standalone texts such as the two OFL
+documents, [the OFL FAQ §1.10](https://openfontlicense.org/ofl-faq/)
+supports shipping the complete licenses with the fonts. That does not
+establish an independent grant to modify the license documents as
+font software. Distinguish copies required to accompany the product
+from rights to the wording itself. Record the applicable permissions
+for the remaining templates and composite documents by portion before
+forming an archive-wide expression. These are limits on the conclusion,
+not a finding that keeping a required notice is prohibited.
+
+### Reproduce the composition review
+
+Use the verified `terms` and `tlp` above. Set `archives` to the directory
+of the **original** Actions ZIPs, `delta` to the actual paired comparison
+above and `previous` to the original `af03720d` delta report
+(`ee7cb9d2983cdac410f26c5a876b6f0bd84e1961a90498ce0b44300a47764adb`).
+To regenerate the earlier report, repeat the actual pair comparison on
+the [af03720d transfer](candidate-af03720d.md) in a separate directory.
+Use the observer checkout containing the candidate SHA-256 list. The
+command reads four original archives without extracting or running them.
+
+```bash
+set -euo pipefail
+m=tools/rust-qa/prototype/msi
+out=$(mktemp -d)
+python3.13 -IB -m unittest discover -s "$m" -p test_notice_composition.py
+for pass in 1 2; do
+  python3.13 -IB "$m/notice_composition.py" "$terms" "$archives" "$tlp" "$delta" "$previous" > "$out/$pass.json"
+done
+cmp "$out/1.json" "$out/2.json"
+jq -e '.distributionApproved == false and all(.targets[];
+  .proposedFile.licenseConcluded == "NOASSERTION" and (.proposedFile.licenseComments | length) > 0
+  and (.furtherCargoTexts | length) == 41 and (.selectedMembers | length) == 23
+  and (.apacheIdenticalFiles | length) == 10)' "$out/1.json"
+jq '.targets[] | {comparison, apacheOccurrences, openIndex}' "$out/1.json"
+```
+
+For `c77a5a00` both runs confirmed **1,643 x64 and 1,640 ARM64 identical
+uncompressed members** relative to `af03720d`, the three regenerated
+files, the changed native supplement and the added Rust runtime credits.
+The observer also requires identical excerpt decisions. Replaying
+`af03720d` itself must give zero changes and additions. The initial
+in-memory checks used synthetic successor files and authenticated
+historical evidence. They did not run the new installers.

@@ -1,11 +1,59 @@
 # Project Status
 
-## Notice refresh in progress
+## Runtime credits and private MSI pair at c77a5a00
 
-The Windows package recipe includes the [Rust runtime credits](rust/windows-rust-std.md#windows-runtime-credit-file).
-Both platforms cite the IETF Trust permission for the short prose excerpt
-and retain the complete ABNF grant. Recheck installed files and package
-licenses on both new MSIs before replacing the private baseline below.
+Use [these four products](rust/candidate-artifacts.md#runtime-credits-at-c77a5a00)
+with the current `rewrite/rust` observers and the
+[local commands and expected results](rust/candidate-c77a5a00.md).
+**Neither native x64 acceptance run has been performed.** Use
+`af03720d` as the x64 upgrade predecessor on both systems. Exclude
+`56a25007` after the upload shutdown failure, `e21ffcf5` after the
+image mismatch and `df6299b1` after the missing tray icon. Windows
+and Linux ARM64 remain experimental. Both required builds passed.
+
+- All 22 Actions ZIPs and the separate Windows workspace matched.
+  The self-compiled WiX 6.0.2 SDK built both 0.2.2508 products twice
+  with identical MSI bytes per architecture. Cabinet readback reproduced
+  both companions. The x64 offline recipe matched. The disconnected
+  Windows rebuild remains local. Staging the 0.2.2505 upgrade without
+  a VC installer passed. PowerShell on Linux verified twelve files and
+  twelve notice entries against an isolated copy of the authentic payload.
+- [The license comparison](rust/msi-llvm-review.md) reproduced four
+  programs, four compiler records, the two embedded shaders per editor,
+  all 46 worker native members and the 70 MinGW and LLVM runtime objects.
+  Each MSI contains the seven added copyright lines. All 94 Rust
+  source texts and excerpts match. The voluntary Trust quotation was
+  replaced with a source link. The RFC credit and ABNF grant are intact.
+  Keep [the BSD notice](rust/windows-division-notice.txt) alongside
+  the x64 applications and MSI. The transfer includes it separately.
+  The two archive reviews each classify 41 more texts and make 23
+  member decisions. RI-AC09 remains open for both complete applications,
+  the notice ZIP and each whole MSI. The original project declaration
+  is AGPL-3.0-only. [Host entitlements](rust/wix-host-rights.md) and
+  [prior WiX use](rust/wix-operator-history.md) require operator records.
+- Both hosted GNOME runs passed with Immich 3.4.2. The portable
+  program exited normally twice, leaving one asset after restart.
+  The installed test preserved its profile after removal. The x64
+  Flatpak reimport matched. Six packaged-worker trials, four Stop
+  and four disconnect cases passed. The OverlayFS control refused
+  rollback in all three modes without another transfer or loss of the
+  late edit. Follow the [signed upgrade procedure](rust/candidate-checks.md#signed-update-at-c77a5a00)
+  with the separate helper. Its 71 tests passed in an isolated checkout.
+- The Cloud checks passed with 784 Rust tests. Of six initially ignored
+  cases the four TLS checks and the private D-Bus portal test passed
+  separately. A direct retry of the Job Notebook test failed at
+  `mount --bind` with permission denied. Repeat it on a
+  [mount-capable host](rust/candidate-c77a5a00.md#gnome-x64). The
+  historical credit replay initially selected a removed target table.
+  It now derives the original Windows ABI from Git. All four historical
+  notice archives were reproduced unchanged. The current MSI and
+  composition reports each repeated byte for byte.
+- All 176 MSI tests passed. On Linux the Windows observer suite passed
+  304 of 317 tests. Thirteen required historical media, Windows DVD
+  tools, Btrfs, QEMU or a small private tmpfs and were skipped.
+  The standalone 0.1.4 trial still needs the actual media.
+  The separate [desktop assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50553290366)
+  was pending at handover. No result from it is counted here.
 
 ## Private LLVM-MinGW packages at af03720d
 

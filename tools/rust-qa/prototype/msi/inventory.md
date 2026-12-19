@@ -133,13 +133,17 @@ with its executable by `DOCUMENTATION_OF`. The installer declares
 `AGPL-3.0-only` for the project. Its overall conclusion and complete list
 of licenses found in files remain `NOASSERTION`.
 
-The other three file conclusions remain open on both architectures.
+For the [paired c77a5a00 review](../../../../docs/rust/msi-llvm-review.md)
+keep the original three open file records. Recheck the cabinet before
+running the additional observers. Retain the separate
+[division notice](../../../../docs/rust/windows-division-notice.txt)
+with the x64 applications and MSI.
 
-| Installed file | Evidence and remaining work |
+| Installed file | Evidence to retain |
 |---|---|
-| `immich-folder-watch.exe` | Locate, hash and read all five original Noto fonts at their actual offsets. The observed `OFL-1.1` covers the font notices. Finish the linked Rust and native contribution review, including the selected MinGW runtime objects. |
-| `immich-folder-watch-worker.exe` | Verify the complete RFC 7932 dictionary by digest and record its current offset. Words in the dictionary grant no permission. Review the native contributions and linked Rust components separately. |
-| `third-party-notices.zip` | Check all manifest member hashes, the MinGW, LLVM and windows-rs originals and selected FSF, ISC, blessing and Granit text matches. Resolve the individual rights for third-party excerpts, including IETF text and data, before a conclusion for the whole archive. |
+| `immich-folder-watch.exe` | Five original Noto fonts and their `OFL-1.1` notices, project icon, both exact MIT shaders, Windows inputs and selected runtime terms. Review the retained graphics and font processing contributions. |
+| `immich-folder-watch-worker.exe` | Complete RFC 7932 dictionary and offset, SQLite and ring member comparisons, Rust and native terms. The dictionary words grant no permission. Review generated bindings and the exact terms of linked code. |
+| `third-party-notices.zip` | Original hashes and all 96 runtime source associations. Check the IETF Trust reference and full ABNF grant. Keep member decisions distinct from rights in the templates, explanatory texts and complete collection. |
 
 Run these checks at the exact candidate revision on Linux, using the
 private payload and linked directories downloaded from the same run.

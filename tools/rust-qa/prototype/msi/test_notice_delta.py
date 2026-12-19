@@ -21,7 +21,7 @@ def zipped(parts):
 class NoticeDelta(unittest.TestCase):
     def test_exact_member_changes_and_generated_guide(self):
         target = delta.app.candidate.APPLICATION_TARGETS['x64']
-        revision = 'e'*40
+        revision = delta.LEGACY_PRODUCT
         old = dict(members={'NOTICE.txt': dict(sha256=delta.digest(delta.REVISION.encode())),
                             'crates/windows_x86_64_msvc-0.52.6/license': {},
                             'unchanged': dict(sha256=delta.digest(b'original'))})
@@ -42,6 +42,37 @@ class NoticeDelta(unittest.TestCase):
             for name in (*parts, 'new'):
                 with self.subTest(name=name), self.assertRaises(ValueError):
                     compare({**parts, name: b'other'})
+
+    def test_summary_runtime_and_guide_are_one_profile(self):
+        target = delta.app.candidate.APPLICATION_TARGETS['x64']
+        revision = 'e'*40
+        folder = Path(__file__).resolve().parents[4]
+        native = (folder/delta.NATIVE.removeprefix('repository/')).read_bytes()
+        runtime = (folder/delta.RUNTIME.removeprefix('repository/')).read_bytes()
+        marker = delta.notice_portions.AUDIT + 'ports-17.md\n'
+        guide = marker + delta.RUNTIME + '\n' + revision + '\n' + delta.app.native.GUIDE
+        old = dict(members={'NOTICE.txt': dict(sha256=delta.digest((marker + delta.REVISION).encode())),
+                            delta.NATIVE: dict(sha256=delta.digest(b'original'))})
+        parts = {'NOTICE.txt': guide, delta.RUNTIME: runtime, delta.NATIVE: native}
+
+        def review(files, *, synthetic=False):
+            with delta.archive(zipped(files)) as package:
+                return delta.inventory(package, old, target, revision, synthetic=synthetic)
+
+        with patch.object(delta.app.native, 'LICENSES', {}), patch.object(delta.app.native, 'HASHES', {}):
+            self.assertEqual(review(parts)[2], {delta.RUNTIME: delta.notice_collections.RUNTIME})
+            for changed in [{delta.NATIVE: b'original'}, {delta.RUNTIME: b'other'},
+                            {'NOTICE.txt': guide.replace(delta.RUNTIME, 'missing')},
+                            {delta.NATIVE: native.replace(b'RFC 7230', b'RFC 0000')},
+                            {delta.NATIVE: native.replace(b'Neither the name of Internet Society', b'Changed')}]:
+                with self.assertRaises(ValueError):
+                    review(parts | changed)
+            historical = {'NOTICE.txt': guide.replace(delta.RUNTIME + '\n', ''), delta.NATIVE: b'original'}
+            self.assertEqual(review(historical, synthetic=True)[2], {})
+            with self.assertRaisesRegex(ValueError, 'member changes'):
+                review(historical)
+            with self.assertRaisesRegex(ValueError, 'Different notice'):
+                review(historical | {delta.NATIVE: native}, synthetic=True)
 
     def test_shared_source_decisions_do_not_extend_to_the_header(self):
         entry = dict(sha256='7fd770efff9' + '1'*53, packages=['one', 'two'])

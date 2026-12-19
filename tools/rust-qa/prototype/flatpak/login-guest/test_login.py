@@ -491,6 +491,19 @@ class Login(unittest.TestCase):
             with self.assertRaises(ValueError):
                 sources.package_record(other, fresh, bundle.stat().st_size)
 
+    def test_runtime_candidate_against_its_own_receipt(self):
+        path, pin = sources.package(sources.RUNTIME_REVISION)
+        self.assertEqual(path.parent.parent.name, "cloud-50553290308")
+        self.assertEqual(pin["commit"], "8faf1dfbd9dcb11eda6fd788934e51421f541d90614862d181b9a7120d5d5297")
+        self.assertEqual(pin["images"], {
+            "immich-folder-watch": "3d1b5d4a2da6cfff0e69db0785aba5dfa95461a942ca299dbe2dd90367d214d7",
+            "immich-folder-watch-worker": "e0db9126197c80eab6e2ab64784827a6b18e3503c62d3d7d9e653cfe3194b5d2",
+        })
+        receipt = json.loads(path.with_name("build.json").read_bytes())
+        with self.assertRaises(ValueError):
+            sources.package_record(sources.PAIRED_REVISION, receipt, path.stat().st_size)
+        self.reject_mixed_package(sources.RUNTIME_REVISION, sources.PAIRED_REVISION)
+
     def test_paired_candidate_against_its_own_receipt(self):
         path, pin = sources.package(sources.PAIRED_REVISION)
         self.assertEqual(path.parent.parent.name, "cloud-50549451511")
@@ -502,11 +515,15 @@ class Login(unittest.TestCase):
         receipt = json.loads(path.with_name("build.json").read_bytes())
         with self.assertRaises(ValueError):
             sources.package_record(sources.STOP_REVISION, receipt, path.stat().st_size)
-        old_receipt, old_bundle = sources.PACKAGES[sources.STOP_REVISION]
-        for pair in ((old_receipt, pin["sha256"]), (pin["receiptSha256"], old_bundle)):
-            with self.subTest(pair=pair), patch.dict(sources.PACKAGES, {sources.PAIRED_REVISION: pair}):
+        self.reject_mixed_package(sources.PAIRED_REVISION, sources.STOP_REVISION)
+
+    def reject_mixed_package(self, revision, previous):
+        receipt, bundle = sources.PACKAGES[revision]
+        old_receipt, old_bundle = sources.PACKAGES[previous]
+        for pair in ((old_receipt, bundle), (receipt, old_bundle)):
+            with self.subTest(pair=pair), patch.dict(sources.PACKAGES, {revision: pair}):
                 with self.assertRaises(ValueError):
-                    sources.package(sources.PAIRED_REVISION)
+                    sources.package(revision)
 
     def test_stop_candidate_against_its_own_receipt(self):
         path, pin = sources.package(sources.STOP_REVISION)

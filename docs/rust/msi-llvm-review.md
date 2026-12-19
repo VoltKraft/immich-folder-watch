@@ -1,6 +1,102 @@
 # LLVM-MinGW installer license review
 
-Use this review with the [private packages](candidate-af03720d.md) at
+## Runtime credits at c77a5a00
+
+Use [the four private packages](candidate-c77a5a00.md) from
+`c77a5a00379ad3899d7860458a85ad81f07f77d2`. Both 0.2.2508 companions
+declare `AGPL-3.0-only` for the project. **No distribution approval.**
+Preserve the original SPDX documents. The [supplemental comparison](../../tools/rust-qa/prototype/msi/llvm_review.py)
+checks the three outstanding files and one package in each original.
+A selected component license only covers the corresponding portion.
+
+| Scope in each MSI | Evidence in this pair | Remaining decision |
+| --- | --- | --- |
+| Editor | Two MIT shaders, project tray icon, five OFL-1.1 fonts, selected Rust and native runtime terms | Identify which additional graphics ports, generated tables and font adaptations survive the link before assigning a license expression for the entire executable. |
+| Worker | 25 x64 or 21 ARM64 SQLite and ring objects verified, including the twelve prebuilt x64 objects | Map generated bindings, the additional SQLite portions and their attributions to retained code. |
+| `third-party-notices.zip` | 1,648 x64 or 1,645 ARM64 members. 41 previously unmatched Cargo texts classified, 23 additional member decisions | Resolve the separate explanatory text in the ring index and the rights for the remaining templates and composite documents. |
+| MSI | Nine of twelve installed file conclusions unchanged. Individual application, archive and package reviews retained under `supplementalReview` | Retain `NOASSERTION` for these three complete works and the aggregate until the corresponding rights can be stated. Include the installer-only guard and accompanying material in the package review. |
+
+### What reached the recipient
+
+Both archive checks match all **94** original Rust texts and extracts,
+including the twelve missing literal matches in the prior pair. All
+**ten** dated copyright forms are present in the new runtime file.
+The seven added lines name Andrew Gallant, bluss and Nicolas Koch,
+Crossbeam, rust-dwarf, compiler-rt contributors, the two distinct
+Gimli teams and Unicode. Two further records preserve the earlier
+compiler-rt license and list of contributors. Keep all 42 distinct
+texts and all 96 source associations. See [the file and obligations](windows-rust-std.md#windows-runtime-credit-file).
+
+The shared native supplement now points to [Trust Legal Provisions 4.0](https://trustee.ietf.org/wp-content/uploads/IETF-TLP-4.pdf)
+§§3.c.iii and 3.d. It preserves the attribution to the IETF and
+RFC 7230 and the unabridged three-condition grant for the ABNF.
+The [20 collections](msi-notice-terms.md#reproduction-of-the-20-mixed-credit-files)
+contain 192 quotations, 167 distinct. The only removed quotation
+is the voluntary contract text. The [composition review](msi-notice-terms.md#spdx-file-decision-for-the-installed-zip)
+distinguishes permissions for accompanying copies from rights in the
+underlying software.
+
+**Additional x64 companion required.** Keep [windows-division-notice.txt](windows-division-notice.txt)
+with both programs and the MSI. The file accompanies the private transfer
+outside the MSI. It preserves the 2013 Jacob Wells source notice, the
+2014 article attribution, the two BSD conditions and the upstream
+Apache credit. See the [archived source comparison](windows-rust-std.md#accompanying-division-notice).
+A standalone copy of the MSI omits this material. Carry it into the
+next x64 packaging change and recheck delivery before external use.
+
+### Decisions by program
+
+[The fixed-path comparison](windows-gnullvm.md#independent-compiler-comparison-at-c77a5a00)
+reproduced four complete Windows images and all four compiler records.
+The [source comparison](../../tools/rust-qa/prototype/msi/linked_sources.py)
+links each recorded Cargo unit to the decisions for its source. Both
+Windows programs together use 258 distinct Cargo packages on x64 and
+257 on ARM64. The historical worksheet supplies 185 and 184 selections
+respectively. Both targets have 54 additional inventory decisions, 11
+project packages and eight modified source archives with verified
+archive and compiler-tree hashes. In particular, keep the separate
+[libm grants](cargo-math-resolution.md#libm-remains-open-for-the-original-archive)
+with the reduced source. Keep all Cargo obligations in source kits,
+including examples, tests and platform code. Never copy their union
+into a license expression for a PE.
+
+The [dependency-file check](../../tools/rust-qa/prototype/msi/windows_attributions.py)
+matches rebuilt programs and receipts to the original compiler ZIPs.
+Neither editor selected arboard's Linux X11 module or winit's four
+documentation SVGs. Eframe compiled the icon module, but the credited
+menu routine is under the macOS guard in the exact source. The worker
+selected ICU provider with only the baked feature. The translated
+hello-world data requires alloc and the corresponding module was
+absent from both dependency lists. These observations distinguish four
+[ShareAlike contributions](cargo-ports-resolution.md) from the Rust
+implementations. They leave all source credits in place.
+
+The `sourceVariants` record contains the exact [plural webpki grant](cargo-ports-followup.md#dns-test-provenance-in-rustls-webpki)
+and [untrusted permission](cargo-license-decisions.md). Preserve these
+forms instead of normalizing them to ISC. The HarfBuzz Old MIT passages
+in both credit files have the same digest. Keep that text, the unaltered
+[FreeType license](cargo-notice-freetype.md), and the specific read-fonts
+and skrifa acknowledgements in the supplied documentation.
+
+Both editors contain precisely one byte-identical copy of each reviewed
+`egui.wgsl` and `texture_copy.wgsl`. Retain the MIT grant. The
+[worker comparison](mingw-rights.md#worker-sqlite-and-ring-evidence)
+matches 34 newly compiled objects and twelve preassembled ones.
+It does not claim independent regeneration from the upstream scripts.
+
+Each program also has 20 Rust library selections and [separate additions](windows-rust-std.md#select-the-rust-terms-per-executable).
+The 60 distinct MinGW objects and ten LLVM unwind objects match the
+[header controls](mingw-rights.md#runtime-terms-for-the-four-af03720d-files).
+Keep ZPL-2.1, the public-domain statements and the pseudo-relocation
+permission on both targets. Also retain SMLNJ and the Keith Marshall
+permission on x64. Keep Apache-2.0 WITH LLVM-exception for libunwind
+and MIT for windows-rs. The component report contains the original
+texts for the local MinGW references. Preserve the [other source decisions](cargo-regular-2.md)
+and all additional notices for the exact supplier and version.
+
+## Historical packages at af03720d
+
+The following observations apply to the [earlier packages](candidate-af03720d.md) at
 `af03720db80a6bea63d3183c8def3a8851b4f468`. **Distribution is not approved.**
 The original companions for MSI 0.2.2505 declare the project license as
 `AGPL-3.0-only`. Per MSI, nine of twelve installed file conclusions are
@@ -97,13 +193,9 @@ source excerpts respectively. Both archives preserve five verbatim FSF
 documents. Twenty mixed credit files contain 193 quotations and 21
 credit sections. Keep the applicable attributions, links, restrictions
 on modifying specific texts, and the separate SPDX data license.
-The optional quotation of IETF Trust provisions in
-`native-supplement.md` still lacks a verified copying grant. For a
-subsequent build replace only that quotation with a reference to
-[the 2009 terms](https://trustee.ietf.org/wp-content/uploads/IETF-TLP-4.pdf)
-§3.c–d and a project summary. Keep the RFC credits and full §4.c BSD
-notice. Recheck all affected archive and source hashes. Never edit
-a completed installer or its companion in place.
+The earlier voluntary quotation of the IETF Trust provisions lacked
+a verified copying grant. The [new reference](#what-reached-the-recipient)
+replaces only that passage in subsequent packages.
 
 ## Package decision and operator checks
 
@@ -111,7 +203,7 @@ Keep the declared license for project code. A decision for the package
 requires accounting for the unresolved materials in all three files,
 documenting the chosen rights and delivering the applicable notices and
 corresponding sources with reproducible build instructions. Confirm
-the [recipient and local checks](candidate-af03720d.md) on the exact
+the [recipient and local checks](candidate-c77a5a00.md) on the exact
 version. Re-evaluate the package conclusion after those checks.
 `CC0-1.0` for SPDX metadata cannot cover the bundled third-party works.
 
@@ -125,30 +217,49 @@ from a successful build.
 
 ## Reproduce the comparison
 
-Use an isolated Linux x64 host with Python 3.13 and the verified
-[transfer](candidate-af03720d.md#verify-the-transfer). Complete the
-[cabinet comparison](candidate-af03720d.md#check-the-product-without-installing-it)
-first. Use the observer checkout with the full package history. Follow
-the linked steps for [MinGW](mingw-rights.md#reproduce-the-retained-crt-objects),
-[LLVM](mingw-rights.md), [Rust including REUSE](windows-rust-std.md#reproduce-the-private-comparison),
-[compiler-rt](windows-rust-std.md#reproduce-the-contributor-supplement)
-and [notice collections with the TLP transcript](msi-notice-terms.md#repeat-with-the-actual-pair).
-Use both compiler archives with the full product revision. Place
-`crt.json`, `unwind.json`, `delta.json` and the four Rust report and
-supplement files together under `reports`. Use the original private
-evidence for comparison only. Check every digest before use.
+Use Linux x64 and Python 3.13. Complete the [transfer verification](candidate-c77a5a00.md#verify-the-transfer)
+and [cabinet readback](candidate-c77a5a00.md#check-the-product-without-installing-it)
+first. Use the current observer checkout, restored GUI and worker source
+caches, and the original package revision for both builds. Set `reports`
+to a new private directory and `archives` to the verified original Actions
+ZIP directory. Preserve the following evidence.
+
+- Produce `crt.json`, `unwind.json` and `worker-native.json` following
+  the [object checks](mingw-rights.md#repeat-the-worker-object-comparison).
+  Use the new compiler archives for the current products and the prior
+  `review.json` only for the historical member definitions.
+- Reproduce [Rust library inputs](windows-rust-std.md#reproduce-the-private-comparison)
+  with REUSE, then [compiler-rt](windows-rust-std.md#reproduce-the-contributor-supplement).
+  Copy both JSON reports and both ZIP supplements to `reports`.
+- Restore [summary.json](cargo-notice-review-07e3a7ef.md#offline-replay)
+  and [decisions.json](cargo-regular-2.md#reproduce-the-review).
+  Reproduce [delta.json with the Trust transcript](msi-notice-terms.md#repeat-with-the-actual-pair)
+  and [composition.json](msi-notice-terms.md#reproduce-the-composition-review).
+  The previous delta and worker review are under `baseline-af03720d` in
+  the private evidence. Keep these out of the current target reports.
+- Keep the two [independent build directories](windows-gnullvm.md#independent-compiler-comparison-at-c77a5a00)
+  available as `x64` and `arm64`, each containing `gnu-build` and
+  `result`. Preserve the original `.d` files below the build roots.
 
 ```bash
 m=tools/rust-qa/prototype/msi
-python3.13 -IB -m unittest discover -s "$m" -p test_llvm_review.py
-python3.13 -IB "$m/llvm_review.py" "$area/archives" "$revision" "$reports" > "$results/review.json"
+revision=c77a5a00379ad3899d7860458a85ad81f07f77d2
+cp docs/rust/windows-division-notice.txt "$reports/"
+python3.13 -IB -m unittest discover -s "$m"
+python3.13 -IB "$m/windows_attributions.py" "$revision" "$archives" \
+  "$x64/gnu-build" "$x64/result" "$arm64/gnu-build" "$arm64/result" > "$reports/attributions.json"
+python3.13 -IB "$m/llvm_review.py" "$archives" "$revision" "$reports" > "$results/review.json"
 sha256sum "$results/review.json"
 jq -e '.distributionApproved == false and (.targets | length) == 2 and
   all(.targets[]; (.openFiles | length) == 3 and .licenseDeclared == "AGPL-3.0-only"
-  and .licenseConcluded == "NOASSERTION")' "$results/review.json"
+  and .licenseConcluded == "NOASSERTION"
+  and (.attributionSearch | length) == 10 and all(.attributionSearch[]; length > 0)
+  and all(.programs[]; (.rustRuntime.libraries | length) == 20
+    and .rustRuntime.openSourceComparisons == []))' "$results/review.json"
 ```
 
-Expect five passing regression tests, the [recorded review hash](candidate-artifacts.md#llvm-mingw-at-af03720d)
-and `true`. Stop on any mismatch. The report binds the separate
-observations to the same images. It cannot replace independent cabinet
-extraction, compilation or inspection of the license texts.
+Expect the [recorded review hash](candidate-artifacts.md#runtime-credits-at-c77a5a00)
+and `true`. For the earlier `af03720d` pair use only its seven original
+reports and supplements with its own packages and full revision.
+Its comparison still returns SHA-256
+`593734e210b957937df9e1ecc7515093e64cf3425e8592b70293881cff1d8767`.

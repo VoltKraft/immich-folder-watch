@@ -46,6 +46,8 @@ class CandidateInputs(unittest.TestCase):
     def test_current_installed_check_is_for_the_portable_candidate_only(self):
         self.assertEqual(disc.INSTALLATION_CHECKS[portable.REVISION], disc.INSTALLED_CHECK)
         self.assertNotEqual(disc.INSTALLATION_CHECKS[portable.STOP_CONTROL], disc.INSTALLED_CHECK)
+        self.assertEqual(pair.UPDATE_2508['old.msi'], pair.UPDATE_2505['new.msi'])
+        self.assertEqual(pair.UPDATE_2508['old-build.json'], pair.UPDATE_2505['new-build.json'])
         self.assertEqual(pair.UPDATE_2505['old.msi'], pair.UPDATE_2495['new.msi'])
         self.assertEqual(pair.UPDATE_2505['old-build.json'], pair.UPDATE_2495['new-build.json'])
         self.assertEqual(pair.UPDATE_2495['old.msi'], pair.UPDATE_2436['new.msi'])
@@ -61,6 +63,9 @@ class CandidateInputs(unittest.TestCase):
         disc.verify_sdk(new)
         current = dict(new, revision=disc.MINGW_REVISION, processGuard={'revision': disc.MINGW_REVISION},
                        applicationTarget='x86_64-pc-windows-gnullvm')
+        disc.verify_sdk(current)
+        self.assertEqual(disc.INSTALLATION_CHECKS[disc.MINGW_REVISION], 'prototype_msi_installed_2505.ps1')
+        current.update(revision=disc.CREDITS_REVISION, processGuard={'revision': disc.CREDITS_REVISION})
         disc.verify_sdk(current)
         for target in ('aarch64-pc-windows-gnullvm', 'x86_64-pc-windows-msvc', None):
             with self.subTest(target=target), self.assertRaisesRegex(ValueError, 'LLVM-MinGW'):
@@ -84,8 +89,8 @@ class CandidateInputs(unittest.TestCase):
         checklist = (install.REPO/'docs/rust/candidate-checks.md').read_text().split(
             '### Verify the Windows installation\n')[1].split('```powershell\n')[1].split('```')[0]
         self.assertIn("Join-Path $env:CommonProgramFiles 'Immich Folder Watch'", script)
-        for pin in (disc.SOURCE_SDK, disc.SOURCE_BINDER['compilerSha256'], '0.2.2505',
-                    '{392B5AE5-F6E3-54E9-9852-AF31ACC7EEF3}'):
+        for pin in (disc.SOURCE_SDK, disc.SOURCE_BINDER['compilerSha256'], '0.2.2508',
+                    '{27A4BE4E-E6FF-5C4D-AF6B-011A8750E4C7}'):
             self.assertIn(pin, script)
         for revision, name in disc.INSTALLATION_CHECKS.items():
             self.assertIn(revision, (disc.HERE/name).read_text())
@@ -211,7 +216,7 @@ class CandidateInputs(unittest.TestCase):
                        ('659dcc94', '6d89e7d4'), ('6d89e7d4', 'fea47882'), ('fea47882', '982ec3a9'), ('982ec3a9', 'e1b3b728'), ('e1b3b728', 'e9d077f7'), ('e9d077f7', '47f0cd28'), ('47f0cd28', '78c47669'), ('78c47669', '600e58ab'), ('600e58ab', '1782c07f'), ('1782c07f', 'b38fec32'), ('b38fec32', '9153d990'), ('9153d990', '49418a6f'), ('49418a6f', 'a83ecf87'), ('a83ecf87', '49860d2b'), ('49860d2b', '635d0c64'), ('635d0c64', 'd1ef8a39'), ('d1ef8a39', '0b717dbc'), ('0b717dbc', '0c18cca7'), ('0c18cca7', '01d41985'), ('01d41985', 'edbe2024'), ('edbe2024', 'f20c4f99'), ('f20c4f99', '11ed12c4'), ('11ed12c4', '7fb475ba'), ('7fb475ba', '567c8472'), ('567c8472', '00ef48f4'), ('00ef48f4', 'bb98cf11'),
                        ('bb98cf11', '37a79e77'), ('37a79e77', '2d37d918'), ('2d37d918', '58d54666'), ('58d54666', 'f6ca516c'), ('f6ca516c', '83b43f00'), ('83b43f00', 'ebfbe9f5'), ('ebfbe9f5', '9bd98eb0'), ('9bd98eb0', '3c272064'), ('3c272064', 'eb9e9adb'), ('eb9e9adb', '89770be3'), ('89770be3', '586c6c36'), ('586c6c36', 'bc7b7918'),
                        ('bc7b7918', 'd0e8d92e'), ('d0e8d92e', 'bcb582c1'), ('bcb582c1', '6db1b8ec'), ('6db1b8ec', '56a25007'),
-                       ('56a25007', '07e3a7ef'), ('07e3a7ef', '0caf8165'), ('0caf8165', 'af03720d')]
+                       ('56a25007', '07e3a7ef'), ('07e3a7ef', '0caf8165'), ('0caf8165', 'af03720d'), ('af03720d', 'c77a5a00')]
         permitted = set(transitions) | {('standalone', new) for _, new in transitions}
         with ExitStack() as stack:
             stack.enter_context(patch.dict(pair.STANDALONE, pins('old', 'standalone')))

@@ -378,7 +378,7 @@ def manifest(inputs, files):
                 packageSha256=inputs['packageSha256'],
                 packageExecutables={n: inputs['files']['app/' + n] for n in PACKAGE_FILES if n.endswith('.exe')},
                 files=files, **{key: inputs[key] for key in
-                                ('checkpointReturn','contrast','portableUpdate','runtimeControl','firstStartControl','batchControl','clockControl','albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl','hotJournalControl','logTargetControl',
+                                ('checkpointReturn','contrast','portableUpdate','runtimeControl','msiSystemUcrt','firstStartControl','batchControl','clockControl','albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl','hotJournalControl','logTargetControl',
                                  'photoSha256','consumerSha256','installedProfile','serviceProfileGuards','serviceRdpGuard','wpfRdpGuard','checkUploadNewReplacement','ntfsInputs','unlinkWorkspace','smbWorkspace','etwControllerSha256') if key in inputs})
 
 
@@ -534,10 +534,11 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
     if service_reference:
         msi_inputs = runpy.run_path(str(HERE/'service_migration.py'))['stage'](root, seed, *service_reference)
     if prototype_candidate:
-        *media, redist = prototype_candidate
-        runpy.run_path(str(HERE/'runtime_disc.py'))['stage_seed'](seed, redist)
+        system_msi = len(prototype_candidate) == 4
+        if not system_msi:
+            runpy.run_path(str(HERE/'runtime_disc.py'))['stage_seed'](seed, prototype_candidate[4])
         msi_inputs = runpy.run_path(str(HERE/'prototype_msi_disc.py'))['stage_candidate'](
-            root, seed, receipt, *media)
+            root, seed, receipt, *prototype_candidate[:4], system_ucrt=system_msi)
         # Bind the desktop observation to the exact pair validated during staging.
         labels = runpy.run_path(str(HERE/'candidate_msi_pair.py'))['verify_pair'](seed/'prototype-msi')
     if prototype_event_update:
@@ -646,6 +647,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
     if prototype_msi or prototype_events or prototype_event_update or prototype_candidate or service_reference or service_successor or service_portable:
         inputs['msiBuildInputs'] = msi_inputs
     if prototype_candidate:
+        if system_msi:
+            inputs['msiSystemUcrt'] = True
         inputs['candidateImages'] = {key: {k: v for k, v in build['files'].items() if k.endswith('.exe')}
                                      for key, build in labels.items()}
     if prototype_event_update:
@@ -2031,7 +2034,10 @@ def main():
                           help='Compare two locally built private prototype MSIs on the disposable desktop.')
     controls.add_argument('--prototype-candidate-inputs', nargs=5, type=Path,
                           metavar=('OLD_MSI','OLD_BUILD','NEW_MSI','NEW_BUILD','VC_REDIST'),
-                          help='Exercise a pinned pair of original Windows x64 prototype installers.')
+                          help='Exercise a pinned x64 MSI pair requiring the historical VC runtime.')
+    controls.add_argument('--prototype-ucrt-inputs', dest='prototype_candidate_inputs', nargs=4, type=Path,
+                          metavar=('OLD_MSI','OLD_BUILD','NEW_MSI','NEW_BUILD'),
+                          help='Exercise a pinned LLVM-MinGW x64 MSI pair with the Windows system UCRT.')
     controls.add_argument('--prototype-event-update-inputs', nargs=7, type=Path,
                           metavar=('OLD_MSI','OLD_RECEIPT','WIX','UTIL','DLL','COMPILER','VC_REDIST'),
                           help='Update and repair the existing private event-log MSI from the verified x64 package.')

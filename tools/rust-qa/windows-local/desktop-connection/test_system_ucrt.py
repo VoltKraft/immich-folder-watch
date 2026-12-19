@@ -72,6 +72,39 @@ class PortableRuntime(unittest.TestCase):
         self.assertEqual(manifest['runtimeControl'], inputs['runtimeControl'])
         self.assertEqual(set(manifest['packageExecutables']), set(disc.PAIR))
 
+    def test_msi_manifest_and_seed_distinguish_legacy_from_ucrt_pair(self):
+        receipt = self.archive()
+        iso, python = self.root/'fixture.iso', self.root/'python.zip'
+        iso.write_bytes(b'iso')
+        python.write_bytes(b'python')
+        (self.root/'OVMF_VARS_4M.qcow2').write_bytes(b'firmware')
+        media = {}
+        def dvd(path, label, directory):
+            media[label] = {child.name for child in directory.iterdir()}
+        labels = dict.fromkeys(('old', 'new'), dict(files=receipt['entries']))
+        def stage(root, seed, package, *files, system_ucrt):
+            self.assertEqual(len(files), 4)
+            self.assertEqual(system_ucrt, clean)
+            return {'candidate_msi_pair.py': 'fixture'}
+        def redist(seed, source):
+            (seed/'VC_redist.x64.exe').touch()
+            (seed/'install_vc_runtime.ps1').touch()
+        for clean in (True, False):
+            root = self.root/str(clean)
+            root.mkdir()
+            with (patch.multiple(install.bootstrap, FIRMWARE=self.root, ISO_SHA=disc.sha(iso), PYTHON_SHA=disc.sha(python)),
+                  patch.object(install, 'make_dvd', dvd),
+                  patch.object(install.runpy, 'run_path', return_value=dict(
+                      stage_candidate=stage, verify_pair=lambda _: labels, stage_seed=redist)),
+                  patch.object(install.subprocess, 'check_output', return_value='DLL Name: '+UCRT)):
+                inputs = install.prepare(root, iso, python, self.package, self.receipt,
+                                         'encrypted-local', 'prototype-msi', root,
+                                         prototype_candidate=[self.package]*(4 if clean else 5))
+            for filename in ('VC_redist.x64.exe', 'install_vc_runtime.ps1'):
+                self.assertEqual(filename in media['IFWGUISEED'], not clean)
+            manifest = install.manifest(inputs, inputs['files'])
+            self.assertIs(manifest.get('msiSystemUcrt', False), clean)
+
     def test_wrong_abi_prior_starter_and_runtime_imports(self):
         imports = {name: [UCRT] for name in disc.PAIR}
         for options in (dict(worker=MSVC), dict(editor=MSVC, worker=MSVC), dict(prompt=True), dict(mismatched=True)):

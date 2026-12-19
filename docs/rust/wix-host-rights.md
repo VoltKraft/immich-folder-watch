@@ -9,6 +9,16 @@ Handle [previous WiX binary use](wix-operator-history.md) separately.
 
 ## LLVM-MinGW packages
 
+For [c77a5a00](candidate-c77a5a00.md), the [x64 support job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50553290334/job/155986959986)
+reported `windows-2025-vs2026` image `20261213.340.1`. The [ARM64 support job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50553290334/job/155986960219)
+reported `windows-11-vs2026-arm64` image `20261213.244.1`. The application
+builds used Ubuntu 24.04 image `20261129.29.1`. Both [x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50553290334/job/155992964657)
+and [ARM64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50553290334/job/155992964654)
+MSI link jobs used the x64 Windows image. Keep the two original host
+receipts and check the same build-device and user entitlements below.
+The x64 test upgrade from `af03720d` requires no VC installer. The
+older MSVC controls still require their own authorized inputs.
+
 For [af03720d](candidate-af03720d.md) the [Linux application builds](windows-gnullvm.md)
 supply the editor and worker. Use [the current license review](msi-llvm-review.md)
 for those files. The starter still uses the Windows Rust target with

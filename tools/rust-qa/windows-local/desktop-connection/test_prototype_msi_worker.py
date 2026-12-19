@@ -1,6 +1,7 @@
 """Offline evidence checks for a live worker without an installed editor process."""
 from contextlib import nullcontext
 from copy import deepcopy
+import json
 import os
 from pathlib import Path
 import runpy
@@ -39,9 +40,9 @@ class WorkerRefusalTests(unittest.TestCase):
                 source = root/'input'
                 source.write_bytes(b'fixture')
                 old = dict(revision='07e3a7efc245916cccf2236985b6cb91d56fd93c', sdkSha256=disc.EXPECTED['wix.nupkg'])
-                new = (dict(revision=disc.MINGW_REVISION, sdkSha256=disc.SOURCE_SDK, sourceBinder=disc.SOURCE_BINDER,
+                new = (dict(revision=disc.CREDITS_REVISION, sdkSha256=disc.SOURCE_SDK, sourceBinder=disc.SOURCE_BINDER,
                             applicationTarget='x86_64-pc-windows-gnullvm',
-                            processGuard={'revision': disc.MINGW_REVISION}) if guarded else
+                            processGuard={'revision': disc.CREDITS_REVISION}) if guarded else
                        dict(revision='earlier', sdkSha256=disc.EXPECTED['wix.nupkg']))
                 pair = dict(verify_pair=Mock(return_value={'old': old, 'new': new}), verify_payload=Mock())
                 with patch.object(disc.runpy, 'run_path', return_value=pair), patch.object(disc, 'create_evidence_disk'):
@@ -55,6 +56,80 @@ class WorkerRefusalTests(unittest.TestCase):
                     self.assertEqual(name in media, guarded)
                     if guarded:
                         self.assertEqual(media[name], disc.sha(disc.BUILDER.parent/name))
+
+    def test_both_pinned_generations_must_support_the_system_runtime(self):
+        ucrt = dict(applicationTarget='x86_64-pc-windows-gnullvm')
+        for old, new, clean in (({}, {}, False), ({}, ucrt, False), (ucrt, {}, False), (ucrt, ucrt, True)):
+            builds = dict(old=old, new=new)
+            disc.verify_runtime_selection(builds, clean)
+            with self.assertRaises(ValueError):
+                disc.verify_runtime_selection(builds, not clean)
+
+    def test_user_and_installer_select_matching_start_signals(self):
+        for clean in (True, False):
+            with self.subTest(clean=clean), tempfile.TemporaryDirectory() as work:
+                root = Path(work)
+                env = dict.fromkeys(('ProgramFiles', 'ProgramData', 'SystemRoot', 'LOCALAPPDATA'), work)
+                with patch.dict(os.environ, env), patch.dict(sys.modules, {'winreg': Mock()}):
+                    exercise = runpy.run_path(str(disc.HERE/'prototype_msi_system.py'))['exercise']
+                    with (patch.object(user, 'powershell', return_value=dict(shortcut='fixture')),
+                          patch.object(user, 'admin_stage', side_effect=TimeoutError), self.assertRaises(TimeoutError)):
+                        user.trial(root/'editor', root, dict(msiSystemUcrt=clean), update=True)
+                marker = 'msi-install.request' if clean else 'install-vc-runtime.request'
+                self.assertEqual(list(root.iterdir()), [root/marker])
+                (root/'candidate_msi_pair.py').touch()
+                build = dict(version='fixture', productCode='fixture', applicationTarget='x86_64-pc-windows-gnullvm')
+                old = dict(build)
+                if not clean:
+                    del old['applicationTarget']
+                pair = dict(verify_pair=Mock(return_value=dict(old=old, new=build)))
+                wait = Mock(side_effect=TimeoutError)
+                with (patch.dict(exercise.__globals__, UI=root, HERE=root, RUNTIME=root, wait_file=wait),
+                      patch.object(runpy, 'run_path', return_value=pair), self.assertRaises(TimeoutError)):
+                    exercise(root, update=True)
+                wait.assert_called_once_with(root/('msi-install.request' if clean else 'vc-runtime.json'))
+
+    def test_no_vc_redist_on_msi_desktop_and_same_system_runtime_at_every_stage(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            env = dict.fromkeys(('ProgramFiles', 'ProgramData', 'SystemRoot'), work)
+            registry = Mock(KEY_READ=1, KEY_WOW64_32KEY=2, KEY_WOW64_64KEY=4)
+            registry.OpenKey.side_effect = FileNotFoundError
+            with patch.dict(os.environ, env), patch.dict(sys.modules, {'winreg': registry}):
+                system = runpy.run_path(str(disc.HERE/'prototype_msi_system.py'))
+            observe = system['observe_ucrt']
+            with patch.dict(observe.__globals__, SYSTEM=root, UI=root, RUNTIME=root/'qa', BIN=root/'app'):
+                (root/'qa').mkdir()
+                (root/'qa/vcruntime140.dll').touch()
+                (root/'ucrtbase.dll').write_bytes(b'fixture')
+                record = observe()
+                for path in ('vcruntime140.dll', 'qa/VC_redist.x64.exe', 'install-vc-runtime.request', 'qa/vc-runtime.json'):
+                    (root/path).touch()
+                    with self.assertRaises(ValueError):
+                        observe()
+                    (root/path).unlink()
+                registry.OpenKey.side_effect = None
+                registry.OpenKey.return_value = nullcontext('key')
+                registry.QueryValueEx.return_value = (1, 0)
+                with self.assertRaises(ValueError):
+                    observe()
+            record['systemDll'] = r'C:\Windows\System32\ucrtbase.dll'
+            (root/'runtime.json').write_text(json.dumps(record))
+            stage = dict(systemUcrtSha256=record['dllSha256'])
+            for name in disc.GUARDED_STAGES:
+                (root/(name+'.json')).write_text(json.dumps(stage))
+            disc.verify_system_ucrt(root)
+            for changed in (dict(vcInstalled=True), dict(systemDll='app/ucrtbase.dll'), dict(registry={'32': 1})):
+                (root/'runtime.json').write_text(json.dumps(record | changed))
+                with self.assertRaises(AssertionError):
+                    disc.verify_system_ucrt(root)
+            (root/'runtime.json').write_text(json.dumps(record))
+            for name in disc.GUARDED_STAGES:
+                path = root/(name+'.json')
+                path.write_text(json.dumps(dict(systemUcrtSha256='f'*64)))
+                with self.assertRaises(AssertionError):
+                    disc.verify_system_ucrt(root)
+                path.write_text(json.dumps(stage))
 
     def test_system_rejects_an_editor_starter_or_extra_worker_in_any_session(self):
         env = dict(ProgramFiles='C:/Program Files', ProgramData='C:/ProgramData', SystemRoot='C:/Windows')

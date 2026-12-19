@@ -1,5 +1,46 @@
 # Private Rust candidate artifacts
 
+## Runtime credits at c77a5a00
+
+Use the [local test instructions](candidate-c77a5a00.md) and
+[22 authenticated archives](candidate-c77a5a00.sha256) for
+`c77a5a00379ad3899d7860458a85ad81f07f77d2`. [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50553290334) and
+[Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50553290308) built both architectures. Both ARM64 targets are
+experimental. The ZIP digests, byte counts, run identities, branch and
+revision matched. Keep the original ZIPs, listings and the separate
+[workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50553290330/artifacts/17335509514) privately.
+Use the [previous x64 packages](#llvm-mingw-at-af03720d) for the two upgrade trials.
+
+| Delivered file | SHA-256 |
+| --- | --- |
+| [Windows x64 portable ZIP](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50553290334/artifacts/17336591954) | `93571566818f82bcd888545c485675085a607e3450ea3aebc7053ad8a8641fb6` |
+| [Windows x64 MSI 0.2.2508](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50553290334/artifacts/17336304080) | `bad054fc59730f9e410d3f281cab709a465ce030db3e255c5554e09ba4e1e501` |
+| [Windows ARM64 MSI 0.2.2508](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50553290334/artifacts/17336921338) | `2cbe35278d5d223c8bc5858370fd6da6976e1790e6883282834f368c26841499` |
+| [Linux x64 portable TAR](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50553290308/artifacts/17335354890) | `6c12baf1644425071bceaa530e63ab45c1f2ef99e066c29d293f2f72bc76798b` |
+| [Linux x64 Flatpak](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50553290308/artifacts/17335359941) | `eeab3d699a691412b0906d188ff7699bb3b3703378c348fdb3af1bb7997c4d87` |
+| [Linux ARM64 Flatpak](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50553290308/artifacts/17336372558) | `f45880633010d3428539aeb50d505d39daa88bca58be5abebf1f0c1821f44904` |
+
+Each MSI matched its second link and the original file from the link
+job. Independent cabinet readback reproduced both companion ZIPs.
+The x64 product code is `{27A4BE4E-E6FF-5C4D-AF6B-011A8750E4C7}`.
+Keep the [source SDK evidence](wix-sdk-build.md#product-binding)
+and [operator decisions](wix-host-rights.md) separate from installation.
+Use only isolated private test machines. Review the [application and package licenses](msi-llvm-review.md) before any external use.
+
+| Offline result | SHA-256 |
+| --- | --- |
+| [Combined MSI review](msi-llvm-review.md) | `1b6220c81964a6498b7faa31cab53dc6e5aa08a82c85336d72ae9b6942e47203` |
+| Worker objects | `bf4c0e45c91d657070bb653ce0ba5f3df01c0fe833ef694587b258880aa14804` |
+| Notice composition | `b58f82777c6012d7b2d06f5d9df2090d9631bff8787a9f4e3d03cbd673a0f726` |
+| Independent compiler outputs | `ac99b9b74c4b1d2c2fcb5567751c2e9ea01e1af9d8f9ebcf73042335c597bd90` |
+| Archive receipt | `f4a2a2ccf446e840ffcf0d09db5b081ede724412ba0e83697364619ca7fafb58` |
+| SDK and actual product inputs | `8bb1833e1de4d15e9173f8045985a0f6e132d9c77c11205206f39edc72db191e` |
+| Fonts | `d35dfddc6faf85efb34d509d0bf0a581562875907a9124f51373d1aa2754928a` |
+| File and notice review | `ec609658e053dae33655a2193c8bd90f07d7638d2b86da3ef908734ace223ddc` |
+| x64 Flatpak reimport | `91ca1691244da5cfe51151672f9ed0086e3372da0f45c6bbc87b99317810ddc6` |
+| x64 Windows build receipt | `7cdbaded413246be74f39b3f81b176c57a65fa5f825e6dddbc8d49e2f60bdffb` |
+| ARM64 Windows build receipt | `131361e750238a28955bdead26118a3e61ecb26c69da92bae7c1d419ccf45f56` |
+
 ## LLVM-MinGW at af03720d
 
 Use the [local test instructions](candidate-af03720d.md) and

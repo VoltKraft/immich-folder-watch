@@ -250,6 +250,217 @@ each target and four PE hashes matching the compiler receipts. This
 covers the observed unwind objects. Review [Rust target libraries](windows-rust-std.md)
 and any separate compiler-rt contribution independently.
 
+## Runtime terms for the four af03720d files
+
+The [grant comparison](../../tools/rust-qa/prototype/offline/windows/mingw_grants.py)
+binds the [original installer evidence](msi-llvm-review.md) to each
+image, the installed notices and the reproduced objects. These choices
+cover the **MinGW portions only**. They leave the original companions
+and their `NOASSERTION` fields unchanged.
+
+| Application | MinGW objects | Selected terms for that component |
+| --- | ---: | --- |
+| x64 editor | 34 | `ZPL-2.1 AND SMLNJ AND LicenseRef-MinGW-w64-PD AND LicenseRef-MinGW-w64-pseudo-reloc AND LicenseRef-MinGW-w64-Marshall` |
+| x64 worker | 31 | Same as x64 editor |
+| Experimental ARM64 editor | 26 | `ZPL-2.1 AND LicenseRef-MinGW-w64-PD AND LicenseRef-MinGW-w64-pseudo-reloc` |
+| Experimental ARM64 worker | 23 | Same as ARM64 editor |
+
+Each file also includes five LLVM unwind members under
+`Apache-2.0 WITH LLVM-exception`. Keep Microsoft's MIT notice for the
+windows-rs import descriptions in both packages. The x64 worker did
+not select that import archive. Other Rust, native and data inputs
+remain separate parts of the [file review](msi-llvm-review.md#per-file-findings).
+
+### Matching rights to material
+
+- The [project default](../../rust/audit/notices/mingw-w64-COPYING)
+  covers unmarked material including `cinitexe.c`. The unmarked
+  `gd_arith.h` and `gd_qnan.h` supply numeric and architecture macros.
+  The editor also uses `hypotf.c` and `complex_internal.h`. Preserve
+  both the 2009–2013 project notice and the 2009, 2010
+  [disclaimer](../../rust/audit/notices/mingw-w64-DISCLAIMER).
+  All three copies of the five conditions and disclaimer match
+  [ZPL-2.1](https://github.com/spdx/license-list-data/blob/v3.27.0/json/details/ZPL-2.1.json).
+  Retain notices in sources and accompanying binary materials. Mark
+  modified files with prominent change notices and dates. Obtain
+  written permission for endorsements and separate trademark rights.
+- The [public domain statement](../../rust/audit/notices/mingw-w64-DISCLAIMER.PD)
+  and the specific `pseudo-reloc.c` dedication differ. The latter
+  expressly permits use, modification and free distribution. Preserve
+  both texts and the credits to Egor Duda and Kai Tietz. Keep the two
+  local references separate. Neither warrants a substitute CC0 grant.
+- Keith Marshall permits redistribution and modification without
+  copyright restriction in `mingw_fprintf.c`, `mingw_pformat.c` and
+  `mingw_pformat.h`. The third local reference preserves his permission
+  and warranty exclusion. His floating-point formatting code also
+  uses David M. Gay's work. Retain the additional Lucent terms.
+- The [credits](../../rust/audit/notices/mingw-w64-credits.txt)
+  include the four source-specific Lucent notices below. Each grant
+  matches the [SMLNJ template](https://github.com/spdx/license-list-data/blob/v3.27.0/json/details/SMLNJ.json).
+  Its copyright, advertising name, warranty subject and liability
+  subject are variable. The second “that” is optional. The
+  [dtoa template](https://github.com/spdx/license-list-data/blob/v3.27.0/json/details/dtoa.json)
+  requires the entire notice in all software copies and has a different
+  disclaimer. The author's name alone cannot identify the grant.
+
+| Lucent notice | Source |
+| --- | --- |
+| 1997, 1999, 2001 | `stdio/mingw_pformat.c` |
+| 1998 | `gdtoa/dmisc.c`, `gdtoa/gmisc.c`, `gdtoa/gdtoa.h` |
+| 1998, 1999 | `gdtoa/gdtoa.c`, `gdtoa/misc.c` |
+| 1998–2000 | `gdtoa/gdtoaimp.h` |
+
+Keep all four dated copyrights in every x64 copy. Include the
+permission and warranty disclaimer in supporting documentation.
+The [full runtime text](../../rust/audit/notices/mingw-w64-COPYING.MinGW-w64-runtime.txt)
+also carries the combined 1997–2001 notice. Keep the entire set in
+both packages and installed documentation. Avoid publicity using the
+name of Lucent or its entities without prior specific written permission.
+If using these expressions in SPDX 2.3 include the matching
+`hasExtractedLicensingInfos` records from the report. The local
+references have meaning only with their exact texts.
+
+### Control for generated and MIT headers
+
+The generated `msxml.h` lacks the source license marker. Its input
+[msxml.idl](https://github.com/mingw-w64/mingw-w64/blob/6bbf64ca2c67b4571e8bd46024f6cdfe2f9c4875/mingw-w64-headers/include/msxml.idl#L1-L18)
+credits Mike McCormack and Vijay Kiran Kamuju in 2005 and specifies
+`LGPL-2.1-or-later`. The input SHA-256 is
+`ab36062291217bf947830643c6831739876398ebfa38436023c6c0d16bfd1d88`.
+Both CRT sets and both unwind builds opened the generated header.
+The CRT also opened `pthread_signal.h` with its 2013–2016 MinGW MIT
+notice. Four x64 Clang intrinsic headers carry MIT terms.
+
+In a temporary compiler tree we removed the GCC-derived `stdarg.h`
+and supplied independent empty files at the other six paths. The
+report identifies all six originals by path and digest. All 60 CRT and
+ten unwind objects still matched every byte. These reproductions use
+none of the six headers' contents. Keep the empty replacements in
+the reproduction instructions and assess any actual redistribution
+of original headers, IDLs or tools independently. This control covers
+only the identified members.
+
+### Repeat the grant comparison
+
+Use the previous Bubblewrap prerequisites and the original `af03720d`
+reports `crt.json`, `unwind.json` and `delta.json` in `$reports`.
+Use the reviewed compiler archive, MinGW CRT source tree and 23 LLVM
+source files from the preceding comparisons. This run needs 500 MiB
+of executable temporary space.
+
+```bash
+offline=tools/rust-qa/prototype/offline/windows
+python3.13 -IB -m unittest discover -s "$offline" -p test_mingw_grants.py
+origin=/home/runner/work/llvm-mingw/llvm-mingw/llvm-project/libunwind
+mw=6bbf64ca2c67b4571e8bd46024f6cdfe2f9c4875
+bwrap --unshare-all --die-with-parent --new-session --clearenv \
+  --setenv PATH /usr/bin:/bin --setenv LC_ALL C.UTF-8 --ro-bind /usr /usr \
+  --ro-bind /etc/ld.so.cache /etc/ld.so.cache --ro-bind /etc/alternatives /etc/alternatives \
+  --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+  --proc /proc --dev /dev --tmpfs /tmp --ro-bind "$PWD" /repo --chdir /repo \
+  --ro-bind "$review/unwind" "$origin" --ro-bind "$review/llvm.tar.xz" /llvm.tar.xz \
+  --ro-bind "$review/mingw-w64-$mw/mingw-w64-crt" /crt --ro-bind "$reports" /reports -- \
+  python3.13 -IB "$offline/mingw_grants.py" --reports /reports --llvm /llvm.tar.xz \
+  --crt /crt > "$review/grants.json"
+sha256sum "$review/grants.json"
+```
+
+Expect four passing tests and SHA-256
+`4505dcfd875586ed26d37ab06c7ba501192f6e640b6bede074164bbcbbce0199`.
+Verify new link evidence before reusing the conclusions for another build.
+
+## Worker SQLite and ring evidence
+
+The [native worker check](../../tools/rust-qa/prototype/offline/windows/worker_native_sources.py)
+uses fresh release builds of the two dependencies in an isolated Cargo
+library. It never runs the library or either Windows application.
+It verifies the original crate archives against the locked SHA-256
+values, compares all 413 vendor files and requires the resolved registry
+versions and checksums to be in the worker lock. The private library
+selects ring 0.17.14 and bundled libsqlite3-sys 0.40.0. It uses the
+workspace SQLite flags including `SQLITE_OMIT_LOAD_EXTENSION`.
+
+For each retained C or assembly object the compiler log must identify
+the reviewed source and the actual output file. Both the object and
+its unique copy in the fresh Rust library must have the recorded SHA-256.
+For preassembled x64 inputs the archive member must match the original
+crate file. Every comparison uses the full COFF bytes, including any
+debug records. Preserve the paths in the command below. Moving the
+source tree changed the ring hashes in a control build.
+
+| Worker | SQLite C | ring C | ring pre-generated assembly compiled | ring objects copied directly | Matched |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| x64 | 1 | 12 | 0 | 12 | 25 |
+| Experimental ARM64 | 1 | 9 | 11 | 0 | 21 |
+
+For `af03720d` the source map comes from the
+[original MSI review](msi-llvm-review.md) with SHA-256
+`593734e210b957937df9e1ecc7515093e64cf3425e8592b70293881cff1d8767`.
+The SQLite input is the 3.54.1 amalgamation in `sqlite3/sqlite3.c`.
+Retain its public domain statement and keep the Rust bindings'
+separate terms. Keep the [SQLite and ring source notices](msi-notice-terms.md),
+including SQLite's additional Fossil and fpfmt material.
+
+Across the two targets the twelve distinct ring C inputs have two
+types of license headers. Keep the ISC copyright and permission text
+in every copy for `aes_nohw.c`, `montgomery_inv.c`, `ecp_nistz.c`,
+`gfp_p384.c`, `limbs.c` and `poly1305.c`. Preserve the Apache-2.0
+terms and credits for `cpu_intel.c`, `crypto.c`, `curve25519.c`,
+`mem.c`, `montgomery.c` and `p256-nistz.c`, and for the 21 distinct
+generator scripts recorded in the source map. Retain the license
+overview, BoringSSL terms, additional attributions in the files and
+the separate once_cell notices. The check
+identifies the exact supplied assembly or COFF used. It did not
+regenerate the 12 prebuilt objects or the 11 assembly files from
+their upstream generators. Apply the source-specific permissions and
+review the rest of the worker independently.
+
+### Repeat the worker object comparison
+
+Use Linux x64, Python 3.13, Bubblewrap, GNU tar, xz, and 1 GiB of free
+executable temporary space. Prepare the [reviewed Cargo source caches
+and GNU LLVM toolchain inputs](windows-gnullvm.md#independent-compiler-comparison-at-af03720d).
+The repository must contain the reviewed host compiler and both original
+`.crate` files in `artifacts/rust/cargo-home/registry/cache/ifw-originals`.
+Set `inputs` to the directory containing `llvm.tar.xz`, `x86_64.tar.xz`
+and `aarch64.tar.xz`, and `prior` to the saved `af03720d` review JSON.
+For another candidate use the full `revision` and independently verified
+compiler ZIPs in `archives`. The current receipts provide the worker
+image and member digests. The set of reviewed source paths must still
+match. Omit the archives bind and both corresponding arguments for the
+original comparison.
+
+```bash
+set -euo pipefail
+umask 077
+offline=tools/rust-qa/prototype/offline/windows
+python3.13 -IB -m unittest discover -s "$offline" -p test_worker_native_sources.py
+bwrap --unshare-all --die-with-parent --new-session --clearenv \
+  --setenv PATH /usr/bin:/bin --setenv LC_ALL C.UTF-8 --ro-bind /usr /usr \
+  --ro-bind /etc/ld.so.cache /etc/ld.so.cache --ro-bind /etc/alternatives /etc/alternatives \
+  --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+  --proc /proc --dev /dev --tmpfs /tmp --tmpfs /home/runner/work/_temp \
+  --ro-bind "$PWD" /repo --chdir /repo --ro-bind "$inputs" /inputs \
+  --ro-bind "$prior" /prior.json --ro-bind "$archives" /archives -- \
+  python3.13 -IB "$offline/worker_native_sources.py" --inputs /inputs --review /prior.json \
+  --archives /archives --revision "$revision" > "$reports/worker-native.json"
+sha256sum "$reports/worker-native.json"
+```
+
+Expect five passing regression tests and the counts above.
+`sourceIdentity` distinguishes `compiled` from `crate-object`. The
+`exactObject` field inherited from the earlier review identifies
+preassembled inputs only. The original `af03720d` run produced SHA-256
+`89412437971d2ca3ccfed73b349ab936ed073247acc32d08c4f578a8f3225c0e`.
+The paired compiler ZIPs for `c77a5a00379ad3899d7860458a85ad81f07f77d2`
+matched the recorded workflow digests. Both worker images and all 46
+members passed the comparison. The input source hashes stayed fixed.
+The two SQLite members and twelve direct x64 members matched the
+previous bytes. All 32 compiled ring members had new hashes and
+reproduced exactly under the new revision paths. Report SHA-256
+`bf4c0e45c91d657070bb653ce0ba5f3df01c0fe833ef694587b258880aa14804`.
+No package approval follows from this report.
+
 ## Recheck the upstream notices
 
 Run in Bash on Linux with curl, SHA-256 tools and access to GitHub.

@@ -1,7 +1,8 @@
 """Supply the offline MSI build inputs and retrieve approved files after the guest stops."""
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
+import re
 import runpy
 import secrets
 import shutil
@@ -24,6 +25,7 @@ UPDATE_STAGES = (*STAGES[:-1], 'repair-update', 'uninstall')
 GUARDED_STAGES = ('install', 'repair', 'blocked', 'blocked-worker', 'upgrade', 'repair-update', 'uninstall')
 EVENT_DLL = 'ImmichFolderWatchMessages.dll'
 INSTALLED_CHECK = 'prototype_msi_installed.ps1'
+CREDITS_REVISION = 'c77a5a00379ad3899d7860458a85ad81f07f77d2'
 MINGW_REVISION = 'af03720db80a6bea63d3183c8def3a8851b4f468'
 SOURCE_REVISION = '0caf81653c615fa148419f7e68d19b46aa8a39ba'
 SOURCE_SDK = 'e34cf0f5c7b5d8f9e48558d4e7145a3faf42698dc822e4dc392685cc82448938'
@@ -37,7 +39,8 @@ INSTALLATION_CHECKS = {
     '56a250079d0ebbe4f2751c9714648ad801ea706e': 'prototype_msi_installed_2420.ps1',
     '07e3a7efc245916cccf2236985b6cb91d56fd93c': 'prototype_msi_installed_2436.ps1',
     SOURCE_REVISION: 'prototype_msi_installed_2495.ps1',
-    MINGW_REVISION: INSTALLED_CHECK,
+    MINGW_REVISION: 'prototype_msi_installed_2505.ps1',
+    CREDITS_REVISION: INSTALLED_CHECK,
 }
 OLD_EVENT_INPUTS = {
     'old.msi': '09ec368137a3e4b04446d457c506ac0cab8acd03b89a49db05e2a3d088d2a88c',
@@ -105,7 +108,24 @@ def stage_event_update(root, seed, package, old, old_receipt, sdk, extension, me
     return {entry.name: sha(entry) for entry in directory.iterdir()}, facts
 
 
-def stage_candidate(root, seed, receipt, old, old_build, new, new_build):
+def verify_runtime_selection(builds, system_ucrt):
+    ucrt_only = all(builds[k].get('applicationTarget') == 'x86_64-pc-windows-gnullvm' for k in ('old', 'new'))
+    if system_ucrt is not ucrt_only:
+        selector = '--prototype-ucrt-inputs' if ucrt_only else '--prototype-candidate-inputs'
+        raise ValueError(f'Use {selector} for this MSI pair.')
+
+
+def verify_system_ucrt(directory):
+    runtime = json.loads((directory/'runtime.json').read_bytes())
+    assert PureWindowsPath(runtime['systemDll']) == PureWindowsPath(r'C:\Windows\System32\ucrtbase.dll')
+    assert runtime['vcInstalled'] is False and runtime['registry'] == {'32': None, '64': None}
+    assert re.fullmatch('[a-f0-9]{64}', runtime['dllSha256'])
+    for stage in GUARDED_STAGES:
+        receipt = json.loads((directory/(stage+'.json')).read_bytes())
+        assert receipt['systemUcrtSha256'] == runtime['dllSha256']
+
+
+def stage_candidate(root, seed, receipt, old, old_build, new, new_build, *, system_ucrt=False):
     directory = seed/'prototype-msi'
     directory.mkdir()
     for name, source in [('old.msi', old), ('old-build.json', old_build),
@@ -113,6 +133,7 @@ def stage_candidate(root, seed, receipt, old, old_build, new, new_build):
         shutil.copyfile(source, directory/name)
     pair = runpy.run_path(str(HERE/'candidate_msi_pair.py'))
     builds = pair['verify_pair'](directory)
+    verify_runtime_selection(builds, system_ucrt)
     pair['verify_payload'](builds['new'], receipt)
     for build in builds.values():
         verify_sdk(build)
@@ -209,12 +230,12 @@ def verify_event_provider(observed, build):
 
 def verify_sdk(build):
     """Match the SDK independently for each generation across the binder change."""
-    if build['revision'] == MINGW_REVISION:
+    if build['revision'] in (MINGW_REVISION, CREDITS_REVISION):
         if build.get('applicationTarget') != 'x86_64-pc-windows-gnullvm':
             raise ValueError('Expected the x64 LLVM-MinGW editor and worker')
     elif 'applicationTarget' in build:
         raise ValueError('Unexpected LLVM-MinGW target in a historical MSI')
-    if build['revision'] in (SOURCE_REVISION, MINGW_REVISION):
+    if build['revision'] in (SOURCE_REVISION, MINGW_REVISION, CREDITS_REVISION):
         if (build['sdkSha256'] != SOURCE_SDK or build.get('sourceBinder') != SOURCE_BINDER
                 or not build.get('processGuard') or 'utilSha256' in build):
             raise ValueError('Expected the source-built x64 binder and native process guard')
@@ -254,6 +275,9 @@ def verify_native_outputs(directory, inputs):
         assert sha(directory/'BOUND.ID') == media['BOUND.ID']
         pair = runpy.run_path(str(HERE/'candidate_msi_pair.py'))
         originals = pair['verify_pair'](directory, exported=True, inputs=inputs)
+        verify_runtime_selection(originals, inputs.get('msiSystemUcrt', False))
+        if inputs.get('msiSystemUcrt'):
+            verify_system_ucrt(directory)
         versions = tuple((name, facts['version'], facts['revision'], facts['productCode'])
                          for name, facts in originals.items())
     elif update:

@@ -1,13 +1,13 @@
 if (-not [Environment]::Is64BitProcess) { throw "Use 64-bit PowerShell." }
 $ErrorActionPreference = 'Stop'
 $record = Get-Content -LiteralPath .\build.json -Raw | ConvertFrom-Json
-if ($record.revision -ne 'af03720db80a6bea63d3183c8def3a8851b4f468' -or
-    $record.productCode -ne '{392B5AE5-F6E3-54E9-9852-AF31ACC7EEF3}' -or
+if ($record.revision -ne 'c77a5a00379ad3899d7860458a85ad81f07f77d2' -or
+    $record.productCode -ne '{27A4BE4E-E6FF-5C4D-AF6B-011A8750E4C7}' -or
     $record.sdkSha256 -ne 'e34cf0f5c7b5d8f9e48558d4e7145a3faf42698dc822e4dc392685cc82448938' -or
     $record.sourceBinder.host -ne 'x64' -or
     $record.applicationTarget -ne 'x86_64-pc-windows-gnullvm' -or
     $record.sourceBinder.compilerSha256 -ne 'bd135c4886493bde562374afea559c5d19fbe5fd5d7dcfccb1d9622926bfa903' -or
-    $record.version -ne '0.2.2505' -or $record.architecture -ne 'x64') {
+    $record.version -ne '0.2.2508' -or $record.architecture -ne 'x64') {
     throw 'Unexpected installer receipt'
 }
 $installed = Join-Path $env:ProgramFiles 'Immich Folder Watch Rust Prototype'
@@ -26,6 +26,8 @@ if ((Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash -ne $record.eventMes
 }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $credits = @{
+    'repository/rust/audit/notices/rust-runtime-credits.txt' = '255666dd04fbb2f5549d820ce947ca808b3a89a0ce45910049b66bbb273735e3'
+    'repository/rust/audit/notices/native-supplement.md' = '0b941eb4ca6a7058b557598a8aa4682bfbcf65c3f5dbbd775460daa15119c419'
     'repository/rust/audit/notices/mingw-w64-COPYING.MinGW-w64-runtime.txt' = '1db8da07b436c68833c0673ffee3d9fcb2526047f3820b81661865dfedc79a1f'
     'repository/rust/audit/notices/mingw-w64-COPYING' = '99a69660981156c21336fdb5661f89341b013c94e4bf9e1c7467b4745718397f'
     'repository/rust/audit/notices/mingw-w64-DISCLAIMER' = '039ed6b4f31bb7fb97e733170b58cc435335352e4745734fcfd113877fdaf340'

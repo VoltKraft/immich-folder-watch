@@ -20,6 +20,7 @@ STATE = RUNTIME/'msi-state'
 BIN = Path(os.environ['ProgramFiles'])/'Immich Folder Watch Rust Prototype'
 LINK = Path(os.environ['ProgramData'])/'Microsoft/Windows/Start Menu/Programs/Immich Folder Watch Rust Prototype.lnk'
 SYSTEM = Path(os.environ['SystemRoot'])/'System32'
+UI = Path('C:/ifw-ui')
 CODES = {'old': '{05D4DFF1-D616-5CD2-880E-760E0CEC3676}', 'new': '{0E974178-92D9-51C6-A606-DB548D43B689}'}
 VERSIONS = {'old': '0.1.1', 'new': '0.1.2'}
 STAGES = ('install', 'repair', 'blocked', 'upgrade', 'uninstall')
@@ -165,12 +166,27 @@ def build_generation(version, volume, update, *, prebuilt=False):
     return facts
 
 
+def observe_ucrt():
+    # The isolated QA interpreter has a private runtime outside the product's DLL search path.
+    for path in (SYSTEM/'vcruntime140.dll', BIN/'vcruntime140.dll', RUNTIME/'VC_redist.x64.exe',
+                 RUNTIME/'install_vc_runtime.ps1', RUNTIME/'vc-runtime.json', UI/'install-vc-runtime.request'):
+        if path.exists():
+            raise ValueError(f'Unexpected VC runtime input on the clean desktop: {path}')
+    registry = {}
+    for name, view in [('64', winreg.KEY_WOW64_64KEY), ('32', winreg.KEY_WOW64_32KEY)]:
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64',
+                                0, winreg.KEY_READ | view) as key:
+                registry[name] = winreg.QueryValueEx(key, 'Installed')[0]
+        except FileNotFoundError:
+            registry[name] = None
+    if registry != {'32': None, '64': None}:
+        raise ValueError('Unexpected VC runtime registration on the clean desktop.')
+    dll = SYSTEM/'ucrtbase.dll'
+    return dict(systemDll=str(dll), dllSha256=sha(dll), vcInstalled=False, registry=registry)
+
+
 def exercise(volume, *, update=False):
-    runtime_receipt = RUNTIME/'vc-runtime.json'
-    wait_file(runtime_receipt)
-    runtime = json.loads(runtime_receipt.read_bytes())
-    assert runtime['signature'] == 'Valid' and runtime['exitCode'] == 0
-    shutil.copyfile(runtime_receipt, volume/'runtime.json')
     candidate = (HERE/'candidate_msi_pair.py').is_file()
     if candidate:
         import runpy
@@ -182,6 +198,18 @@ def exercise(volume, *, update=False):
     elif update:
         CODES.update(old='{9015D383-314B-5531-824A-48CD9A7CDEEC}', new='{AE770D0F-3583-512C-9B5A-12A7ED6CE2AE}')
         VERSIONS.update(old='0.1.3', new='0.1.4')
+    system_ucrt = candidate and all(build.get('applicationTarget') == 'x86_64-pc-windows-gnullvm'
+                                    for build in originals.values())
+    if system_ucrt:
+        wait_file(UI/'msi-install.request')
+        runtime = observe_ucrt()
+        protected_result('runtime', runtime, volume)
+    else:
+        runtime_receipt = RUNTIME/'vc-runtime.json'
+        wait_file(runtime_receipt)
+        runtime = json.loads(runtime_receipt.read_bytes())
+        assert runtime['signature'] == 'Valid' and runtime['exitCode'] == 0
+        shutil.copyfile(runtime_receipt, volume/'runtime.json')
     if update:
         import runpy
         events = runpy.run_path(str(HERE/'prototype_msi_events.py'))
@@ -239,6 +267,9 @@ def exercise(volume, *, update=False):
             detail['installedCheck'] = installed_check(facts['new'])
         if not expected:
             assert not BIN.exists() and not LINK.exists()
+        if system_ucrt:
+            assert observe_ucrt() == runtime
+            detail['systemUcrtSha256'] = runtime['dllSha256']
         protected_result(stage, detail, volume)
 
 

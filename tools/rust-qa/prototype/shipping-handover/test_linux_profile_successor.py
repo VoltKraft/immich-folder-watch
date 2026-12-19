@@ -128,5 +128,17 @@ class PairedSuccessor(ProfileSuccessor):
             check(earlier, self.next, self.bundle)
 
 
+class RuntimeCreditSuccessor(ProfileSuccessor):
+    def setUp(self):
+        super().setUp()
+        self.first['commit'] = 'bed94374e30a3d6f2e53f377af2d7b76ea0d03339c3aa6a4b081db79ad4d9336'
+        self.next['commit'] = '8faf1dfbd9dcb11eda6fd788934e51421f541d90614862d181b9a7120d5d5297'
+
+    def test_reject_skipped_predecessor(self):
+        earlier = dict(self.first, commit='4f720ee5a9c50303e6d61eb1405742ecf6320ace86689e44dbd1fad234d77e40')
+        with self.assertRaises(ValueError):
+            check(earlier, self.next, self.bundle)
+
+
 if __name__ == '__main__':
     unittest.main()

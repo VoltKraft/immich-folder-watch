@@ -53,9 +53,14 @@ DOCUMENTS_REVISION = "6db1b8ece884a478711654c55f791936b1730699"
 PATHS_REVISION = "56a250079d0ebbe4f2751c9714648ad801ea706e"
 STOP_REVISION = "07e3a7efc245916cccf2236985b6cb91d56fd93c"
 PAIRED_REVISION = "af03720db80a6bea63d3183c8def3a8851b4f468"
+RUNTIME_REVISION = "c77a5a00379ad3899d7860458a85ad81f07f77d2"
 LOGOUT_REVISIONS = (DISCONNECT_REVISION, SESSION_REVISION, DOCUMENTS_REVISION, PATHS_REVISION, STOP_REVISION,
-                    PAIRED_REVISION)
+                    PAIRED_REVISION, RUNTIME_REVISION)
 PACKAGES = {
+    RUNTIME_REVISION: (
+        "c219166ae69e5a94572768148aae0f38de87005f738e3fc2ed7a8c4105631eb7",
+        "eeab3d699a691412b0906d188ff7699bb3b3703378c348fdb3af1bb7997c4d87",
+    ),
     PAIRED_REVISION: (
         "11fc058a978f6381dd0e284254734104fd8980fcfb6071d14964cab03d8b91c5",
         "dbc461969079482aee13836694d2dca7a797599e423c5319806c01ee47f8529b",
@@ -186,7 +191,9 @@ def package_record(revision, receipt, size):
 def package(revision):
     require(revision in PACKAGES, "Select a reviewed x64 application pair")
     build_hash, expected = PACKAGES[revision]
-    if revision == PAIRED_REVISION:
+    if revision == RUNTIME_REVISION:
+        collection = "cloud-50553290308"
+    elif revision == PAIRED_REVISION:
         collection = "cloud-50549451511"
     elif revision == STOP_REVISION:
         collection = "cloud-1219"

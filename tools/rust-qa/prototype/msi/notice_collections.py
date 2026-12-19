@@ -8,7 +8,10 @@ import sys
 
 # SHA-256 over sorted JSON of basename to SHA-256. A changed introduction,
 # donor, link or change record invalidates the line references as well.
-CORPUS = 'bb950125d13872f5da19210e2c83a47649689438d9e8b4bbf85068d97b94b34c'
+HISTORICAL = 'bb950125d13872f5da19210e2c83a47649689438d9e8b4bbf85068d97b94b34c'
+CORPUS = 'a4bda751bf024b65f3bc63c39082e9829beb881cf693fcafd4384dd58f28a663'
+NATIVE = '0b941eb4ca6a7058b557598a8aa4682bfbcf65c3f5dbbd775460daa15119c419'
+RUNTIME = '255666dd04fbb2f5549d820ce947ca808b3a89a0ce45910049b66bbb273735e3'
 TLP = '07201c87e1c5525b60c310ac54552d3a87f59f6cd991c5b078e39e32f8dc86da'
 # First line of each group of adjacent fenced quotations, indexed by
 # subject for retention. Subjects describe evidence, not SPDX expressions.
@@ -30,7 +33,7 @@ QUOTES = {
     'native-followup': {13: 'Rand and helpers MIT', 117: 'Fossil header and BSD', 173: 'Go BSD',
                         215: 'Rust and donors MIT', 323: 'Sun 2004 grants', 347: 'ARM BSD'},
     'native-supplement': {15: 'Rust notices', 104: 'Abseil Apache', 127: 'donor MIT', 230: 'Druid Apache',
-                          253: 'W3C 2015', 292: 'TLP 4 sections 3.c-d', 336: 'TLP 4 BSD'},
+                          253: 'W3C 2015', 298: 'TLP 4 BSD'},
     'portable-source-credits': {71: 'Rust notices', 226: 'hyper-tls MIT', 260: 'web-platform-tests BSD',
                                 284: 'rcc and Rustup', 342: 'IDNA notices', 392: 'YAML suite MIT',
                                 425: 'picoquic', 482: 'Rust and Tokio', 542: 'rustix choice',
@@ -67,7 +70,28 @@ def digest(raw):
     return sha256(raw).hexdigest()
 
 
-def sections(lines, stem):
+def runtime(raw):
+    """Match the 94 standard library credits and two compiler-rt records to their tagged source bytes."""
+    if digest(raw) != RUNTIME:
+        raise ValueError('Different Rust runtime credits')
+    headers = list(re.finditer(rb'^={76}\n((?:[^\n]+\n)+?)SHA-256 ([0-9a-f]{64})\n-{76}\n\n', raw, re.M))
+    entries = {}
+    for i, header in enumerate(headers):
+        # The blank line separating records is outside the quoted input.
+        end = headers[i+1].start() - 1 if i+1 < len(headers) else len(raw)
+        sha = header[2].decode()
+        if digest(raw[header.end():end]) != sha:
+            raise ValueError('Changed Rust runtime notice block')
+        for path in header[1].decode().splitlines():
+            if path in entries:
+                raise ValueError('Duplicate Rust runtime notice')
+            entries[path] = sha
+    if len(entries) != 96 or len(set(entries.values())) != len(headers) or len(headers) != 42:
+        raise ValueError('Incomplete Rust runtime credits')
+    return dict(sha256=RUNTIME, sources=entries, uniqueTexts=len(headers))
+
+
+def sections(lines, stem, historical=False):
     """Yield inclusive line spans for quotations or plain text sections in the pinned corpus."""
     if stem in SECTIONS:
         starts = list(SECTIONS[stem]) + [len(lines) + 1]
@@ -75,6 +99,9 @@ def sections(lines, stem):
             yield first, following - 1, SECTIONS[stem][first]
         return
     groups = QUOTES[stem]
+    if historical and stem == 'native-supplement':
+        groups = {k: v for k, v in groups.items() if k != 298}
+        groups.update({292: 'TLP 4 sections 3.c-d', 336: 'TLP 4 BSD'})
     boundaries = [i for i, line in enumerate(lines, 1) if line.startswith(b'```')]
     if len(boundaries) % 2 or not groups.keys() <= {n+1 for n in boundaries[::2]}:
         raise ValueError('Missing quotation in ' + stem)
@@ -84,7 +111,7 @@ def sections(lines, stem):
 
 
 def check_ietf(tlp, excerpts):
-    """Compare the two legal texts with the pinned pdftotext transcript, allowing page layout and the year."""
+    """Verify the BSD notice and any historical quotation against the pinned transcript."""
     if digest(tlp) != TLP:
         raise ValueError('Different Trust Legal Provisions transcript')
     original = ' '.join(tlp.decode().split())
@@ -92,7 +119,7 @@ def check_ietf(tlp, excerpts):
                       r'Effective Date: December 28, 2009 ', '', original)
     for line, text in excerpts.items():
         template = ' '.join(text.decode().split())
-        if line == 336:
+        if line in {298, 336}:
             template = template.replace('Copyright (c) 2014', 'Copyright (c) <insert year>', 1)
         if template not in original:
             raise ValueError('Changed IETF terms at line ' + str(line))
@@ -126,7 +153,9 @@ def cross_references(files, packages, notices):
 def inspect(files, tlp):
     """Require the exact twenty documents and return a reproducible quotation index."""
     pins = {name: digest(raw) for name, raw in files.items()}
-    if digest(json.dumps(pins, sort_keys=True).encode()) != CORPUS:
+    fingerprint = digest(json.dumps(pins, sort_keys=True).encode())
+    historical = fingerprint == HISTORICAL
+    if not historical and fingerprint != CORPUS:
         raise ValueError('Changed credit collection')
     documents, quoted, ietf = {}, set(), {}
     count = 0
@@ -135,7 +164,7 @@ def inspect(files, tlp):
         lines = raw.splitlines(keepends=True)
         parts = []
         stem = name.removesuffix('-credits.txt') if name.endswith('.txt') else Path(name).stem
-        for first, last, subject in sections(lines, stem):
+        for first, last, subject in sections(lines, stem, historical):
             data = b''.join(lines[first-1:last])
             parts.append(dict(first=first, last=last, subject=subject, sha256=digest(data)))
             if name.endswith('.md'):
@@ -143,10 +172,11 @@ def inspect(files, tlp):
                     references.append(f'{name}:{first}')
                 quoted.add(data)
                 count += 1
-            if name == 'native-supplement.md' and first in {292, 336}:
+            if name == 'native-supplement.md' and subject.startswith('TLP 4 '):
                 ietf[first] = data
         documents[name] = dict(sha256=pins[name], parts=parts)
-    if (count, len(quoted), set(ietf)) != (193, 168, {292, 336}):
+    expected = (193, 168, {292, 336}) if historical else (192, 167, {298})
+    if (count, len(quoted), set(ietf)) != expected:
         raise ValueError('Incomplete quotation coverage')
     if len(references) != 13:
         raise ValueError('Different donor text reference')

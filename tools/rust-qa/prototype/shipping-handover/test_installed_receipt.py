@@ -60,6 +60,21 @@ class InstalledReports(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'upgrade predecessor'):
                 check.verify(inputs, report, True, check.PAIRED_REVISION)
 
+    def test_runtime_credit_successor_preserves_the_paired_predecessor(self):
+        previous = package(check.PAIRED_REVISION)
+        current = package(check.RUNTIME_REVISION)
+        with patch.object(check, 'PAIRED', check.package_digest(previous)), \
+                patch.object(check, 'RUNTIME', check.package_digest(current)):
+            for upgrade in (False, True):
+                inputs, report = sample(upgrade, initial=previous, current=current)
+                result = check.verify(inputs, report, upgrade, check.RUNTIME_REVISION)
+                self.assertEqual(result['uploads'], 4 if upgrade else 3)
+                with self.assertRaisesRegex(ValueError, 'candidate'):
+                    check.verify(inputs, report, upgrade, check.PAIRED_REVISION)
+            inputs, report = sample(True, initial=package('candidate'), current=current)
+            with self.assertRaisesRegex(ValueError, 'upgrade predecessor'):
+                check.verify(inputs, report, True, check.RUNTIME_REVISION)
+
     def test_both_trials(self):
         for upgrade in (False, True):
             inputs, report = sample(upgrade)

@@ -28,19 +28,26 @@ class InstalledCredits(unittest.TestCase):
             for n in range(10):
                 (installed / str(n)).write_bytes(b'fixture')
             notices = installed / 'third-party-notices.zip'
-            values = dict(revision=disc.MINGW_REVISION, productCode='{392B5AE5-F6E3-54E9-9852-AF31ACC7EEF3}',
-                          sdkSha256=disc.SOURCE_SDK, sourceBinder=disc.SOURCE_BINDER, version='0.2.2505',
+            values = dict(revision=disc.CREDITS_REVISION, productCode='{27A4BE4E-E6FF-5C4D-AF6B-011A8750E4C7}',
+                          sdkSha256=disc.SOURCE_SDK, sourceBinder=disc.SOURCE_BINDER, version='0.2.2508',
                           architecture='x64', applicationTarget='x86_64-pc-windows-gnullvm',
                           eventMessages=dict(name=dll.name, sha256=disc.sha(dll)))
             root_dir = disc.HERE.parents[3]
             extra = runpy.run_path(str(root_dir/'tools/rust-qa/prototype/gnullvm_notices.py'))['HASHES']
-            for fault in ('none', 'missing', 'changed', 'ambiguous', 'missing-runtime', 'changed-llvm'):
+            for fault in ('none', 'missing', 'changed', 'ambiguous', 'missing-runtime', 'changed-llvm',
+                          'missing-rust', 'changed-tlp'):
                 with self.subTest(fault=fault):
                     with zipfile.ZipFile(notices, 'w') as archive:
-                        for path in extra:
+                        for path in (*extra, 'rust/audit/notices/rust-runtime-credits.txt',
+                                     'rust/audit/notices/native-supplement.md'):
+                            if fault == 'missing-rust' and path.endswith('rust-runtime-credits.txt'):
+                                continue
                             if fault == 'missing-runtime' and path.endswith('MinGW-w64-runtime.txt'):
                                 continue
                             data = (root_dir/path).read_bytes()
+                            if fault == 'changed-tlp' and path.endswith('native-supplement.md'):
+                                self.assertIn(b'IETF-TLP-4.pdf', data)
+                                data = data.replace(b'IETF-TLP-4.pdf', b'changed')
                             if fault == 'changed-llvm' and path.endswith('libunwind-LICENSE.TXT'):
                                 data += b'changed'
                             archive.writestr('repository/' + path, data)

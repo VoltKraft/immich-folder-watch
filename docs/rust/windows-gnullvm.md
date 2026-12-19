@@ -22,7 +22,7 @@ including the [MinGW terms](mingw-rights.md) on both architectures.
 For local x64 acceptance use the [system UCRT control](../../tools/rust-qa/windows-local/desktop-connection/README.md#portable-start-on-a-fresh-windows-desktop).
 Do not execute the product on hosted Windows.
 
-For the [paired packages at af03720d](candidate-af03720d.md)
+For the [paired packages at c77a5a00](candidate-c77a5a00.md)
 compare [the license observations](msi-llvm-review.md) with the
 actual compiler, installed and portable receipts.
 
@@ -43,6 +43,19 @@ Allow 1 GiB for these sources in addition to the build
 directory. An existing entry stops the build. Use separate disposable
 hosts or run matching builds sequentially. The independent re-link
 and the full offline x64 rebuild both require exact PE bytes.
+
+### Independent compiler comparison at c77a5a00
+
+The Linux x64 rebuilds of both architectures reproduced the two PEs
+and the two original compiler records per target. The x64 build was
+also repeated to collect the dependency files. Both runs matched.
+Follow the [fixed path procedure](#independent-compiler-comparison-at-af03720d)
+below in two isolated environments with the [new archives](candidate-c77a5a00.md#verify-the-transfer)
+and replace the revision in the command with
+`c77a5a00379ad3899d7860458a85ad81f07f77d2`. Preserve the two build
+directories for the [source checks](msi-llvm-review.md#reproduce-the-comparison).
+The application executable and receipt equality is specific to the
+corresponding compiler archive. Absolute paths contain the revision.
 
 ### Independent compiler comparison at af03720d
 

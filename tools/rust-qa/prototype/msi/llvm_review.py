@@ -4,10 +4,14 @@ from collections import Counter
 import json
 from pathlib import Path, PurePosixPath
 import re
+import runpy
 import sys
 
 if __name__ == '__main__':
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+import linked_sources
+import notice_collections
+import windows_attributions
 from license_review import (EDITOR, WORKER, NOTICES, PROJECT, UNKNOWN, archive, digest, encode,
                             receipt, require)
 from rebuild_imports import ROOT
@@ -15,6 +19,60 @@ from rebuild_imports import ROOT
 TRAY = 'packaging/flatpak/icons/512x512/apps/io.github.voltkraft.immich-folder-watch.png'
 TRAY_SHA256 = '0a9877db22201a4d3a133511dbe58ad667be399f585d402e956474ffe28c3ed6'
 ROLES = {'desktop': EDITOR, 'worker': WORKER}
+
+
+LEGACY = 'af03720db80a6bea63d3183c8def3a8851b4f468'
+RUNTIME = 'repository/rust/audit/notices/rust-runtime-credits.txt'
+WINDOWS = Path(__file__).resolve().parent.parent / 'offline/windows'
+# Paths with no literal match at af03720d. Keep testing the same ten dated lines.
+PREVIOUS_GAPS = (
+    'COPYRIGHT',
+    'excerpts/compiler-builtins/compiler-builtins/src/probestack.rs.1-9.txt',
+    'excerpts/compiler-builtins/libm/src/math/cbrt.rs.1-5.txt',
+    'excerpts/compiler-builtins/libm/src/math/hypot.rs.1-6.txt',
+    'excerpts/core/src/slice/memchr.rs.1-2.txt',
+    'excerpts/std/src/sync/mpmc/mod.rs.113-140.txt',
+    'excerpts/vendor/gimli-0.34.0/src/constants.rs.1-16.txt',
+    'library/COPYRIGHT-excerpts.txt',
+    'library/compiler-builtins/LICENSE.txt',
+    'library/vendor/addr2line-0.27.1/LICENSE-MIT',
+    'library/vendor/object-0.39.1/LICENSE-MIT',
+    'licenses/Unicode-3.0.txt',
+)
+
+
+def delivered(texts, std, coverage, documents, legacy):
+    """Match the two supplements to the bytes actually delivered inside the MSI."""
+    member = documents['runtimeCredits']
+    raw = texts.read(RUNTIME)
+    record = notice_collections.runtime(raw)
+    require(member == dict(path=RUNTIME, **record), 'Different runtime report')
+    expected = dict(std['notices'])
+    with archive(legacy) as bundle:
+        for path in ('CREDITS.TXT', 'LICENSE.TXT'):
+            key = 'llvm-3.9.0/' + path
+            expected['llvm-3.9.0/compiler-rt/' + path] = digest(bundle.read(path if path == 'CREDITS.TXT' else key))
+    require(expected == record['sources'] and len(std['notices']) == 94 and not coverage['noLiteralMatch']
+            and coverage['literalMatches'].keys() == std['notices'].keys()
+            and all(RUNTIME in paths for paths in coverage['literalMatches'].values()),
+            'Missing or different Rust source credits')
+    return raw
+
+
+def components(texts, arch, crt, unwind):
+    # Object and source identities from the header-removal controls at af03720d.
+    for report, pin in ((crt, '80801e7be612e43a97ba012251e5cad5b1bc9dd981d1424742f057ddb5ade996'),
+                        (unwind, '496a710dd46f0767b1118a85648d2416c0b38271907cb1c3064be3b295a0b38b')):
+        data = {k: v for k, v in report.items() if k not in ('revision', 'images')}
+        require(digest(encode(data)) == pin, 'Review changed native runtime objects')
+    pins = runpy.run_path(str(WINDOWS.parent.parent / 'gnullvm_notices.py'))['HASHES']
+    members = {'repository/' + path: texts.read('repository/' + path) for path in pins}
+    require(all(digest(members['repository/' + path]) == pin for path, pin in pins.items()),
+            'Different GNU LLVM runtime texts')
+    select = runpy.run_path(str(WINDOWS / 'mingw_grants.py'))['selection']
+    expression, refs = select(arch, members)
+    return dict(mingw=expression, hasExtractedLicensingInfos=refs, windowsRs='MIT',
+                libunwind='Apache-2.0 WITH LLVM-exception')
 
 
 def cargo(units, target, packages):
@@ -109,6 +167,50 @@ def credit_lines(notices, supplement, missing):
     return lines
 
 
+def shaders(image, packages):
+    pins = packages['egui-wgpu v0.37.0']['retainedShaderInputs']
+    require(pins.keys() == {'src/egui.wgsl', 'src/texture_copy.wgsl'}, 'Review changed shader inputs')
+    rows = {}
+    for path, sha in pins.items():
+        data = (ROOT / windows_attributions.GUI / 'egui-wgpu-0.37.0' / path).read_bytes()
+        require(digest(data) == sha and image.count(data) == 1, 'Expected one original shader ' + path)
+        rows[path] = dict(sha256=sha, offset=image.index(data), size=len(data), selected='MIT')
+    return rows
+
+
+def worker_sources(members, proof):
+    require(members.keys() == proof.keys(), 'Different worker member set')
+    for key, row in members.items():
+        source = 'crate-object' if row['exactObject'] else 'compiled'
+        require(proof[key] == dict(row, sourceIdentity=source), 'Different source for ' + key)
+
+
+def reassess(document, files, composition, programs, label):
+    """Provide scoped findings alongside immutable SPDX data. Never claim a grant for uncovered portions."""
+    notice = composition['proposedFile']
+    require(sha256(notice) == files[NOTICES] and notice['licenseConcluded'] == UNKNOWN,
+            'Different proposed archive conclusion')
+    decisions = {NOTICES: notice}
+    for name in (EDITOR, WORKER):
+        row, = [f for f in document['files'] if PurePosixPath(f['fileName']).name == name]
+        text = ('The Windows editor contains the project icon, two MIT shaders and five OFL-1.1 fonts. '
+                'HarfBuzz and FreeType notices were verified. Review retained graphics adaptations. '
+                if name == EDITOR else
+                'The worker retains SQLite and ring objects. Preserve their separate terms. '
+                'The webpki and untrusted grants were verified. Review generated binding contributions. ')
+        text += ('The source worksheet includes non-program material. Keep the Cargo, Rust, LLVM and MinGW '
+                 'component findings separate from an expression for the complete linked file.')
+        if label == 'x64':
+            text += ' Keep the separate division notice with the distribution.'
+        require(programs[name]['rustRuntime']['imageSha256'] == sha256(row), 'Different reviewed image')
+        decisions[name] = dict(row, licenseComments=text)
+    package, = document['packages']
+    return dict(files=decisions, package=dict(package, licenseComments=(
+        'AGPL-3.0-only is the project declaration. The linked applications and mixed notice archive '
+        'have separate outstanding conclusions. Keep the installer action and the accompanying '
+        'documentation in scope. No single package expression has been established.')))
+
+
 def review(directory, revision, reports):
     require(re.fullmatch('[a-f0-9]{40}', revision), 'Expected a full product commit')
     pins = (ROOT / 'docs/rust' / ('candidate-' + revision[:8] + '.sha256')).read_text().splitlines()
@@ -140,6 +242,15 @@ def review(directory, revision, reports):
             and credits['supplementSha256'] == digest(read('compiler-rt-notices.zip')),
             'Unpaired or different review material')
     require(std['packages']['windows-link']['sourceGrant']['selected'] == 'MIT', 'Check Rust REUSE evidence')
+    historical = revision == LEGACY
+    if not historical:
+        composition, worker, attribution = map(report, ('composition', 'worker-native', 'attributions'))
+        require(composition['reportSha256'] == hashes['delta.json']
+                and all(item['distributionApproved'] is False for item in (composition, worker, attribution)),
+                'Different or unpaired supplemental evidence')
+        division_notice = read('windows-division-notice.txt')
+        worksheets = linked_sources.evidence(read('summary.json'), read('decisions.json'))
+        rust_selection = runpy.run_path(str(WINDOWS / 'rust_grants.py'))['selection']
     targets = {}
     for label, arch in (('x64', 'x86_64'), ('arm64', 'aarch64')):
         suffix = label if label == 'x64' else label + '-experimental'
@@ -163,10 +274,20 @@ def review(directory, revision, reports):
         with archive(data) as portable:
             raw = portable.read(prefix + '/' + NOTICES)
             require(files[NOTICES] == digest(raw) == notices['noticesSha256'] == rust['coverage']['noticesSha256']
-                    and notices['documents']['collections']['quotations'] == 193, 'Different notice evidence')
+                    and notices['documents']['collections']['quotations'] == (193 if historical else 192),
+                    'Different notice evidence')
             with archive(raw) as texts:
                 manifest = json.loads(texts.read('manifest.json'))
-                lines = credit_lines(texts, supplement, rust['coverage']['noLiteralMatch'])
+                lines = credit_lines(texts, supplement, PREVIOUS_GAPS)
+                if not historical:
+                    runtime = delivered(texts, std, rust['coverage'], notices['documents'],
+                                        read('compiler-rt-notices.zip'))
+                    require(len(lines) == 10 and all(RUNTIME in paths for paths in lines.values()),
+                            'Missing dated attribution')
+                    native_supplement = texts.read('repository/rust/audit/notices/native-supplement.md')
+                    decisions = linked_sources.reconcile(manifest['packages'], worksheets)
+                    variants = linked_sources.variants(texts, decisions)
+                    grants = components(texts, arch, crt, unwind)
             packages = manifest['packages']
             for role, name in ROLES.items():
                 image = portable.read(prefix + '/' + name)
@@ -185,12 +306,30 @@ def review(directory, revision, reports):
                 require(len(native) == (0 if name == EDITOR else 25 if label == 'x64' else 21),
                         'Review changed native members')
                 programs[name]['nativeMembers'] = native
+                if not historical:
+                    evidence = attribution['targets'][label][name]
+                    require(evidence['sha256'] == files[name] and evidence['receiptSha256'] == digest(record),
+                            'Different source dependency observation')
+                    if name == EDITOR:
+                        programs[name]['shaders'] = shaders(image, packages)
+                    else:
+                        proof = worker['targets'][label]
+                        require(proof['workerSha256'] == files[name], 'Different native worker')
+                        worker_sources(native, proof['nativeMembers'])
+                    programs[name]['rustRuntime'] = rust_selection(
+                        std, label, role, record, runtime, native=native_supplement, division=division_notice)
                 if name == EDITOR:
                     programs[name]['tray'] = icon(image, (ROOT / TRAY).read_bytes())
         require(set().union(*(p['inputs'] for p in programs.values())) == packages.keys(),
                 'Unaccounted Cargo source')
         targets[label] = dict(msiSha256=msi, openFiles=files, programs=programs, licenseDeclared=PROJECT,
                               licenseConcluded=UNKNOWN, cargoPackages=len(packages), attributionSearch=lines)
+        if not historical:
+            collection = composition['targets'][label]
+            require(collection['msiSha256'] == msi, 'Different notice review installer')
+            targets[label].update(supplementalReview=reassess(document, files, collection, programs, label),
+                                  sourceDecisions=decisions, sourceVariants=variants,
+                                  nativeRuntime=grants, installedRuntimeCredits=digest(runtime))
     return dict(revision=revision, reports=hashes, targets=targets, distributionApproved=False)
 
 

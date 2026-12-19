@@ -12,6 +12,9 @@ CANDIDATE = 'c9e98b592836577dbdf2d12c27ae7d1ec186c0e3322569350e23f9c938bc53d7'
 STOP_REVISION = '07e3a7efc245916cccf2236985b6cb91d56fd93c'
 PAIRED_REVISION = 'af03720db80a6bea63d3183c8def3a8851b4f468'
 PAIRED = '6624a63b64021eb649cf2cb4109e9da56bb55cbeb381e6f90f8f7400662bee15'
+RUNTIME_REVISION = 'c77a5a00379ad3899d7860458a85ad81f07f77d2'
+RUNTIME = '8314b42f784e44e70ad7bba6b26c5f640b9715bf3e17ea1365653728ebd31046'
+REVISIONS = (STOP_REVISION, PAIRED_REVISION, RUNTIME_REVISION)
 WORKER = 'bin/immich-folder-watch-worker'
 EDITOR = 'bin/immich-folder-watch'
 
@@ -47,8 +50,12 @@ def starts(evidence, package):
 
 
 def verify(inputs, report, upgrade, revision=STOP_REVISION):
-    require(revision in (STOP_REVISION, PAIRED_REVISION), 'revision')
-    predecessor, candidate = (CANDIDATE, PAIRED) if revision == PAIRED_REVISION else (CONTROL, CANDIDATE)
+    require(revision in REVISIONS, 'revision')
+    predecessor, candidate = {
+        STOP_REVISION: (CONTROL, CANDIDATE),
+        PAIRED_REVISION: (CANDIDATE, PAIRED),
+        RUNTIME_REVISION: (PAIRED, RUNTIME),
+    }[revision]
     initial = inputs['installedFlatpak']
     target = inputs.get('profileSuccessor') if upgrade else initial
     require(package_digest(target) == candidate, 'candidate')
@@ -94,7 +101,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('area', type=Path)
     parser.add_argument('--upgrade', action='store_true')
-    parser.add_argument('--revision', choices=(STOP_REVISION, PAIRED_REVISION), default=STOP_REVISION)
+    parser.add_argument('--revision', choices=REVISIONS, default=STOP_REVISION)
     args = parser.parse_args()
     metadata = (args.area / 'inputs.json').read_bytes()
     raw = (args.area / 'result.json').read_bytes()

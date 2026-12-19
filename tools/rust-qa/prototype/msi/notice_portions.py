@@ -1,5 +1,6 @@
 """Specific copying treatments for the fixed 0caf8165 excerpt set, after verifying all bytes."""
 from collections import defaultdict
+from hashlib import sha256
 
 from license_review import require
 
@@ -7,6 +8,19 @@ AUDIT = 'repository/rust/audit/notices/'
 RING = 'crates/ring-0.17.14/'
 SQLITE = 'crates/libsqlite3-sys-0.40.0/sqlite3/sqlite3.h'
 CREDITS = AUDIT + 'portable-source-credits.md'
+
+
+def http_terms(data):
+    """Check that the RFC attribution and complete BSD notice survive the summary replacement."""
+    # SHA-256 of the untouched regions of the original 0caf8165 supplement.
+    credit, _, body = data.partition(b'The short prose excerpt')
+    summary, abnf, terms = body.partition(b'The request-target ABNF')
+    require(sha256(credit).hexdigest() == 'f3e41d2ad97c338cf82862413e38a708063fe0cf05d018039e2555f2eed8e19b',
+            'Changed RFC 7230 attribution')
+    require(sha256(abnf + terms).hexdigest() == '6b314bb9b68408ff5aec59433b36e453198b5413ec05da994f58a39bf2b621c8',
+            'Changed request-target ABNF notice')
+    require(b'sections 3.c.iii and 3.d' in summary and b'Licenses For Use Outside' not in summary,
+            'Changed IETF reference')
 
 
 def by_source(notices, members):

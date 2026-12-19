@@ -29,8 +29,11 @@ SHARED_MIT = set('''117319946a3 1dfeac2b788 235cf4c9e6a 2783634945c 4077fa59015 
 cff6a47bd1f f3e4452a504 f6224315921'''.split())
 LITERALS = {'c49f569c0e5': b'    Copyright,\n', 'fe2a9644580': b'    "COPYRIGHT",\n'}
 UNICODE = 'repository/tools/rust-qa/legacy/licenses/Unicode-LICENSE.txt'
-NATIVE = 'repository/rust/audit/notices/native-supplement.md'
-PORTS = 'repository/rust/audit/notices/ports-followup.md'
+NATIVE = notice_portions.AUDIT + 'native-supplement.md'
+RUNTIME = notice_portions.AUDIT + 'rust-runtime-credits.txt'
+PORTS = notice_portions.AUDIT + 'ports-followup.md'
+# Preserve the original reports only for the reviewed pair and pre-change fixtures.
+LEGACY_PRODUCT = 'af03720db80a6bea63d3183c8def3a8851b4f468'
 
 
 def profile(manifest, arch, revision):
@@ -54,21 +57,32 @@ def profile(manifest, arch, revision):
     return target
 
 
-def inventory(notices, old, target, revision):
+def inventory(notices, old, target, revision, *, synthetic=False):
     names = notices.namelist()
     hashes = {name: digest(notices.read(name)) for name in names}
     earlier = old['members']
     new = 'crates/' + app.native.crate_name(target) + '-0.52.6/'
     originals = {new + name: sha for name, sha in app.native.LICENSES.items()}
     originals.update({'repository/' + path: sha for path, sha in app.native.HASHES.items()})
+    historical = revision == LEGACY_PRODUCT or (synthetic and RUNTIME not in names)
+    if not historical:
+        originals[RUNTIME] = notice_collections.RUNTIME
+        require(NATIVE in earlier, 'Missing original native supplement')
     removed = {new.replace('_gnullvm-', '_msvc-') + name for name in app.native.LICENSES}
     require(len(names) == len(hashes) and hashes.keys() - earlier.keys() == originals.keys()
             and earlier.keys() - hashes.keys() == removed, 'Unexpected archive member changes')
     for name, sha in hashes.items():
-        if name not in GENERATED:
+        if name == NATIVE and not historical:
+            notice_portions.http_terms(notices.read(NATIVE))
+            require(sha == notice_collections.NATIVE, 'Different native supplement')
+        elif name not in GENERATED:
             require(sha == (originals[name] if name in originals else earlier[name]['sha256']),
                     'Different notice ' + name)
     guide = notices.read('NOTICE.txt').decode()
+    if not historical:
+        marker = notice_portions.AUDIT + 'ports-17.md\n'
+        require(guide.count(RUNTIME) == 1 and marker + RUNTIME + '\n' in guide, 'Different runtime credit index')
+        guide = guide.replace(RUNTIME + '\n', '')
     text = '\n' + app.native.GUIDE
     require(guide.count(text) == 1 and digest(guide.replace(text, '').replace(revision, REVISION, 1).encode())
             == earlier['NOTICE.txt']['sha256'], 'Different notice guide')
@@ -195,7 +209,7 @@ def documents(notices, old, manifest, spdx):
                          notice_portions.SQLITE: ['blessing'], notice_portions.RING + 'build.rs': ['ISC']})
 
 
-def compare(raw, old, arch, revision, *, tlp=None):
+def compare(raw, old, arch, revision, *, tlp=None, synthetic=False):
     with archive(raw) as notices:
         manifest = json.loads(notices.read('manifest.json'))
         spdx = json.loads(notices.read('portable.spdx.json'))
@@ -203,12 +217,16 @@ def compare(raw, old, arch, revision, *, tlp=None):
                 and spdx['name'] == 'immich-folder-watch-windows-' + arch + '-' + revision,
                 'Wrong revision or SPDX data license')
         target = profile(manifest, arch, revision)
-        hashes, removed, added = inventory(notices, old, target, revision)
+        hashes, removed, added = inventory(notices, old, target, revision, synthetic=synthetic)
         require(manifest['notices'] == {k: v for k, v in hashes.items() if k not in GENERATED},
                 'Different manifest notice checksums')
         components = app.runtimes(notices, manifest, spdx, target)
         entries = excerpts(notices, old, manifest)
         records = documents(notices, old, manifest, spdx)
+        if RUNTIME in added:
+            records['runtimeCredits'] = dict(path=RUNTIME, **notice_collections.runtime(notices.read(RUNTIME)))
+            records['updatedNotice'] = dict(path=NATIVE, originalSha256=old['members'][NATIVE]['sha256'],
+                                             sha256=hashes[NATIVE])
         if tlp is not None:
             files = {path.removeprefix(notice_portions.AUDIT): notices.read(path) for path in records['combinedCredits']}
             records['collections'] = notice_collections.inspect(files, tlp)
@@ -262,11 +280,13 @@ def main():
         with ZipFile(portable) as package:
             require(package.namelist().count(prefix + '/' + NOTICES) == 1, 'Missing or duplicate notice ZIP')
             raw = package.read(prefix + '/' + NOTICES)
-        result = targets[arch] = compare(raw, old[arch], arch, args.revision, tlp=tlp)
+        result = targets[arch] = compare(raw, old[arch], arch, args.revision, tlp=tlp, synthetic=args.synthetic)
         if not args.synthetic:
             suffix = arch if arch == 'x64' else arch + '-experimental'
             directory = args.directory/('private-rust-msi-' + suffix)
             result['msiSha256'] = check_installer(directory, portable, raw, args.revision)
+    require(len({'runtimeCredits' in row['documents'] for row in targets.values()}) == 1,
+            'Mixed historical and current notice profiles')
     sys.stdout.buffer.write(encode(dict(revision=args.revision, targets=targets, synthetic=args.synthetic,
                                         distributionApproved=False)))
 

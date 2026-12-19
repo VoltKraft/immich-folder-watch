@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Built 0.2.2505](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50549451519/artifacts/17335850207) at `af03720d` |
-| Linux ARM64 | aarch64 Flatpak | [Built](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50549451511/artifacts/17335330247) at `af03720d`. [Both package digests](candidate-artifacts.md#llvm-mingw-at-af03720d) matched |
+| Windows ARM64 | ARM64 MSI | [Built 0.2.2508](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50553290334/artifacts/17336921338) at `c77a5a00` |
+| Linux ARM64 | aarch64 Flatpak | [Built](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50553290308/artifacts/17336372558) at `c77a5a00`. [Both package digests](candidate-artifacts.md#runtime-credits-at-c77a5a00) matched |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -30,10 +30,19 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
-The [paired private builds](candidate-artifacts.md#llvm-mingw-at-af03720d)
-use `af03720d` for every target. [Local x64 acceptance](candidate-af03720d.md)
-is **not run**. Exclude `56a25007`, `e21ffcf5` and `df6299b1`. Retain `0caf8165` as
-the upgrade predecessor.
+The [paired private builds](candidate-artifacts.md#runtime-credits-at-c77a5a00)
+use `c77a5a00` for every target. [Local x64 acceptance](candidate-c77a5a00.md)
+is **not run**. Exclude `56a25007`, `e21ffcf5` and `df6299b1`. Retain `af03720d` for
+both x64 upgrades.
+
+| Scope | Observed on c77a5a00 | Still required |
+| --- | --- | --- |
+| Windows packages | LLVM-MinGW editor and worker, system UCRT starter, repeated links, exact cabinets, process guards, compiler and message records, both companions, x64 offline recipe and input staging | [Clean launch, upgrades and local rebuild](candidate-c77a5a00.md#windows-x64), process refusal, rollback, event ownership, repair, removal and installed credits |
+| Linux packages | Both native builds and hosted GNOME runs, x64 offline reimport, Immich 3.4.2, shutdown, disconnect and late-edit preservation | [GNOME checks](candidate-c77a5a00.md#gnome-x64), real session change, signed updates and return, installed credits and recipient relink |
+| Profile integrity | Live edit and rollback on tmpfs, safe refusal on OverlayFS, separate peer and workspace checks | [Native parity and exchange](candidate-c77a5a00.md#both-x64-systems), NTFS, interrupted saves, identity, migration and restoration |
+| RI-AC09 | [Regular source decisions](cargo-regular-2.md) complete for these kits. [Full SDK and product binder](wix-sdk-build.md#product-binding) checked separately. [MSI review](msi-llvm-review.md) matched the 94 Rust texts, ten dated lines, two shaders, 46 worker objects and IETF reference. The x64 BSD notices accompany the transfer separately. | [Operator history](wix-operator-history.md), [host agreements](wix-host-rights.md), editor, worker, notice ZIP and whole package per MSI, recipient builds |
+
+### Earlier results at af03720d
 
 | Scope | Observed on af03720d | Still required |
 | --- | --- | --- |

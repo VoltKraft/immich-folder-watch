@@ -218,10 +218,10 @@ shutdown and cleanup of every copy. Keep results for `bc7b7918` and
 
 ### Job Notebook on a separate cold desktop
 
-For `af03720d` use the [current procedure](../../../../docs/rust/candidate-checks.md#current-windows-procedure)
-and extract the [Windows Job Notebook archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50549451519/artifacts/17334816494)
-(SHA-256 `880f6f057c6a7b64af224c6f9fd5be5ffd65b7dd09a1bca43c6f84a7ef14235c`)
-to `$controls/af03720db80a6bea63d3183c8def3a8851b4f468/cloud-50549451511/desktop-consumer-windows-x64`.
+For `c77a5a00` use the [current procedure](../../../../docs/rust/candidate-checks.md#current-windows-procedure)
+and extract the [Windows Job Notebook archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50553290334/artifacts/17335693176)
+(SHA-256 `c9db8c99b3013916f0f1de582d801903c583c220ff2db982221e13611e0a5809`)
+to `$controls/c77a5a00379ad3899d7860458a85ad81f07f77d2/cloud-50553290308/desktop-consumer-windows-x64`.
 The device-loss observer still needs a matching diagnostic. Use the
 four selected cases in the current procedure for this build.
 
@@ -269,7 +269,7 @@ set -euo pipefail
 umask 077
 vm=tools/rust-qa/windows-local/desktop-connection
 kit=artifacts/rust/prototype/3a7713c/checks/upload-new-in-place/windows-in-place-kit
-area=artifacts/rust/prototype/af03720db80a6bea63d3183c8def3a8851b4f468/cloud-50549451511
+area=artifacts/rust/prototype/c77a5a00379ad3899d7860458a85ad81f07f77d2/cloud-50553290308
 checks=$(mktemp -d "$area/checks/mixed-inputs-XXXXXXXX")
 python3 -IB tools/rust-qa/prototype/shipping-handover/windows/upload_new_ntfs.py \
   "$windows_package" --shipping "$kit" --observer "$kit" --check-inputs \
@@ -1553,14 +1553,19 @@ IDs and the account time survive the final repair and uninstall.
 ### Test the two private x64 candidate installers
 
 Use the [candidate checklist](../../../../docs/rust/candidate-checks.md#repeat-the-private-msi-upgrade)
-to obtain the 0.2.2495 and 0.2.2505 installers and receipts. Use
-0.2.2495 only as the previous installation. The tested successor and
-matching portable ZIP must both be from `af03720d`. After upgrade and
-repair, verify the source binder and all installed attribution files
-for pxfm, Vello, MinGW-w64, LLVM and the LGPL reference.
+to obtain the 0.2.2505 and 0.2.2508 installers and receipts. Use
+0.2.2505 as the predecessor. The successor and its matching portable
+ZIP must both be from `c77a5a00`. After upgrade and repair, verify
+the source binder and all twelve installed attribution entries including
+the Rust runtime credits and the IETF Trust Legal Provisions reference.
 Both upgrade paths still await local execution.
-This trial reuses the event-message checks above. The guest uses the
-exact two prebuilt MSIs. The MSVC predecessor needs the pinned VC++ runtime installer.
+
+For this LLVM-MinGW pair select `--prototype-ucrt-inputs` on a fresh
+VM without a VC++ redistributable. Require a clean `runtime.json` before
+installation with `vcInstalled` false and no x64 VC registration in either
+registry view. Compare the system `ucrtbase.dll` digest with the
+`systemUcrtSha256` recorded after each of the seven stages.
+This trial reuses the event-message checks above and both prebuilt MSIs.
 The guest needs no WiX packages. The host checks both MSIs and both receipts before
 creating the evidence disk. The protected guest checks them again
 before installation.
@@ -1598,9 +1603,10 @@ and both cabinets. For guarded updates retain both `blocked.log` and
 
 For the separate standalone upgrade use the [archived 0.1.4 MSI and
 receipt](../../../../docs/status.md#private-windows-x64-installer) in the
-two predecessor positions. Set `old` to the standalone directory and
-`msi_evidence` to a new path. Repeat both checklist commands on a fresh
-installation with the same 0.2.2505 successor, portable ZIP and runtime. The old
+two predecessor positions. Set `standalone` to the directory containing
+both files. Use the second checklist command with `--prototype-candidate-inputs`
+and the pinned VC++ runtime installer for the old MSVC binaries. Run it on
+a fresh VM with the same 0.2.2508 successor and portable ZIP. The old
 receipt predates the target field. Both predecessor files must match
 their specific pair of pinned hashes before staging or verification.
 To check the [replacement build](../../../../docs/rust/candidate-artifacts.md#replacement-build-at-a531bdfd),

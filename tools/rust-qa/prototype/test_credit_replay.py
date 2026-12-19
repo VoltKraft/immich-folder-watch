@@ -9,10 +9,26 @@ import unittest
 from unittest.mock import patch
 
 import portable_sbom as portable
+from package import TARGETS, application_target
 
 REVISION = '07e3a7efc245916cccf2236985b6cb91d56fd93c'
 INVENTORY = Path(os.environ.get('IFW_CREDIT_INVENTORY',
                  portable.ROOT / 'artifacts/rust/combined-profile/runs/candidate/inventory.json'))
+
+
+def replay_targets():
+    return {platform: application_target(platform, REVISION) for platform in sorted(TARGETS)}
+
+
+class ReplayTargetTests(unittest.TestCase):
+    def test_pre_gnullvm_receipts_keep_both_original_msvc_targets(self):
+        with patch('package.subprocess.check_output', return_value=b''):
+            self.assertEqual(replay_targets(), {
+                'linux-arm64': 'aarch64-unknown-linux-gnu',
+                'linux-x64': 'x86_64-unknown-linux-gnu',
+                'windows-arm64': 'aarch64-pc-windows-msvc',
+                'windows-x64': 'x86_64-pc-windows-msvc',
+            })
 
 
 @unittest.skipUnless(os.environ.get('IFW_CREDIT_REPLAY'), 'Requires authenticated 07e3a7ef packages')
@@ -23,10 +39,10 @@ class ReplayCredits(unittest.TestCase):
             import notice_inventory as inventory
 
         archive, _ = inventory.originals(Path(os.environ['IFW_CREDIT_REPLAY']) / 'verified.json', REVISION)
-        for platform in sorted(portable.TARGETS):
+        for platform, target in replay_targets().items():
             with self.subTest(platform=platform), tempfile.TemporaryDirectory() as work:
                 _, files = links.portable(archive, platform, REVISION)
-                self.check_getrandom_units(platform, files)
+                self.check_getrandom_units(platform, target, files)
                 original = files.pop(inventory.NOTICE)
                 stage = Path(work)
                 for name, data in files.items():
@@ -56,9 +72,8 @@ class ReplayCredits(unittest.TestCase):
                     with patch.dict(os.environ, isolated):
                         self.check_flatpak(stage, {**files, inventory.NOTICE: simulated.read_bytes()})
 
-    def check_getrandom_units(self, platform, files):
+    def check_getrandom_units(self, platform, target, files):
         """Check the ten library records independently of the source license selection."""
-        target = portable.TARGETS[platform]
         windows = platform.startswith('windows')
         for role in ('desktop', 'worker'):
             stem = 'immich-folder-watch' + ('-worker' if role == 'worker' else '')
