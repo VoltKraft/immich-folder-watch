@@ -1,6 +1,6 @@
 # Project Status
 
-## Local candidate verification from 2026-12-13 through 2026-12-18
+## Local candidate verification from 2026-12-13 through 2026-12-19
 
 The application now supplies its recovery area and legacy settings name
 at `4f1d3838`. Two [offline source selections](../tools/rust-qa/combined-profile/ordinary/windows/README.md#reproduce-or-update-the-source-index)
@@ -11,8 +11,8 @@ worker inputs changed with the filesystem adapter. The Linux inventory
 also changed for the earlier launch probe. Both historical and current
 file digests were checked against their own Git revisions. The worker
 manifest has SHA-256 `2032d7103c376fcdf13a45ee52cbf8b1dc569336a96a141f189f2215fb0cbf17`.
-Repeat installed handover with the new worker measurements. Retain the
-previous packages as controls.
+The installed x64 handover passed with the new measurements. Retain
+the previous packages as controls.
 
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548905)
 and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548914)
@@ -30,15 +30,19 @@ selects the current package revision. Its three host tests passed.
 
 [All 777 Rust tests](#private-packages-at-56a25007) passed. Two Fedora builds reproduced the inventory worker and receipt. Both experimental ARM64 package builds passed.
 
-[All four builds and the runtime comparison](#verified-package-inputs-at-56a25007) passed. GNOME passed 29 local cases and their independent replay. The remaining desktop and installation trials are open.
+[All four builds and the runtime comparison](#verified-package-inputs-at-56a25007) passed. GNOME passed 29 local cases and their independent replay.
 
-[The GNOME and independent build comparisons](#gnome-and-independent-builds-at-56a25007) passed. Two Ubuntu runs measured identical workers per architecture. Repeat installed handover with the corrected measurements.
+[The GNOME and independent build comparisons](#gnome-and-independent-builds-at-56a25007) passed. Two Ubuntu runs measured identical workers per architecture. The corrected worker selection passed on Ubuntu x64.
 
 [All 271 open Cargo keys](#cargo-source-comparison-at-56a25007) have source comparisons. RI-AC09 remains open for license decisions, including the separate installer records.
 
-[The 26 handovers and 21 Flatpak cases](#flatpak-and-profile-handover-at-56a25007) have successful reports. Opening the log directory intermittently failed on both packages. The two installed signed returns are separate.
+[The 26 handovers and 21 Flatpak cases](#flatpak-and-profile-handover-at-56a25007) have successful reports. Opening the log directory intermittently failed on both packages. Both installed returns are recorded separately below.
 
 [46 Linux worker cases and four interrupted trash profiles](#linux-short-comparisons-and-interrupted-trash-at-56a25007) passed. The Windows comparison is prepared.
+
+[Both installed Linux returns](#installed-signed-returns-at-56a25007) preserved the original row IDs. The second update recovered after interruption.
+
+[All 23 local Windows x64 desktop cases](#windows-snapshot-series-at-56a25007) passed on one verified snapshot and passed replay. Local installer and further NTFS trials remain open.
 
 ### Package controls at 6db1b8ec
 
@@ -24224,7 +24228,7 @@ a separate checksum manifest. The build directory was removed.
 Two isolated Fedora 45 builds produced byte-identical inventory workers
 and receipts. The 24 inputs include four changed filesystem sources.
 Both temporary trees were removed. The [Linux queue selector](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50350670222)
-passed. The [Ubuntu measurements](#gnome-and-independent-builds-at-56a25007) passed. Repeat the installed handover.
+passed. The [Ubuntu measurements](#gnome-and-independent-builds-at-56a25007) passed. The [x64 handover](#installed-signed-returns-at-56a25007) also passed.
 
 The Linux x64 package matched its archive and compiler inputs. A private
 reimport confirmed Flatpak commit
@@ -24304,7 +24308,7 @@ and are included in those 64 steps. Two Job Notebook trials, Orca
 in German and English, IBus, mixed scaling, startup and graphics
 recovery, tray operations and notifications passed. The Windows
 snapshot preparation checked 318 guest files and 23 manifests. The
-temporary media were removed. The 23 guest cases still require execution.
+temporary media were removed. The [23 guest cases](#windows-snapshot-series-at-56a25007) subsequently passed.
 
 The [Linux replay](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50356669870)
 and [object comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50356669977)
@@ -24333,7 +24337,7 @@ handover test still expected the earlier manifest and stopped before the
 two launch orders. Retain the previous worker identities and select the
 new measurements by the application path manifest. All 30 interoperation
 tests passed with private sockets on the host. The sandbox denied the
-socket and private bus checks. Installed handover still requires a rerun.
+socket and private bus checks. The [rerun](#installed-signed-returns-at-56a25007) passed on x64.
 The temporary Ubuntu downloads were removed.
 
 | File in `checks/` | SHA-256 |
@@ -24451,6 +24455,110 @@ No host watch limit changed.
 | `trash-interruption-01/result.json` | `36adf4d2ef940a14f9e13d12653d50d8034b55b2739ba8c98c8a6bf3fca29261` |
 | `trash-interruption-01/evidence.sha256` | `67767cd0ee57e21b4a3d8f830496c9ed9d7eda3fbe2d206505ee795f6782bc14` |
 | `win-trash-prep-01/preparation.sha256` | `4addf680e855504877bad35dfd2f13b7caaa04846c8be7a9871a103d0ff8107e` |
+
+### Installed signed returns at 56a25007
+
+The isolated upgrade helper from `6d4fa6c7` passed 65 tests. The
+preflight rejected six altered reports and an identical successor.
+The [installed comparisons](rust/candidate-checks.md#return-to-the-signed-linux-desktop)
+used the shipped 3.0.4 reference, isolated origins and the verified x64
+Flatpaks. Both complete reports passed independent replay. Each refused
+seven invalid origins, kept the original donor and returned the saved
+rows to the signed application. The last permission probe sent an empty
+84-byte multipart body and received HTTP 400. It created no asset.
+
+The direct switch to `56a25007` and return kept three uploads with row
+IDs 1 through 3. The second switch began on `6db1b8ec`. The update
+helper stopped after installation of the successor while the pending
+receipt still named both original commits and worker digests. Recovery
+confirmed the same pair. Two independent starts of the installed
+successor kept all three rows. The returning signed application added
+the fourth row. Both upgrade paths preserved the expected asset order
+without repeating a transfer. The temporary builds and installations
+were removed after verification.
+
+The separate log directory diagnosis used ten prestarted Flatpak shells
+and twelve sessions with a running editor and worker. A shell in each
+sandbox invoked the runtime opener directly. All 22 returned zero,
+delivered the requested URI and received the matching Response(0).
+In 21, the sender had already disconnected by the time the response
+arrived. These controls bypassed the editor button and its short-lived
+worker. They leave the [three failures](#flatpak-and-profile-handover-at-56a25007)
+open.
+
+The [Ubuntu x64 job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50368243923/job/155388065058)
+at `8992d9e0` passed both installed launch orders, signed worker
+restoration and the complete native assessment. The [experimental
+Linux ARM64 job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50368243923/job/155388064329)
+could not connect to github.com on port 443 while preparing the signed
+reference. It skipped the handover. The separate ARM64 package build
+passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `host-helper-qa-01/evidence.sha256` | `09b4a55ec8503d9209443d1ed2b84ee4ef6e40f452042c5aaf84f63a1cf222ed` |
+| `host-helper-01/flatpak-upgrade-compiler.json` | `3c76aefebffd10058c16c9c988e7164c8c0b17fcbfd7f743e701d6ac2a7081e9` |
+| `linux-flatpak-qa-01/signed-direct-01/evidence.sha256` | `2c35f4b55ac8152f83bf8d2b59191ff1afa98fea6505a090a2c47f02994f45a7` |
+| `linux-flatpak-qa-01/signed-second-01/evidence.sha256` | `beb5d3a41a5f68953e8218666c20fd7e200c83f4d1a92a412e242bf86bdee4dc` |
+| `linux-flatpak-qa-01/logs-check-02/evidence.sha256` | `ef1322e5e8acf22556375616ac1d786ed7fdb35992b5b4d34118af286599ff65` |
+| `linux-flatpak-qa-01/logs-warm-01/evidence.sha256` | `655841b1f077d6ce2dcfe183f403eff8e0f4f83fa4b35a0820e7e1427def37f0` |
+| `linux-flatpak-qa-01/logs-matched-01/evidence.sha256` | `cc465ed2207b09ce3560180c23e2cc3c9347d3621b6506d23e87d4d9a7f5bd7e` |
+
+### Windows snapshot series at 56a25007
+
+On December 18 and 19 the [standard Windows series](../tools/rust-qa/windows-local/desktop-connection/README.md)
+ran all 23 cases in the planned order with no observer retries.
+Buffered and direct reads of the setup ISO matched. The initial storage
+counters were unchanged after the batch. Neither retired backing chain
+was used. One Windows Server 2025 Desktop Experience installation shut
+down before first login. The 16,721,772,544-byte encrypted disk had no
+backing file. The base and firmware checks passed again after all 23
+cold copies. Each guest used 3,072 MiB and no network adapter. All 24
+scratch directories, encrypted disks and keys were removed. The host
+command waiting on the service ended with status 143 during setup.
+The service continued and wrote its completion receipts. A separate
+invocation of the verifier matched the original ZIP and all 23 results.
+
+The sign-out test stopped during upload. After the same standard user
+signed back in, the recovered mapping survived a scan without another
+POST. No product process remained after Quit. The other offline cases
+covered pipe loss, unchanged NTFS data, membership changes and process
+interruption, connection history and details, cleanup permissions,
+tray restart, log targets, screen reader, build language, no tray,
+disconnection and in-place upload history. Clock handling and notification
+order passed. So did album naming and all five graphics observations.
+The four independent Immich comparisons covered first upload, album
+selection, HTTPS trust and a video. Original retrieval and restart
+checks passed. The private peers were removed.
+
+Job Notebook ran hidden while the product retained its own window.
+The job returned 22,140. Explorer Open and Quit targeted Notebook.
+The second start restored the checked setting and the activation
+selected the correct process. The product database and configuration
+were unchanged.
+
+The independent [reuse review](rust-desktop-standard.md#rds-10-proving-reuse)
+matched 35 source files and both five-member workspace selections to the
+compiler evidence. The graphs contain 256 Linux and 162 Windows packages.
+No Immich dependency entered Job Notebook. The platform and tray
+interfaces do not expose egui types. The product passes the settings
+filename and recovery area explicitly. The private 1 to 31 character
+area names remain distinct from 32-character transaction identifiers.
+The [two GNOME lifecycles](#gnome-and-independent-builds-at-56a25007)
+used a private StatusNotifierWatcher. The separate privileged Linux
+bind-mount unit test was ignored in the workspace run. Both native
+consumer comparisons and the boundary review satisfy RI-AC07.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-snapshots-prep-01/evidence.sha256` | `9953c8cac65ce481eab977e7bd4553d22d9d568ac943b2132d93a7b543e81882` |
+| `win-snapshot-01/installation.json` | `da20269b65f0de2377ee793174b7eef7187db9b2fe03cc13aa154ce324fb81d7` |
+| `win-snapshot-01-replay.json` | `ae043a546e553e475fed49cea79c9b69d8e22db0905d6206e0f202425c779dec` |
+| `win-snapshot-01/session-end/result.json` | `4d715a015794ac1e3dfe9d526ed359c93058e0d3b713247dfc0eb4ad0182079d` |
+| `win-snapshot-01/real-immich-video/result.json` | `460854c345404810f680d8397178d2f831ac3d3ed0f68d93744af1be85520bb2` |
+| `win-snapshot-01/clock-notifications/result.json` | `48e557fed0662392183a26037374454b2569010eab21f048f253f76537629187` |
+| `win-snapshot-01/device-recovery/result.json` | `9699cc585b1c0cf6efdfbfce72521cf5229737b762d1db2296ba1c007e6069d2` |
+| `win-snapshot-01/desktop-consumer/result.json` | `9c0d1a905ec916e56a33924b04e0dcf8b6d52f07e24ac277b75763c4aac72ad5` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

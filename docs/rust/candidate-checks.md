@@ -9,15 +9,19 @@ results are controls. Use the verified packages for native testing.
 
 [All 777 Rust tests](../status.md#private-packages-at-56a25007) passed. Two Fedora builds reproduced the inventory worker and receipt. Both experimental ARM64 package builds passed.
 
-[All four builds and the runtime comparison](../status.md#verified-package-inputs-at-56a25007) passed. GNOME passed 29 local cases and their independent replay. The remaining desktop and installation trials are open.
+[All four builds and the runtime comparison](../status.md#verified-package-inputs-at-56a25007) passed. GNOME passed 29 local cases and their independent replay.
 
-[The GNOME and independent build comparisons](../status.md#gnome-and-independent-builds-at-56a25007) passed. Two Ubuntu runs measured identical workers per architecture. Repeat installed handover with the corrected measurements.
+[The GNOME and independent build comparisons](../status.md#gnome-and-independent-builds-at-56a25007) passed. Two Ubuntu runs measured identical workers per architecture. The corrected worker selection passed on Ubuntu x64.
 
 [All 271 open Cargo keys](../status.md#cargo-source-comparison-at-56a25007) have source comparisons. RI-AC09 remains open for license decisions, including the separate installer records.
 
-[The 26 handovers and 21 Flatpak cases](../status.md#flatpak-and-profile-handover-at-56a25007) have successful reports. Opening the log directory intermittently failed on both packages. The two installed signed returns are separate.
+[The 26 handovers and 21 Flatpak cases](../status.md#flatpak-and-profile-handover-at-56a25007) have successful reports. Opening the log directory intermittently failed on both packages. Both installed returns are recorded separately below.
 
 [46 Linux worker cases and four interrupted trash profiles](../status.md#linux-short-comparisons-and-interrupted-trash-at-56a25007) passed. The Windows comparison is prepared.
+
+[Both installed Linux returns](../status.md#installed-signed-returns-at-56a25007) preserved the original row IDs. The second update recovered after interruption.
+
+[All 23 local Windows x64 desktop cases](../status.md#windows-snapshot-series-at-56a25007) passed on one verified snapshot and passed replay. Local installer and further NTFS trials remain open.
 
 ### Package controls at 6db1b8ec
 
