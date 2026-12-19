@@ -84,37 +84,43 @@ No genuine installed report was available for the new pair.
 ### License checks for 07e3a7ef
 
 **RI-AC09 remains open. Keep the packages private.** The
-[package comparison](rust/cargo-notice-review-07e3a7ef.md) matched 177
-of 271 source decisions after [ten more archive reviews](rust/cargo-license-decisions.md#sixth-review-of-ten-archives).
-Two source replays and two comparisons against the authenticated package
-worksheet produced identical respective reports. The original SPDX
-records remain unchanged. Resolve the [other 94 keys](rust/cargo-license-decisions.md#evidence-still-needed-for-94-source-decisions)
-and the executable, runtime and installer terms separately.
+[follow-up on all 94 keys](rust/cargo-notice-review-07e3a7ef.md#review-of-the-last-94-keys)
+adds 53 source decisions to the [previous 177](rust/cargo-license-decisions.md).
+The combined report matched **230 of 271** and lists the 41 outstanding
+keys. Two replays produced identical reports. Review the Linux self-test
+reference in three getrandom sources before assuming the terms of any
+borrowed code. All 271 original SPDX conclusions remain at `NOASSERTION`.
+The runtime, executables, installers and final distribution need separate
+decisions.
 
-The [Linux inspection](rust/wayland-license-07e3a7ef.md) found the two
-KWin blur interfaces in both editors. Both workers had no matching
-descriptors. The [installer inspection](rust/wix-license-07e3a7ef.md)
-confirmed both project guards and identified three factual compiler
-receipts per MSI. Confirm the precompiled SDK agreement for the actual
-build operator, including the hosted builds.
+- The [six Wayland decisions](rust/wayland-source-decisions.md) cover
+  the mixed XML terms. Both Linux editors contain KWin blur descriptors.
+  Verify the installed LGPL notice, source access and recipient relink.
+- The [WiX review](rust/wix-license-07e3a7ef.md#resolving-the-operator-question)
+  confirmed the SDK terms. Document the operator's basis for using the
+  precompiled tools, including hosted builds. Independent compilation
+  remains untested and would only address future use.
+- An [isolated AT-SPI trial](rust/zbus-lockstep-resolution.md) removed
+  zbus-lockstep from both Linux dependency graphs while retaining
+  AccessKit. The Linux x64 build and 134 tests passed. The old source
+  kits and production dependencies are unchanged.
 
 The [notice replay](rust/cargo-notice-review-07e3a7ef.md#replay-the-notice-generator)
-reproduced all four notice ZIPs byte for byte. A simulation added the
-[pinned source credits](../rust/audit/notices/portable-source-credits.md)
-for 40 Linux and 31 Windows inputs per architecture and a prominent
-LGPL reference on Linux. Keep these credits with the original
-[supplement](rust/candidate-07e3a7ef-notices.md). No new package build,
-installed notice verification or recipient relink was performed for
-these changes.
+reproduced the four original notice ZIPs byte for byte. It then tested
+four additional source supplements, the GPL text and Linux LGPL
+notice separately. A temporary Linux x64 Flatpak reimport matched all
+16 files. The offline container ran icon validation without its nested
+sandbox. Normal builds retain the default sandbox. No new candidate,
+installation or recipient relink was attempted. Keep the updated
+credits alongside the [original supplement](rust/candidate-07e3a7ef-notices.md).
 
-The prototype suite passed 102 of 110 tests, including the private replay.
-One needs Windows file locks and seven need the historical reviewed notice
-cache. All 23 combined-profile and 70 MSI tests passed. The offline suite
-passed 221 of 227 tests including 112 Cargo checks. Both live namespace
-tests passed separately with the Debian 13 runtime and writable UID
-mapping. Four checks still lacked historical inputs for `7dd1ec5`,
-`6a25a83` and `9b4e8e5`. Use the test-only pattern `*test*.py` to
-select both test naming forms without importing unrelated relink scripts.
+The `*test*.py` suites passed 535 of 553 tests with 18 skips. Counts
+were 125/133 prototype, 235/241 offline, 76/76 MSI, 23/23 combined
+profile and 76/80 Flatpak. Both skipped namespace tests then passed
+separately with the Debian 13 runtime and writable UID mapping. One
+test still needs Windows file locks, seven need a historical notice
+cache and eight need historical inputs for `7dd1ec5`, `6a25a83`,
+`9b4e8e5` and `dab7a4d5`.
 
 The private transfer archive has SHA-256
 `47040c37106313f51f04d855dd49b61ae4e5ae8d0508a65778258b0650ab3874`.

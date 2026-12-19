@@ -28,6 +28,18 @@ BLUR = PLASMA + 'src/protocols/blur.xml'
 BLUR_SHA = 'a8a8aaf9f9284d55960b0ca628469cd7c06646a5d69c5362a03a525f0ea773b7'
 LGPL_PATH = PLASMA + 'LICENSES/' + LGPL + '.txt'
 LGPL_SHA = '1ccf09bf2f598308df4bed9cd8e9657dc5cd0973d2800318f2e241486e2edf3f'
+SUPPLEMENTS = {
+    'rust/audit/notices/data-supplement.md':
+        '93f1996d454625521e48a27c86c20a3f2fde0fd8042c13deaa42bfc3200fc3aa',
+    'rust/audit/notices/native-supplement.md':
+        '6056f7275588b92b10e97dde03bb9f6e7745de3bb2340d7623cb08454a061962',
+    'rust/audit/notices/ports-supplement.md':
+        '36ecf3e5e57ec53d3440446368acbc810b98f855172533bb35b24b904770ab31',
+    'rust/audit/notices/reconstructed-supplement.md':
+        '6d117e9bdff6a0bb19e9c22c546e575242ab7dbe4076328510a33692cf3ee81f',
+    'tools/rust-qa/storage-faults/windows-image/COPYING.dosfstools':
+        '8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903',
+}
 LINUX_CREDITS = {'async-broadcast v0.7.2', 'async-signal v0.2.14', 'crossbeam-utils v0.8.23',
                  'fixedbitset v0.5.9', 'memmap2 v0.9.12', 'polling v3.11.0', 'thiserror v1.0.69',
                  'toml_edit v0.25.19+spec-1.1.0', 'wayland-scanner v0.31.11'}
@@ -51,7 +63,10 @@ def credit_index(data, crates):
 
 def additional_notices(platform, revision, members, crates):
     """Use only the binary revision's documentation. Preserve older archives byte for byte."""
-    if not uses_package_inventory(revision) or CREDIT_FILE.encode() not in sbom.blob(revision, FORMAT_SOURCE):
+    if not uses_package_inventory(revision):
+        return {}, ''
+    generator = sbom.blob(revision, FORMAT_SOURCE)
+    if CREDIT_FILE.encode() not in generator:
         return {}, ''
     data = sbom.blob(revision, CREDIT_FILE)
     sections = credit_index(data, crates)
@@ -63,6 +78,9 @@ def additional_notices(platform, revision, members, crates):
     guide = f'Additional source credits and license terms are in {CREDIT_PATH}.\n'
     grants = {path: grant['text'] for record in crates.values()
               for path, grant in record.get('protocolGrants', {}).items() if grant['license'] == LGPL}
+    supplements = b'rust/audit/notices/reconstructed-supplement.md' in generator
+    if supplements:
+        guide = 'All paths below are relative to third-party-notices.zip.\n' + guide
     if linux:
         sbom.require(len(grants) == 18 and grants.get(BLUR) == LGPL_PATH
                      and sbom.sha(members.get(BLUR, b'')) == BLUR_SHA
@@ -75,6 +93,18 @@ def additional_notices(platform, revision, members, crates):
                   + LGPL_PATH + '\n')
     else:
         sbom.require(not grants, 'Unexpected Wayland LGPL input')
+    # Earlier versions included only the source credit index.
+    if supplements:
+        guide += ('\nFurther source credits, including documentation, examples and tests across targets, '
+                  'and the GPL version 3 text are in the following files. The GPL terms concern specific '
+                  'adaptations identified in ports-supplement.md.\n')
+        for path, digest in SUPPLEMENTS.items():
+            name = 'repository/' + path
+            content = sbom.blob(revision, path)
+            sbom.require(name not in members and sbom.sha(content) == digest,
+                         'Missing, changed or conflicting notice supplement: ' + path)
+            members[name] = content
+            guide += name + '\n'
     members[CREDIT_PATH] = data
     return sections, guide
 

@@ -32,7 +32,10 @@ protocol definitions, including KWin blur (© 2015 Martin Gräßlin and Marco
 Martin). The protocol and its use here are covered by the GNU Lesser
 General Public License, version 2.1 or later. See
 `crates/wayland-protocols-plasma-0.3.12/plasma-wayland-protocols/LICENSES/LGPL-2.1-or-later.txt`
-inside the notice archive. The Linux source kit includes
+inside the notice archive. New Flatpak builds also provide plain copies
+of `NOTICE.txt`, `LGPL-2.1-or-later.txt` and `GPL-3.0.txt` in
+`/app/share/licenses/io.github.voltkraft.immich-folder-watch/` inside
+the sandbox. The Linux source kit includes
 [relinking instructions](../../tools/rust-qa/prototype/offline/README.md#relink-the-desktop-with-changed-library-sources).
 
 The local GNOME x64 Flatpak uses the same application ID as the shipping

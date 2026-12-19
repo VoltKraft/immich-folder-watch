@@ -3,16 +3,18 @@ import argparse
 import configparser
 from datetime import datetime, timezone
 import hashlib
+import io
 import json
 from pathlib import Path
 import subprocess
 import sys
 import tarfile
 import tempfile
+from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from package import LINUX_PLATFORMS, NOTICES, TARGETS, linux_image
-from portable_sbom import create, uses_package_inventory
+from portable_sbom import LGPL_PATH, create, uses_package_inventory
 from flatpak.bundle_time import bundle_time
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -91,6 +93,16 @@ def canonical_metadata(data):
     return b"".join(order.get(line, line) for line in data.splitlines(keepends=True))
 
 
+def readable_licenses(raw):
+    """Expose the guide and full terms outside the already authenticated notice ZIP."""
+    with ZipFile(io.BytesIO(raw)) as archive:
+        if 'repository/rust/audit/notices/reconstructed-supplement.md' not in archive.namelist():
+            return {}
+        return {'NOTICE.txt': archive.read('NOTICE.txt'),
+                'LGPL-2.1-or-later.txt': archive.read(LGPL_PATH),
+                'GPL-3.0.txt': archive.read('repository/tools/rust-qa/storage-faults/windows-image/COPYING.dosfstools')}
+
+
 def stage(tree, revision, files, arch):
     def source(name):
         return git("show", f"{revision}:packaging/flatpak/{name}")
@@ -110,6 +122,8 @@ def stage(tree, revision, files, arch):
     licenses = f"share/licenses/{APP}/"
     for name in ["LICENSE", "third-party-notices.zip"]:
         assets[licenses + name] = files[name]
+    for name, body in readable_licenses(files["third-party-notices.zip"]).items():
+        assets[licenses + name] = body
     for name in ["compiler.json", "REVISION.txt"]:
         assets[f"share/doc/{APP}/{name}"] = files[name]
     desktop = source(APP + ".desktop")

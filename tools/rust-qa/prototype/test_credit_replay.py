@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -32,11 +33,11 @@ class ReplayCredits(unittest.TestCase):
                 historical = stage / inventory.NOTICE
                 portable.create(stage, platform, REVISION, INVENTORY, historical)
                 self.assertEqual(portable.sbom.sha(historical.read_bytes()), portable.sbom.sha(original))
-                # Simulate only the two new notice inputs. Never replace candidate evidence.
+                # Simulate only the updated notice inputs. Never replace candidate evidence.
                 blob = portable.sbom.blob
 
                 def overlay(revision, filename):
-                    if filename in (portable.FORMAT_SOURCE, portable.CREDIT_FILE):
+                    if filename in (portable.FORMAT_SOURCE, portable.CREDIT_FILE, *portable.SUPPLEMENTS):
                         return (portable.ROOT / filename).read_bytes()
                     return blob(revision, filename)
 
@@ -44,6 +45,33 @@ class ReplayCredits(unittest.TestCase):
                 with patch.object(portable.sbom, 'blob', side_effect=overlay):
                     portable.create(stage, platform, REVISION, INVENTORY, simulated)
                 self.compare(inventory.members(original), inventory.members(simulated.read_bytes()), platform)
+                if platform == 'linux-x64' and os.environ.get('IFW_FLATPAK_CREDIT_REPLAY') == '1':
+                    runtime = stage / 'runtime'
+                    runtime.mkdir(mode=0o700)
+                    isolated = dict(HOME=str(stage), XDG_RUNTIME_DIR=str(runtime), TMPDIR=str(stage),
+                                    XDG_CACHE_HOME=str(stage / 'cache'), XDG_CONFIG_HOME=str(stage / 'config'),
+                                    XDG_DATA_HOME=str(stage / 'data'), FLATPAK_USER_DIR=str(stage / 'flatpak'))
+                    with patch.dict(os.environ, isolated):
+                        self.check_flatpak(stage, {**files, inventory.NOTICE: simulated.read_bytes()})
+
+    def check_flatpak(self, stage, files):
+        from flatpak import build, verify_inventory as audit
+
+        def run(*cmd):
+            return subprocess.check_output(cmd, cwd=stage, timeout=120)
+
+        # Exercise only staging and reimport. Never install or publish this mixed-input fixture.
+        app = stage / 'flatpak-test'
+        assets = build.stage(app, REVISION, files, 'x86_64')
+        expected = audit.expected_files(files, lambda p: portable.sbom.blob(REVISION, p))
+        self.assertEqual(len(expected), 16)
+        self.assertEqual({k[7:]: v for k, v in expected.items() if k.startswith('/files/')}, assets)
+        run('flatpak', 'build-export', '--arch=x86_64', 'repo', app, build.BRANCH)
+        run('flatpak', 'build-bundle', '--arch=x86_64', 'repo', 'fixture.flatpak', build.APP, build.BRANCH)
+        run('ostree', '--repo=check', 'init', '--mode=archive')
+        run('flatpak', 'build-import-bundle', '--no-update-summary', 'check', 'fixture.flatpak')
+        listing = run('ostree', '--repo=check', 'ls', '-R', '-X', build.REF).decode()
+        audit.check_tree(listing, lambda p: run('ostree', '--repo=check', 'cat', build.REF, p), expected)
 
     def compare(self, old, new, platform):
         linux = platform.startswith('linux-')
@@ -55,6 +83,11 @@ class ReplayCredits(unittest.TestCase):
         self.assertEqual(portable.LGPL_PATH.encode() in guide, linux)
         self.assertNotIn(b'KWin blur', old.pop('NOTICE.txt'))
         manifest = json.loads(new.pop('manifest.json'))
+        for path, digest in portable.SUPPLEMENTS.items():
+            name = 'repository/' + path
+            self.assertIn(name.encode(), guide)
+            self.assertEqual(portable.sbom.sha(new.pop(name)), digest)
+            self.assertEqual(manifest['notices'].pop(name), digest)
         sections = manifest.pop('additionalSourceCredits')
         self.assertEqual(sections['path'], portable.CREDIT_PATH)
         self.assertEqual(len(sections['sections']), 40 if linux else 31)

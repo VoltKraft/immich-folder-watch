@@ -206,7 +206,7 @@ class SourceCredits(unittest.TestCase):
     def render(self, platform, members, crates):
         def read(revision, filename):
             self.assertEqual(revision, 'selected')
-            self.assertIn(filename, (portable_sbom.CREDIT_FILE, portable_sbom.FORMAT_SOURCE))
+            self.assertIn(filename, (portable_sbom.CREDIT_FILE, portable_sbom.FORMAT_SOURCE, *portable_sbom.SUPPLEMENTS))
             return (portable_sbom.ROOT / filename).read_bytes()
         with patch.object(portable_sbom, 'uses_package_inventory', return_value=True), \
                 patch.object(portable_sbom.sbom, 'blob', side_effect=read):
@@ -229,7 +229,10 @@ class SourceCredits(unittest.TestCase):
     def test_windows_guide_and_selection(self):
         members = {}
         sections, guide = self.render('windows-x64', members, self.windows)
-        self.assertEqual(members, {portable_sbom.CREDIT_PATH: self.data})
+        self.assertEqual(members[portable_sbom.CREDIT_PATH], self.data)
+        for path in portable_sbom.SUPPLEMENTS:
+            self.assertIn('repository/' + path, guide)
+            self.assertEqual(members['repository/' + path], (ROOT / path).read_bytes())
         self.assertEqual(len(sections), 31)
         self.assertIn(portable_sbom.CREDIT_PATH, guide)
         self.assertNotIn(portable_sbom.LGPL, guide)
@@ -257,6 +260,19 @@ class SourceCredits(unittest.TestCase):
         self.assertEqual(len(sections), 40)
         self.assertIn('KWin blur', guide)
         self.assertIn(portable_sbom.LGPL_PATH, guide)
+
+    def test_different_supplement_fails_closed(self):
+        path = 'rust/audit/notices/ports-supplement.md'
+        with patch.dict(portable_sbom.SUPPLEMENTS, {path: '0' * 64}):
+            with self.assertRaisesRegex(ValueError, 'notice supplement'):
+                self.render('windows-x64', {}, self.windows)
+
+    def test_first_credit_format_has_no_later_supplements(self):
+        with patch.object(portable_sbom, 'uses_package_inventory', return_value=True), \
+                patch.object(portable_sbom.sbom, 'blob', side_effect=[portable_sbom.CREDIT_FILE.encode(), self.data]):
+            members = {}
+            portable_sbom.additional_notices('windows-x64', 'old', members, self.windows)
+            self.assertEqual(members, {portable_sbom.CREDIT_PATH: self.data})
 
     def test_historical_package_uses_no_current_credits(self):
         with patch.object(portable_sbom, 'uses_package_inventory', return_value=True), \

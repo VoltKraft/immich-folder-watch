@@ -8,7 +8,7 @@ still open.
 The two Cargo lockfiles are unchanged from `e9e9e457` to `07e3a7ef`.
 This review records 159 additional source license decisions. Together with the [18 prior identifications](cargo-notice-review-982ec3a9.md#source-decisions)
 this covers **177 of the 271 Cargo keys** in the [last source review](cargo-notice-review-56a25007.md).
-94 still require a source decision. The disqualified package remains a
+At this checkpoint, 94 still needed a source decision. The disqualified package remains a
 historical control. Its 271 aggregate SPDX conclusions stay at
 `NOASSERTION`. [RI-AC09](../project.md#rust-acceptance-criteria) remains open.
 
@@ -626,8 +626,8 @@ the worker and desktop, including the two experimental ARM64 builds.
 The check requires the same 271 open keys and compares each selected
 record to the original archive, unmodified compiler tree, notice files,
 terms and source ranges. A changed target assignment, extra protocol
-grant or changed open set requires review. Follow the remaining 94 keys
-in `candidate.remainingSources` against the [open questions by source group](cargo-notice-review-56a25007.md#source-questions-by-group).
+grant or changed open set requires review. Use the 94 baseline keys in
+`candidate.remainingSources` as input to the [combined review](cargo-notice-review-07e3a7ef.md#review-of-the-last-94-keys).
 Keep installer and runtime decisions separate.
 
 ## Additional source decisions

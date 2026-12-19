@@ -118,7 +118,30 @@ the [GPL version 3 text](../../tools/rust-qa/storage-faults/windows-image/COPYIN
 inputs to sections. The SPDX comments and namespace changed. Original
 notices, program records, relationships and license conclusions matched.
 
-**No new installers or portable packages were built for this comparison.**
+### Temporary Flatpak reimport
+
+For the additional Linux x64 test keep the same shell and inputs.
+Install the Flatpak and OSTree command line tools and desktop-file-utils.
+Allow the normal Flatpak icon validator sandbox and provide writable
+temporary storage for both the export and the OSTree checkout.
+
+```bash
+IFW_FLATPAK_CREDIT_REPLAY=1 IFW_CREDIT_REPLAY="$area" python3 -IB -m unittest discover -s tools/rust-qa/prototype -p test_credit_replay.py -v
+```
+
+Require one passing test without skips. It combines the old programs
+with the simulated notices, exports a temporary bundle, imports it to
+a separate repository and compares all 16 paths and bytes. This includes
+`NOTICE.txt`, `GPL-3.0.txt` and `LGPL-2.1-or-later.txt` beside the ZIP.
+The test uses temporary user directories and never installs the bundle.
+
+The Cloud replay passed in a networkless, unprivileged container with
+a read-only checkout and private temporary filesystems. Nested bubblewrap
+was unavailable. A temporary wrapper disabled only the inner Flatpak
+icon validator sandbox during export. Icon validation ran. The checked-in
+test and builder keep their normal sandbox settings.
+
+**No new candidate installers or portable packages were built.**
 For the next candidate, inspect the installed notice archive on both x64
 systems. Verify its digest against the portable copy, follow the guide
 to the credit sections and on Linux to the complete LGPL text. Repeat

@@ -7,11 +7,14 @@ separately from local Windows x64 and GNOME acceptance. Both native
 runs are **pending**. Prior results below are historical controls only.
 
 For RI-AC09 [repeat the notice checks](cargo-notice-review-07e3a7ef.md#replay-the-notice-generator)
-with the authenticated inputs. The supplemental document and Linux
-notice were tested in a separate simulation only. Check both installed
-copies after a fresh package build. Keep the [WiX operator evidence](wix-license-07e3a7ef.md)
-private and test [source access and relinking](wayland-license-07e3a7ef.md)
-from the recipient's materials. These checks remain open.
+with the authenticated inputs. The [source review](cargo-notice-review-07e3a7ef.md#review-of-the-last-94-keys)
+leaves 41 of 271 keys open. The new notices passed a four-target simulation
+and a temporary Linux x64 Flatpak reimport. After a fresh candidate build,
+compare both installed x64 copies to their portable archives. On GNOME
+also check the [unpacked texts and recipient relink](wayland-source-decisions.md).
+Confirm the [WiX operator terms](wix-license-07e3a7ef.md#resolving-the-operator-question)
+privately. The [AT-SPI trial](zbus-lockstep-resolution.md) did not change
+the old source kits. All installed checks remain pending.
 
 ### Excluded package at 56a25007
 

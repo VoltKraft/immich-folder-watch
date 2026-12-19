@@ -23,6 +23,8 @@ def packed(entries):
 class TreeTests(unittest.TestCase):
     def setUp(self):
         files = {k: k.encode() for k in (*audit.PROGRAMS, 'LICENSE', 'REVISION.txt', 'compiler.json', audit.NOTICE)}
+        files[audit.NOTICE] = packed([('NOTICE.txt', b'old format')])
+        self.files = files
         self.expected = audit.expected_files(files, lambda p: (
             b'[Desktop Entry]\nExec=immich-folder-watch %U\nStartupWMClass=immich-folder-watch\n'
             if p.endswith('.desktop') else p.encode()))
@@ -32,6 +34,16 @@ class TreeTests(unittest.TestCase):
             mode = '-00755' if path.startswith('/files/bin/') else '-00644'
             rows.append(f'{mode} 0 0 {len(data):6} {{ @a(ayay) [] }} {path}')
         self.listing = '\n'.join(rows)
+
+    def test_altered_plain_license_inputs_are_rejected(self):
+        archive = packed([
+            ('repository/rust/audit/notices/reconstructed-supplement.md', b'credits'),
+            ('NOTICE.txt', b'KWin blur LGPL-2.1-or-later ports-supplement.md'),
+            ('crates/wayland-protocols-plasma-0.3.12/plasma-wayland-protocols/LICENSES/LGPL-2.1-or-later.txt', b'other'),
+            ('repository/tools/rust-qa/storage-faults/windows-image/COPYING.dosfstools', b'other')])
+        with self.assertRaisesRegex(ValueError, 'Different installed license'):
+            audit.expected_files({**self.files, audit.NOTICE: archive}, lambda p: (
+                b'[Desktop Entry]\nExec=immich-folder-watch %U\nStartupWMClass=immich-folder-watch\n' if p.endswith('.desktop') else b'x'))
 
     def test_exact_tree_includes_both_exported_icons_and_desktop(self):
         result = audit.check_tree(self.listing, self.expected.__getitem__, self.expected)

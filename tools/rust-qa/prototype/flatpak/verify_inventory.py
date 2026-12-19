@@ -110,6 +110,19 @@ def expected_files(files, blob):
     for name in ['LICENSE', NOTICE, 'REVISION.txt', 'compiler.json']:
         folder = 'licenses' if name in ('LICENSE', NOTICE) else 'doc'
         expected[f'/files/share/{folder}/{APP}/{name}'] = files[name]
+    nested = members(files[NOTICE])
+    if 'repository/rust/audit/notices/reconstructed-supplement.md' in nested:
+        guide = nested['NOTICE.txt']
+        lgpl = nested['crates/wayland-protocols-plasma-0.3.12/plasma-wayland-protocols/LICENSES/LGPL-2.1-or-later.txt']
+        gpl = nested['repository/tools/rust-qa/storage-faults/windows-image/COPYING.dosfstools']
+        require(b'KWin blur' in guide and b'LGPL-2.1-or-later' in guide and b'ports-supplement.md' in guide
+                and sha(lgpl) == '1ccf09bf2f598308df4bed9cd8e9657dc5cd0973d2800318f2e241486e2edf3f'
+                and sha(gpl) == '8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903',
+                'Different installed license evidence')
+        directory = f'/files/share/licenses/{APP}/'
+        expected[directory + 'NOTICE.txt'] = guide
+        expected[directory + 'LGPL-2.1-or-later.txt'] = lgpl
+        expected[directory + 'GPL-3.0.txt'] = gpl
     for prefix in ('/files/', '/export/'):
         expected.update({prefix + name: data for name, data in exports.items()})
     return expected

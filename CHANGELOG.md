@@ -81,6 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The Rust Flatpak installs the notice guide and full GPL and LGPL texts next to the third-party archive.
 - Private Rust packages include additional source credits and identify the LGPL terms for the Linux editor's KWin blur bindings.
 - The Flatpak editor shows a warning and the session log when the desktop portal cannot confirm a request to open the log directory.
 - When Stop arrives during an upload, the Rust worker saves the completed mapping and late arrivals before reporting the end of the transfer to a stalled editor.
