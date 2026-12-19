@@ -19,12 +19,28 @@ finally:
 VERSION = '0.17.14'
 CRATE = 'a4689e6c2294d81e88dc6261c768b63bc4fcdb852be6d1352498b114f61383b7'
 XLATE = provenance.XLATE
-# A fixed Fedora 45 runtime. Never expose a host directory, the original
+# Use individual runtime files. Never expose a host directory, the original
 # archive, the expected text or the rest of the checkout to the generators.
-RUNTIME = ('/usr/bin/perl', '/bin/sh', '/usr/share/perl5/strict.pm', '/usr/share/perl5/integer.pm',
+FEDORA_45 = ('/usr/bin/perl', '/bin/sh', '/usr/share/perl5/strict.pm', '/usr/share/perl5/integer.pm',
            '/usr/share/perl5/warnings.pm',
            '/lib64/ld-linux-x86-64.so.2', '/lib64/libperl.so.5.44', '/lib64/libc.so.6',
            '/lib64/libm.so.6', '/lib64/libcrypt.so.2', '/lib64/libtinfo.so.6')
+
+DEBIAN_13 = ('/usr/bin/perl', '/bin/sh', '/usr/lib/x86_64-linux-gnu/perl-base/strict.pm',
+             '/usr/lib/x86_64-linux-gnu/perl-base/integer.pm', '/usr/lib/x86_64-linux-gnu/perl-base/warnings.pm',
+             '/lib64/ld-linux-x86-64.so.2', '/lib/x86_64-linux-gnu/libc.so.6',
+             '/lib/x86_64-linux-gnu/libm.so.6', '/lib/x86_64-linux-gnu/libcrypt.so.1')
+
+
+def runtime_files(profile):
+    if profile == 'fedora-45':
+        return FEDORA_45
+    if profile == 'debian-13':
+        return DEBIAN_13
+    raise ValueError('Unknown assembly runtime')
+
+
+RUNTIME = runtime_files(os.environ.get('IFW_ASSEMBLY_RUNTIME', 'fedora-45'))
 
 # Run only this trusted check between unshare and bwrap. The new network
 # namespace needs no configured interface, including loopback.

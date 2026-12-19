@@ -39,10 +39,10 @@ runs are **pending**. Prior results below are historical controls only.
 | Current scope | Observed on 07e3a7ef | Still required |
 | --- | --- | --- |
 | Stop and recovery | Four Stop and four disconnect cases passed on the packaged worker. The isolated Immich 3.4.2 trial found no duplicate after restart. | Third GNOME login, Windows sign-out, pipe loss and actual desktop shutdown |
-| SQLite and profile return | Two 320,000-row Rust copy probes, signed-worker snapshots, changed donors and interrupted writes passed. | Installed WPF and Flatpak transitions, NTFS and native recovery on both x64 platforms |
+| SQLite and profile return | Two 320,000-row Rust copy probes, signed-worker snapshots and [nine independent C# reads](../status.md#packaged-worker-and-c-readback) passed. | Installed WPF and Flatpak transitions, NTFS and native recovery on both x64 platforms |
 | Desktop | Private portal tests and both hosted GNOME smoke tests passed. | Two timed Open logs trials, chooser and tray, accessibility, graphics and paired exchange |
 | Package verification | All [four packages and 20 archives](candidate-artifacts.md#upload-stop-at-07e3a7ef) passed. The two MSI upgrade inputs matched. | Both real MSI upgrades, repairs and removal, native offline rebuilds and signed Flatpak return |
-| RI-AC09 | Reimported notices, five fonts, both MSI inventories and all eight compiler package lists matched. | [Outstanding source decisions](cargo-license-decisions.md), [additional credits](candidate-07e3a7ef-notices.md), installer conclusions and WiX terms |
+| RI-AC09 | [167 source decisions](cargo-notice-review-07e3a7ef.md), notices, five fonts, both MSI inventories and eight compiler package lists matched. | [Outstanding source decisions](cargo-license-decisions.md), [additional credits](candidate-07e3a7ef-notices.md), installer conclusions and WiX terms |
 
 ### Excluded package at 56a25007
 

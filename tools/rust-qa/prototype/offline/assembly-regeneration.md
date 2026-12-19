@@ -12,7 +12,11 @@ text for each of the twelve files.
 
 Use Fedora 45 x64 with Python 3.11 or later, Git, Perl 5.44, util-linux
 `unshare`, bubblewrap with `--disable-userns` and unprivileged user
-namespaces. The explicit runtime file list is specific to this host.
+namespaces. The default runtime list is specific to Fedora 45.
+On Debian 13 x64 with Perl 5.40, set
+`export IFW_ASSEMBLY_RUNTIME=debian-13` before both commands.
+Each profile allows only individual files. Keep the synthetic namespace
+test enabled and check the recorded runtime hashes on the same host.
 Use the same original archives and independent Actions digest as in
 the [native provenance instructions](native-provenance.md). The package
 revision can differ from the workflow revision.

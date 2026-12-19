@@ -13,6 +13,17 @@ INPUTS = {GEN: 3, check.XLATE: 4}
 
 
 class IsolationTests(unittest.TestCase):
+    def test_runtime_cannot_supply_extra_paths(self):
+        for profile in ('fedora-45', 'debian-13'):
+            files = check.runtime_files(profile)
+            self.assertEqual({Path(p).name for p in files if p.endswith('.pm')},
+                             {'integer.pm', 'strict.pm', 'warnings.pm'})
+            with patch.object(check, 'RUNTIME', files):
+                self.test_namespace_and_file_allowlist()
+        for other in ('/usr', 'debian', ''):
+            with self.assertRaisesRegex(ValueError, 'Unknown assembly runtime'):
+                check.runtime_files(other)
+
     def test_namespace_and_file_allowlist(self):
         cmd = check.command('net:[1]', GEN, OUT, INPUTS)
         self.assertEqual(cmd[:5], ['/usr/bin/unshare', '--user', '--map-current-user', '--net', '--'])
@@ -41,7 +52,7 @@ class IsolationTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(b'fresh unprivileged network namespace', result.stderr)
 
-    @unittest.skipUnless(os.environ.get('IFW_ASSEMBLY_GUARD') == '1', 'requires Fedora 45 generator sandbox')
+    @unittest.skipUnless(os.environ.get('IFW_ASSEMBLY_GUARD') == '1', 'requires the private generator sandbox')
     def test_disposable_namespace_with_synthetic_input(self):
         script = b'''
 use strict;

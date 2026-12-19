@@ -33,6 +33,73 @@ suite passed 113 of 116 tests with three historical guest skips. The
 MSI suite passed 69 tests including the 17 offline checks. The general
 tools suite passed 228 tests with PowerShell, .NET and ISO tools present.
 
+### Packaged worker and C# readback
+
+The x64 Linux worker completed 91 isolated synthetic comparisons.
+These included clocks, interruptions, active and retired rows, retries,
+moves, album membership, cleanup, remote trash, and log fallback. The
+report covers 57 ordinary private runs, nine sandboxed runs, 24 offline
+container trials and one private journal trial. Two orchestration scripts
+reported a wait error after 17 child processes had finished. The
+individual exits and reports were checked separately. All 91 exits were
+zero. Report SHA-256 was
+`99a0c15ebbf4856cf210728d6f34c773ecac8e1eb3722f604a2832be7cd9cc0c`.
+This sample overlaps some of the focused tests below.
+
+Six more packaged worker invocations passed nine independent C# reads.
+The [large populated return](../tools/rust-qa/prototype/shipping-handover/large-populated.md)
+used a 282,521,600-byte WAL donor. The reader confirmed 320,000 retired
+mappings in 40 groups of 8,000 and row 320001 after exactly one upload.
+The historical IDs still matched the digest below. Two 134,397,952-byte
+WAL profiles covered exactly 120 seconds and one tick later. The other
+reads covered checkpoint recovery, deletion and mixed modes. The
+summary SHA-256 was
+`ea9c6869cce155b4e2e9c25e8d2bec86cfa7f64960989e3f524dde6075561938`.
+The reader used source-built Core with .NET 10.0.12. The reference
+restore reported two NU1903 warnings for System.Text.Json 11.0.0.
+These tests did not run the signed desktop applications.
+
+The source checks on `d1fbeb0d` passed 122 YAML cases with 522 Rust and
+296 C# assertions, 40 storage assertions and three WAL variants. Each
+scalar run covered 1,112,064 values and 5,844 requests on native ICU 76,
+pinned ICU 74.2 and managed invariant casing. The combined product test
+on native ICU 76 stopped during repair because the uppercase table is
+outside the qualified set. With the pinned Ubuntu ICU 74.2, all ten
+stages passed separately, including 537 source queries, 32 initialization
+cases, 14 recovery refusals and the repair, backup and startup checks.
+The separate stored-key check passed 30 lookups and ten controls.
+The ten-stage report SHA-256 was
+`569cf4a0a358234a19632116411da230a8598246b42e86d97198bc3204bff7b1`.
+Repeat the [native transitions](rust/candidate-07e3a7ef-parity.md)
+on the target filesystems.
+
+### License checks for 07e3a7ef
+
+The [package comparison](rust/cargo-notice-review-07e3a7ef.md) matched
+167 source decisions. Two runs reproduced the worksheet, decisions,
+ledger, source ranges, both tree reports and link summary byte for byte. The new [attribution supplement](rust/candidate-07e3a7ef-notices.md)
+provides additional upstream notices missing from the archives.
+Review the other 104 source keys, the separate program, runtime,
+installer and WiX terms and integrate required credits before any
+distribution decision. RI-AC09 remains open.
+
+The combined profile regenerated successfully. The prototype suite
+passed 96 of 104 tests. One needs Windows file locks and seven need the
+historical reviewed notice cache. All 23 combined-profile and 48 shipping
+handover tests passed. The offline suite passed 218 of 224 tests including
+109 Cargo checks. The two namespace tests passed separately with the
+private assembly generator. Four checks still lacked historical inputs
+for `7dd1ec5`, `6a25a83` and `9b4e8e5`. Unrestricted module discovery also
+attempted to load two unrelated relink scripts under the same module
+name. The test-only pattern `*test*.py` selects both test naming forms.
+
+The private transfer archive has SHA-256
+`47040c37106313f51f04d855dd49b61ae4e5ae8d0508a65778258b0650ab3874`.
+All 32 entries passed ZIP verification. A fresh extraction reproduced
+the 20 package hashes, the seven Linux portable checksums, both extra
+Windows input digests and the candidate receipt. No OS image, previous
+private VM or user profile is included.
+
 ## Cloud validation after the full pipe fix
 
 The clean Cloud checkout, remote `rewrite/rust` and open draft #46 agreed
@@ -175,8 +242,8 @@ the verified Linux downloads. Both private replay workflows now select
 the authenticated x64 source archive and all three output digests.
 18 replay tests and 27 installed successor tests passed. The new
 OSTree commit ends in zero, so the negative test must choose a different
-digit when corrupting it. Only the previous installed control may advance
-through the new adjacent pair.
+digit when corrupting it. The new adjacent pair starts from the previous installed control.
+The original `a75c82dc` comparison remains separate.
 
 The [live log](../tools/rust-qa/prototype/live_log.py) observer timed out
 twice when the normal system journal was absent. Its new opt-in mode

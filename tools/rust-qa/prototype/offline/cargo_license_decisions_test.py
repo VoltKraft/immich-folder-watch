@@ -1,7 +1,9 @@
 """Portable controls for the distinction between source decisions and shipped notices."""
 from copy import deepcopy
+import io
 from pathlib import Path
 import sys
+import tarfile
 import unittest
 from unittest.mock import patch
 
@@ -16,7 +18,7 @@ class Decisions(unittest.TestCase):
     def test_decisions_are_pinned_to_the_reviewed_archives(self):
         table = audit.TABLE.read_text(encoding='utf-8')
         records = audit.decisions(table)
-        self.assertEqual(len(records), 138)
+        self.assertEqual(len(records), 167)
         self.assertEqual(records['self_cell v1.3.0']['sourceLicense'], 'Apache-2.0')
         self.assertEqual(records['cfg_aliases v0.2.2']['sourceLicense'], 'MIT')
         self.assertEqual(records['bytemuck v1.25.2']['sourceLicense'], 'MIT')
@@ -76,6 +78,69 @@ class Decisions(unittest.TestCase):
         for key in ('atomic-waker v1.1.2', 'futures-lite v2.6.1'):
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'Changed third-party terms'):
                 audit.verify_grant(key, dict(sourceLicense='MIT', grant='LICENSE-MIT'), files)
+
+    def test_archive_credits_are_independent_from_the_manifest_selection(self):
+        decisions = audit.decisions(audit.TABLE.read_text(encoding='utf-8'))
+        for key, choice in (('idna v1.1.0', 'MIT'), ('unicode-properties v0.1.5', 'MIT AND Unicode-3.0'),
+                            ('thiserror v1.0.69', 'MIT'), ('tinystr v0.8.5', 'Unicode-3.0'),
+                            ('dpi v0.1.2', 'Apache-2.0 AND MIT')):
+            with self.subTest(key=key):
+                self.assertEqual(audit.top_level(decisions[key]), choice)
+
+    def test_adapted_code_of_conduct_needs_a_separate_credit(self):
+        path = '.github/CODE_OF_CONDUCT.md'
+        item = dict(group='Covenant', sourceLicense='MIT AND CC-BY-4.0')
+        files = {path: b'Adapted from Contributor Covenant version 1.4'}
+        audit.verify_credits('sample', item, files, {path: {}}, {})
+        for changed in ({}, {'README.md': {}}):
+            with self.assertRaisesRegex(ValueError, 'Missing policy attribution'):
+                audit.verify_credits('sample', item, files, changed, {})
+
+    def test_vcpkg_named_libraries_must_remain_empty_fixtures(self):
+        decision = dict(group='Fixture', sourceLicense='MIT')
+        paths = {f'test-data/{i}{ext}': b'' for ext, count in (('.lib', 211), ('.dll', 120), ('.a', 10))
+                 for i in range(count)}
+        audit.verify_credits('vcpkg', decision, paths, {}, {})
+        for mutation in ({'test-data/0.dll': b'changed'}, {'payload.lib': b''}):
+            with self.assertRaisesRegex(ValueError, 'Changed vcpkg native fixtures'):
+                audit.verify_credits('vcpkg', decision, {**paths, **mutation}, {}, {})
+
+    def test_large_binding_reader_checks_the_exact_manifest_and_paths(self):
+        def archive(path):
+            stream = io.BytesIO()
+            with tarfile.open(fileobj=stream, mode='w:gz') as package:
+                for name, data in (('Cargo.toml', b'[package]\nname="windows"\nversion="0.62.2"'),
+                                   (path, b'pub const EXAMPLE: u8 = 0;')):
+                    item = tarfile.TarInfo('windows-0.62.2/'+name)
+                    item.size = len(data)
+                    package.addfile(item, fileobj=io.BytesIO(data))
+            return stream.getvalue()
+
+        key = 'windows v0.62.2'
+        self.assertIn('src/lib.rs', audit.unpack(key, archive('src/lib.rs')))
+        for path in ('../outside.rs', 'Cargo.toml', './src/lib.rs'):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                audit.unpack(key, archive(path))
+
+    def test_microsoft_mit_text_requires_the_exact_publisher_credits(self):
+        text = (audit.ROOT/'rust/audit/notices/accesskit-MIT').read_bytes().rstrip()
+        files = {'license-mit': b'Copyright Another Party\n'+text[:-1], 'license-apache-2.0': b''}
+        decision = dict(group='Bindings', sourceLicense='MIT', grant='license-mit')
+        with self.assertRaisesRegex(ValueError, 'Changed Microsoft terms'):
+            audit.verify_grant('windows v0.62.2', decision, files)
+        with self.assertRaisesRegex(ValueError, 'Different MIT terms'):
+            audit.verify_grant('sample', dict(decision, group='README'), files)
+
+    def test_preserve_both_policy_credits_and_queue_views_clause(self):
+        records = audit.decisions(audit.TABLE.read_text(encoding='utf-8'))
+        policy = records['rustc-hash v1.1.0']
+        self.assertEqual(audit.top_level(policy), 'MIT')
+        with self.assertRaisesRegex(ValueError, 'Missing Rust policy sources'):
+            audit.verify_credits('rustc-hash', policy, {'CODE_OF_CONDUCT.md': b'Node.js Policy on Trolling'}, {}, {})
+        path = 'src/mpsc/queue.rs'
+        with self.assertRaisesRegex(ValueError, 'Missing queue terms'):
+            audit.verify_credits('futures-channel', records['futures-channel v0.3.34'],
+                                 {path: b'2010-2011 Dmitry Vyukov'}, {path: {}}, {})
 
     def test_candidate_rejects_changed_coverage_and_source_evidence(self):
         key = 'sample v1.2.3'

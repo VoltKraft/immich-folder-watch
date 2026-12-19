@@ -1,15 +1,18 @@
 """Replay explicit source decisions against the original Cargo archives and optionally a package worksheet."""
 import argparse
 from collections import Counter
+import io
 import json
 from pathlib import Path
 import sys
+import tarfile
 import tomllib
 
 search = sys.path[:]
 try:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import cargo_history
+    import cargo_remaining_trees
     import notice_excerpt_index
     from cargo_readme import LOCKS, canonical, check_lock, native, require, sha
     sys.path.insert(0, str(native.QA / 'combined-profile'))
@@ -19,9 +22,9 @@ finally:
 
 ROOT = native.QA.parents[1]
 TABLE = ROOT / 'docs/rust/cargo-license-decisions.md'
-TABLE_SHA = '67a9f17cfa2d9c06fd756d50407fdb782a7cbf68392920df8364152dd92cc530'
-RECORDS_SHA = 'ae17723e097831b0384c4ac57087e6f08f2cb828ef45e2e8df368f07a2525aee'
-TARGETS_SHA = 'a4f13213ea07051375315b383d6edfa51bd6dcebe2878c9c28c051c71f1bb2dc'
+TABLE_SHA = 'a4ca2f33a9d3d0b4497747bd8ca6f2a1e6350e00a4ec36cb41a7c35ce569ee4e'
+RECORDS_SHA = '967f69c7649d4f6b03dae187d313e7c004d78ae48d050afc4cd80a2ecf4c2202'
+TARGETS_SHA = '6e1417ef167a5190a96a0274b805909c359303a5c0a7e3a0a58c346e5ce6f587'
 OPEN_KEYS_SHA = '9b5ff82caf14a811103454c42df252819827552e840378102d03e7b5ec1b8da2'
 
 
@@ -40,8 +43,10 @@ def decisions(text):
 def top_level(decision):
     """Only these reviewed file-specific additions are absent from Cargo's top-level choice."""
     selection = decision['sourceLicense']
-    if selection in ('MIT AND BSD-3-Clause', 'MIT AND CC0-1.0'):
-        return 'MIT'
+    # unicode-ident and unicode-properties require Unicode-3.0 in the
+    # manifest. For idna that additional grant applies to a test input.
+    if decision.get('group') in ('Family', 'Tests', 'Covenant', 'Examples', 'IDNA', 'Bench', 'Conduct', 'Queue'):
+        return selection.split(' AND ')[0]
     return selection
 
 
@@ -63,7 +68,15 @@ def verify_grant(key, decision, files):
             # SPDX MIT explicitly permits this insertion. Preserve it in the actual notice.
             reference = reference.replace(b'permission notice shall',
                                           b'permission notice (including the next paragraph) shall')
+        if decision.get('group') == 'Bindings':
+            # Only these publishers' explicitly identified bytes omit the final period.
+            require(sha(files[grant]) == 'c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383'
+                    and sha(files['license-apache-2.0']) == 'c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b',
+                    'Changed Microsoft terms for '+key)
+            reference = reference.removesuffix(b'.')
         require(actual.endswith(reference), 'Different MIT terms for '+key)
+        if key == 'tracing-core v0.1.36':
+            require(normalized(files['src/spin/LICENSE']).endswith(reference), 'Missing spin grant')
         if key == 'uuid v1.29.3':
             require(reference in normalized(files['src/rng.rs']), 'Missing getrandom grant')
         if key in ('atomic-waker v1.1.2', 'futures-lite v2.6.1'):
@@ -137,14 +150,63 @@ def inspect(key, decision, files, credits):
         notices['repository/'+path] = sha((ROOT/path).read_bytes())
     for path, digest in licenses.upstream_notices(row, hashes).items():
         notices['repository/'+path] = digest
-    # A source decision can include additional terms beyond the top-level Cargo choice.
-    if decision['sourceLicense'] == 'MIT AND BSD-3-Clause':
+    verify_credits(name, decision, files, attribution, notices)
+    return dict(**decision, declared=declared, compilerTree=tree, notices=notices, files=attribution)
+
+
+def verify_credits(name, decision, files, attribution, notices):
+    """Check special source credits separately from the top-level Cargo choice."""
+    group = decision.get('group')
+    if group == 'Family':
         require('repository/rust/audit/notices/accesskit-Chromium-BSD' in notices
                 and any(b'LICENSE.chromium' in files[p] for p in attribution), 'Missing Chromium terms')
     if decision['sourceLicense'] == 'MIT AND CC0-1.0':
         require(any(b'creativecommons.org/publicdomain/zero/1.0/' in files[p] for p in attribution),
                 'Missing test dedication')
-    return dict(**decision, declared=declared, compilerTree=tree, notices=notices, files=attribution)
+    if group == 'Covenant':
+        require(any(Path(p).name == 'CODE_OF_CONDUCT.md' and b'Contributor Covenant' in files[p]
+                    and b'version 1.4' in files[p] for p in attribution), 'Missing policy attribution')
+    if group == 'Conduct':
+        text = files['CODE_OF_CONDUCT.md']
+        require(b'Node.js Policy on Trolling' in text and b'Contributor Covenant v1.3.0' in text,
+                'Missing Rust policy sources')
+    if group == 'Queue':
+        path = 'src/mpsc/queue.rs'
+        require(path in attribution and b'2010-2011 Dmitry Vyukov' in files[path]
+                and b'The views and conclusions contained' in files[path], 'Missing queue terms')
+    if group == 'Examples':
+        if name == 'url':
+            marker = b'web-platform-tests/wpt/blob/befe66343e5f21dc464c8c772c6d20695936714f/url/'
+            require(all(marker in files['tests/'+f] for f in ('urltestdata.json', 'setters_tests.json')),
+                    'Changed web-platform-tests origin')
+        else:
+            require(name == 'thiserror' and b'jyn514/rcc/blob/0.8.0' in files['tests/test_expr.rs']
+                    and b'Examples drawn from Rustup' in files['tests/test_expr.rs'], 'Missing example origin')
+    if group == 'IDNA':
+        require(sha(files['tests/IdnaTestV2.txt']) == 'ffcf59f6e97d765caa5ac8315e9511ba3b42955a554cbc431e4c016f20d25ca9'
+                and b'mathiasbynens/punycode.js' in files['tests/punycode_tests.json'], 'Changed IDNA test data')
+    if group == 'Bench':
+        paths = ('benches/common/mod.rs', 'benches/construct.rs', 'tests/serde.rs')
+        require(all(b'zbraniecki/tinystr' in files[p] for p in paths), 'Missing tinystr credits')
+    if name == 'vcpkg':
+        fixtures = {p: data for p, data in files.items() if Path(p).suffix.lower() in ('.a', '.lib', '.dll')}
+        counts = Counter(Path(p).suffix for p in fixtures)
+        require(counts == {'.lib': 211, '.dll': 120, '.a': 10}
+                and all(p.startswith('test-data/') and not data for p, data in fixtures.items()),
+                'Changed vcpkg native fixtures')
+
+
+def unpack(key, raw):
+    prefix = key.replace(' v', '-')
+    if key != 'windows v0.62.2':
+        return native.unpack(raw, prefix)
+    # This one archive exceeds the native crate reader's 64 MiB limit.
+    # Validate its members with the existing bounded Cargo reader first.
+    hashes = cargo_remaining_trees.file_hashes(key, raw)
+    with tarfile.open(fileobj=io.BytesIO(raw), mode='r|gz') as archive:
+        files = {item.name.removeprefix(prefix+'/'): archive.extractfile(item).read() for item in archive}
+    require({path: sha(data) for path, data in files.items()} == hashes, 'Different Windows binding files')
+    return files
 
 
 def sources():
@@ -163,7 +225,7 @@ def sources():
         require(archives, 'Missing original archive for '+key)
         for path in archives:
             raw = native.authenticated(path, decision['archiveSha256'], 32 << 20)
-        records[key] = inspect(key, decision, native.unpack(raw, prefix), credits.get(key))
+        records[key] = inspect(key, decision, unpack(key, raw), credits.get(key))
     require(sha(canonical(records)) == RECORDS_SHA, 'Review changed source, attribution or notice bytes')
     return records
 
