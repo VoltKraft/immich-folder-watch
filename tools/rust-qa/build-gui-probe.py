@@ -68,8 +68,9 @@ def compile_gui(args, output, private=None):
     if not args.local_x64_inputs:
         subprocess.run(["cargo", "fmt", "--manifest-path", str(MANIFEST), "--", "--check"], env=env, check=True)
     if not args.offline:
+        from gui.startup import vendor
         source_profile.fetch_replay_registry(env)
-        subprocess.run(["cargo", "fetch", "--locked", "--manifest-path", str(MANIFEST)], env=env, check=True)
+        vendor.acquire_gui_archives(cargo_home / "registry")
     source_profile.validate()
     compiler_evidence = {}
     if private is not None:

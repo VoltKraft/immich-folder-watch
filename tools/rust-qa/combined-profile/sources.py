@@ -2,7 +2,9 @@
 from concurrent.futures import ThreadPoolExecutor
 import importlib.util
 import json
+import os
 from pathlib import Path
+import re
 import shutil
 import sys
 import tarfile
@@ -93,6 +95,36 @@ def public_archive(name, archive, expected):
             time.sleep(2 ** attempt)
     if sha256(archive) != expected:
         raise ValueError(f"Wrong published bytes for {archive.name}")
+
+
+def ensure_archive(name, version, checksum, locations, cache, fetch):
+    """Reuse a checked archive or acquire it directly without resolving the upstream index."""
+    prefix = f"{name}-{version}"
+    filename = prefix + ".crate"
+    kit_sources.require(re.fullmatch(r"[a-zA-Z0-9_.+-]+", filename), "Invalid Cargo archive name")
+    accepted = {checksum}
+    if prefix in kit_sources.PINS:
+        kit_sources.require(checksum == kit_sources.PINS[prefix], f"Different upstream lock: {filename}")
+        accepted.add(kit_sources.DERIVED[prefix])
+    existing = next((d / filename for d in locations if (d / filename).is_file()), None)
+    if existing is not None:
+        kit_sources.require(not existing.is_symlink() and sha256(existing) in accepted,
+                            f"Changed original archive: {filename}")
+        return False
+    if not fetch:
+        raise FileNotFoundError(f"Missing original archive: {filename}")
+    with TemporaryDirectory(dir=cache) as directory:
+        staged = Path(directory) / filename
+        public_archive(name, staged, checksum)
+        if prefix in kit_sources.PINS:
+            staged.write_bytes(kit_sources.archive(prefix, staged.read_bytes()))
+        try:
+            os.link(staged, cache / filename)
+        except FileExistsError:
+            winner = cache / filename
+            kit_sources.require(winner.is_file() and not winner.is_symlink() and sha256(winner) in accepted,
+                                f"Conflicting archive: {filename}")
+    return True
 
 
 def prepare(work, homes, fetch, *, stock=False):

@@ -11,7 +11,7 @@ HERE = Path(__file__).resolve().parent
 QA = HERE.parents[1]
 ROOT = QA.parents[1]
 sys.path.insert(0, str(QA / "combined-profile"))
-from sources import kit_sources, local_caches, locked, prepare_registry, read, sha256, write, yaml_prepare
+from sources import ensure_archive, kit_sources, local_caches, locked, prepare_registry, read, sha256, write, yaml_prepare
 
 # Measured from the two locks against the original complete combined compiler-tree receipt.
 PRE_LOCKSTEP_STOCK_SHA256 = "1fde2469c1e00f08882bb863eca1110eb1c45fe78fe55e4b7767fcd3db0388e3"
@@ -29,6 +29,18 @@ GUI_LOCK_RECEIPTS = {
     "bdda6dc843f34b90bbe9efd99c84e994fd293a5d6ad88c52f6c70ceb8ea97679": PRE_LOCKSTEP_RECEIPT_SHA256,
     "bbc6ba2168c4ac35363a685c85404d526d0af06eb8a49ed04b72d005d5919539": PRE_LOCKSTEP_RECEIPT_SHA256,
 }
+
+
+def acquire_gui_archives(registry):
+    """Complete the replay cache without resolving the patched AT-SPI manifest against crates.io."""
+    gui = QA / "gui"
+    if GUI_LOCK_RECEIPTS.get(sha256(gui / "Cargo.lock")) != CORRECTED_RECEIPT_SHA256:
+        raise ValueError("The GUI lock differs from the reviewed current compiler inputs")
+    cache = registry / "cache/ifw-gui"
+    cache.mkdir(parents=True, exist_ok=True)
+    locations = sorted(d for d in cache.parent.iterdir() if d.is_dir())
+    for (name, version), checksum in locked(gui).items():
+        ensure_archive(name, version, checksum, locations, cache, True)
 
 
 def selected_inputs():

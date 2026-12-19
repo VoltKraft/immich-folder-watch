@@ -69,8 +69,7 @@ def main():
     source_profile.validate()
     acquire = {**os.environ, 'CARGO_HOME': str(cargo_home)}
     source_profile.fetch_replay_registry(acquire)
-    subprocess.run(['cargo', 'fetch', '--locked', '--manifest-path', str(gui / 'Cargo.toml')],
-                   cwd=ROOT, env=acquire, check=True)
+    vendor.acquire_gui_archives(cargo_home / 'registry')
     with tempfile.TemporaryDirectory(prefix='ifwp-') as tmp:
         _, env = windows_build.prepare(Path(tmp), acquire, gui / 'Cargo.toml')
         # Launch from repository root to select only the verified directory source in the private Cargo home.

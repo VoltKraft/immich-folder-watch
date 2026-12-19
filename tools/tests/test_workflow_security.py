@@ -341,6 +341,10 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
             rules = (WORKFLOWS / workflow).read_text().split("  workflow_dispatch:", 1)[0].splitlines()
             for item in ("kit_sources.py", "kit-sources.json", "prototype/offline/libc_ioctl_trial.rs"):
                 self.assertIn(f"      - 'tools/rust-qa/{item}'", rules, workflow)
+        for workflow in (gui_compiler, tray_compiler, "rust-windows-arm64-display.yaml", "rust-linux-plasma.yaml"):
+            rules = (WORKFLOWS / workflow).read_text().split("  workflow_dispatch:", 1)[0].splitlines()
+            for item in ("gui/**", "build-gui-probe.py", "combined-profile/sources.py"):
+                self.assertIn(f"      - 'tools/rust-qa/{item}'", rules, workflow)
         for filters in (worker_filters, paired_filters):
             self.assertCountEqual([p for p in filters if p in portable_inputs], portable_inputs)
             self.assertCountEqual([p for p in filters if p.startswith("tools/rust-qa/desktop-consumer/")],

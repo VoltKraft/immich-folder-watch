@@ -23,6 +23,7 @@ on:
       - 'tools/rust-qa/kit-sources.json'
       - 'tools/rust-qa/prototype/offline/libc_ioctl_trial.rs'
       - 'tools/rust-qa/build-gui-probe.py'
+      - 'tools/rust-qa/combined-profile/sources.py'
       - 'rust/toolchain-inputs.json'
       - '!**/*.md'
   workflow_dispatch:

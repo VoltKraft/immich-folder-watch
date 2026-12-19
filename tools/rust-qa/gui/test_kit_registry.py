@@ -17,6 +17,35 @@ PACKAGES = {tuple(key.rsplit("-", 1)): digest for key, digest in kit_sources.PIN
 
 
 class KitRegistryTests(unittest.TestCase):
+    def test_gui_acquisition_uses_the_projected_lock_without_registry_resolution(self):
+        selected = vendor.locked(QA / "gui")
+        self.assertNotIn(("zbus-lockstep", "0.5.2"), selected)
+        requested = {}
+
+        def acquire(name, output, digest):
+            requested[output.name] = (name, digest)
+            output.touch()
+
+        with (TemporaryDirectory() as work, patch("sources.public_archive", side_effect=acquire),
+              patch("sources.kit_sources.archive", return_value=b"projection"),
+              patch("subprocess.run", side_effect=AssertionError("unexpected registry resolution"))):
+            registry = Path(work)
+            vendor.acquire_gui_archives(registry)
+            self.assertEqual(requested, {f"{name}-{version}.crate": (name, digest)
+                                        for (name, version), digest in selected.items()})
+            cache = registry / "cache/ifw-gui"
+            for key in PACKAGES:
+                self.assertEqual((cache / ("-".join(key) + ".crate")).read_bytes(), b"projection")
+            with self.assertRaisesRegex(ValueError, "Changed original archive"):
+                vendor.acquire_gui_archives(registry)
+
+    def test_unreviewed_gui_lock_never_acquires_archives(self):
+        with (TemporaryDirectory() as work, patch.object(vendor, "sha256", return_value="unknown"),
+              patch("sources.public_archive") as download):
+            with self.assertRaisesRegex(ValueError, "GUI lock"):
+                vendor.acquire_gui_archives(Path(work))
+            download.assert_not_called()
+
     def test_require_the_reviewed_upstream_lock(self):
         self.assertLessEqual(PACKAGES.items(), vendor.selected_inputs().items())
         changed = {key: kit_sources.DERIVED["-".join(key)] for key in PACKAGES}
