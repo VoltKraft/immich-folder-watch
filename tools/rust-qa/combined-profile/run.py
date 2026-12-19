@@ -43,7 +43,11 @@ def source_witness():
              QA / "yaml/prepare.py", QA / "realtime/hyper_util_source.py",
              QA / "realtime/hyper-util-connect.patch", QA / "windows-local/combined.py", QA / "realtime/guest.py"]
     files += list((ROOT / "rust/audit").glob("*.json"))
-    files.extend([QA / "kit_sources.py", QA / "kit-sources.json", QA / "kit_samples.py", QA / "kit-keysym.rs", QA / "prototype/offline/libc_ioctl_trial.rs"])
+    files.extend([QA / "kit_sources.py", QA / "kit-sources.json", QA / "kit_samples.py", QA / "kit-keysym.rs", QA / "prototype/offline/libc_ioctl_trial.rs",
+                  QA / "prototype/offline/pxfm.py",
+                  ROOT / "rust/audit/notices/pxfm-credits.txt",
+                  QA / "prototype/offline/vello_projection.py",
+                  ROOT / "rust/audit/notices/vello-credits.txt"])
     files.extend(unix_adapter.reconstruction_inputs())
     files.extend(unix_adapter.atspi_inputs())
     files += [p for d in SPIKES for p in [QA / d / "Cargo.toml", QA / d / "Cargo.lock"]]

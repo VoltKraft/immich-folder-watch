@@ -34,7 +34,11 @@ KEYSYM_SOURCE = Path(__file__).with_name('kit-keysym.rs')
 EGUI = 'egui-wgpu-0.37.0'
 FONT = 'read-fonts-0.41.0'
 SAMPLES = Path(__file__).with_name('kit_samples.py')
+PXFM = 'pxfm-0.1.30'
+VELLO = 'vello_common-0.2.0'
 PINS = {
+    PXFM: 'd55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea',
+    VELLO: 'bbb2141a2bca6e6d598e471fd4d1d7eed8e020aad6a28187edda07f091a325dd',
     FONT: '046a7d674daf459825b32f5062056d6882db0d2f5a479fbd76ccfc870ac18709',
     EGUI: '0309cbe1febed48af5b974e4bcc424b35e9664863a4d402697147b57a488c864',
     MEMCHR: 'cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98',
@@ -109,6 +113,10 @@ def reduce_optional(name, files):
         lines = files['src/lib.rs'].splitlines(keepends=True)
         lines[18] = b'// The KEYSYMTAB, CodePair and Keysym::key_char, including\n'
         files['src/lib.rs'] = b''.join(lines[:230] + [replacement] + lines[270:])
+    elif name == PXFM:
+        runpy.run_path(str(REPLACEMENT.with_name('pxfm.py')))['project'](files)
+    elif name == VELLO:
+        runpy.run_path(str(REPLACEMENT.with_name('vello_projection.py')))['project'](files)
     else:
         raise ValueError('Unknown optional input')
 
@@ -199,7 +207,7 @@ def changes(prefix):
 
 REVIEW = Path(__file__).with_name('kit-sources.json')
 _review = REVIEW.read_text(encoding='utf-8').encode()
-require(sha(_review) == "fbcabe6a802d8b34233e269639a22148db39d7814a7ca900faafbf4312b15f33", 'Unexpected kit source review')
+require(sha(_review) == "ea9d678a93fd0ae66c65649e4310186c5390a99829c360cb7cb925b788259ba2", 'Unexpected kit source review')
 _review = json.loads(_review)
 require(_review['upstream'] == PINS, 'Changed upstream source identity')
 DERIVED = _review['archives']

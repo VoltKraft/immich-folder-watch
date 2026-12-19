@@ -9,6 +9,8 @@ from sources import kit_sources
 
 KIT_NOTICE = "rust/audit/notices/reduced-sources.md"
 KIT_CREDITS = {
+    "vello_common": "rust/audit/notices/vello-credits.txt",
+    "pxfm": "rust/audit/notices/pxfm-credits.txt",
     "x11rb": "rust/audit/notices/x11rb-credits.txt",
     "xkeysym": "rust/audit/notices/xkeysym-credits.txt",
     "egui-wgpu": "rust/audit/notices/samples-8.md",

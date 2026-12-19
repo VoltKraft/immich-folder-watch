@@ -1079,6 +1079,21 @@
       }
     }
   },
+  "vello_common v0.2.0": {
+    "archiveSha256": "bbb2141a2bca6e6d598e471fd4d1d7eed8e020aad6a28187edda07f091a325dd",
+    "files": {
+      "src/flatten_simd.rs": {
+        "ranges": [
+          {
+            "bytes": 58,
+            "sha256": "a3e8c803955121311e6bcebf5e2c95d25981aa56736c496eeb5fbc1dd09bd795",
+            "start": 15308
+          }
+        ],
+        "sha256": "0ef3adace664509882aa20f975d4bab943c186ace267bb62cd52b741316a575e"
+      }
+    }
+  },
   "winit v0.30.13": {
     "archiveSha256": "a6755fa58a9f8350bd1e472d4c3fcc25f824ec358933bba33306d0b63df5978d",
     "files": {

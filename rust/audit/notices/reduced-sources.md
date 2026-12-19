@@ -27,6 +27,12 @@ public Cargo registry cache.
 * read-fonts 0.41.0 replaces embedded test samples with synthetic inputs,
   external fixture lookups and length-checked fingerprints. It paraphrases
   selected specification quotations in comments.
+* pxfm 0.1.30 replaces seven rounding functions with Rust operations
+  and explicit NaN handling. See pxfm-credits.txt for the retained
+  mathematical adaptations and their licenses.
+* vello_common 0.2.0 replaces parts of the SIMD curve subdivision and
+  parameter mapping, rewords specification comments and records the
+  retained adaptations in vello-credits.txt.
 
 The original licenses and credits apply to the retained upstream material.
 The project additions are covered by the project's AGPL-3.0-only terms
