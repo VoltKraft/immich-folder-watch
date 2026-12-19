@@ -30,6 +30,7 @@ CONTROLS = {
 }
 PRESEAL = ('build-language', 'offline-connection')
 DEVICE_COMPILERS = {
+    '07e3a7efc245916cccf2236985b6cb91d56fd93c': '29046e1304a256d9eaba8261b22ae771ede7cb1d487de4da543063c6b7f090ce',
     'bc7b7918849bf5d16f182fd3b583315599b774b5': '26acdd3da7fb4739ffb49c422938b4f2c56764f21f7c5980e5612f19c4da09fc',
     'd0e8d92e854256ad7416fcade700aa41049c9293': '49a35fc05ef73e8338b7749af3a98b0deb0ea8c8a13265bf134f4b01fadbb088',
     'bcb582c189ec9a4f81e98ce75241614e716cdd5d': '22c8a5cfe7e1f21372319f25560a9b931f0cf33b24bfbe871ba42c81cfcf5699',
@@ -40,14 +41,16 @@ EXTRA_OBSERVERS = ('clock-notifications', 'album-names', 'device-recovery')
 STANDARD_OBSERVERS = ('no-tray', 'ntfs-unchanged', 'pipe-loss', 'session-end', *EXTRA_OBSERVERS)
 CONSUMER = 'desktop-consumer'
 NOTEBOOKS = {
+    candidate_pair.REVISION: ('cloud-1219', '98658f1f926cc66956bb903067b50a23351ad55d32038edde45e45744b7478a7',
+                              '7dfa210b0ae903c10aff898c7cc31a0c50706122a7a505e92ee2e8284f9e0ced'),
     candidate_pair.DISCONNECT: ('local-1217', '4c8a1cd41bbfc7434230107e984a03f3cfa80bbf6ca8676e9d4cd09922e2381a',
                                 '7fc051200f720d6e8b9243430871d70e884ca31f856b38560f4efad2325d363e'),
     candidate_pair.SESSION_MONITOR: ('local-1218', '4810ad405a11ec35cccae39f4d9be39112e52cf811fd8e0fcaad5c5362f57e02',
                               'e30e4f27fb5bbff2325e07521b8330f285eba1b291a7d4d5fc97e1f747c4deb3'),
     candidate_pair.DIRECTORY_RECHECK: ('local-1218', 'c62b87fbd5ada60d3d927f98ee81b5e1fdc7c3a4ad8453f0bf3788ece4359dd1',
                               'ec249ac3e19ff7b4f58a9e964fb73b494a846a1188369377f73200a7fce6a123'),
-    candidate_pair.REVISION: ('local-1218', '35daa90379b211a21318c6c1f6e396c6fb59c671a53904c7a1c92abb20660cbc',
-                              'ef4b05d9d6c720ca1fd3ed9f74608258084a3cb3d0e778679fa39ae12b91e9ba'),
+    candidate_pair.STOP_CONTROL: ('local-1218', '35daa90379b211a21318c6c1f6e396c6fb59c671a53904c7a1c92abb20660cbc',
+                                  'ef4b05d9d6c720ca1fd3ed9f74608258084a3cb3d0e778679fa39ae12b91e9ba'),
 }
 TRIALS = (CONSUMER, 'connection-history', 'connection-details', 'tray-restart',
           'cleanup-permissions', 'screen-reader', *STANDARD_OBSERVERS, *CONTROLS, 'build-language', ntfs.MODE)

@@ -37,13 +37,23 @@ class SnapshotBatchTests(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(RuntimeError):
                 install.check_history(2, dict(result, **{key: 1}))
 
+    def test_non_tmpfs_scratch_is_removed_before_provisioning(self):
+        stats = batch.receipt('tray-restart', 3072)
+        with patch.object(batch.subprocess, 'check_output', return_value='overlayfs\n'), \
+                patch.object(install, 'encrypted_headroom') as headroom, \
+                self.assertRaisesRegex(RuntimeError, 'requires tmpfs'), batch.scratch(stats):
+            self.fail('Disk-backed scratch was accepted.')
+        headroom.assert_not_called()
+        self.assertFalse(Path(stats['scratch']).exists())
+
     def test_changed_package_is_rejected_before_clone(self):
         with tempfile.TemporaryDirectory() as name:
             args = SimpleNamespace(iso=None, python=None, package=None, receipt=None, ram=3072,
                                    output=Path(name), controls=Path(name))
             base = dict(revision='a', packageSha256='b', files={})
             for field in ('revision', 'packageSha256'):
-                with self.subTest(field=field), patch.object(install, 'encrypted_headroom'), \
+                with self.subTest(field=field), patch.object(batch.subprocess, 'check_output', return_value='tmpfs\n'), \
+                        patch.object(install, 'encrypted_headroom'), \
                         patch.object(install, 'prepare', return_value=dict(base, **{field: 'changed'})), \
                         self.assertRaisesRegex(ValueError, 'candidate changed'):
                     batch.observe_copy(args, 'connection-' + ('history' if field == 'revision' else 'details'),
@@ -104,7 +114,8 @@ class SnapshotBatchTests(unittest.TestCase):
                 return dict(observerDiscSha256=install.bootstrap.digest(root / 'job.iso'),
                             revision='a', packageSha256='b')
 
-            with patch.object(install, 'encrypted_headroom'), patch.object(install, 'prepare', prepare), \
+            with patch.object(batch.subprocess, 'check_output', return_value='tmpfs\n'), \
+                    patch.object(install, 'encrypted_headroom'), patch.object(install, 'prepare', prepare), \
                     patch.object(install, 'observe', side_effect=RuntimeError('interrupted')):
                 with self.assertRaisesRegex(RuntimeError, 'interrupted'):
                     batch.observe_copy(args, 'tray-restart', SimpleNamespace(clone=clone),

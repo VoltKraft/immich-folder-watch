@@ -7,7 +7,7 @@ original Windows x64 double-build ZIP and JSON receipt. Download the
 compiler job on that same commit and record its Actions SHA-256. Keep
 the original artifact ZIP intact. Use a new evidence directory.
 
-For `56a25007` use the [x64 workspace archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548823/artifacts/17250317977)
+For `07e3a7ef` use the [x64 workspace archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928481/artifacts/17311165570)
 from the same revision. Keep the [earlier `d0e8d92e` workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50066321060/artifacts/17122733622)
 separate under `local-1217`. Its SHA-256 is
 `230589bacc57a2a7ff1b068d903395c9f6841f4731cfbc34ce3a6c245b10829c`.
@@ -20,12 +20,12 @@ on a host with enough healthy local storage for the encrypted disposable disk.
 ```sh
 set -eu
 umask 077
-revision=56a250079d0ebbe4f2751c9714648ad801ea706e
-inputs=artifacts/rust/prototype/$revision/local-1218
+revision=07e3a7efc245916cccf2236985b6cb91d56fd93c
+inputs=artifacts/rust/prototype/$revision/cloud-1219
 windows_package="$inputs/windows-payload-x64/immich-folder-watch-windows-x64.zip"
 windows_receipt="$inputs/windows-payload-x64/windows-package.json"
 workspace_zip="$inputs/extra/rust-workspace-windows-x64-$revision.zip"
-actions_sha256=8bd669d5293a2f1dd9ee05cca2ecbadc48c2a6dbc36efe09b20d1d232855a72a
+actions_sha256=61350220f015c828d56c674cdbb361d885c464e1b331d666d7554bc9a4d321ad
 python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
   "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
   --storage encrypted-local --guest-ram-mib 4096 --trial ntfs-unlink \
@@ -141,7 +141,7 @@ private directories for each case. Earlier receipts omit this group.
 
 ## First scan with an upload-only child
 
-For packages in `PEER_REVISIONS`, including `bc7b7918`, `d0e8d92e`, `bcb582c1`, `6db1b8ec` and `56a25007`,
+For packages in `PEER_REVISIONS`, including `07e3a7ef`,
 keep the earlier six imports and
 run the [one-shot comparison](../../prototype/peer_tombstone.py) on the
 same guest. Set `IFW_NTFS_PEER_CONTROL` before the command above if the
@@ -462,7 +462,8 @@ The `d0e8d92e` host preparation matched all 43 workspace executables
 to the compiler records. The three selected executables contained the
 19 requested test names. Both DVD readbacks matched all 47 files and
 `manifest.json` (SHA-256 `dcb3e3e8ffa092f0825cee09e0e83289ccd9119705354e4b772c0d6610f0f634`).
-Check that digest in `inputs.json` before comparing a run of this observer.
+That digest applies only to the archived `d0e8d92e` comparison. Retain the
+new manifest digest in `inputs.json` for `07e3a7ef`.
 Only the guest can confirm the 19 test results, both large database
 imports, six active history groups, eleven album history groups, the
 watched and periodic renames, 28 replacement cases and eight transfer groups.
@@ -479,6 +480,38 @@ before attributing an error to a particular Windows call. The supervisor
 retains a failed report, requests normal shutdown and fails the run.
 Check the recorded guest shutdown, scratch cleanup and
 `ntfsComparisonAccepted` before recording a pass.
+
+After shutdown, replay the raw report from the same checkout with the
+original inputs. Keep `new_evidence` set to this NTFS run. The command
+must exit successfully and print the candidate revision and 19 verified
+tests. A mismatch or missing result leaves this trial open.
+
+```bash
+python3 -IB - "$new_evidence" "$windows_package" "$windows_receipt" "$workspace_zip" "$actions_sha256" <<'PYTHON'
+from pathlib import Path
+import json, sys
+sys.path.insert(0, 'tools/rust-qa/windows-local/desktop-connection')
+import candidate_pair, install, verify_snapshot_batch as replay
+
+out, archive, receipt, workspace = map(Path, sys.argv[1:5])
+pin, entries = replay.package(archive, receipt)
+job = replay.read(out/'inputs.json')
+stats = replay.read(out/'installation.json')
+raw = out/'native-ntfs-unlink.json'
+assert job['trial'] == stats['trial'] == 'ntfs-unlink'
+assert job['revision'] == pin['revision'] == candidate_pair.REVISION
+assert job['packageSha256'] == pin['packageSha256'] == candidate_pair.PACKAGE
+assert all(job['files']['app/'+n] == entries[n] for n in install.PACKAGE_FILES)
+assert job['unlinkWorkspace']['archiveSha256'] == replay.digest(workspace) == sys.argv[5]
+assert replay.digest(raw) == stats['nativeNtfsSha256']
+report = json.loads(raw.read_bytes())
+assert report == replay.read(out/'result.json')
+install.validate_result(job, stats['desktop'], report)
+assert all(stats[k] is True for k in ('completed', 'shutdownAcknowledged', 'scratchRemoved', 'ntfsComparisonAccepted'))
+assert stats['encryptedDisk']['removed'] and stats['encryptedDisk']['keyDestroyed']
+print(job['revision'], len(report['tests']), 'NTFS tests verified')
+PYTHON
+```
 
 To exercise just the host checks with synthetic receipts and no VM, use
 

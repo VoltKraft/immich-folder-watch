@@ -164,6 +164,8 @@ class LocalCompilerMediaTests(unittest.TestCase):
                 '4a0090ce247339266b5715e84058d127bf9df934434e2ed2b60cf50eeca54fb4',
             '6db1b8ece884a478711654c55f791936b1730699':
                 'd9404909a4731e2cd8fd06e07bc74a313223519abe02b80b878cfd1de9c3083d',
+            '56a250079d0ebbe4f2751c9714648ad801ea706e':
+                '07a62e1af93198fd6f07a1145f6957c11f9f4fdc31a5e9e2742255d1b1768562',
         }
         for revision, expected in controls.items():
             with self.subTest(revision=revision), tempfile.TemporaryDirectory() as name:
@@ -171,6 +173,23 @@ class LocalCompilerMediaTests(unittest.TestCase):
                 self.assertIn(revision, guest_media.FROZEN_CANDIDATES)
                 stage_drivers(root, revision)
                 self.assertEqual(sha(root / 'guest_checkout.py'), expected)
+
+    def test_shutdown_fix_and_excluded_worker_use_separate_checkout_drivers(self):
+        revision = '07e3a7efc245916cccf2236985b6cb91d56fd93c'
+        excluded = '56a250079d0ebbe4f2751c9714648ad801ea706e'
+        self.assertEqual(guest_media.review_inputs(revision), guest_media.review_inputs(excluded))
+        for field in ('sources', 'reference', 'portable'):
+            self.assertNotEqual(guest_media.CANDIDATES[revision][field], guest_media.CANDIDATES[excluded][field])
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            old, new = root/'excluded', root/'current'
+            old.mkdir()
+            new.mkdir()
+            stage_drivers(old, excluded)
+            stage_drivers(new, revision)
+            self.assertNotEqual(sha(old/'guest_checkout.py'), sha(new/'guest_checkout.py'))
+            with patch.object(guest_media, 'HERE', old), self.assertRaisesRegex(ValueError, 'Checkout driver'):
+                stage_drivers(root, revision)
 
     def test_driver_selection_preserves_the_original_control(self):
         with tempfile.TemporaryDirectory() as name:

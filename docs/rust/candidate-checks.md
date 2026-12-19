@@ -1,9 +1,17 @@
 # Private x64 candidate checks
 
+The [current private handover](candidate-07e3a7ef-parity.md) selects
+`07e3a7efc245916cccf2236985b6cb91d56fd93c`. Read the
+[Cloud checks](../status.md#additional-source-decisions-and-integrated-tests)
+separately from local Windows x64 and GNOME acceptance. Both native
+runs are **pending**. Prior results below are historical controls only.
+
+### Excluded package at 56a25007
+
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548905)
 and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548914)
 builds passed at `56a250079d0ebbe4f2751c9714648ad801ea706e`.
-[The blocked summary comparison](../status.md#stop-during-a-committed-upload-after-56a25007) disqualified `56a25007`. The local fix passed all nine Linux trials. Work stopped at the operator’s request before repackaging.
+[The blocked summary comparison](../status.md#stop-during-a-committed-upload-after-56a25007) disqualified `56a25007`. The first local fix passed nine Linux trials. A [full pipe](../status.md#cloud-validation-after-the-full-pipe-fix) exposed a second blocked write.
 
 The [package parity table](candidate-56a25007-parity.md) covers the
 application-selected recovery and settings paths. The previous x64
@@ -939,11 +947,12 @@ database contents and raw desktop recordings out of issue reports.
 
 ## Windows x64
 
-Use the [56a25007 payload](candidate-artifacts.md#application-paths-at-56a25007)
-and matching double-build receipt for all 18 [cold snapshot cases](../../tools/rust-qa/windows-local/desktop-connection/README.md#additional-offline-and-immich-tests-from-a-cold-snapshot).
-For the [two MSI upgrades](#repeat-the-private-msi-upgrade) start each
-from a clean guest and check version 0.2.2420 under ProductCode
-`{1ED7B19E-6781-52CA-95F0-7CFB435F8803}`.
+Start with the [07e3a7ef handover](candidate-07e3a7ef-parity.md#windows-x64).
+Use the verified x64 ZIP and double-build receipt for all 23 desktop
+cases. Check each [installed upgrade](#repeat-the-private-msi-upgrade)
+in a fresh guest. Never use `56a25007` as a target.
+
+### Earlier Windows controls
 
 For [`bc7b7918`](candidate-artifacts.md#windows-hidden-editor-at-bc7b7918)
 use the verified ZIP and double-build receipt with the
@@ -1041,7 +1050,9 @@ disk. In both cases use the successor's own ZIP and receipt. The x64
 For the original 0.2.1877 check, use revision
 `182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d` and ProductCode
 `{2DFF1320-AE0D-5E5D-AA59-61CC789818F2}`. The PowerShell example
-below checks 0.2.2420.
+below checks 0.2.2436.
+
+### Current Windows procedure
 
 Use the [Server 2025 Desktop Experience VM guide](../../tools/rust-qa/windows-local/README.md)
 and a healthy backing on reliable storage. Exclude both backing chains
@@ -1100,10 +1111,10 @@ Keep MSI administration in the disposable VM.
 ### Repeat the private MSI upgrade
 
 Run this additional check on a fresh VM. Keep the 0.1.4 compatibility
-trial above separate. Extract the [0.2.2407 control](candidate-artifacts.md#directory-revalidation-at-6db1b8ec)
-and [0.2.2420 candidate](candidate-artifacts.md#application-paths-at-56a25007)
+trial above separate. Extract the [0.2.2420 predecessor](candidate-artifacts.md#application-paths-at-56a25007)
+and [0.2.2436 candidate](candidate-artifacts.md#upload-stop-at-07e3a7ef)
 into separate directories. Verify both archive and package digests.
-Set `old` and `new` to those directories. Use the 0.2.2420 portable
+Set `old` and `new` to those directories. Use the 0.2.2436 portable
 ZIP and `windows-package.json` for both runs. The previous
 [0.2.2264](candidate-artifacts.md#flatpak-login-and-notifications-at-37a79e77)
 to [0.2.2269](candidate-artifacts.md#additional-source-credits-at-2d37d918)
@@ -1149,9 +1160,9 @@ places the event resource in the shared 64-bit Common Files folder.
 ```powershell
 $ErrorActionPreference = 'Stop'
 $record = Get-Content -LiteralPath .\build.json -Raw | ConvertFrom-Json
-if ($record.revision -ne '56a250079d0ebbe4f2751c9714648ad801ea706e' -or
-    $record.productCode -ne '{1ED7B19E-6781-52CA-95F0-7CFB435F8803}' -or
-    $record.version -ne '0.2.2420' -or $record.architecture -ne 'x64') {
+if ($record.revision -ne '07e3a7efc245916cccf2236985b6cb91d56fd93c' -or
+    $record.productCode -ne '{63FF56E4-0589-5879-BB62-BFE3441F18A1}' -or
+    $record.version -ne '0.2.2436' -or $record.architecture -ne 'x64') {
     throw 'Unexpected installer receipt'
 }
 $installed = Join-Path $env:ProgramFiles 'Immich Folder Watch Rust Prototype'
@@ -1172,6 +1183,9 @@ if ((Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash -ne $record.eventMes
 ```
 
 ## Linux x64 with GNOME
+
+Start with the [07e3a7ef handover](candidate-07e3a7ef-parity.md#gnome-x64).
+The following older comparisons retain their original revision pins.
 
 At `1782c07f`, repeat the [four combined failures at 600e58ab](../status.md#changed-donor-after-an-interrupted-save-at-600e58ab)
 in addition to the sixteen earlier worker cases. Test both sides of

@@ -1,9 +1,9 @@
 if (-not [Environment]::Is64BitProcess) { throw "Use 64-bit PowerShell." }
 $ErrorActionPreference = 'Stop'
 $record = Get-Content -LiteralPath .\build.json -Raw | ConvertFrom-Json
-if ($record.revision -ne '56a250079d0ebbe4f2751c9714648ad801ea706e' -or
-    $record.productCode -ne '{1ED7B19E-6781-52CA-95F0-7CFB435F8803}' -or
-    $record.version -ne '0.2.2420' -or $record.architecture -ne 'x64') {
+if ($record.revision -ne '07e3a7efc245916cccf2236985b6cb91d56fd93c' -or
+    $record.productCode -ne '{63FF56E4-0589-5879-BB62-BFE3441F18A1}' -or
+    $record.version -ne '0.2.2436' -or $record.architecture -ne 'x64') {
     throw 'Unexpected installer receipt'
 }
 $installed = Join-Path $env:ProgramFiles 'Immich Folder Watch Rust Prototype'

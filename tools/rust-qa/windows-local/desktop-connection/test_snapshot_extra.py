@@ -51,6 +51,13 @@ class SnapshotExtra(unittest.TestCase):
                 check(previous.REVISION, current.PACKAGE, current.PAIR)
             self.assertNotIn('seed.iso', ' '.join(install.optical_drives(None, trial)))
 
+    def test_excluded_worker_cannot_supply_a_current_observation(self):
+        stale = {**current.PAIR, device.WORKER: current.STOP_CONTROL_PAIR[device.WORKER]}
+        for trial in batch.STANDARD_OBSERVERS:
+            check = install.product_observer(trial)['check_package']
+            with self.subTest(trial=trial), self.assertRaises(ValueError):
+                check(current.REVISION, current.PACKAGE, stale)
+
     def test_clock_control_archive_and_replay(self):
         observer = install.product_observer(previous.MODE)
         control = observer['CONTROL']
@@ -105,7 +112,7 @@ class SnapshotExtra(unittest.TestCase):
         image.write_bytes(b'isolated QA image')
         qa = device.HERE.parents[1]/'windows-device-recovery'
         facts = dict(fixture='windows-device-recovery-v1', revision=current.REVISION,
-                     target='x86_64-pc-windows-msvc', observerRevision='464b78a6cca10a61ae73cbe08b4190b7049bd4a2',
+                     target='x86_64-pc-windows-msvc', observerRevision='2507487f1b9b52620a4eb63839a48be9ee4b0c46',
                      executableSha256=device.digest(image), lockSha256=device.LOCK,
                      registryReceiptSha256=device.REGISTRY, qaSha256={
                          n: sha256((qa/n).read_text('utf-8').encode()).hexdigest() for n in ('build.py', 'device_qa.rs')})

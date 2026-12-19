@@ -25,8 +25,11 @@ class CandidateInputs(unittest.TestCase):
         self.rows = {key: dict(archive=f'{key}-{REVISION}.zip', sha256='0'*64, id=i, run=27)
                      for i, key in enumerate(candidate.MEMBERS, start=1)}
 
-    def write_archives(self, sources, payload, *, extra=False):
-        for key, contents in ((candidate.SOURCES, sources), (candidate.PAYLOAD, payload)):
+    def write_archives(self, sources, payload, *, extra=False, compiler=None):
+        files = {candidate.SOURCES: sources, candidate.PAYLOAD: payload}
+        if compiler is not None:
+            files[candidate.COMPILER] = compiler
+        for key, contents in files.items():
             path = self.archives / self.rows[key]['archive']
             with zipfile.ZipFile(path, 'w') as archive:
                 for name in candidate.MEMBERS[key]:
@@ -34,7 +37,43 @@ class CandidateInputs(unittest.TestCase):
                 if extra and key == candidate.PAYLOAD:
                     archive.writestr('../unexpected', b'other')
             self.rows[key]['sha256'] = candidate.digest(path)
-        self.verified.write_text(json.dumps(self.rows))
+        self.verified.write_text(json.dumps({key: self.rows[key] for key in files}))
+
+    def test_compiler_requires_its_own_record_in_the_same_run(self):
+        self.write_archives({}, {})
+        self.assertEqual(set(candidate.paired_archives(self.verified, REVISION)), {candidate.SOURCES, candidate.PAYLOAD})
+        with self.assertRaisesRegex(ValueError, 'Missing required'):
+            candidate.restore(self.verified, REVISION, self.output, verify_compiler=True)
+        for change in (dict(id=1), dict(id=2), dict(run=28)):
+            records = {**self.rows, candidate.COMPILER: {**self.rows[candidate.COMPILER], **change}}
+            self.verified.write_text(json.dumps(records))
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, 'distinct archives'):
+                candidate.restore(self.verified, REVISION, self.output, verify_compiler=True)
+        self.assertFalse(self.output.exists())
+
+    def test_all_nine_compiler_files_must_match_before_accepting_the_kit(self):
+        compiler = {name: name.encode() for name in candidate.MEMBERS[candidate.COMPILER]}
+        self.assertEqual(len(compiler), 9)
+        payload = {name: compiler[name] for name in candidate.MESSAGES}
+        sources = {}
+        for role, names in candidate.COMPILER_FILES.items():
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, 'w') as archive:
+                for name in names:
+                    archive.writestr(name, compiler[f'prototype-{role}/{name}'])
+            sources[role + '.zip'] = buf.getvalue()
+        for name in compiler:
+            self.write_archives(sources, payload, compiler={**compiler, name: b'changed'})
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'Different compiler file'):
+                candidate.restore(self.verified, REVISION, self.output, verify_compiler=True)
+            self.assertEqual(list(self.output.iterdir()), [])
+        self.write_archives(sources, payload, compiler=compiler)
+        with patch.object(candidate, 'check_package', return_value={}) as package:
+            report = candidate.restore(self.verified, REVISION, self.output, verify_compiler=True)
+        package.assert_called_once()
+        self.assertEqual(report['archives'], self.rows)
+        self.assertFalse(report['nativeBuilt'])
+        self.assertFalse((self.output / 'compiler').exists())
 
     def test_artifacts_require_one_run_distinct_ids_and_an_exact_revision(self):
         for changed in (dict(id=1), dict(run=28), dict(archive='windows-payload-x64-wrong.zip')):

@@ -19,6 +19,11 @@ import guest_vm as vm
 import guest_checkout
 
 
+# Original Actions inputs verified. Private DVD and manifest are still unmeasured.
+PENDING_COMPILER_MEDIA = {'07e3a7efc245916cccf2236985b6cb91d56fd93c'}
+PENDING_MSI_MEDIA = {'07e3a7efc245916cccf2236985b6cb91d56fd93c'}
+
+
 class ReadbackTests(unittest.TestCase):
     def make_files(self, root, wrong_sums=False, build=vm.HISTORICAL, compiler_units=None):
         source=root/'synthetic'
@@ -127,7 +132,8 @@ class ReadbackTests(unittest.TestCase):
                 self.exercise(root, source, ref, digest, build)
 
     def test_candidate_rejects_another_source_kit_even_with_matching_guest_hashes(self):
-        for revision, pins in vm.CANDIDATES.items():
+        for revision in vm.CANDIDATE_MEDIA:
+            pins = vm.CANDIDATES[revision]
             for value in (pins['sources'], '0'*64):
                 with self.subTest(revision=revision, digest=value), tempfile.TemporaryDirectory() as name:
                     root = Path(name)
@@ -169,7 +175,12 @@ class MsiReadbackTests(unittest.TestCase):
                 '--output', 'unused', '--prepare-only']
         self.assertEqual(vm.arguments(opts + ['--msi-only']).msi_only, vm.MSI_BUILD.revision)
         helper = runpy.run_path(str(vm.HERE.parents[1] / 'msi/offline_msi.py'))
-        self.assertEqual(vm.MSI_BUILDS.keys(), helper['CONTROLS'].keys())
+        self.assertTrue(PENDING_MSI_MEDIA.isdisjoint(vm.MSI_BUILDS))
+        self.assertEqual(vm.MSI_BUILDS.keys() | PENDING_MSI_MEDIA, helper['CONTROLS'].keys())
+        for revision in PENDING_MSI_MEDIA:
+            self.assertEqual(helper['CONTROLS'][revision].portable, vm.CANDIDATES[revision]['portable'])
+            with self.subTest(revision=revision), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                vm.arguments(opts + ['--msi-only', revision])
         self.assertEqual(vm.MSI_BUILD.revision, helper['ORIGINAL'].revision)
         for revision, build in vm.MSI_BUILDS.items():
             self.assertEqual(vm.arguments(opts + ['--msi-only', revision]).msi_only, revision)
@@ -339,9 +350,19 @@ class HostedCheckoutTests(unittest.TestCase):
             with self.subTest(revision=revision), self.assertRaises(ValueError):
                 guest_checkout.verify(proof, revision)
 
+    def test_pending_media_are_never_admitted_for_guest_preparation(self):
+        opts = ['--windows-iso', 'win.iso', '--compiler-iso', 'media.iso', '--python', 'python.zip',
+                '--output', 'unused', '--prepare-only']
+        for revision in PENDING_COMPILER_MEDIA:
+            guest_checkout.verify(dict(self.proof(), revision=revision), revision)
+            with self.subTest(revision=revision), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                vm.arguments(opts + ['--revision', revision])
+
     def test_candidate_requires_its_own_disc_and_physical_checkout(self):
-        self.assertEqual(set(vm.CANDIDATE_MEDIA), set(vm.CANDIDATES))
-        for revision, pins in vm.CANDIDATES.items():
+        self.assertTrue(PENDING_COMPILER_MEDIA.isdisjoint(vm.CANDIDATE_MEDIA))
+        self.assertEqual(set(vm.CANDIDATE_MEDIA) | PENDING_COMPILER_MEDIA, set(vm.CANDIDATES))
+        for revision in vm.CANDIDATE_MEDIA:
+            pins = vm.CANDIDATES[revision]
             build = vm.BUILDS[revision]
             self.assertTrue(build.hosted_checkout and build.capture_coff)
             self.assertEqual(build.portable, pins['portable'])

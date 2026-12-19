@@ -1,4 +1,4 @@
-"""Restore a Windows candidate from two previously authenticated Actions artifacts.
+"""Restore a Windows candidate from previously authenticated Actions artifacts.
 
 The caller supplies the original Actions metadata in verified.json. This step
 checks the local bytes and their relationship before running any kit code.
@@ -23,27 +23,38 @@ from replay import check_kit, digest
 HERE = Path(__file__).resolve().parent
 SOURCES = 'windows-x64-sources'
 PAYLOAD = 'windows-payload-x64'
+COMPILER = 'windows-compiler-x64'
 TAR = 'windows-x64-sources.tar'
 PACKAGE = 'immich-folder-watch-windows-x64.zip'
+MESSAGES = ('message-resource/ImmichFolderWatchMessages.dll', 'message-resource/compiler.json')
+COMPILER_FILES = {
+    'desktop': ('compiler.json', 'immich-folder-watch.exe'),
+    'worker': ('build.json', 'immich-folder-watch-worker.exe', 'launcher-compiler.json',
+               'Start-Immich-Folder-Watch.exe', 'sources.json'),
+}
 MEMBERS = {
     SOURCES: (TAR, 'desktop.zip', 'worker.zip', 'SHA256SUMS'),
-    PAYLOAD: (PACKAGE, 'windows-package.json', 'message-resource/ImmichFolderWatchMessages.dll',
-              'message-resource/compiler.json'),
+    PAYLOAD: (PACKAGE, 'windows-package.json', *MESSAGES),
+    COMPILER: (*MESSAGES, *(f'prototype-{role}/{name}' for role, files in COMPILER_FILES.items() for name in files)),
 }
 
 
-def paired_archives(verified, revision):
+def paired_archives(verified, revision, *, verify_compiler=False):
     if not re.fullmatch('[a-f0-9]{40}', revision):
         raise ValueError('Supply the complete candidate commit')
     records = json.loads(verified.read_bytes())
-    pair = {key: records[key] for key in MEMBERS}
-    for key, row in pair.items():
+    required = (SOURCES, PAYLOAD, COMPILER) if verify_compiler else (SOURCES, PAYLOAD)
+    if not all(key in records for key in required):
+        raise ValueError('Missing required Windows Actions artifact')
+    selected = {key: records[key] for key in required}
+    for key, row in selected.items():
         if (row['archive'] != f'{key}-{revision}.zip' or not re.fullmatch('[a-f0-9]{64}', row['sha256'])
                 or any(type(row[field]) is not int or row[field] <= 0 for field in ('id', 'run'))):
             raise ValueError('Different Actions artifact identity for ' + key)
-    if pair[SOURCES]['id'] == pair[PAYLOAD]['id'] or pair[SOURCES]['run'] != pair[PAYLOAD]['run']:
-        raise ValueError('Expected distinct source and payload archives from the same Windows workflow run')
-    return pair
+    if (len({row['id'] for row in selected.values()}) != len(selected)
+            or len({row['run'] for row in selected.values()}) != 1):
+        raise ValueError('Expected distinct archives from the same Windows workflow run')
+    return selected
 
 
 def unpack_zip(directory, tag, record, target):
@@ -60,6 +71,22 @@ def unpack_zip(directory, tag, record, target):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 with archive.open(name) as source, path.open('xb') as destination:
                     shutil.copyfileobj(source, destination)
+
+
+def check_compiler(compiler, isolated, payload):
+    """Compare the original compiler output with the source kit ZIPs and event resource."""
+    for role, names in COMPILER_FILES.items():
+        with zipfile.ZipFile(isolated / (role + '.zip')) as archive:
+            if sorted(archive.namelist()) != sorted(names):
+                raise ValueError('Unexpected compiler ZIP members for ' + role)
+            for name in names:
+                path = compiler / ('prototype-' + role) / name
+                with archive.open(name) as source:
+                    if hashlib.file_digest(source, 'sha256').hexdigest() != digest(path):
+                        raise ValueError('Different compiler file: ' + name)
+    for name in MESSAGES:
+        if digest(compiler / name) != digest(payload / name):
+            raise ValueError('Different compiler file: ' + name)
 
 
 def unpack_kit(isolated):
@@ -120,17 +147,20 @@ def check_package(revision, isolated, payload):
     return pins
 
 
-def restore(verified, revision, output):
-    pair = paired_archives(verified, revision)
+def restore(verified, revision, output, *, verify_compiler=False):
+    selected = paired_archives(verified, revision, verify_compiler=verify_compiler)
     output.mkdir(parents=True, mode=0o700, exist_ok=True)
     if any((output / name).exists() for name in ('isolated', 'payload', 'archive-checks.json')):
         raise FileExistsError('Use fresh candidate input directories')
     with tempfile.TemporaryDirectory(dir=output) as name:
         stage = Path(name)
         for key, directory in ((SOURCES, 'isolated'), (PAYLOAD, 'payload')):
-            unpack_zip(verified.parent / 'archives', key, pair[key], stage / directory)
+            unpack_zip(verified.parent / 'archives', key, selected[key], stage / directory)
+        if verify_compiler:
+            unpack_zip(verified.parent / 'archives', COMPILER, selected[COMPILER], stage / 'compiler')
+            check_compiler(stage / 'compiler', stage / 'isolated', stage / 'payload')
         pins = check_package(revision, stage / 'isolated', stage / 'payload')
-        report = dict(revision=revision, archives=pair, pins=pins, nativeBuilt=False)
+        report = dict(revision=revision, archives=selected, pins=pins, nativeBuilt=False)
         for directory in ('isolated', 'payload'):
             (stage / directory).rename(output / directory)
         with (output / 'archive-checks.json').open('x') as stream:
@@ -143,6 +173,8 @@ if __name__ == '__main__':
     parser.add_argument('--revision', required=True)
     parser.add_argument('--verified', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--verify-compiler', action='store_true',
+                        help='also require and compare the original x64 compiler archive')
     args = parser.parse_args()
     os.umask(0o077)
-    print(json.dumps(restore(args.verified, args.revision, args.output), indent=2))
+    print(json.dumps(restore(args.verified, args.revision, args.output, verify_compiler=args.verify_compiler), indent=2))

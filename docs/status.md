@@ -1,5 +1,38 @@
 # Project Status
 
+## Private x64 handover for 07e3a7ef
+
+Use [the native procedure](rust/candidate-07e3a7ef-parity.md) and
+[package hashes](rust/candidate-artifacts.md#upload-stop-at-07e3a7ef)
+from `07e3a7efc245916cccf2236985b6cb91d56fd93c`. Both x64 packages
+and both experimental ARM64 packages built successfully. All 20
+original Actions ZIPs matched the workflow listings and a repeat
+retrieval reconstructed the same receipt. The two additional Windows
+inputs are the workspace tests and the device recovery fixture.
+[Both native x64 runs](rust/acceptance.md#candidate-build-evidence)
+remain **unexecuted**. Keep the product revision, separate host helper
+and current observer checkout distinct. Use `56a25007` only for
+historical controls, including the predecessor in the private MSI trial.
+
+Both Windows installers and their receipts matched the original linked
+outputs. The [offline x64 reconstruction](../tools/rust-qa/prototype/offline/windows/README.md#offline-msi-reconstruction-at-07e3a7ef)
+checked all nine compiler files, 475 crates, the candidate Git tree
+and installer recipe. The twelve installed-file expectations match the
+receipt. The host accepted the 0.2.2420 to 0.2.2436 pair, all 43 workspace
+harnesses, Job Notebook, the recovery fixture and seven offline preflights.
+The [new guest observer](../tools/rust-qa/windows-local/desktop-connection/README.md#test-the-two-private-x64-candidate-installers)
+keeps the previous PowerShell script for historical runs. A mixed pair
+with the excluded worker failed as expected. No VM, installation or
+offline Windows compilation ran here.
+
+The Linux host tests passed 297 of 305 desktop driver cases. Two need
+Btrfs with QEMU and six need earlier guest receipts. The first container
+had a non-executable temporary filesystem. Four synthetic process
+controls passed on an executable private tmpfs. The offline Windows
+suite passed 113 of 116 tests with three historical guest skips. The
+MSI suite passed 69 tests including the 17 offline checks. The general
+tools suite passed 228 tests with PowerShell, .NET and ISO tools present.
+
 ## Cloud validation after the full pipe fix
 
 The clean Cloud checkout, remote `rewrite/rust` and open draft #46 agreed

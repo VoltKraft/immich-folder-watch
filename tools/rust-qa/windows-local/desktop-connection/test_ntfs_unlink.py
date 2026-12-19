@@ -918,7 +918,8 @@ class Unlink(unittest.TestCase):
         self.assertIn('d0e8d92e854256ad7416fcade700aa41049c9293', trial.PEER_REVISIONS)
         self.assertIn('bcb582c189ec9a4f81e98ce75241614e716cdd5d', trial.PEER_REVISIONS)
         self.assertIn('6db1b8ece884a478711654c55f791936b1730699', trial.PEER_REVISIONS)
-        revision = '56a250079d0ebbe4f2751c9714648ad801ea706e'
+        self.assertIn('56a250079d0ebbe4f2751c9714648ad801ea706e', trial.PEER_REVISIONS)
+        revision = '07e3a7efc245916cccf2236985b6cb91d56fd93c'
         self.assertIn(revision, trial.PEER_REVISIONS)
         for group in (trial.ACTIVE_HISTORY_REVISIONS, trial.WAL_IMPORT_REVISIONS,
                       trial.LARGE_IMPORT_REVISIONS, trial.SAVE_CHANGED_REVISIONS,

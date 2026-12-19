@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Build passed](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548914) at `56a25007`. [Previous build](candidate-artifacts.md#directory-revalidation-at-6db1b8ec) passed at `6db1b8ec` |
-| Linux ARM64 | aarch64 Flatpak | [Build passed](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548905) at `56a25007`. [Previous build](candidate-artifacts.md#directory-revalidation-at-6db1b8ec) passed at `6db1b8ec` |
+| Windows ARM64 | ARM64 MSI | [Build passed](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928554/artifacts/17312155124) at `07e3a7ef`, version 0.2.2436 |
+| Linux ARM64 | aarch64 Flatpak | [Build passed](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928469) at `07e3a7ef`. [Both package digests](candidate-artifacts.md#upload-stop-at-07e3a7ef) were verified |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -30,10 +30,26 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+The [current private handover](candidate-07e3a7ef-parity.md) selects
+`07e3a7efc245916cccf2236985b6cb91d56fd93c`. Read the
+[Cloud checks](../status.md#additional-source-decisions-and-integrated-tests)
+separately from local Windows x64 and GNOME acceptance. Both native
+runs are **pending**. Prior results below are historical controls only.
+
+| Current scope | Observed on 07e3a7ef | Still required |
+| --- | --- | --- |
+| Stop and recovery | Four Stop and four disconnect cases passed on the packaged worker. The isolated Immich 3.4.2 trial found no duplicate after restart. | Third GNOME login, Windows sign-out, pipe loss and actual desktop shutdown |
+| SQLite and profile return | Two 320,000-row Rust copy probes, signed-worker snapshots, changed donors and interrupted writes passed. | Installed WPF and Flatpak transitions, NTFS and native recovery on both x64 platforms |
+| Desktop | Private portal tests and both hosted GNOME smoke tests passed. | Two timed Open logs trials, chooser and tray, accessibility, graphics and paired exchange |
+| Package verification | All [four packages and 20 archives](candidate-artifacts.md#upload-stop-at-07e3a7ef) passed. The two MSI upgrade inputs matched. | Both real MSI upgrades, repairs and removal, native offline rebuilds and signed Flatpak return |
+| RI-AC09 | Reimported notices, five fonts, both MSI inventories and all eight compiler package lists matched. | [Outstanding source decisions](cargo-license-decisions.md), [additional credits](candidate-07e3a7ef-notices.md), installer conclusions and WiX terms |
+
+### Excluded package at 56a25007
+
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548905)
 and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548914)
 builds passed at `56a250079d0ebbe4f2751c9714648ad801ea706e`.
-[The blocked summary comparison](../status.md#stop-during-a-committed-upload-after-56a25007) disqualified `56a25007`. The local fix passed all nine Linux trials. Work stopped at the operator’s request before repackaging.
+[The blocked summary comparison](../status.md#stop-during-a-committed-upload-after-56a25007) disqualified `56a25007`. The first local fix passed nine Linux trials. A [full pipe](../status.md#cloud-validation-after-the-full-pipe-fix) exposed a second blocked write.
 
 The [package parity table](candidate-56a25007-parity.md) covers the
 application-selected recovery and settings paths. The previous x64

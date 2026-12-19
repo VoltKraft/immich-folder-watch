@@ -837,11 +837,13 @@ python3.13 -B -m unittest discover -s tools/rust-qa/prototype/offline/windows -p
 
 Keep the [Actions run ID and artifact digests](../../../../../docs/rust/candidate-artifacts.md)
 with the evidence. When the verified download has a local `verified.json`
-beside `archives/`, use the following check on the two original x64 ZIPs.
-The [input verifier](candidate_inputs.py) checks their hashes and run ID,
-then compares the source TAR, compiler ZIPs, receipts, packaged programs
-and SPDX inventory. It verifies the unpacker against the candidate commit
-before the first run. Review the measured pins in `archive-checks.json`
+beside `archives/`, use the following check on the three original x64 ZIPs.
+The [input verifier](candidate_inputs.py) checks their hashes, distinct
+artifact IDs and shared run ID. With `--verify-compiler` it requires all
+nine compiler files to match the editor and worker ZIPs and the event
+message resource and receipt in the payload. It also checks the source
+TAR, compiler ZIPs, receipts, packaged programs and SPDX inventory.
+It verifies the unpacker against the candidate commit before the first run. Review the measured pins in `archive-checks.json`
 before adding a candidate. Use a fresh destination.
 Run the host replay in a UTF-8 locale. The Unicode table generator
 reads UTF-8 source data using the locale encoding.
@@ -850,17 +852,33 @@ reads UTF-8 source data using the locale encoding.
 set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline/windows
-revision=56a250079d0ebbe4f2751c9714648ad801ea706e
-download=artifacts/rust/prototype/$revision/local-1218
+revision=07e3a7efc245916cccf2236985b6cb91d56fd93c
+download=artifacts/rust/prototype/$revision/cloud-1219
 base=artifacts/rust/prototype/${revision:0:7}/offline/windows-current
 export LC_ALL=C.UTF-8
 export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH" CARGO_NET_OFFLINE=true
-python3 -B "$qa/candidate_inputs.py" --revision "$revision" \
+python3.13 -B "$qa/candidate_inputs.py" --revision "$revision" --verify-compiler \
   --verified "$download/verified.json" --output "$base"
-(cd "$base/isolated" && python3 -B kit/replay.py --work replay)
+(cd "$base/isolated" && python3.13 -B kit/replay.py --work replay)
 ```
 
-For archives with only the original Actions digests, set
+At `07e3a7ef`, all nine files in the [compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928554/artifacts/17310798243)
+matched the source and payload inputs. The host replay restored 475 crate
+archives and checked 31 desktop and six shared tray source files.
+The x64 Windows feature graph and inventory from the authenticated Linux
+x64 input archive matched the Git review. Expect `nativeBuilt: false`
+in `archive-checks.json` and `compiled: false` in
+`isolated/replay/sources.json`. Set `download` to the corresponding local
+directory when using a separate verified copy.
+
+The private compiler DVD, MSI DVD and native guest runs were **not
+performed in Cloud**. The private tool and Python ZIPs from `170eb55a`
+are required locally. The guest supervisor rejects `07e3a7ef` in both
+modes until the corresponding DVD and manifest have been measured and
+registered. Keep the two guest runs separate. Never substitute the
+excluded `56a25007` media.
+
+For the historical `182d21a4` example only, set
 `source_sha` and `payload_sha` to those SHA-256 values without the prefix.
 The Bash example assumes the original Actions archives are in `archives`.
 Use an empty destination for each extraction.
@@ -904,6 +922,8 @@ Windows Server 2025 x64 installation ISO.
 tools=artifacts/rust/prototype/170eb55/offline/windows-current/guest-media/files
 review=artifacts/rust/combined-profile/runs/encoded-http-projection-02
 case "$revision" in
+  07e3a7efc245916cccf2236985b6cb91d56fd93c)
+    review="$download/rust-linux-inputs-x86_64/combined-profile/runs/candidate" ;;
   473eca1e0359b33561aef7531243c9dc78895991|659dcc94dbef2d72ad33e375680aad1db17186ba|\
   6d89e7d45497f7c485250cc57811d31cc8cd56e1|fea47882d9e42d8743e26b331e1b099eb1ec18bf|\
   982ec3a9725a353a7140da1e1c8948528c978d6e)
@@ -942,7 +962,17 @@ python3 -B "$qa/guest_media.py" --revision "$revision" --tools-from "$tools" \
   --review "$review" --output "$repeat/files" --iso "$repeat/compiler.iso"
 cmp "$media/files/inputs.json" "$repeat/files/inputs.json"
 cmp "$media/compiler.iso" "$repeat/compiler.iso"
+sha256sum "$media/compiler.iso" "$media/files/inputs.json"
 ```
+
+Both comparisons must exit zero. Record the two measured hashes in
+`guest_vm.CANDIDATE_MEDIA` in the printed order. Update the matching
+pending-media assertions in `test_guest_vm.py` when admitting each disc.
+The original `07e3a7ef` compiler receipts confirm `presser 0.3.1` for
+the desktop and `libc 0.2.191` with `default` and `std` for the worker.
+Add the revision to `cargo_outputs.REVISIONS` alongside the measured
+compiler DVD to collect both target archives during the build. Rerun
+the Windows host test suite above before attempting guest preparation.
 
 Once both digests are in `guest_vm.CANDIDATE_MEDIA`, use the
 [media comparison](compare_media.py) for candidates restored through
@@ -957,6 +987,7 @@ guest=(python3 -B "$qa/guest_vm.py" --revision "$revision" --ram 3072
        --compiler-iso "$media/compiler.iso" --windows-iso "$windows_iso" --python "$python_zip")
 attempt=01
 case "$revision" in
+  07e3a7efc245916cccf2236985b6cb91d56fd93c) guest+=(--observe-cargo-outputs) ;;
   d0e8d92e854256ad7416fcade700aa41049c9293) guest+=(--observe-cargo-outputs); attempt=02 ;;
   bcb582c189ec9a4f81e98ce75241614e716cdd5d|6db1b8ece884a478711654c55f791936b1730699|56a250079d0ebbe4f2751c9714648ad801ea706e)
     guest+=(--observe-cargo-outputs) ;;
@@ -970,7 +1001,7 @@ It leaves `guestStarted` false. After the
 [local infrastructure checks](../../../windows-local/README.md) and once
 the exclusive VM slot is free, start the fresh offline installation.
 The supervisor automatically provisions the separate NTFS checkout on D.
-For `56a25007`, `6db1b8ec`, `bcb582c1` and `d0e8d92e` retain the
+For `07e3a7ef` and the historical controls with Cargo capture enabled, retain the
 [two additional Cargo output records](cargo-outputs.md)
 from that same build. Use a fresh attempt number for any repeat.
 
@@ -989,6 +1020,46 @@ and encrypted disk disposal. A ZIP assembled on the host from the returned
 programs has a separate result. Different DEFLATE implementations such as
 zlib and zlib-ng can encode identical members differently. Preserve both
 archive hashes and report the native result independently.
+
+### Offline MSI reconstruction at `07e3a7ef`
+
+The [private MSI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928554/artifacts/17311164724)
+and [linked outputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928554/artifacts/17311482350)
+contained identical copies of `prototype.msi` and `build.json`. On Linux,
+restoring the full 2,436-commit first-parent history and using the
+original process guard receipt reproduced the packaging recipe for
+`0.2.2436`. The event DLL and compiler receipt matched the payload.
+The disconnected Windows link and independent DLL build remain untested.
+
+Use the full local checkout, the authenticated `download` directory and
+the private `tools` directory above. Set `wix` to the verified WiX SDK
+NuGet package. Follow [Prepare on Linux](../../msi/offline-msi.md#prepare-on-linux)
+with the following inputs in place of its historical revision and paths.
+Keep the full repository history and both DVD copies private.
+
+```bash
+revision=07e3a7efc245916cccf2236985b6cb91d56fd93c
+inputs="$download"
+compiler="$tools"
+msi=tools/rust-qa/prototype/msi
+work="$inputs/checks/msi-control-prep"
+python3.13 -B "$msi/test_offline_msi.py"
+python3.13 -B "$msi/offline_msi.py" --revision "$revision" \
+  "$inputs/archives/windows-payload-x64-$revision.zip" \
+  "$inputs/private-rust-msi-x64/build.json" "$compiler" "$wix" "$work/files"
+```
+
+Continue at `export TZ=UTC` in the linked procedure. Repeat the staging,
+timestamp normalization, ISO build and readback with a fresh `work`
+directory. Both `inputs.json` files and both ISOs must match byte for byte.
+Register the measured ISO and manifest digests in `guest_vm.MSI_BUILDS`
+with the matching collection directory, message tools, bootstrap and
+`offline_msi.UPDATE_2436` hashes. Remove only this revision from
+`PENDING_MSI_MEDIA` and rerun `test_guest_vm.py MsiReadbackTests`.
+Then use the [MSI guest procedure](../../msi/offline-msi.md#run-the-archived-disc-in-the-local-windows-x64-guest)
+with the same `revision` and `inputs`. Require `nativeMsiByteIdentical: true`,
+matching event messages and byte-identical copies of the original MSI
+and build receipt. Check guest shutdown and encrypted disk disposal.
 
 ### Offline inputs for `25221fec`
 

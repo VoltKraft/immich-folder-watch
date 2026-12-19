@@ -1,6 +1,45 @@
 # Private Rust candidate artifacts
 
+## Upload stop at 07e3a7ef
+
+Use [these private inputs](candidate-07e3a7ef-parity.md) for the next local
+Windows x64 and GNOME x64 runs. The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928469)
+and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928554)
+workflows passed at `07e3a7efc245916cccf2236985b6cb91d56fd93c`. Both
+experimental ARM64 builds passed. No ARM64 runtime result is required.
+Keep the [additional source notices](candidate-07e3a7ef-notices.md)
+alongside these private test inputs. Redistribution remains open.
+
+| Original application file | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `b18bc0836512834a78d5a35eb29cf0c9218e8fcb8c8ff4de5e815f67096d609f` |
+| [Windows x64 MSI 0.2.2436](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928554/artifacts/17311164724) | `16b64729c92ac86c15ef4fce7a1b3100db0d58649d9053c2152b75ff0566661a` |
+| [Windows ARM64 MSI 0.2.2436](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928554/artifacts/17312155124) | `4430ee9053e200dd0c474fcee2181554abb3f3f01557d0e308fc6cbacdfb69f1` |
+| Linux x64 portable tar.gz | `d670afd2126e872d5eca218dfadaba6476ed0b42401fcfe5dd9a2eea0a61b614` |
+| Linux x64 Flatpak | `6bc6044430d86c8b5d80c4b2dfeaa5e61fb2bf44dfd7e99a7be89767cb086f97` |
+| Linux ARM64 Flatpak | `b6c9faaec5229905fbae19f3b63df8b27041d65914f720a5a8d783d990d09e9c` |
+
+The [20 original Actions ZIPs](candidate-07e3a7ef.sha256) matched the
+workflow IDs, branch, revision, sizes and SHA-256 digests. Both MSI
+files and receipts match the original linker outputs. The independent
+[receipt reconstruction](candidate-07e3a7ef-parity.md#recreate-the-offline-archive-receipt)
+produced SHA-256 `5063c9e3576038b20f6f4248a66b76a5a8a7266ea9cebb61235c68e531c241e1`.
+Store the following two extra Actions ZIPs intact in `extra/`.
+
+| Observer input | SHA-256 of Actions ZIP |
+| --- | --- |
+| [Windows x64 workspace at 07e3a7ef](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928481/artifacts/17311165570) | `61350220f015c828d56c674cdbb361d885c464e1b331d666d7554bc9a4d321ad` |
+| [Device fixture at 2507487f targeting 07e3a7ef](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50490025061/artifacts/17310273971) | `d630db03af2e74ec331661df1f3d587df3949c1496b3cb217b67852788991da9` |
+
+Keep the previous x64 MSI as the upgrade predecessor only. The standalone
+0.1.4 comparison requires its own historical inputs and a fresh guest.
+The separate Linux host helper is built from `7f3802cd`. Neither the
+diagnostic editor nor the upgrade helper replaces the packaged pair.
+
 ## Application paths at `56a25007`
+
+**Excluded** after the [upload shutdown failure](../status.md#stop-during-a-committed-upload-after-56a25007).
+This record describes historical observations only.
 
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548905)
 and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548914)

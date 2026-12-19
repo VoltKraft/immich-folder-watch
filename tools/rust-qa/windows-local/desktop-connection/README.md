@@ -81,6 +81,34 @@ returns its JSON over the virtual serial port. The supervisor records the
 UI result before shutdown. Installation completion also requires a normal
 helper exit and a QMP guest-shutdown event.
 
+## Check the desktop driver on the Linux host
+
+From the repository root, run the driver tests before starting a guest.
+Use PowerShell 7 (`pwsh`), `xorriso` and `7z` for script and replacement
+DVD checks. The optional disk tests require a healthy local Btrfs store
+under `/var/tmp`, tmpfs under `/tmp`, `qemu-img`, `qemu-io`, `dd` and a
+separate private 8 MiB tmpfs mounted at `$reserve_tmpfs` for the
+low-space test. Exclude both [known damaged backings](../README.md).
+The [historical recovery tests](test_verify_guided_recovery.py) also need
+the original 3.0.4 MSI and archived `f6ca516c` inputs and receipts in
+`local-1215`. Keep them separate from the current product.
+
+```bash
+set -euo pipefail
+umask 077
+vm=tools/rust-qa/windows-local/desktop-connection
+# Set these only on the prepared local QA host.
+export IFW_TEST_PWSH="$(command -v pwsh)"
+export IFW_ENCRYPTED_SNAPSHOT_TEST=1
+export IFW_RESERVE_TEST_TMPFS="$reserve_tmpfs"
+python3 -B -m unittest discover -s "$vm" -p 'test_*.py' -v
+```
+
+Expect no errors or failures. Record each skipped test as unexecuted.
+With the optional variables unset, the same discovery command runs
+the available host checks. No run of this suite qualifies a Windows
+installation or an interactive desktop trial.
+
 ## Offline desktop tests from one cold snapshot
 
 For the installed 3.0.4 WPF handovers use the [two dedicated pre-login
@@ -136,15 +164,18 @@ For a small clone and interruption test without Windows, set
 
 ### Sign-out, clock recovery, album names and graphics
 
-Use the original `56a25007` x64 ZIP and its double-build receipt.
+Use the original `07e3a7ef` x64 ZIP and its double-build receipt.
+The upload worker in `56a25007` can miss a late arrival on shutdown.
+Retain that package only as a historical control. Keep its receipts
+separate from all acceptance results.
 Follow the [session change procedure](session_end.md) for the isolated
 `ifw-ui` account. Check the [clock control](clock_notifications.py) at
 `$controls/8fb49b5/windows-x64/immich-folder-watch-windows-x64.zip`.
 Set `controls` to `artifacts/rust/prototype` for the default layout.
 Verify the [separate graphics build](../../windows-device-recovery/README.md)
 before setup. Export `IFW_QA_DEVICE_INPUT` and `IFW_QA_DEVICE_COMPILER_SHA256`
-as described there. For `56a25007` the expected `compiler.json` SHA-256 is
-`e2b63e5386e8f3bc894835a76ca373e5f8cdf1d00bdc234cfb143f617c179735`.
+as described there. For `07e3a7ef` the expected `compiler.json` SHA-256 is
+`29046e1304a256d9eaba8261b22ae771ede7cb1d487de4da543063c6b7f090ce`.
 For the earlier `d0e8d92e` comparison use
 `49a35fc05ef73e8338b7749af3a98b0deb0ea8c8a13265bf134f4b01fadbb088`.
 Retain the verified diagnostic pair through replay.
@@ -183,16 +214,16 @@ python3 -B "$vm/verify_snapshot_batch.py" "${inputs[@]}" "${cases[@]}" \
 Require all four native results, unchanged provisioning, the original
 clock control, the exact diagnostic compiler receipt and the verified
 shutdown and cleanup of every copy. Keep results for `bc7b7918` and
-`d0e8d92e` separate from those for `56a25007`.
+`d0e8d92e` separate from those for `07e3a7ef`.
 
 ### Job Notebook on a separate cold desktop
 
 Append `desktop-consumer` to the preceding `cases` array before starting
 the batch. Use the same order during replay. The child can also run alone
 without any diagnostic build. Place the [verified Job Notebook files](../../desktop-consumer/README.md#native-checks)
-in `$controls/56a250079d0ebbe4f2751c9714648ad801ea706e/local-1218/desktop-consumer-windows-x64`.
+in `$controls/07e3a7efc245916cccf2236985b6cb91d56fd93c/cloud-1219/desktop-consumer-windows-x64`.
 The original Actions archive has SHA-256
-`d4beb96739f67f7a86bb09ed72db2ff1547f02a6d910933fec1437a23cbceb4f`.
+`816eba647eafdf107bdaacad805f27680f3e93ab64f2274a48e3940dbd1c3ce7`.
 For `d0e8d92e`, keep its own files in
 `$controls/d0e8d92e854256ad7416fcade700aa41049c9293/local-1217/desktop-consumer-windows-x64`.
 The earlier Actions archive has SHA-256
@@ -219,12 +250,21 @@ The standard setup can combine all [offline cases](snapshot_batch.py)
 with four private Immich comparisons. Use the original worker kit, its [in-place
 input check](#migrate-the-original-windows-service-profile), the archived
 `b6435a0` control and the shared [synthetic clip](#upload-an-original-video-over-https).
-Keep `video.json` beside the clip. This example uses Bash.
+Keep `video.json` beside the clip. Run from the repository root in Bash
+after creating the private `checks` directory for this candidate. The input check
+records the selected ZIP, worker and original kit in a new directory.
+The check runs without starting either worker. Keep the receipt for replay.
 
 ```bash
+set -euo pipefail
+umask 077
 vm=tools/rust-qa/windows-local/desktop-connection
 kit=artifacts/rust/prototype/3a7713c/checks/upload-new-in-place/windows-in-place-kit
-checks=artifacts/rust/prototype/56a250079d0ebbe4f2751c9714648ad801ea706e/local-1218/checks
+area=artifacts/rust/prototype/07e3a7efc245916cccf2236985b6cb91d56fd93c/cloud-1219
+checks=$(mktemp -d "$area/checks/mixed-inputs-XXXXXXXX")
+python3 -IB tools/rust-qa/prototype/shipping-handover/windows/upload_new_ntfs.py \
+  "$windows_package" --shipping "$kit" --observer "$kit" --check-inputs \
+  --output "$checks/in-place-inputs.json"
 clip_dir=artifacts/rust/prototype/d0e8d92e854256ad7416fcade700aa41049c9293/local-1217/checks/gnome-45-01/video-media
 inputs=("$windows_package" "$windows_receipt" "$new_evidence")
 cases=(pipe-loss ntfs-unchanged no-tray offline-membership membership-interruption
@@ -280,7 +320,7 @@ the original packaged binaries and a fresh synthetic profile per attempt.
 ## Loss of the editor during upload on Windows
 
 Run [the four pipe cases](../../prototype/editor-disconnect.md) in one
-standard console with the Windows x64 ZIP at `56a25007`. Use the original
+standard console with the Windows x64 ZIP at `07e3a7ef`. Use the original
 double-build receipt. The [observer](pipe_loss.py) starts each case with
 an empty temporary profile and a new loopback peer. Each peer holds a
 different request open while the worker detects the editor's exit.
@@ -320,7 +360,7 @@ Windows memory-mapped access is outside this observation.
 ## Start without a notification area
 
 Use the [fresh guest checks](../README.md) with the original Windows x64
-ZIP at `56a25007` and its double-build receipt. Run the offline trial with
+ZIP at `07e3a7ef` and its double-build receipt. Run the offline trial with
 one standard console account.
 
 ```sh
@@ -346,8 +386,8 @@ The tray restart test covers losing an existing notification area.
 
 ## Interrupted uploads and Explorer notifications on one offline console
 
-Use the [fresh guest checks](../README.md) and a new encrypted disk. The
-[observer](clock_notifications.py) accepts the `56a25007`, `6db1b8ec`, `bcb582c1`, `d0e8d92e` or `bc7b7918` Windows x64 ZIP
+Use the [fresh guest checks](../README.md) and a new encrypted disk. Run the
+[observer](clock_notifications.py) with the `07e3a7ef` Windows x64 ZIP
 and its matching double-build receipt. Keep the original `8fb49b5` control
 at `artifacts/rust/prototype/8fb49b5/windows-x64/immich-folder-watch-windows-x64.zip`.
 The supervisor checks its archive, revision and worker digest before boot.
@@ -1162,8 +1202,8 @@ in `installation.json`. Use a separate run for the 512-directory album compariso
 
 ## Live membership changes and Windows naming rules
 
-Use the [fresh guest checks](../README.md) with the original `56a25007`, `d0e8d92e` or
-`bc7b7918` Windows x64 ZIP, its matching double-build receipt and an empty output
+Use the [fresh guest checks](../README.md) with the original `07e3a7ef`
+Windows x64 ZIP, its matching double-build receipt and an empty output
 directory. The [worker observer](album_names.py) runs on a separate
 encrypted NTFS console without a network adapter. It shares the package
 pins and standard-account preflight of the clock trial. No older package
@@ -1464,7 +1504,9 @@ IDs and the account time survive the final repair and uninstall.
 ### Test the two private x64 candidate installers
 
 Use the [candidate checklist](../../../../docs/rust/candidate-checks.md#repeat-the-private-msi-upgrade)
-to obtain the 0.2.2395 and 0.2.2407 installers and receipts.
+to obtain the 0.2.2420 and 0.2.2436 installers and receipts. Use
+0.2.2420 only as the previous installation. The tested successor and
+matching portable ZIP must both be from `07e3a7ef`.
 This trial reuses the event-message checks above. The guest uses the
 exact two prebuilt MSIs. It needs the pinned VC++ runtime installer
 and no WiX packages. The host checks both MSIs and both receipts before
@@ -1497,15 +1539,16 @@ Check the worker start time, shortcut, installed files, event provider,
 mapping history and account clock. The observer sends `stop` and requires
 exit code zero before requesting the successful upgrade.
 
-Run `python3 -B tools/rust-qa/windows-local/desktop-connection/prototype_msi_disc.py "$new_evidence"`
+Run `python3 -B tools/rust-qa/windows-local/desktop-connection/prototype_msi_disc.py "$msi_evidence"`
 after shutdown. Check the original media hashes, every operation receipt
 and both cabinets. For guarded updates retain both `blocked.log` and
 `blocked-worker.log` with their respective receipts and `verified.json`.
 
 For the separate standalone upgrade use the [archived 0.1.4 MSI and
 receipt](../../../../docs/status.md#private-windows-x64-installer) in the
-two predecessor positions. Keep the same 0.2.2407 successor, portable
-package and runtime, and start with a fresh installation. The old
+two predecessor positions. Set `old` to the standalone directory and
+`msi_evidence` to a new path. Repeat both checklist commands on a fresh
+installation with the same 0.2.2436 successor, portable ZIP and runtime. The old
 receipt predates the target field. Both predecessor files must match
 their specific pair of pinned hashes before staging or verification.
 To check the [replacement build](../../../../docs/rust/candidate-artifacts.md#replacement-build-at-a531bdfd),
