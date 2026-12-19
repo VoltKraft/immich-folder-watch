@@ -16,7 +16,7 @@ class Decisions(unittest.TestCase):
     def test_decisions_are_pinned_to_the_reviewed_archives(self):
         table = audit.TABLE.read_text(encoding='utf-8')
         records = audit.decisions(table)
-        self.assertEqual(len(records), 114)
+        self.assertEqual(len(records), 138)
         self.assertEqual(records['self_cell v1.3.0']['sourceLicense'], 'Apache-2.0')
         self.assertEqual(records['cfg_aliases v0.2.2']['sourceLicense'], 'MIT')
         self.assertEqual(records['bytemuck v1.25.2']['sourceLicense'], 'MIT')
@@ -44,6 +44,38 @@ class Decisions(unittest.TestCase):
         audit.verify_grant('bytemuck v1.25.2', decision, {'LICENSE-MIT': changed})
         with self.assertRaisesRegex(ValueError, 'Different MIT terms'):
             audit.verify_grant('sample', decision, {'LICENSE-MIT': changed})
+
+    def test_unicode_data_keeps_both_required_licenses(self):
+        manifest = b'[package]\nname="sample"\nversion="1.0.0"\nlicense="(MIT OR Apache-2.0) AND Unicode-3.0"'
+        files = {'Cargo.toml': manifest, 'Cargo.toml.orig': manifest, 'src/lib.rs': b'// Copyright 2026 Example\n',
+                 'LICENSE-MIT': (audit.ROOT/'rust/audit/notices/accesskit-MIT').read_bytes(),
+                 'LICENSE-UNICODE': (audit.ROOT/'tools/rust-qa/legacy/licenses/Unicode-LICENSE.txt').read_bytes()}
+        decision = dict(sourceLicense='MIT AND Unicode-3.0', grant='LICENSE-MIT', archiveSha256='a'*64)
+        key = 'sample v1.0.0'
+        self.assertEqual(audit.top_level(audit.inspect(key, decision, files, None)), 'MIT AND Unicode-3.0')
+        with self.assertRaisesRegex(ValueError, 'Unavailable license choice'):
+            audit.inspect(key, dict(decision, sourceLicense='MIT'), files, None)
+        files['LICENSE-UNICODE'] = files['LICENSE-UNICODE'][:-50]
+        with self.assertRaisesRegex(ValueError, 'Different Unicode terms'):
+            audit.inspect(key, decision, files, None)
+
+    def test_dpi_requires_both_the_apache_grant_and_libm_terms(self):
+        terms = (audit.ROOT/'rust/audit/notices/accesskit-MIT').read_bytes()
+        apache = (audit.ROOT/'rust/audit/notices/egui-Apache-2.0').read_bytes()
+        files = {'LICENSE': apache.replace(b'[', b'{').replace(b']', b'}'), 'LICENSE-LIBM-MIT': terms,
+                 'src/libm.rs': b'// SPDX-License-Identifier: MIT'}
+        decision = dict(sourceLicense='Apache-2.0 AND MIT', grant='LICENSE')
+        audit.verify_grant('dpi v0.1.2', decision, files)
+        for path in files:
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                audit.verify_grant('dpi v0.1.2', decision, {**files, path: b''})
+
+    def test_third_party_credit_cannot_be_replaced_by_another_mit_copy(self):
+        terms = (audit.ROOT/'rust/audit/notices/accesskit-MIT').read_bytes()
+        files = {'LICENSE-MIT': terms, 'LICENSE-THIRD-PARTY': terms}
+        for key in ('atomic-waker v1.1.2', 'futures-lite v2.6.1'):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'Changed third-party terms'):
+                audit.verify_grant(key, dict(sourceLicense='MIT', grant='LICENSE-MIT'), files)
 
     def test_candidate_rejects_changed_coverage_and_source_evidence(self):
         key = 'sample v1.2.3'

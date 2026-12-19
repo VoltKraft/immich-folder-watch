@@ -123,6 +123,15 @@ new login receipt comparison. Two historical login tests initially lacked
 `00ef48f4` and a private historical result was unavailable. The actual
 signed desktop transition, guest login, logout and performance remain open.
 
+### Third Cargo source review
+
+Another 24 decisions bring the [source review](rust/cargo-license-decisions.md)
+to 138 of 271 keys. The original source reports matched at SHA-256
+`94fc162a4377fd672bba73abf3c7a25a27dcf5cec986e8a3413cc8bbed04736b`.
+All 103 Cargo controls passed. Check donor notices and the descriptions
+derived from UAX #44 separately. The remaining 133 source decisions
+and the actual package assessment are open.
+
 ## Cloud handoff after the upload stop fix
 
 Use the [Cloud instructions](rust/codex-cloud.md) on `rewrite/rust` and

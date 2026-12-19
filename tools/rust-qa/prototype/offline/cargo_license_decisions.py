@@ -19,9 +19,9 @@ finally:
 
 ROOT = native.QA.parents[1]
 TABLE = ROOT / 'docs/rust/cargo-license-decisions.md'
-TABLE_SHA = '3d18e740030a0a520de5c9e3386d462dc684d3d597352b9d07af158728380409'
-RECORDS_SHA = '427463ec383532f63b6bcad636d60fb7170c3b71f26efcebcde7b149429ba91e'
-TARGETS_SHA = '04b5a9b84c7e62fc51225af2792e79ed62efb6a67222c7a1474dbdb6c6c8e8ae'
+TABLE_SHA = '67a9f17cfa2d9c06fd756d50407fdb782a7cbf68392920df8364152dd92cc530'
+RECORDS_SHA = 'ae17723e097831b0384c4ac57087e6f08f2cb828ef45e2e8df368f07a2525aee'
+TARGETS_SHA = 'a4f13213ea07051375315b383d6edfa51bd6dcebe2878c9c28c051c71f1bb2dc'
 OPEN_KEYS_SHA = '9b5ff82caf14a811103454c42df252819827552e840378102d03e7b5ec1b8da2'
 
 
@@ -37,6 +37,14 @@ def decisions(text):
     return prior
 
 
+def top_level(decision):
+    """Only these reviewed file-specific additions are absent from Cargo's top-level choice."""
+    selection = decision['sourceLicense']
+    if selection in ('MIT AND BSD-3-Clause', 'MIT AND CC0-1.0'):
+        return 'MIT'
+    return selection
+
+
 def verify_grant(key, decision, files):
     """Compare the complete permission and warranty terms. Preserve the original, including all credits."""
     def normalized(data):
@@ -48,8 +56,8 @@ def verify_grant(key, decision, files):
         actual = normalized((ROOT/grant).read_bytes())
     else:
         actual = normalized(files[grant])
-    choice = decision['sourceLicense'].split(' AND ')[0]
-    if choice == 'MIT':
+    choice = top_level(decision)
+    if choice in ('MIT', 'MIT AND Unicode-3.0'):
         reference = normalized((ROOT / 'rust/audit/notices/accesskit-MIT').read_bytes())
         if key == 'bytemuck v1.25.2':
             # SPDX MIT explicitly permits this insertion. Preserve it in the actual notice.
@@ -58,15 +66,31 @@ def verify_grant(key, decision, files):
         require(actual.endswith(reference), 'Different MIT terms for '+key)
         if key == 'uuid v1.29.3':
             require(reference in normalized(files['src/rng.rs']), 'Missing getrandom grant')
-    elif choice == 'Unicode-3.0':
+        if key in ('atomic-waker v1.1.2', 'futures-lite v2.6.1'):
+            third = files['LICENSE-THIRD-PARTY']
+            require(sha(third) == '6226d0632e2e1a80c23597e964da9812ae193c535fe058154afb034e94167aa5'
+                    and normalized(third).endswith(reference), 'Changed third-party terms for '+key)
+        if choice == 'MIT':
+            return
+        actual = normalized(files['LICENSE-UNICODE'])
+    if choice in ('Unicode-3.0', 'MIT AND Unicode-3.0'):
         reference = (ROOT / 'tools/rust-qa/legacy/licenses/Unicode-LICENSE.txt').read_bytes()
         terms = normalized(reference).partition(b'NOTICE TO USER:')[2]
-        require(terms and terms in actual and b'SPDX-License-Identifier: Unicode-3.0' in actual,
+        marker = b'SPDX-License-Identifier: Unicode-3.0' if choice == 'Unicode-3.0' else b'UNICODE LICENSE V3'
+        require(terms and terms in actual and marker in actual,
                 'Different Unicode terms for '+key)
     else:
         reference = normalized((ROOT / 'rust/audit/notices/egui-Apache-2.0').read_bytes())
-        require(decision['sourceLicense'] == 'Apache-2.0' and actual == reference,
-                'Different Apache terms for '+key)
+        if choice == 'Apache-2.0 AND MIT' and key == 'dpi v0.1.2':
+            # Only the appendix placeholders use braces in this archive.
+            terms, appendix = reference.split(b'APPENDIX:')
+            reference = terms + b'APPENDIX:' + appendix.replace(b'[', b'{').replace(b']', b'}')
+            mit = normalized((ROOT / 'rust/audit/notices/accesskit-MIT').read_bytes())
+            require(mit in normalized(files['LICENSE-LIBM-MIT'])
+                    and b'SPDX-License-Identifier: MIT' in files['src/libm.rs'], 'Missing libm grant')
+        else:
+            require(choice == 'Apache-2.0', 'Unsupported selection for '+key)
+        require(actual == reference, 'Different Apache terms for '+key)
 
 
 def inspect(key, decision, files, credits):
@@ -81,7 +105,11 @@ def inspect(key, decision, files, credits):
             and 'license-file' not in manifest and 'license-file' not in original,
             'Changed Cargo declaration for '+key)
     declared = declared.replace('/', ' OR ')
-    require(decision['sourceLicense'].split(' AND ')[0] in declared.split(' OR '), 'Unavailable license choice for '+key)
+    if declared == '(MIT OR Apache-2.0) AND Unicode-3.0':
+        choices = ['MIT AND Unicode-3.0', 'Apache-2.0 AND Unicode-3.0']
+    else:
+        choices = declared.split(' OR ')
+    require(top_level(decision) in choices, 'Unavailable license choice for '+key)
     if 'grant' in decision:
         verify_grant(key, decision, files)
 
@@ -152,7 +180,7 @@ def compare(records, report):
         files = {path: dict(sha256=record['sha256'], ranges=record['ranges'])
                  for path, record in row['files'].items()}
         require(row['archiveSha256'] == item['archiveSha256'] and row['compilerTree'] == item['compilerTree']
-                and row['selected'] == item['sourceLicense'].split(' AND ')[0]
+                and row['selected'] == top_level(item)
                 and package['declared'] == item['declared']
                 and not row['grants'] and row['notices'] == item['notices'] and files == item['files'],
                 'Changed candidate evidence for '+key)
