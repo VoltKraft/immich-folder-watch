@@ -438,6 +438,11 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         self.assertIn("runs-on: ${{ matrix.runner }}", compile_job)
         self.assertEqual(re.findall(r"arch: (\w+), runner: ([\w-]+)", compile_job),
                          [("x64", "windows-2025"), ("arm64", "windows-11-arm")])
+        self.assertIn("--consumer-only", compile_job)
+        self.assertNotIn("--windows-worker", compile_job)
+        self.assertIn("gnullvm.py fetch", jobs["payload"])
+        self.assertIn('gnullvm.py build "$ARCH" "$GITHUB_SHA"', jobs["payload"])
+        self.assertIn('--cross-inputs "$RUNNER_TEMP/llvm-inputs"', jobs["payload"])
         self.assertIn("runs-on: windows-2025", link)
         self.assertIn("arch: [x64, arm64]", link)
         for job in (compile_job, link):

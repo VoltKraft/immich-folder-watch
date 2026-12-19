@@ -1,5 +1,5 @@
 name: Private Rust Flatpak candidates
-run-name: Private Linux portable and Flatpak builds for x64 and experimental ARM64 at ${{ github.sha }}
+run-name: Paired Linux portable and Flatpak builds for x64 and experimental ARM64 at ${{ github.sha }}
 
 on:
   push:

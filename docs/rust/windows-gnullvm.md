@@ -160,20 +160,17 @@ native object. This tests the final link. The Cloud run used staged
 invocations while fixing the ARM64 input and path. A second independent
 clean build of the whole toolchain remains outstanding.
 
-## Before adopting this target
+## Before distribution
 
 1. Pin and reconstruct the [runtime sources and notices](mingw-rights.md),
    including header provenance. Confirm the two target support levels,
    OS baselines, unwinding and hardening. The PE flags alone cannot
    establish equivalence to the original protections.
-2. Keep the [existing launcher](../../rust/apps/windows-portable-start/main.rs)
-   for the MSVC candidate. Its explicit system-only load of
-   `VCRUNTIME140.dll` would still block the alternative on a clean guest.
-   For a new target remove that precondition in the matching starter,
-   check the two sibling files, retain argument handling and regenerate
-   [its import check](../../tools/rust-qa/prototype/build_windows_launcher.py).
-   Keep the [old missing-runtime control](../../tools/rust-qa/prototype/shipping-handover/windows/portable_runtime.py)
-   for old packages. Add a clean-machine success case for the new pair.
+2. Check the [new starter](../../rust/apps/windows-portable-start/main.rs)
+   for the GNU LLVM candidate. It checks both sibling files and keeps
+   argument handling. Run the [old missing-runtime control](../../tools/rust-qa/prototype/shipping-handover/windows/portable_runtime.py)
+   only with an old MSVC starter and matching binaries. On the new
+   package verify a clean start without installing a redistributable.
 3. Rebuild compiler receipts, portable and MSI inventories, notices,
    source and relink kits and both MSI architectures from one approved
    revision. Include installer actions, resources and all remaining

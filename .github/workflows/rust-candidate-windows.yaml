@@ -31,7 +31,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Check native worker receipt input bytes
+      - name: Check receipt input bytes
         shell: pwsh
         run: python -IB tools/rust-qa/test_receipt_checkout.py
 
@@ -39,14 +39,14 @@ jobs:
         shell: bash
         run: bash tools/rust-qa/install-toolchain.sh "$NATIVE_TARGET"
 
-      - name: Compile the product desktop and event messages
+      - name: Compile the independent x64 fixture and native event messages
         shell: pwsh
         run: |
           . ./tools/rust-qa/enter-windows-build.ps1 -Architecture $env:ARCH
-          $options = @('--target', $env:NATIVE_TARGET)
-          if ($env:ARCH -eq 'arm64') { $options += '--product-only' }
-          python -B tools/rust-qa/gui/prototype_build.py @options
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ($env:ARCH -eq 'x64') {
+            python -B tools/rust-qa/gui/prototype_build.py --target $env:NATIVE_TARGET --consumer-only
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
           python -B tools/rust-qa/platform-logs/build_message_dll.py --revision $env:GITHUB_SHA --target $env:NATIVE_TARGET --output artifacts/rust/local-vm-inputs/message-resource
           exit $LASTEXITCODE
 
@@ -58,26 +58,18 @@ jobs:
           python -B tools/rust-qa/prototype/msi/process_guard.py $env:ARCH $env:GITHUB_SHA $guard
           if ($LASTEXITCODE) { throw 'Guard compilation failed' }
 
-      - name: Compile the launcher and worker
+      - name: Compile the CRT-free starter
         shell: pwsh
         run: |
           . ./tools/rust-qa/enter-windows-build.ps1 -Architecture $env:ARCH
           $out = New-Item -ItemType Directory -Path artifacts/rust/local-vm-inputs/prototype-worker
-          $env:CARGO_HOME = Join-Path $env:GITHUB_WORKSPACE 'artifacts/rust/cargo-home'
-          $env:CARGO_TARGET_DIR = Join-Path $env:GITHUB_WORKSPACE 'artifacts/rust/prototype-worker-build'
-          python -B tools/rust-qa/workspace_sources.py $env:NATIVE_TARGET --fetch --output (Join-Path $out.FullName 'sources.json') | Out-Null
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B tools/rust-qa/prototype/build_windows_launcher.py $out.FullName --target $env:NATIVE_TARGET
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Set-Location rust
-          python -B ../tools/rust-qa/prototype/portable_units.py --windows-worker $out.FullName --revision $env:GITHUB_SHA --target $env:NATIVE_TARGET
           exit $LASTEXITCODE
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: windows-compiler-${{ matrix.arch }}-${{ github.sha }}
+          name: windows-support-${{ matrix.arch }}-${{ github.sha }}
           path: |
-            artifacts/rust/local-vm-inputs/prototype-desktop/
             artifacts/rust/local-vm-inputs/prototype-worker/
             artifacts/rust/local-vm-inputs/message-resource/
             artifacts/rust/local-vm-inputs/process-guard/
@@ -100,7 +92,7 @@ jobs:
       matrix:
         arch: [x64, arm64]
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       ARCH: ${{ matrix.arch }}
     steps:
@@ -110,24 +102,45 @@ jobs:
           fetch-depth: 0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: windows-compiler-${{ matrix.arch }}-${{ github.sha }}
+          name: windows-support-${{ matrix.arch }}-${{ github.sha }}
           path: artifacts/compiled
 
       - name: Check the guarded installer recipe before packaging
         run: |
           python3 -IB -m unittest discover -s tools/rust-qa/prototype/msi -p test_candidate.py
+          python3 -IB -m unittest discover -s tools/rust-qa/prototype/msi -p test_application_licenses.py
           python3 -IB -m unittest discover -s tools/rust-qa/prototype/offline -p test_notice_inventory.py
+          python3 -IB -m unittest discover -s tools/rust-qa/prototype -p 'test_gnullvm*.py'
 
-      - name: Reconstruct the reviewed source inventory and compare two portable packages
+      - name: Compile the reviewed applications and replay both links on Linux
         shell: bash
         run: |
           bash tools/rust-qa/install-toolchain.sh x86_64-unknown-linux-gnu
           export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH"
           export CARGO_HOME="$PWD/artifacts/rust/cargo-home"
-          python3 -B tools/rust-qa/workspace_sources.py x86_64-unknown-linux-gnu --fetch > /dev/null
+          python3 -B tools/rust-qa/workspace_sources.py x86_64-unknown-linux-gnu --fetch --output artifacts/compiled/prototype-worker/sources.json > /dev/null
           python3 -B -c 'import runpy; runpy.run_path("tools/codeql-rust/stage.py")["prepare_gui"](True)'
           python3 -B tools/rust-qa/native-notice-input.py cache --fetch-missing
           python3 -B tools/rust-qa/combined-profile/run.py --output artifacts/rust/combined-profile/runs/candidate
+          python3 -IB tools/rust-qa/prototype/gnullvm.py fetch "$ARCH" "$RUNNER_TEMP/llvm-inputs"
+          # The pinned COFF path validator uses ntpath.isreserved from Python 3.13.
+          python=( "$RUNNER_TOOL_CACHE"/Python/3.13.*/x64/bin/python3.13 )
+          test "${#python[@]}" = 1 && test -x "$python" || exit 1
+          echo "CROSS_PYTHON=$python" >> "$GITHUB_ENV"
+          "$python" -IB tools/rust-qa/prototype/gnullvm.py build "$ARCH" "$GITHUB_SHA" "$RUNNER_TEMP/llvm-inputs" "$RUNNER_TEMP/gnu-build" artifacts/compiled
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-compiler-${{ matrix.arch }}-${{ github.sha }}
+          path: artifacts/compiled/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Compare two portable packages
+        shell: bash
+        run: |
+          export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH"
+          export CARGO_HOME="$PWD/artifacts/rust/cargo-home"
           for role in desktop worker; do
             zip -qj "artifacts/$role.zip" "artifacts/compiled/prototype-$role/"*
           done
@@ -157,7 +170,7 @@ jobs:
           mkdir artifacts/kit
           tar -xf artifacts/windows-x64-sources.tar -C artifacts/kit
           cp artifacts/kit/reference/portable-package.json artifacts/payload/windows-package.json
-          python3 -B artifacts/kit/replay.py --work "$RUNNER_TEMP/offline"
+          "$CROSS_PYTHON" -B artifacts/kit/replay.py --work "$RUNNER_TEMP/offline" --cross-inputs "$RUNNER_TEMP/llvm-inputs"
           cd artifacts
           sha256sum windows-x64-sources.tar desktop.zip worker.zip > SHA256SUMS
           sha256sum --strict --check SHA256SUMS
@@ -300,6 +313,7 @@ jobs:
             '.revision == $revision and .architecture == $arch
              and .processGuard.revision == $revision and .processGuard.architecture == $arch
              and .processGuard.target == .target
+             and .applicationTarget == (.target | sub("msvc$";"gnullvm"))
              and .processGuard.name == "process-guard.dll"
              and .processGuard.imports == {"kernel32.dll":["CloseHandle","CreateToolhelp32Snapshot","GetLastError","Process32FirstW","Process32NextW"],"msi.dll":["#145"]}
              and .processGuard.sha256 == .processGuard.repeatedSha256
@@ -347,9 +361,13 @@ jobs:
             [.files[] | select(.SPDXID == "SPDXRef-MessageSource"
               or (.fileName | endswith("/ImmichFolderWatchMessages.dll")))] as $messages
             | ($messages | length) == 2 and all($messages[]; .licenseConcluded == "AGPL-3.0-only")
-              and ([.files[] | select(.licenseConcluded == "NOASSERTION")] | length) == 7
+              and .packages[0].licenseDeclared == "AGPL-3.0-only" and .packages[0].licenseConcluded == "NOASSERTION"
+              and ([.files[] | select(.licenseConcluded == "NOASSERTION") | .fileName | split("/")[-1]] | sort)
+                == ["immich-folder-watch-worker.exe", "immich-folder-watch.exe", "third-party-notices.zip"]
+              and any(.files[]; (.fileName | endswith("/immich-folder-watch.exe")) and .licenseInfoInFiles == ["OFL-1.1"])
               and ([.files[] | select(.licenseConcluded == "NONE") | .fileName | split("/")[-1]] | sort)
-                == ["REVISION.txt", "SHA256SUMS"]
+                == ["REVISION.txt", "SHA256SUMS", "Start-Immich-Folder-Watch-compiler.json",
+                    "immich-folder-watch-compiler.json", "immich-folder-watch-worker-compiler.json"]
               and any(.files[]; (.fileName | endswith("/README.md")) and .licenseConcluded == "AGPL-3.0-only")
               and any(.files[]; (.fileName | endswith("/LICENSE")) and .licenseConcluded == "LicenseRef-FSF-Verbatim")
               and .hasExtractedLicensingInfos[0].licenseId == "LicenseRef-FSF-Verbatim"'

@@ -1,5 +1,14 @@
 # Project Status
 
+## Private LLVM-MinGW transition
+
+The [Windows recipe](rust/windows-gnullvm.md) now uses the system UCRT
+and a starter without a Visual C++ prerequisite. Four isolated links
+reproduced on Linux. Both staged payloads passed static application
+and notice checks with synthetic starter receipts. The paired hosted
+build and both local x64 runs still need separate evidence. Keep the
+preceding MSI for the upgrade. Do not mix the Windows compiler records.
+
 ## Private source-built MSI and four packages at 0caf8165
 
 **Use the [paired handover](rust/candidate-0caf8165.md) for private

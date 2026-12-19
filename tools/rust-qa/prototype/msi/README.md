@@ -6,7 +6,9 @@
 runs on a push touching that workflow on `rewrite/rust`. It also accepts
 manual dispatch on that branch where GitHub makes dispatch available.
 Use the same full commit as the [Linux candidates](../flatpak/README.md).
-The Windows runners only compile. The Linux jobs assemble two portable ZIPs
+The Windows runners compile native support files and bind the MSI.
+The Linux jobs [cross-compile and replay](../../../../docs/rust/windows-gnullvm.md)
+the editor and worker, then assemble two portable ZIPs
 per architecture from the compiler outputs, compare them, and verify the
 [MSI contents](inventory.md). No job installs, signs or publishes a package.
 
@@ -26,7 +28,10 @@ the shipping version or upgrade the published WPF product.
 For each successful run retain the original Actions digests and artifacts
 with the run ID and full commit. Retention on Actions is 14 days.
 
-- `windows-compiler-<arch>-<sha>` contains the original images and receipts.
+- `windows-support-<arch>-<sha>` contains the native starter, event
+  resource and guard with their receipts.
+- `windows-compiler-<arch>-<sha>` adds both application images, the
+  Linux host vendor receipt and the two final link records.
 - `windows-payload-<arch>-<sha>` contains the portable archive and message
   compiler outputs plus `process-guard/` with the native DLL and its
   receipt. Use `x64` or `arm64` for `<arch>`.

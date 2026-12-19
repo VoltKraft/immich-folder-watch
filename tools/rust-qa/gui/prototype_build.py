@@ -58,7 +58,9 @@ def main():
     output = ROOT / 'artifacts/rust/local-vm-inputs'
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--target', choices=windows_codegen.ARCHITECTURES, default=windows_codegen.TARGET)
-    parser.add_argument('--product-only', action='store_true', help='omit the independent desktop fixture')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--consumer-only', action='store_true', help='build only the independent desktop fixture')
+    modes.add_argument('--product-only', action='store_true', help='omit the independent desktop fixture')
     args = parser.parse_args()
     target = args.target
     subprocess.run([sys.executable, str(gui.parent / 'check-toolchain.py'), target], check=True)
@@ -75,8 +77,9 @@ def main():
         # Launch from repository root to select only the verified directory source in the private Cargo home.
         registry_digest = source_profile.sha(Path(tmp) / 'r/registry-sources.json')
         revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
-        compile_desktop(package, 'immich-folder-watch.exe', target, env, output/'prototype-desktop',
-                        registry_digest, revision)
+        if not args.consumer_only:
+            compile_desktop(package, 'immich-folder-watch.exe', target, env, output/'prototype-desktop',
+                            registry_digest, revision)
         if not args.product_only:
             compile_desktop(consumer, 'job-notebook.exe', target, env, output/'desktop-consumer',
                             registry_digest, revision)
