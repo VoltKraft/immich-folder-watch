@@ -2,6 +2,8 @@
 
 The [ten requirements](../rust-rewrite-plan.md#product-parity-matrix)
 apply to the private packages from `56a250079d0ebbe4f2751c9714648ad801ea706e`.
+The [blocked summary trial](../status.md#stop-during-a-committed-upload-after-56a25007)
+failed on Linux x64. Keep this package for comparison only.
 The [previous comparisons](candidate-6db1b8ec-parity.md) provide
 controls. A dash means that the new package has no verified result
 for this row yet. Both ARM64 targets require package builds only.

@@ -33,9 +33,11 @@ remain available for follow-up.
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548905)
 and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548914)
 builds passed at `56a250079d0ebbe4f2751c9714648ad801ea706e`.
-The [current parity table](candidate-56a25007-parity.md) covers the
+[The blocked summary comparison](../status.md#stop-during-a-committed-upload-after-56a25007) disqualified `56a25007`. The local fix passed all nine Linux trials. Work stopped at the operator’s request before repackaging.
+
+The [package parity table](candidate-56a25007-parity.md) covers the
 application-selected recovery and settings paths. The previous x64
-results are controls. Use the verified packages for native testing.
+results are controls. This package is excluded from release consideration.
 
 [All 777 Rust tests](../status.md#private-packages-at-56a25007) passed. Two Fedora builds reproduced the inventory worker and receipt. Both experimental ARM64 package builds passed.
 

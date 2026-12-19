@@ -1409,7 +1409,11 @@ impl UploadWorker {
                 .deadline
                 .filter(|due| *due > now || !flush_uploads || window.gave_debounce_grace);
         }
-        if let Some(journal) = &mut self.pending_uploads {
+        // On Stop, publish completed removals and late arrivals together in
+        // preserve_uploads_on_stop. Keep the last durable queue until then.
+        if !self.stop_requested.load(Ordering::Acquire)
+            && let Some(journal) = &mut self.pending_uploads
+        {
             journal.save()?;
         }
         if let Some(journal) = &mut self.cleanup_history {

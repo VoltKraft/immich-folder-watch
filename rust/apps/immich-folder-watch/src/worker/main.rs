@@ -506,12 +506,13 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
     worker.use_album_checkpoints(removal_history);
     let (stop, mut stopped) = tokio::sync::oneshot::channel::<()>();
     let (stop_monitor, monitor_stopped) = tokio::sync::oneshot::channel::<()>();
+    let stop_requested = worker.stop_signal();
     if verb == "watch" {
         worker.enable_upload_batching(Duration::from_secs(
             settings.watch.batch_interval_seconds as u64,
         ));
         record(profile, settings, activity::Event::WatchStarted);
-        let stop_requested = worker.stop_signal();
+        let stop_requested = stop_requested.clone();
         std::thread::spawn(move || {
             for line in io::stdin().lock().lines() {
                 if !matches!(line, Ok(ref command) if command.trim() != "stop") {
@@ -598,6 +599,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
             },
         };
         let mut conflict = None;
+        let mut final_summary = None;
         loop {
             let started = tokio::time::Instant::now();
             // An independent profile may have claimed a destination while
@@ -692,6 +694,12 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
                     summary["nativeWatchRegistrations"] = watches.registrations().into();
                     summary["nativeWatchWarnings"] = watches.warnings().collect::<Vec<_>>().into();
                 }
+                // A slow reader can block this write after the transfer has committed.
+                // Finish the local inventory first when Stop arrived during the scan.
+                if verb == "watch" && stop_requested.load(std::sync::atomic::Ordering::Acquire) {
+                    final_summary = Some(summary);
+                    break;
+                }
                 if let Err(error) = emit(summary) {
                     if verb != "watch" {
                         return Err(error);
@@ -776,6 +784,12 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
                     );
                     detail
                 })?;
+        }
+        if let Some(summary) = final_summary
+            && let Err(error) = emit(summary)
+            && !lost_watch_reader(error.as_ref())
+        {
+            report_error = Some(error);
         }
         if let Some(error) = conflict {
             return Err(error);

@@ -17,9 +17,11 @@ the previous packages as controls.
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548905)
 and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548914)
 builds passed at `56a250079d0ebbe4f2751c9714648ad801ea706e`.
-The [current parity table](rust/candidate-56a25007-parity.md) covers the
+[The blocked summary comparison](#stop-during-a-committed-upload-after-56a25007) disqualified `56a25007`. The local fix passed all nine Linux trials. Work stopped at the operator’s request before repackaging.
+
+The [package parity table](rust/candidate-56a25007-parity.md) covers the
 application-selected recovery and settings paths. The previous x64
-results are controls. Use the verified packages for native testing.
+results are controls. This package is excluded from release consideration.
 
 The native desktop workflow reported 82 unfinished runs on December 18.
 Some had finished both Linux jobs and were waiting for Windows ARM64.
@@ -24832,6 +24834,86 @@ The archived downloads remain unchanged.
 | `gnome-guests-qa-01/logout-preflight-01.sha256` | `709ac10ae619ef5034e84e35f2c878427e716ec60580186e273d0dec9566bc71` |
 | `gnome-guests-qa-01/logout-run-01-failed.sha256` | `8d3a5d962c9557dfe6cff7a60ae3760f8b0f7cc118cbd02566c0a6ff369d0d82` |
 | `guide-0ca47a98.md` | `f4454015284cbc93fceca83d3ed8074e21c8864b0cfc537afec2d56f6c8e0855` |
+
+### Stop during a committed upload after 56a25007
+
+On December 19 the operator requested a stop after the running checks.
+Keep `56a25007` as a failed control. The change below has only a local
+Linux x64 development build. No replacement package was requested from CI
+at this checkpoint. The draft stays open.
+
+Two further GDM logout runs on the original package passed. The peer
+released the held reply 219 and 207 ms after logout began. Each stopped
+profile had one mapping, an empty generation 2 and a generation 3 with
+`late.png` matching both the directory and file stamp. On login each
+worker sent that file once and the next scan sent nothing. The first
+[failed logout](#gnome-logout-with-a-late-arrival-at-56a25007) has no
+journal snapshot. Its exact interruption point remains unknown.
+
+The private Linux comparison in `checks/stop-boundary-01` reproduced a
+specific omission independently of GDM. Start a watch with three
+synthetic PNGs under a private user, network and temporary filesystem.
+After the baseline, hold the complete `held.png` request, add `late.png`,
+close stdin and observe ping EOF before releasing the reply. Compare
+ordinary exit, a blocked then drained stdout and termination of the
+owned worker while the summary write is blocked. For the latter two,
+leave exactly 18 bytes free in a 4,096-byte pipe for the transfer-end
+event. Verify the blocked write, committed first mapping and account
+clock before draining the pipe or sending SIGTERM. Reopen each profile
+twice. The package passed both controls. After SIGTERM its newest slot
+was empty at generation 2. Neither restart uploaded the late arrival.
+Both local originals were intact.
+
+When Stop is already observed during the scan, the worker now publishes
+the completed removal and newly discovered arrivals in the same journal
+save. It drains notifications and saves the final inventory before
+writing the summary. This cannot cover process loss before the inventory
+can run. The regression test checks the durable queue before and after
+that save and reopens the profile.
+
+The debug worker used base `fd9ecfe0f75b4cab3c8d69b66ac7dc078983278e`
+and the exact three-file patch recorded below. All 232 selected tests
+and four separate TLS cases passed. The lint run succeeded with an
+unused variable warning from hyper-util. All three repetitions of the
+three-case comparison passed, including three confirmed SIGTERM exits.
+Generation 2 held the late arrival with matching stamp and root. Each
+restart pair uploaded one then zero files and left generation 3 empty.
+The [four editor disconnect cases](../tools/rust-qa/prototype/editor-disconnect.md)
+also passed on each worker, along with five observer tests. The build
+tree, temporary profiles and 34,799,760-byte debug worker were removed.
+Its original digest remains in the receipt and first line of SHA256SUMS.
+The six other listed files remain available.
+
+Twelve more Open logs button trials passed on the original Flatpak.
+All twelve reports show `fileManager.settled=false`. The sandbox path
+did not carry the six intended delay labels. Count all twelve as
+immediate trials. The separate two-second delay series was prepared
+and never started. The intermittent failure remains unresolved.
+
+At shutdown Nextcloud was running and no QEMU test guest remained.
+On a future resumption build both x64 and both experimental ARM64
+packages from one corrected revision. Repeat the blocked summary,
+editor loss and GNOME logout checks with the packaged workers before
+crediting any new native results. The [parity table](rust/candidate-56a25007-parity.md)
+records the earlier coverage only. Windows installation, NTFS recovery,
+performance, the remaining native comparisons and RI-AC09 remain open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-guests-qa-02/logout-run-02.sha256` | `b63e4fc60dc147b7126ea14bc0ae78246f5ebcac3aaa394b30cc1dd97c011521` |
+| `gnome-guests-qa-02/logout-run-03.sha256` | `d47f874451d7233d314d3dccfd68b0636440f2bbc33da8dc3871f5e1380dca0d` |
+| `stop-boundary-01/preparation.sha256` | `88c9fca5284d0412e1af273025a91fd438a5669f5fe018acbc684535e698bf95` |
+| `stop-boundary-01/candidate-01/evidence.sha256` | `6bdd63cbc7ff0be23fcdc2de23ea2b035650b99306439c895196a65ba4822a77` |
+| `stop-boundary-01/comparison-01/evidence.sha256` | `aaa2e3e1079250ed1853f01846c3d93487569d362e11aff70874d215f0a3bb0c` |
+| `stop-boundary-01/comparison-02/evidence.sha256` | `288e577d35e52394c4aed1c1a3c2580e3c9a6f67b2ed3a89c3661e4fa7bd71a3` |
+| `stop-boundary-01/comparison-03/evidence.sha256` | `fc1058b30c896dbf980fe295fe2d8ef5a8a82295ee5409028aea171df787976b` |
+| `stop-boundary-01/disconnect-package-01/evidence.sha256` | `e8e4008af9d88996323a3bd2ca30fa02463189a7a0fac3bfd41ce9985752740a` |
+| `stop-boundary-01/disconnect-corrected-01/evidence.sha256` | `6ccc60d2919c68a3e25e7ffe33418223e738cd08c2690f4628214af6061343fd` |
+| `worker-test-prep-01/run-stop-01/receipt.json` | `34825cde15226acd929ef55db8c54890adfd7adc52f8e555984650cc16877d59` |
+| `worker-test-prep-01/run-stop-01/worker.patch` | `873d717a6884ca55c71ee6f97c774ce1743b810e269be02f30e8beab33cfde94` |
+| `worker-test-prep-01/run-stop-01/SHA256SUMS` | `687738f9f8a054b34e74703e3d43effbeaed1650b14ff07504ddd4ab39067cb6` |
+| `linux-flatpak-qa-01/logs-locations-01/results.json` | `ccc7a25a5c46e9cf5ffa3ceed414889dd2fb1d5f4bb5f354c564b7d1a3b6a744` |
+| `linux-flatpak-qa-01/logs-locations-01/evidence.sha256` | `23ed60aebacb94c84b7313feaf19d0c8314160bd8e4252ca542b78f2b1940851` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

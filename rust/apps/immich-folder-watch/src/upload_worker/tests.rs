@@ -1425,6 +1425,69 @@ async fn editing_an_already_queued_retry_keeps_it_behind_new_uploads() {
 }
 
 #[tokio::test]
+async fn stop_during_upload_publishes_the_late_arrival_without_an_empty_generation() {
+    if restart_ran_in_child() {
+        return;
+    }
+    let fixture = Fixture::new();
+    fixture.write("existing.jpg", b"baseline");
+    let profile = fixture.0.join("profile");
+    let resume = |worker: &mut UploadWorker| {
+        worker
+            .resume_uploads(Directory::open_root(&profile).unwrap(), &profile, &[52; 32])
+            .unwrap();
+    };
+    let (mut worker, storage) = fixture.start("uploadNew", 1);
+    resume(&mut worker);
+    let server = Server::default();
+    worker.scan_with(&server).await.unwrap();
+    fixture.write("held.jpg", b"first");
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    let account = worker.account.clone();
+    let published = || {
+        pending::Journal::open(
+            Directory::open_root(&profile).unwrap(),
+            &profile,
+            &[52; 32],
+            &account,
+        )
+        .unwrap()
+        .entries
+    };
+    let before = published();
+    assert_eq!(before.len(), 1);
+    let late = fixture.0.join("media/late.jpg");
+    let stop = worker.stop_signal();
+    server.on_upload.replace(Some(Box::new(move || {
+        fs::write(late, b"second").unwrap();
+        stop.store(true, Ordering::Release);
+    })));
+    let report = worker.scan_with(&server).await.unwrap();
+    assert_eq!((report.uploaded, report.failed), (1, 0));
+    assert!(fixture.mapping(&worker, "held.jpg").is_some());
+    assert_eq!(published(), before);
+    worker.preserve_uploads_on_stop().unwrap();
+    let after = published();
+    assert_eq!(after.len(), 1);
+    assert_ne!(after, before);
+    drop(worker);
+    storage.shutdown().unwrap();
+
+    let (mut worker, storage) = fixture.start("uploadNew", 2);
+    resume(&mut worker);
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 0);
+    assert_eq!(
+        *server.uploads.borrow(),
+        [b"first".to_vec(), b"second".to_vec()]
+    );
+    storage.shutdown().unwrap();
+}
+
+#[tokio::test]
 async fn final_inventory_preserves_filtered_arrivals_and_live_edits_only() {
     if restart_ran_in_child() {
         return;
