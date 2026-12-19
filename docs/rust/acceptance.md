@@ -42,7 +42,13 @@ runs are **pending**. Prior results below are historical controls only.
 | SQLite and profile return | Two 320,000-row Rust copy probes, signed-worker snapshots and [nine independent C# reads](../status.md#packaged-worker-and-c-readback) passed. | Installed WPF and Flatpak transitions, NTFS and native recovery on both x64 platforms |
 | Desktop | Private portal tests and both hosted GNOME smoke tests passed. | Two timed Open logs trials, chooser and tray, accessibility, graphics and paired exchange |
 | Package verification | All [four packages and 20 archives](candidate-artifacts.md#upload-stop-at-07e3a7ef) passed. The two MSI upgrade inputs matched. | Both real MSI upgrades, repairs and removal, native offline rebuilds and signed Flatpak return |
-| RI-AC09 | [254 historical source decisions](cargo-notice-review-07e3a7ef.md), notices, five fonts, both MSI inventories and eight compiler package lists matched. | [17 historical source decisions](cargo-notice-review-07e3a7ef.md#review-of-the-last-25-keys), installed credits, [Linux relink materials](wayland-license-07e3a7ef.md), executable and runtime terms, [MSI conclusions and WiX operator terms](wix-license-07e3a7ef.md) |
+| RI-AC09 | [261 historical source decisions](cargo-notice-review-07e3a7ef.md), notices, five fonts, both MSI inventories and eight compiler package lists matched. | [Ten historical source decisions](cargo-notice-review-07e3a7ef.md#review-of-the-last-17-keys), installed credits, [Linux relink materials](wayland-license-07e3a7ef.md), executable and runtime terms, [MSI conclusions and WiX operator terms](wix-license-07e3a7ef.md) |
+
+The [current source kits](source-kit-trial.md) and [WiX Framework probe](wix-framework-probe.md)
+have separate evidence. Eight questions from the historical list remain
+in the revised sources. Check [the new package inputs](license-build-01bab378.md)
+before recording a new pair. Both native x64 runs and the full Windows
+SDK and MSI comparison are **unexecuted** for these changes.
 
 ### Excluded package at 56a25007
 

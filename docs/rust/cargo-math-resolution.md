@@ -178,9 +178,9 @@ only the quotation. In a separate scratch copy of 0.2.16,
 `1595d4416936b717ab10f6010aa944f945287ff774b945e55df9efa93e70ccdf`.
 Removing lines 161–165 in the [private source trial](source-kit-trial.md)
 yielded `a94de845340f11fef6073b3507fdf483e681b690500515dcda4665573b306b49`.
-These lines contain comments only. No package or lockfile changed.
-A future derived package would need its
-own identity, source review, checksums and four package builds. The
-original archive would still require separate permission or exclusion
-from all delivered sources. No permission for the original quotation
-has been established.
+These lines contain comments only. The [regular kits](source-kit-trial.md)
+now carry the derived archive. Keep the MIT, BSD-2-Clause, SunPro
+and LicenseRef-Sun-2004 terms and the original source credits for
+the retained code. The reduced archive excludes the quotation.
+No permission for the quotation in the historical archive has been
+established.

@@ -1,5 +1,11 @@
 # Private Rust candidate artifacts
 
+## Linux source review at 01bab378
+
+The [Linux-only builds and ten checked ZIPs](license-build-01bab378.md#hosted-linux-results)
+use the revised source kits. They have no matching Windows installer.
+Keep the earlier private x64 pair together for its version-specific tests.
+
 ## Upload stop at 07e3a7ef
 
 Use [these private inputs](candidate-07e3a7ef-parity.md) for the next local

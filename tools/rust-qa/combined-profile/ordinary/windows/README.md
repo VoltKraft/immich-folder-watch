@@ -55,6 +55,15 @@ The archive contains the following evidence.
 
 ## Reproduce or update the source index
 
+At `499d6c01` two offline selections reproduced the same 20 files
+and receipt `9fc0adacc478d9dcbbfbbce9aab9b2bed285670954fab19e43ad1661bdb0deb5`.
+Regenerate both indexes together when the reviewed lock, additional
+notices, project sources or retained driver changes. The ARM64 source
+archive contains the GUI build driver. Its hash and the integrated
+inventory changed when acquisition switched to pinned archives after
+the AT-SPI backport. The separate Linux package at `01bab378` predates
+that driver change. Use its own inputs for package replay.
+
 At `4f1d3838` both offline selections reproduced the same 20 files
 and receipt `8cbfd73e67fc681b7fe6f57f4576114ea0f1c43b41f05b028cd741b7f25a4ebb`.
 The Windows project inventories pick up four safe-fs source changes.

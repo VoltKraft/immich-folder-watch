@@ -89,8 +89,9 @@ symbol alone cannot settle this question.
   The seven indexed ranges in the original crate, including the README
   and the 125-byte kernel citation, matched the historical worksheet.
 
-The [reduced source trial](source-kit-trial.md) tests a way to avoid
-shipping the disputed implementation and the unused QNX module.
+The [regular kits](source-kit-trial.md) now omit the unused QNX module
+and replace the disputed implementation. Retain the historical findings
+for earlier archives.
 
 ## Offline comparison
 

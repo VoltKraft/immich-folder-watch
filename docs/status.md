@@ -1,5 +1,64 @@
 # Project Status
 
+## Regular source kits and package checks at 01bab378
+
+**Keep the builds private. RI-AC09 remains open.** The
+[17-source review](rust/cargo-notice-review-07e3a7ef.md#review-of-the-last-17-keys)
+added seven technical decisions. Two replays matched 261 of 271 historical
+keys and reproduced the earlier 254-source result separately. Original
+SPDX conclusions are unchanged. Of the ten open originals, eight still
+affect the regular inputs. The AT-SPI backport excludes zbus-lockstep
+and the revised libm omits the Intel quotation. Check ShareAlike scope,
+runtime, executable and installer terms separately. The isolated
+[memchr and zerocopy experiment](rust/cargo-ports-17.md#isolated-removal-experiment)
+preserved library bytes and the negative diagnostics. A separate [x11rb and xkeysym trial](rust/cargo-data-17.md#isolated-linux-source-experiment)
+preserved all four dependency trees. All 1,112,064 Unicode scalar values
+produced identical key symbols. None of these four experiments changed
+the regular kits.
+
+- The [three reduced archives](rust/source-kit-trial.md) are used for
+  compilation, delivery and notice verification. No lock or target graph
+  changed in this step. All four target checks passed. Both source sets
+  cover 472 registry archives. The Windows source restore and a negative
+  test with a renamed original passed.
+- Both [private Linux builds](rust/license-build-01bab378.md) passed.
+  All ten ZIPs matched the workflow digests. Both hosted GNOME tests
+  passed. The two notice ZIPs regenerated exactly and both source
+  TARs matched the local one. The
+  separate local x64 build passed six synthetic worker tests. All 16
+  Flatpak files matched on reimport for both the local and hosted x64
+  builds. Keep the new Linux outputs separate from the paired private
+  acceptance inputs below.
+- The [WiX 6.0.2 Framework source build](rust/wix-framework-probe.md)
+  compiled the managed x64 and ARM64 CLI without vendor WiX binaries.
+  Three reports matched. Mono still rejected two directory names on
+  each target after path mapping. Only the synthetic variant reached
+  all 109 symbols. The native helpers, SDK and MSI comparison and
+  [earlier operator obligations](rust/wix-license-07e3a7ef.md#resolving-the-operator-question)
+  remain open. No new MSI workflow was started.
+- Cloud formatting, Clippy, 778 selected Rust tests and six synthetic
+  debug-worker trials passed. The four deferred socket tests, mount test
+  and eight assembly checks passed separately with isolated namespaces.
+  Seven Python suites ran 741 tests with 23 skips. The portable copy
+  probes included the 320,000-row case. The four existing portable notice
+  archives reproduced exactly with the historical inputs.
+- Six hosted workflows exposed two stale assumptions. GUI probes for
+  Windows and Plasma attempted to resolve the patched lock against
+  published AT-SPI metadata. At `499d6c01` they fetch checked archives
+  directly. A live test fetched the 13 missing archives after replaying
+  369 cached inputs. Both ordinary Windows compilers rejected the old
+  lock selection. At `11857fb6` both use the same [repeated selection](../tools/rust-qa/combined-profile/ordinary/windows/README.md#reproduce-or-update-the-source-index).
+  All 20 files matched across two runs. Keep these QA changes distinct
+  from the Linux package revision. Plasma then detected duplicate
+  archives shared with YAML. At `639ca86b` worker acquisition uses the
+  private YAML cache. Online and offline runs reproduced the reviewed
+  filtered TAR. The earlier portable and Flatpak outputs repackaged
+  byte for byte with the Ubuntu Flatpak and OSTree versions.
+
+[Installed x64 acceptance, relinking and recipient rebuilds](rust/license-build-01bab378.md#pending-recipient-and-installed-checks)
+are **unexecuted** for the new inputs. Windows and Linux ARM64 remain
+experimental and build-only. No publication, tag or merge.
+
 ## Private x64 handover for 07e3a7ef
 
 Use [the native procedure](rust/candidate-07e3a7ef-parity.md) and
@@ -82,6 +141,8 @@ session records. The shipping handover suite passed all 52 tests.
 No genuine installed report was available for the new pair.
 
 ### License checks for 07e3a7ef
+
+The following records the earlier 25-source round. See the [updated review](#regular-source-kits-and-package-checks-at-01bab378) above.
 
 **RI-AC09 remains open. Keep the packages private.** Starting at
 `ceb60330`, the [25-key review](rust/cargo-notice-review-07e3a7ef.md#review-of-the-last-25-keys)

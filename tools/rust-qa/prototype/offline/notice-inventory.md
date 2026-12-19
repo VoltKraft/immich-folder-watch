@@ -38,6 +38,18 @@ export PATH="$tools/extracted/usr/bin:/usr/bin:/bin"
 export LD_LIBRARY_PATH="$tools/extracted/usr/lib64"
 ```
 
+For [reduced source kits](../../../../docs/rust/source-kit-trial.md)
+the inventory selects both compiler receipts from the reviewed revision.
+The Linux archive uses `cargo-home/registry/cache/reviewed` and the
+Windows archive uses `assessment-cache/registry/cache/reviewed`.
+Check 45 credited packages, 85 files, 103 ranges and 68 texts on Linux.
+On Windows expect 33 packages, 71 files, 84 ranges and 56 texts.
+Both kits carry all three reduced archives. Only the Linux program
+records include quick-xml. Recover excerpts from the actual delivered
+files. The top-level archive hash still identifies the upstream download.
+Use `sourceProjection.archiveSha256` for the supplied archive. Never
+compare a new binary with the earlier source kits.
+
 A successful run writes JSON to standard output. Discard incomplete
 output on any error. The report separates these observations.
 

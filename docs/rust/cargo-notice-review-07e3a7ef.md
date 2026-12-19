@@ -2,16 +2,16 @@
 
 The [four private packages](candidate-artifacts.md#upload-stop-at-07e3a7ef)
 use the same 271 distinct open Cargo keys across 916 target entries.
-The [combined decisions](#review-of-the-last-25-keys) now cover 254 of
+The [combined decisions](#review-of-the-last-17-keys) now cover 261 of
 those keys. The matching package comparison passed. The original SPDX
 still reports `NOASSERTION` for all 271. RI-AC09 remains open.
 
 | Target | Open Cargo entries | Source decisions matched | Open runtime entries | Open executables |
 | --- | ---: | ---: | ---: | ---: |
-| Linux x64 | 266 | 249 | 4 | 2 |
-| Linux ARM64 | 265 | 248 | 4 | 2 |
-| Windows x64 | 193 | 181 | 34 | 3 |
-| Windows ARM64 | 192 | 180 | 34 | 3 |
+| Linux x64 | 266 | 256 | 4 | 2 |
+| Linux ARM64 | 265 | 255 | 4 | 2 |
+| Windows x64 | 193 | 186 | 34 | 3 |
+| Windows ARM64 | 192 | 185 | 34 | 3 |
 
 Each portable package also has one open package entry. Both MSI files
 have seven open file records and one open installer record each. The
@@ -21,6 +21,33 @@ require confirmation. Both Flatpak reimports and both MSI extractions
 matched the corresponding notice and SPDX files. Five embedded font
 faces matched their expected sources. The separately regenerated combined
 profile inventory matched the original x64 Linux inventory byte for byte.
+
+## Review of the last 17 keys
+
+Seven new source selections bring the historical total to **261 of 271**.
+The [offline replay](#offline-replay) authenticated all seven archive
+identities, primary grants, excerpts and license choices. Two runs
+produced identical reports. Replaying the previous 254 matched its
+original digest. Keep the ten open originals visible in the report.
+
+| Source evidence | Selected in this round | Still open for 07e3a7ef |
+| --- | --- | --- |
+| [Data and rendering](cargo-data-17.md) | const-oid, fastrand, harfrust, vello_cpu | egui-wgpu, pxfm, read-fonts, vello_common, x11rb, xkeysym |
+| [Ports and fixtures](cargo-ports-17.md) | encoding_rs_io, granit-parser, petgraph | memchr, zerocopy |
+| [Math](cargo-math-resolution.md#libm-remains-open-for-the-original-archive) | None | libm |
+| [AT-SPI](zbus-lockstep-resolution.md) | None | zbus-lockstep |
+
+The fastrand selection records the upstream CC BY-SA 3.0 contribution.
+As for arboard and eframe, assess ShareAlike scope and compatibility
+before distributing the adaptation. The petgraph comparison covers
+numeric inputs. Three referenced articles were unavailable. Do not infer
+permission to copy the articles or their diagrams.
+
+The [regular kits](source-kit-trial.md) now exclude the Intel comment
+and the AT-SPI graph omits the lockstep sources. These two historical
+questions drop out of the new source set. Eight issues from this list
+still affect it. The separate [WiX 6.0.2 Framework build](wix-framework-probe.md)
+establishes managed compilation only. No package is cleared for distribution.
 
 ## Review of the last 25 keys
 
@@ -125,7 +152,7 @@ preparing any future SPDX document.
 
 - The [sixth archive review](cargo-license-decisions.md#sixth-review-of-ten-archives)
   adds ten decisions. Each application build has fewer inputs than the
-  shared source set. Keep the 17 outstanding decisions separate from
+  shared source set. Keep the ten outstanding decisions separate from
   notice coverage and the subset of inputs with retained code.
 - The [original notices](candidate-07e3a7ef-notices.md) omit specific
   credits, including Sean McArthur's 2017 MIT line for the hyper-tls
@@ -172,7 +199,7 @@ python3 -IB -m unittest discover -s tools/rust-qa/prototype -p test_portable_not
 IFW_CREDIT_REPLAY="$area" python3 -IB -m unittest discover -s tools/rust-qa/prototype -p test_credit_replay.py -v
 ```
 
-All ten selection tests and the [four-target replay](../../tools/rust-qa/prototype/test_credit_replay.py)
+All eleven selection tests and the [four-target replay](../../tools/rust-qa/prototype/test_credit_replay.py)
 passed. Require a completed replay without skips. The historical path
 regenerated all four original notice ZIPs byte for byte. The simulation
 then substituted only the current generator and notice inputs for
@@ -183,7 +210,9 @@ target. The shared document covers the union. All targets also received
 [port](../../rust/audit/notices/ports-supplement.md),
 [data](../../rust/audit/notices/data-supplement.md) and
 [native](../../rust/audit/notices/native-supplement.md) notices,
-the four `*-followup.md` and four `*-resolution.md` files in the same directory and
+the four `*-followup.md` and four `*-resolution.md` files in the same directory,
+the [data](../../rust/audit/notices/data-17.md) and
+[adaptation](../../rust/audit/notices/ports-17.md) credits and
 the [GPL version 3 text](../../tools/rust-qa/storage-faults/windows-image/COPYING.dosfstools). The manifest maps selected
 inputs to sections. The SPDX comments and namespace changed. Original
 notices, program records, relationships and license conclusions matched.
@@ -284,12 +313,12 @@ python3 -IB "$qa/cargo_link_evidence.py" --revision "$revision" \
   "$area/verified.json" "$out/links"
 python3 -IB "$qa/wayland_decisions.py" --revision "$revision" --worksheet "$sheet" --sha256 "$digest" "$area/verified.json" > "$out/wayland.json"
 python3 -IB "$qa/cargo_followup.py" --worksheet "$sheet" --previous "$out/decisions.json" \
-  --wayland "$out/wayland.json" --rebuilt "$out/rebuilt.json" --verified "$area/verified.json" --review-25 > "$out/summary.json"
+  --wayland "$out/wayland.json" --rebuilt "$out/rebuilt.json" --verified "$area/verified.json" --review-17 > "$out/summary.json"
 python3 -IB - "$out/summary.json" <<'PYTHON'
 import json, sys
 with open(sys.argv[1]) as source:
     report = json.load(source)
-assert report['total'] == 254 and len(report['remainingSources']) == 17
+assert report['total'] == 261 and len(report['remainingSources']) == 10
 print(*report['remainingSources'], sep='\n')
 PYTHON
 sha256sum "$out"/*.json "$out/links/summary.json" "$out/ledger/ledger.json"
@@ -297,9 +326,10 @@ sha256sum "$out"/*.json "$out/links/summary.json" "$out/ledger/ledger.json"
 
 | Report | Observed SHA-256 |
 | --- | --- |
-| summary.json | `89645853428002f53fd1b9c5ff97eaf078ed1cc3db207e2a4f0b3aaa961d8e74` |
+| summary.json | `63888df8d5eff284b487ba89d4f5d1960a79a2cea6afcef76fa324e1d2b3d56d` |
+| Previous 254 decisions (use `--review-25`) | `89645853428002f53fd1b9c5ff97eaf078ed1cc3db207e2a4f0b3aaa961d8e74` |
 | Previous 246 decisions (use `--review-41`) | `09fdb122aac10ea0fef2fe714b06d212d0c3990985e4fdc2f39426f79fa96cc4` |
-| Previous 230 decisions (omit both review flags) | `f510eb83cc692f7f3a221704166a718c7928372662278c3fb37888fa88dd8e0d` |
+| Previous 230 decisions (omit the review flags) | `f510eb83cc692f7f3a221704166a718c7928372662278c3fb37888fa88dd8e0d` |
 | wayland.json | `e1cb774a04500a689d55df259e90788e62cf78dd3faae0df5290e39c12c49d6c` |
 | decisions.json | `a8a0e2dde753d68a5dff00f9105dc61b2320a931c69ef77c3693ff2fe92f7e9b` |
 | ledger/ledger.json | `98d1b836796568ba5a26b1a7bf0910b0c610edb1e60801bc261927049885d946` |
@@ -314,7 +344,7 @@ sha256sum "$out"/*.json "$out/links/summary.json" "$out/ledger/ledger.json"
 
 ## Before any distribution decision
 
-Resolve the [17 remaining sources](#review-of-the-last-25-keys).
+Resolve the [ten remaining sources](#review-of-the-last-17-keys).
 The [ICU4X decision](cargo-data-review.md#icu4x-software-and-data)
 covers the publisher's embedded comments only. It grants no general
 permission to copy the standalone Unicode reports. Check each additional

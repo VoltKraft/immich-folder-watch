@@ -100,11 +100,15 @@ against the locked originals and the new package worksheet. Verify the
 against the candidate's actual guide, license text, revision and digests.
 [Replay the supplemental credits](docs/rust/cargo-notice-review-07e3a7ef.md#replay-the-notice-generator)
 against the four original notice archives using the historical inventory.
-Keep current inputs separate. Include `--review-25` in the
+Keep current inputs separate. Include `--review-17` in the
 [combined review](docs/rust/cargo-notice-review-07e3a7ef.md#offline-replay).
-Keep the [source trial](docs/rust/source-kit-trial.md) separate from
-the normal registry. Check installed notices and Linux relink materials
-separately before distribution.
+For [ordinary kits](docs/rust/source-kit-trial.md) check both upstream
+identity and the three delivered archives. Reject retained originals
+and verify the projected vendor trees, target notices and XML feature
+guard. Keep historical kits and license decisions separate. Check
+installed notices and Linux relink materials before distribution.
+For [WiX source builds](docs/rust/wix-framework-probe.md), distinguish
+the managed probe from native SDK and installer qualification.
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check
 the SQLite and ring sources against their packaged notices.

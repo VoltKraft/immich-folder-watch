@@ -76,6 +76,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The private Rust kits now ship the same reduced libc, libm and XML-only quick-xml sources used for compilation. Their notices identify the changes and include additional credits for data, rendering and test sources.
 - A folder selection or folder label that finishes after the Rust editor reopens now wakes the current window.
 - The Rust watcher compares ASCII paths faster when checking large transfer histories on case-insensitive filesystems. It still uses the original .NET casing rules.
 

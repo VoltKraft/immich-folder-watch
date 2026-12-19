@@ -1,8 +1,8 @@
 # Cargo source license decisions for the Rust candidate
 
-**Current coverage is [254 of 271 sources](cargo-notice-review-07e3a7ef.md#review-of-the-last-25-keys).**
+**Current coverage is [261 of 271 sources](cargo-notice-review-07e3a7ef.md#review-of-the-last-17-keys).**
 The 177-source report and its 94-key queue below form the immutable
-baseline for the follow-up. Use the combined report for the 17 keys
+baseline for the follow-up. Use the combined report for the ten keys
 still open.
 
 The two Cargo lockfiles are unchanged from `e9e9e457` to `07e3a7ef`.
@@ -627,7 +627,7 @@ The check requires the same 271 open keys and compares each selected
 record to the original archive, unmodified compiler tree, notice files,
 terms and source ranges. A changed target assignment, extra protocol
 grant or changed open set requires review. Use the 94 baseline keys in
-`candidate.remainingSources` as input to the [combined review](cargo-notice-review-07e3a7ef.md#review-of-the-last-25-keys).
+`candidate.remainingSources` as input to the [combined review](cargo-notice-review-07e3a7ef.md#review-of-the-last-17-keys).
 Keep installer and runtime decisions separate.
 
 ## Additional source decisions

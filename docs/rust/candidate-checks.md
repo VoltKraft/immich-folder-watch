@@ -7,19 +7,18 @@ separately from local Windows x64 and GNOME acceptance. Both native
 runs are **pending**. Prior results below are historical controls only.
 
 For RI-AC09 [repeat the notice checks](cargo-notice-review-07e3a7ef.md#replay-the-notice-generator)
-with the authenticated inputs. The [source review](cargo-notice-review-07e3a7ef.md#review-of-the-last-25-keys)
-leaves 17 of 271 keys open. The new notices passed a four-target simulation
+with the authenticated inputs. The [source review](cargo-notice-review-07e3a7ef.md#review-of-the-last-17-keys)
+leaves ten of 271 keys open. The new notices passed a four-target simulation
 and a temporary Linux x64 Flatpak reimport. After a fresh candidate build,
 compare both installed x64 copies to their portable archives. On GNOME
 also check the [unpacked texts and recipient relink](wayland-source-decisions.md).
 Confirm the [WiX operator terms](wix-license-07e3a7ef.md#resolving-the-operator-question)
 privately. The [AT-SPI backport](zbus-lockstep-resolution.md) is in
-the production graph. The [Linux x64 check](license-build-dc7930a9.md)
-covers the new package and gives the installed notice checks for a
-fresh pair. The old source kits remain unchanged. All installed checks remain pending.
-[WiX alternatives](wix-alternatives.md) need a separate Windows trial.
-The [reduced source experiment](source-kit-trial.md) remains outside
-the normal release inputs.
+the production graph. The [ordinary kits](source-kit-trial.md) now use the three
+reduced archives. Follow the [new package checks](license-build-01bab378.md)
+for this generation. Do not combine it with an older MSI or extrapolate
+older test results. The [WiX Framework probe](wix-framework-probe.md)
+still requires native SDK qualification. All installed checks remain pending.
 
 ### Excluded package at 56a25007
 

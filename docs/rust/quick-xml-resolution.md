@@ -1,6 +1,6 @@
 # Optional HTML data in quick-xml 0.41.0
 
-**Use the XML-only trial for prospective source kits.** Keep the
+**[Regular source kits](source-kit-trial.md) now use XML only.** Keep the
 [historical source decision](cargo-dictionary-followup.md#quick-xml-and-the-historical-html-names)
 and the existing notices for packages built from the original archive.
 The 2009 grant leaves redistribution of the optional HTML data unresolved.
@@ -19,7 +19,7 @@ Their copies matched the registry SHA-256
 
 Repeat from the repository root in Bash using
 [the prepared Cloud toolchain](codex-cloud.md#run-checks), Python 3.11+
-and the 382-crate GUI registry. Use a disposable directory.
+and the historical 382-crate GUI registry at `6180fb19`. Use a disposable directory.
 
 ```bash
 set -euo pipefail

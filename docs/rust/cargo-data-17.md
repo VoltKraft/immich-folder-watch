@@ -200,3 +200,80 @@ source kits include it.
   was made in the Rust project. Neither discussion supplies the
   upstream reverse contributor's grant. Preserve this distinction
   when requesting clarification on [libxkbcommon PR 134](https://github.com/xkbcommon/libxkbcommon/pull/134).
+
+## Isolated Linux source experiment
+
+Both original decisions remain open. This offline experiment on
+`6518de10` used Rust 1.100.0 and the desktop lockfile with SHA-256
+`a64064e5eab61ad723b6e8c3cbca368b66778bf16bd898b1179a0e039030398f`.
+Before changing copies of the two reviewed directories, the probe
+checked every listed file hash and each cached archive against the
+directory source's package checksum. Only the scratch copies received
+updated file indexes. The original package checksums identify the
+inputs for the frozen resolver. They cannot authenticate the variants.
+
+### x11rb 0.13.2
+
+Input SHA-256 `9993aa5be5a26815fe2c3eacfc1fde061fc1a1f094bf1ad2a18bf9c495dd7414`.
+Omit only `examples/tutorial.rs` (uncertain libxcb tutorial permission)
+and `examples/record.rs` (identifies the GPLv3 showkeys source). Delete
+their two complete `[[example]]` entries from normalized `Cargo.toml`
+and the explicit `record` entry in `Cargo.toml.orig`. The latter
+discovers the tutorial implicitly. Parsed manifest comparisons preserved
+all other fields, including dependencies, development dependencies and
+the `record` extension feature. Ten of twelve explicit examples remain.
+The link in `src/lib.rs` targets an upstream web page. The library
+does not embed either removed file. Retain the hypnomoire notice above.
+
+### xkeysym 0.2.1
+
+Input SHA-256 `b9cc00251562a284751c9973bace760d86c0276c471b4be569fe6b068ee97a56`.
+Replace only the reverse method and its documentation in `src/lib.rs`,
+adjusting the port attribution to retain the three unchanged items.
+Keep the public signature, forward mapping, table order, generated
+constants, test and notices. No new dependency or allocation is needed.
+The probe used these rules in order.
+
+1. Map U+0008, 0009, 000A, 000B, 000D, 001B and 007F to the named
+   BackSpace, Tab, Linefeed, Clear, Return, Escape and Delete symbols.
+2. Return NoSymbol for U+FDD0 through FDEF and the final two values
+   of each Unicode plane.
+3. Return Latin-1 non-control scalars directly. For other BMP scalars
+   use the first matching `ucs` in the existing `KEYSYMTAB`, if present.
+4. Encode every remaining scalar as its value plus `0x01000000`.
+
+The variant's existing Rust test passed. Compiling original and
+variant as separate optimized Rust 2018 libraries also allowed a
+complete comparison of the public output.
+
+```rust
+for ch in (0..=0x10ffff).filter_map(char::from_u32) {
+    assert_eq!(upstream::Keysym::from_char(ch).raw(),
+               probe::Keysym::from_char(ch).raw(), "{ch:?}");
+}
+```
+
+All 1,112,064 valid inputs matched. The reviewer had access to the
+original function. Use this evidence for behavioral requirements only.
+An independently sourced implementation would still need provenance
+review, including the retained table and test.
+
+### Build impact and limits
+
+Using separate Cargo home and target directories, compare
+`cargo tree --frozen --manifest-path rust/desktop/Cargo.toml --target "$target" -e normal,build -f '{p} {f}'`
+with directory source replacement first pointing to the reviewed tree,
+then to the variant. Output was byte-identical per target across
+x86_64 and aarch64 for both Linux GNU and Windows MSVC. Neither package
+occurred in the Windows trees. Linux pulls x11rb through arboard 3.7.0
+and winit 0.30.13, and xkeysym through smithay-client-toolkit 0.19.2
+and 0.20.0 and xkbcommon-dl 0.4.2.
+
+On Linux x86_64 the variant passed both `cargo check` and
+`cargo build --lib` with `--frozen --manifest-path rust/desktop/Cargo.toml -p x11rb -p xkeysym`.
+The compiler enabled no xkeysym features and left x11rb's `record`
+feature disabled. Full application builds, other target builds,
+desktop input tests and package installation were unexecuted in this
+experiment. A production substitution would require separately pinned
+sources, renewed notices and inventory checks, and verification that
+no original archive or omitted text ships through another path.

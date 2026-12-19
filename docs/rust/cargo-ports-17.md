@@ -152,5 +152,133 @@ material outside those numerical inputs.
   Resolve the participant's introductory and closing sentences or
   replace the quotation in the test while retaining the regression.
 
-No upstream permission requests, source exclusions or rebuilt
-packages are part of this review.
+No upstream permissions were requested. The original source kits and
+package inputs remain unchanged.
+
+## Isolated removal experiment
+
+Two independent runs on x86_64-unknown-linux-gnu compared each original
+archive with a temporary copy. The memchr copy omitted AI_POLICY.md.
+The zerocopy copy replaced the 35 comment lines in the worksheet range
+`[1589,3510)` of `tests/ui/diagnostic-not-implemented.rs` with plain
+comment separators of identical byte lengths. The 375-byte license
+header, executable test code, line numbers and snapshot files stayed
+unchanged. Of 468 original regular files, 466 matched byte for byte,
+one changed and one was omitted.
+
+Run the following Bash block from the repository root with GNU coreutils,
+tar, Python 3, a working native linker and an executable temporary
+directory. The existing Cloud cache must contain both pinned crate
+archives and the exact trusted local zerocopy-derive host macro below.
+Use the cached Rust 1.100.0 compiler and rustdoc (0ef1bc386).
+The command prints the new scratch directory and leaves its evidence
+there. Run it twice to check cross-directory reproducibility. Absolute
+scratch paths affected the preliminary library digests, so this version
+maps each temporary root to `/probe`.
+
+```bash
+bash <<'PROBE'
+set -euo pipefail
+export LC_ALL=C
+unset PYTHONOPTIMIZE
+root=$PWD/artifacts/rust
+export PATH="$root/toolchain/bin:$PATH"
+macro=$root/codex-cloud/desktop/debug/build/zerocopy-derive/472c2709003f32e5/out/libzerocopy_derive-472c2709003f32e5.so
+registry=$root/gui-registry/0a4cc8dc3db5daee67b22898a0b4b3ca09a15fd157691e3d19eb72c134f885fe/registry/cache/reviewed
+scratch=$(mktemp -d)
+rustc -Vv
+echo "$scratch"
+cd "$scratch"
+export HOME=$scratch TMPDIR=$scratch CARGO_HOME=$scratch/cargo
+echo "ad9a13a6852a6d6b52d300e93e87c1fdb8e1e53c33ff2f6e2f1af13b51c09f5e  $macro" | sha256sum -c -
+m=memchr-2.8.3
+z=zerocopy-0.8.63
+echo "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98  $registry/$m.crate" | sha256sum -c -
+echo "e5fe1f8f1b06191a00962174c61aa5005e0bb391a6d80d07e24d115c01a92ed8  $registry/$z.crate" | sha256sum -c -
+for name in "$m" "$z"; do tar -xzf "$registry/$name.crate"; done
+ui=$z/tests/ui/diagnostic-not-implemented.rs
+memflags=(--remap-path-prefix="$scratch=/probe" --edition=2021 --crate-name memchr --cfg 'feature="std"' --cfg 'feature="alloc"')
+zflags=(--remap-path-prefix="$scratch=/probe" --edition=2021 --cfg 'feature="derive"' --extern "zerocopy_derive=$macro")
+compile() {
+    mkdir "$1"
+    find "$m" "$z" -type f -print0 | sort -z | xargs -0 sha256sum > "$1/files"
+    rustc "${memflags[@]}" --crate-type=rlib "$m/src/lib.rs" -o libmemchr.rlib
+    rustdoc "${memflags[@]}" --test "$m/src/lib.rs" --extern memchr=libmemchr.rlib \
+      --test-args '--test-threads=2' > "$1/doctests"
+    grep 'test result: ok. 24 passed; 0 failed; 1 ignored' "$1/doctests"
+    CARGO_PKG_VERSION=0.8.63 \
+    rustc "${zflags[@]}" --crate-name zerocopy --crate-type=rlib "$z/src/lib.rs" -o libzerocopy.rlib
+    if rustc "${zflags[@]}" --extern zerocopy=libzerocopy.rlib -L "dependency=$(dirname "$macro")" \
+      --emit=metadata --error-format=json "$ui" 2>"$1/errors"; then return 1; fi
+    mv lib*.rlib "$1/"
+    sha256sum "$1"/{files,errors,*.rlib}
+}
+compile original
+mkdir held
+mv "$m/AI_POLICY.md" held/
+python3 - "$ui" <<'PY'
+from pathlib import Path
+import sys
+p=Path(sys.argv[1])
+b=p.read_bytes()
+lines=b[1589:3510].splitlines(keepends=True)
+assert len(lines)==35 and all(x.startswith(b'    //') and x.endswith(b'\n') for x in lines)
+new=b''.join(x[:6]+b'-'*(len(x)-7)+b'\n' for x in lines)
+assert len(new)==1921
+p.write_bytes(b[:1589]+new+b[3510:])
+PY
+compile adjusted
+for file in libmemchr.rlib libzerocopy.rlib errors; do cmp original/"$file" adjusted/"$file"; done
+sha256sum "$ui"
+python3 - "$m/AI_POLICY.md" "$ui" <<'PY'
+from pathlib import Path
+import json, re, sys
+def files(folder):
+    return {f:h for h,f in (s.split('  ',1) for s in Path(folder,'files').read_text().splitlines())}
+a,b=files('original'),files('adjusted')
+policy,ui=sys.argv[1:]
+assert a.pop(policy)=='eb058d5b8387f03159cf6ef868100459d7e01f49499733028fcc916bc97c1cc4'
+assert a.pop(ui)=='04444c8b5e902ae5d6ca95d7bf049ea4dc992df03e05209abce7ca0de261cf73'
+assert b.pop(ui)=='e98b8bf4cdef27a8c2225d99a9640516047cd1cf53685e132c2886a9292fd80d'
+assert a==b and len(a)==466
+errors=[json.loads(s) for s in Path('adjusted/errors').read_text().splitlines()]
+errors=[x for x in errors if x['level']=='error' and x['code']]
+got=[(x['message'],s['line_start'],s['column_start'])
+     for x in errors for s in x['spans'] if s['is_primary']]
+snapshot=Path(ui).with_suffix('.stable.stderr').read_text()
+want=re.findall(r'error\[E0277\]: (.*)\n\s*--> .*?\.rs:(\d+):(\d+)',snapshot)
+assert len(errors)==len(want)==9 and all(x['code']['code']=='E0277' for x in errors)
+assert got==[(m,int(line),int(col)) for m,line,col in want]
+PY
+PROBE
+```
+
+The two local libraries and the complete 49,782-byte diagnostic stream
+matched byte for byte within and across both runs. Both source variants passed
+24 memchr doctests. Rustdoc ignored the upstream `unsafe_ifunc`
+example in `src/arch/x86_64/memchr.rs`. Both compiles emitted the
+same two memchr deprecation warnings for `core::u8::MAX` and
+`core::u32::MAX`. The zerocopy test must fail compilation. All nine
+E0277 messages and primary line and column pairs matched the stable
+expectations, including both errors at line 66, column 19.
+
+Observed SHA-256 values with path remapping
+
+| Output | SHA-256 |
+| --- | --- |
+| Original file inventory | `f39fcd70ae207b6b33604023dc31fbaa4b124cccb6503558f84ef3ff6a2e3c6d` |
+| Adjusted file inventory | `a624c57bb130b33c37fb94f6df113c96b3e5d36a41887edecb48c08ffa0e804a` |
+| memchr rlib | `fe823dc9119f6180b0c36c2d7134ca6e07b13999366246b7bd75addd197fa3f3` |
+| zerocopy rlib | `0f9b0f4b4b179071c47d50448aebdad3a971141b5d77452e50c28d9dd460fece` |
+| UI diagnostics (JSON) | `113e0f8bd8f4adaa5518b246b134cacbcd9a517b3f762d0f18fb61aaf6c16728` |
+| Adjusted UI test | `e98b8bf4cdef27a8c2225d99a9640516047cd1cf53685e132c2886a9292fd80d` |
+
+This checks two direct rustc library builds, the memchr documentation
+examples and one zerocopy compile-fail test. It does not run the full
+Cargo suites, build scripts, the MSRV or nightly UI harness, desktop
+linking or the Windows and ARM64 targets. No installation or package
+comparison was run. The two original permissions remain unresolved.
+Shipping adjusted sources would require separate source and checksum
+records, fresh notices without the excluded material, and full offline
+rebuilds and package checks. Never reuse the original archive digests
+for a changed source tree.
