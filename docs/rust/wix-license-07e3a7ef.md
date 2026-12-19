@@ -8,8 +8,8 @@ or using the precompiled tool. It gives no basis for charging the users
 of these installers merely for installing Immich Folder Watch.
 
 The [Framework probe](wix-framework-probe.md) compiled the 6.0.2
-x64 and ARM64 managed executables from source. Windows native work
-remains pending. For other SDK choices see the [comparison of WiX 5, 6 and 7](wix-alternatives.md).
+x64 and ARM64 managed executables from source. Both [C++ helpers](wix-framework-probe.md#observed-helper-builds)
+also compiled twice. SDK assembly and MSI qualification remain pending. For other SDK choices see the [comparison of WiX 5, 6 and 7](wix-alternatives.md).
 
 ## Which terms apply
 
@@ -172,12 +172,13 @@ The probe compares their compiled symbols.
   sees backslashes as filename characters on Linux. The probe records
   this precise failure and stops on a change. It does not patch WiX
   or alter the installer sources to pass the check.
-- Native Windows still needs the [C++ project](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/wixnative/wixnative.vcxproj#L41-L68)
+- Native Windows requires the [C++ project](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/wixnative/wixnative.vcxproj#L41-L68)
   with DUtil, crypt32, cabinet, msi and wintrust. Building the managed
   assembly named `WixToolset.Core.Native` leaves the separate
   [cabinet executable](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/WixToolset.Core.Native/Cabinet.cs#L53-L64)
   and [Windows Installer API](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/WixToolset.Core.Native/Msi/MsiInterop.cs#L58-L67)
-  outstanding. The native source-build procedure above remains unexecuted.
+  outside the managed build. The separate helper compilation passed.
+  The full native SDK procedure above remains unexecuted.
 
 ### Prebuilt files in the upstream tree
 

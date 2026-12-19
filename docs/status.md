@@ -13,8 +13,10 @@ runtime, executable and installer terms separately. The isolated
 [memchr and zerocopy experiment](rust/cargo-ports-17.md#isolated-removal-experiment)
 preserved library bytes and the negative diagnostics. A separate [x11rb and xkeysym trial](rust/cargo-data-17.md#isolated-linux-source-experiment)
 preserved all four dependency trees. All 1,112,064 Unicode scalar values
-produced identical key symbols. None of these four experiments changed
-the regular kits.
+produced identical key symbols. In a separate [read-fonts trial](rust/cargo-data-17.md#isolated-read-fonts-trial)
+all 16 object files matched, but Rust metadata changed. Removing six
+whole modules would discard 60 tests. None of these five experiments
+changed the regular kits.
 
 - The [three reduced archives](rust/source-kit-trial.md) are used for
   compilation, delivery and notice verification. No lock or target graph
@@ -33,7 +35,10 @@ the regular kits.
   compiled the managed x64 and ARM64 CLI without vendor WiX binaries.
   Three reports matched. Mono still rejected two directory names on
   each target after path mapping. Only the synthetic variant reached
-  all 109 symbols. The native helpers, SDK and MSI comparison and
+  all 109 symbols. The separate [native build](rust/wix-framework-probe.md#observed-helper-builds)
+  compiled and linked DUtil and wixnative twice per target at
+  `c74ab0bd`. Both pairs were byte-identical. Only the JSON reports
+  were retained. No helper ran. The full SDK, MSI comparison and
   [earlier operator obligations](rust/wix-license-07e3a7ef.md#resolving-the-operator-question)
   remain open. No new MSI workflow was started.
 - Cloud formatting, Clippy, 778 selected Rust tests and six synthetic
@@ -52,10 +57,26 @@ the regular kits.
   from the Linux package revision. Plasma then detected duplicate
   archives shared with YAML. At `639ca86b` worker acquisition uses the
   private YAML cache. Online and offline runs reproduced the reviewed
-  filtered TAR. The earlier portable and Flatpak outputs repackaged
+  filtered TAR. Both Plasma jobs, the x64 tray, GUI and combined
+  compiler jobs and the ordinary Windows ARM64 check passed after
+  correction. The [optional ARM64 display trial](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50520320779)
+  compiled and passed both inventories. Neither the canonical nor
+  retained run observed the required source frame. Mixed DPI and RDP
+  rendering were unobserved. Both isolated profiles were removed.
+  The earlier portable and Flatpak outputs repackaged
   byte for byte with the Ubuntu Flatpak and OSTree versions.
+- The [link replay](rust/license-build-01bab378.md#offline-package-and-link-comparisons)
+  reproduced the hosted x64 portable archive, Flatpak and receipt.
+  The independent archive rebuild also passed. After changing one
+  Wayland request, all 290 compiler units matched and only the
+  relinked editor contained the marker. The worker stayed identical.
+  SQLite and ring records matched. Twelve assembly sources regenerated
+  byte for byte. Both x64 Linux editors contained all five reviewed
+  fonts. The final MSI suite passed 96 tests. Of 234 general tooling
+  tests, 230 passed directly and the four skipped Flatpak tests passed
+  separately in a private namespace.
 
-[Installed x64 acceptance, relinking and recipient rebuilds](rust/license-build-01bab378.md#pending-recipient-and-installed-checks)
+[Installed x64 acceptance and the separate Ubuntu and Windows recipient rebuilds](rust/license-build-01bab378.md#pending-recipient-and-installed-checks)
 are **unexecuted** for the new inputs. Windows and Linux ARM64 remain
 experimental and build-only. No publication, tag or merge.
 

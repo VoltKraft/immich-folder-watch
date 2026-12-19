@@ -277,3 +277,52 @@ desktop input tests and package installation were unexecuted in this
 experiment. A production substitution would require separately pinned
 sources, renewed notices and inventory checks, and verification that
 no original archive or omitted text ships through another path.
+
+## Isolated read-fonts trial
+
+The 0.41.0 archive has SHA-256
+`046a7d674daf459825b32f5062056d6882db0d2f5a479fbd76ccfc870ac18709`.
+Checked all 197 file hashes in the reviewed directory source before
+copying it. A further sample in `src/tables/kern.rs` starting at line
+501 cites a [HarfRuzz test font](https://github.com/harfbuzz/harfruzz/blob/b3704a4b51ec045a1acf531a3c4600db4aa55446/tests/fonts/in-house/e39391c77a6321c2ac7a2d644de0396470cd4bfe.ttf).
+Include that fixture in the open review alongside the Apple and Noto
+examples.
+
+To measure the build impact, the trial changed only the trailing
+`#[cfg(test)]` modules named `tests` in the following six files.
+
+| File under src | First line of module attribute | Test functions |
+| --- | ---: | ---: |
+| ps/type1.rs | 1458 | 42 |
+| tables/aat.rs | 531 | 8 |
+| tables/feat.rs | 34 | 2 |
+| tables/ltag.rs | 29 | 1 |
+| tables/glyf/bytecode/decode.rs | 83 | 3 |
+| tables/kern.rs | 320 | 4 |
+
+The first variant omitted those modules. A second replaced each
+non-newline byte of the same regions with a space. Both used fresh
+copies and recomputed file digests, retaining the upstream package
+identity for frozen Cargo resolution. No test module was removed
+from the actual kits.
+
+On Linux x64 with Rust 1.100.0 and three independent target directories,
+ran `cargo build --release --lib --manifest-path rust/desktop/Cargo.toml --frozen -p read-fonts`
+with incremental compilation disabled and the temporary source prefix
+remapped to `/private`. Compared each member of `libread_fonts.rlib`
+with GNU ar. All 16 object files matched the original in both trials.
+Only `lib.rmeta` differed. The disassembly including relocations from
+`objdump -dr` matched with the archive path normalized to `/build/lib.rlib`.
+Both Linux feature trees matched using `cargo tree -e features` for
+the same package and manifest.
+
+| Variant | SHA-256 of libread_fonts.rlib |
+| --- | --- |
+| Original | `a973dc409f68daae2170c4b60b170e34c5023d5bff020ee87f1772ed0541443e` |
+| Truncated | `08640df331dafbfa07d12669e437a044275dca93977a4405c664acb89a06bab0` |
+| Spaces | `2d637879d5c8fd6fefe7b988275d6a04e171f1124660b4c08033593ef7a44160` |
+
+This broad trial would sacrifice 60 tests. Prefer identifying and
+replacing the individual fixtures with synthetic data. Original rights,
+other examples, downstream rebuilds, test equivalence and other target
+builds remain unverified. Keep the source decision open.

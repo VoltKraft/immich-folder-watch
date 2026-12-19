@@ -98,6 +98,93 @@ the two original failures, matching fixture sections and report SHA-256
 This probe intentionally treats unexpected success on an unmodified
 template as a change requiring investigation.
 
+## Direct native helper compilation
+
+The [compile-only workflow](../../.github/workflows/rust-wix-native-source.yaml)
+and [Python driver](../../tools/rust-qa/prototype/msi/wix_native_probe.py)
+use the same 6.0.2 source TAR as the managed probe. The SHA-256 must be
+`9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30`.
+The driver reads the two project files and stages 142 C++ source,
+header and project files. DUtil contributes 68 unconditional compilation
+units. The conditional SQL Server Compact source is excluded.
+The helper contributes six units. No upstream build script, restore,
+vendor WiX executable or generated helper runs in this check.
+
+Use an isolated Windows developer machine with Visual Studio,
+MSVC x64 and ARM64 build tools, Windows SDK and Python 3.11 or
+later. Set `WIX_SOURCE` to the absolute path of the [original TAR](https://codeload.github.com/wixtoolset/wix/tar.gz/b3f340393117094a75ea8ced77f2357e4aa095e7).
+In separate fresh VS developer command prompts at the repository root,
+set `TARGET_ARCH` to `x64` and then `arm64` respectively. Use a new
+private output directory. With `VSROOT` pointing to the VS installation
+run the following for each target.
+
+```bat
+call "%VSROOT%\Common7\Tools\VsDevCmd.bat" -no_logo -host_arch=x64 -arch=%TARGET_ARCH%
+if errorlevel 1 exit /b 1
+python -IB tools\rust-qa\prototype\msi\wix_native_probe.py "%WIX_SOURCE%" %TARGET_ARCH% > "%TEMP%\ifw-native-%TARGET_ARCH%.json"
+if errorlevel 1 exit /b 1
+```
+
+The two builds use independent scratch directories. Require equal SHA-256
+values, a native PE32+ console image, machine 0x8664 or 0xaa64, no CLR
+directory and all four command names. Keep the report and compiler logs.
+The six negative and structural tests cover the source pin, project lists,
+host and target selection, environment keys, PE checks and disagreement
+between builds.
+This is a direct toolchain experiment. It does not validate the complete
+upstream build, packaging, Windows execution or an installer.
+
+### Observed helper builds
+
+[Run 50521409839](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50521409839)
+at `c74ab0bdfbff188896f72d8a4242aa5bfb96b27e` compiled and linked
+both helpers twice. The x64 host used MSVC 14.52.37025 and Windows
+SDK 10.0.26100.0. Each pair was byte-identical. An earlier attempt
+required Visual Studio 2022 and stopped during setup on the Visual
+Studio 2026 image. The probe now selects the installed C++ tools and
+records the actual versions and compiler digests.
+
+| Target and private receipt | Bytes | Observed wixnative.exe SHA-256 |
+| --- | ---: | --- |
+| [x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50521409839/artifacts/17323431236) | 204288 | `88ea9573c965ea88c9476aea2da27fb34c7ebbf6e5e5f7852e7b7cf9c48b6db4` |
+| [Experimental ARM64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50521409839/artifacts/17323167941) | 209408 | `34f5a80476fafc76a39912993d0c4dd6fca158c92ffec3012ad77eb0487ac3c7` |
+
+Both original Actions ZIPs matched their separate service digests.
+Each contained only `native.json`. Both helpers were discarded after
+reading the PE files. No helper was run. Save the two original ZIPs as
+`x64.zip` and `arm64.zip` in a private directory named by `reports`.
+On Linux with Python 3.11+ run this check. Expect both digests above.
+
+```bash
+python3 -IB - "$reports" <<'PYTHON'
+import hashlib, json, sys
+from pathlib import Path
+from zipfile import ZipFile
+root = Path(sys.argv[1])
+pins = {
+    'x64': ('33e133191128267fe99e8e94645a3127f42cc225763fcd5bc91515787e5874d1',
+            '0x8664', 204288, '88ea9573c965ea88c9476aea2da27fb34c7ebbf6e5e5f7852e7b7cf9c48b6db4'),
+    'arm64': ('8b06ff3c5f7abf963cfae9c326b199f57dfe03804a43851e01b7f8770be13c81',
+              '0xaa64', 209408, '34f5a80476fafc76a39912993d0c4dd6fca158c92ffec3012ad77eb0487ac3c7'),
+}
+for arch, (digest, machine, size, helper) in pins.items():
+    path = root / (arch + '.zip')
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == digest
+    with ZipFile(path) as archive:
+        assert archive.namelist() == ['native.json']
+        data = json.loads(archive.read('native.json'))
+    assert data['sourceRevision'] == 'b3f340393117094a75ea8ced77f2357e4aa095e7'
+    assert data['sourceSha256'] == '9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30'
+    assert data['target'] == arch and data['host'] == 'x64'
+    assert data['compiled'] == {'dutil': 68, 'wixnative': 6}
+    assert data['versions'] == {'VCToolsVersion': '14.52.37025', 'WindowsSDKVersion': '10.0.26100.0'}
+    assert data['helper']['machine'] == machine and data['helper']['bytes'] == size
+    assert data['helper']['sha256'] == data['repeatedSha256'] == helper
+    assert not data['sdkBuilt'] and not data['msiBuilt']
+    print(arch, helper)
+PYTHON
+```
+
 ## Pending native build and readback
 
 The [native project](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/wixnative/wixnative.vcxproj#L41-L68)
@@ -152,5 +239,6 @@ comparisons alone cannot establish provenance. Follow with the
 [unmodified template checks](wix-alternatives.md#pending-native-checks),
 two independent MSI builds per architecture, inventory and upgrade
 comparisons and Windows x64 acceptance. ARM64 is experimental with
-build-only acceptance. No native Windows linking, SDK packaging,
-installation, ARM64 execution or operator qualification ran here.
+build-only acceptance. Native linking was limited to the direct helper
+probe. SDK packaging, installation, ARM64 execution and operator
+qualification are unexecuted.

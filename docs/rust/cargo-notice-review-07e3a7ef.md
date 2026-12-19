@@ -47,7 +47,8 @@ The [regular kits](source-kit-trial.md) now exclude the Intel comment
 and the AT-SPI graph omits the lockstep sources. These two historical
 questions drop out of the new source set. Eight issues from this list
 still affect it. The separate [WiX 6.0.2 Framework build](wix-framework-probe.md)
-establishes managed compilation only. No package is cleared for distribution.
+and [C++ builds](wix-framework-probe.md#observed-helper-builds) cover
+individual components. No package is cleared for distribution.
 
 ## Review of the last 25 keys
 

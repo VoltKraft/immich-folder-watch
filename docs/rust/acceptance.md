@@ -45,7 +45,11 @@ runs are **pending**. Prior results below are historical controls only.
 | RI-AC09 | [261 historical source decisions](cargo-notice-review-07e3a7ef.md), notices, five fonts, both MSI inventories and eight compiler package lists matched. | [Ten historical source decisions](cargo-notice-review-07e3a7ef.md#review-of-the-last-17-keys), installed credits, [Linux relink materials](wayland-license-07e3a7ef.md), executable and runtime terms, [MSI conclusions and WiX operator terms](wix-license-07e3a7ef.md) |
 
 The [current source kits](source-kit-trial.md) and [WiX Framework probe](wix-framework-probe.md)
-have separate evidence. Eight questions from the historical list remain
+have separate evidence. Both [WiX helpers](wix-framework-probe.md#observed-helper-builds)
+compiled and linked twice with identical digests per architecture.
+The [hosted Linux x64 rebuild and Wayland relink](license-build-01bab378.md#offline-package-and-link-comparisons)
+passed with all 290 editor compiler units matched. The separate
+recipient rebuild is pending. Eight questions from the historical list remain
 in the revised sources. Check [the new package inputs](license-build-01bab378.md)
 before recording a new pair. Both native x64 runs and the full Windows
 SDK and MSI comparison are **unexecuted** for these changes.
