@@ -8,7 +8,8 @@ reproduced on Linux. Both staged payloads passed static application
 and notice checks with synthetic starter receipts. At `e21ffcf5` both native starters, Linux packages and hosted GNOME
 checks passed. The x64 offline rebuild caught changed executable bytes
 when Cargo hashed external path dependencies under a different checkout.
-Exclude this incomplete pair. The new build stages both input trees
+Exclude this incomplete pair and `df6299b1`, which omitted the tray PNG.
+The new build stages the icon and both input trees
 under the same private path. Keep the final image check strict. Keep the
 preceding MSI for the upgrade. Do not mix the Windows compiler records.
 

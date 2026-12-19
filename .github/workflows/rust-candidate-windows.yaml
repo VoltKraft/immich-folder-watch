@@ -112,7 +112,7 @@ jobs:
           python3 -IB -m unittest discover -s tools/rust-qa/prototype/offline -p test_notice_inventory.py
           python3 -IB -m unittest discover -s tools/rust-qa/prototype -p 'test_gnullvm*.py'
 
-      - name: Build in a fixed private source path and replay both Windows links
+      - name: Stage the Windows tray icon and source trees and replay both application links
         shell: bash
         run: |
           bash tools/rust-qa/install-toolchain.sh x86_64-unknown-linux-gnu

@@ -143,7 +143,10 @@ For `170eb55a`, the retained Windows compiler artifacts are `16475405426`
 Use a private Linux x64 host with Git, Bash, GNU tar, xz, a host C
 compiler and Python 3.13. Put the pinned Linux x64 Rust 1.100.0
 distribution's `bin` on PATH directly. The build uses a fresh home
-directory. Use short paths without spaces or commas. From the matching
+directory. Reserve another GiB under `/tmp` for the private source tree,
+including the shared tray icon. Run only one build per revision and
+architecture on this host. Use short paths without spaces or commas.
+From the matching
 project checkout, prepare the external inputs with curl while online.
 
 ```sh

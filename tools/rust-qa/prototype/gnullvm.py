@@ -143,7 +143,7 @@ def source_root(label, revision, parent=Path('/tmp')):
     stage = parent / f'ifw-{revision}-{label}'
     stage.mkdir(mode=0o700)
     try:
-        for directory in ('rust', 'tools/rust-qa/gui', 'tools/rust-qa/yaml',
+        for directory in ('rust', 'tools/rust-qa/gui', 'tools/rust-qa/yaml', 'packaging/flatpak/icons',
                           'artifacts/rust/realtime-sources/hyper-util',
                           'artifacts/rust/gui-registry/' + GUI + '/registry/src/reviewed',
                           'artifacts/rust/workspace-sources/8b43400a9b4ff6882ab8ffdc9fc49aacc357d1c34d4f7023f4e285199a7e9937/vendor'):

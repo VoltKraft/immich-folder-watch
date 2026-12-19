@@ -80,7 +80,10 @@ class StableRoot(unittest.TestCase):
                         self.assertTrue(root.exists())
                     self.assertFalse(root.exists())
             self.assertEqual(paths[0], paths[1])
-            self.assertEqual(len(paths[0]), 6)
+            self.assertEqual(len(paths[0]), 7)
+            tray = 'packaging/flatpak/icons/512x512/apps/io.github.voltkraft.immich-folder-watch.png'
+            self.assertTrue(any((root / tray).is_relative_to(directory) for directory in paths[0]))
+            self.assertTrue((build.ROOT / tray).is_file())
 
     def test_collision_never_removes_someone_elses_tree(self):
         with tempfile.TemporaryDirectory() as work:
