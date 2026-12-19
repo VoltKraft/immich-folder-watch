@@ -9,6 +9,9 @@ companion. It applies only to the six authenticated input archives below.
 The [later text review](#supplemental-findings-for-the-three-open-files)
 adds two authenticated reports and three worksheets. RI-AC09 remains open.
 
+See [the LLVM-MinGW product review](msi-llvm-review.md) for the
+successor. Keep its file hashes and license results separate.
+
 ## Decisions for the seven files
 
 | Installed file | Supplemental conclusion | Basis |

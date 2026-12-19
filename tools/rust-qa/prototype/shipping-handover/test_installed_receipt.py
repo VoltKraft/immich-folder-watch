@@ -47,6 +47,19 @@ class InstalledReports(unittest.TestCase):
         self.enterContext(patch.object(check, 'CANDIDATE', check.package_digest(package('candidate'))))
         self.enterContext(patch.object(check, 'CONTROL', check.package_digest(package('control'))))
 
+    def test_paired_successor_requires_explicit_selection_and_exact_predecessor(self):
+        successor = package(check.PAIRED_REVISION)
+        with patch.object(check, 'PAIRED', check.package_digest(successor)):
+            for upgrade in (False, True):
+                inputs, report = sample(upgrade, initial=package('candidate'), current=successor)
+                result = check.verify(inputs, report, upgrade, check.PAIRED_REVISION)
+                self.assertEqual(result['uploads'], 4 if upgrade else 3)
+                with self.assertRaisesRegex(ValueError, 'candidate'):
+                    check.verify(inputs, report, upgrade)
+            inputs, report = sample(True, initial=package('control'), current=successor)
+            with self.assertRaisesRegex(ValueError, 'upgrade predecessor'):
+                check.verify(inputs, report, True, check.PAIRED_REVISION)
+
     def test_both_trials(self):
         for upgrade in (False, True):
             inputs, report = sample(upgrade)

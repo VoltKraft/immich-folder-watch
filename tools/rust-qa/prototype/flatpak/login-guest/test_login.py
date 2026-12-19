@@ -491,6 +491,23 @@ class Login(unittest.TestCase):
             with self.assertRaises(ValueError):
                 sources.package_record(other, fresh, bundle.stat().st_size)
 
+    def test_paired_candidate_against_its_own_receipt(self):
+        path, pin = sources.package(sources.PAIRED_REVISION)
+        self.assertEqual(path.parent.parent.name, "cloud-50549451511")
+        self.assertEqual(pin["commit"], "bed94374e30a3d6f2e53f377af2d7b76ea0d03339c3aa6a4b081db79ad4d9336")
+        self.assertEqual(pin["images"], {
+            "immich-folder-watch": "cf9da884c1a67f8995765d75cf5617bdb6a193c456351ac3f2f44ed773644a84",
+            "immich-folder-watch-worker": "dacdd617adbb78b939f6d0eaca11e28cd3499a864ee5f24fd5d24fc4aa95e955",
+        })
+        receipt = json.loads(path.with_name("build.json").read_bytes())
+        with self.assertRaises(ValueError):
+            sources.package_record(sources.STOP_REVISION, receipt, path.stat().st_size)
+        old_receipt, old_bundle = sources.PACKAGES[sources.STOP_REVISION]
+        for pair in ((old_receipt, pin["sha256"]), (pin["receiptSha256"], old_bundle)):
+            with self.subTest(pair=pair), patch.dict(sources.PACKAGES, {sources.PAIRED_REVISION: pair}):
+                with self.assertRaises(ValueError):
+                    sources.package(sources.PAIRED_REVISION)
+
     def test_stop_candidate_against_its_own_receipt(self):
         path, pin = sources.package(sources.STOP_REVISION)
         self.assertEqual(path.parent.parent.name, "cloud-1219")

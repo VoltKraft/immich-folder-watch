@@ -67,6 +67,7 @@ PEER_REVISIONS = {
     '56a250079d0ebbe4f2751c9714648ad801ea706e',
     '07e3a7efc245916cccf2236985b6cb91d56fd93c',
     '0caf81653c615fa148419f7e68d19b46aa8a39ba',
+    'af03720db80a6bea63d3183c8def3a8851b4f468',
 }
 PEER_TESTS = {
     'peerRootSpelling': ('immich_folder_watch', 'upload_worker::tests::'

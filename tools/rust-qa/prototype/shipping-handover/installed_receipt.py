@@ -1,4 +1,4 @@
-"""Replay the private 07e3a7ef direct and interrupted installed-profile reports."""
+"""Replay private direct and interrupted installed-profile reports."""
 import argparse
 from hashlib import sha256
 import json
@@ -9,6 +9,9 @@ SHIPPING = 'abeebe13b83cc4b8246fb4a8715daddce7f3dd4bf52861ae4ca33b06755104da'
 # Canonical JSON hashes of the authenticated x64 Flatpak build.json documents.
 CONTROL = '0aab0cb193acf4cd47fc683dc0902c374660d1fdaec14ab208cb5b53fac3deb1'
 CANDIDATE = 'c9e98b592836577dbdf2d12c27ae7d1ec186c0e3322569350e23f9c938bc53d7'
+STOP_REVISION = '07e3a7efc245916cccf2236985b6cb91d56fd93c'
+PAIRED_REVISION = 'af03720db80a6bea63d3183c8def3a8851b4f468'
+PAIRED = '6624a63b64021eb649cf2cb4109e9da56bb55cbeb381e6f90f8f7400662bee15'
 WORKER = 'bin/immich-folder-watch-worker'
 EDITOR = 'bin/immich-folder-watch'
 
@@ -43,10 +46,12 @@ def starts(evidence, package):
     return again['rows']
 
 
-def verify(inputs, report, upgrade):
+def verify(inputs, report, upgrade, revision=STOP_REVISION):
+    require(revision in (STOP_REVISION, PAIRED_REVISION), 'revision')
+    predecessor, candidate = (CANDIDATE, PAIRED) if revision == PAIRED_REVISION else (CONTROL, CANDIDATE)
     initial = inputs['installedFlatpak']
     target = inputs.get('profileSuccessor') if upgrade else initial
-    require(package_digest(target) == CANDIDATE, 'candidate')
+    require(package_digest(target) == candidate, 'candidate')
     require(inputs['architecture'] == 'x86_64' and inputs['ostree'] == SHIPPING
             and inputs['workerSha256'] == initial['files'][WORKER]
             and inputs['installedProfileCopy'] is True and inputs['signedOriginUpdate'] is True, 'inputs')
@@ -62,7 +67,7 @@ def verify(inputs, report, upgrade):
     rows = starts(result, initial)
     appended(donor, rows, 'installed-rust-id')
     if upgrade:
-        require(package_digest(initial) == CONTROL, 'upgrade predecessor')
+        require(package_digest(initial) == predecessor, 'upgrade predecessor')
         second = result['secondRustPackage']
         interruption = second['interruption']
         pending = interruption['pending']
@@ -89,9 +94,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('area', type=Path)
     parser.add_argument('--upgrade', action='store_true')
+    parser.add_argument('--revision', choices=(STOP_REVISION, PAIRED_REVISION), default=STOP_REVISION)
     args = parser.parse_args()
     metadata = (args.area / 'inputs.json').read_bytes()
     raw = (args.area / 'result.json').read_bytes()
-    summary = verify(json.loads(metadata), json.loads(raw), args.upgrade)
+    summary = verify(json.loads(metadata), json.loads(raw), args.upgrade, args.revision)
     print(json.dumps(dict(summary, inputsSha256=sha256(metadata).hexdigest(),
                           reportSha256=sha256(raw).hexdigest()), indent=2))

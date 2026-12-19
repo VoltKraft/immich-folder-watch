@@ -24,6 +24,7 @@ UPDATE_STAGES = (*STAGES[:-1], 'repair-update', 'uninstall')
 GUARDED_STAGES = ('install', 'repair', 'blocked', 'blocked-worker', 'upgrade', 'repair-update', 'uninstall')
 EVENT_DLL = 'ImmichFolderWatchMessages.dll'
 INSTALLED_CHECK = 'prototype_msi_installed.ps1'
+MINGW_REVISION = 'af03720db80a6bea63d3183c8def3a8851b4f468'
 SOURCE_REVISION = '0caf81653c615fa148419f7e68d19b46aa8a39ba'
 SOURCE_SDK = 'e34cf0f5c7b5d8f9e48558d4e7145a3faf42698dc822e4dc392685cc82448938'
 SOURCE_BINDER = dict(host='x64', creator='WiX Dev Build (6.0.2.0)',
@@ -35,7 +36,8 @@ INSTALLATION_CHECKS = {
     '6db1b8ece884a478711654c55f791936b1730699': 'prototype_msi_installed_2407.ps1',
     '56a250079d0ebbe4f2751c9714648ad801ea706e': 'prototype_msi_installed_2420.ps1',
     '07e3a7efc245916cccf2236985b6cb91d56fd93c': 'prototype_msi_installed_2436.ps1',
-    SOURCE_REVISION: INSTALLED_CHECK,
+    SOURCE_REVISION: 'prototype_msi_installed_2495.ps1',
+    MINGW_REVISION: INSTALLED_CHECK,
 }
 OLD_EVENT_INPUTS = {
     'old.msi': '09ec368137a3e4b04446d457c506ac0cab8acd03b89a49db05e2a3d088d2a88c',
@@ -207,7 +209,12 @@ def verify_event_provider(observed, build):
 
 def verify_sdk(build):
     """Match the SDK independently for each generation across the binder change."""
-    if build['revision'] == SOURCE_REVISION:
+    if build['revision'] == MINGW_REVISION:
+        if build.get('applicationTarget') != 'x86_64-pc-windows-gnullvm':
+            raise ValueError('Expected the x64 LLVM-MinGW editor and worker')
+    elif 'applicationTarget' in build:
+        raise ValueError('Unexpected LLVM-MinGW target in a historical MSI')
+    if build['revision'] in (SOURCE_REVISION, MINGW_REVISION):
         if (build['sdkSha256'] != SOURCE_SDK or build.get('sourceBinder') != SOURCE_BINDER
                 or not build.get('processGuard') or 'utilSha256' in build):
             raise ValueError('Expected the source-built x64 binder and native process guard')

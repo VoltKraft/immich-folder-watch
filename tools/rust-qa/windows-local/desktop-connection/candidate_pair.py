@@ -5,10 +5,16 @@ STOP_FIX_PACKAGE = 'b18bc0836512834a78d5a35eb29cf0c9218e8fcb8c8ff4de5e815f67096d
 STOP_FIX_PAIR = {'immich-folder-watch.exe': 'b07cea3074b0fab14cc95c02c14f0fb63d4d0756b1a2a166655fda0856e78fb7',
                  'immich-folder-watch-worker.exe': 'bde4a2757a3d10119f9241c9fe38fca0ac475712a20dc05be27e95b72d42c5c3'}
 
-REVISION = '0caf81653c615fa148419f7e68d19b46aa8a39ba'
-PACKAGE = '018fc3ae3b3668e01b55553a065157d7dc416f565f2c3716f7a932fe328a1348'
-PAIR = {'immich-folder-watch.exe': 'b967de412aea1b4e87f00f6360903e79b88ce797dc7e7a5614092b9d8a9e7859',
-        'immich-folder-watch-worker.exe': 'ca9d1eacad337726b5243a07c24b0c4e1f1d0346df868b20873471e11505573d'}
+# First source-built WiX package.
+PREVIOUS_MSVC = '0caf81653c615fa148419f7e68d19b46aa8a39ba'
+PREVIOUS_MSVC_PACKAGE = '018fc3ae3b3668e01b55553a065157d7dc416f565f2c3716f7a932fe328a1348'
+PREVIOUS_MSVC_PAIR = {'immich-folder-watch.exe': 'b967de412aea1b4e87f00f6360903e79b88ce797dc7e7a5614092b9d8a9e7859',
+                      'immich-folder-watch-worker.exe': 'ca9d1eacad337726b5243a07c24b0c4e1f1d0346df868b20873471e11505573d'}
+
+REVISION = 'af03720db80a6bea63d3183c8def3a8851b4f468'
+PACKAGE = '1bf61ddd60de03bd68c4dc9e51917e889dd453d37d91bb616116378474a8105d'
+PAIR = {'immich-folder-watch.exe': '1e53f114ddd5cd4484321454d99328c1fd091a8b1fd952489b240efdb804d893',
+        'immich-folder-watch-worker.exe': '13cae3f99c26895c2604b1b0de7ccef5a9191471c255095b18190e348189922b'}
 
 # The excluded worker is retained only for historical comparisons.
 STOP_CONTROL = '56a250079d0ebbe4f2751c9714648ad801ea706e'
@@ -37,6 +43,7 @@ PREVIOUS_PAIR = {'immich-folder-watch.exe': '29b1bd67475950f7b6495b785ac21261872
                  'immich-folder-watch-worker.exe': 'd0de8ff8b87da88940e57c08a8abc33734a01985e44b2032f3c18446724d4b19'}
 
 PACKAGES = {REVISION: (PACKAGE, PAIR),
+            PREVIOUS_MSVC: (PREVIOUS_MSVC_PACKAGE, PREVIOUS_MSVC_PAIR),
             STOP_FIX: (STOP_FIX_PACKAGE, STOP_FIX_PAIR),
             STOP_CONTROL: (STOP_CONTROL_PACKAGE, STOP_CONTROL_PAIR),
             DIRECTORY_RECHECK: (DIRECTORY_RECHECK_PACKAGE, DIRECTORY_RECHECK_PAIR),

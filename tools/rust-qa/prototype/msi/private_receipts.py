@@ -86,9 +86,17 @@ def verify(record, reduced):
     return files
 
 
-def native_inputs(directory, arch, payload, linked):
+def native_inputs(directory, arch, payload, linked, *, gnu=False):
     """Match both native builds to the delivered records, including the experimental target."""
     compiler = directory / ('windows-compiler-' + arch)
+    if gnu:
+        support = directory / ('windows-support-' + arch)
+        paths = {'prototype-worker/' + starter.BINARY, 'prototype-worker/launcher-compiler.json',
+                 'process-guard/compiler.json', 'process-guard/process-guard.dll',
+                 'message-resource/compiler.json', 'message-resource/' + candidate.build.EVENT_DLL}
+        require({p.relative_to(support).as_posix() for p in support.rglob('*') if p.is_file()} == paths
+                and all((support / name).read_bytes() == (compiler / name).read_bytes() for name in paths),
+                'Different native support archive')
     for name in ('process-guard/compiler.json', 'process-guard/process-guard.dll',
                  'message-resource/compiler.json', 'message-resource/' + candidate.build.EVENT_DLL):
         require((compiler / name).read_bytes() == (payload / name).read_bytes(), 'Different native input ' + name)
@@ -127,7 +135,7 @@ def check_product(directory, reference, arch, revision):
     prefix = 'immich-folder-watch-windows-' + arch
     portable = payload / (prefix + '.zip')
     require(candidate.build.digest(portable) == facts['archiveSha256'], 'Different portable ZIP')
-    sources = native_inputs(directory, arch, payload, linked)
+    sources = native_inputs(directory, arch, payload, linked, gnu=gnu)
     imports = {}
     directives = {}
     libraries = {}

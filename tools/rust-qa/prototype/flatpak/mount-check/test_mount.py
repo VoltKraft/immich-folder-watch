@@ -4,6 +4,9 @@ from pathlib import Path
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
+
+import run
 
 from observer import ALBUM, ORIGINAL, PHOTOS, verify_history, verify_peer
 from volume import require_absent
@@ -21,6 +24,27 @@ class TestMount(unittest.TestCase):
                                     albums={ALBUM:'Camera'}, originals=[], mutations=[
                                         ['POST', ORIGINAL, hashlib.sha256(PHOTOS[ORIGINAL]).hexdigest()],
                                         ['PUT', f'/api/albums/{ALBUM}/assets', {'ids':[self.asset]}]])
+
+    def test_package_rejects_mixed_programs_and_wrong_revision(self):
+        names = ('immich-folder-watch', 'immich-folder-watch-worker')
+        revision = 'e' * 40
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            editor, worker = (folder/name for name in names)
+            editor.write_bytes(b'editor')
+            worker.write_bytes(b'worker')
+            images = {name: run.digest(folder/name) for name in names}
+            with patch.dict(run.PACKAGES, {revision: images}):
+                record = folder/'REVISION.txt'
+                record.write_text(revision + '\n')
+                self.assertEqual(run.package(editor), (revision, images))
+                record.write_text('a' * 40)
+                with self.assertRaises(ValueError):
+                    run.package(editor)
+                record.write_text(revision)
+                worker.write_bytes(b'other worker')
+                with self.assertRaises(ValueError):
+                    run.package(editor)
 
     def test_restored_row_and_original(self):
         verify_history(self.state, self.source, [ORIGINAL])

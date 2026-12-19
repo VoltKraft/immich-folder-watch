@@ -7,11 +7,15 @@ original Windows x64 double-build ZIP and JSON receipt. Download the
 compiler job on that same commit and record its Actions SHA-256. Keep
 the original artifact ZIP intact. Use a new evidence directory.
 
-For `0caf8165` use the [x64 workspace archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50535361273/artifacts/17329026859)
+For `af03720d` use the [x64 workspace archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50549451518/artifacts/17335340191)
 from the same revision. Keep the [earlier `d0e8d92e` workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50066321060/artifacts/17122733622)
 separate under `local-1217`. Its SHA-256 is
 `230589bacc57a2a7ff1b068d903395c9f6841f4731cfbc34ce3a6c245b10829c`.
-The control in both cases is the original `ebfbe9f5` worker.
+The control in both cases is the original `ebfbe9f5` worker. Follow the
+[control setup](../../../../docs/rust/candidate-checks.md#current-windows-procedure)
+and export `IFW_NTFS_PEER_CONTROL` before staging. The x64 workspace
+still provides MSVC test harnesses for the LLVM-MinGW product. Running
+the candidate on NTFS remains a local check.
 Set `windows_iso` and `python_zip` to the verified local inputs and
 `new_evidence` to a new private directory. Use 4096 MiB as in the
 `bc7b7918` comparison. From the repository root, run the following
@@ -20,12 +24,12 @@ on a host with enough healthy local storage for the encrypted disposable disk.
 ```sh
 set -eu
 umask 077
-revision=0caf81653c615fa148419f7e68d19b46aa8a39ba
-inputs=artifacts/rust/prototype/$revision/cloud-1219
+revision=af03720db80a6bea63d3183c8def3a8851b4f468
+inputs=artifacts/rust/prototype/$revision/cloud-50549451511
 windows_package="$inputs/windows-payload-x64/immich-folder-watch-windows-x64.zip"
 windows_receipt="$inputs/windows-payload-x64/windows-package.json"
 workspace_zip="$inputs/extra/rust-workspace-windows-x64-$revision.zip"
-actions_sha256=b47dc96e1401227ec745fea8870b05994f91a2cfaee39b937436220b11db3a3f
+actions_sha256=c9e3fd76229a06636d8a053469fdbb0be27512bd4545d846b3b820a4a62f9a7f
 python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
   "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
   --storage encrypted-local --guest-ram-mib 4096 --trial ntfs-unlink \
@@ -141,7 +145,7 @@ private directories for each case. Earlier receipts omit this group.
 
 ## First scan with an upload-only child
 
-For packages in `PEER_REVISIONS`, including `07e3a7ef` and `0caf8165`,
+For packages in `PEER_REVISIONS`, including `0caf8165` and `af03720d`,
 keep the earlier six imports and
 run the [one-shot comparison](../../prototype/peer_tombstone.py) on the
 same guest. Set `IFW_NTFS_PEER_CONTROL` before the command above if the

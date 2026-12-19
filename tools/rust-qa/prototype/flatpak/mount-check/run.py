@@ -10,15 +10,29 @@ import tempfile
 from volume import Drive, digest, identity, lock_errno, require_absent, require_private
 
 HERE = Path(__file__).resolve().parent
-REVISION = '07e3a7efc245916cccf2236985b6cb91d56fd93c'
-BINARIES = {
-    'immich-folder-watch': '71e7f256f51fc938a9948662d924df7b8d70dffc1434909d2368adda9941a4a4',
-    'immich-folder-watch-worker': 'eeb322300b685aff6f16ce06bb6df38fe0f451fc6093be9b0ed6659e1fed7dfb',
+PACKAGES = {
+    'af03720db80a6bea63d3183c8def3a8851b4f468': {
+        'immich-folder-watch': 'cf9da884c1a67f8995765d75cf5617bdb6a193c456351ac3f2f44ed773644a84',
+        'immich-folder-watch-worker': 'dacdd617adbb78b939f6d0eaca11e28cd3499a864ee5f24fd5d24fc4aa95e955',
+    },
+    '07e3a7efc245916cccf2236985b6cb91d56fd93c': {
+        'immich-folder-watch': '71e7f256f51fc938a9948662d924df7b8d70dffc1434909d2368adda9941a4a4',
+        'immich-folder-watch-worker': 'eeb322300b685aff6f16ce06bb6df38fe0f451fc6093be9b0ed6659e1fed7dfb',
+    },
 }
 PROVIDER = {
     'documents': 'd58417869c6961c5ea318744b563ec728fa6101af9e228a83dd332ac371f90b6',
     'stock-38': 'dd0b626dd10ac8673482fb00f7dcd733dad723aba0781dd8bd4966eaa1b753b1',
 }
+
+
+def package(exe):
+    revision = exe.with_name('REVISION.txt').read_text().strip()
+    images = PACKAGES.get(revision)
+    if exe.name != 'immich-folder-watch' or not images or any(
+            digest(exe.with_name(name)) != expected for name, expected in images.items()):
+        raise ValueError('Expected a reviewed Linux x64 package with both matching programs')
+    return revision, images
 
 
 def probe(work):
@@ -53,7 +67,8 @@ def inside(args):
         import gnome_upload_queue_order
         from unittest.mock import patch
         from observer import observe
-        result = dict(revision=REVISION, executables=BINARIES, mode=args.mode)
+        revision, images = package(args.exe)
+        result = dict(revision=revision, executables=images, mode=args.mode)
         def trial(*parameters):
             observe(*parameters, evidence=result, expected_provider=PROVIDER.get(args.mode))
         # Reuse the deferred-launch observer slot so no default watcher starts.
@@ -81,10 +96,7 @@ def main():
         return
     if args.exe:
         args.exe = args.exe.resolve(strict=True)
-        assert args.exe.name == 'immich-folder-watch'
-        assert args.exe.with_name('REVISION.txt').read_text().strip() == REVISION
-        for name, sha in BINARIES.items():
-            assert digest(args.exe.with_name(name)) == sha
+        package(args.exe)
     if args.patched_documents:
         provider = args.patched_documents.resolve(strict=True)
         assert digest(provider) == PROVIDER['documents']

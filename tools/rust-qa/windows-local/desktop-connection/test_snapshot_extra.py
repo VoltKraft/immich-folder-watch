@@ -110,7 +110,7 @@ class SnapshotExtra(unittest.TestCase):
             replay.control(dict(inputs, clockControl=previous.CONTROL), self.root, PIN)
 
     def test_new_package_cannot_use_an_older_device_fixture(self):
-        revision = '0caf81653c615fa148419f7e68d19b46aa8a39ba'
+        revision = 'af03720db80a6bea63d3183c8def3a8851b4f468'
         self.assertNotIn(revision, batch.DEVICE_COMPILERS)
         with self.assertRaisesRegex(ValueError, 'No matching device recovery compiler'):
             device.diagnostic(revision)

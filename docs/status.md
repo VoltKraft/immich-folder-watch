@@ -1,26 +1,72 @@
 # Project Status
 
-## Private LLVM-MinGW transition
+## Private LLVM-MinGW packages at af03720d
 
-The [Windows recipe](rust/windows-gnullvm.md) now uses the system UCRT
-and a starter without a Visual C++ prerequisite. Four isolated links
-reproduced on Linux. Both staged payloads passed static application
-and notice checks with synthetic starter receipts. At `e21ffcf5` both native starters, Linux packages and hosted GNOME
-checks passed. The x64 offline rebuild caught changed executable bytes
-when Cargo hashed external path dependencies under a different checkout.
-Exclude this incomplete pair and `df6299b1`, which omitted the tray PNG.
-The new build stages the icon and both input trees
-under the same private path. Keep the final image check strict. Keep the
-preceding MSI for the upgrade. Do not mix the Windows compiler records.
+Use [these four packages](rust/candidate-artifacts.md#llvm-mingw-at-af03720d)
+and the [local instructions](rust/candidate-af03720d.md) with the latest
+`rewrite/rust` observers. **Neither local x64 acceptance run has been
+performed.** Retain `0caf8165` for the MSI upgrade and `07e3a7ef` for the
+signed GNOME transition. Exclude `56a25007` after the upload shutdown
+failure. The experimental ARM64 scope ends at successful package builds.
+
+- The [Windows recipe](rust/windows-gnullvm.md) builds the editor and
+  worker on Linux. Windows provides the UCRT. The starter checks its
+  two siblings and no longer requires a Visual C++ redistributable.
+  The two native starters matched Linux builds with generated imports.
+  The x64 offline build caught path-dependent PE changes at `e21ffcf5`.
+  The first fixed-path copy at `df6299b1` left out the tray icon. Exclude
+  both incomplete sets. The replacement stages the shared icon and the
+  reviewed sources before building. A [repeat with the CI paths](rust/windows-gnullvm.md#independent-compiler-comparison-at-af03720d)
+  matched all four programs and all four compiler records.
+- Both private MSIs at 0.2.2505 use the self-compiled WiX 6.0.2 binder.
+  Check the 22 original Actions archives and the separate Windows test
+  workspace. Use only a fresh VM for the first system UCRT test. Keep
+  previous runtime and installer controls in their own test guests.
+  The authenticated x64 pair passed offline upgrade staging. PowerShell
+  on Linux verified all twelve extracted files and ten notice hashes
+  in an isolated installation layout. The standalone 0.1.4 comparison
+  remains synthetic. Of 313 Windows observer tests, 300 passed and
+  thirteen were skipped. The final fifteen package pair tests passed
+  again with the authenticated MSI inputs.
+- Both Linux builds and the two hosted GNOME checks passed. The x64
+  reimport matched the original OSTree commit. The portable check
+  reported normal exits twice and one asset after restart. The installed
+  trial retained the profile after removal. Immich 3.4.2 reported no
+  duplicate after restart. Six packaged-worker trials plus four Stop
+  and four disconnect cases passed with isolated synthetic inputs.
+  The OverlayFS control first stopped on download with less than 1 GiB
+  free. With 1.6 GiB free, all three rollback refusals retained the late
+  edits through two restarts without repeating a transfer.
+- The Cloud Rust suite passed 782 tests at the package revision.
+  Six required separate fixtures. The four TLS cases and private D-Bus
+  log portal passed separately. The Job Notebook bind mount failed at
+  the environment permission check. Repeat on [a mount-capable host](rust/candidate-af03720d.md#gnome-x64).
+  The starter's three path tests and all 31 workflow tests passed.
+  General tooling ran 236 tests with nine skips. The GNOME observer
+  selection passed 129 tests. These totals include overlapping suites.
+
+The separate [Windows ARM64 diagnostic](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50549451500/job/155975065532)
+reported failure without a step, annotation or available log. Its cause
+is unknown. It supplies no runtime evidence. Keep the two queued Linux
+assessments and the separate ARM64 feasibility trial distinct from
+the package checks.
+
+**RI-AC09 remains open.** See the [MSI findings](rust/msi-llvm-review.md).
+Both original companions now carry the starter and compiler-record
+decisions. Each retains three unresolved installed files and the
+package conclusion. The [runtime comparison](rust/mingw-rights.md)
+covers all 60 observed MinGW and ten LLVM unwind objects. Preserve
+the [Rust library and compiler-rt supplements](rust/windows-rust-std.md)
+as separate private evidence. The [notice collection review](rust/msi-notice-terms.md#reproduction-of-the-20-mixed-credit-files)
+identifies a voluntary quotation of IETF Trust terms with no confirmed
+permission to copy the provisions themselves. Keep operator history,
+Microsoft agreements and installed credits under review.
 
 ## Private source-built MSI and four packages at 0caf8165
 
-**Use the [paired handover](rust/candidate-0caf8165.md) for private
-Windows x64 and GNOME x64 acceptance. Neither local run has been
-performed.** Both [package workflows and all 20 original archives](rust/candidate-artifacts.md#source-built-installer-at-0caf8165)
+The [previous handover](rust/candidate-0caf8165.md) records the historical controls. Both [package workflows and all 20 original archives](rust/candidate-artifacts.md#source-built-installer-at-0caf8165)
 passed. Windows ARM64 and Linux ARM64 met the experimental build
-requirement. Exclude `56a25007`. The x64 MSI upgrade predecessor is
-`07e3a7ef`. Record the current observer revision separately.
+requirement. Exclude `56a25007`. The earlier x64 upgrade used `07e3a7ef` as its predecessor.
 
 - Two independent [full WiX 6.0.2 SDK checks](rust/wix-sdk-build.md#full-and-reduced-sdk-checks)
   reproduced all 193 file digests and four identical normalized packs.

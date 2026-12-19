@@ -322,7 +322,8 @@ class HelperPins(unittest.TestCase):
                 ("bcb582c189ec9a4f81e98ce75241614e716cdd5d", "D0E8D92E", pins.AFTER_D0E8D92E),
                 ("6db1b8ece884a478711654c55f791936b1730699", "BCB582C1", pins.AFTER_BCB582C1),
                 ("56a250079d0ebbe4f2751c9714648ad801ea706e", "6DB1B8EC", pins.AFTER_6DB1B8EC),
-                ("07e3a7efc245916cccf2236985b6cb91d56fd93c", "56A25007", pins.AFTER_56A25007)):
+                ("07e3a7efc245916cccf2236985b6cb91d56fd93c", "56A25007", pins.AFTER_56A25007),
+                ("af03720db80a6bea63d3183c8def3a8851b4f468", "07E3A7EF", pins.AFTER_07E3A7EF)):
             with self.subTest(revision=revision):
                 originals, previous = pins.reviewed_policy(revision)
                 self.assertEqual(previous, f"QA_{origin}_PROFILE_PACKAGE")

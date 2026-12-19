@@ -7,6 +7,29 @@ permitted build devices remain unverified. No account or payment data
 was inspected. Keep these records outside the repository and CI logs.
 Handle [previous WiX binary use](wix-operator-history.md) separately.
 
+## LLVM-MinGW packages
+
+For [af03720d](candidate-af03720d.md) the [Linux application builds](windows-gnullvm.md)
+supply the editor and worker. Use [the current license review](msi-llvm-review.md)
+for those files. The starter still uses the Windows Rust target with
+`/nodefaultlib`, `kernel32.lib` and `user32.lib`. The process guard,
+message DLL and WiX tooling still have their own hosted build records.
+Keep the applicable SDK, Visual Studio, .NET and Windows host agreement
+checks. Review the historical x64 predecessor separately before using
+its VC runtime installer. The current portable package needs no copy
+of that installer or a Microsoft runtime DLL.
+
+The [x64 support job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50549451519/job/155975008358)
+reported `windows-2025-vs2026` version `20261213.340.1`. The
+[ARM64 support job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50549451519/job/155975008704)
+reported `windows-11-vs2026-arm64` version `20261213.244.1`. These
+match the previously checked runner manifests. Keep those observations
+distinct from the two Ubuntu application builds. Both the [x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50549451519/job/155980937054)
+and [ARM64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50549451519/job/155980937072)
+product link jobs ran on x64 image `20261213.340.1`. Both original
+`host.json` files report `Microsoft.VisualStudio.Product.Enterprise`
+with display version `18.13.0`.
+
 ## Which image ran the compiler
 
 On 2026-12-19 the setup logs for the

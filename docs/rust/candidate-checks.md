@@ -1,19 +1,19 @@
 # Private x64 candidate checks
 
-Use [0caf8165](candidate-0caf8165.md) for private Windows x64 and
+Use [af03720d](candidate-af03720d.md) for private Windows x64 and
 GNOME x64 acceptance. Both local runs are **pending**. Verify the
-[original files](candidate-artifacts.md#source-built-installer-at-0caf8165)
-and record the observer checkout separately. The [07e3a7ef set](candidate-07e3a7ef-parity.md)
-supplies the predecessor and historical comparisons only.
+[original files](candidate-artifacts.md#llvm-mingw-at-af03720d)
+and record the observer checkout separately. Keep [0caf8165](candidate-0caf8165.md)
+as the MSI upgrade predecessor. The GNOME upgrade uses the
+[07e3a7ef set](candidate-07e3a7ef-parity.md). Discard incomplete
+package sets at `e21ffcf5` and `df6299b1`.
 
-For RI-AC09 repeat the [four-target comparison](candidate-0caf8165.md#check-the-product-without-installing-it)
+For RI-AC09 repeat the [four-target comparison](candidate-af03720d.md#check-the-product-without-installing-it)
 and the [installed notice checks](cargo-regular-2.md#remaining-local-checks).
-Repeat the [MSI license review](msi-license-0caf8165.md#repeat-the-supplemental-review)
-separately. Keep the historical seven open file records in each original
-companion. Check the [supplemental text records](msi-license-0caf8165.md#recreate-the-additional-observations)
-for both targets. The [GNU LLVM builds](windows-gnullvm.md) are separate
-experiments. Confirm both credits and the [Linux relink materials](wayland-source-decisions.md).
-The [independent SDK](wix-sdk-build.md#full-and-reduced-sdk-checks)
+Verify the [LLVM-MinGW programs and notice ZIP](msi-llvm-review.md)
+and [Linux relink materials](wayland-source-decisions.md). Keep
+[the historical supplemental review](msi-license-0caf8165.md)
+with the previous installers. The [independent SDK](wix-sdk-build.md#full-and-reduced-sdk-checks)
 has separate compilation and binding records. Keep fixtures out of
 installation tests. Resolve [past vendor use](wix-operator-history.md)
 and [Microsoft rights](wix-host-rights.md) privately.
@@ -959,10 +959,12 @@ database contents and raw desktop recordings out of issue reports.
 
 ## Windows x64
 
-Start with the [0caf8165 handover](candidate-0caf8165.md#windows-x64).
-Use the verified x64 ZIP and double-build receipt for 22 desktop cases.
-Device loss requires a separate diagnostic matching this revision. Check each [installed upgrade](#repeat-the-private-msi-upgrade)
-in a fresh guest. Never use `56a25007` as a target.
+**Local Windows trials pending.** Start with the [af03720d handover](candidate-af03720d.md)
+and [verified downloads](candidate-artifacts.md#llvm-mingw-at-af03720d).
+Use this revision's x64 ZIP and repeated build receipt for the
+[current procedure](#current-windows-procedure). Record the observer
+commit separately. Each [installed upgrade](#repeat-the-private-msi-upgrade)
+needs a fresh guest. Never use `56a25007` as a target.
 
 ### Earlier Windows controls
 
@@ -1062,7 +1064,7 @@ disk. In both cases use the successor's own ZIP and receipt. The x64
 For the original 0.2.1877 check, use revision
 `182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d` and ProductCode
 `{2DFF1320-AE0D-5E5D-AA59-61CC789818F2}`. The PowerShell example
-below checks 0.2.2495.
+below checks 0.2.2505.
 
 ### Current Windows procedure
 
@@ -1071,31 +1073,80 @@ and a healthy backing on reliable storage. Exclude both backing chains
 with recorded Btrfs errors. Use a standard account for desktop operation.
 Keep MSI administration in the disposable VM.
 
-1. Extract the x64 [payload, compiler, sources and final MSI](../../tools/rust-qa/prototype/msi/README.md#compile-a-current-x64-and-experimental-arm64-pair).
-   Keep the package receipt with the ZIP and use the separate
-   `desktop-consumer-windows-x64` build for Job Notebook. Run the
-   [disconnected reconstruction](../../tools/rust-qa/prototype/offline/windows/README.md)
-   against the original digests.
+Extract the [x64 payload, compiler, sources and final MSI](../../tools/rust-qa/prototype/msi/README.md#compile-a-current-x64-and-experimental-arm64-pair)
+from the [Windows run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50549451519)
+following the handover. Keep `windows-package.json` with the ZIP and use
+the separate `desktop-consumer-windows-x64` build for Job Notebook.
+
+Run from the Linux checkout with Bash. Use the verified German Windows
+Server 2025 x64 Desktop Experience ISO and embedded Python ZIP as
+`windows_iso` and `python_zip`. Reserve at least 51 GiB of healthy local
+storage for each encrypted VM and run one VM at a time. Use only disposable
+profiles, synthetic media and the local Immich peer. Set `vc_redist_x64`
+to the signed installer for the MSVC predecessors. Keep it out of the
+fresh LLVM-MinGW launch test.
+
+```bash
+set -euo pipefail
+umask 077
+revision=af03720db80a6bea63d3183c8def3a8851b4f468
+controls="$PWD/artifacts/rust/prototype"
+area="$controls/$revision/cloud-50549451511"
+vm=tools/rust-qa/windows-local/desktop-connection
+driver="$vm/install.py"
+product_zip="$area/windows-payload-x64/immich-folder-watch-windows-x64.zip"
+package_receipt="$area/windows-payload-x64/windows-package.json"
+notebook_compiler_output="$area/desktop-consumer-windows-x64"
+mkdir -p "$area/checks"
+results=$(mktemp -d "$area/checks/windows-XXXXXXXX")
+echo "$results"
+python3 -B "$driver" "$windows_iso" "$python_zip" "$product_zip" "$package_receipt" \
+  "$results/clean" --trial three-folders --storage encrypted-local --system-ucrt
+```
+
+For this trial and the next portable update, use a second terminal and
+the host's printed `scratch` directory. Set `new_evidence` there to the
+absolute path of the current run (`$results/clean` or `$results/portable-login`).
+When `desktop-ready.json` appears, use the [three-folder observer](../../tools/rust-qa/windows-local/desktop-connection/README.md#three-folder-modes).
+
+```bash
+touch "$scratch/load-observer"
+# Wait for observerDiscSha256 and seven photo digests in inputs.json.
+python3 -B tools/rust-qa/windows-local/desktop-connection/three_folder_peer.py \
+  "$scratch/immich.sock" "$new_evidence"
+```
+
+The [fresh desktop](../../tools/rust-qa/windows-local/desktop-connection/README.md#portable-start-on-a-fresh-windows-desktop)
+must launch twice through the packaged starter without a download prompt.
+Check the explicit and default profiles, six server checkpoints and five
+editor and worker observations of `C:\Windows\System32\ucrtbase.dll`.
+Require the same system DLL before and after the trial, no VC installation,
+normal Quit and complete guest cleanup.
+
+1. Repeat the [LLVM-MinGW and starter reconstruction](../../tools/rust-qa/prototype/offline/windows/README.md#rebuild-the-llvm-mingw-applications-and-native-starter).
+   Compare both applications and the starter against this revision's original digests.
 2. Follow the [portable login update](../../tools/rust-qa/windows-local/desktop-connection/README.md#updating-the-portable-directory-with-login-startup-enabled).
-   For the command below use the `170eb55a` control ZIP with SHA-256
-   `b8fa6dcfc16b6400d06d31f4da1ab8de7a82872d492c2953077ff629b9643db8`,
-   its original double-build receipt and the pinned VC++ installer. Set
-   the input paths as in the VM guide. Run from the Linux host checkout.
+   Use the [0caf8165 ZIP and receipt](candidate-artifacts.md#source-built-installer-at-0caf8165)
+   from the previous transfer. Use a fresh VM and private peer.
 
    ```sh
-   driver=tools/rust-qa/windows-local/desktop-connection/install.py
-   python3 -B "$driver" "$windows_iso" "$python_zip" "$product_zip" "$package_receipt" "$new_evidence" \
+   previous="$controls/0caf81653c615fa148419f7e68d19b46aa8a39ba/cloud-1219/windows-payload-x64"
+   previous_zip="$previous/immich-folder-watch-windows-x64.zip"
+   previous_receipt="$previous/windows-package.json"
+   echo "018fc3ae3b3668e01b55553a065157d7dc416f565f2c3716f7a932fe328a1348  $previous_zip" | sha256sum --strict --check -
+   echo "9c02c9ed120f671b900e6b9471d890e3b2414117a7e53f4ae2e855466fa2b7c9  $vc_redist_x64" | sha256sum --strict --check -
+   python3 -B "$driver" "$windows_iso" "$python_zip" "$product_zip" "$package_receipt" "$results/portable-login" \
      --trial three-folders --storage encrypted-local \
      --portable-update-from "$previous_zip" "$previous_receipt" "$vc_redist_x64" \
      --check-launch-aliases --check-portable-login-peer --check-cleanup-permissions \
      --consumer-build "$notebook_compiler_output"
-   python3 -B "$driver" "$windows_iso" "$python_zip" "$product_zip" "$package_receipt" "$consumer_evidence" \
-     --trial desktop-consumer --storage encrypted-local --consumer-build "$notebook_compiler_output"
    ```
 
-   Verify the relocated Startup shortcut, one writer after sign-in, all
-   five asset IDs and a new upload. Check the hidden job, independent
-   settings, tray activation, Quit and restart of both applications.
+   Expect system VCRUNTIME140 in the predecessor and system UCRT in
+   the relocated editor and worker. Verify the Startup shortcut, one writer
+   after sign-in, all five asset IDs and a new upload. Check the hidden
+   job, independent settings, tray activation, Quit and restart of both
+   applications.
 3. Exercise the [installed update](../../tools/rust-qa/prototype/msi/README.md#exercise-an-installed-update)
    from the [previous standalone 0.1.4 MSI](../status.md#private-windows-x64-installer)
    with SHA-256 `229326ecac51f4f6ad9d2dad862c733888819040630ac8cee1e45757c9e46374`.
@@ -1120,13 +1171,44 @@ Keep MSI administration in the disposable VM.
    with immediate and delayed move, a surviving link and cancellation of
    a pending deletion. Only a confirmed final unlink may trash the asset.
 
+Download the [x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50549451518/artifacts/17335340191)
+and [original upload peer](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49699946393/artifacts/16956025900)
+to `$area/extra`. Place the [8fb49b5 clock control](candidate-07e3a7ef-parity.md#windows-x64)
+under `$controls/8fb49b5/windows-x64`.
+
+```bash
+peer="$area/extra/windows-payload-x64-ebfbe9f5d7c3e378711365d47216f0a448ed8cdc.zip"
+echo "e813cfb20badcaa613a648345aeb04ec06522108f440238712ac90e0ace821c1  $peer" | sha256sum --strict --check -
+export IFW_NTFS_PEER_CONTROL="$results/peer"
+unzip -q "$peer" -d "$IFW_NTFS_PEER_CONTROL"
+workspace_zip="$area/extra/rust-workspace-windows-x64-$revision.zip"
+actions_sha256=c9e3fd76229a06636d8a053469fdbb0be27512bd4545d846b3b820a4a62f9a7f
+python3 -B "$driver" "$windows_iso" "$python_zip" "$product_zip" "$package_receipt" \
+  "$results/ntfs" --storage encrypted-local --guest-ram-mib 4096 \
+  --trial ntfs-unlink --unlink-workspace "$workspace_zip" "$actions_sha256"
+cases=(session-end clock-notifications album-names desktop-consumer)
+inputs=("$product_zip" "$package_receipt" "$results/windows-desktop")
+python3 -B "$vm/snapshot_batch.py" "$windows_iso" "$python_zip" "${inputs[@]}" \
+  "${cases[@]}" --controls "$controls" --ram 3072
+python3 -B "$vm/verify_snapshot_batch.py" "${inputs[@]}" "${cases[@]}" \
+  --controls "$controls" --ram 3072
+```
+
+Expect one late upload after sign-out, clock recovery, distinct album
+mappings and independent Job Notebook settings. Run the [18 additional
+offline and Immich cases](../../tools/rust-qa/windows-local/desktop-connection/README.md#additional-offline-and-immich-tests-from-a-cold-snapshot)
+with `windows_package="$product_zip"`, `windows_receipt="$package_receipt"`
+and `new_evidence="$results/mixed"`. Require replay to verify saved transfer
+history, private peer cleanup and guest shutdown. Device loss needs a
+matching diagnostic compiler build and remains outside these 22 cases.
+
 ### Repeat the private MSI upgrade
 
 Run this additional check on a fresh VM. Keep the 0.1.4 compatibility
-trial above separate. Extract the [0.2.2436 predecessor](candidate-artifacts.md#upload-stop-at-07e3a7ef)
-and [0.2.2495 candidate](candidate-artifacts.md#source-built-installer-at-0caf8165)
+trial above separate. Extract the [0.2.2495 predecessor](candidate-artifacts.md#source-built-installer-at-0caf8165)
+and [0.2.2505 candidate](candidate-artifacts.md#llvm-mingw-at-af03720d)
 into separate directories. Verify both archive and package digests.
-Set `old` and `new` to those directories. Use the 0.2.2495 portable
+Set `old` and `new` to those directories. Use the 0.2.2505 portable
 ZIP and `windows-package.json` for both runs. The previous
 [0.2.2264](candidate-artifacts.md#flatpak-login-and-notifications-at-37a79e77)
 to [0.2.2269](candidate-artifacts.md#additional-source-credits-at-2d37d918)
@@ -1134,10 +1216,16 @@ comparison uses its own successor ZIP and receipt. The earlier 0.2.1870 to
 0.2.1877 comparison belongs to the [cloud controls](candidate-artifacts.md#private-cloud-test-copies).
 
 Follow the [VM observer procedure](../../tools/rust-qa/windows-local/desktop-connection/README.md#test-the-two-private-x64-candidate-installers)
-during the first command. Run the second after shutdown.
+during installation. When `desktop-ready.json` appears, run
+`touch "$scratch/load-observer"` in the second terminal using the new
+scratch path. Run the verifier after shutdown. For the second
+guest, set `old` to the directory containing the standalone 0.1.4
+`prototype.msi` and `build.json`, set `msi_evidence="$results/standalone"`
+and repeat both Python commands.
 
 ```sh
 vm=tools/rust-qa/windows-local/desktop-connection
+msi_evidence="$results/upgrade"
 python3 -B "$vm/install.py" "$windows_iso" "$python_zip" "$product_zip" "$package_receipt" "$msi_evidence" \
   --trial prototype-msi --storage encrypted-local --guest-ram-mib 3072 \
   --prototype-candidate-inputs "$old/prototype.msi" "$old/build.json" \
@@ -1159,7 +1247,8 @@ After the upgrade and again after repairing the new version, run this
 read-only comparison in 64-bit PowerShell from the directory containing
 the verified x64 MSI and `build.json`. Check the version and product code
 in Windows Installer separately. The check also opens the installed
-notice archive read-only. Require one exact pxfm and vello credit each.
+notice archive read-only. Require one exact copy of each pxfm, Vello,
+MinGW-w64 and LLVM attribution and the LGPL reference.
 Keep the older test helpers pinned to
 their respective historical packages.
 
@@ -1174,12 +1263,13 @@ places the event resource in the shared 64-bit Common Files folder.
 ```powershell
 $ErrorActionPreference = 'Stop'
 $record = Get-Content -LiteralPath .\build.json -Raw | ConvertFrom-Json
-if ($record.revision -ne '0caf81653c615fa148419f7e68d19b46aa8a39ba' -or
-    $record.productCode -ne '{C1A1C6DC-69ED-5D00-96D3-C984B0DDA976}' -or
+if ($record.revision -ne 'af03720db80a6bea63d3183c8def3a8851b4f468' -or
+    $record.productCode -ne '{392B5AE5-F6E3-54E9-9852-AF31ACC7EEF3}' -or
     $record.sdkSha256 -ne 'e34cf0f5c7b5d8f9e48558d4e7145a3faf42698dc822e4dc392685cc82448938' -or
     $record.sourceBinder.host -ne 'x64' -or
+    $record.applicationTarget -ne 'x86_64-pc-windows-gnullvm' -or
     $record.sourceBinder.compilerSha256 -ne 'bd135c4886493bde562374afea559c5d19fbe5fd5d7dcfccb1d9622926bfa903' -or
-    $record.version -ne '0.2.2495' -or $record.architecture -ne 'x64') {
+    $record.version -ne '0.2.2505' -or $record.architecture -ne 'x64') {
     throw 'Unexpected installer receipt'
 }
 $installed = Join-Path $env:ProgramFiles 'Immich Folder Watch Rust Prototype'
@@ -1198,6 +1288,14 @@ if ((Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash -ne $record.eventMes
 }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $credits = @{
+    'repository/rust/audit/notices/mingw-w64-COPYING.MinGW-w64-runtime.txt' = '1db8da07b436c68833c0673ffee3d9fcb2526047f3820b81661865dfedc79a1f'
+    'repository/rust/audit/notices/mingw-w64-COPYING' = '99a69660981156c21336fdb5661f89341b013c94e4bf9e1c7467b4745718397f'
+    'repository/rust/audit/notices/mingw-w64-DISCLAIMER' = '039ed6b4f31bb7fb97e733170b58cc435335352e4745734fcfd113877fdaf340'
+    'repository/rust/audit/notices/mingw-w64-DISCLAIMER.PD' = '87f33608570312a0f2a9745edcb2527275df813b13982e8c3b3f893d88a4141a'
+    'repository/rust/audit/notices/mingw-w64-credits.txt' = '5ac099477f676dfe026931bc126040f532dfec38cd1a0eaa0552758289573f49'
+    'repository/tools/rust-qa/portal-reference/LICENSE.upstream-LGPL-2.1.txt' = '5749785c8bdefafcb5d798270ed0a967036fe2ca63dcedade1627565dfef81d2'
+    'repository/rust/audit/notices/llvm-23.1.8-libunwind-LICENSE.TXT' = 'b5efebcaca80879234098e52d1725e6d9eb8fb96a19fce625d39184b705f7b6d'
+    'repository/rust/audit/notices/llvm-23.1.8-clang-LICENSE.TXT' = 'ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47'
     'repository/rust/audit/notices/pxfm-credits.txt' = 'e34eb34dd9f9c7c5d76fa45443a39a89b209a22d0201aa26007d1e1fb4fec8e8'
     'repository/rust/audit/notices/vello-credits.txt' = 'ef11e0e5e9647ebbb86aa4ab0780621750965ecdf7f8c3e23ff9d385f633b574'
 }
@@ -1221,7 +1319,170 @@ try {
 
 ## Linux x64 with GNOME
 
-Start with the [0caf8165 handover](candidate-0caf8165.md#gnome-x64).
+### GNOME at af03720d
+
+**Local trials pending.** Use only the original x64 files from
+[Linux run 50549451511](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50549451511).
+Run the observers from the updated `rewrite/rust` checkout. Record its
+commit separately. For this procedure extract the verified portable and
+Flatpak Actions archives below `$area` into their respective artifact
+directories, preserving the original filenames. Use a disposable account,
+synthetic photos and a fresh output path for each run.
+
+```bash
+set -eu
+umask 077
+revision=af03720db80a6bea63d3183c8def3a8851b4f468
+area="$PWD/artifacts/rust/prototype/$revision/cloud-50549451511"
+qa=tools/rust-qa/prototype
+fp=$qa/flatpak
+results=$(mktemp -d "$area/checks.XXXXXXXX")
+git rev-parse HEAD > "$results/observer-revision"
+archive="$area/rust-portable-x86_64/immich-folder-watch-linux-x64.tar.gz"
+bundle="$area/rust-flatpak-x86_64/immich-folder-watch.flatpak"
+receipt=11fc058a978f6381dd0e284254734104fd8980fcfb6071d14964cab03d8b91c5
+printf '%s  %s\n' "$receipt" "${bundle%/*}/build.json" \
+  dbc461969079482aee13836694d2dca7a797599e423c5319806c01ee47f8529b "$bundle" \
+  c2ae94c1b669a42b79dcc721ff2629a1c6280812f03ca5f5bf9bbbe7947bbfa5 "$archive" | sha256sum --strict --check -
+tar -xzf "$archive" -C "$results"
+bin="$results/immich-folder-watch-linux-x64"
+(cd "$bin" && sha256sum --strict --check SHA256SUMS)
+test "$(cat "$bin/REVISION.txt")" = "$revision"
+exe="$bin/immich-folder-watch"
+worker="$bin/immich-folder-watch-worker"
+```
+
+Use a native x64 GNOME Wayland test system with Shell 51, Mutter, AT-SPI,
+Python GObject, PipeWire, WirePlumber, Flatpak, OSTree, the system's
+signed Freedesktop Platform and GL 26.08, Bubblewrap, private user
+namespaces, FUSE, Documents, Nautilus, journald and `dbus-monitor`.
+The [live grid](../../tools/rust-qa/prototype/flatpak/README.md#open-the-installed-app-from-the-gnome-grid-and-repair-it)
+also needs the [pinned Immich 3.4.2 Docker fixture](../../tools/rust-qa/prototype/immich_server.py).
+The other installed trials below use private loopback peers.
+
+```bash
+/usr/bin/python3 -B "$qa/gnome_desktop.py" --exe "$exe" --output "$results/desktop" \
+  --check-autostart --check-chooser --check-tray
+/usr/bin/python3 -B "$qa/gnome_release_link.py" --exe "$exe" --output "$results/link"
+/usr/bin/python3 -B "$fp/gnome_trial.py" --mode installed-tray --output "$results/tray" "$bundle"
+/usr/bin/python3 -B "$fp/gnome_trial.py" --mode menu-repair --receipt-sha256 "$receipt" \
+  --output "$results/menu" "$bundle"
+for delay in 0 2; do
+  /usr/bin/python3 -B "$fp/gnome_trial.py" --mode installed-logs --logs-delay "$delay" \
+    --output "$results/logs-$delay" "$bundle"
+done
+```
+
+Check autostart, chooser, hidden tray and activation. The release link
+must reach the private receiver once. In the same Shell require the
+original editor and watcher on reactivation before and after repair, one
+upload, unchanged IDs and removal from the grid with profile and photo
+intact. If watches are exhausted, preserve the failure. A repeat with
+`--cold-menu` and a new output directory only checks fresh Shells.
+The fallback menu guest needs its own reviewed live `inputs.json` before
+it can accept this revision. At both [log delays](../../tools/rust-qa/prototype/flatpak/installed-logs/README.md#compare-immediate-and-delayed-open-logs),
+check the watcher PID, priority 6, the directory inode, successful portal
+reply and exact Nautilus URI. Preserve timeouts even if a retry passes.
+
+#### Login and mount checks
+
+Run the [ordinary Fedora login and held upload](../../tools/rust-qa/prototype/flatpak/login-guest/README.md#another-reviewed-package-on-the-same-runtime)
+on a dedicated host after preparing the pinned Fedora 45 Live ISO, signed
+runtime exports, original menu inputs and guest storage. Reserve one
+guest slot. Keep the host signed in. Choose unused attempt numbers and
+check each preflight before running the corresponding launch command.
+
+```bash
+guest=$fp/login-guest
+out="$PWD/artifacts/rust/prototype/00ef48f4fca976135323ff8f360a69aab3244cb1/local-1214/checks/login-guest-prepare-01"
+python3 -IB -m unittest discover -s "$guest" -p test_login.py -k test_paired_candidate
+python3 -IB -m unittest discover -s "$guest" -p test_end_upload.py
+env HOME="$out" TMPDIR="$out" python3 -IB "$guest/launch.py" --revision "$revision" --attempt 1
+# After checking both signed runtime commits and the application receipt
+python3 -IB "$guest/launch.py" --revision "$revision" --attempt 1 --launch
+env HOME="$out" TMPDIR="$out" python3 -IB "$guest/launch.py" --revision "$revision" --attempt 1 --logout-upload
+# After checking logoutUpload=true and the held-reply fixture
+python3 -IB "$guest/launch.py" --revision "$revision" --attempt 1 --logout-upload --launch
+```
+
+Require the original profile before activation on login two, then the
+same editor after activation. In the separate logout trial require the
+confirmed mapping before login three, one POST for `late.png` within 55
+seconds, an empty subsequent scan and unchanged originals.
+
+For the [private camera mount](../../tools/rust-qa/prototype/flatpak/mount-check/README.md),
+use util-linux, iproute2 and private mount and network namespaces.
+The Documents trials additionally need the reviewed providers.
+The Cloud infrastructure probe stopped at `mount --bind` with exit 32
+in the private namespace. Confirm the probe on a compatible local host
+with the ordinary test account before running the three desktop cases.
+
+```bash
+mount=$fp/mount-check
+provider=artifacts/rust/portal-reference-build/sdk-flock-03/build/document-portal/xdg-document-portal
+python3 -B "$mount/run.py" --mode probe --output "$results/probe"
+python3 -B "$mount/run.py" --mode native --exe "$exe" --output "$results/native"
+python3 -B "$mount/run.py" --mode documents --patched-documents "$provider" --exe "$exe" --output "$results/granted"
+python3 -B "$mount/run.py" --mode stock-38 --exe "$exe" --output "$results/refused"
+```
+
+Check two distinct mount IDs and a missing-folder diagnostic. Native
+and granted paths must preserve the first row and transfer the late
+arrival once. Stock error 38 must leave zero mappings. These trials use
+the portable pair. Check physical removal and installed grants separately.
+
+#### Signed update at af03720d
+
+**Blocked pending a separate host helper.** The helper in the product
+source accepts successors through `07e3a7ef`. Reproduce the
+[review proposal](../../tools/rust-qa/prototype/flatpak/README.md#authorize-an-installed-x64-successor)
+using the verified `inventory.json` (`$inventory`), its adjacent target
+graph, the offline crate and font caches and a full Git checkout.
+
+```bash
+python3 -B "$fp/helper_pins.py" --revision "$revision" --receipt-sha256 "$receipt" \
+  --archive "$archive" --bundle "$bundle" --notices "$inventory" --output "$results/update.patch"
+git apply --check "$results/update.patch"
+sha256sum "$results/update.patch"
+```
+
+The Cloud reimport matched OSTree commit
+`bed94374e30a3d6f2e53f377af2d7b76ea0d03339c3aa6a4b081db79ad4d9336`.
+The proposal passed `git apply --check` with SHA-256
+`da46b4ad0a31ba5db81122b2872f48270c3ce0850291dc466315989309bf9cd2`.
+It has not been applied. Review both Rust changes and run their tests
+before committing the helper on `rewrite/rust`. Set `helper_revision`
+to that separate reviewed commit.
+Use the [qualified Ubuntu host compiler](../../tools/rust-qa/prototype/README.md)
+and [signed .NET 3.0.4 test origin](../../tools/rust-qa/prototype/shipping-handover/README.md#update-the-installed-rust-profile-a-second-time).
+Use the original [07e3a7ef x64 worker and Flatpak](candidate-artifacts.md#upload-stop-at-07e3a7ef)
+for `first_worker` and `first_bundle`. Leave each bundle beside its
+own receipt. For the reviewed December 2 Platform and GL pair append
+`--local-runtime-update` to both `linux.py` commands.
+
+```bash
+handover=$qa/shipping-handover
+python3 -B "$qa/build_linux.py" 7f3802cdbb1c4a9dcb7cfe669ce0487244bfdf8f \
+  --ubuntu --host-only --output "$results/first-helper"
+python3 -B "$qa/build_linux.py" "$helper_revision" --ubuntu --host-only --output "$results/helper"
+first_host="$results/first-helper/immich-folder-watch-flatpak-upgrade"
+next_host="$results/helper/immich-folder-watch-flatpak-upgrade"
+python3 -B "$handover/linux.py" "$worker" --installed-flatpak "$bundle" \
+  --guarded-flatpak-updater "$next_host" --signed-origin-update --installed-profile-copy --output "$results/direct"
+python3 -B "$handover/installed_receipt.py" --revision "$revision" "$results/direct"
+python3 -B "$handover/linux.py" "$first_worker" --installed-flatpak "$first_bundle" \
+  --guarded-flatpak-updater "$first_host" --signed-origin-update --installed-profile-copy \
+  --installed-profile-successor "$bundle" --profile-successor-updater "$next_host" --output "$results/installed"
+python3 -B "$handover/installed_receipt.py" --revision "$revision" --upgrade "$results/installed"
+```
+
+Require refusal while a watcher holds the profile, recovery of the
+interrupted adjacent update, stable row IDs and three distinct uploads
+on direct import or four on upgrade, including the final .NET transfer.
+
+### Earlier GNOME controls
+
+See the [0caf8165 handover](candidate-0caf8165.md#gnome-x64).
 The following older comparisons retain their original revision pins.
 
 At `1782c07f`, repeat the [four combined failures at 600e58ab](../status.md#changed-donor-after-an-interrupted-save-at-600e58ab)

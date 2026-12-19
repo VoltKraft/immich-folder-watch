@@ -134,3 +134,255 @@ produced identical reports. No Windows program was executed. The
 remains unrun here. Compare the installed ZIP to the x64 hash above
 using `Get-FileHash -Algorithm SHA256 -LiteralPath $noticeZip` with
 `$noticeZip` set to the installed file. Stop on any mismatch.
+
+## LLVM-MinGW candidates
+
+Use the [comparison](../../tools/rust-qa/prototype/msi/notice_delta.py)
+and its [source-specific checks](../../tools/rust-qa/prototype/msi/notice_portions.py)
+after the [MSI inventory and cabinet checks](../../tools/rust-qa/prototype/msi/inventory.md#llvm-mingw-application-records).
+This is a copying worksheet for the installed ZIP. Both archive and
+installer conclusions remain `NOASSERTION`. It grants no distribution
+approval. A treatment names the source permission or the notice to
+retain with a particular passage. It does not license the underlying
+program, or replace a donor's terms inside a passage.
+
+### Evidence and scope
+
+The initial check used two synthetic portable fixtures identifying
+`dc28bf17`. It did not build, inspect or install a new MSI. Use the
+actual product revision and authenticated pair below for acceptance.
+Both [af03720d installers](msi-llvm-review.md) passed this comparison
+twice with the same report. Their native installation remains pending.
+
+| ZIP member class | x64 | ARM64 experimental |
+| --- | ---: | ---: |
+| Identical source excerpts with a copying or retention record | 1,130 | 1,129 |
+| Identical whole Cargo files | 447 | 445 |
+| Original Git files retained unchanged | 57 | 57 |
+| Replacement windows-rs texts | 2 | 2 |
+| New repository texts for the native inputs | 8 | 8 |
+| Regenerated guide, manifest and SPDX | 3 | 3 |
+| Total | 1,647 | 1,644 |
+
+The program checks each excerpt against the authenticated `terms.json`
+and preserves its package associations. To match the source ranges it
+compares the platform, fonts, credit index and complete Cargo rows
+against the original manifest. For this comparison only, remove the
+single architecture-specific Windows import crate and restore the
+project rows' Git revision to `0caf8165`. The two profile pins are the
+SHA-256 of those four fields serialized by Python
+`json.dumps(..., sort_keys=True).encode()` using the original keys
+`platform`, `fonts`, `additionalSourceCredits` and `packages`. A changed
+compiler projection, source notice or excerpt fails the comparison.
+The replacement crate has independent archive, tree, import-library
+and notice [pins](../../tools/rust-qa/prototype/gnullvm_notices.py).
+The guide may add only its reviewed Windows paragraph and new revision.
+
+### Decisions on portions
+
+- For 406 or 405 excerpts the prior source review selected MIT alone.
+  Another 16 come from multiple sources with different overall decisions.
+  The actual shared text is licensing prose, a header or README material
+  covered by the MIT choice of every origin. Preserve each origin's MIT
+  notice. In particular `7fd770eff…` is the dual-choice header alone.
+  The four other shared cases with differing decisions are two literal
+  identifiers, the dedication referring to the test code **below** the
+  comment and Brian Smith's plural disclaimer. Retain all four verbatim.
+- For the 186 entries marked `MIT-primary` preserve the primary MIT
+  grant and review the indicated additional credits by portion.
+  This includes attribution for copied examples and project changes.
+  The [Stack Overflow adaptations](../../rust/audit/notices/ports-resolution.md)
+  retain their authors, links, license versions and change descriptions.
+  No MIT selection supersedes ShareAlike obligations on an adaptation.
+  Keep the original [Contributor Covenant and conduct credits](../../rust/audit/notices/portable-source-credits.md).
+- For `encoding_rs`, the 40,845-byte documentation passage includes
+  its own availability paragraph. Choose MIT for the Mozilla text and
+  preserve `COPYRIGHT`. Keep the BSD grant for the WHATWG data and
+  label material with its original names. The second test dedication
+  also points to code outside the comment. The 65 Unicode entries
+  include 42 ICU test headers and the two 2024 data excerpts.
+  Preserve the Unicode notice and credits. The two IETF passages retain
+  their distinct terms and supporting credits as described above.
+  The W3C keyboard and cursor passages refer to the full matching
+  permission copied from their own files.
+- Keep all 137 direct SQLite dedications and the 26 other passages
+  from the amalgamation or header with `sqlite3.h` and the
+  [Fossil and fpfmt notices](../../rust/audit/notices/native-followup.md#sqlite).
+  For ring, retain 36 ISC headers, plus the same-source header records
+  for 51 Apache and 15 ISC passages. The single comment repeated in
+  three generated assembly files is tied to the same bytes in the Perl
+  generator. Keep the slice MIT permission and the separate neon2
+  credit. Apply the [public-domain statements](../../rust/audit/notices/math-resolution.md)
+  only to their named inputs. Keep the additional ARM notice.
+- For libm, preserve nine SunPro notices, three Sun 2004 grants and
+  both Schultz headers. The 47 single-line origin comments identify
+  paths. They cannot establish rights for the implementations.
+  The projected pxfm and vello_common README excerpts include fragments
+  of terms. Each fragment has a corresponding full text in the credit
+  files. Retain both complete credit files, the source change notices,
+  the upstream terms and AGPL-3.0-only for the project's own additions.
+
+### Decisions still needed for the ZIP
+
+Keep both sides of the CONNECT patch's authorship, the ISC header in
+`ring/build.rs` and SQLite's dedication in the full header. Preserve all
+original license files, including unselected alternatives. Winit's
+`ATTRIBUTION.md` names a modified keyboard image. Its CC BY-SA notice
+does not apply to every other notice in the ZIP.
+
+The new pair preserves **five** verbatim FSF license documents.
+The extra one is the LGPL 2.1 text referenced for Wine headers in the
+MinGW runtime collection. This establishes permission to copy that
+document unchanged. It does not establish that LGPL code was linked.
+Preserve the complete LLVM exceptions, both LLVM license files including
+older grants, four MinGW upstream files and the MinGW credits. Review
+the [native contributions and conditions](mingw-rights.md) separately.
+
+### Reproduction of the 20 mixed credit files
+
+The [collection check](../../tools/rust-qa/prototype/msi/notice_collections.py)
+covers the 17 Markdown documents in [the notice directory](../../rust/audit/notices)
+and three plain text credit files. The source review used `df6299b1`.
+The original pair contains identical copies of 19 of the 20 documents.
+The twentieth is the MinGW credit file. Run the package comparison below
+to bind all 20 to a new pair. The incomplete x64 `e21ffcf5` build is excluded.
+
+The checker preserves every introduction, link and change record in the
+document hashes. It indexes **193** fenced quotations (**168** distinct
+byte strings including final line endings) and **21** plain text sections
+by inclusive line range, subject and SHA-256. Thirteen quotations match
+digests printed in the texts. A subject describes what to retain, not
+an SPDX license. Apply the project's AGPL-3.0-only terms to its original
+commentary and modifications only. Preserve the following material with
+the relevant copies even when the code described is absent on Windows.
+
+| Document in `rust/audit/notices` | Reproduction decision for the collected material |
+| --- | --- |
+| `data-17.md` | Retain CC0 legal code, the IANA registry scope, HarfBuzz author list and grants, Microsoft MIT terms, Unicode permission, rendering grants and two algorithm dedications. |
+| `data-followup.md` | Keep palette and change credits with the W3C terms, complete IJG README, XCB terms and original XML filenames, FreeType, Adobe and HarfBuzz notices. |
+| `data-resolution.md` | Keep the Apache text with cu2qu changes, Vello and Skia grants, Pomax credit and free-access link, Microsoft terms, HLSL attribution, CC BY legal code and DXC historical terms. Do not claim authorship of Pomax's work. Retain the free source location for paid access. |
+| `data-supplement.md` | Retain the separate Unicode and ICU notices, Little CMS, stb and libpng terms, and full W3C 2023 text with the adaptation descriptions. |
+| `dictionary-followup.md` | Lines 42–58 give Wiktionary authorship, version, history, CC BY-SA 4.0 links and changes. The translation list is outside that credit. The separate WHATWG 2009 quotation expressly permits document reproduction. |
+| `libc-resolution.md`, `reduced-sources.md` | No fenced reproductions. Keep the project's account of removals, citations and upstream rights. References to excluded helpers or policies do not put those files into the ZIP. |
+| `math-resolution.md` | Preserve both public-domain statements and identify the respective sources. |
+| `native-followup.md` | Keep each Rust and Rand credit, SQLite donor terms including the separate Fossil and Go grants, both Sun notices and the ARM three-condition grant. |
+| `native-supplement.md` | Retain Rust and Apache notices, the complete W3C 2015 terms and request-target attribution. See the separate Trust text question below. |
+| `portable-source-credits.md` | Preserve the archive index, donor permissions, conduct-policy attribution, links and changes (lines 447–472), rustix choice and both W3C texts. |
+| `ports-17.md` | Preserve the encoding_rs choice and credits, YAML terms and Chromium notice. Refer to the reduced-source record for obsolete partial-review comments. |
+| `ports-followup.md`, `ports-resolution.md` | Keep Crypto++, terminal, Boost, WebKit and test donors, the RFC 6125 legend, clipboard, parser and graph grants and separate Stack Overflow attribution. |
+| `ports-supplement.md` | Keep Rust, signal, SIMD, translation and keyboard credits, zlib changes, Apache contributors and the referenced full GPL and Apache copies. |
+| `reconstructed-supplement.md` | Retain all four donor MIT grants with their hashes and adaptations. Only the project's modifications to the CONNECT patch use AGPL-3.0-only. |
+| `samples-8.md` | Keep the Adobe glyph-list conditions, original FreeType credits and patent clauses, both FTL editions, W3C 2023 permission, changes and donor MIT grants. |
+| `pxfm-credits.txt` | Preserve the 2026-12-19 change record, five dated BSD credits, Zlib, Sun, libm and overlapping BSD notices, Boost statement, CORE-MATH author and revision table with both permission variants, and LLVM libc file with exceptions and historical terms. |
+| `vello-credits.txt` | Retain dated AGPL modifications, Vello, Fearless SIMD, Kurbo and blurrr credits and MIT grants, plus both separate tiny-skia and Skia BSD conditions and disclaimers. |
+| `mingw-w64-credits.txt` | Keep startup and pseudo-relocation dedications, Marshall terms and all four Lucent date variants with warranty disclaimers. Reproduce the Lucent notices in supporting documentation and respect the advertising restriction. Retain the companion runtime files. |
+
+**Copies and attribution.** The [Creative Commons policy on legal text](https://creativecommons.org/policies/)
+expressly dedicates the legal code of the licenses and of CC0 itself
+under CC0. This covers `data-17.md:17–137` and
+`data-resolution.md:530–924`. Preserve the trademark caveat. The HLSL
+source credit remains CC BY 4.0. Preserve author, title, source URL,
+license and changes. Do not extend the dedication to adaptations or data.
+
+Both historical archives match **31 of 40** package hashes listed in
+`portable-source-credits.md`. Nine index rows refer to other packages.
+All three Stack Overflow source excerpts in the ZIP consist of URLs
+with comment markers. Retain the barjak and Timmmm CC BY-SA 3.0 and
+fsinisi90 CC BY-SA 4.0 credits for the respective adaptations. The link
+comments do not contain the answers. The cross-target fastrand reference
+at `data-17.md:510–517` points to a [repository credit](../../rust/audit/notices/fastrand-2.5.0-StackOverflow-credit)
+absent in the Windows ZIP. The Windows manifest contains no fastrand.
+The checker stops on its introduction, a craigster0 excerpt, changed
+package references or a link excerpt containing additional material.
+Keep the credit with source kits that do include fastrand.
+
+**Unaltered documents.** The copy at `data-followup.md:161–541` matches
+the [IJG README](cargo-data-followup.md#image). Lines 150–156 give the
+binary acknowledgement and changes. Retain the README in source copies
+and check vendor responsibility, warranty handling and advertising
+before distribution. The [first FreeType edition](cargo-notice-freetype.md)
+matches `samples-8.md:248–416`. The [second](cargo-data-followup.md)
+appears identically there at 422–590 and in `data-followup.md:1438–1606`.
+The two URLs differ between editions. Keep both versions unaltered in
+the corresponding sources. Keep the Team credit at
+`data-followup.md:1116–1117` in binary documentation, respect the
+advertising restriction and retain the limited Adobe patent conditions.
+
+**Trust text still open.** The [IETF 2009 terms](https://trustee.ietf.org/wp-content/uploads/IETF-TLP-4.pdf)
+§3.c.iii cover the attributed unchanged [RFC 7230 prose](cargo-native-review.md)
+and [RFC 6125 parenthetical](cargo-ports-followup.md). The
+[Trust FAQ](https://trustee.ietf.org/about/faq/) calls for reproduction
+of the applicable BSD text or legend for the ABNF code component.
+The checker confirms the §4.c text at `native-supplement.md:336–361`
+with year 2014 and the §3.c–d text at 292–329, allowing layout and page
+breaks. The latter is a separate voluntary quotation of the provisions
+themselves. [RFC 5378 §1.f](https://www.rfc-editor.org/rfc/rfc5378#section-1)
+defines IETF Documents as RFCs and Internet-Drafts. The Trust's PDF
+does not establish that it is itself such a document or a covered
+contribution. Seek confirmation under §3.e before relying on this
+permission for that quotation, or replace only the voluntary quotation
+in a future pair with an original summary and precise citation. Preserve
+the RFC credits and full BSD terms and update the source worksheets
+and checks for the new bytes. No request was sent.
+
+The [manifest and portable SPDX](../../tools/rust-qa/prototype/portable_sbom.py)
+repeat the original Granit grant. The guide includes project prose.
+CC0-1.0 applies to the SPDX data. A ZIP-level expression still needs to
+account for these separate materials, the limited RFC excerpt rights
+and copying of the Trust terms. Keep the ZIP and MSI private.
+
+### Repeat the source check
+
+Use Python 3.13, curl, Poppler `pdftotext`, GNU coreutils and Bash.
+The first command sequence retrieves only the public Trust document.
+For offline replay supply the same verified PDF as `$out/tlp.pdf`.
+
+```bash
+set -euo pipefail
+m=tools/rust-qa/prototype/msi
+out=$(mktemp -d)
+curl -fsSL https://trustee.ietf.org/wp-content/uploads/IETF-TLP-4.pdf -o "$out/tlp.pdf"
+echo "7aa394e8d525ee3815c8b01ce84f4d83de8affe302143a228f8d5101867a3594  $out/tlp.pdf" | sha256sum --strict --check -
+tlp=$out/tlp.txt
+pdftotext -layout "$out/tlp.pdf" "$tlp"
+python3.13 -IB -m unittest discover -s "$m" -p test_notice_collections.py
+python3.13 -IB "$m/notice_collections.py" "$tlp" > "$out/collections.json"
+echo "a4034c66d9d5dca558f266b9ac8df546455ddefea768e23923098a88cd459640  $out/collections.json" | sha256sum --strict --check -
+```
+
+This passed for the checkout. The report says `checkoutOnly: true`.
+Retain `$tlp` for the package comparison. Stop on changed text or digest.
+
+### Repeat with the actual pair
+
+Use Linux with Python 3.13, `jq` and the completed cabinet checks.
+Set `terms` to the verified `terms.json` from the offline replay above.
+Set `artifacts` to the parent of the two extracted `windows-payload-*`
+and two `private-rust-msi-*` directories. Use the current observer and set
+`revision` to the full product hash from the verified transfer. Set `tlp` to the checked transcript.
+
+```bash
+set -euo pipefail
+m=tools/rust-qa/prototype/msi
+out=$(mktemp -d)
+python3.13 -IB -m unittest discover -s "$m" -p test_notice_delta.py
+for pass in 1 2; do
+  python3.13 -IB "$m/notice_delta.py" "$revision" "$terms" "$artifacts" --tlp "$tlp" > "$out/$pass.json"
+done
+cmp "$out/1.json" "$out/2.json"
+jq -e '.synthetic == false and .distributionApproved == false
+  and .targets.x64.members == 1647 and .targets.arm64.members == 1644
+  and (.targets.x64.excerpts | length) == 1130 and (.targets.arm64.excerpts | length) == 1129
+  and all(.targets[]; (.msiSha256 | length) == 64 and .licenseConcluded == "NOASSERTION"
+    and (.documents.verbatimFSF | length) == 5 and (.documents.combinedCredits | length) == 20
+    and .documents.collections.quotations == 193 and .documents.collections.uniqueQuotations == 168
+    and (.documents.references.present | length) == 31 and (.documents.references.linkOnly | length) == 3)
+  and .targets.x64.documents.collections == .targets.arm64.documents.collections' "$out/1.json"
+jq '.targets.x64.documents.combinedCredits' "$out/1.json"
+```
+
+The check binds the supplied MSI digest, build receipt, installed notice
+hash and companion SPDX to the portable files. Stop if any digest differs.
+The synthetic mode reads just `$example/{x64,arm64}/result` and records
+no MSI hash. It cannot satisfy this check. New product and installed
+Windows x64 comparisons were not run for the initial synthetic review.

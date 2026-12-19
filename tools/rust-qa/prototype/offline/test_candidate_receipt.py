@@ -46,6 +46,24 @@ class OriginalDownloads(unittest.TestCase):
         self.assertEqual(first['rust-package-10']['id'], 10)
         self.assertEqual(first['windows-package-29']['run'], 2)
 
+    def test_two_new_support_archives_are_both_required_on_windows(self):
+        rows = self.runs[1]
+        for index, kind in enumerate(sorted(receipt.SUPPORT), 40):
+            name = kind + '-' + REVISION
+            data = name.encode()
+            sha = hashlib.sha256(data).hexdigest()
+            (self.root / (name + '.zip')).write_bytes(data)
+            with self.manifest.open('a') as listing:
+                listing.write(f'{sha}  {name}.zip\n')
+            rows['artifacts'].append(dict(rows['artifacts'][0], id=index, name=name,
+                                          size_in_bytes=len(data), digest='sha256:' + sha))
+            rows['total_count'] += 1
+            if index == 40:
+                with self.assertRaises(ValueError):
+                    self.read()
+        self.assertEqual(len(self.read()), 22)
+        self.assertFalse(receipt.complete([*map(str, range(20)), 'windows-support-other', 'windows-support-x64']))
+
     def test_reject_substitution_or_partial_listing(self):
         for row, changes in (
                 (self.entry, dict(id=11, name='../escape-' + REVISION, size_in_bytes=0, digest='sha256:' + '0'*64)),

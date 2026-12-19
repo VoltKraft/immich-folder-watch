@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
 import tempfile
@@ -27,15 +28,25 @@ class InstalledCredits(unittest.TestCase):
             for n in range(10):
                 (installed / str(n)).write_bytes(b'fixture')
             notices = installed / 'third-party-notices.zip'
-            values = dict(revision=disc.SOURCE_REVISION, productCode='{C1A1C6DC-69ED-5D00-96D3-C984B0DDA976}',
-                          sdkSha256=disc.SOURCE_SDK, sourceBinder=disc.SOURCE_BINDER, version='0.2.2495',
-                          architecture='x64', eventMessages=dict(name=dll.name, sha256=disc.sha(dll)))
-            for fault in ('none', 'missing', 'changed', 'ambiguous'):
+            values = dict(revision=disc.MINGW_REVISION, productCode='{392B5AE5-F6E3-54E9-9852-AF31ACC7EEF3}',
+                          sdkSha256=disc.SOURCE_SDK, sourceBinder=disc.SOURCE_BINDER, version='0.2.2505',
+                          architecture='x64', applicationTarget='x86_64-pc-windows-gnullvm',
+                          eventMessages=dict(name=dll.name, sha256=disc.sha(dll)))
+            root_dir = disc.HERE.parents[3]
+            extra = runpy.run_path(str(root_dir/'tools/rust-qa/prototype/gnullvm_notices.py'))['HASHES']
+            for fault in ('none', 'missing', 'changed', 'ambiguous', 'missing-runtime', 'changed-llvm'):
                 with self.subTest(fault=fault):
                     with zipfile.ZipFile(notices, 'w') as archive:
+                        for path in extra:
+                            if fault == 'missing-runtime' and path.endswith('MinGW-w64-runtime.txt'):
+                                continue
+                            data = (root_dir/path).read_bytes()
+                            if fault == 'changed-llvm' and path.endswith('libunwind-LICENSE.TXT'):
+                                data += b'changed'
+                            archive.writestr('repository/' + path, data)
                         for crate in ('pxfm', 'vello'):
                             path = f'rust/audit/notices/{crate}-credits.txt'
-                            contents = (disc.HERE.parents[3] / path).read_bytes()
+                            contents = (root_dir/path).read_bytes()
                             if crate == 'pxfm' and fault == 'missing':
                                 continue
                             if crate == 'vello' and fault == 'changed':

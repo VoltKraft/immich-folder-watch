@@ -98,6 +98,17 @@ class PrivateReceipts(unittest.TestCase):
                     path.write_text(name)
                 selected.append(path)
             self.assertEqual(len(review.native_inputs(folder, 'arm64', payload, linked)), 3)
+            import shutil
+            support = folder / 'windows-support-arm64'
+            compiler = folder / 'windows-compiler-arm64'
+            (compiler / 'prototype-worker').mkdir()
+            for name in [review.starter.BINARY, 'launcher-compiler.json']:
+                (compiler / 'prototype-worker' / name).write_text(name)
+            shutil.copytree(compiler, support)
+            review.native_inputs(folder, 'arm64', payload, linked, gnu=True)
+            (support / 'prototype-worker' / 'launcher-compiler.json').write_text('different')
+            with self.assertRaisesRegex(ValueError, 'support archive'):
+                review.native_inputs(folder, 'arm64', payload, linked, gnu=True)
             for path in selected:
                 original = path.read_bytes()
                 path.write_bytes(b'changed')

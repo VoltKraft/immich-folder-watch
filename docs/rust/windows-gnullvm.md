@@ -22,6 +22,10 @@ including the [MinGW terms](mingw-rights.md) on both architectures.
 For local x64 acceptance use the [system UCRT control](../../tools/rust-qa/windows-local/desktop-connection/README.md#portable-start-on-a-fresh-windows-desktop).
 Do not execute the product on hosted Windows.
 
+For the [paired packages at af03720d](candidate-af03720d.md)
+compare [the license observations](msi-llvm-review.md) with the
+actual compiler, installed and portable receipts.
+
 ### Stable source paths
 
 The x64 [failed comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50546429242/job/155968644056)
@@ -32,10 +36,56 @@ codegen units and PE bytes despite remapped source strings. Restoring
 the checkout path reproduced the worker. The driver now creates
 `/tmp/ifw-<full revision>-<arch>` with private access, copies the
 reviewed input trees at that path for each build and removes its own
-copy on exit. Allow 1 GiB for these sources in addition to the build
+copy on exit. The first staging attempt at `df6299b1` missed the
+Windows tray PNG outside the Rust workspace. Include the shared
+`packaging/flatpak/icons` directory and verify the embedded original.
+Allow 1 GiB for these sources in addition to the build
 directory. An existing entry stops the build. Use separate disposable
 hosts or run matching builds sequentially. The independent re-link
 and the full offline x64 rebuild both require exact PE bytes.
+
+### Independent compiler comparison at af03720d
+
+Both x64 PE files matched from a different checkout with a different
+build directory. The editor object list order changed. The worker's
+`libring-dd52fd1e0f98fbed.rlib` and twelve embedded C object hashes
+also differed. All values compared by `comparable_receipt` agreed.
+On a second pass the original absolute paths reproduced all four
+programs and all four unmodified JSON receipts, including every
+recorded object hash. This shows a path-sensitive difference confined
+to the build evidence in the first comparison. Do not waive PE or
+receipt checks.
+
+To repeat the strict comparison, prepare the [reviewed compiler inputs](../../tools/rust-qa/prototype/offline/windows/README.md#rebuild-the-llvm-mingw-applications-and-native-starter)
+for both architectures and the [verified archives](candidate-af03720d.md#verify-the-transfer).
+Use separate disposable Linux x64 build environments with Python 3.13,
+the pinned Rust host toolchain and a clean source checkout with its
+reviewed input caches. Bind the checkout and caches read-only at
+`/home/runner/work/immich-folder-watch/immich-folder-watch`. Provide
+a fresh writable `/home/runner/work/_temp` and private `/tmp`. Set
+`inputs` and `archives` to the absolute paths for the toolchain files
+and original Actions ZIPs. Run once with `arch=x64` and once with
+`arch=arm64` in the other environment.
+
+```bash
+set -euo pipefail
+umask 077
+cd /home/runner/work/immich-folder-watch/immich-folder-watch
+revision=af03720db80a6bea63d3183c8def3a8851b4f468
+test "$(git rev-parse HEAD)" = "$revision"
+dest=/home/runner/work/_temp
+python3.13 -IB tools/rust-qa/prototype/gnullvm.py build "$arch" "$revision" \
+  "$inputs" "$dest/gnu-build" "$dest/result"
+for f in prototype-desktop/compiler.json prototype-worker/build.json \
+  prototype-desktop/immich-folder-watch.exe prototype-worker/immich-folder-watch-worker.exe
+do
+  unzip -p "$archives/windows-compiler-$arch-$revision.zip" "$f" | cmp - "$dest/result/$f"
+done
+```
+
+Expect four successful comparisons per target. The original Cloud
+comparison used the same build and checkout paths in a networkless
+namespace. The copied results directory is outside the build inputs.
 
 ## Historical feasibility trial
 

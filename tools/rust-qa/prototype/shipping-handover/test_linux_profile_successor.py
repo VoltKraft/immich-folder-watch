@@ -116,5 +116,17 @@ class StopSuccessor(ProfileSuccessor):
             check(earlier, self.next, self.bundle)
 
 
+class PairedSuccessor(ProfileSuccessor):
+    def setUp(self):
+        super().setUp()
+        self.first['commit'] = '4f720ee5a9c50303e6d61eb1405742ecf6320ace86689e44dbd1fad234d77e40'
+        self.next['commit'] = 'bed94374e30a3d6f2e53f377af2d7b76ea0d03339c3aa6a4b081db79ad4d9336'
+
+    def test_reject_skipped_predecessor(self):
+        earlier = dict(self.first, commit='6671ea4a7897c008d5042012cdb26e3a433c07161678554157064219a34c4d8a')
+        with self.assertRaises(ValueError):
+            check(earlier, self.next, self.bundle)
+
+
 if __name__ == '__main__':
     unittest.main()

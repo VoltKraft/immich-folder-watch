@@ -129,7 +129,9 @@ replay the actual editor and worker links on Linux for both targets.
 Check the native [starter](tools/rust-qa/prototype/msi/rebuild-imports.md#starter-for-llvm-mingw-packages)
 separately. Never run these images in Cloud. Use the actual installed
 file hashes and [companion](tools/rust-qa/prototype/msi/inventory.md)
-for each license review. Keep trial and earlier MSVC evidence separate.
+for each license review. Compare the [current MSI evidence](docs/rust/msi-llvm-review.md)
+with [Rust target libraries](docs/rust/windows-rust-std.md) and
+[CRT and unwind inputs](docs/rust/mingw-rights.md). Keep trial and earlier MSVC evidence separate.
 Keep [prior operator use](docs/rust/wix-operator-history.md) separate.
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check

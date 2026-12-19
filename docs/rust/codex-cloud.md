@@ -27,7 +27,7 @@ use the [handoff procedure](#continue-work-and-return-native-checks).
 
 ## Portable regression tests
 
-Use the [current handoff](candidate-0caf8165.md)
+Use the [current handoff](candidate-af03720d.md)
 and verify the full branch commit against draft PR #46. A saved environment
 can still point to an older checkout. Run these checks from the repository
 root with Python 3.11 or newer. They use synthetic inputs and need no desktop,
