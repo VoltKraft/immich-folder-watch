@@ -1,5 +1,5 @@
 {
-  "priorInventorySha256": "109b3c5e68614db12e4ccd215d784a9c9c438b96778d365082aa60647dc057cf",
+  "priorInventorySha256": "98e86ad56bd950f48c1b2b29dd3933eee239a9fe83523f37a4781a9ceb689496",
   "priorLockSha256": "7e95c6f350f3e00b0832031755ab000458863b9140d79d67ba9e5160c3836819",
   "targets": {
     "aarch64-pc-windows-msvc": {

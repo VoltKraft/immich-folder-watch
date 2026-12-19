@@ -27,6 +27,7 @@ try:
     import candidate
     sys.path.insert(0, str(fonts.QA))
     import kit_sources as kit_source
+    from native_provenance import NINE_CREDITS, NINE_INVENTORY
     from native_provenance import FIRST_CREDITS, FIRST_INVENTORY, projection_review
     from native_provenance import PROJECTED_CREDITS, PROJECTED_INVENTORY, PROJECTED_CACHE, projected_sources
 finally:
@@ -196,7 +197,7 @@ def zbus_required(revision):
     """Choose from the candidate's reviewed inventory, never from the observed notice bytes."""
     path = 'tools/rust-qa/combined-profile/review.json'
     profile = json.loads(fiat.provenance.git('cat-file', 'blob', revision + ':' + path))['inventorySha256']
-    if profile in (AFTER_ZBUS, FIRST_INVENTORY, PROJECTED_INVENTORY):
+    if profile in (AFTER_ZBUS, FIRST_INVENTORY, NINE_INVENTORY, PROJECTED_INVENTORY):
         return None  # No owner, README excerpt or QA supplement.
     require(profile in ZBUS_REVIEWS or profile in BEFORE_ZBUS, 'Review changed zbus-lockstep coverage')
     return profile in ZBUS_REVIEWS
@@ -222,13 +223,29 @@ def zbus_original(source):
 
 FIRST_PROJECTIONS = {kit_source.NAME, kit_source.MATH, kit_source.XML}
 FIRST_REVIEW = '8d01c19268063cf13ea112353231f8029072c71248e6a6e193e7f43b62c1e1a7'
+NINE_PROJECTIONS = FIRST_PROJECTIONS | {
+    kit_source.EGUI, kit_source.FONT, kit_source.MEMCHR, kit_source.ZEROCOPY, kit_source.XKEYSYM, kit_source.X11RB,
+}
+NINE_REVIEW = 'fbcabe6a802d8b34233e269639a22148db39d7814a7ca900faafbf4312b15f33'
+NINE_VENDORS = {
+    'desktop-vendor.tar': '4bd8ae1d54ff0fe3d48e45b3939dac6beac974785a4890628344c9ea478969ba',
+    'worker-vendor.tar': 'e7f21ed6164a0a1d59cfa78f251ce838ed14a858a36bfbb92726ba850c270c43',
+}
 FIRST_VENDORS = {
     'desktop-vendor.tar': 'b124419c0288501c5b668fd8b98767c2697bacfd70ec3cb3762aef1357cbc531',
     'worker-vendor.tar': '76b4a17cc9891187e8462f7868a554c20d6c64ddd8f0d0924f1b78c0b2ef6e6b',
 }
 
 
+def review_digest(review):
+    if review == NINE_CREDITS:
+        return NINE_REVIEW
+    return FIRST_REVIEW if review == FIRST_CREDITS else sha(kit_source.REVIEW.read_bytes())
+
+
 def projection_keys(review):
+    if review == NINE_CREDITS:
+        return NINE_PROJECTIONS
     if review == FIRST_CREDITS:
         return FIRST_PROJECTIONS
     if review is True or review == PROJECTED_CREDITS:
@@ -247,6 +264,8 @@ def check_retired_inputs(kit, windows=False, *, projected=False):
         vendors = {'desktop-vendor.tar': removed.PROJECTED_TAR, 'worker-vendor.tar': PROJECTED_WORKER_TAR}
         if projected == FIRST_CREDITS:
             vendors = FIRST_VENDORS.copy()
+        elif projected == NINE_CREDITS:
+            vendors = NINE_VENDORS.copy()
         retired.update(kit_source.PINS[k] for k in projection_keys(projected))
         cache = 'inputs/artifacts/rust/assessment-cache/registry/cache/reviewed/' if windows else PROJECTED_CACHE
         expected = {cache + key + '.crate': value for key, value in kit_source.DERIVED.items()
@@ -399,6 +418,8 @@ def original_inputs(source, credits):
 # The combined compiler hashes the sorted file map with a trailing LF.
 # The separate kit review hashes the map without the LF.
 PROJECTED_TREES = {
+    kit_source.VELLO: (42, 'ad81fd97d027d43e6f8751c81631c860373b3362678dcb91f630615737f0a940'),
+    kit_source.PXFM: (266, '92cb1a6f9b05a19b993dba7c91feeb459ad2ccdbce58d2cfd4fb8f421402459c'),
     kit_source.EGUI: (12, 'f23fa1b8edb5cd37c0c2637e4b7b750786c5fddd3371e5f694b5e271eace1178'),
     kit_source.MEMCHR: (58, '4f704cb1c73de469a8ae823984dcb74a24632bbb975cbc44b638205d37d28e36'),
     kit_source.FONT: (197, '985619cdc61652ce665ab3e144520790cef62da755ad8ae08609388f20ced043'),
@@ -415,7 +436,7 @@ KIT_NOTICE = 'rust/audit/notices/reduced-sources.md'
 
 def projected_archive(prefix, row, review=True):
     files, tree = PROJECTED_TREES[prefix]
-    review_hash = FIRST_REVIEW if review == FIRST_CREDITS else sha(kit_source.REVIEW.read_bytes())
+    review_hash = review_digest(review)
     receipt = dict(archiveSha256=kit_source.DERIVED[prefix], reviewSha256=review_hash)
     require(row['archiveSha256'] == kit_source.PINS[prefix]
             and row.get('sourceProjection') == row.get('verifiedReconstruction') == receipt
@@ -441,6 +462,8 @@ def check_projections(packages, notices, platform, revision, projected):
     for path, crates in {
         'xkeysym-credits.txt': {'xkeysym v0.2.1'},
         'x11rb-credits.txt': {'x11rb v0.13.2'},
+        'pxfm-credits.txt': {'pxfm v0.1.30'},
+        'vello-credits.txt': {'vello_common v0.2.0'},
         'samples-8.md': {'egui-wgpu v0.37.0', 'read-fonts v0.41.0'},
     }.items():
         checks['rust/audit/notices/' + path] = owners & crates
@@ -455,8 +478,7 @@ def check_projections(packages, notices, platform, revision, projected):
                 'Wrong projection notice owner for ' + path)
         if intended:
             raw = fiat.provenance.git('cat-file', 'blob', revision + ':' + path)
-            require(notices.get(member) == raw and (path != KIT_REVIEW or sha(raw) == (
-                    FIRST_REVIEW if projected == FIRST_CREDITS else sha(kit_source.REVIEW.read_bytes()))),
+            require(notices.get(member) == raw and (path != KIT_REVIEW or sha(raw) == review_digest(projected)),
                     'Different source projection notice ' + path)
         else:
             require(member not in notices, 'Unexpected source projection notice ' + path)
@@ -530,9 +552,9 @@ def check_texts(key, row, notices):
             'Unmatched protocol grant for ' + key)
 
 
-def check_projected_shader(row, notices):
+def check_projected_shader(row, notices, review):
     """The replacement WGSL has a separate grant instead of an upstream attribution range."""
-    projected_archive(kit_source.EGUI, row)
+    projected_archive(kit_source.EGUI, row, review)
     change, = kit_source.changes(kit_source.EGUI)
     shaders = {change['path']: change['filtered_sha256'],
                'src/texture_copy.wgsl': 'b5f7873cceca89e13932ce8d32e487feed2124f414e9959fc7dbe4a5d33939c6'}
@@ -546,7 +568,7 @@ def check_projected_shader(row, notices):
             'Unexpected projected shader or license evidence')
 
 
-def cargo_rows(manifest, packages):
+def cargo_rows(manifest, packages, *, review=True):
     """Match every Cargo identity and distinguish unmodified archives from private compiler trees."""
     cargo = [p for p in packages if p['SPDXID'].startswith('SPDXRef-Cargo-')]
     indexed = {p['name'] + ' v' + p['versionInfo']: p for p in cargo}
@@ -566,7 +588,7 @@ def cargo_rows(manifest, packages):
                     'Inconsistent upstream or modified source for ' + key)
         if package['licenseConcluded'] == UNKNOWN:
             if key == 'egui-wgpu v0.37.0' and row.get('sourceProjection'):
-                check_projected_shader(row, manifest['notices'])
+                check_projected_shader(row, manifest['notices'], review)
             else:
                 require(row.get('reviewedTopLevelLicense') and row.get('compilerTree') and row.get('archiveSha256')
                         and (row.get('sourceAttributions') or row.get('protocolGrants')),
@@ -628,8 +650,9 @@ def inspect(raw, platform, revision, target, files, credits, excerpts, zbus):
             and namespace == f'https://github.com/VoltKraft/immich-folder-watch/spdx/{name}-{sha(body)}',
             'Unexpected portable SPDX identity')
     fonts.elf_fonts.sbom.validate_references(doc)
-    rows = cargo_rows(manifest, doc['packages'])
-    check_projections(manifest['packages'], notices, platform, revision, projection_review(revision))
+    review = projection_review(revision)
+    rows = cargo_rows(manifest, doc['packages'], review=review)
+    check_projections(manifest['packages'], notices, platform, revision, review)
     ports = check_ports(revision, manifest['packages'], notices, platform)
     opened = Counter(p['SPDXID'].split('-')[1] for p in doc['packages'] if p['licenseConcluded'] == UNKNOWN)
     ring = check_ring(files, rows[RING], notices, doc, revision, target)
@@ -704,16 +727,20 @@ def linux(archive, revision, arch, files, credits, excerpts, zbus):
 
 
 PRE_DOCUMENT_REVIEW = 'ddebb1f8a463b4f15ee1e1e5607a3b80d85ac676a954e92f5cc4febfa2ec6ba2'
-DOCUMENT_REVIEW = '870a78e191a687392539b8c5bedb1a19b1bf776bd1d223e9c1eda08bfb375ed7'
+# The second revision shares the upgrade table checker with the fixture binder.
+DOCUMENT_REVIEWS = {
+    '870a78e191a687392539b8c5bedb1a19b1bf776bd1d223e9c1eda08bfb375ed7',
+    '76ced956a04361cf3ad64185497d5ecab1a9c1967ec626d2a4d0fa7421dd8a7e',
+}
 
 
 def installer_licenses(installer, installed, revision, arch, evidence):
     """Choose the expected decisions from the candidate's generator, independently of its report."""
     path = 'tools/rust-qa/prototype/msi/inventory.py'
     recipe = sha(fiat.provenance.git('cat-file', 'blob', revision + ':' + path))
-    require(recipe in {PRE_DOCUMENT_REVIEW, DOCUMENT_REVIEW}, 'Review changed MSI license inventory')
+    require(recipe == PRE_DOCUMENT_REVIEW or recipe in DOCUMENT_REVIEWS, 'Review changed MSI license inventory')
     expected = dict.fromkeys(msi.build.FILES, UNKNOWN)
-    if recipe == DOCUMENT_REVIEW:
+    if recipe in DOCUMENT_REVIEWS:
         documents = msi.portable_documents(revision, arch, installed)
         require(all(evidence.get(k) == v for k, v in documents.items()), 'Different MSI document evidence')
         expected.update({'LICENSE': 'LicenseRef-FSF-Verbatim', 'README.md': 'AGPL-3.0-only',

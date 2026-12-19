@@ -22,7 +22,8 @@ class RegularReview(unittest.TestCase):
         for key in sorted(review.OPEN | review.REVIEW.keys()):
             name, version = key.split(' v')
             crate = name+'-'+version
-            self.packages.append(dict(name=name, version=version, selected='MIT', components=['gui'],
+            license_choice = 'BSD-3-Clause' if name == 'pxfm' else 'MIT'
+            self.packages.append(dict(name=name, version=version, selected=license_choice, components=['gui'],
                                       compilerTree=dict(compilerTreeSha256='b'*64,
                                                         transformations=review.kit_source.CHANGES.get(crate)),
                                       sourceProjection=dict(archiveSha256=review.kit_source.DERIVED.get(crate)),
@@ -40,16 +41,28 @@ class RegularReview(unittest.TestCase):
             check.assert_called_once_with(unittest.mock.ANY, projected=True)
             return result
 
-    def test_only_six_replacements_resolved(self):
+    def test_current_replacements_are_separate_from_distribution_approval(self):
         report = self.verify()
         self.assertFalse(report['distributionApproved'])
         self.assertEqual(len(report['records']), 8)
-        self.assertEqual(report['remainingSources'], ['pxfm v0.1.30', 'vello_common v0.2.0'])
+        self.assertEqual(report['remainingSources'], [])
         for key, row in report['records'].items():
-            if key in report['remainingSources']:
-                self.assertNotIn('retainedTerms', row)
-            else:
-                self.assertNotEqual(row['kitSha256'], row['upstreamSha256'])
+            self.assertNotEqual(row['kitSha256'], row['upstreamSha256'])
+            self.assertIn('retainedTerms', row)
+
+    def test_earlier_kit_keeps_two_open_and_rejects_mixed_inputs(self):
+        for row in self.packages:
+            if row['name'] in ('pxfm', 'vello_common'):
+                del row['sourceProjection']
+        data = json.dumps(dict(packages=self.packages)).encode()
+        with patch.object(review.audit, 'NINE_INVENTORY', review.sha(data)):
+            with self.assertRaisesRegex(ValueError, 'source TAR'):
+                review.reconcile(self.history, data, self.tar)
+            with patch.object(review, 'NINE_KIT', review.KIT), patch.object(review.audit, 'check_retired_inputs'):
+                report = review.reconcile(self.history, data, self.tar)
+            self.assertEqual(report['remainingSources'], ['pxfm v0.1.30', 'vello_common v0.2.0'])
+            for key in report['remainingSources']:
+                self.assertNotIn('retainedTerms', report['records'][key])
 
     def test_history_and_source_archive_pins_are_independent(self):
         with self.assertRaisesRegex(ValueError, 'historical worksheet'):

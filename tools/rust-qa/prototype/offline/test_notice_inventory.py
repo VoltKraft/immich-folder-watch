@@ -71,10 +71,10 @@ class NoticeTests(unittest.TestCase):
         self.assertNotIn(current, audit.ZBUS_REVIEWS | audit.BEFORE_ZBUS)
         self.assertTrue(audit.ZBUS_REVIEWS.isdisjoint(audit.BEFORE_ZBUS))
         with patch.object(audit.fiat.provenance, 'git') as git:
-            for digest in (current, audit.AFTER_ZBUS):
+            for digest in (current, audit.NINE_INVENTORY, audit.FIRST_INVENTORY, audit.AFTER_ZBUS):
                 git.return_value = json.dumps(dict(inventorySha256=digest)).encode()
                 self.assertIsNone(audit.zbus_required(revision))
-                self.assertEqual(audit.projected_sources(revision), digest == current)
+                self.assertEqual(audit.projected_sources(revision), digest != audit.AFTER_ZBUS)
             for digest in audit.BEFORE_ZBUS | audit.ZBUS_REVIEWS:
                 git.return_value = json.dumps(dict(inventorySha256=digest)).encode()
                 self.assertEqual(audit.zbus_required(revision), digest in audit.ZBUS_REVIEWS)
@@ -483,8 +483,8 @@ class SourceCreditTests(unittest.TestCase):
             spans = [span for source in files for span in source['ranges']]
             return len(keys), len(files), len(spans), len({s['sha256'] for s in spans})
 
-        self.assertEqual(counts(credits.keys()), (44, 84, 102, 67))
-        self.assertEqual(counts(credits.keys() - audit.LINUX_CREDITS), (33, 71, 84, 56))
+        self.assertEqual(counts(credits.keys()), (45, 85, 103, 68))
+        self.assertEqual(counts(credits.keys() - audit.LINUX_CREDITS), (34, 72, 85, 57))
 
     def test_eight_additional_comments_preserve_prior_credits_and_reuse_checks(self):
         credits = json.loads((audit.fonts.ROOT/audit.CREDITS).read_bytes())
@@ -499,6 +499,8 @@ class SourceCreditTests(unittest.TestCase):
         self.assertIn(audit.credit_digest(credits), audit.fiat.provenance.REUSE_CREDIT_REVIEWS)
         # Restore the former tutorial entry before reversing the first two changes.
         self.assertEqual(audit.credit_digest(credits), audit.PROJECTED_CREDITS)
+        credits.pop('vello_common v0.2.0')
+        self.assertEqual(audit.credit_digest(credits), audit.NINE_CREDITS)
         self.assertNotIn('x11rb v0.13.2', credits)
         credits['x11rb v0.13.2'] = dict(archiveSha256=audit.kit_source.PINS[audit.kit_source.X11RB], files={
             'examples/tutorial.rs': dict(sha256='413dd0aef2f023d52d4bcbddd4dd5a5189c4c7a7356b5ebe78b2bbc12d8055b0',
@@ -540,6 +542,7 @@ class SourceCreditTests(unittest.TestCase):
             packages[' v'.join(prefix.rsplit('-', 1))] = dict(archiveSha256=kit.PINS[prefix], compilerTree=compiler,
                 notices=sorted(notices), sourceProjection=receipt, verifiedReconstruction=receipt.copy())
         extras = {'x11rb-credits.txt': ('x11rb ',), 'xkeysym-credits.txt': ('xkeysym ',),
+                  'pxfm-credits.txt': ('pxfm ',), 'vello-credits.txt': ('vello_common ',),
                   'samples-8.md': ('egui-wgpu ', 'read-fonts ')}
         for name, prefixes in extras.items():
             path = 'rust/audit/notices/' + name

@@ -62,13 +62,14 @@ class RegeneratedSourceNotices(unittest.TestCase):
         review = json.loads(portable.sbom.blob(HEAD, pin))
         for platform in portable.TARGETS:
             names = {"libc v0.2.191", "libm v0.2.16", "memchr v2.8.3", "zerocopy v0.8.63",
-                     "egui-wgpu v0.37.0", "read-fonts v0.41.0"}
+                     "egui-wgpu v0.37.0", "read-fonts v0.41.0", "pxfm v0.1.30", "vello_common v0.2.0"}
             if platform.startswith("linux"):
                 names.update({"quick-xml v0.41.0", "x11rb v0.13.2", "xkeysym v0.2.1"})
             files, records, _ = portable.assemble(platform, HEAD, names, CURRENT)
             self.assertEqual(files["repository/" + pin], portable.sbom.blob(HEAD, pin))
             self.assertIn("repository/rust/audit/notices/reduced-sources.md", files)
-            for filename in ("x11rb-credits.txt", "xkeysym-credits.txt", "samples-8.md"):
+            for filename in ("x11rb-credits.txt", "xkeysym-credits.txt", "samples-8.md",
+                             "pxfm-credits.txt", "vello-credits.txt"):
                 path = "rust/audit/notices/" + filename
                 if filename.startswith("x") and platform.startswith("windows"):
                     self.assertNotIn("repository/" + path, files)

@@ -308,16 +308,19 @@ def git(*args):
                                             GIT_CONFIG_GLOBAL='/dev/null', GIT_CONFIG_NOSYSTEM='1'))
 
 
-PROJECTED_CREDITS = 'b709b882ec3501fe10666aa1dcf140a98e29a12a89364e0dd6c53ce63f2654fc'
+PROJECTED_CREDITS = 'ca1ce443c01ebd8c4d8f2b4e89f3649b776fb8c5a030397037e7182b259f05be'
+NINE_CREDITS = 'b709b882ec3501fe10666aa1dcf140a98e29a12a89364e0dd6c53ce63f2654fc'
 FIRST_CREDITS = 'bc01c2f867637c7c89b8590c01b73ea41ec0058a8da45278c5003edcadd24618'
-PROJECTED_INVENTORY = '109b3c5e68614db12e4ccd215d784a9c9c438b96778d365082aa60647dc057cf'
+PROJECTED_INVENTORY = '98e86ad56bd950f48c1b2b29dd3933eee239a9fe83523f37a4781a9ceb689496'
+NINE_INVENTORY = '109b3c5e68614db12e4ccd215d784a9c9c438b96778d365082aa60647dc057cf'
 FIRST_INVENTORY = '1920f92836d34816d2fa834954fda76887e4ab599cdbaa134ce79708d83705f2'
 
 
 def projection_review(revision):
     path = 'tools/rust-qa/combined-profile/review.json'
     profile = json.loads(git('cat-file', 'blob', revision + ':' + path))['inventorySha256']
-    return {FIRST_INVENTORY: FIRST_CREDITS, PROJECTED_INVENTORY: PROJECTED_CREDITS}.get(profile)
+    return {FIRST_INVENTORY: FIRST_CREDITS, NINE_INVENTORY: NINE_CREDITS,
+            PROJECTED_INVENTORY: PROJECTED_CREDITS}.get(profile)
 
 
 def projected_sources(revision):
@@ -326,7 +329,7 @@ def projected_sources(revision):
 
 # These comment inventories also require the original half REUSE declaration.
 REUSE_CREDIT_REVIEWS = {
-    PROJECTED_CREDITS, FIRST_CREDITS,
+    PROJECTED_CREDITS, NINE_CREDITS, FIRST_CREDITS,
     'ef213dc2147ed2ebce253d1d361405eab7300276ca927eea082a01a6dcef0685',
     '61631f581c9685c51dbfb3d26d8b6dad30ebde33fdc8ea6ea04e7d26d5ee7bb5',
 }

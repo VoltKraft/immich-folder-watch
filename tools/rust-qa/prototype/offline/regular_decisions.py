@@ -1,4 +1,4 @@
-"""Reconcile the historical ten open sources with the reviewed nine-archive kit."""
+"""Reconcile the historical ten open sources with the reviewed source kits."""
 import argparse
 import hashlib
 import json
@@ -14,7 +14,9 @@ finally:
     sys.path.pop(0)
 
 HISTORY = '63888df8d5eff284b487ba89d4f5d1960a79a2cea6afcef76fa324e1d2b3d56d'
-KIT = '63aa2e70fdbfb20ca9708b6a375f5805b6bb595a6db900b7bccf0e9b4c391a88'
+NINE_REVISION = '1ec515d9c34cad30237b7fa9692b9949e8887ace'
+KIT = 'c5e800dadb27feb61e48badde65ef1d8441dc6504a060b18b9bcea1324728a8b'
+NINE_KIT = '63aa2e70fdbfb20ca9708b6a375f5805b6bb595a6db900b7bccf0e9b4c391a88'
 PREVIOUS = {'zbus-lockstep v0.5.2', 'libm v0.2.16'}
 OPEN = {'pxfm v0.1.30', 'vello_common v0.2.0'}
 REVIEW = {
@@ -27,39 +29,53 @@ REVIEW = {
 }
 
 
+MATH = {
+    'pxfm v0.1.30': 'BSD-3-Clause AND MIT AND (Apache-2.0 WITH LLVM-exception) AND Zlib AND BSD-2-Clause AND SunPro AND BSL-1.0',
+    'vello_common v0.2.0': 'MIT AND BSD-3-Clause',
+}
+
+
 def reconcile(history, inventory, archive):
     require(sha(history) == HISTORY, 'Different historical worksheet')
     historical = json.loads(history)
     remaining = set(historical['remainingSources'])
     require(remaining == PREVIOUS | OPEN | REVIEW.keys(), 'Unexpected open sources')
-    require(sha(inventory) == audit.PROJECTED_INVENTORY, 'Different package inventory')
+    identity = sha(inventory)
+    previous = identity == audit.NINE_INVENTORY
+    require(previous or identity == audit.PROJECTED_INVENTORY, 'Different package inventory')
+    selected = REVIEW if previous else REVIEW | MATH
+    projection = audit.NINE_CREDITS if previous else True
+    expected = NINE_KIT if previous else KIT
     packages = {p['name'] + ' v' + p['version']: p for p in json.loads(inventory)['packages']}
     require('zbus-lockstep v0.5.2' not in packages, 'Retired lockstep dependency')
     with archive.open('rb') as stream:
-        require(hashlib.file_digest(stream, 'sha256').hexdigest() == KIT, 'Different source TAR')
+        require(hashlib.file_digest(stream, 'sha256').hexdigest() == expected, 'Different source TAR')
         stream.seek(0)
         with tarfile.open(fileobj=stream, mode='r:') as tar:
-            audit.check_retired_inputs(tar, projected=True)
+            audit.check_retired_inputs(tar, projected=projection)
     records = {}
     for key in sorted(remaining - PREVIOUS):
         row = packages[key]
         name = key.replace(' v', '-')
         record = dict(upstreamSha256=row['archiveSha256'], components=row['components'])
-        if key in REVIEW:
-            require(row['archiveSha256'] == kit_source.PINS[name] and row['selected'] == 'MIT',
+        if key in selected:
+            license_choice = 'BSD-3-Clause' if name == kit_source.PXFM else 'MIT'
+            require(row['archiveSha256'] == kit_source.PINS[name] and row['selected'] == license_choice,
                     'Unexpected source selection for ' + key)
             require(row['sourceProjection']['archiveSha256'] == kit_source.DERIVED[name]
                     and row['compilerTree']['transformations'] == kit_source.changes(name),
                     'Different source projection for ' + key)
             for path, digest in row['supplementalNotices'].items():
-                require(sha((audit.fonts.ROOT/path).read_bytes()) == digest, 'Different notice ' + path)
-            record.update(kitSha256=kit_source.DERIVED[name], retainedTerms=REVIEW[key],
+                contents = (audit.fiat.provenance.git('cat-file', 'blob', NINE_REVISION + ':' + path)
+                            if previous else (audit.fonts.ROOT/path).read_bytes())
+                require(sha(contents) == digest, 'Different notice ' + path)
+            record.update(kitSha256=kit_source.DERIVED[name], retainedTerms=selected[key],
                           notices=row['supplementalNotices'], compilerTree=row['compilerTree']['compilerTreeSha256'])
         else:
-            require(name not in kit_source.PINS, 'Unexpected replacement for ' + key)
+            require(name not in audit.projection_keys(projection), 'Unexpected replacement for ' + key)
         records[key] = record
-    return dict(records=records, remainingSources=sorted(OPEN), previousExclusions=sorted(PREVIOUS),
-                historicalWorksheet=HISTORY, sourceTar=KIT, inventory=audit.PROJECTED_INVENTORY,
+    return dict(records=records, remainingSources=sorted(OPEN - selected.keys()), previousExclusions=sorted(PREVIOUS),
+                historicalWorksheet=HISTORY, sourceTar=expected, inventory=identity,
                 projectAdditions='AGPL-3.0-only', distributionApproved=False)
 
 

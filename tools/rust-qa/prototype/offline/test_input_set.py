@@ -41,7 +41,7 @@ class OriginalInputs(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'disagree'):
                 input_set.projected_archives('changed', archives)
             with patch.object(input_set, 'git_blob', return_value=input_set.kit_sources.REVIEW.read_bytes()):
-                self.assertEqual(len(input_set.projected_archives('new', archives)), 9)
+                self.assertEqual(len(input_set.projected_archives('new', archives)), 11)
                 archives.popitem()
                 with self.assertRaisesRegex(ValueError, 'disagree'):
                     input_set.projected_archives('new', archives)
