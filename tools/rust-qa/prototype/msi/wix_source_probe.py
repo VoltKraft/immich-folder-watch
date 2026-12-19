@@ -32,6 +32,13 @@ VERSION = '''internal static class SomeVerInfo {
                         Label = "-ifw-test", ShortSha = "b3f34039";
 }
 '''
+SEVEN_REVISION = '642f1a0f7c857ffa4fc9fa3f9d1433aab895dd29'
+SEVEN_SOURCE = 'bf8f96c5a6bf503160e4cd225caf628eb25a50e178e808f35364d0a741debebe'
+SEVEN_VERSION = """internal static class SomeVerInfo {
+    public const string Major = "7", Minor = "0", Patch = "1", Commits = "0",
+                        InformationalVersion = "7.0.1-ifw-test", Label = "-ifw-test", ShortSha = "642f1a0f";
+}
+"""
 PROBE = '''using System.Collections.Generic;
 using System.IO;
 using WixToolset.Core;
@@ -54,10 +61,10 @@ SAMPLE = ('<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"><Fragment>'
           '<Property Id="IFWTEST" Value="$(sys.BUILDARCH)" /></Fragment></Wix>')
 
 
-def stage(sources, work):
+def stage(sources, work, *, seven=False):
     """Select only original C# source files. Never unpack the repository's precompiled assets."""
-    prefix = f'wix-{WIX_REVISION}/src/'
-    with tarfile.open(fileobj=original(sources, WIX_SOURCE), mode='r:gz') as archive:
+    prefix = f'wix-{SEVEN_REVISION if seven else WIX_REVISION}/src/'
+    with tarfile.open(fileobj=original(sources, SEVEN_SOURCE if seven else WIX_SOURCE), mode='r:gz') as archive:
         for member in archive:
             if not member.isfile() or not member.name.startswith(prefix) or not member.name.endswith('.cs'):
                 continue
@@ -76,7 +83,7 @@ def run(work, env, *arguments, check=True):
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=check, timeout=120)
 
 
-def compile_managed(work, env):
+def compile_managed(work, env, *, seven=False):
     """Use only the local .NET SDK compiler and reference assemblies, with no restore or MSBuild."""
     root = Path(env['DOTNET_ROOT'])
     sdk = root / 'sdk/10.0.401'
@@ -88,7 +95,7 @@ def compile_managed(work, env):
         shutil.copyfile(library, work / library.name)
         refs.append(library)
     inputs = {path.name: sha(path.read_bytes()) for path in refs}
-    (work / 'SomeVerInfo.cs').write_text(VERSION)
+    (work / 'SomeVerInfo.cs').write_text(SEVEN_VERSION if seven else VERSION)
     (work / 'Probe.cs').write_text(PROBE)
     assemblies = {}
     warnings = Counter()
