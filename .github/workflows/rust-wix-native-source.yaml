@@ -1,0 +1,60 @@
+name: Private WiX 6.0.2 native source check
+
+on:
+  push:
+    branches: [rewrite/rust]
+    paths:
+      - '.github/workflows/rust-wix-native-source.yaml'
+      - 'tools/rust-qa/prototype/msi/wix_native_probe.py'
+      - 'tools/rust-qa/prototype/msi/wix_native_probe_test.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    if: github.ref == 'refs/heads/rewrite/rust'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+    env:
+      TARGET_ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Acquire the pinned source TAR in disposable storage
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Expected a disposable hosted runner' }
+          $finder = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $finder -latest -products '*' -version '[17.0,18.0)' -property installationPath
+          if (-not $vs) { throw 'Visual Studio 2022 missing' }
+          "VSROOT=$vs" >> $env:GITHUB_ENV
+          $tar = Join-Path $env:RUNNER_TEMP 'wix-source.tar.gz'
+          Invoke-WebRequest 'https://codeload.github.com/wixtoolset/wix/tar.gz/b3f340393117094a75ea8ced77f2357e4aa095e7' -OutFile $tar
+          if ((Get-FileHash -Algorithm SHA256 $tar).Hash -ne '9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30') {
+              throw 'WiX source archive differs'
+          }
+
+      - name: Compile the native helper directly with the Windows SDK and MSVC
+        shell: cmd
+        run: |
+          call "%VSROOT%\Common7\Tools\VsDevCmd.bat" -no_logo -host_arch=x64 -arch=%TARGET_ARCH%
+          if errorlevel 1 exit /b 1
+          python -IB tools\rust-qa\prototype\msi\wix_native_probe.py "%RUNNER_TEMP%\wix-source.tar.gz" %TARGET_ARCH% > native.json
+          if errorlevel 1 exit /b 1
+          type native.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-wix-native-source-${{ matrix.arch }}-${{ github.sha }}
+          path: native.json
+          if-no-files-found: error
+          retention-days: 14

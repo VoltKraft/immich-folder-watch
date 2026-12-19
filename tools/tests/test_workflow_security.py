@@ -90,6 +90,21 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         self.check_rust_workflow("rust-compatibility.yaml",
                                  {"actions/checkout", "actions/setup-dotnet", "actions/upload-artifact"})
 
+    def test_wix_native_probe_limits_inputs_and_only_retains_the_report(self):
+        name = "rust-wix-native-source.yaml"
+        self.check_rust_workflow(name, {"actions/checkout", "actions/upload-artifact"})
+        source = (WORKFLOWS / name).read_text()
+        self.assertIn("arch: [x64, arm64]", source)
+        self.assertIn("runs-on: windows-2025", source)
+        self.assertNotIn("wixnative.exe", source.lower())
+        self.assertIn("-host_arch=x64 -arch=%TARGET_ARCH%", source)
+        self.assertEqual(re.findall(r"https://\S+", source), [
+            "https://codeload.github.com/wixtoolset/wix/tar.gz/b3f340393117094a75ea8ced77f2357e4aa095e7'"])
+        digest = "9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30"
+        self.assertLess(source.index(digest), source.index("wix_native_probe.py", source.index("jobs:")))
+        self.assertEqual(re.findall(r"^ +path: (.+)$", source, re.M), ["native.json"])
+        self.assertNotRegex(source, r"(?i)nuget|dotnet|msbuild|wix\.exe|\.nupkg|msiexec")
+
     def test_rust_feasibility_is_branch_bound_and_cannot_publish(self):
         self.check_rust_workflow("rust-feasibility.yaml",
                                  {"actions/checkout", "actions/setup-dotnet", "actions/upload-artifact"})
@@ -269,7 +284,8 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         storage_compiler = "rust-windows-x64-storage-build.yaml"
         yaml_compiler = "rust-windows-x64-yaml-build.yaml"
         x64_workflows = (compiler, gui_compiler, combined_compiler, tray_compiler, storage_compiler,
-                         yaml_compiler, recovery_compiler, WINDOWS_REFERENCE_LINK)
+                         yaml_compiler, recovery_compiler, WINDOWS_REFERENCE_LINK,
+                         "rust-wix-native-source.yaml")
         for path in WORKFLOWS.glob("rust-*.yaml"):
             source = path.read_text()
             # Look at runner selections, including inline matrix rows.
