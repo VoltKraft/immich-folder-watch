@@ -37,6 +37,7 @@ LOCAL = ('NuGet.Versioning NuGet.Packaging NuGet.Protocol NuGet.Credentials NuGe
          'System.Text.Encodings.Web System.Text.Json System.Threading.Tasks.Extensions Newtonsoft.Json '
          'Microsoft.Bcl.AsyncInterfaces').split()
 LOCAL_SHA = 'db3a49db744daf3bc198570969f4c1e15f76489eec122481fe7525d9a01ab6c1'
+WINDOWS_LOCAL_SHA = '86c7f4bcdca8f98976c696065ae40fc2b0f629077c5ba08daf995136ab172bcf'
 MONO_SHA = '697a9d5dd0a85a093a19944e91641d62fdefa6af00b730a389b10346b4938d7b'
 # Sections from the private 6.0.2 managed source comparison with the absolute source name removed.
 SECTIONS = {'x64': 'f270e9c41c97ceb62be6757471388882ad1faae2cf2394cbc99dd49af405ada2',
@@ -70,7 +71,8 @@ def references(work, downloads, sdk):
         digests[path.name] = sha(raw)
         path.write_bytes(raw)
         refs.append(path)
-    require(sha(json.dumps(digests, sort_keys=True).encode()) == LOCAL_SHA, 'Unexpected SDK support files')
+    expected = WINDOWS_LOCAL_SHA if sys.platform == 'win32' else LOCAL_SHA
+    require(sha(json.dumps(digests, sort_keys=True).encode()) == expected, 'Unexpected SDK support files')
     return refs
 
 

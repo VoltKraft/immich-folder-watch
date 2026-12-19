@@ -17,7 +17,7 @@ import xml.etree.ElementTree as ET
 REVISION = 'b3f340393117094a75ea8ced77f2357e4aa095e7'
 SOURCE = '9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30'
 PROJECTS = {'dutil': 'libs/dutil/WixToolset.DUtil', 'wixnative': 'wix/wixnative'}
-MACHINES = {'x64': 0x8664, 'arm64': 0xaa64}
+MACHINES = {'x86': 0x14c, 'x64': 0x8664, 'arm64': 0xaa64}
 LIBRARIES = ('crypt32 cabinet msi wintrust advapi32 comdlg32 user32 oleaut32 gdi32 shell32 ole32 version '
              'kernel32 uuid winspool odbc32 odbccp32').split()
 
@@ -71,7 +71,7 @@ def compiler_environment(values):
 def tools(env, arch):
     require(env['VSCMD_ARG_TGT_ARCH'].lower() == arch, 'Developer prompt targets a different architecture')
     host = env['VSCMD_ARG_HOST_ARCH'].lower()
-    require(host in MACHINES, 'Use an x64 or ARM64 host compiler')
+    require(host in ('x64', 'arm64'), 'Use an x64 or ARM64 host compiler')
     folder = Path(env['VCTOOLSINSTALLDIR']) / 'bin' / ('Host' + host) / arch
     paths = {tool: folder / (tool + '.exe') for tool in ('cl', 'lib', 'link')}
     require(all(p.is_file() for p in paths.values()), 'Developer tools missing')
@@ -86,9 +86,10 @@ def inspect(image, arch):
     machine, count, stamp = struct.unpack_from('<HHI', image, offset + 4)
     magic, = struct.unpack_from('<H', image, opt)
     subsystem, = struct.unpack_from('<H', image, opt + 68)
-    clr = struct.unpack_from('<II', image, opt + 112 + 14 * 8)
-    require(machine == MACHINES[arch] and count > 0 and magic == 0x20b and subsystem == 3 and clr == (0, 0),
-            'Expected the target native PE32+ console program')
+    pe32 = arch == 'x86'
+    clr = struct.unpack_from('<II', image, opt + (96 if pe32 else 112) + 14 * 8)
+    require(machine == MACHINES[arch] and count > 0 and magic == (0x10b if pe32 else 0x20b) and subsystem == 3 and clr == (0, 0),
+            'Expected the target native PE console program')
     require(all(command.encode('utf-16le') in image for command in ('smartcab', 'extractcab', 'enumcab', 'certhashes')),
             'Missing WiX native commands')
     return dict(sha256=sha(image), bytes=len(image), machine=hex(machine), sections=count, coffStamp=stamp)
@@ -110,6 +111,8 @@ def build(selected, arch, paths, env, work):
     base = ['/c', '/MP2', '/O1', '/MT', '/Gy', '/Gw', '/Oi', '/Brepro', '/guard:cf', '/Zc:threadSafeInit-',
             '/DWIN32', '/D_WINDOWS', '/DNDEBUG', '/D_WIN32_MSI=500', '/D_WIN32_WINNT=0x0600',
             '/D_CRT_STDIO_LEGACY_WIDE_SPECIFIERS', '/D_WINSOCK_DEPRECATED_NO_WARNINGS']
+    if arch == 'x86':
+        base.extend(['/Gz', '/arch:IA32'])
     dutil = inputs(selected, 'dutil')
     native = inputs(selected, 'wixnative')
     run('dutil', 'cl', *base, '/D_MBCS', '/Iinc', *dutil)
