@@ -54,10 +54,15 @@ COPYRIGHT_HASH = 'a88340ad21f681c3fc46b68ca18b9f5b28c740774779293102f505d05bd3b9
 SCANNER_HASH = '0504fcc17edfa4b8d934db7014d26f6d937d8ba2c1368122fa117556a0d3e556'
 
 
-def source_kit(archive, label, rows):
+def archive_names(revision):
+    cache = (native.PROJECTED_CACHE if native.projected_sources(revision)
+             else 'artifacts/rust/assessment-cache/registry/cache/reviewed/')
+    return {cache + k.replace(' v', '-') + '.crate': k for k in ARCHIVES}
+
+
+def source_kit(archive, label, rows, revision):
     """Read only the six locked archives from the authenticated source kit, without extracting files."""
-    names = {'artifacts/rust/assessment-cache/registry/cache/reviewed/' + k.replace(' v', '-') + '.crate': k
-             for k in ARCHIVES}
+    names = archive_names(revision)
     result = {}
     with ZipFile(archive('rust-linux-inputs-' + label)) as kit:
         trees = json.loads(links.get(kit, 'combined-profile/runs/candidate/source-trees.json'))
@@ -266,7 +271,7 @@ def review(verified, worksheet, revision, digest):
     archive, used = links.notices.originals(verified, revision)
     records, packages = {}, {}
     for platform, label in TARGETS.items():
-        crates = source_kit(archive, label, rows)
+        crates = source_kit(archive, label, rows, revision)
         current, notices = sources(crates, rows)
         require(not records or records == current, 'Different Linux source evidence')
         records = current

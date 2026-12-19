@@ -29,14 +29,18 @@ class Decisions(unittest.TestCase):
         key = 'zbus-lockstep-macros v0.5.2'
         buf = io.BytesIO()
         with tarfile.open(fileobj=buf, mode='w') as archive:
-            item = tarfile.TarInfo('inputs/zbus-lockstep-macros-0.5.2.crate')
-            item.size = len(raw)
-            archive.addfile(item, io.BytesIO(raw))
+            for name in ('zbus-lockstep-macros-0.5.2', *audit.kit_sources.PINS):
+                item = tarfile.TarInfo('inputs/' + name + '.crate')
+                item.size = len(raw)
+                archive.addfile(item, io.BytesIO(raw))
         with tempfile.TemporaryDirectory() as work:
             kit = Path(work)/'kit.tar'
             kit.write_bytes(buf.getvalue())
             with patch.object(audit.notice_inventory, 'originals', return_value=(lambda kind: kind, {})), \
                     patch.object(audit.notice_inventory, 'source_tar', return_value=kit):
+                for prefix in audit.kit_sources.PINS:
+                    crate = ' v'.join(prefix.rsplit('-', 1))
+                    self.assertEqual(audit.original([], crate, audit.sha(raw), Path('verified'), 'a'*40), raw)
                 self.assertEqual(audit.original([], key, audit.sha(raw), Path('verified'), 'a'*40), raw)
                 with self.assertRaisesRegex(ValueError, 'Different historical original'):
                     audit.original([], key, '0'*64, Path('verified'), 'a'*40)

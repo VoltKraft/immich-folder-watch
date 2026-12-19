@@ -32,6 +32,7 @@ XLATE = 'crypto/perlasm/x86_64-xlate.pl'
 FIAT = 'third_party/fiat/LICENSE'
 ORIGINALS = 'candidate/originals.tar'
 CACHE = 'artifacts/rust/cargo-home/registry/cache/ifw-originals/'
+PROJECTED_CACHE = 'artifacts/rust/cargo-home/registry/cache/reviewed/'
 RELOCATIONS = {'PC32', 'PLT32', 'GOTPCREL', 'REX_GOTPCRELX'}
 
 
@@ -133,7 +134,9 @@ def source_archives(archives, revision, sums, lock):
     digest = sha(originals)
     require([s for s in sums.decode().splitlines() if s.endswith('  originals.tar')] ==
             [digest + '  originals.tar'], 'Original kit differs from the replay')
-    wanted = {f"{CACHE}{name}-{row['version']}.crate": name for name, row in lock.items()}
+    # The current kit stages ring and SQLite unchanged alongside the reduced sources.
+    cache = PROJECTED_CACHE if projected_sources(revision) else CACHE
+    wanted = {f"{cache}{name}-{row['version']}.crate": name for name, row in lock.items()}
     crates = {}
     with tarfile.open(fileobj=io.BytesIO(originals), mode='r:') as tar:
         for entry in tar:
@@ -305,8 +308,18 @@ def git(*args):
                                             GIT_CONFIG_GLOBAL='/dev/null', GIT_CONFIG_NOSYSTEM='1'))
 
 
+PROJECTED_CREDITS = 'bc01c2f867637c7c89b8590c01b73ea41ec0058a8da45278c5003edcadd24618'
+PROJECTED_INVENTORY = '1920f92836d34816d2fa834954fda76887e4ab599cdbaa134ce79708d83705f2'
+
+
+def projected_sources(revision):
+    path = 'tools/rust-qa/combined-profile/review.json'
+    return json.loads(git('cat-file', 'blob', revision + ':' + path))['inventorySha256'] == PROJECTED_INVENTORY
+
+
 # These comment inventories also require the original half REUSE declaration.
 REUSE_CREDIT_REVIEWS = {
+    PROJECTED_CREDITS,
     'ef213dc2147ed2ebce253d1d361405eab7300276ca927eea082a01a6dcef0685',
     '61631f581c9685c51dbfb3d26d8b6dad30ebde33fdc8ea6ea04e7d26d5ee7bb5',
 }

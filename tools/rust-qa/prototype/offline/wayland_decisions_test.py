@@ -3,6 +3,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
@@ -16,6 +17,16 @@ XML = 'crates/wayland-protocols-misc-0.3.12/protocols/server-decoration.xml'
 
 
 class WaylandSources(unittest.TestCase):
+    def test_exact_cache_layout_for_each_generation(self):
+        for reduced, home in [(False, 'assessment-cache'), (True, 'cargo-home')]:
+            with patch.object(review.native, 'projected_sources', return_value=reduced):
+                paths = review.archive_names('a' * 40)
+            self.assertEqual(set(paths.values()), review.ARCHIVES.keys())
+            self.assertEqual(len(paths), 6)
+            for path, key in paths.items():
+                self.assertEqual(path, 'artifacts/rust/' + home + '/registry/cache/reviewed/'
+                                 + key.replace(' v', '-') + '.crate')
+
     def test_authenticate_before_accessing_kit(self):
         with tempfile.TemporaryDirectory() as work:
             worksheet = Path(work) / 'sheet.json'

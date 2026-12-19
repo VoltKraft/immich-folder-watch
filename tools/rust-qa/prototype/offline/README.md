@@ -27,7 +27,7 @@ under `flatpak-linux-x64/`. Compare `flatpakSha256` in `result.json` with
 the original bundle's digest. The installed commit, compiler receipt and
 license file digests are recorded in `flatpak-linux-x64/build.json`.
 
-The kit includes the ordinary Rust sources and the original crate, font and
+The kit includes the ordinary Rust sources and the reviewed crate, font and
 text inputs. The build restores the specified Git commit with its trees and
 blobs. Ubuntu 24.04 supplies the linker and C compiler used for the Rust build.
 The host supplies GNU strip and the Python/zlib implementation used for the final
@@ -46,12 +46,13 @@ Windows x64 builds require native Windows compiler and SDK inputs.
 Run in the project checkout with the verified Ubuntu portable archive,
 the original compiler and crate caches and the regenerated combined profile.
 Set `revision` to the full binary commit, `portable` to the archive path,
-`digest` to its recorded SHA-256 and `output` to a new TAR path.
+`digest` to its recorded SHA-256, `inventory` to this revision's regenerated
+`inventory.json` and `output` to a new TAR path.
 
 ```sh
 python3 -IB tools/rust-qa/prototype/offline/kit.py --revision "$revision" \
   --linux-package "$portable" --sha256 "$digest" \
-  --notices artifacts/rust/combined-profile/runs/candidate/inventory.json \
+  --notices "$inventory" \
   --output "$output"
 ```
 
@@ -59,10 +60,17 @@ For a paired bundle append `--flatpak "$bundle" "$bundle_sha256"`.
 The input inventory must have its reviewed x86_64 target JSON alongside
 it. The kit retains the authenticated inventory and target features for
 both offline packaging steps. Expect 472 registry archives across the four
-locks and the 57-file AT-SPI compiler tree reconstructed from its original
-crate. The test-only validator archives and their XML dependency must be
-absent. For historical Ubuntu kits omit `--notices` and retain the original
-qualified notice ZIPs and inventory.
+locks. Kits using the [source review](../../kit-sources.json) contain 469
+originals and three reduced archives for `libc`, `libm` and `quick-xml`.
+The four Cargo locks still identify upstream releases. Compare the three
+`inputs.projectedArchives` digests in `kit.json` to `archives` in the
+review, adding `.crate` to the review keys. The assembler and the offline
+rebuild must reject mixed sources or renamed originals. Earlier kits use
+the original archives. Expect the 57-file AT-SPI compiler tree from the
+original AT-SPI crate. The test-only validator archives and their XML
+dependency must be absent. For historical Ubuntu kits before the AT-SPI
+backport omit `--notices` and retain the original qualified notice ZIPs
+and inventory.
 
 ## Relink the desktop with changed library sources
 

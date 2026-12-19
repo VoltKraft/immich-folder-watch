@@ -62,7 +62,7 @@ RESOLUTION_CREDITS = {
 }
 REVIEW_17_CREDITS = {
     'rust/audit/notices/data-17.md':
-        '189929dcc44a18a73d3de52b1b185739845ab0600de7d39ce436256989602f82',
+        'c20bd71e5e2231fc23f08bfe9c9c9e2dd779f410e700b252120659db0d2c1f24',
     'rust/audit/notices/ports-17.md':
         'b57f9a2ed329fc6e646b39708c204e74f5139127b5d0addb07f828436bbe6969',
 }
@@ -131,6 +131,10 @@ def additional_notices(platform, revision, members, crates):
                 selected |= RESOLUTION_CREDITS
                 if b'rust/audit/notices/data-17.md' in generator:
                     selected |= REVIEW_17_CREDITS
+                    if revision == 'b9a91db0d7e174f1d8b6337cee902aaf736a87c8':
+                        # The first reduced build predates the WyRand and Lemire supplement.
+                        selected['rust/audit/notices/data-17.md'] = (
+                            '189929dcc44a18a73d3de52b1b185739845ab0600de7d39ce436256989602f82')
             # This private checkpoint predates the second FreeType text.
             if revision == '648cb682ddeca7a7d6772ebc0419dec150ad1383':
                 selected['rust/audit/notices/data-followup.md'] = (

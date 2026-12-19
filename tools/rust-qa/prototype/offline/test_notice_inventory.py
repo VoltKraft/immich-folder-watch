@@ -67,12 +67,14 @@ class NoticeTests(unittest.TestCase):
         folder = (audit.fonts.ROOT/audit.CREDITS).parent
         current = json.loads((folder/'review.json').read_bytes())['inventorySha256']
         self.assertEqual(json.loads((folder/'ordinary/profile.json').read_bytes())['priorInventorySha256'], current)
-        self.assertEqual(current, audit.AFTER_ZBUS)
+        self.assertEqual(current, audit.PROJECTED_INVENTORY)
         self.assertNotIn(current, audit.ZBUS_REVIEWS | audit.BEFORE_ZBUS)
         self.assertTrue(audit.ZBUS_REVIEWS.isdisjoint(audit.BEFORE_ZBUS))
         with patch.object(audit.fiat.provenance, 'git') as git:
-            git.return_value = json.dumps(dict(inventorySha256=current)).encode()
-            self.assertIsNone(audit.zbus_required(revision))
+            for digest in (current, audit.AFTER_ZBUS):
+                git.return_value = json.dumps(dict(inventorySha256=digest)).encode()
+                self.assertIsNone(audit.zbus_required(revision))
+                self.assertEqual(audit.projected_sources(revision), digest == current)
             for digest in audit.BEFORE_ZBUS | audit.ZBUS_REVIEWS:
                 git.return_value = json.dumps(dict(inventorySha256=digest)).encode()
                 self.assertEqual(audit.zbus_required(revision), digest in audit.ZBUS_REVIEWS)
@@ -452,8 +454,8 @@ class SourceCreditTests(unittest.TestCase):
             spans = [span for source in files for span in source['ranges']]
             return len(keys), len(files), len(spans), len({s['sha256'] for s in spans})
 
-        self.assertEqual(counts(credits.keys()), (45, 86, 104, 69))
-        self.assertEqual(counts(credits.keys() - audit.LINUX_CREDITS), (33, 72, 85, 57))
+        self.assertEqual(counts(credits.keys()), (45, 85, 103, 68))
+        self.assertEqual(counts(credits.keys() - audit.LINUX_CREDITS), (33, 71, 84, 56))
 
     def test_eight_additional_comments_preserve_prior_credits_and_reuse_checks(self):
         credits = json.loads((audit.fonts.ROOT/audit.CREDITS).read_bytes())
@@ -466,6 +468,19 @@ class SourceCreditTests(unittest.TestCase):
         }
         self.assertEqual(expected.keys() & audit.LINUX_CREDITS, {'event-listener v5.4.2', 'thiserror v1.0.69'})
         self.assertIn(audit.credit_digest(credits), audit.fiat.provenance.REUSE_CREDIT_REVIEWS)
+        # Reverse just the two reviewed changes and recover the exact pre-projection review.
+        self.assertEqual(audit.credit_digest(credits), audit.PROJECTED_CREDITS)
+        libc = credits['libc v0.2.191']['files']
+        self.assertNotIn('src/unix/nto/mod.rs', libc)
+        libc['src/unix/nto/mod.rs'] = dict(
+            sha256='eda4d6eda067dcf7fe58c67b0cba20c2eae451a282c2e5e45bfd160265b42b2a',
+            ranges=[dict(bytes=568, start=21090,
+                         sha256='604e4fa61ba86206e5cdde0e93995186b4b792c5f26067a9c8ae07a7906ff3be')])
+        detect = credits['libm v0.2.16']['files']['src/math/arch/x86/detect.rs']
+        change, = audit.kit_source.changes(audit.kit_source.MATH)
+        self.assertEqual(detect['sha256'], change['filtered_sha256'])
+        detect['sha256'] = change['original_sha256']
+        self.assertEqual(audit.credit_digest(credits), '61631f581c9685c51dbfb3d26d8b6dad30ebde33fdc8ea6ea04e7d26d5ee7bb5')
         texts = {}
         for key, (path, offsets) in expected.items():
             files = credits.pop(key)['files']
@@ -477,6 +492,95 @@ class SourceCreditTests(unittest.TestCase):
         prior = 'ef213dc2147ed2ebce253d1d361405eab7300276ca927eea082a01a6dcef0685'
         self.assertEqual(audit.credit_digest(credits), prior)
         self.assertIn(prior, audit.fiat.provenance.REUSE_CREDIT_REVIEWS)
+
+    def test_projection_receipts_and_notices_must_belong_to_each_compiled_target(self):
+        kit = audit.kit_source
+        notices = {'repository/' + path: (audit.fonts.ROOT/path).read_bytes()
+                   for path in (audit.KIT_NOTICE, audit.KIT_REVIEW)}
+        packages = {}
+        for prefix, (files, tree) in audit.PROJECTED_TREES.items():
+            receipt = dict(archiveSha256=kit.DERIVED[prefix], reviewSha256=audit.sha(kit.REVIEW.read_bytes()))
+            compiler = dict(files=files, compilerTreeSha256=tree, originalSha256=kit.PINS[prefix],
+                            transformations=kit.changes(prefix))
+            packages[' v'.join(prefix.rsplit('-', 1))] = dict(archiveSha256=kit.PINS[prefix], compilerTree=compiler,
+                notices=sorted(notices), sourceProjection=receipt, verifiedReconstruction=receipt.copy())
+        windows = {key: row for key, row in packages.items() if not key.startswith('quick-xml ')}
+        with patch.object(audit.fiat.provenance, 'git', side_effect=lambda *a:
+                          (audit.fonts.ROOT/a[-1].split(':')[1]).read_bytes()):
+            def check(rows=packages, platform='linux-x64', projected=True):
+                audit.check_projections(rows, notices, platform, 'a'*40, projected)
+
+            check()
+            check(windows, 'windows-arm64')
+            with self.assertRaises(ValueError):
+                check(windows)
+            with self.assertRaises(ValueError):
+                check(packages, 'windows-x64')
+            with self.assertRaises(ValueError):
+                check(projected=False)
+            with patch.dict(notices, {'repository/' + audit.KIT_NOTICE: b'changed'}), self.assertRaises(ValueError):
+                check()
+            for row in packages.values():
+                for change in (dict(archiveSha256='0'*64), dict(sourceProjection={}), dict(verifiedReconstruction={}),
+                               dict(compilerTree=dict(row['compilerTree'], transformations=[])), dict(notices=[])):
+                    with patch.dict(row, change), self.assertRaises(ValueError):
+                        check()
+
+    def test_projected_kits_require_all_three_archives_and_matching_vendor_tars(self):
+        kit = audit.kit_source
+        samples = {key: key.encode() for key in kit.PINS}
+        atspi = ('inputs/' + audit.removed.ATSPI + '.crate', b'backport')
+        vendors = [('desktop-vendor.tar', b'desktop'), ('worker-vendor.tar', b'worker')]
+        with patch.dict(kit.DERIVED, {k: audit.sha(v) for k, v in samples.items()}), \
+                patch.dict(kit.PINS, {kit.NAME: audit.sha(b'original')}), \
+                patch.object(audit.removed, 'ATSPI_CRATE', audit.sha(atspi[1])), \
+                patch.object(audit.removed, 'PROJECTED_TAR', audit.sha(b'desktop')), \
+                patch.object(audit, 'PROJECTED_WORKER_TAR', audit.sha(b'worker')):
+            for windows in (True, False):
+                cache = 'inputs/artifacts/rust/assessment-cache/registry/cache/reviewed/' if windows else audit.PROJECTED_CACHE
+                entries = [(cache + key + '.crate', data) for key, data in samples.items()]
+                if windows:
+                    entries.extend(vendors)
+
+                def check(items, projected=True):
+                    raw = FileReviewTests.archive([atspi, *items], 'w')
+                    with tarfile.open(fileobj=io.BytesIO(raw), mode='r|') as archive:
+                        audit.check_retired_inputs(archive, windows, projected=projected)
+
+                check(entries)
+                with self.assertRaises(ValueError):
+                    check(entries, projected=False)
+                for bad in (entries[1:], entries[:-1], [*entries, entries[0]], [*entries, ('copy.bin', b'original')],
+                            [('other.crate', entries[0][1]), *entries[1:]], [*entries[:-1], (entries[-1][0], b'bad')]):
+                    with self.assertRaises(ValueError):
+                        check(bad)
+
+    def test_credited_ranges_use_only_the_archive_selected_by_the_review(self):
+        prefix = audit.kit_source.MATH
+        key = 'libm v0.2.16'
+        archive = FileReviewTests.archive
+        projected = archive([(prefix + '/src/lib.rs', self.body)])
+        original = archive([(prefix + '/src/lib.rs', self.body), (prefix + '/extra', b'removed')])
+        ring = archive([('ring-0.17.14/build.rs', b'build recipe')])
+        # Both inputs have identical attributed file bytes, but only one archive belongs to each review.
+        credits = {key: dict(self.credit, archiveSha256=audit.sha(original))}
+        with tempfile.TemporaryDirectory() as work, \
+                patch.dict(audit.fiat.CRATES[audit.fiat.RING], checksum=audit.sha(ring)), \
+                patch.dict(audit.kit_source.PINS, {prefix: audit.sha(original)}), \
+                patch.dict(audit.kit_source.DERIVED, {prefix: audit.sha(projected)}):
+            kit = Path(work)/'sources.tar'
+
+            def read(crate):
+                kit.write_bytes(archive([('ring-0.17.14.crate', ring), (prefix + '.crate', crate)], 'w'))
+                return audit.original_inputs(kit, credits)[1]
+
+            self.assertEqual(read(original), self.excerpts)
+            with self.assertRaisesRegex(ValueError, 'credit archive'):
+                read(projected)
+            with patch.object(audit, 'PROJECTED_CREDITS', audit.credit_digest(credits)):
+                self.assertEqual(read(projected), self.excerpts)
+                with self.assertRaisesRegex(ValueError, 'credit archive'):
+                    read(original)
 
     def test_ranges_are_recovered_from_each_original_crate_even_without_file_review(self):
         ring = FileReviewTests.archive([('ring-0.17.14/build.rs', b'build recipe')])

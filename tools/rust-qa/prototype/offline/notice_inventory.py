@@ -25,6 +25,9 @@ try:
     # product_directory uses the experimental upgrade family from the current MSI driver.
     sys.path.insert(0, str(fonts.QA/'prototype/msi'))
     import candidate
+    sys.path.insert(0, str(fonts.QA))
+    import kit_sources as kit_source
+    from native_provenance import PROJECTED_CREDITS, PROJECTED_INVENTORY, PROJECTED_CACHE, projected_sources
 finally:
     sys.path[:] = search
 
@@ -192,7 +195,7 @@ def zbus_required(revision):
     """Choose from the candidate's reviewed inventory, never from the observed notice bytes."""
     path = 'tools/rust-qa/combined-profile/review.json'
     profile = json.loads(fiat.provenance.git('cat-file', 'blob', revision + ':' + path))['inventorySha256']
-    if profile == AFTER_ZBUS:
+    if profile in (AFTER_ZBUS, PROJECTED_INVENTORY):
         return None  # No owner, README excerpt or QA supplement.
     require(profile in ZBUS_REVIEWS or profile in BEFORE_ZBUS, 'Review changed zbus-lockstep coverage')
     return profile in ZBUS_REVIEWS
@@ -216,12 +219,18 @@ def zbus_original(source):
     return texts
 
 
-def check_retired_inputs(kit, windows=False):
+def check_retired_inputs(kit, windows=False, *, projected=False):
     """Check all staged originals and the exact Windows compiler trees, including unused host crates."""
     vendors = {'desktop-vendor.tar': removed.VENDOR_TAR,
                'worker-vendor.tar': '4ae43d7f64c8e3ccb0f098dd647f26348d7805e92d2cecd36048792eba82b594'}
     retired = {ZBUS_CRATE, '10da05367f3a7b7553c8cdf8fa91aee6b64afebe32b51c95177957efc47ca3a0',
                'd1586c021a01ca0a9216dcd874e546382e156a5cbab5fab6cb5f10087e22682a'}
+    expected = {}
+    if projected:
+        vendors = {'desktop-vendor.tar': removed.PROJECTED_TAR, 'worker-vendor.tar': PROJECTED_WORKER_TAR}
+        retired.update(kit_source.PINS.values())
+        cache = 'inputs/artifacts/rust/assessment-cache/registry/cache/reviewed/' if windows else PROJECTED_CACHE
+        expected = {cache + key + '.crate': value for key, value in kit_source.DERIVED.items()}
     atspi = []
     for item in kit:
         removed.check_path(item.name)
@@ -229,25 +238,31 @@ def check_retired_inputs(kit, windows=False):
         if windows and item.name.endswith('-vendor.tar'):
             require(item.name in vendors and item.isfile() and hashlib.file_digest(kit.extractfile(item), 'sha256').hexdigest()
                     == vendors.pop(item.name), 'Unexpected compiler vendor TAR')
-        elif item.name.endswith('.crate'):
+        elif item.name.endswith('.crate') or (projected and item.isfile() and item.size < 32 << 20):
             require(item.isfile() and item.size < 32 << 20, 'Unexpected source archive')
             digest = sha(kit.extractfile(item).read())
             require(digest not in retired, 'Retired source archive')
+            prefix = Path(item.name).name.removesuffix('.crate')
+            if prefix in kit_source.PINS or digest in kit_source.DERIVED.values():
+                require((projected and expected.pop(item.name, None) == digest)
+                        or (not projected and kit_source.PINS.get(prefix) == digest),
+                        'Unexpected projected source archive ' + item.name)
             if Path(item.name).name == removed.ATSPI + '.crate':
                 atspi.append(digest)
+    require(not expected, 'Missing projected source archive')
     require(atspi == [removed.ATSPI_CRATE] and (not windows or not vendors), 'Incomplete AT-SPI source kit')
 
 
-def zbus_inputs(archive, source, required):
+def zbus_inputs(archive, source, required, *, projected=False):
     if required is not None:
         return zbus_original(source)
     with tarfile.open(source, 'r:') as kit:
-        check_retired_inputs(kit, windows=True)
+        check_retired_inputs(kit, windows=True, projected=projected)
     for label in ('x86_64', 'aarch64-experimental'):
         with ZipFile(archive('rust-linux-inputs-' + label)) as kit:
             require(kit.namelist().count('candidate/originals.tar') == 1, 'Expected one source TAR')
             with kit.open('candidate/originals.tar') as raw, tarfile.open(fileobj=raw, mode='r|') as inputs:
-                check_retired_inputs(inputs)
+                check_retired_inputs(inputs, projected=projected)
     return {}
 
 
@@ -314,7 +329,8 @@ def check_reuse(packages, notices):
 def original_inputs(source, credits):
     """Read ring and the credited comments directly from the authenticated source kit."""
     keys = credits.keys() | {RING}
-    if credit_digest(credits) in fiat.provenance.REUSE_CREDIT_REVIEWS:
+    review = credit_digest(credits)
+    if review in fiat.provenance.REUSE_CREDIT_REVIEWS:
         keys.add(HALF)
     wanted = {key.replace(' v', '-') + '.crate': key for key in keys}
     found, excerpts = set(), {}
@@ -332,7 +348,12 @@ def original_inputs(source, credits):
             if key == RING:
                 require(checksum == fiat.CRATES[fiat.RING]['checksum'], 'Different original ring archive')
             if key in credits:
-                require(checksum == credits[key]['archiveSha256'], 'Different source credit archive ' + key)
+                prefix = name.removesuffix('.crate')
+                expected = credits[key]['archiveSha256']
+                if review == PROJECTED_CREDITS and prefix in kit_source.PINS:
+                    require(expected == kit_source.PINS[prefix], 'Different upstream credit archive ' + key)
+                    expected = kit_source.DERIVED[prefix]
+                require(checksum == expected, 'Different source credit archive ' + key)
             files = fiat.provenance.unpack(raw, name.removesuffix('.crate'))
             if key == RING:
                 ring = files
@@ -355,16 +376,67 @@ def original_inputs(source, credits):
     return ring, excerpts
 
 
+# The combined compiler hashes the sorted file map with a trailing LF.
+# The separate kit review hashes the map without the LF.
+PROJECTED_TREES = {
+    kit_source.NAME: (444, 'cc53911861fafc3c64dc68a9b28748c9ede0d165d2a17459616bee688b9195d7'),
+    kit_source.MATH: (155, '8a8a404c7defe19d03a5e3457912953c7e96800b94950c7d87bd6fb2a99c25d6'),
+    kit_source.XML: (43, '89ea755e595c9f3a01b3d78abadcbeac749ea759261c49db16f2a23af6a4db9c'),
+}
+KIT_REVIEW = 'tools/rust-qa/kit-sources.json'
+KIT_NOTICE = 'rust/audit/notices/reduced-sources.md'
+
+
+def projected_archive(prefix, row):
+    files, tree = PROJECTED_TREES[prefix]
+    receipt = dict(archiveSha256=kit_source.DERIVED[prefix], reviewSha256=sha(kit_source.REVIEW.read_bytes()))
+    require(row['archiveSha256'] == kit_source.PINS[prefix]
+            and row.get('sourceProjection') == row.get('verifiedReconstruction') == receipt
+            and row['compilerTree'] == dict(files=files, compilerTreeSha256=tree,
+                originalSha256=kit_source.PINS[prefix], transformations=kit_source.changes(prefix)),
+            'Different projected compiler receipt ' + prefix)
+    return receipt['archiveSha256']
+
+
+def check_projections(packages, notices, platform, revision, projected):
+    owners = set()
+    if projected:
+        for prefix in kit_source.PINS:
+            if prefix == kit_source.XML and platform.startswith('windows-'):
+                continue
+            key = ' v'.join(prefix.rsplit('-', 1))
+            require(key in packages, 'Missing projected compiler package ' + key)
+            projected_archive(prefix, packages[key])
+            owners.add(key)
+    require({k for k, row in packages.items() if 'sourceProjection' in row} == owners,
+            'Unexpected projection owners on ' + platform)
+    for path in (KIT_REVIEW, KIT_NOTICE):
+        member = 'repository/' + path
+        require({k for k, row in packages.items() if member in row['notices']} == owners,
+                'Wrong projection notice owner for ' + path)
+        if projected:
+            raw = fiat.provenance.git('cat-file', 'blob', revision + ':' + path)
+            require(notices.get(member) == raw and (path != KIT_REVIEW or raw == kit_source.REVIEW.read_bytes()),
+                    'Different source projection notice ' + path)
+        else:
+            require(member not in notices, 'Unexpected source projection notice ' + path)
+
+
 def check_credits(credits, excerpts, packages, notices, platform):
     """A stored excerpt may belong to several Cargo rows or recur within one source file."""
+    review = credit_digest(credits)
     expected, actual = Counter(), Counter()
     owners = credits.keys() - (LINUX_CREDITS if platform.startswith('windows-') else set())
     require((packages.keys() & credits.keys()) == owners, 'Different source credit owners on ' + platform)
     for key in owners:
         row = packages[key]
-        require(row.get('archiveSha256') == credits[key]['archiveSha256']
-                and not row.get('verifiedReconstruction') and not row['compilerTree'].get('transformations'),
-                'Different source credit package ' + key)
+        require(row.get('archiveSha256') == credits[key]['archiveSha256'], 'Different source credit package ' + key)
+        prefix = key.replace(' v', '-')
+        if review == PROJECTED_CREDITS and prefix in kit_source.PINS:
+            projected_archive(prefix, row)
+        else:
+            require(not row.get('verifiedReconstruction') and not row['compilerTree'].get('transformations')
+                    and 'sourceProjection' not in row, 'Different source credit package ' + key)
         for path, spec in credits[key]['files'].items():
             for span in spec['ranges']:
                 expected[key, path, spec['sha256'], span['start'], span['bytes'], span['sha256']] += 1
@@ -382,8 +454,7 @@ def check_credits(credits, excerpts, packages, notices, platform):
             require(notices.get(path) == block, 'Different source credit bytes on ' + platform)
         else:
             require(path not in notices, 'Unexpected source credit bytes on ' + platform)
-    digest = credit_digest(credits)
-    return dict(inventorySha256=digest, owners=len(owners), files=sum(len(credits[k]['files']) for k in owners),
+    return dict(inventorySha256=review, owners=len(owners), files=sum(len(credits[k]['files']) for k in owners),
                 ranges=expected.total(), excerpts=len(selected))
 
 
@@ -499,6 +570,7 @@ def inspect(raw, platform, revision, target, files, credits, excerpts, zbus):
             'Unexpected portable SPDX identity')
     fonts.elf_fonts.sbom.validate_references(doc)
     rows = cargo_rows(manifest, doc['packages'])
+    check_projections(manifest['packages'], notices, platform, revision, credit_digest(credits) == PROJECTED_CREDITS)
     ports = check_ports(revision, manifest['packages'], notices, platform)
     opened = Counter(p['SPDXID'].split('-')[1] for p in doc['packages'] if p['licenseConcluded'] == UNKNOWN)
     ring = check_ring(files, rows[RING], notices, doc, revision, target)
@@ -696,8 +768,12 @@ def review_sources(source, revision, records):
             require(key not in found and member.isfile() and member.size < 32 << 20, 'Ambiguous input ' + key)
             found.add(key)
             raw = kit.extractfile(member).read()
-            require(sha(raw) == rows[key]['archiveSha256'], 'Different original crate ' + key)
             row = next(packages[key] for packages, _ in records.values() if key in packages)
+            expected = rows[key]['archiveSha256']
+            if prefix in kit_source.PINS and projected_sources(revision):
+                expected = projected_archive(prefix, row)
+                rows[key]['sourceProjection'] = row['sourceProjection']
+            require(sha(raw) == expected, 'Different original crate ' + key)
             rows[key]['files'] = check_fragments(raw, prefix, members_by_crate[prefix],
                                                   row.get('sourceAttributions', {}), hashes)
     require(found == rows.keys(), 'Original source archives missing')
@@ -739,9 +815,11 @@ def verify(verified, revision, *, file_review=False):
     archive, used = originals(verified, revision)
     source = source_tar(archive('windows-x64-sources'))
     credits = reviewed_credits(revision)
+    projected = projected_sources(revision)
+    require(projected == (credit_digest(credits) == PROJECTED_CREDITS), 'Mixed credit and compiler inventories')
     files, excerpts = original_inputs(source, credits)
     required = zbus_required(revision)
-    zbus = required, zbus_inputs(archive, source, required)
+    zbus = required, zbus_inputs(archive, source, required, projected=projected)
     results, records = {}, {}
     for platform, reader in [('linux', linux), ('windows', windows)]:
         for arch in ['x64', 'arm64']:

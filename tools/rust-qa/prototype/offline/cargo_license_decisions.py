@@ -259,7 +259,8 @@ def historical_locks(revision):
 def original(paths, key, digest, verified, revision):
     """Allow replay after removal of these dependencies from the normal source caches."""
     filename = key.replace(' v', '-') + '.crate'
-    if verified and key in {'zbus-lockstep v0.5.2', 'zbus-lockstep-macros v0.5.2'}:
+    prefix = filename.removesuffix('.crate')
+    if verified and (prefix in kit_sources.PINS or key in {'zbus-lockstep v0.5.2', 'zbus-lockstep-macros v0.5.2'}):
         archive, _ = notice_inventory.originals(verified, revision)
         with tarfile.open(notice_inventory.source_tar(archive('windows-x64-sources')), 'r:') as kit:
             items = [m for m in kit if Path(m.name).name == filename]
@@ -270,7 +271,6 @@ def original(paths, key, digest, verified, revision):
         return raw
     archives = [p/filename for p in paths if (p/filename).is_file()]
     require(archives, 'Missing original archive for ' + key)
-    prefix = filename.removesuffix('.crate')
     raw = None
     for path in archives:
         if (kit_sources.PINS.get(prefix) == digest and path.stat().st_size <= 32 << 20

@@ -61,9 +61,9 @@ class RegeneratedSourceNotices(unittest.TestCase):
         pin = "tools/rust-qa/kit-sources.json"
         review = json.loads(portable.sbom.blob(HEAD, pin))
         for platform in portable.TARGETS:
-            names = {"libm v0.2.16"}
+            names = {"libc v0.2.191", "libm v0.2.16"}
             if platform.startswith("linux"):
-                names.update({"libc v0.2.191", "quick-xml v0.41.0"})
+                names.add("quick-xml v0.41.0")
             files, records, _ = portable.assemble(platform, HEAD, names, CURRENT)
             self.assertEqual(files["repository/" + pin], portable.sbom.blob(HEAD, pin))
             self.assertIn("repository/rust/audit/notices/reduced-sources.md", files)

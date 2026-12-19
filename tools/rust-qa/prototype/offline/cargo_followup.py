@@ -28,6 +28,7 @@ FOLLOWUP = ('data', 'dictionary', 'native', 'ports')
 FOLLOWUP_SHA = 'e08c5846ee304e68635e590259d10a005db3a89b963b158e37993d888a203683'
 RESOLUTIONS = ('data', 'libc', 'math', 'ports')
 RESOLUTION_SHA = 'f4ad4bac884a181f76f6042f1561b43a6b2063d0072c5531e80d23b282f92e43'
+REVIEW_17_SHA = '0dfdc8c4e3db5afc4c374f4dbb14df591d4fb95ffcdd271a19580fad107f9d67'
 RING = 'ring v0.17.14'
 RING_GRANT = 'b3d734001a94efff3579978d953391aa7115f877657d25eb54037a43875d078a'
 WEBPKI = 'rustls-webpki v0.103.17'
@@ -60,6 +61,12 @@ def resolution_decisions():
     tables = {name + '-resolution': (earlier.ROOT / f'docs/rust/cargo-{name}-resolution.md').read_text(encoding='utf-8')
               for name in RESOLUTIONS}
     return decisions(tables, RESOLUTION_SHA)
+
+
+def review_17_decisions():
+    tables = {name + '-17': (earlier.ROOT / f'docs/rust/cargo-{name}-17.md').read_text(encoding='utf-8')
+              for name in ('data', 'ports')}
+    return decisions(tables, REVIEW_17_SHA)
 
 
 def primary_license(key, selected, digest, choice):
@@ -126,7 +133,7 @@ def inspect(key, raw, row, declared, decision, rebuilt):
                 ranges=sum(len(f['ranges']) for f in row['files'].values()), notices=len(row['notices']))
 
 
-def inventory(worksheet, previous, rebuilt, wayland, additions, verified=None, followup=None, resolution=None):
+def inventory(worksheet, previous, rebuilt, wayland, additions, verified=None, followup=None, resolution=None, latest=None):
     review = worksheet['fileReview']
     remaining = set(previous['candidate']['remainingSources'])
     protocols = {k for k, r in review.items() if r['grants']}
@@ -141,7 +148,11 @@ def inventory(worksheet, previous, rebuilt, wayland, additions, verified=None, f
         unresolved = pending - followup.keys()
         require(len(unresolved) == 25 and resolution.keys() <= unresolved,
                 'Different 25-key queue or overlapping decision')
-    reviewed = additions | (followup or {}) | (resolution or {})
+    if latest is not None:
+        require(resolution is not None, 'Missing 25-key review')
+        final = unresolved - resolution.keys()
+        require(len(final) == 17 and latest.keys() <= final, 'Different 17-key queue or overlapping decision')
+    reviewed = additions | (followup or {}) | (resolution or {}) | (latest or {})
     require(rebuilt['compilerTrees'].keys() == trees.GUI | trees.PATCHED, 'Different reconstruction set')
     locks = earlier.historical_locks(REVISION)
     cache = earlier.ROOT / 'artifacts/rust'
@@ -165,6 +176,8 @@ def inventory(worksheet, previous, rebuilt, wayland, additions, verified=None, f
         groups['followup'] = followup
     if resolution is not None:
         groups['resolution'] = resolution
+    if latest is not None:
+        groups['review17'] = latest
     selected = {k: dict(group=v.get('group', group), sourceLicense=v['sourceLicense'],
                         archiveSha256=v['archiveSha256']) for group, rows in groups.items() for k, v in rows.items()}
     matched = Counter(target for k in selected for target in review[k]['targets'])
@@ -186,11 +199,13 @@ if __name__ == '__main__':
     parser.add_argument('--verified', type=Path, help='Read retired dependencies from the original verified kit')
     parser.add_argument('--review-41', action='store_true', help='Include verified decisions after the 230-source review')
     parser.add_argument('--review-25', action='store_true', help='Include the 41-key and subsequent 25-key reviews')
+    parser.add_argument('--review-17', action='store_true', help='Include all rounds through the 17-key review')
     args = parser.parse_args()
     tables = {name: (earlier.ROOT / f'docs/rust/cargo-{name}-review.md').read_text(encoding='utf-8')
               for name in TABLES}
     data = {name: load(getattr(args, name), name) for name in PINS}
     report = inventory(**data, additions=decisions(tables), verified=args.verified,
-                       followup=followup_decisions() if args.review_41 or args.review_25 else None,
-                       resolution=resolution_decisions() if args.review_25 else None)
+                       followup=followup_decisions() if args.review_41 or args.review_25 or args.review_17 else None,
+                       resolution=resolution_decisions() if args.review_25 or args.review_17 else None,
+                       latest=review_17_decisions() if args.review_17 else None)
     print(json.dumps(report, indent=2, sort_keys=True))

@@ -51,6 +51,25 @@ class FollowupTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Missing 41-key'):
             review.inventory(dict(fileReview=files), previous, {}, dict(records=protocols), additions, resolution={})
 
+    def test_review_17_selects_only_new_historical_sources(self):
+        chosen = review.review_17_decisions()
+        self.assertEqual(len(chosen), 7)
+        self.assertEqual({k.split()[0] for k in chosen},
+                         {'const-oid', 'fastrand', 'harfrust', 'vello_cpu', 'encoding_rs_io', 'granit-parser', 'petgraph'})
+        self.assertTrue(chosen.keys().isdisjoint(review.resolution_decisions()))
+        files = {str(i): {'grants': i < 6} for i in range(94)}
+        previous = dict(candidate=dict(remainingSources=list(files)), records={})
+        protocols = {k: {} for k, r in files.items() if r['grants']}
+        additions = {str(i): {} for i in range(6, 53)}
+        followup = {str(i): {} for i in range(53, 69)}
+        resolution = {str(i): {} for i in range(69, 77)}
+        for key in ('0', '6', '53', '69', 'outside'):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, '17-key queue'):
+                review.inventory(dict(fileReview=files), previous, {}, dict(records=protocols), additions,
+                                 followup=followup, resolution=resolution, latest={key: {}})
+        with self.assertRaisesRegex(ValueError, 'Missing 25-key'):
+            review.inventory(dict(fileReview=files), previous, {}, dict(records=protocols), additions, latest={})
+
     def test_ring_requires_both_primary_terms_and_the_original_index(self):
         choice = review.resolution_decisions()[review.RING]['sourceLicense']
         terms = 'Apache-2.0 AND ISC'

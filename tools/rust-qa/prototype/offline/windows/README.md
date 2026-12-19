@@ -4,16 +4,28 @@ For [current private candidates](../../msi/README.md#compile-a-current-x64-and-e
 the workflow assembles `windows-x64-sources.tar` with
 `--candidate-revision "$GITHUB_SHA"` from the exact checkout, the two
 compiler directories archived separately with flat member names and the
-portable ZIP. It checks the three binaries and receipts against the ZIP
-and retains the worker vendor digest from `e9113400`. The desktop
-vendor digest follows the paired desktop and GUI Cargo locks. The AT-SPI
-backport uses 472 original registry archives across the four locks and
-382 GUI vendor entries. Its `desktop-vendor.tar` SHA-256 must be
-`2c43dac15f18eb4c4746f9f7187720336efa0317f05d23911e2e38f8952be419`.
-The original AT-SPI archive and reconstruction recipe remain in the kit.
-The kit omits the `zbus-lockstep`, `zbus-lockstep-macros` and `zbus_xml`
-archives and vendor trees. Earlier candidate commits retain their original
-desktop projection.
+portable ZIP. It checks the three binaries and compiler receipts against
+the ZIP. The four locks retain the registry checksums. Of 472 registry
+archives the kit carries 469 originals and three reduced archives under
+their existing filenames. `kit.json` records their actual SHA-256 digests
+in `inputs.projectedArchives`. The [source review](../../../kit-sources.json)
+pins the reduced `libc 0.2.191`, `libm 0.2.16` and `quick-xml 0.41.0`.
+Both assembly and replay reject an extra copy of any of these three
+original archives, including under another filename.
+
+| Current compiler input | Receipt SHA-256 | Vendor TAR SHA-256 |
+| --- | --- | --- |
+| Desktop, 382 entries | `c9b17556796236566b043b54b511ff0137e7101a63eaf64d2a8465cee1205372` | `b124419c0288501c5b668fd8b98767c2697bacfd70ec3cb3762aef1357cbc531` |
+| Worker | `19f42d8b0f437de19a2964557a8b59db0f5e9a7288c16d3424e315e594b2d11d` | `76b4a17cc9891187e8462f7868a554c20d6c64ddd8f0d0924f1b78c0b2ef6e6b` |
+
+The earlier AT-SPI backport has the same locks and 472 originals.
+Its desktop TAR SHA-256 is
+`2c43dac15f18eb4c4746f9f7187720336efa0317f05d23911e2e38f8952be419`
+and its worker TAR matches `e9113400` below. Both generations retain
+the original AT-SPI archive and reconstruction recipe and omit the
+`zbus-lockstep`, `zbus-lockstep-macros` and `zbus_xml` archives and
+vendor trees.
+
 The candidate source artifact retains `desktop.zip` and `worker.zip`
 beside the kit. Their hashes must match `compilerArchives` in `kit.json`.
 The assembly step accepts `--repeat-package SECOND_ZIP` and checks the
@@ -42,7 +54,7 @@ ZIP and checks both original compiler archives for the same revision.
 | `170eb55a178f121aa570d42730b572cfc4bf9093` | `b8fa6dcfc16b6400d06d31f4da1ab8de7a82872d492c2953077ff629b9643db8` | Rust 1.100.0 `rust-lld.exe` |
 | `e9113400d4e150fac369a431801442f0998f385a` | `1726ade08d78cf0509643404b57b890d93d93e892278e0a2e2afbb2ff54ba47e` | Rust 1.100.0 `rust-lld.exe` |
 
-Each kit carries the original Git commit, four Cargo locks, original registry
+Each historical kit above carries the original Git commit, four Cargo locks, original registry
 archives, the reviewed GUI inputs including fonts, the private hyper-util
 source and patch inputs, both filtered Cargo vendor trees, the exact portable
 notices/SPDX, and the original native compiler receipts. For the first three
@@ -102,7 +114,9 @@ python -B C:\ifw-src\replay.py --work C:\ifw-work
 The check restores the private Git checkout, checks the two vendor trees against
 the compiler receipts, prepares the embedded fonts and reviewed text renderer,
 regenerates the worker's Windows source receipt, and resolves the desktop lock
-with frozen Cargo. It writes `sources.json` to the new directory. This step
+with frozen Cargo. It writes `sources.json` to the new directory. Expect
+`originals` to be 469 and the three `projectedArchives` digests to match
+`kit.json` for a reduced kit. Earlier receipts count only originals. This step
 also runs on Linux x64 with the same Rust/Cargo release and the Windows target
 requested for dependency selection.
 

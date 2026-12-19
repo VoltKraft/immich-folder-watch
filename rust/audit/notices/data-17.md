@@ -506,3 +506,54 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
+
+## fastrand 2.5.0
+
+Keep the original MIT terms for fastrand and the Developers of the Rand
+project and Rust Project Developers MIT text in native-followup.md for
+the choose_multiple adaptation. Keep craigster0's March 2015 contribution
+under CC BY-SA 3.0. See fastrand-2.5.0-StackOverflow-credit in this
+directory for the answer, author, license and modifications.
+
+### LicenseRef-Lemire-public-domain
+
+Daniel Lemire, [bounded selection in shuffle.c](https://github.com/lemire/Code-used-on-Daniel-Lemire-s-blog/blob/53f13212e01de339b1f7be120c9d970fbeaa965f/2016/06/29/shuffle.c#L56-L73).
+His [statement on that code](https://github.com/lemire/Code-used-on-Daniel-Lemire-s-blog/blob/53f13212e01de339b1f7be120c9d970fbeaa965f/README.md#licensing)
+applies to the code, separately from the article.
+
+```text
+Unless otherwise stated, I make no copyright claim
+on this code: you may consider it to be in the public
+domain.
+```
+
+### WyRand constants
+
+[Wang Yi, wyhash](https://github.com/wangyi-fudan/wyhash/blob/e4764a0b637d34d3421a7760affada9288b625a8/LICENSE)
+
+```text
+This is free and unencumbered software released into the public domain.
+
+Anyone is free to copy, modify, publish, use, compile, sell, or
+distribute this software, either in source code form or as a compiled
+binary, for any purpose, commercial or non-commercial, and by any
+means.
+
+In jurisdictions that recognize copyright laws, the author or authors
+of this software dedicate any and all copyright interest in the
+software to the public domain. We make this dedication for the benefit
+of the public at large and to the detriment of our heirs and
+successors. We intend this dedication to be an overt act of
+relinquishment in perpetuity of all present and future rights to this
+software under copyright law.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
+
+For more information, please refer to <http://unlicense.org/>
+```
