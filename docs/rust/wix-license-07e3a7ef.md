@@ -113,6 +113,67 @@ certutil -hashfile build\wix\Release\publish\WixToolset.Sdk\tools\net472\arm64\w
    pair checks, plus Windows x64 native acceptance. No tool was
    substituted in the existing workflow.
 
+### Managed source build on Linux
+
+The [Linux probe](../../tools/rust-qa/prototype/msi/wix_source_probe.py)
+compiled 710 unmodified C# files from the verified WiX source TAR into
+ten managed libraries and the CLI. This demonstrates that the managed
+compiler can start without a precompiled WiX SDK. It does **not** produce
+the Windows SDK or an MSI. No package restore or vendor WiX executable
+was used in this experiment.
+
+Use Linux x64, Python 3.11+, Bash, the original private MSI ZIPs and
+the local source TAR from the [offline check](#offline-sdk-and-source-check).
+Set `sources` to the TAR and `DOTNET_ROOT` to the Linux .NET SDK root
+with SDK 10.0.401, runtime and reference pack 10.0.12. Run from the
+repository root with private temporary storage. The script verifies
+the source archive and Roslyn digest before compilation, uses a disposable
+home directory and removes its intermediates on exit.
+
+```bash
+set -euo pipefail
+umask 077
+area=artifacts/rust/prototype/07e3a7efc245916cccf2236985b6cb91d56fd93c/cloud-1219
+qa=tools/rust-qa/prototype/msi
+python3 -IB -m unittest discover -s "$qa" -p test_wix_source_probe.py
+python3 -IB "$qa/wix_source_probe.py" "$sources" "$area/archives" "$DOTNET_ROOT" | sha256sum
+```
+
+Two runs in separate temporary directories reproduced report SHA-256
+`321b54e12b7c381dd76ede27ba4584288ef1d7e07e02800e1c4d71fd2ca6644d`.
+The four regression tests passed. The report hashes the compiled assemblies
+and expanded templates. Generated WiX library IDs and timestamps vary.
+The probe compares their compiled symbols.
+
+- The diagnostic build uses Roslyn directly with .NET 10 reference
+  assemblies and seven local NuGet assemblies from the .NET SDK. The
+  [upstream versions](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/internal/SetBuildNumber/Directory.Packages.props.pp#L76-L80)
+  for NuGet.Credentials, Protocol and Versioning are 6.12.1. The probe
+  bypasses MSBuild and SomeVer and supplies a test-only version string,
+  `6.0.2-ifw-test+b3f34039`. The 18 warnings cover six assembly version
+  assumptions, a hidden member and eleven obsolete API uses. These builds
+  are unsuitable for packaging.
+- The CLI warned that only Windows is supported. It compiled a synthetic
+  property into a WiX library for each architecture with the expected
+  `x64` or `arm64` value. The [guarded template generator](../../tools/rust-qa/prototype/msi/candidate.py)
+  reproduced both original WXS digests after CRLF conversion. Using the
+  [WiX preprocessor API](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/test/WixToolsetTest.CoreIntegration/PreprocessorFixture.cs#L20-L40),
+  both expanded XML documents matched independent substitutions of the
+  original version, product ID and synthetic payload paths.
+- **Both full templates failed at the next compiler stage on Linux.**
+  Each produced two WIX0389 errors and eleven WIX0027 errors. The
+  [path validator](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/WixToolset.Core/ExtensibilityServices/BundleValidator.cs#L153-L173)
+  uses a Windows drive root. The [filename check](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/WixToolset.Core/Compiler.cs#L5108-L5115)
+  sees backslashes as filename characters on Linux. The probe records
+  this precise failure and stops on a change. It does not patch WiX
+  or alter the installer sources to pass the check.
+- Native Windows still needs the [C++ project](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/wixnative/wixnative.vcxproj#L41-L68)
+  with DUtil, crypt32, cabinet, msi and wintrust. Building the managed
+  assembly named `WixToolset.Core.Native` leaves the separate
+  [cabinet executable](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/WixToolset.Core.Native/Cabinet.cs#L53-L64)
+  and [Windows Installer API](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/WixToolset.Core.Native/Msi/MsiInterop.cs#L58-L67)
+  outstanding. The native source-build procedure above remains unexecuted.
+
 ### Prebuilt files in the upstream tree
 
 Both [merge DLLs](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/Directory.Build.targets#L6-L16)
