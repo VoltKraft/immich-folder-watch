@@ -40,6 +40,22 @@ class SdkTests(unittest.TestCase):
             with patch.dict(files, legacy, clear=True), self.assertRaisesRegex(ValueError, 'Both SDK notice sets'):
                 sdk.build(Path('archive'), dotnet, Path('vs'))
 
+    def test_full_build_is_compile_only_and_pins_every_member(self):
+        files = {'sample': 'a' * 64}
+        package = dict(files=files, sha256='x', repeatedSha256='x', rawPackSha256=['a', 'b'])
+        report = dict(package=package, sdkExecuted=False, msiBuilt=False, signed=False)
+        with patch.dict(sdk.LAYOUTS, {False: (1, sdk.binding.canonical(files))}):
+            sdk.verify_layout(report, False)
+            for change in (dict(binding={}), dict(msiBuilt=True), dict(sdkExecuted=True), dict(signed=True)):
+                with self.assertRaisesRegex(ValueError, 'execution'):
+                    sdk.verify_layout(dict(report, **change), False)
+            package['repeatedSha256'] = 'y'
+            with self.assertRaisesRegex(ValueError, 'normalized'):
+                sdk.verify_layout(report, False)
+            files['sample'] = 'b' * 64
+            with self.assertRaisesRegex(ValueError, 'layout'):
+                sdk.verify_layout(report, False)
+
     def test_require_the_original_archive_before_staging(self):
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work)

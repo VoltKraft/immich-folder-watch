@@ -277,6 +277,12 @@ def deps(tools, *, binder=False):
     return json.dumps(metadata, sort_keys=True).encode()
 
 
+def tool_versions(env):
+    """Record only the selected compiler versions, never the developer shell or paths."""
+    return {key: env[key].strip('\\/') for key in
+            ('VSCMD_ARG_HOST_ARCH', 'VSCMD_ARG_TGT_ARCH', 'VCTOOLSVERSION', 'WINDOWSSDKVERSION', 'UCRTVERSION')}
+
+
 def compile_native(root, source, vs, layout):
     selected = native.sources(source)
     result = {}
@@ -303,7 +309,8 @@ def compile_native(root, source, vs, layout):
             put(tools / arch / 'burn.exe', stub)
         sdk = Path(env['WINDOWSSDKDIR']) / 'bin' / env['WINDOWSSDKVERSION'].strip('\\/') / 'x64'
         paths.update({name: sdk / (name + '.exe') for name in ('mc', 'rc')})
-        result[arch] = dict(helper=helper, burnSha256=sha(stub), tools={k: sha(p.read_bytes()) for k, p in paths.items()})
+        result[arch] = dict(helper=helper, burnSha256=sha(stub), versions=tool_versions(env),
+                            tools={k: sha(p.read_bytes()) for k, p in paths.items()})
     return result
 
 
@@ -459,6 +466,26 @@ def build(source, dotnet, vs, *, binder=False):
         return report
 
 
+# Derive the full layout from the reviewed fixture (13ff2f92) and the
+# 14 extra entries plus the full wix.deps.json from 64a865c5.
+LAYOUTS = {
+    False: (193, '8b6ca4d460dddc23021686a02f5e6579a2e29bbe12344a91a6dbbe9bf55669ed'),
+    True: (179, '0870d05648f74d28ad3046b9b37838991ff943aed2217112523b78f61f877374'),
+}
+
+
+def verify_layout(report, binder):
+    package_info = report['package']
+    files = package_info['files']
+    count, expected = LAYOUTS[binder]
+    digest = binding.canonical(files)
+    require(len(files) == count and digest == expected, f'Review changed {count}-file SDK layout: {digest}')
+    require(package_info['sha256'] == package_info['repeatedSha256']
+            and len(package_info['rawPackSha256']) == 2, 'Expected two matching normalized archives')
+    require(report['sdkExecuted'] is binder and report['msiBuilt'] is binder
+            and ('binding' in report) is binder and report['signed'] is False, 'Unexpected SDK execution')
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for argument in ('source', 'dotnet', 'vs'):
@@ -466,5 +493,6 @@ if __name__ == '__main__':
     parser.add_argument('--bind-fixtures', action='store_true',
                         help='Omit merge and validation assets and bind two synthetic targets twice')
     args = parser.parse_args()
-    print(json.dumps(build(args.source.resolve(), args.dotnet.resolve(), args.vs.resolve(),
-                           binder=args.bind_fixtures), indent=2, sort_keys=True))
+    receipt = build(args.source.resolve(), args.dotnet.resolve(), args.vs.resolve(), binder=args.bind_fixtures)
+    verify_layout(receipt, args.bind_fixtures)
+    print(json.dumps(receipt, indent=2, sort_keys=True))
