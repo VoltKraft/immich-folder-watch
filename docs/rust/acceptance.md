@@ -59,6 +59,8 @@ results are controls. Use the verified packages for native testing.
 
 [All 118 Linux worker comparisons and eleven Xwayland limits](../status.md#linux-worker-and-installed-performance-at-56a25007) passed. The signed .NET control needed one retry at shutdown.
 
+[Both offline Windows rebuilds](../status.md#offline-windows-zip-and-msi-at-56a25007) reproduced the original ZIP and MSI. The packaged guide needs the linked correction.
+
 ### Package controls at 6db1b8ec
 
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958277)

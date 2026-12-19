@@ -1408,6 +1408,9 @@ separate from production. Both ARM64 packages are experimental.
 
 ## Installer files
 
+This table applies only to the [original comparison at `182d21a4`](#original-comparison-packages).
+For another build, use the section for its exact commit and architecture.
+
 Verify the downloaded Actions ZIP first. Extract each archive into its
 own directory. The digests below refer to the inner files. On Windows,
 use the final `private-rust-msi` archive. The intermediate `windows-linked`

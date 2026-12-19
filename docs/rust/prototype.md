@@ -5,11 +5,16 @@ for **Windows ARM64 and Linux ARM64 are experimental**. Their
 [release requirement](../project.md#rust-release-targets) is a successful
 package build. Desktop operation, synchronization and upgrades may be untested.
 
-For the [private candidate](candidate-artifacts.md), use a disposable account,
-synthetic photos and an isolated Immich server. Verify each download
-before extracting it. Unpack each Actions ZIP separately. For the portable
-app, extract the inner program archive and keep all its files together.
-See the [native checklist](candidate-checks.md) for installer and upgrade tests.
+Use a disposable account, synthetic photos and an isolated Immich server.
+Find the full build commit in the
+[private package list](https://github.com/VoltKraft/immich-folder-watch/blob/rewrite/rust/docs/rust/candidate-artifacts.md).
+The list and the [native checklist](https://github.com/VoltKraft/immich-folder-watch/blob/rewrite/rust/docs/rust/candidate-checks.md)
+change as testing progresses. Match the commit, platform and architecture
+to your Actions run. Compare the SHA-256 of each downloaded Actions ZIP
+with that run's artifact digest before extracting it into its own directory.
+For the portable app, extract the inner program archive, check that
+`REVISION.txt` matches the build commit and verify the files against
+`SHA256SUMS`. Keep all the files together.
 
 Start the app as your normal user.
 On Linux x64, run `./immich-folder-watch`. On Windows x64, double-click
@@ -39,9 +44,10 @@ On a private Windows x64 test system you can also install the local Rust
 MSI and open **Immich Folder Watch Rust Prototype** from the Start menu.
 Quit the application before an MSI update. Turn off login startup before
 removing the installed app, or open its portable replacement once with the
-same profile. The package uses its own product family. See the
-[MSI test instructions](../../tools/rust-qa/prototype/msi/README.md)
-and [current package checksums](candidate-artifacts.md#installer-files).
+same profile. The package uses its own product family. In the verified
+`private-rust-msi` download, check `prototype.msi`, `companion.zip` and
+`build.json` against the enclosed `SHA256SUMS` before following the
+[MSI test instructions](../../tools/rust-qa/prototype/msi/README.md).
 
 On a fresh Windows system the starter checks for the x64 Microsoft Visual
 C++ v14 runtime. If it is missing, choose **OK** to open Microsoft's

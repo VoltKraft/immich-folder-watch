@@ -50,6 +50,8 @@ selects the current package revision. Its three host tests passed.
 
 [All 118 Linux worker comparisons and eleven Xwayland limits](#linux-worker-and-installed-performance-at-56a25007) passed. The signed .NET control needed one retry at shutdown.
 
+[Both offline Windows rebuilds](#offline-windows-zip-and-msi-at-56a25007) reproduced the original ZIP and MSI. The packaged guide needs the linked correction.
+
 ### Package controls at 6db1b8ec
 
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958277)
@@ -24696,6 +24698,64 @@ resource limits have separate checks.
 | `gnome-budget/probe-pair-01/reference-budget.json` | `e364a26130321401100564d5ca2b52609bc7c98988a6d6137d8be73c97a7a8a2` |
 | `gnome-budget/probe-pair-01/result.json` | `5e1441478c89e6ec4200e2b4b34bf465dfeef7d885dab74d6de1370d5daf5027` |
 | `gnome-budget/replay-01.json` | `6c07f9e3f94c3c0c1f8c4def75646c3e774bde281f91fe5f6d622eba3df28214` |
+
+### Offline Windows ZIP and MSI at 56a25007
+
+Two independent local Windows Server 2025 x64 guests rebuilt the portable
+archive and MSI 0.2.2420 with no network. Each used a clean installation,
+two CPUs, 3 GiB RAM and the standard account on build 26100. The two
+bootstrap layouts require different inputs. Each serial return matched
+its own closed result disk, guest shutdown and disk cleanup. Both 42 GiB
+logical disks and keys are gone. The two remaining generated DVDs
+(1,226,950,656 and 546,738,176 bytes) were removed after comparison.
+Both independent checks still reproduced their reports afterward.
+
+All three programs, their compiler receipts, eleven ZIP entries and the
+native ZIP itself matched the [original](rust/candidate-artifacts.md#application-paths-at-56a25007).
+The MSI and `build.json` matched byte for byte. The event DLL and
+three tool hashes matched. The separate message receipts differed in
+tool paths. The original compiler evidence is under
+`artifacts/rust/prototype/56a2500/offline/windows-current/guest-build/native-01/`.
+The SHA-256 of `independent.json` is
+`5d17e1f2f666eee2463ce4d62db28618ad377703ffcca386f6b78084848d73d4`
+and that of `comparison.json` is
+`321eadfa4b42f06c7bb59f036aa674dbb769f5fe2196ed99e4e86974de29deca`.
+
+Independent inspection of both pairs of COFF indexes and 18 negative
+controls covered 166 editor and 173 worker inputs. Normalized order,
+28 and 29 tool identities and the recorded direct data contributions
+matched. Raw responses and search path counts differed. Among 41,662
+editor archive members only 37 `lib.rmeta` digests differed. Among
+13,552 worker members one SQLite and 16 ring object digests differed.
+LLD recorded 13 of those 17 names on both sides. All twelve pregenerated
+NASM objects matched. Each changed archive mapped to one compiler unit.
+The six guest Cargo files for presser and libc matched the serial and
+disk records. Neither capture contained those archives by name or digest.
+The indexes cannot identify the differing bytes, their cause or all
+retained code. Keep these observations separate from final image equality.
+
+Both installer inventories matched the companion and payload records
+for 13 contained entries and four references per architecture. The guard
+comparison used the earlier stream extractions. RI-AC09 still requires
+license decisions on 271 Cargo keys, eleven files per MSI and both
+installer records. Installation and upgrade require separate guest tests.
+
+The packaged Windows guides and the extracted Linux x64 guide point to
+three unavailable relative destinations. Use the [corrected guide](rust/prototype.md)
+with these original packages. It identifies the changing checklist and
+the download and installed file checks separately. The [historical table](rust/candidate-artifacts.md#installer-files)
+belongs to `182d21a4`. Two packaging tests check the corrected README.
+These archived packages retain the original text.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `msi-offline-guest-01/independent.json` | `1baf8372f18e9c7460b15a6f5612fd872007b64072cd0116b9c089860a36eb37` |
+| `msi-offline-guest-01/verified.json` | `092a31abd18e38bf98b5036a679025678db299b788d8f07485dbfd8a42d4f9eb` |
+| `win-offline-review-01/evidence.sha256` | `17006e26564b7964fe5e026289e9abddf1d318021ea622e37ea5e1f84c6a5776` |
+| `win-offline-review-01/result.json` | `cccecba624b6f25061cf74ff0ae1af054d49372cebbf9a07eba4e2f69ecc69cb` |
+| `win-offline-review-01/controls.json` | `795a9eb3238d2531cfa60b5a06bcda11a9a5af8bb4cfd6ceb03edd795631b80f` |
+| `license-msi-review-01/evidence.sha256` | `4f61edc397c00775d6f5aaa04deeba8841219f5bebd47c626da4466871525e8a` |
+| `license-msi-review-01/out-01.json` | `d36c140b55f5fe8123e168e1741c19bbbc97e3f8f7fff8e4291e4db94f0561ad` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
