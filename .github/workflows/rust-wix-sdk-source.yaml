@@ -8,6 +8,7 @@ on:
       - 'tools/rust-qa/prototype/msi/wix_native_probe.py'
       - 'tools/rust-qa/prototype/msi/wix_burn*.py'
       - 'tools/rust-qa/prototype/msi/wix_sdk_build*.py'
+      - 'tools/rust-qa/prototype/msi/wix_sdk_refs.cs'
       - 'tools/rust-qa/prototype/msi/wix_framework_probe.py'
       - 'tools/rust-qa/prototype/msi/wix_source_probe.py'
       - 'tools/rust-qa/prototype/msi/wix_license.py'

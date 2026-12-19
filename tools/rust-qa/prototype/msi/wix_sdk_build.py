@@ -3,8 +3,6 @@ import argparse
 import json
 import os
 from pathlib import Path
-import re
-import shutil
 import struct
 import subprocess
 import sys
@@ -32,6 +30,7 @@ SDK = 'wix/WixToolset.Sdk'
 ID = 'Ifw.Private.WixSdk'
 VERSION = '6.0.2-ifw-test'
 ARCHES = ('x86', 'x64', 'arm64')
+COPYRIGHT = 'Copyright (c) .NET Foundation and contributors. All rights reserved.'
 WINDOWS_CSC_SHA = '89c788f615634094cc441593d167d9fba9a9f049a5d1ddea87d4fde222d6f42c'
 
 
@@ -59,6 +58,8 @@ def stage(source, root, layout):
         for name in ('LICENSE.TXT', 'OSMFEULA.txt', f'src/{SDK}/WixToolset.Sdk.nuspec', f'src/{SDK}/README.md'):
             filename = Path(name).name + ('.txt' if name.endswith('.nuspec') else '')
             put(layout / 'upstream' / filename, read(name))
+        props = ET.fromstring(read('src/Directory.Build.props'))
+        require(props.findtext('.//{*}Copyright') == COPYRIGHT, 'Unexpected source attribution')
         put(root / 'Errors.resources', read(f'src/{DTF}/Errors.resources'))
         put(root / 'wix.exe.manifest', read('src/wix/wix/wix.exe.manifest'))
         put(root / 'wix.exe.config', read('src/wix/wix/app.config'))
@@ -93,6 +94,66 @@ def expand(data):
     return data
 
 
+def redirects(metadata, external):
+    """Require every static CLI reference to be present or supplied by the target framework or MSBuild."""
+    changed = {}
+    for caller, identity in metadata.items():
+        for name, requested in identity['refs'].items():
+            if name not in metadata:
+                require(name in external, f'Missing {name} required by {caller}')
+                continue
+            require(identity['refTokens'][name] == metadata[name]['token'], f'Different public key for {name}')
+            actual = metadata[name]['version']
+            if requested != actual:
+                require(tuple(map(int, requested.split('.'))) < tuple(map(int, actual.split('.'))),
+                        f'Older local assembly {name} for {caller}')
+                changed[name] = actual
+    return changed
+
+
+def apply_bindings(config, metadata, changed):
+    tree = ET.parse(config, parser=ET.XMLParser(target=ET.TreeBuilder(insert_comments=True)))
+    binding = ET.SubElement(tree.find('runtime'), 'assemblyBinding', xmlns='urn:schemas-microsoft-com:asm.v1')
+    for name, version in sorted(changed.items()):
+        token = metadata[name]['token']
+        require(len(token) == 16, 'Expected a strong-named support assembly')
+        entry = ET.SubElement(binding, 'dependentAssembly')
+        ET.SubElement(entry, 'assemblyIdentity', name=name, publicKeyToken=token, culture='neutral')
+        ET.SubElement(entry, 'bindingRedirect', oldVersion='0.0.0.0-' + version, newVersion=version)
+    tree.write(config, encoding='utf-8', xml_declaration=True)
+
+
+def check_references(root, dotnet, downloads, core_refs, layout):
+    # This helper reads PE metadata only. Never load a target assembly into the test process.
+    host = dotnet / ('dotnet.exe' if os.name == 'nt' else 'dotnet')
+    helper = Path(__file__).with_name('wix_sdk_refs.cs')
+    compiler = dotnet / 'sdk/10.0.401/Roslyn/bincore/csc.dll'
+    refs = sorted((dotnet / 'packs/Microsoft.NETCore.App.Ref/10.0.12/ref/net10.0').glob('*.dll'))
+    (root / 'refs.rsp').write_text(''.join(f'"-reference:{p}"\n' for p in refs), encoding='utf-8')
+    subprocess.run([host, compiler, '-nologo', '-noconfig', '-nostdlib+', '-target:exe', '-out:refs.dll',
+                    '@refs.rsp', helper], cwd=root, check=True, stdout=sys.stderr, timeout=120)
+    options = dict(tfm='net10.0', framework=dict(name='Microsoft.NETCore.App', version='10.0.0'))
+    (root / 'refs.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=options)))
+    package, = (name for name in framework.PACKAGES if name.startswith('microsoft.netframework.'))
+    with ZipFile(original(downloads / (package + '.nupkg'), framework.PACKAGES[package])) as data:
+        fx_refs = {Path(p).stem for p in data.namelist() if p.startswith('build/.NETFramework/v4.7.2/')
+                   and p.endswith('.dll')}
+    tasks = {'Microsoft.Build.Framework', 'Microsoft.Build.Utilities.Core'}
+    groups = {'net6.0': core_refs | tasks, 'net472': fx_refs | tasks, **{'net472/' + a: fx_refs for a in ARCHES}}
+    report = {}
+    for group, external in groups.items():
+        folder = layout / 'tools' / group
+        result = subprocess.run([host, 'refs.dll', folder], cwd=root, check=True, stdout=subprocess.PIPE, timeout=60)
+        metadata = json.loads(result.stdout)
+        require(('WixToolset.BuildTasks' if '/' not in group else 'wix') in metadata, 'Missing managed entry')
+        changed = redirects(metadata, external)
+        if group.startswith('net472/'):
+            apply_bindings(folder / 'wix.exe.config', metadata, changed)
+        report[group] = dict(count=len(metadata), newerLocalVersions=changed,
+                             metadataSha256=sha(json.dumps(metadata, sort_keys=True).encode()))
+    return report
+
+
 def compile_managed(root, downloads, dotnet, sdk6, build472, layout):
     sdk = dotnet / 'sdk/10.0.401'
     compiler = sdk / 'Roslyn/bincore/csc.dll'
@@ -107,7 +168,12 @@ def compile_managed(root, downloads, dotnet, sdk6, build472, layout):
     libraries = [core / f'NuGet.{name}.dll' for name in
                  'Common Configuration Credentials Frameworks Packaging Packaging.Core Protocol Versioning'.split()]
     libraries.append(core / 'Newtonsoft.Json.dll')
+    core_refs = {p.stem for p in six}
     six.extend(libraries)
+    libraries.extend(core / f'System.Security.Cryptography.{name}.dll' for name in ('Pkcs', 'ProtectedData'))
+    tools472 = sdk / 'Sdks/Microsoft.NET.Sdk/tools/net472'
+    updates = [tools472 / f'System.{name}.dll' for name in ('Collections.Immutable', 'Reflection.Metadata', 'IO.Pipelines')]
+    fx = [p for p in fx if p.name not in {u.name for u in updates}] + updates
     (root / 'SomeVerInfo.cs').write_text(front.VERSION)
     results, references = {}, {}
     for target, marker, defines in [('standard', '.NETStandard,Version=v2.0', 'NETSTANDARD,NETSTANDARD2_0'),
@@ -115,6 +181,7 @@ def compile_managed(root, downloads, dotnet, sdk6, build472, layout):
                                     ('net472', '.NETFramework,Version=v4.7.2', 'NETFRAMEWORK,NET472')]:
         (root / f'{target}.cs').write_text(
             f'[assembly: System.Runtime.Versioning.TargetFramework("{marker}")]\n'
+            f'[assembly: System.Reflection.AssemblyCopyright("{COPYRIGHT}")]\n'
             '[assembly: System.Reflection.AssemblyVersion("6.0.2.0")]\n'
             f'[assembly: System.Reflection.AssemblyInformationalVersion("{VERSION}")]')
         refs = {'standard': std, 'net472': fx, 'net6.0': six}[target].copy()
@@ -181,9 +248,11 @@ def compile_managed(root, downloads, dotnet, sdk6, build472, layout):
             put(tools / 'wix.runtimeconfig.json', json.dumps(dict(runtimeOptions=options)).encode())
         else:
             for arch in ARCHES:
-                for path in cli + [p for p in fx if p.parent == root] + [root / 'wix.exe.config', root / target / arch / 'wix.exe']:
+                support = [p for p in fx if p.parent in (root, tools472)]
+                for path in cli + support + [root / 'wix.exe.config', root / target / arch / 'wix.exe']:
                     put(tools / arch / path.name, path.read_bytes())
-    return dict(assemblies=results, references=references, compilerSha256=compiler_sha,
+    checks = check_references(root, dotnet, downloads, core_refs, layout)
+    return dict(assemblies=results, bindings=checks, references=references, compilerSha256=compiler_sha,
                 supportSha256=support_sha, packages=framework.PACKAGES)
 
 
@@ -223,6 +292,8 @@ def compile_native(root, source, vs, layout):
         stub = burn.build(source, arch, paths, env, folder).read_bytes()
         for tools in [layout / 'tools/net6.0', *(layout / 'tools/net472' / host for host in ARCHES)]:
             put(tools / arch / 'burn.exe', stub)
+        sdk = Path(env['WINDOWSSDKDIR']) / 'bin' / env['WINDOWSSDKVERSION'].strip('\\/') / 'x64'
+        paths.update({name: sdk / (name + '.exe') for name in ('mc', 'rc')})
         result[arch] = dict(helper=helper, burnSha256=sha(stub), tools={k: sha(p.read_bytes()) for k, p in paths.items()})
     return result
 
@@ -235,6 +306,16 @@ def notices(downloads, dotnet, layout):
                     put(layout / 'notices' / package / (Path(name).name + '.txt'), data.read(name))
     for name in ('LICENSE.txt', 'ThirdPartyNotices.txt'):
         put(layout / 'notices/dotnet' / name, (dotnet / name).read_bytes())
+    header = (layout.parent / 'api/wix/WixToolset.Data/Json/SimpleJson.cs').read_bytes().split(b'// VERSION:')[0]
+    mit = (layout / 'notices/netstandard.library.2.0.3/LICENSE.TXT.txt').read_bytes()
+    require(b'Copyright (c) 2011, The Outercurve Foundation.' in header and b'MIT License' in header
+            and b'Permission is hereby granted' in mit, 'Unexpected SimpleJson attribution')
+    put(layout / 'notices/SimpleJson.txt', header + mit[mit.index(b'Permission is hereby granted'):])
+    put(layout / 'README.md', f'''# {ID}
+
+Private source compilation test only. See NOTICES.txt and notices/SimpleJson.txt.
+{COPYRIGHT}
+'''.encode())
     put(layout / 'NOTICES.txt', f'''Private diagnostic build of WiX at {WIX_REVISION}.
 Original source terms and vendor package metadata are preserved in upstream/.
 This independent build uses direct compilers, private version resources, local SDK
@@ -250,8 +331,8 @@ def check_package(archive, expected):
         require(len(names) == len(set(names)), 'Duplicate package entries')
         actual = {}
         for name in names:
-            if name in (ID + '.nuspec', '[Content_Types].xml', '_rels/.rels') or re.fullmatch(
-                    r'package/services/metadata/core-properties/[0-9a-fA-F-]+\.psmdcp', name):
+            if name in (ID + '.nuspec', '[Content_Types].xml', '_rels/.rels',
+                        'package/services/metadata/core-properties/nuget.psmdcp'):
                 continue
             actual[name] = sha(data.read(name))
         require(actual == expected, 'Changed package payload or unexpected files')
@@ -262,7 +343,7 @@ def check_package(archive, expected):
     return dict(id=ID, version=VERSION, sha256=sha(archive.read_bytes()), files=actual)
 
 
-def package(layout):
+def package(layout, dotnet):
     expected = {p.relative_to(layout).as_posix(): sha(p.read_bytes()) for p in layout.rglob('*') if p.is_file()}
     root = layout.parent
     nuspec = root / (ID + '.nuspec')
@@ -270,15 +351,17 @@ def package(layout):
   <metadata>
     <id>{ID}</id><version>{VERSION}</version><authors>IFW private diagnostic</authors>
     <description>Temporary independent WiX build for source verification only. See NOTICES.txt.</description>
+    <readme>README.md</readme>
     <packageTypes><packageType name="MSBuildSdk" /></packageTypes>
   </metadata>
-  <files><file src="**\\*" target="" /></files>
+  <files><file src="layout\\**\\*" target="" /></files>
 </package>''', encoding='utf-8')
-    nuget = Path(shutil.which('nuget.exe')).resolve()
-    subprocess.run([nuget, 'pack', nuspec, '-BasePath', layout, '-OutputDirectory', root, '-NonInteractive',
-                    '-NoDefaultExcludes', '-NoPackageAnalysis'], cwd=root, check=True, stdout=sys.stderr, timeout=120)
+    (root / 'global.json').write_text(json.dumps(dict(sdk=dict(version='10.0.401', rollForward='disable'))))
+    host = dotnet / ('dotnet.exe' if os.name == 'nt' else 'dotnet')
+    subprocess.run([host, 'pack', nuspec, '--no-build', '-o', root], cwd=root,
+                   check=True, stdout=sys.stderr, timeout=120)
     report = check_package(root / f'{ID}.{VERSION}.nupkg', expected)
-    report['nugetSha256'] = sha(nuget.read_bytes())
+    report['nugetSha256'] = sha((dotnet / 'sdk/10.0.401/NuGet.Packaging.dll').read_bytes())
     return report
 
 
@@ -302,7 +385,7 @@ def build(source, dotnet, vs):
         require(len(managed['assemblies']) == 26, 'Incomplete managed build')
         native_report = compile_native(root, source, vs, layout)
         return dict(sourceRevision=WIX_REVISION, sourceSha256=WIX_SOURCE, managed=managed, native=native_report,
-                    package=package(layout), sdkExecuted=False, msiBuilt=False, signed=False)
+                    package=package(layout, dotnet), sdkExecuted=False, msiBuilt=False, signed=False)
 
 
 if __name__ == '__main__':

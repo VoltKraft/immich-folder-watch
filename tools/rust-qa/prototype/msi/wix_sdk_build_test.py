@@ -72,3 +72,27 @@ class SdkTests(unittest.TestCase):
         struct.pack_into('<II', image, 360, 4096, 72)
         with self.assertRaisesRegex(ValueError, 'native PE'):
             sdk.native.inspect(image, 'x86')
+
+    def test_require_the_matching_public_key_and_no_downgrades(self):
+        token = 'ab' * 8
+        app = dict(refs={'Library': '8.0.0.0', 'System': '4.0.0.0'}, refTokens={'Library': token})
+        library = dict(version='9.0.0.0', token=token, refs={})
+        metadata = {'app': app, 'Library': library}
+        self.assertEqual(sdk.redirects(metadata, {'System'}), {'Library': '9.0.0.0'})
+        with self.assertRaisesRegex(ValueError, 'Missing System'):
+            sdk.redirects(metadata, set())
+        with self.assertRaisesRegex(ValueError, 'public key'):
+            sdk.redirects({**metadata, 'Library': dict(library, token='')}, {'System'})
+        with self.assertRaisesRegex(ValueError, 'Older local assembly'):
+            sdk.redirects({**metadata, 'Library': dict(library, version='6.0.0.1')}, {'System'})
+
+    def test_framework_redirects_preserve_upstream_settings_and_notice(self):
+        with tempfile.TemporaryDirectory() as work:
+            config = Path(work) / 'wix.exe.config'
+            config.write_text('<configuration><!--copyright--><runtime><keep/></runtime></configuration>')
+            sdk.apply_bindings(config, {'Library': dict(token='ab' * 8)}, {'Library': '9.0.0.0'})
+            self.assertIn('<!--copyright-->', config.read_text())
+            tree = sdk.ET.parse(config)
+            self.assertIsNotNone(tree.find('runtime/keep'))
+            redirect = tree.find('runtime/{*}assemblyBinding/{*}dependentAssembly/{*}bindingRedirect')
+            self.assertEqual(redirect.attrib, dict(oldVersion='0.0.0.0-9.0.0.0', newVersion='9.0.0.0'))
