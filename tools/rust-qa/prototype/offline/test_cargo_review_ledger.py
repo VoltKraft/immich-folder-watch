@@ -24,6 +24,21 @@ def tar(entries, mode):
 
 
 class LedgerTests(unittest.TestCase):
+    def test_retired_inputs_refused_in_source_kits_and_vendors(self):
+        audit = ledger.notices
+        item = ('inputs/atspi-common-0.13.0.crate', b'original')
+        with patch.object(audit.removed, 'ATSPI_CRATE', sha(item[1])), patch.object(audit, 'ZBUS_CRATE', sha(b'old')):
+            def check(entries, windows=False):
+                with tarfile.open(fileobj=io.BytesIO(tar(entries, 'w')), mode='r|') as kit:
+                    audit.check_retired_inputs(kit, windows)
+            check([item])
+            for extra in [(item[0], b'original'), ('inputs/zbus_xml-5.2.1.crate', b'other'),
+                          ('inputs/zbus-lockstep-macros-0.5.2.crate', b'other'), ('renamed.crate', b'old')]:
+                with self.assertRaises(ValueError):
+                    check([item, extra])
+            with self.assertRaisesRegex(ValueError, 'vendor TAR'):
+                check([item, ('desktop-vendor.tar', b'changed')], windows=True)
+
     def test_supplement_needs_original_crate_and_unmodified_ranges(self):
         prefix = ledger.OWNER.replace(' v', '-')
         block = b'Example credit\r\n'

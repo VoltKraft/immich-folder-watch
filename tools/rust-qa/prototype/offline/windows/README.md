@@ -5,7 +5,15 @@ the workflow assembles `windows-x64-sources.tar` with
 `--candidate-revision "$GITHUB_SHA"` from the exact checkout, the two
 compiler directories archived separately with flat member names and the
 portable ZIP. It checks the three binaries and receipts against the ZIP
-and requires the same reviewed vendor tree digests as `e9113400`.
+and retains the worker vendor digest from `e9113400`. The desktop
+vendor digest follows the paired desktop and GUI Cargo locks. The AT-SPI
+backport uses 472 original registry archives across the four locks and
+382 GUI vendor entries. Its `desktop-vendor.tar` SHA-256 must be
+`2c43dac15f18eb4c4746f9f7187720336efa0317f05d23911e2e38f8952be419`.
+The original AT-SPI archive and reconstruction recipe remain in the kit.
+The kit omits the `zbus-lockstep`, `zbus-lockstep-macros` and `zbus_xml`
+archives and vendor trees. Earlier candidate commits retain their original
+desktop projection.
 The candidate source artifact retains `desktop.zip` and `worker.zip`
 beside the kit. Their hashes must match `compilerArchives` in `kit.json`.
 The assembly step accepts `--repeat-package SECOND_ZIP` and checks the

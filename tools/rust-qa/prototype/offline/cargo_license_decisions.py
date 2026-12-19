@@ -3,6 +3,7 @@ import argparse
 from collections import Counter
 import io
 import json
+import re
 from pathlib import Path
 import sys
 import tarfile
@@ -13,6 +14,7 @@ try:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import cargo_history
     import cargo_remaining_trees
+    import notice_inventory
     import notice_excerpt_index
     from cargo_readme import LOCKS, canonical, check_lock, native, require, sha
     sys.path.insert(0, str(native.QA / 'combined-profile'))
@@ -247,22 +249,43 @@ def unpack(key, raw):
     return files
 
 
-def sources():
-    locks = [tomllib.loads((ROOT/path).read_text(encoding='utf-8'))['package'] for path in LOCKS.values()]
-    credits = json.loads((native.QA/'combined-profile/source-credits.json').read_bytes())
+def historical_locks(revision):
+    require(re.fullmatch('[a-f0-9]{40}', revision), 'Expected original revision')
+    return {role: tomllib.loads(native.git('cat-file', 'blob', revision + ':' + path).decode())['package']
+            for role, path in LOCKS.items()}
+
+
+def original(paths, key, digest, verified, revision):
+    """Allow replay after removal of these dependencies from the normal source caches."""
+    filename = key.replace(' v', '-') + '.crate'
+    if verified and key in {'zbus-lockstep v0.5.2', 'zbus-lockstep-macros v0.5.2'}:
+        archive, _ = notice_inventory.originals(verified, revision)
+        with tarfile.open(notice_inventory.source_tar(archive('windows-x64-sources')), 'r:') as kit:
+            items = [m for m in kit if Path(m.name).name == filename]
+            require(len(items) == 1 and items[0].isfile() and items[0].size < 16 << 20,
+                    'Expected one historical original for ' + key)
+            raw = kit.extractfile(items[0]).read()
+        require(sha(raw) == digest, 'Different historical original for ' + key)
+        return raw
+    archives = [p/filename for p in paths if (p/filename).is_file()]
+    require(archives, 'Missing original archive for ' + key)
+    for path in archives:
+        raw = native.authenticated(path, digest, 32 << 20)
+    return raw
+
+
+def sources(revision=cargo_remaining_trees.STOP, verified=None):
+    locks = historical_locks(revision).values()
+    credits = native.source_credits(revision)
     cache = ROOT / 'artifacts/rust'
     paths = [cache/'cargo-home/registry/cache/ifw-originals', *sorted(cache.glob('gui-registry/*/registry/cache/reviewed'))]
     records = {}
     for key, decision in sorted(decisions(TABLE.read_text(encoding='utf-8')).items()):
-        prefix = key.replace(' v', '-')
         matches = [rows for rows in locks if any(p['name']+' v'+p['version'] == key for p in rows)]
         require(matches, 'Missing locked source for '+key)
         for entries in matches:
             check_lock(key, decision['archiveSha256'], entries)
-        archives = [p/(prefix+'.crate') for p in paths if (p/(prefix+'.crate')).is_file()]
-        require(archives, 'Missing original archive for '+key)
-        for path in archives:
-            raw = native.authenticated(path, decision['archiveSha256'], 32 << 20)
+        raw = original(paths, key, decision['archiveSha256'], verified, revision)
         records[key] = inspect(key, decision, unpack(key, raw), credits.get(key))
     require(sha(canonical(records)) == RECORDS_SHA, 'Review changed source, attribution or notice bytes')
     return records
@@ -293,10 +316,11 @@ def main():
     parser.add_argument('--worksheet', type=Path, help='Private notice_inventory.py --file-review report')
     parser.add_argument('--revision', help='Full candidate commit')
     parser.add_argument('--sha256', help='Expected worksheet digest')
+    parser.add_argument('--verified', type=Path, help='Read retired dependencies from the original verified kit')
     args = parser.parse_args()
-    if any(vars(args).values()) and not all(vars(args).values()):
+    if any((args.revision, args.worksheet, args.sha256)) and not all((args.revision, args.worksheet, args.sha256)):
         parser.error('Supply --worksheet, --revision and --sha256 together')
-    records = sources()
+    records = sources(args.revision or cargo_remaining_trees.STOP, args.verified)
     result = dict(records=records, licenses=Counter(row['sourceLicense'] for row in records.values()),
                   files=sum(r['compilerTree']['files'] for r in records.values()),
                   ranges=sum(len(f['ranges']) for r in records.values() for f in r['files'].values()))

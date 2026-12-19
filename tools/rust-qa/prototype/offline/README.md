@@ -41,6 +41,29 @@ GUI text, font and registry inputs. This keeps later connector patches
 out of historical inventories. Earlier packagers use their original notices ZIP.
 Windows x64 builds require native Windows compiler and SDK inputs.
 
+## Create the Ubuntu x64 kit for the AT-SPI backport
+
+Run in the project checkout with the verified Ubuntu portable archive,
+the original compiler and crate caches and the regenerated combined profile.
+Set `revision` to the full binary commit, `portable` to the archive path,
+`digest` to its recorded SHA-256 and `output` to a new TAR path.
+
+```sh
+python3 -IB tools/rust-qa/prototype/offline/kit.py --revision "$revision" \
+  --linux-package "$portable" --sha256 "$digest" \
+  --notices artifacts/rust/combined-profile/runs/candidate/inventory.json \
+  --output "$output"
+```
+
+For a paired bundle append `--flatpak "$bundle" "$bundle_sha256"`.
+The input inventory must have its reviewed x86_64 target JSON alongside
+it. The kit retains the authenticated inventory and target features for
+both offline packaging steps. Expect 472 registry archives across the four
+locks and the 57-file AT-SPI compiler tree reconstructed from its original
+crate. The test-only validator archives and their XML dependency must be
+absent. For historical Ubuntu kits omit `--notices` and retain the original
+qualified notice ZIPs and inventory.
+
 ## Relink the desktop with changed library sources
 
 After a verified rebuild, run the supplied example or pass the directory of

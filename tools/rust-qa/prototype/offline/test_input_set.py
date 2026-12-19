@@ -1,14 +1,60 @@
 """Check source selection, refusal of damaged originals, and the x64 offline staging layout."""
 import hashlib
+import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
 import input_set
+import rebuild
+import zbus_removal
 
 
 class OriginalInputs(unittest.TestCase):
+    def test_both_kit_commands_support_an_isolated_interpreter(self):
+        for command in ('kit.py', 'windows/kit.py'):
+            script = Path(__file__).parent / command
+            subprocess.run([sys.executable, '-IB', script, '--help'], stdout=subprocess.DEVNULL, check=True)
+
+    def test_current_locks_exclude_validation_dependencies_and_old_vendor(self):
+        with patch.object(input_set, 'git_blob', side_effect=lambda _, p: (input_set.ROOT/p).read_bytes()):
+            archives, locks = input_set.registry_pins('a'*40)
+        self.assertTrue(zbus_removal.reduced(locks))
+        self.assertEqual(len(archives), 472)
+        self.assertEqual(zbus_removal.vendor_tar(locks, zbus_removal.GUI_RECEIPT, 'old'), zbus_removal.VENDOR_TAR)
+        with self.assertRaisesRegex(ValueError, 'vendor receipt'):
+            zbus_removal.vendor_tar(locks, 'previous', 'old')
+        locks['rust/desktop/Cargo.lock'] = 'previous'
+        with self.assertRaisesRegex(ValueError, 'Mixed'):
+            zbus_removal.reduced(locks)
+        locks['tools/rust-qa/gui/Cargo.lock'] = 'previous'
+        self.assertEqual(zbus_removal.vendor_tar(locks, 'previous', 'old'), 'old')
+
+    def test_stage_only_pinned_review_and_features_in_current_ubuntu_kit(self):
+        fingerprint = hashlib.sha256(b'{}').hexdigest()
+        review = dict(inventorySha256=fingerprint,
+                      targets={input_set.TARGET: dict(normalBuildFeatureSetsSha256=fingerprint)})
+        with tempfile.TemporaryDirectory() as work, patch.object(input_set, 'git_blob', return_value=json.dumps(review)):
+            root = Path(work)
+            source = root/'inventory.json'
+            source.write_bytes(b'{}')
+            target = root/(input_set.TARGET + '.json')
+            target.write_bytes(b'{"features":{},"unreviewed":"other"}')
+            files = {}
+            input_set.stage_review('a'*40, root, files, source)
+            self.assertEqual(len(files), 2)
+            self.assertEqual(json.loads((root/input_set.CURRENT.parent/target.name).read_bytes()), {'features': {}})
+            manifest = dict(inputs=dict(notices={}, noticeInventory=input_set.CURRENT.as_posix()))
+            self.assertEqual(rebuild.notice_args(root, manifest), ['--notices', root/input_set.CURRENT])
+            manifest['inputs']['notices'] = {'linux-x64': 'old.zip'}
+            self.assertEqual(rebuild.notice_args(root, manifest), [])
+            target.write_bytes(b'{"features":{"unexpected":[]}}')
+            with self.assertRaisesRegex(ValueError, 'Unreviewed'):
+                input_set.stage_review('a'*40, root, files, source)
+
     def test_conflicting_checksums_in_two_locks(self):
         def lock(_revision, name):
             digest = ("1" if name == input_set.LOCKS[0] else "2") * 64

@@ -9,7 +9,8 @@ cabinet and removes temporary files. It does not install or run the product.
 Use one complete, authenticated Actions download with the 20-entry
 `verified.json`, original ZIPs under `archives/` and extracted directories
 for both Flatpaks, both MSIs and `windows-x64-sources/`. The comparison
-rechecks the nine consumed archive hashes. It uses the checked-in
+rechecks nine archive hashes for historical inventories and eleven for
+the AT-SPI backport, including both Linux source kits. It uses the checked-in
 [candidate digest list](../../../../docs/rust/candidate-artifacts.md) when
 present. Before that list is committed, it compares the local
 `checks/archives.sha256` with the receipt. The two local records depend on
@@ -100,8 +101,9 @@ separate check.
 ## Check the zbus-lockstep README acknowledgement
 
 The verifier selects the expected outcome from the candidate commit's
-[combined review](../../combined-profile/review.json). It reads the
-original `zbus-lockstep 0.5.2` crate from the authenticated source TAR.
+[combined review](../../combined-profile/review.json). For historical
+candidates it reads the original `zbus-lockstep 0.5.2` crate from the
+authenticated source TAR.
 The [source history](../../../../docs/rust/cargo-source-history-1782c07f.md#history-of-zbus-lockstep)
 identifies Tait Hoyem and the upstream project. Keep the historical
 grant open for review.
@@ -124,6 +126,39 @@ The second inventory adds [eight source comments](../../../../docs/rust/rw02-com
 Recheck the original crate and file digests, offsets, owners and installed
 bytes. Both inventories require the original half REUSE file. Use the
 [Cargo review ledger](cargo-review-ledger.md) for per-program evidence.
+
+### Verify removal of the production validators
+
+For inventory `36f93a56003df7e337c46da1eb42380d399de156ad90d58baf70527cd558cfcb`,
+the same command checks both Linux `originals.tar` files and the Windows
+source kit. Each must include the publisher's `atspi-common 0.13.0`
+archive once. The validator crates `zbus-lockstep`, `zbus-lockstep-macros`
+and `zbus_xml` must be absent. The Windows compiler TAR digests must
+match the reviewed trees. Historical upstream references in original
+manifests and test-only attributes are expected.
+
+Expect no `zbusAcknowledgement` field or retired Cargo owner on any
+target. Both Linux records under `modifiedSources["atspi-common v0.13.0"]`
+must retain the [review](../../gui/flatpak-accessibility/atspi-review.json),
+the original MIT grant and the five changes yielding 57 compiler files.
+Windows packages must omit that Linux dependency. Run the following after
+the new archives have been authenticated, with `area` set to their fresh
+directory and `revision` to the full binary commit. Keep earlier historical
+reports separate.
+
+```bash
+set -euo pipefail
+umask 077
+qa=tools/rust-qa/prototype/offline
+out=$(mktemp -d "$area/checks/atspi-XXXXXXXX")
+python3 -IB "$qa/notice_inventory.py" --file-review --revision "$revision" \
+  "$area/verified.json" > "$out/worksheet.json"
+sha256sum "$out/worksheet.json"
+```
+
+Record the digest independently before [exporting the ledger](cargo-review-ledger.md).
+A successful check covers the supplied archives. It gives no approval for
+redistributing the historical source or a new candidate.
 
 The [earlier review](../../../../docs/rust/notices-review-8eb2be54.md)
 explains the open conclusions. This comparison checks the evidence

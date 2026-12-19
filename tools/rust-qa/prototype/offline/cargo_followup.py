@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
     import cargo_license_decisions as earlier
     import cargo_remaining_trees as trees
-    from cargo_readme import LOCKS, canonical, native, require, sha
+    from cargo_readme import canonical, native, require, sha
 finally:
     sys.path.pop(0)
 
@@ -95,7 +95,7 @@ def inspect(key, raw, row, declared, decision, rebuilt):
                 ranges=sum(len(f['ranges']) for f in row['files'].values()), notices=len(row['notices']))
 
 
-def inventory(worksheet, previous, rebuilt, wayland, additions):
+def inventory(worksheet, previous, rebuilt, wayland, additions, verified=None):
     review = worksheet['fileReview']
     remaining = set(previous['candidate']['remainingSources'])
     protocols = {k for k, r in review.items() if r['grants']}
@@ -103,8 +103,7 @@ def inventory(worksheet, previous, rebuilt, wayland, additions):
             and protocols == wayland['records'].keys() and protocols <= remaining
             and additions.keys() <= remaining - protocols, 'Overlapping or changed source groups')
     require(rebuilt['compilerTrees'].keys() == trees.GUI | trees.PATCHED, 'Different reconstruction set')
-    locks = {role: tomllib.loads((earlier.ROOT / path).read_text(encoding='utf-8'))['package']
-             for role, path in LOCKS.items()}
+    locks = earlier.historical_locks(REVISION)
     cache = earlier.ROOT / 'artifacts/rust'
     paths = [cache/'cargo-home/registry/cache/ifw-originals', cache/'gui-source-inputs', cache/'realtime-sources',
              *sorted(cache.glob('gui-registry/*/registry/cache/reviewed'))]
@@ -115,11 +114,7 @@ def inventory(worksheet, previous, rebuilt, wayland, additions):
                  if any(p['name'] + ' v' + p['version'] == key for p in entries)]
         require(roles, 'Missing lock entry for ' + key)
         trees.check_locks(key, row['archiveSha256'], {'locked': dict(programs=roles)}, locks)
-        archives = [p / (key.replace(' v', '-') + '.crate') for p in paths]
-        originals = [p for p in archives if p.is_file()]
-        require(originals, 'Missing original for ' + key)
-        for path in originals:
-            raw = native.authenticated(path, row['archiveSha256'], 32 << 20)
+        raw = earlier.original(paths, key, row['archiveSha256'], verified, REVISION)
         checks[key] = inspect(key, raw, row, worksheet['openCargo'][key]['declared'], additions.get(key),
                               rebuilt['compilerTrees'])
     for key, entry in wayland['records'].items():
@@ -144,8 +139,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in PINS:
         parser.add_argument('--' + name, type=Path, required=True)
+    parser.add_argument('--verified', type=Path, help='Read retired dependencies from the original verified kit')
     args = parser.parse_args()
     tables = {name: (earlier.ROOT / f'docs/rust/cargo-{name}-review.md').read_text(encoding='utf-8')
               for name in TABLES}
     data = {name: load(getattr(args, name), name) for name in PINS}
-    print(json.dumps(inventory(**data, additions=decisions(tables)), indent=2, sort_keys=True))
+    print(json.dumps(inventory(**data, additions=decisions(tables), verified=args.verified), indent=2, sort_keys=True))

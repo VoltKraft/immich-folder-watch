@@ -67,7 +67,7 @@ def variants(report, index, roles, required=False):
                                declared=record['declared'], selected=record['selected'],
                                conclusion=report['fileReview'][key]['conclusion'], files=entry['files'],
                                ranges=entry['ranges'], protocolGrants=entry['protocolGrants'],
-                               qaOnlySupplement=SUPPLEMENT if key == OWNER and not required else None, units=units))
+                               qaOnlySupplement=SUPPLEMENT if key == OWNER and required is False else None, units=units))
     return result, sha(''.join(pairs).encode())
 
 
@@ -79,7 +79,7 @@ def collect(verified, worksheet, revision=REVISION, worksheet_sha256=WORKSHEET):
     report = json.loads(raw)
     archive, used = notices.originals(verified, revision)
     source = notices.source_tar(archive('windows-x64-sources'))
-    texts = notices.zbus_original(source)
+    texts = notices.zbus_inputs(archive, source, required)
     records, roles, targets = {}, {}, {}
     for arch, machine in (('x64', 'x86_64'), ('arm64', 'aarch64')):
         _, elf, linux_notes = cargo.linux(archive, revision, arch, machine)
@@ -101,10 +101,10 @@ def collect(verified, worksheet, revision=REVISION, worksheet_sha256=WORKSHEET):
     require(notices.worksheet(records) == report['openCargo'], 'Different target manifest rows')
     require(notices.review_sources(source, revision, records) == report['fileReview'], 'Different source review')
     rows, digest = variants(report, index, roles, required)
-    extra = None if required else dict(cargo=OWNER, archiveSha256=notices.ZBUS_CRATE, path='README.md',
+    extra = None if required is not False else dict(cargo=OWNER, archiveSha256=notices.ZBUS_CRATE, path='README.md',
                                       sourceSha256=notices.ZBUS_README, localFile=SUPPLEMENT,
                                       packaged=False, **notices.ZBUS_CREDIT)
-    block = None if required else texts[notices.ZBUS_CREDIT['sha256']]
+    block = None if required is not False else texts[notices.ZBUS_CREDIT['sha256']]
     return dict(revision=revision, worksheetSha256=worksheet_sha256, archives=used, targets=targets,
                 counts=dict(index['counts'], manifestVariants=len(rows)), keyTargetSha256=digest,
                 qaOnlySupplement=extra, variants=rows), block

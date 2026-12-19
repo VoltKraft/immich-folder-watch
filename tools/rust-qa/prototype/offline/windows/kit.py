@@ -12,10 +12,12 @@ import tempfile
 import zipfile
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE.parents[2]))
 from prototype.offline.kit import archive, git_objects
 from input_set import ROOT, git_blob, stage
+import zbus_removal
 from replay import TARGET, digest, read
 
 HISTORICAL = 'cb1668f976fc7ac9593d7769a20c7487e1959be0'
@@ -195,11 +197,12 @@ def create(output, package, desktop, worker, package_receipt=None, candidate_rev
         git_objects(kit, revision)
         gui = read(kit / 'reference/desktop.json')
         core = read(kit / 'reference/worker-sources.json')
+        desktop_tar = zbus_removal.vendor_tar(inputs['locks'], gui['registryReceiptSha256'], DESKTOP_VENDOR_TAR)
         gui_dir = ROOT / 'artifacts/rust/gui-registry' / gui['registryReceiptSha256']
         core_dir = ROOT / 'artifacts/rust/workspace-sources' / core['filteredSourceManifestSha256']
         for name, directory, evidence, expected, tar_digest in [
             ('desktop', gui_dir / 'registry/src/reviewed', gui_dir / 'registry-sources.json',
-             gui['registryReceiptSha256'], DESKTOP_VENDOR_TAR),
+             gui['registryReceiptSha256'], desktop_tar),
             ('worker', core_dir / 'vendor', core_dir / 'source-manifest.json', core['filteredSourceManifestSha256'],
              WORKER_VENDOR_TARS[CLEANUP_ACCESS if candidate_revision else revision])
         ]:

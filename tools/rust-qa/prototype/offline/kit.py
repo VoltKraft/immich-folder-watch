@@ -13,13 +13,15 @@ import tarfile
 import tempfile
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 QA = HERE.parents[1]
 ROOT = QA.parents[1]
 sys.path.insert(0, str(QA / 'prototype'))
 from flatpak.build import REF, portable
 from flatpak.bundle_time import bundle_time
 from ubuntu_build import BASE, PACKAGES
-from input_set import NOTICE_DIR, stage
+from input_set import CURRENT, NOTICE_DIR, registry_pins, stage
+import zbus_removal
 from rebuild import digest
 
 
@@ -109,6 +111,8 @@ def verify_standard_package(files, expected_sha, work, sources, bundle=None):
         (project / '.git/objects/info/alternates').write_bytes(objects)
         subprocess.run(['git', 'checkout', '--quiet', '--detach', revision], cwd=project, check=True)
         prepare_notice_sources(project, sources)
+        current = project / CURRENT
+        notices = current if current.is_file() else project / NOTICE_DIR / 'linux-x64.zip'
         desktop = inputs / 'immich-folder-watch'
         worker = inputs / 'immich-folder-watch-worker'
         compiler = inputs / 'compiler.json'
@@ -117,7 +121,7 @@ def verify_standard_package(files, expected_sha, work, sources, bundle=None):
         output = inputs / 'packed'
         subprocess.run([sys.executable, '-B', project / 'tools/rust-qa/prototype/package.py', 'linux-x64',
                         '--desktop', desktop, '--worker', worker, '--linux-build', compiler,
-                        '--notices', project / NOTICE_DIR / 'linux-x64.zip', '--output', output],
+                        '--notices', notices, '--output', output],
                        cwd=project, check=True, stdout=subprocess.DEVNULL)
         archive = output / 'immich-folder-watch-linux-x64.tar.gz'
         if digest(archive) != expected_sha:
@@ -127,7 +131,7 @@ def verify_standard_package(files, expected_sha, work, sources, bundle=None):
             stage = inputs / 'flatpak'
             subprocess.run([sys.executable, '-B', project / 'tools/rust-qa/prototype/flatpak/build.py',
                             '--archive', archive, '--sha256', expected_sha, '--revision', revision,
-                            '--output', stage], cwd=project, check=True, stdout=subprocess.DEVNULL)
+                            '--output', stage, *(['--notices', current] if current.is_file() else [])], cwd=project, check=True, stdout=subprocess.DEVNULL)
             package = stage / 'immich-folder-watch.flatpak'
             bundle_time(package, REF, expected_commit=bundle['commit'], timestamp=bundle['timestamp'])
             if digest(package) != bundle['sha256']:
@@ -145,7 +149,15 @@ def create(args):
     revision = git('rev-parse', '--verify', '--end-of-options', args.revision + '^{commit}').decode().strip()
     if not re.fullmatch(r'[a-f0-9]{64}', args.sha256):
         raise ValueError('Supply the independently recorded SHA-256 of the portable archive')
-    files = portable(args.linux_package, args.sha256, revision)
+    _, locks = registry_pins(revision)
+    if zbus_removal.reduced(locks):
+        inventory = args.notices or ROOT / CURRENT
+        files = portable(args.linux_package, args.sha256, revision, inventory)
+    else:
+        if args.notices is not None:
+            raise ValueError('Historical kits use the qualified original notices')
+        inventory = None
+        files = portable(args.linux_package, args.sha256, revision)
     compiler = json.loads(files['compiler.json'])
     if compiler['userspace'].get('baseSha256') != BASE or not compiler.get('compilerUnits'):
         raise ValueError('Expected the Ubuntu-built package with both per-program compiler receipts')
@@ -157,7 +169,7 @@ def create(args):
         kit.mkdir()
         sources = kit / 'inputs'
         sources.mkdir()
-        info = stage(revision, sources)
+        info = stage(revision, sources, inventory=inventory)
         verify_standard_package(files, args.sha256, work, sources, bundle)
         tool = toolchain(sources, revision)
         git_objects(kit, revision)
@@ -189,6 +201,7 @@ if __name__ == '__main__':
     parser.add_argument('--revision', required=True)
     parser.add_argument('--linux-package', required=True, type=Path)
     parser.add_argument('--sha256', required=True)
+    parser.add_argument('--notices', type=Path, help='regenerated inventory.json (defaults to runs/candidate)')
     parser.add_argument('--flatpak', nargs=2, metavar=('BUNDLE', 'SHA256'),
                         help='also reconstruct this tested, unsigned Linux x64 Flatpak')
     parser.add_argument('--output', required=True, type=Path, help='new uncompressed tar archive')

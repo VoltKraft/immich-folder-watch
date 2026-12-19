@@ -67,11 +67,12 @@ class NoticeTests(unittest.TestCase):
         folder = (audit.fonts.ROOT/audit.CREDITS).parent
         current = json.loads((folder/'review.json').read_bytes())['inventorySha256']
         self.assertEqual(json.loads((folder/'ordinary/profile.json').read_bytes())['priorInventorySha256'], current)
-        prior = '41bda19222f6e779b8d2652201bd6423debfef50db18ec93a1e20f296b16c187'
-        self.assertNotEqual(prior, current)
-        self.assertEqual(audit.ZBUS_REVIEWS, {prior, current})
+        self.assertEqual(current, audit.AFTER_ZBUS)
+        self.assertNotIn(current, audit.ZBUS_REVIEWS | audit.BEFORE_ZBUS)
         self.assertTrue(audit.ZBUS_REVIEWS.isdisjoint(audit.BEFORE_ZBUS))
         with patch.object(audit.fiat.provenance, 'git') as git:
+            git.return_value = json.dumps(dict(inventorySha256=current)).encode()
+            self.assertIsNone(audit.zbus_required(revision))
             for digest in audit.BEFORE_ZBUS | audit.ZBUS_REVIEWS:
                 git.return_value = json.dumps(dict(inventorySha256=digest)).encode()
                 self.assertEqual(audit.zbus_required(revision), digest in audit.ZBUS_REVIEWS)
@@ -79,6 +80,34 @@ class NoticeTests(unittest.TestCase):
             git.return_value = b'{"inventorySha256":"unknown"}'
             with self.assertRaisesRegex(ValueError, 'coverage'):
                 audit.zbus_required(revision)
+
+    def test_removed_validators_require_linux_only_backport_and_original_grant(self):
+        path = 'tools/rust-qa/gui/flatpak-accessibility/atspi-review.json'
+        grant = 'crates/atspi-common-0.13.0/LICENSE-MIT.txt'
+        files = {'repository/' + path: (audit.fonts.ROOT/path).read_bytes(), grant: b'original'}
+        report = json.loads(files['repository/' + path])
+        changes = [dict(path=n, **r) for n, r in sorted(report['files'].items())]
+        tree = dict(originalSha256=report['archiveSha256'], files=57, transformations=changes,
+                    compilerTreeSha256=report['compilerTree']['sha256'])
+        row = dict(compilerTree=tree, archiveSha256=report['archiveSha256'], notices=sorted(files),
+                   verifiedReconstruction=report, licenseConcluded='MIT')
+        packages = {'atspi-common v0.13.0': row}
+        with patch.object(audit.removed, 'ATSPI_MIT', audit.sha(files[grant])):
+            audit.check_zbus(packages, files, 'linux-x64', None, {})
+            audit.check_zbus({}, {}, 'windows-arm64', None, {})
+            for target, pkgs, members in [
+                    ('linux-arm64', {}, {}), ('windows-x64', packages, files),
+                    ('linux-x64', packages, {**files, grant: b'changed'}),
+                    ('linux-x64', packages, {**files, 'crates/zbus-lockstep-0.5.2/LICENSE': b'old'}),
+                    ('windows-x64', {}, {'source-notices/' + audit.ZBUS_CREDIT['sha256'] + '.txt': b'old'})]:
+                with self.assertRaises(ValueError):
+                    audit.check_zbus(pkgs, members, target, None, {})
+            for name in audit.removed.REMOVED:
+                with self.assertRaisesRegex(ValueError, 'Retired compiler'):
+                    audit.check_zbus({name+' v1.0': {}}, {}, 'windows-x64', None, {})
+            changes.pop()
+            with self.assertRaisesRegex(ValueError, 'compiler tree'):
+                audit.check_zbus(packages, files, 'linux-x64', None, {})
 
     def test_zbus_historical_absence_and_exact_linux_only_ownership(self):
         credit, terms = audit.ZBUS_CREDIT['sha256'], audit.ZBUS_TERMS['sha256']

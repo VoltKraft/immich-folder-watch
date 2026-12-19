@@ -73,6 +73,13 @@ def prepare(repo, manifest):
          '--output', '/work/worker-inputs.json'], cwd=repo / 'rust', stdout=subprocess.DEVNULL)
 
 
+def notice_args(repo, manifest):
+    inputs = manifest['inputs']
+    if inputs['notices']:
+        return []  # Historical packagers use their original defaults.
+    return ['--notices', repo / inputs['noticeInventory']]
+
+
 def rebuild_flatpak(repo, archive, manifest, work):
     from bundle_time import bundle_time
 
@@ -81,7 +88,7 @@ def rebuild_flatpak(repo, archive, manifest, work):
         stage = Path(temporary) / 'flatpak'
         run([sys.executable, '-B', repo / 'tools/rust-qa/prototype/flatpak/build.py',
              '--archive', archive, '--sha256', manifest['linuxArchiveSha256'],
-             '--revision', manifest['revision'], '--output', stage], cwd=repo)
+             '--revision', manifest['revision'], '--output', stage, *notice_args(repo, manifest)], cwd=repo)
         package = stage / 'immich-folder-watch.flatpak'
         # Older Flatpak packagers recorded the wall clock in the outer bundle.
         # Reproduce that exact field without changing the commit or payload.
@@ -116,7 +123,8 @@ def rebuild(jobs):
         raise ValueError('The compiler target directory must be new')
     output = work / 'linux-x64'
     run([sys.executable, '-B', repo / 'tools/rust-qa/prototype/build_linux.py', manifest['revision'],
-         '--ubuntu', '--target-dir', target, '--output', output, '--jobs', str(jobs)], cwd=repo)
+         '--ubuntu', '--target-dir', target, '--output', output, '--jobs', str(jobs),
+         *notice_args(repo, manifest)], cwd=repo)
     image = output / ARCHIVE
     with tarfile.open(image, mode='r:gz') as package:
         members = {Path(m.name).name: hashlib.sha256(package.extractfile(m).read()).hexdigest()

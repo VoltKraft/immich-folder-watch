@@ -8,6 +8,8 @@ import sys
 import tempfile
 import tomllib
 
+import zbus_removal
+
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "tools/rust-qa/prototype"))
 from package import NOTICES
@@ -22,6 +24,8 @@ GUI = ARTIFACTS / "gui-source-inputs"
 REALTIME = ARTIFACTS / "realtime-sources"
 NOTICE_DIR = ARTIFACTS / "combined-profile/qualified-notices-7517e3b/first"
 INVENTORY_PATH = INVENTORY.relative_to(ROOT)
+CURRENT = ARTIFACTS / "combined-profile/runs/candidate/inventory.json"
+TARGET = "x86_64-unknown-linux-gnu"
 
 
 def git_blob(revision, name):
@@ -48,6 +52,13 @@ def registry_pins(revision):
             if source != CRATES_IO or "checksum" not in row:
                 raise ValueError(f"Unsupported Cargo source for {row['name']} in {path}")
             pin(archives, row["name"] + "-" + row["version"] + ".crate", row["checksum"])
+    if zbus_removal.reduced(locks):
+        for name in archives:
+            zbus_removal.check_path(name)
+        if archives.get(zbus_removal.ATSPI + ".crate") != zbus_removal.ATSPI_CRATE:
+            raise ValueError("Missing original AT-SPI archive")
+    elif zbus_removal.ATSPI + ".crate" in archives and "zbus-lockstep-0.5.2.crate" not in archives:
+        raise ValueError("Review updated desktop and GUI source pins")
     return archives, locks
 
 
@@ -79,7 +90,28 @@ def put(root, relative, digest, candidates, files):
     files[relative.as_posix()] = {"bytes": target.stat().st_size, "sha256": digest}
 
 
-def stage(revision: str, dest: Path, *, historical_notices=True):
+def stage_review(revision, root, files, source):
+    """Retain only the authenticated inventory and target features needed for offline notices."""
+    review = json.loads(git_blob(revision, "tools/rust-qa/combined-profile/review.json"))
+    if source.name != "inventory.json":
+        raise ValueError("Expected the regenerated inventory.json")
+    target = TARGET + ".json"
+    inventory = json.loads(source.read_bytes())
+    features = json.loads((source.parent / target).read_bytes())["features"]
+    for path, data, pin_sha in [
+            (CURRENT, inventory, review["inventorySha256"]),
+            (CURRENT.parent / target, features, review["targets"][TARGET]["normalBuildFeatureSetsSha256"])]:
+        raw = json.dumps(data, sort_keys=True, separators=(",", ":")).encode()
+        if hashlib.sha256(raw).hexdigest() != pin_sha:
+            raise ValueError("Unreviewed source inventory or feature set")
+        if path != CURRENT:
+            raw = b'{"features":' + raw + b'}'
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_bytes(raw)
+        files[path.as_posix()] = {"bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+
+
+def stage(revision: str, dest: Path, *, historical_notices=True, inventory=None):
     """Populate an existing empty directory. Bytes and pins are checked before publishing artifacts/."""
     if not re.fullmatch(r"[a-f0-9]{40}", revision):
         raise ValueError("Expected the complete Git commit for the source inputs")
@@ -106,7 +138,12 @@ def stage(revision: str, dest: Path, *, historical_notices=True):
         for name, digest in private.items():
             put(root, REALTIME / name, digest, [ROOT / REALTIME / name, *(d / name for d in registry_dirs)], files)
         notices = {}
-        if historical_notices:
+        notice_inventory = None
+        if historical_notices and zbus_removal.reduced(locks):
+            stage_review(revision, root, files, inventory or ROOT / CURRENT)
+            notice_inventory = CURRENT.as_posix()
+        elif historical_notices:
+            notice_inventory = INVENTORY_PATH.as_posix()
             put(root, INVENTORY_PATH, INVENTORY_SHA, [ROOT / INVENTORY_PATH], files)
             for platform, digest in sorted(NOTICES.items()):
                 path = NOTICE_DIR / (platform + ".zip")
@@ -116,5 +153,6 @@ def stage(revision: str, dest: Path, *, historical_notices=True):
     return {"revision": revision, "locks": locks, "cargoHome": CARGO_HOME.as_posix(), "registry": REGISTRY.as_posix(),
             "registryArchives": len(archives), "guiOriginals": GUI.as_posix(), "guiInputCount": len(text),
             "guiReviewSha256": hashlib.sha256(text_profile).hexdigest(),
-            "hyperUtilArchive": (REALTIME / next(iter(private))).as_posix(), "noticeInventory": INVENTORY_PATH.as_posix() if historical_notices else None,
+            "hyperUtilArchive": (REALTIME / next(iter(private))).as_posix(),
+            "noticeInventory": notice_inventory,
             "notices": notices, "files": files}

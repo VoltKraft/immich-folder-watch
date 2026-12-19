@@ -4,6 +4,7 @@ import io
 from pathlib import Path
 import sys
 import tarfile
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -15,6 +16,31 @@ finally:
 
 
 class Decisions(unittest.TestCase):
+    def test_historical_locks_belong_to_candidate_even_after_source_removal(self):
+        revision = 'a' * 40
+        with patch.object(audit.native, 'git', return_value=b'[[package]]\nname = "old"') as git:
+            locks = audit.historical_locks(revision)
+        self.assertEqual(locks, {role: [{'name': 'old'}] for role in audit.LOCKS})
+        self.assertEqual([c.args for c in git.call_args_list],
+                         [('cat-file', 'blob', revision + ':' + p) for p in audit.LOCKS.values()])
+
+    def test_replay_reads_retired_source_from_verified_archive_and_checks_pin(self):
+        raw = b'historical'
+        key = 'zbus-lockstep-macros v0.5.2'
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf, mode='w') as archive:
+            item = tarfile.TarInfo('inputs/zbus-lockstep-macros-0.5.2.crate')
+            item.size = len(raw)
+            archive.addfile(item, io.BytesIO(raw))
+        with tempfile.TemporaryDirectory() as work:
+            kit = Path(work)/'kit.tar'
+            kit.write_bytes(buf.getvalue())
+            with patch.object(audit.notice_inventory, 'originals', return_value=(lambda kind: kind, {})), \
+                    patch.object(audit.notice_inventory, 'source_tar', return_value=kit):
+                self.assertEqual(audit.original([], key, audit.sha(raw), Path('verified'), 'a'*40), raw)
+                with self.assertRaisesRegex(ValueError, 'Different historical original'):
+                    audit.original([], key, '0'*64, Path('verified'), 'a'*40)
+
     def test_decisions_are_pinned_to_the_reviewed_archives(self):
         table = audit.TABLE.read_text(encoding='utf-8')
         records = audit.decisions(table)

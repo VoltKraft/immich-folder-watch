@@ -13,7 +13,7 @@ from zipfile import ZipFile
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 try:
-    from notice_inventory import digest, fonts, members, originals, require, sha
+    from notice_inventory import digest, fiat, fonts, members, originals, require, sha
 finally:
     sys.path.pop(0)
 
@@ -163,8 +163,11 @@ def linux(archive, revision, arch, machine):
                 require(item.isfile() and item.name not in files, 'Invalid portable member')
                 files[item.name] = tar.extractfile(item).read()
     compiler = json.loads(files[prefix + '/compiler.json'])
+    require(re.fullmatch('[a-f0-9]{40}', revision), 'Expected original revision')
+    locks = {p: sha(fiat.provenance.git('cat-file', 'blob', revision + ':rust/' + p))
+             for p in ('Cargo.lock', 'desktop/Cargo.lock')}
     require(compiler['revision'] == revision and compiler['target'] == machine + '-unknown-linux-gnu'
-            and compiler['locks'] == {p: digest(ROOT/'rust'/p) for p in ('Cargo.lock', 'desktop/Cargo.lock')},
+            and compiler['locks'] == locks,
             'Different Linux build or Cargo lockfiles')
     return compiler['sources'], compiler['compilerUnits'], files[prefix + '/' + fonts.NOTICE]
 

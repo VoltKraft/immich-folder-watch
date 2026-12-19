@@ -18,6 +18,7 @@ try:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import fiat_sources as fiat
     import package_fonts as fonts
+    import zbus_removal as removed
     from package_fonts import flatpak, members, msi, require, sha, NOTICE
     # product_directory uses the experimental upgrade family from the current MSI driver.
     sys.path.insert(0, str(fonts.QA/'prototype/msi'))
@@ -169,6 +170,7 @@ ZBUS_CRATE = '6998de05217a084b7578728a9443d04ea4cd80f2a0839b8d78770b76ccd45863'
 ZBUS_README = '21ef5a9e6e9381577ae6308268332b9cdaf8350fa9ac1b606f23b63622f134b1'
 ZBUS_CREDIT = dict(start=3471, bytes=128, sha256='4d14bbd93697a0ce05dc70fe45e4e9e7a6b53ef1d7550c8c902a056648655873')
 ZBUS_TERMS = dict(start=3600, bytes=16, sha256='579f07a4267021af0812b4c5cd898ed6cf2cd36d826aef049341a7a09240eeaf')
+AFTER_ZBUS = '36f93a56003df7e337c46da1eb42380d399de156ad90d58baf70527cd558cfcb'
 ZBUS_REVIEWS = {
     '41bda19222f6e779b8d2652201bd6423debfef50db18ec93a1e20f296b16c187',
     '1fa82a8a66869ec52d0fe7e22b4ee4dec18452fcfd5673754fa7911562626489',
@@ -188,6 +190,8 @@ def zbus_required(revision):
     """Choose from the candidate's reviewed inventory, never from the observed notice bytes."""
     path = 'tools/rust-qa/combined-profile/review.json'
     profile = json.loads(fiat.provenance.git('cat-file', 'blob', revision + ':' + path))['inventorySha256']
+    if profile == AFTER_ZBUS:
+        return None  # No owner, README excerpt or QA supplement.
     require(profile in ZBUS_REVIEWS or profile in BEFORE_ZBUS, 'Review changed zbus-lockstep coverage')
     return profile in ZBUS_REVIEWS
 
@@ -210,9 +214,72 @@ def zbus_original(source):
     return texts
 
 
+def check_retired_inputs(kit, windows=False):
+    """Check all staged originals and the exact Windows compiler trees, including unused host crates."""
+    vendors = {'desktop-vendor.tar': removed.VENDOR_TAR,
+               'worker-vendor.tar': '4ae43d7f64c8e3ccb0f098dd647f26348d7805e92d2cecd36048792eba82b594'}
+    retired = {ZBUS_CRATE, '10da05367f3a7b7553c8cdf8fa91aee6b64afebe32b51c95177957efc47ca3a0',
+               'd1586c021a01ca0a9216dcd874e546382e156a5cbab5fab6cb5f10087e22682a'}
+    atspi = []
+    for item in kit:
+        removed.check_path(item.name)
+        require(item.isfile() or item.isdir(), 'Unexpected source kit entry')
+        if windows and item.name.endswith('-vendor.tar'):
+            require(item.name in vendors and item.isfile() and hashlib.file_digest(kit.extractfile(item), 'sha256').hexdigest()
+                    == vendors.pop(item.name), 'Unexpected compiler vendor TAR')
+        elif item.name.endswith('.crate'):
+            require(item.isfile() and item.size < 32 << 20, 'Unexpected source archive')
+            digest = sha(kit.extractfile(item).read())
+            require(digest not in retired, 'Retired source archive')
+            if Path(item.name).name == removed.ATSPI + '.crate':
+                atspi.append(digest)
+    require(atspi == [removed.ATSPI_CRATE] and (not windows or not vendors), 'Incomplete AT-SPI source kit')
+
+
+def zbus_inputs(archive, source, required):
+    if required is not None:
+        return zbus_original(source)
+    with tarfile.open(source, 'r:') as kit:
+        check_retired_inputs(kit, windows=True)
+    for label in ('x86_64', 'aarch64-experimental'):
+        with ZipFile(archive('rust-linux-inputs-' + label)) as kit:
+            require(kit.namelist().count('candidate/originals.tar') == 1, 'Expected one source TAR')
+            with kit.open('candidate/originals.tar') as raw, tarfile.open(fileobj=raw, mode='r|') as inputs:
+                check_retired_inputs(inputs)
+    return {}
+
+
+def check_retired_notices(packages, files, linux):
+    require(not {key.split(' v')[0] for key in packages} & removed.REMOVED, 'Retired compiler dependency')
+    for path in files:
+        removed.check_path(path)
+    require('source-notices/' + ZBUS_CREDIT['sha256'] + '.txt' not in files
+            and not any(len(data) == ZBUS_CREDIT['bytes'] and sha(data) == ZBUS_CREDIT['sha256']
+                        for data in files.values()),
+            'Retired zbus-lockstep acknowledgement')
+    key = 'atspi-common v0.13.0'
+    require((key in packages) == linux, 'Unexpected AT-SPI target')
+    if linux:
+        row = packages[key]
+        review_path = 'repository/tools/rust-qa/gui/flatpak-accessibility/atspi-review.json'
+        grant = 'crates/' + removed.ATSPI + '/LICENSE-MIT.txt'
+        require({review_path, grant} <= set(row['notices']) and row['archiveSha256'] == removed.ATSPI_CRATE
+                and sha(files[grant]) == removed.ATSPI_MIT and row['licenseConcluded'] == 'MIT'
+                and sha(files[review_path]) == '987a8150ab6cd2957c521070fd1f55d17be4604cc7c64c458101a3536088ceca',
+                'Different AT-SPI source or license')
+        review = json.loads(files[review_path])
+        changes = [dict(path=n, **change) for n, change in sorted(review['files'].items())]
+        require(row.get('verifiedReconstruction') == review
+                and row['compilerTree'] == dict(files=57, compilerTreeSha256=removed.ATSPI_TREE,
+                                                originalSha256=removed.ATSPI_CRATE, transformations=changes),
+                'Different AT-SPI compiler tree')
+
+
 def check_zbus(packages, files, platform, required, texts):
     """Check original bytes and ownership, including the intentional historical negative control."""
     linux = platform.startswith('linux-')
+    if required is None:
+        return check_retired_notices(packages, files, linux)
     credit = ZBUS_CREDIT['sha256']
     path = 'source-notices/' + credit + '.txt'
     expected = linux and required
@@ -672,7 +739,7 @@ def verify(verified, revision, *, file_review=False):
     credits = reviewed_credits(revision)
     files, excerpts = original_inputs(source, credits)
     required = zbus_required(revision)
-    zbus = required, zbus_original(source)
+    zbus = required, zbus_inputs(archive, source, required)
     results, records = {}, {}
     for platform, reader in [('linux', linux), ('windows', windows)]:
         for arch in ['x64', 'arm64']:
@@ -687,7 +754,7 @@ def verify(verified, revision, *, file_review=False):
                   distinctOpenCargo=len(rows), openCargo=rows)
     if file_review:
         result['fileReview'] = review_sources(source, revision, records)
-    if not required:
+    if required is False:
         print('Verified historical absence of zbus-lockstep acknowledgement on all four targets', file=sys.stderr)
     return result
 

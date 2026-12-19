@@ -99,7 +99,8 @@ python3 -IB tools/rust-qa/prototype/offline/cargo_review_ledger.py \
 sha256sum "$out/candidate/"*
 ```
 
-Check `targets[target].zbusAcknowledgement` against the matching
+For the two inventories with the packaged acknowledgement, check
+`targets[target].zbusAcknowledgement` against the matching
 inventory. The original slice must appear once in each Linux notice
 ZIP with the exact source location. Windows must omit it. In this
 case the ledger leaves `qaOnlySupplement` null and writes only JSON
@@ -108,3 +109,48 @@ and TSV. The source credit does not resolve a Cargo conclusion.
 Use the same file review to [compare the remaining 17 single-range entries](cargo-single-ranges.md).
 Check the compiler roles, original source declarations, packaged texts and
 target rows against the pinned control.
+
+
+## Replay across the AT-SPI backport
+
+For the [validator-free inventory](notice-inventory.md#verify-removal-of-the-production-validators)
+use the same export command with the new worksheet and its independently
+recorded digest. Expect no retired Cargo key, no `zbusAcknowledgement` and
+a null `qaOnlySupplement`. The two Linux source archives are checked again.
+Verify that all eight compiler receipts match the candidate revision and
+manifest keys. Compare each Linux receipt against its Git lock blobs.
+
+For a historical replay of `07e3a7ef`, retain its authenticated
+`windows-x64-sources.tar`, `verified.json`, original Actions downloads
+and the ordinary original source caches for the remaining crates.
+`--verified` reads the two retired archives directly from the historical
+kit. No retired dependency needs to be restored to the active build
+caches. Set `area` to the authenticated candidate directory and `wayland`
+to its verified Wayland report. Use the original worksheet and rebuilt
+tree report from the same review.
+
+```bash
+set -euo pipefail
+umask 077
+qa=tools/rust-qa/prototype/offline
+revision=07e3a7efc245916cccf2236985b6cb91d56fd93c
+digest=e41a2570764769a5ccb1aae9ad689ebd9e427fd954d8987b1401f6479e024eef
+worksheet="$area/checks/notice-files.json"
+out=$(mktemp -d "$area/checks/replay-XXXXXXXX")
+python3 -IB "$qa/cargo_license_decisions.py" --revision "$revision" \
+  --worksheet "$worksheet" --sha256 "$digest" --verified "$area/verified.json" > "$out/previous.json"
+python3 -IB "$qa/cargo_followup.py" --worksheet "$worksheet" --previous "$out/previous.json" \
+  --rebuilt "$area/checks/rebuilt.json" --wayland "$wayland" --verified "$area/verified.json" > "$out/followup.json"
+python3 -IB "$qa/cargo_review_ledger.py" --revision "$revision" --worksheet-sha256 "$digest" \
+  "$area/verified.json" "$worksheet" "$out/ledger"
+(cd "$out" && sha256sum --strict -c - <<'SUMS'
+a8a0e2dde753d68a5dff00f9105dc61b2320a931c69ef77c3693ff2fe92f7e9b  previous.json
+f510eb83cc692f7f3a221704166a718c7928372662278c3fb37888fa88dd8e0d  followup.json
+98d1b836796568ba5a26b1a7bf0910b0c610edb1e60801bc261927049885d946  ledger/ledger.json
+6033d6c3f278898a165f28a66de5ce291cb6226d7b8e3a9ffcba8f4ee5f5ac3a  ledger/review.tsv
+SUMS
+)
+```
+
+These pins describe only that historical candidate. Reassess the inputs
+of a new build independently.
