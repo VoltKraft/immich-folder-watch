@@ -1,5 +1,43 @@
 # Private Rust candidate artifacts
 
+## Source-built installer at 0caf8165
+
+Use the [local test instructions](candidate-0caf8165.md) and
+[20 authenticated archives](candidate-0caf8165.sha256) for
+`0caf81653c615fa148419f7e68d19b46aa8a39ba`. [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50535361290) and
+[Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50535361261) built both architectures. Both ARM64 targets are
+experimental. The ZIP digests, byte counts, run identities, branch and
+revision matched. Keep the original ZIPs, listings and the separate
+[workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50535361273/artifacts/17329026859) privately.
+Use the [previous installer](#upload-stop-at-07e3a7ef) for the x64 upgrade.
+
+| Delivered file | SHA-256 |
+| --- | --- |
+| [Windows x64 portable ZIP](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50535361290/artifacts/17328983460) | `018fc3ae3b3668e01b55553a065157d7dc416f565f2c3716f7a932fe328a1348` |
+| [Windows x64 MSI 0.2.2495](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50535361290/artifacts/17330170986) | `86d598c6eb8b7e3d1c230bbf35a33809cca6f6a4070913ecd5bc48807f10de6f` |
+| [Windows ARM64 MSI 0.2.2495](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50535361290/artifacts/17329239187) | `70b5960c9e80ab1098b95fc2b7e2fb22fbc6ac3760d89ba5bcdfdce68b3988b8` |
+| [Linux x64 portable TAR](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50535361261/artifacts/17328982239) | `9c4ab599afcba9b688cb5e638d8ab985bd282475a66e55a9580ded85e0944945` |
+| [Linux x64 Flatpak](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50535361261/artifacts/17328963290) | `73754bc517cd75b7296d22f726ee8bfea9eb27aa379caad2857aa8ca4bdc9e4c` |
+| [Linux ARM64 Flatpak](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50535361261/artifacts/17328719437) | `e32fded51878bbb64142d4eaab5ed466e319a9d3b444505f618e21f0a81b0b80` |
+
+Each MSI matched its second link and the original file from the link
+job. Independent cabinet readback reproduced both companion ZIPs.
+The x64 product code is `{C1A1C6DC-69ED-5D00-96D3-C984B0DDA976}`.
+Keep the [source SDK evidence](wix-sdk-build.md#product-binding)
+and [operator decisions](wix-host-rights.md) separate from installation.
+No installation, release signature or external distribution is authorized
+by these comparisons.
+
+| Offline result | SHA-256 |
+| --- | --- |
+| Archive receipt | `6b89c20e56894d9d0a9a9e95e58a1a2b70ae0ba6159f4acad1417a9dcd195975` |
+| SDK and actual product inputs | `f3ac8c1ea699e3f3c2598b150f675c38b3cc3f28f2a26db1212d4c4e482a343c` |
+| Fonts | `ca4410ea4d859995e673bb99dd69bf8ab9befc51f2981f768dc9c9fde46330d2` |
+| File and notice review | `c15c0391b39417767df55472589f667924880c050f78f0b8219d376e2cd2faf3` |
+| x64 Flatpak reimport | `3fbed165770bab68f3c1c06254e724cef12a4a391779a82916ee106a335b2e49` |
+| x64 Windows build receipt | `8fe042018ec9f00b36cbbb9365b5afae438b14ce736d2694a4d13a6a2000b5ff` |
+| ARM64 Windows build receipt | `ddc8b30b4ec6cf0377f9974f7e86bea9efc499a99cfcba534f2050875090c9df` |
+
 ## Linux source review at 01bab378
 
 The [Linux-only builds and ten checked ZIPs](license-build-01bab378.md#hosted-linux-results)
@@ -8,8 +46,8 @@ Keep the earlier private x64 pair together for its version-specific tests.
 
 ## Upload stop at 07e3a7ef
 
-Use [these private inputs](candidate-07e3a7ef-parity.md) for the next local
-Windows x64 and GNOME x64 runs. The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928469)
+Keep [these earlier inputs](candidate-07e3a7ef-parity.md) for their original
+comparisons and the x64 predecessor. The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928469)
 and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928554)
 workflows passed at `07e3a7efc245916cccf2236985b6cb91d56fd93c`. Both
 experimental ARM64 builds passed. No ARM64 runtime result is required.

@@ -1504,9 +1504,11 @@ IDs and the account time survive the final repair and uninstall.
 ### Test the two private x64 candidate installers
 
 Use the [candidate checklist](../../../../docs/rust/candidate-checks.md#repeat-the-private-msi-upgrade)
-to obtain the 0.2.2420 and 0.2.2436 installers and receipts. Use
-0.2.2420 only as the previous installation. The tested successor and
-matching portable ZIP must both be from `07e3a7ef`.
+to obtain the 0.2.2436 and 0.2.2495 installers and receipts. Use
+0.2.2436 only as the previous installation. The tested successor and
+matching portable ZIP must both be from `0caf8165`. Verify its source
+compiler identity and both installed attribution files after upgrade
+and repair.
 This trial reuses the event-message checks above. The guest uses the
 exact two prebuilt MSIs. It needs the pinned VC++ runtime installer
 and no WiX packages. The host checks both MSIs and both receipts before
@@ -1548,7 +1550,7 @@ For the separate standalone upgrade use the [archived 0.1.4 MSI and
 receipt](../../../../docs/status.md#private-windows-x64-installer) in the
 two predecessor positions. Set `old` to the standalone directory and
 `msi_evidence` to a new path. Repeat both checklist commands on a fresh
-installation with the same 0.2.2436 successor, portable ZIP and runtime. The old
+installation with the same 0.2.2495 successor, portable ZIP and runtime. The old
 receipt predates the target field. Both predecessor files must match
 their specific pair of pinned hashes before staging or verification.
 To check the [replacement build](../../../../docs/rust/candidate-artifacts.md#replacement-build-at-a531bdfd),

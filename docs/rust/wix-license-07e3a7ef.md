@@ -12,13 +12,14 @@ x64 and ARM64 managed executables from source. Both [C++ helpers](wix-framework-
 also compiled twice. The separate [private SDK build](wix-sdk-build.md#windows-compilation-record)
 packed and inspected both host layouts. The [synthetic MSI checks](wix-sdk-build.md#synthetic-msi-qualification)
 passed for both targets. [Microsoft redistribution rights](wix-microsoft.md)
-and production installer qualification remain open.
+remain under review. See the [operator history](wix-operator-history.md)
+and [subsequent private builds](wix-sdk-build.md#full-and-reduced-sdk-checks).
 See the [comparison of WiX 5, 6 and 7](wix-alternatives.md) for other choices.
 
 ## Which terms apply
 
-The [build workflow](../../.github/workflows/rust-candidate-windows.yaml)
-downloads the [WiX SDK 6.0.2 NuGet package](https://api.nuget.org/v3-flatcontainer/wixtoolset.sdk/6.0.2/wixtoolset.sdk.6.0.2.nupkg).
+The [historical build workflow](https://github.com/VoltKraft/immich-folder-watch/blob/07e3a7efc245916cccf2236985b6cb91d56fd93c/.github/workflows/rust-candidate-windows.yaml)
+downloaded the [WiX SDK 6.0.2 NuGet package](https://api.nuget.org/v3-flatcontainer/wixtoolset.sdk/6.0.2/wixtoolset.sdk.6.0.2.nupkg).
 The [builder](../../tools/rust-qa/prototype/msi/candidate.py) runs
 `tools/net472/<arch>/wix.exe` twice per architecture. Both original MSI
 build records specify the same SDK digest. The SDK, NuGet

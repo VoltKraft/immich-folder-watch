@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Build passed](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928554/artifacts/17312155124) at `07e3a7ef`, version 0.2.2436 |
-| Linux ARM64 | aarch64 Flatpak | [Build passed](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928469) at `07e3a7ef`. [Both package digests](candidate-artifacts.md#upload-stop-at-07e3a7ef) were verified |
+| Windows ARM64 | ARM64 MSI | [Built 0.2.2495](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50535361290/artifacts/17329239187) at `0caf8165` |
+| Linux ARM64 | aarch64 Flatpak | [Built](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50535361261/artifacts/17328719437) at `0caf8165`. [Both package digests](candidate-artifacts.md#source-built-installer-at-0caf8165) matched |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -30,13 +30,21 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
-The [current private handover](candidate-07e3a7ef-parity.md) selects
-`07e3a7efc245916cccf2236985b6cb91d56fd93c`. Read the
-[Cloud checks](../status.md#additional-source-decisions-and-integrated-tests)
-separately from local Windows x64 and GNOME acceptance. Both native
-runs are **pending**. Prior results below are historical controls only.
+The [paired private builds](candidate-artifacts.md#source-built-installer-at-0caf8165)
+use `0caf8165` for every target. [Local x64 acceptance](candidate-0caf8165.md)
+is **not run**. Exclude `56a25007`. Retain the previous x64 MSI as
+the upgrade predecessor.
 
-| Current scope | Observed on 07e3a7ef | Still required |
+| Scope | Observed on 0caf8165 | Still required |
+| --- | --- | --- |
+| Windows packages | Source-built compiler, repeated links, exact cabinets, process guards, compiler and message records, both companions, x64 offline recipe and input staging | [Two upgrades and local rebuild](candidate-0caf8165.md#windows-x64), process refusal, rollback, event ownership, repair, removal and installed credits |
+| Linux packages | Both native builds and hosted GNOME runs, x64 offline reimport, Immich 3.4.2, shutdown, disconnect and late-edit preservation | [GNOME checks](candidate-0caf8165.md#gnome-x64), real session change, signed updates and return, installed credits and recipient relink |
+| Profile integrity | Live edit and rollback on tmpfs, safe refusal on OverlayFS, separate peer and workspace checks | [Native parity and exchange](candidate-0caf8165.md#both-x64-systems), NTFS, interrupted saves, identity, migration and restoration |
+| RI-AC09 | [Regular source decisions](cargo-regular-2.md) complete for these kits. [Full SDK and product binder](wix-sdk-build.md#product-binding) checked separately. | [Operator history](wix-operator-history.md), [host and redistribution evidence](wix-host-rights.md), seven files and one package per MSI, recipient builds |
+
+### Earlier results at 07e3a7ef
+
+| Earlier scope | Observed on 07e3a7ef | Still required |
 | --- | --- | --- |
 | Stop and recovery | Four Stop and four disconnect cases passed on the packaged worker. The isolated Immich 3.4.2 trial found no duplicate after restart. | Third GNOME login, Windows sign-out, pipe loss and actual desktop shutdown |
 | SQLite and profile return | Two 320,000-row Rust copy probes, signed-worker snapshots and [nine independent C# reads](../status.md#packaged-worker-and-c-readback) passed. | Installed WPF and Flatpak transitions, NTFS and native recovery on both x64 platforms |
@@ -44,20 +52,9 @@ runs are **pending**. Prior results below are historical controls only.
 | Package verification | All [four packages and 20 archives](candidate-artifacts.md#upload-stop-at-07e3a7ef) passed. The two MSI upgrade inputs matched. | Both real MSI upgrades, repairs and removal, native offline rebuilds and signed Flatpak return |
 | RI-AC09 | [261 historical source decisions](cargo-notice-review-07e3a7ef.md), notices, five fonts, both MSI inventories and eight compiler package lists matched. | [Ten historical source decisions](cargo-notice-review-07e3a7ef.md#review-of-the-last-17-keys), installed credits, [Linux relink materials](wayland-license-07e3a7ef.md), executable and runtime terms, [MSI conclusions and WiX operator terms](wix-license-07e3a7ef.md) |
 
-The [current source kits](source-kit-trial.md) and [WiX Framework probe](wix-framework-probe.md)
-have separate evidence. Both [WiX helpers](wix-framework-probe.md#observed-helper-builds)
-compiled and linked twice with identical digests per architecture.
-The [hosted Linux x64 rebuild and Wayland relink](license-build-01bab378.md#offline-package-and-link-comparisons)
-passed with all 290 editor compiler units matched. The separate
-recipient rebuild is pending. The [current source decisions](cargo-regular-2.md)
-cover the final two modified crates at `3d674467`. Both [Linux package jobs](cargo-regular-2.md#linux-package-checks)
-and hosted GNOME checks passed. The historical ten remain open for
-their original inputs. The [synthetic Windows builds](wix-sdk-build.md#synthetic-msi-qualification)
-matched on each architecture. [Microsoft redistribution](wix-microsoft.md),
-operator obligations and installed notices remain open. Real payload
-qualification and both local x64 acceptance runs are **unexecuted**
-for these changes.
-Keep the Linux-only builds separate from the paired inputs above.
+The earlier ten source decisions remain open for the original archives.
+The [Linux x64 rebuild and Wayland relink](license-build-01bab378.md#offline-package-and-link-comparisons)
+predate the new paired build. Repeat the recipient check for this revision.
 
 ### Excluded package at 56a25007
 

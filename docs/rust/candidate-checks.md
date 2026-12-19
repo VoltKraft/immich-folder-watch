@@ -1,24 +1,18 @@
 # Private x64 candidate checks
 
-The [current private handover](candidate-07e3a7ef-parity.md) selects
-`07e3a7efc245916cccf2236985b6cb91d56fd93c`. Read the
-[Cloud checks](../status.md#additional-source-decisions-and-integrated-tests)
-separately from local Windows x64 and GNOME acceptance. Both native
-runs are **pending**. Prior results below are historical controls only.
+Use [0caf8165](candidate-0caf8165.md) for private Windows x64 and
+GNOME x64 acceptance. Both local runs are **pending**. Verify the
+[original files](candidate-artifacts.md#source-built-installer-at-0caf8165)
+and record the observer checkout separately. The [07e3a7ef set](candidate-07e3a7ef-parity.md)
+supplies the predecessor and historical comparisons only.
 
-For RI-AC09 [repeat the notice checks](cargo-notice-review-07e3a7ef.md#replay-the-notice-generator)
-with the authenticated inputs. The [source review](cargo-notice-review-07e3a7ef.md#review-of-the-last-17-keys)
-leaves ten of 271 keys open. The new notices passed a four-target simulation
-and a temporary Linux x64 Flatpak reimport. After a fresh candidate build,
-compare both installed x64 copies to their portable archives. On GNOME
-also check the [unpacked texts and recipient relink](wayland-source-decisions.md).
-Confirm the [WiX operator terms](wix-license-07e3a7ef.md#resolving-the-operator-question)
-privately. The [AT-SPI backport](zbus-lockstep-resolution.md) is in
-the production graph. The [ordinary kits](cargo-regular-2.md) at `3d674467` now
-include eleven modified archives. Keep this generation separate from
-the older MSI. Follow the [synthetic MSI checks](wix-sdk-build.md#synthetic-msi-qualification)
-and [Microsoft review](wix-microsoft.md) before considering a toolchain
-switch. Never install a fixture. All installed checks remain pending.
+For RI-AC09 repeat the [four-target comparison](candidate-0caf8165.md#check-the-product-without-installing-it)
+and the [installed notice checks](cargo-regular-2.md#remaining-local-checks).
+Confirm both credits and the [Linux relink materials](wayland-source-decisions.md).
+The [independent SDK](wix-sdk-build.md#full-and-reduced-sdk-checks)
+has separate compilation and binding records. Keep fixtures out of
+installation tests. Resolve [past vendor use](wix-operator-history.md)
+and [Microsoft rights](wix-host-rights.md) privately.
 
 ### Excluded package at 56a25007
 
@@ -961,9 +955,9 @@ database contents and raw desktop recordings out of issue reports.
 
 ## Windows x64
 
-Start with the [07e3a7ef handover](candidate-07e3a7ef-parity.md#windows-x64).
-Use the verified x64 ZIP and double-build receipt for all 23 desktop
-cases. Check each [installed upgrade](#repeat-the-private-msi-upgrade)
+Start with the [0caf8165 handover](candidate-0caf8165.md#windows-x64).
+Use the verified x64 ZIP and double-build receipt for 22 desktop cases.
+Device loss requires a separate diagnostic matching this revision. Check each [installed upgrade](#repeat-the-private-msi-upgrade)
 in a fresh guest. Never use `56a25007` as a target.
 
 ### Earlier Windows controls
@@ -1064,7 +1058,7 @@ disk. In both cases use the successor's own ZIP and receipt. The x64
 For the original 0.2.1877 check, use revision
 `182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d` and ProductCode
 `{2DFF1320-AE0D-5E5D-AA59-61CC789818F2}`. The PowerShell example
-below checks 0.2.2436.
+below checks 0.2.2495.
 
 ### Current Windows procedure
 
@@ -1125,10 +1119,10 @@ Keep MSI administration in the disposable VM.
 ### Repeat the private MSI upgrade
 
 Run this additional check on a fresh VM. Keep the 0.1.4 compatibility
-trial above separate. Extract the [0.2.2420 predecessor](candidate-artifacts.md#application-paths-at-56a25007)
-and [0.2.2436 candidate](candidate-artifacts.md#upload-stop-at-07e3a7ef)
+trial above separate. Extract the [0.2.2436 predecessor](candidate-artifacts.md#upload-stop-at-07e3a7ef)
+and [0.2.2495 candidate](candidate-artifacts.md#source-built-installer-at-0caf8165)
 into separate directories. Verify both archive and package digests.
-Set `old` and `new` to those directories. Use the 0.2.2436 portable
+Set `old` and `new` to those directories. Use the 0.2.2495 portable
 ZIP and `windows-package.json` for both runs. The previous
 [0.2.2264](candidate-artifacts.md#flatpak-login-and-notifications-at-37a79e77)
 to [0.2.2269](candidate-artifacts.md#additional-source-credits-at-2d37d918)
@@ -1147,7 +1141,7 @@ python3 -B "$vm/install.py" "$windows_iso" "$python_zip" "$product_zip" "$packag
 python3 -B "$vm/prototype_msi_disc.py" "$msi_evidence"
 ```
 
-Check for Installer error 1603 only while the older watcher is running.
+Check for Installer error 1603 during the two deliberate live-process trials.
 For a package with the Rust process guard, check both the open editor
 and the watcher alone. Verify the same worker PID, start time, shortcut,
 photos and history before and after the second refusal.
@@ -1160,7 +1154,9 @@ and unchanged original files, settings and transfer records after removal.
 After the upgrade and again after repairing the new version, run this
 read-only comparison in 64-bit PowerShell from the directory containing
 the verified x64 MSI and `build.json`. Check the version and product code
-in Windows Installer separately. Keep the older test helpers pinned to
+in Windows Installer separately. The check also opens the installed
+notice archive read-only. Require one exact pxfm and vello credit each.
+Keep the older test helpers pinned to
 their respective historical packages.
 
 The [guest observer](../../tools/rust-qa/windows-local/desktop-connection/prototype_msi_installed.ps1)
@@ -1174,9 +1170,12 @@ places the event resource in the shared 64-bit Common Files folder.
 ```powershell
 $ErrorActionPreference = 'Stop'
 $record = Get-Content -LiteralPath .\build.json -Raw | ConvertFrom-Json
-if ($record.revision -ne '07e3a7efc245916cccf2236985b6cb91d56fd93c' -or
-    $record.productCode -ne '{63FF56E4-0589-5879-BB62-BFE3441F18A1}' -or
-    $record.version -ne '0.2.2436' -or $record.architecture -ne 'x64') {
+if ($record.revision -ne '0caf81653c615fa148419f7e68d19b46aa8a39ba' -or
+    $record.productCode -ne '{C1A1C6DC-69ED-5D00-96D3-C984B0DDA976}' -or
+    $record.sdkSha256 -ne 'e34cf0f5c7b5d8f9e48558d4e7145a3faf42698dc822e4dc392685cc82448938' -or
+    $record.sourceBinder.host -ne 'x64' -or
+    $record.sourceBinder.compilerSha256 -ne 'bd135c4886493bde562374afea559c5d19fbe5fd5d7dcfccb1d9622926bfa903' -or
+    $record.version -ne '0.2.2495' -or $record.architecture -ne 'x64') {
     throw 'Unexpected installer receipt'
 }
 $installed = Join-Path $env:ProgramFiles 'Immich Folder Watch Rust Prototype'
@@ -1193,12 +1192,32 @@ $dll = Join-Path $shared $record.eventMessages.name
 if ((Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash -ne $record.eventMessages.sha256) {
     throw 'Unexpected event message library'
 }
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$credits = @{
+    'repository/rust/audit/notices/pxfm-credits.txt' = 'e34eb34dd9f9c7c5d76fa45443a39a89b209a22d0201aa26007d1e1fb4fec8e8'
+    'repository/rust/audit/notices/vello-credits.txt' = 'ef11e0e5e9647ebbb86aa4ab0780621750965ecdf7f8c3e23ff9d385f633b574'
+}
+$notices = [IO.Compression.ZipFile]::OpenRead((Join-Path $installed 'third-party-notices.zip'))
+try {
+    foreach ($name in $credits.Keys) {
+        $items = @($notices.Entries | Where-Object { $_.FullName -eq $name })
+        if ($items.Count -ne 1 -or $items[0].FullName -cne $name) {
+            throw "Missing or ambiguous installed attribution for $name"
+        }
+        $stream = $items[0].Open()
+        try {
+            if ((Get-FileHash -InputStream $stream -Algorithm SHA256).Hash -ne $credits[$name]) {
+                throw "Changed installed attribution for $name"
+            }
+        } finally { $stream.Dispose() }
+    }
+} finally { $notices.Dispose() }
 'All twelve installed files match the verified build receipt.'
 ```
 
 ## Linux x64 with GNOME
 
-Start with the [07e3a7ef handover](candidate-07e3a7ef-parity.md#gnome-x64).
+Start with the [0caf8165 handover](candidate-0caf8165.md#gnome-x64).
 The following older comparisons retain their original revision pins.
 
 At `1782c07f`, repeat the [four combined failures at 600e58ab](../status.md#changed-donor-after-an-interrupted-save-at-600e58ab)

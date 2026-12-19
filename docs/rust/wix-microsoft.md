@@ -3,11 +3,12 @@
 **For the guarded MSI, keep the binder on the build machine.** Use the
 34 files selected by the [private fixture binder](../../tools/rust-qa/prototype/msi/wix_sdk_bind.py)
 on the x64 host. Keep both target architectures. A compiler can build an
-ARM64 MSI without executing the ARM64 CLI. The existing
+ARM64 MSI without executing the ARM64 CLI. The historical vendor mode in the
 [candidate builder](../../tools/rust-qa/prototype/msi/candidate.py)
 still requires its historical SDK identity and matching host directory.
-This analysis does not authorize replacing it, distributing the SDK or
-republishing the WiX source TAR. It also leaves [prior vendor use](wix-license-07e3a7ef.md#resolving-the-operator-question)
+The [private workflow](wix-sdk-build.md#full-and-reduced-sdk-checks)
+uses the separate source-built mode. This review grants no permission
+to distribute the SDK or republish the WiX source TAR. It also leaves [prior vendor use](wix-license-07e3a7ef.md#resolving-the-operator-question)
 open.
 
 ## What the installer actually uses
@@ -188,8 +189,14 @@ installed or executed for this comparison.
 | [`ff60a7f7`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50529315764) | `6ecc1118e11ec7fcc2a4d7dabc89cd96b1b67ded8a1357a58dcf9cac9856f222` | `66c76c8408d870b307e88c1a5d7205e5990aac934adc7b00d14eef5632cc3e18` | `c33bab32011c89152ce49ff81cf1f108562bb54fc414e7eafd037e4a15252cf4` |
 | [`a5412015`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50531250021) | `c39268c75b7e3fc98b8961e9439b8d90148ed961c8daa204c649d3a963b3ef26` | `15d0be1d818c0caa3ca882485459689827101637cb20f16d516840cde20953e3` | `9257af73d88b5a28c19144f7bdb20417ce2fd40b1c79dbc6d0fa3ac66ed2a2c9` |
 | [`13ff2f92`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50531935779) | `9b6dccbf2d22e8137d1ed3b8dfb8999e65a893d1b330358823139a5ee8076b40` | `4d02b9d7b2d1324d6cc48300dce8d583a5870df4e56866f257f53052d63f3a12` | `89bfe0c1343cc73c6563556b60c07ba8642b2519be220c1cba7b1641e232526d` |
+| [`32715e72`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50533003639) full | `6c5206eea57d23e0d7fa5ecf8b31d904666f4779656099f8a54e9178f06005e8` | `7c4cda7a0cfcb898f182b1753be563a0792201108582d16fb7438f0bcbee4d0f` | `be8d573f2d13a256ef1d0f36aeb9c6ad88416e17d9ba95066af38a8ba5222b42` |
+| [`32715e72`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50533003639) fixture | `cd461e68c5ce118d8415948959c8e0d7b09e51530d15550e31b36bc3533433a7` | `e7af308d1f8a8a11954c391fc95da03292527000582de9dd984a5da93f01ad56` | `7e0282b1adceeedf4d0d8463221c7ba0978f7f70e5921a6656ab97e249b2c2ec` |
+| [`63e61fd1`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50533273273) full | `2507c935fa8c7a9d349927141e85325c399b391f5f5c62204c239b3bddec5a2f` | `f2907cc0fae7b68be7c110cd0907ea90d9f277e5ea0db58a8bb1f3a75a99a368` | `e91f27c814a9a5d3d6995010a38e3352ec5b55e83bfb75ffd2b77db55486930c` |
+| [`63e61fd1`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50533273273) fixture | `f6d2716bd5108bbf5e3a735d340974b1542da205da01d412cb7e3f98edf6cd14` | `3ea126e514527a5aac44d44a72d669f3d3257c7f0d80df51b9fae5fb623ff5c2` | `204dcd6ab6b0bbeca2fb8d01fe7df91b5bb928334901e1a075080dc9711f9ae6` |
 
-The original full receipt contains five distinct merge and validation
+Both new full and both new fixture receipts passed the extended offline
+check. Compare the [host and tool versions](wix-host-rights.md) separately.
+The full receipts contain five distinct merge and validation
 assets. The fixture receipts must contain none. With fixture evidence the
 checker also recomputes the digest of the 34 x64 CLI files and requires
 the same MSI digest across two synthetic builds **per target**. In all

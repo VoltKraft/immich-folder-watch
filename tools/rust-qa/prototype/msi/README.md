@@ -28,7 +28,8 @@ with the run ID and full commit. Retention on Actions is 14 days.
 
 - `windows-compiler-<arch>-<sha>` contains the original images and receipts.
 - `windows-payload-<arch>-<sha>` contains the portable archive and message
-  compiler outputs. Use `x64` or `arm64` for `<arch>`.
+  compiler outputs plus `process-guard/` with the native DLL and its
+  receipt. Use `x64` or `arm64` for `<arch>`.
 - `windows-x64-sources-<sha>` carries the [offline reconstruction kit](../offline/windows/README.md)
   and its two original compiler ZIP inputs. Check the Actions digest and
   run `sha256sum --check SHA256SUMS` before extracting the source tar.
@@ -37,29 +38,25 @@ with the run ID and full commit. Retention on Actions is 14 days.
   `reference/portable-package.json` inside the kit.
 - `private-rust-msi-x64-<sha>` and
   `private-rust-msi-arm64-experimental-<sha>` each contain
-  `prototype.msi`, `build.json`, `companion.zip` and `SHA256SUMS`. After
+  `prototype.msi`, `build.json`, `companion.zip`, `sdk.json`, `host.json`
+  and `SHA256SUMS`. After
   verifying the Actions digest, run `sha256sum --check SHA256SUMS` inside
   the extracted directory before staging the files on the VM. Only these last
   artifacts have passed the [cabinet and transaction checks](inventory.md).
   The earlier `windows-linked` artifacts are intermediate compiler output.
 
-To repeat a build on a disconnected Windows machine, unpack the verified
-payload artifact to `C:\IFW\payload` and provide the pinned WiX 6.0.2
-SDK package in `C:\IFW`. Use a full checkout of the exact revision,
-64-bit Python 3.11 or later, the matching pinned Rust toolchain under
-`artifacts/rust/toolchain`, the native Windows build tools and a fresh
-destination. Run from the repository root on the matching architecture.
+From `63e61fd1` the native product job builds the [process check](process-guard.md)
+twice alongside the programs. The x64 link hosts independently build
+the [private 179-file SDK](../../../../docs/rust/wix-sdk-build.md#full-and-reduced-sdk-checks),
+verify the fixture results, extract only the pinned 34 compiler files,
+check the guard for the requested target and bind the actual product
+twice. The full 193-file SDK is never used for linking. No SDK goes
+into a workflow artifact. For a disconnected x64 rebuild follow the
+[private comparison](offline-msi.md#offline-check-with-the-source-built-sdk)
+with the separately provisioned reduced SDK. Check
+[host rights](../../../../docs/rust/wix-host-rights.md) first.
 
-```powershell
-$revision = git rev-parse HEAD
-$env:GITHUB_WORKSPACE = (Get-Location).Path
-. ./tools/rust-qa/enter-windows-build.ps1 -Architecture x64
-python -B tools/rust-qa/prototype/msi/candidate.py x64 $revision C:\IFW\payload C:\IFW\wixtoolset.sdk.nupkg C:\IFW\rebuilt
-Get-FileHash C:\IFW\rebuilt\prototype.msi -Algorithm SHA256
-```
-
-Compare the digest with both recorded builds. This compiles the embedded
-[process check](process-guard.md) twice. To check the three portable
+To check the three portable
 programs separately use the x64 source kit's `replay.py --compile` procedure.
 For `77569b9f`, the [disconnected x64 installer comparison](offline-msi.md)
 prepares a private input disc with the complete Git history, original

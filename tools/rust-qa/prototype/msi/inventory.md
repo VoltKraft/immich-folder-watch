@@ -139,7 +139,9 @@ The historical WiX Util comparison below retains its original conclusions.
 ### WiX as a build input
 
 The [Windows workflow](../../../../.github/workflows/rust-candidate-windows.yaml)
-uses the precompiled [WiX SDK 6.0.2](https://api.nuget.org/v3-flatcontainer/wixtoolset.sdk/6.0.2/wixtoolset.sdk.6.0.2.nupkg).
+builds the [private compiler](../../../../docs/rust/wix-sdk-build.md#full-and-reduced-sdk-checks)
+from source. Historical runs through `07e3a7ef` used the precompiled
+[WiX SDK 6.0.2](https://api.nuget.org/v3-flatcontainer/wixtoolset.sdk/6.0.2/wixtoolset.sdk.6.0.2.nupkg).
 The following readback used the SDK pinned by [build.py](build.py) at
 `e9e9e457`. To repeat with a local copy, set `wix` to that NuGet archive.
 

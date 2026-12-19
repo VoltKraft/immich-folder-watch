@@ -1,5 +1,79 @@
 # Project Status
 
+## Private source-built MSI and four packages at 0caf8165
+
+**Use the [paired handover](rust/candidate-0caf8165.md) for private
+Windows x64 and GNOME x64 acceptance. Neither local run has been
+performed.** Both [package workflows and all 20 original archives](rust/candidate-artifacts.md#source-built-installer-at-0caf8165)
+passed. Windows ARM64 and Linux ARM64 met the experimental build
+requirement. Exclude `56a25007`. The x64 MSI upgrade predecessor is
+`07e3a7ef`. Record the current observer revision separately.
+
+- Two independent [full WiX 6.0.2 SDK checks](rust/wix-sdk-build.md#full-and-reduced-sdk-checks)
+  reproduced all 193 file digests and four identical normalized packs.
+  The private product path compiles the reduced 179-file SDK from
+  source. It runs only the pinned 34-file compiler on x64. No MergeMod,
+  ICE databases or Burn stubs enter this compiler directory.
+- Both [MSIs](rust/wix-sdk-build.md#product-binding) at 0.2.2495
+  reproduced across two links per target. Comparing the complete
+  installer inventories offline reproduced both companion ZIPs.
+  Compiler, payload and final link records matched. Windows x64
+  source reconstruction had failed at two earlier commits. Pinning
+  LF for two kit helpers fixed both native receipts. A new preflight
+  checks all byte-sensitive worker inputs.
+- The [offline x64 inputs](../tools/rust-qa/prototype/offline/windows/README.md)
+  passed compiler and native resource comparison. The MSI recipe
+  matched. Staging verified the actual 0.2.2436 to 0.2.2495 pair
+  and a disposable FAT evidence marker. NTFS preparation verified
+  44 files including the separate historical peer. PowerShell 7
+  checked a synthetic installation layout populated from the x64
+  payload and rejected a different event DLL. The attribution tests
+  rejected missing, changed and ambiguous credits. These checks did
+  not start a Windows application or install the MSI.
+- The x64 Flatpak reimport reproduced the tree, direct ELF dependencies,
+  notices for 343 Cargo packages and five fonts. Both hosted GNOME
+  checks passed. The isolated Immich 3.4.2 trial includes four recovered
+  Stop cases and the editor disconnect checks. Six additional trials
+  passed on the packaged worker using tmpfs. The first rollback test
+  on OverlayFS failed its positive expectation. This filesystem has no
+  reviewed durable generation witness. The new [refusal test](../tools/rust-qa/prototype/README.md#edits-during-remote-trash)
+  preserved the edited local file, active mapping and remote original
+  on two restarts in each of three modes without another transfer.
+- The Rust run before packaging passed 778 tests. The four deferred
+  Unix socket cases and the Job Notebook bind-mount check passed
+  separately in namespaces. The packaged worker passed the isolated
+  in-place checks. Nine Python suites ran 872 tests with 25 skips,
+  including 149 MSI tests with no skips. The general tooling suite
+  ran 235 with four skips. Separate runs passed 60 portable, 28 NTFS
+  and 21 MSI observer tests. These are harness results. No skipped
+  or unavailable native case counts as a pass.
+
+The separate [Windows ARM64 assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50535361716/job/155933187121)
+reported failure without step data. The log request returned HTTP 404.
+The cause is unknown. The [ordinary ARM64 compile](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50535361249)
+and the required ARM64 MSI passed. The two broader native matrices were
+unfinished at handoff. No ARM64 runtime result is claimed.
+
+**RI-AC09 remains open.** The [regular worksheet](rust/cargo-regular-2.md)
+has zero pending source decisions. The [four-target readback](rust/candidate-0caf8165.md#reconcile-the-modified-archives)
+matched all 38 occurrences of eleven modified archives. Keep the 269
+distinct Cargo `NOASSERTION` records separate from that worksheet.
+Each MSI retains seven unresolved file conclusions and one unresolved
+package. The [Microsoft comparison](rust/wix-host-rights.md#observed-in-the-paired-build)
+identified the Enterprise host and direct runtime dependencies.
+The [operator history](rust/wix-operator-history.md) covers 77 recorded
+earlier runs. Actual agreement coverage, revenue and earlier use need
+private operator evidence. No terms were accepted and no payment or
+external contact occurred.
+
+**Not run.** Native offline Windows compilation and MSI relink, ICE,
+signing, installation, live refusal, repair, upgrade, rollback,
+uninstall, installed notices, real session changes, signed Linux
+return, recipient rebuild, Wayland relink and cross-platform profile
+exchange for this pair remain pending. See the [commands, prerequisites
+and version-specific fixture gaps](rust/candidate-0caf8165.md#windows-x64).
+No release, tag or merge.
+
 ## Regular sources at 3d674467 and private MSI qualification
 
 **The [regular source worksheet](rust/cargo-regular-2.md) has no open

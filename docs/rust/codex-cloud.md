@@ -27,7 +27,7 @@ use the [handoff procedure](#continue-work-and-return-native-checks).
 
 ## Portable regression tests
 
-Use the [current handoff](../status.md#private-x64-handover-for-07e3a7ef)
+Use the [current handoff](candidate-0caf8165.md)
 and verify the full branch commit against draft PR #46. A saved environment
 can still point to an older checkout. Run these checks from the repository
 root with Python 3.11 or newer. They use synthetic inputs and need no desktop,
@@ -36,6 +36,8 @@ VM, downloaded candidate or previous `artifacts/` directory.
 ```sh
 set -eu
 qa=tools/rust-qa/prototype
+python3 -IB tools/rust-qa/test_receipt_checkout.py
+python3 -IB -m unittest discover -s "$qa/msi" -p test_private_receipts.py
 python3 -B "$qa/test_editor_disconnect.py"
 python3 -B "$qa/test_editor_stop_boundary.py"
 python3 -IB "$qa/shipping-handover/large_history_reference.py"

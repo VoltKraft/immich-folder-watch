@@ -114,7 +114,12 @@ and [SDK assembly](docs/rust/wix-sdk-build.md) from the
 Check [Microsoft inputs](docs/rust/wix-microsoft.md) and prior operator
 obligations separately. Do not install the synthetic fixtures.
 Keep Windows x64 execution on the local VM. Retain only the JSON
-receipts for WiX compilation in Actions.
+receipts for WiX compilation in Actions. Check both [SDK layouts](docs/rust/wix-sdk-build.md#full-and-reduced-sdk-checks)
+and [host versions](docs/rust/wix-host-rights.md) separately. Use only
+the pinned reduced SDK with `--private` for new installer builds.
+Verify the native guard, both [product receipts](tools/rust-qa/prototype/msi/private_receipts.py)
+and the [offline x64 recipe](tools/rust-qa/prototype/msi/offline-msi.md#offline-check-with-the-source-built-sdk).
+Keep [prior operator use](docs/rust/wix-operator-history.md) separate.
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check
 the SQLite and ring sources against their packaged notices.

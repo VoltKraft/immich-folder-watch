@@ -1,12 +1,13 @@
 # Independent WiX 6.0.2 SDK compilation
 
-This private experiment tests whether a future build can avoid the
-vendor WiX binaries. It leaves the [existing operator question](wix-license-07e3a7ef.md#resolving-the-operator-question)
+The [private Windows workflow](../../.github/workflows/rust-candidate-windows.yaml)
+builds the compiler directly from WiX sources. It leaves the [existing operator question](wix-license-07e3a7ef.md#resolving-the-operator-question)
 open for every earlier access. [Sections 3 and 4](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/OSMFEULA.txt#L32-L49)
 describe the independent compilation route under the
 [source license](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/LICENSE.TXT).
-No agreement was accepted, no vendor WiX package was requested and no
-candidate, installer or offline kit changed.
+These builds requested no vendor WiX package and accepted no agreement.
+The full SDK stays in the compile-only job. Only the reduced package
+can provide the 34 files used to bind an MSI.
 
 The [synthetic MSI qualification](#synthetic-msi-qualification) extends
 the earlier compile-only diagnostic described below.
@@ -104,6 +105,85 @@ installer files for all three architectures. The SDK was never executed.
 These hashes document one build. The package digest is unsuitable as a
 replacement for the vendor pin without separate qualification.
 
+## Full and reduced SDK checks
+
+The [compile workflow](../../.github/workflows/rust-wix-sdk-source.yaml)
+built both layouts on separate Windows x64 machines at each revision.
+Each job compiled from the pinned source, packed twice, compared every
+member and deleted the packages. Only `sdk.json` and `host.json` were
+retained. [Host evidence and use rights](wix-host-rights.md) cover the
+compiler and SDK versions. [Operator history](wix-operator-history.md)
+covers earlier access to precompiled tools.
+
+| Run | Layout | Actions ZIP SHA-256 | sdk.json SHA-256 |
+| --- | --- | --- | --- |
+| [`32715e72`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50533003639) | full | `e909db1c0246eae5d396b9dba809f1c70bd67b15333ca51c30ca4011aa3b480e` | `6c5206eea57d23e0d7fa5ecf8b31d904666f4779656099f8a54e9178f06005e8` |
+| [`32715e72`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50533003639) | fixture | `7d75e848371952b62b9bb8980a13ecac5166bd6a2cb05e362c6ace6fad10edda` | `cd461e68c5ce118d8415948959c8e0d7b09e51530d15550e31b36bc3533433a7` |
+| [`63e61fd1`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50533273273) | full | `3678e2a7c4970607b6d7f5c39a5b7e00bb28fc5a32f4fb6b1b76f56f95423173` | `2507c935fa8c7a9d349927141e85325c399b391f5f5c62204c239b3bddec5a2f` |
+| [`63e61fd1`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50533273273) | fixture | `6ba83b43ce6a7487cbf7cc95fd08f0bbe83be9af4b349ba61ecb3264e7866ac4` | `f6d2716bd5108bbf5e3a735d340974b1542da205da01d412cb7e3f98edf6cd14` |
+
+Both independent Windows builds matched on the following **normalized**
+private package digests. The raw ZIP metadata can vary.
+
+| Use | Payload entries | SHA-256 |
+| --- | --- | --- |
+| Compile only | 193 | `115611b8934461bf42fafa78528f916ca054441ba25a202a7d2bda6764b910d4` |
+| Direct compiler and fixture qualification | 179 | `e34cf0f5c7b5d8f9e48558d4e7145a3faf42698dc822e4dc392685cc82448938` |
+
+The [layout pins](../../tools/rust-qa/prototype/msi/wix_sdk_build.py)
+were set **before** the full build. Start with the 179 names and hashes
+at `13ff2f92`. Replace `tools/net6.0/wix.deps.json` with its full version
+at `64a865c5` and add the 14 MergeMod and ICE entries from that build.
+The canonical hashes of the sorted compact JSON maps are
+`0870d05648f74d28ad3046b9b37838991ff943aed2217112523b78f61f877374`
+for the reduced layout and
+`8b6ca4d460dddc23021686a02f5e6579a2e29bbe12344a91a6dbbe9bf55669ed`
+for the full layout. All entries matched. Both variants produced the
+same 26 managed compilation results, five reference checks, three native
+helpers and three Burn stubs. The .NET Standard Data assembly is a
+compiler reference only. The other 25 managed outputs are present.
+
+To repeat on Linux with Python 3.11+, authenticate both Actions ZIPs
+from one row pair and extract each in a fresh directory. Set `full`
+and `fixture` to those directories. At the repository root run
+
+```bash
+set -euo pipefail
+m=tools/rust-qa/prototype/msi
+python3 -IB -m unittest discover -s "$m" -p test_private_receipts.py
+python3 -IB "$m/private_receipts.py" "$full/sdk.json" "$fixture/sdk.json" | sha256sum
+```
+
+Both comparisons returned SHA-256
+`7cc2d81ecc1fcb540f590d24a688a470bc6968736a81ed1a74e5e2c41b13d0d1`.
+Repeat the [Microsoft input check](wix-microsoft.md#repeat-the-offline-check)
+with the pinned receipt hashes. No WiX executable is needed. The full
+SDK remains compile-only. Its 14 additional assets were never executed
+or staged in the product compiler directory.
+
+## Product binding
+
+The first product trial at [63e61fd1](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50533273268)
+linked the experimental ARM64 package twice with SHA-256
+`170235cf7f9d76b0c5c8c93e885821e7381aafb662d8863fe64371ab46c5804a`.
+The original ARM64 payload and link ZIPs also passed an isolated
+inventory run at that commit. Hosted inventory stopped on an unreviewed
+inventory script digest. The [follow-up](https://github.com/VoltKraft/immich-folder-watch/commit/2f369c871b2b08ba44f860e656ce582a72183ddf)
+registered the reviewed recipe without changing SPDX conclusions.
+
+Both early Windows x64 trials stopped before linking. Native checkouts
+of `kit-keysym.rs` and `kit_samples.py` used CRLF. Recreating those
+bytes yielded exactly the two differing hashes in the worker receipt.
+[0caf8165](https://github.com/VoltKraft/immich-folder-watch/commit/0caf81653c615fa148419f7e68d19b46aa8a39ba)
+pins LF and checks the checkout policy of all worker input files before
+both platform builds. The byte comparison remains mandatory.
+
+Use the [paired product record](candidate-artifacts.md#source-built-installer-at-0caf8165)
+and [offline procedure](candidate-0caf8165.md#check-the-product-without-installing-it)
+for the current result. The host checks cover the actual edition and
+target tool versions. [Operator eligibility](wix-host-rights.md) remains
+a separate question.
+
 ## Repeat the compilation
 
 Use a fresh disposable Windows x64 VM with Python 3.11 or newer,
@@ -116,10 +196,10 @@ ranges from both official .NET SDK ZIPs. Since `a5412015` the full
 compile-only layout also requires both versioned notice sets. Cloud
 staging verified 48 source and notice files for the full layout and 34
 for the fixture layout before compilation. These counts exclude compiler
-outputs. The new full 193-file build is **not run**. Use the
+outputs. The full 193-file build passed twice. Use the
 [fixture procedure](#synthetic-msi-qualification) for direct binding.
 The [private workflow](../../.github/workflows/rust-wix-sdk-source.yaml)
-now uses the reduced fixture variant on `rewrite/rust`.
+checks both variants separately on `rewrite/rust`.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -142,7 +222,8 @@ if ($LASTEXITCODE) { throw 'SDK build failed' }
 $r = Get-Content $receipt -Raw | ConvertFrom-Json -AsHashtable
 if ($r.managed.assemblies.Count -ne 26 -or $r.native.Count -ne 3 -or
     $r.managed.bindings.Count -ne 5 -or $r.package.files.Count -ne 193 -or
-    $r.package.id -ne 'Ifw.Private.WixSdk' -or $r.sdkExecuted -or
+    $r.package.sha256 -ne '115611b8934461bf42fafa78528f916ca054441ba25a202a7d2bda6764b910d4' -or
+    $r.package.sha256 -ne $r.package.repeatedSha256 -or $r.package.id -ne 'Ifw.Private.WixSdk' -or $r.sdkExecuted -or
     $r.msiBuilt -or $r.signed) { throw 'Unexpected result' }
 foreach ($arch in 'x86','x64','arm64') {
     if ($r.package.files["tools/net472/$arch/wixnative.exe"] -ne $r.native[$arch].helper.sha256 -or
@@ -154,7 +235,7 @@ foreach ($arch in 'x86','x64','arm64') {
 
 ## Installer inputs
 
-The [guarded candidate builder](../../tools/rust-qa/prototype/msi/candidate.py)
+The original vendor path in the [guarded candidate builder](../../tools/rust-qa/prototype/msi/candidate.py)
 extracts only `tools/net472/<arch>/`. The two relevant host folders
 contain `wix.exe`, `wix.exe.config`, the managed CLI libraries,
 `wixnative.exe`, `mergemod.dll` and both validation cubes as specified by
@@ -180,16 +261,20 @@ foreach ($arch in 'x64','arm64') {
 }
 ```
 
-[The currently pinned digest](../../tools/rust-qa/prototype/msi/build.py)
-deliberately rejects a private SDK. A future transition would need a
-separate reviewed identity in the compiler, inventory and offline paths.
-The SDK digest participates in the package UUID. A self-built SDK cannot
-be substituted while retaining the historical receipts.
+The [original pin](../../tools/rust-qa/prototype/msi/build.py) remains
+for historical receipts. From `63e61fd1` the candidate workflow explicitly
+selects `--private`. That mode requires the normalized reduced SDK and
+the reviewed x64 CLI digest. It verifies the native guard before each
+pair of links. The SDK digest and source compiler identity enter the
+MSI package UUID. The product and upgrade families remain independent
+of compiler selection. The [offline replay](../../tools/rust-qa/prototype/msi/offline-msi.md#offline-check-with-the-source-built-sdk)
+uses an independently provided SDK and a fresh guard. Keep vendor
+packages, full SDKs and private binder inputs separate.
 
 ## Synthetic MSI qualification
 
-The [private workflow](../../.github/workflows/rust-wix-sdk-source.yaml)
-now uses `--bind-fixtures`. The [binder](../../tools/rust-qa/prototype/msi/wix_sdk_bind.py)
+The fixture job in the [private workflow](../../.github/workflows/rust-wix-sdk-source.yaml)
+uses `--bind-fixtures`. The [binder](../../tools/rust-qa/prototype/msi/wix_sdk_bind.py)
 runs the independently built x64 CLI on Windows x64. No precompiled
 WiX package is used. It reads the 34 files back from the private package
 and verifies their hashes again after compilation. Since the second run it
@@ -237,8 +322,8 @@ On Windows at `13ff2f92` the two raw digests differed. Both normalized
 packages had SHA-256
 `e34cf0f5c7b5d8f9e48558d4e7145a3faf42698dc822e4dc392685cc82448938`.
 All 179 payload hashes and the entire binding record matched the
-previous build at `a5412015`. A separate Windows rebuild of the
-normalized archive has **not run**.
+previous build at `a5412015`. The [independent rebuilds](#full-and-reduced-sdk-checks)
+confirmed that digest.
 
 Each build uses the unchanged guarded WXS generator and **inert text**
 for the twelve installed files and the guard. Synthetic product IDs,
@@ -282,12 +367,10 @@ foreach ($arch in $expected.Keys) {
 }
 ```
 
-**Not run** on the private SDK are MSBuild task loading, Burn execution,
+**Not run** by the fixture checks are MSBuild task loading, Burn execution,
 ICE validation, binding a production payload, signing, installation,
 repair, upgrade, process refusal and removal. Do not install fixtures.
-The [candidate path](#installer-inputs) still expects the original vendor
-digest. Before switching it, review the [remaining obligations](wix-microsoft.md),
-bind the real package twice with a separate approved identity, inspect
-the actual payload and repeat the [local Windows x64 tests](candidate-checks.md#repeat-the-private-msi-upgrade).
-Never mix the new binder with a historical package receipt. ARM64 remains
-experimental with package builds only.
+The [product build](../../tools/rust-qa/prototype/msi/README.md#compile-a-current-x64-and-experimental-arm64-pair)
+runs separately. Use the [local Windows x64 tests](candidate-checks.md#repeat-the-private-msi-upgrade)
+for a verified product pair. ARM64 remains experimental with package
+builds only.

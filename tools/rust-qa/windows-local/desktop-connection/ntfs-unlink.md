@@ -7,7 +7,7 @@ original Windows x64 double-build ZIP and JSON receipt. Download the
 compiler job on that same commit and record its Actions SHA-256. Keep
 the original artifact ZIP intact. Use a new evidence directory.
 
-For `07e3a7ef` use the [x64 workspace archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928481/artifacts/17311165570)
+For `0caf8165` use the [x64 workspace archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50535361273/artifacts/17329026859)
 from the same revision. Keep the [earlier `d0e8d92e` workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50066321060/artifacts/17122733622)
 separate under `local-1217`. Its SHA-256 is
 `230589bacc57a2a7ff1b068d903395c9f6841f4731cfbc34ce3a6c245b10829c`.
@@ -20,12 +20,12 @@ on a host with enough healthy local storage for the encrypted disposable disk.
 ```sh
 set -eu
 umask 077
-revision=07e3a7efc245916cccf2236985b6cb91d56fd93c
+revision=0caf81653c615fa148419f7e68d19b46aa8a39ba
 inputs=artifacts/rust/prototype/$revision/cloud-1219
 windows_package="$inputs/windows-payload-x64/immich-folder-watch-windows-x64.zip"
 windows_receipt="$inputs/windows-payload-x64/windows-package.json"
 workspace_zip="$inputs/extra/rust-workspace-windows-x64-$revision.zip"
-actions_sha256=61350220f015c828d56c674cdbb361d885c464e1b331d666d7554bc9a4d321ad
+actions_sha256=b47dc96e1401227ec745fea8870b05994f91a2cfaee39b937436220b11db3a3f
 python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
   "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
   --storage encrypted-local --guest-ram-mib 4096 --trial ntfs-unlink \
@@ -141,7 +141,7 @@ private directories for each case. Earlier receipts omit this group.
 
 ## First scan with an upload-only child
 
-For packages in `PEER_REVISIONS`, including `07e3a7ef`,
+For packages in `PEER_REVISIONS`, including `07e3a7ef` and `0caf8165`,
 keep the earlier six imports and
 run the [one-shot comparison](../../prototype/peer_tombstone.py) on the
 same guest. Set `IFW_NTFS_PEER_CONTROL` before the command above if the
