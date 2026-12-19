@@ -4,12 +4,35 @@ from pathlib import Path
 import struct
 import tempfile
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
 import wix_sdk_build as sdk
 
 
 class SdkTests(unittest.TestCase):
+    def test_verified_downloads_are_followed_by_private_packaging(self):
+        support = {'sample.1.0.0': sdk.sha(b'input')}
+        dotnet = Path('dotnet')
+        with (patch.object(sdk.sys, 'platform', 'win32'),
+              patch.object(sdk.framework, 'PACKAGES', support),
+              patch.object(sdk, 'urlopen') as fetch,
+              patch.object(sdk, 'stage'), patch.object(sdk, 'notices'),
+              patch.object(sdk, 'compile_managed', return_value={'assemblies': list(range(26))}),
+              patch.object(sdk, 'compile_native', return_value={}),
+              patch.object(sdk, 'package', return_value={'id': sdk.ID}) as pack):
+            fetch.return_value.__enter__.return_value.read.return_value = b'input'
+            report = sdk.build(Path('archive'), dotnet, Path('vs'))
+            self.assertEqual(report['package'], {'id': sdk.ID})
+            pack.assert_called_once()
+            self.assertEqual(pack.call_args.args[0].name, 'layout')
+            self.assertEqual(pack.call_args.args[1], dotnet)
+            self.assertFalse(any(report[k] for k in ('sdkExecuted', 'msiBuilt', 'signed')))
+            fetch.return_value.__enter__.return_value.read.return_value = b'changed'
+            with self.assertRaisesRegex(ValueError, 'support package'):
+                sdk.build(Path('archive'), dotnet, Path('vs'))
+            pack.assert_called_once()
+
     def test_require_the_original_archive_before_staging(self):
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work)

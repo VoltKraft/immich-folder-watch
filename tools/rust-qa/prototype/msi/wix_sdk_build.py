@@ -372,13 +372,13 @@ def build(source, dotnet, vs):
         layout = root / 'layout'
         stage(source, root, layout)
         downloads = root / 'downloads'
-        for package, digest in framework.PACKAGES.items():
-            name, *version = package.rsplit('.', 3)
-            url = f'https://api.nuget.org/v3-flatcontainer/{name}/{".".join(version)}/{package}.nupkg'
+        for dependency, digest in framework.PACKAGES.items():
+            name, *version = dependency.rsplit('.', 3)
+            url = f'https://api.nuget.org/v3-flatcontainer/{name}/{".".join(version)}/{dependency}.nupkg'
             with urlopen(url, timeout=90) as response:
                 data = response.read()
-            require(sha(data) == digest, 'Unexpected support package ' + package)
-            put(downloads / (package + '.nupkg'), data)
+            require(sha(data) == digest, 'Unexpected support package ' + dependency)
+            put(downloads / (dependency + '.nupkg'), data)
         notices(downloads, dotnet, layout)
         print('Compiling the SDK assemblies', file=sys.stderr)
         managed = compile_managed(root, downloads, dotnet, dotnet, vs / 'MSBuild/Current/Bin', layout)
