@@ -91,7 +91,7 @@ jobs:
           import os, sys, tempfile
           from pathlib import Path
           sys.path.insert(0, "tools/rust-qa/prototype/offline")
-          import input_set, kit, kit_sources
+          import input_set, kit, kit_sources, tarfile, notice_inventory
           out, revision = Path(os.environ["OUT"]), os.environ["GITHUB_SHA"]
           kit.git_objects(out, revision)
           with tempfile.TemporaryDirectory() as work:
@@ -102,6 +102,10 @@ jobs:
                   raise ValueError("Unexpected original source in candidate archive")
               (root / input_set.CARGO_HOME).rename(root / input_set.ARTIFACTS / "cargo-home")
               kit.archive(root, out / "originals.tar")
+              with tarfile.open(out / "originals.tar", "r:") as archive:
+                  notice_inventory.check_retired_inputs(archive, projected=True)
+              if kit.digest(out / "originals.tar") != "63aa2e70fdbfb20ca9708b6a375f5805b6bb595a6db900b7bccf0e9b4c391a88":
+                  raise ValueError("The nine reduced archives and remaining source inputs differ from review")
           PYTHON
           dpkg-query -W > "$OUT/native-packages.txt"
           cd "$OUT"

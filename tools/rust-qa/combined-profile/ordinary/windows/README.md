@@ -55,6 +55,13 @@ The archive contains the following evidence.
 
 ## Reproduce or update the source index
 
+At `16859c15` both offline selections reproduced all 20 files and
+receipt `47d60799f0a7eabf39ec07db80bc76daf0ec26ae38a21acbdae6844deea5f56b`.
+The x64 CPU painter uses the projected egui-wgpu crate from the compiler
+directory. Its archive, WGSL and staging script changed, updating
+`cpu-source.zip` and `integrated-sources.json`. All seven ARM64 inputs
+are unchanged. Both indexes refer to the same selection run.
+
 At `499d6c01` two offline selections reproduced the same 20 files
 and receipt `9fc0adacc478d9dcbbfbbce9aab9b2bed285670954fab19e43ad1661bdb0deb5`.
 Regenerate both indexes together when the reviewed lock, additional
