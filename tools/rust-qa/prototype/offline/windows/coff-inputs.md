@@ -84,7 +84,7 @@ in different orders.
 ## Compare the hosted compiler with the local Windows guest
 
 The [Windows x64 reference build](../../../../../.github/workflows/rust-windows-x64-reference-link.yaml)
-compiles the archived `589014bd` editor and worker at the ordinary hosted
+defaults to the archived `0caf8165` editor and worker at the ordinary hosted
 compiler checkout path. For each program it compares the new image to the
 hash in the tested portable package and links the captured inputs again.
 Only `comparison.json` and `index.json` are retained in the candidate
@@ -92,6 +92,19 @@ artifact. A `matchesOriginal` value of `false` identifies a new compiler
 sample. Compare its ordered inputs with the local guest, and report
 separately whether either image matches the original ZIP. The private
 compiler DVD and raw Microsoft library files stay on their build machines.
+
+For `0caf8165`, inspect `comparison.json` under `nativeContributions`.
+The [observer](reference_link.py) checks the replay map against the
+index digest. It groups nonempty input sections for native object names
+by basename and section. It excludes Rust codegen units. LLD can omit the
+archive path from the map. Only a name unique across captured members
+and standalone inputs can identify an archive member here. Check the
+reported archive and member digest against the index. Keep ambiguous
+names open. Sizes are hexadecimal in the map and decimal in the report.
+These are mapped section sizes and can include zero-initialized data.
+They do not measure installed file size or establish permission to
+distribute the object. Preserve both JSON files for each role. No raw
+map, library or executable is uploaded by this workflow.
 
 The [archived-revision compiler run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48681725048)
 reproduced the exact editor and worker from the tested `589014bd` ZIP.

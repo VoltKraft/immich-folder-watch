@@ -16,11 +16,16 @@ DISCONNECT = 'd0e8d92e854256ad7416fcade700aa41049c9293'
 PREVIOUS = 'bcb582c189ec9a4f81e98ce75241614e716cdd5d'
 DIRECTORY_RECHECK = '6db1b8ece884a478711654c55f791936b1730699'
 EXCLUDED_SHUTDOWN = '56a250079d0ebbe4f2751c9714648ad801ea706e'
+SOURCE_BUILT = '0caf81653c615fa148419f7e68d19b46aa8a39ba'
 CANDIDATE = '07e3a7efc245916cccf2236985b6cb91d56fd93c'
 TARGET = 'x86_64-pc-windows-msvc'
 LINKER = '9f3aa9de13df67e33628e552f0560d72923b45d7c9f81f9f3cd2b8191f3c8e62'
 BINARIES = {'worker': 'immich-folder-watch-worker.exe', 'desktop': 'immich-folder-watch.exe'}
 IMAGES = {
+    SOURCE_BUILT: {
+        'worker': 'ca9d1eacad337726b5243a07c24b0c4e1f1d0346df868b20873471e11505573d',
+        'desktop': 'b967de412aea1b4e87f00f6360903e79b88ce797dc7e7a5614092b9d8a9e7859',
+    },
     CONTROL: {
         'worker': '9aa45e395d6d6195ca79dd4a98bf2add2f6ad0a1208cc12ff8a48be8d6223caa',
         'desktop': '9c31f2f63b5fc31d95afa62ac4980f6e78d397708130a1bbbfcbb7014183fff9',
@@ -47,6 +52,10 @@ IMAGES = {
     },
 }
 RECEIPTS = {
+    SOURCE_BUILT: {
+        'worker': 'df2043b0ea61a0afe50d2192ee732cc972381b2c61fbc4d2bd265a3eb82e390c',
+        'desktop': '43b94eed9434c367c6e6371864065634afed95bc35f2844501f8017f70e70421',
+    },
     CANDIDATE: {
         'worker': '191b51544bb41aff19dc51850d29ab0d7a39df3f66f23e4ba1fd39afff6354b5',
         'desktop': '5fb6bd0745f3ef98473b6a4119fe9aecb2d5678e782cf68eadeb9c1bc2eea0ec',
@@ -69,6 +78,10 @@ RECEIPTS = {
     },
 }
 RECEIPT_CONTENTS = {
+    SOURCE_BUILT: {
+        'worker': '5eaa465d29549f771dfeeb39cf687fd3343b7264678fc812b3ef5b394eca3129',
+        'desktop': 'cb7513aff2716eb8a628517b8daabd137896417e00da90728e0e762ec7df3a9a',
+    },
     CANDIDATE: {
         'worker': '09d8d9048553ee5f2dcf66daf7ed23329abe372b0e9acadc15b9f1cefa2eea09',
         'desktop': 'e1da69fbc8a717cdfc38b10ad9ff61493fb30d06ed07333c906afbd17083ecb8',
@@ -91,6 +104,14 @@ RECEIPT_CONTENTS = {
     },
 }
 SOURCE = {
+    SOURCE_BUILT: {
+        'run': 50535361290,
+        'compilerArtifactId': 17329800359,
+        'compilerArchiveSha256': '7fd1a7cf3fa78fb726fa4a42527ff5bf62f87e9923b284aff954b212a1d438e5',
+        'payloadArtifactId': 17328983460,
+        'payloadArchiveSha256': '1404bdeb8a18fb6f635ae5edcec5f099413b28d25f5bfab504a2575e5e4e16fb',
+        'packageSha256': '018fc3ae3b3668e01b55553a065157d7dc416f565f2c3716f7a932fe328a1348',
+    },
     CANDIDATE: {
         'run': 50489928554,
         'compilerArtifactId': 17310798243,
@@ -293,7 +314,42 @@ def receipt_contents(recorded):
     return hashlib.sha256(encoded).hexdigest()
 
 
-def report(revision, role, output, compiler, recorded, receipt_sha, index, artifacts=None):
+def native_contributions(link_map, facts):
+    """Match LLD's nonempty native input sections to unique captured member names."""
+    if hashlib.sha256(link_map).hexdigest() != facts['mapSha256']:
+        raise ValueError('Different COFF replay map')
+    candidates = {}
+    for path, record in facts['files'].items():
+        for member in record.get('members', [dict(name=path)]):
+            name = member['name'].replace('\\', '/').rsplit('/', 1)[-1].lower()
+            if name.endswith(('.obj', '.o')) and not name.endswith('.rcgu.o'):
+                candidates.setdefault(name, []).append((path, member))
+    result = {}
+    for line in link_map.decode('utf-8', errors='strict').splitlines():
+        fields = line.split(None, 3)
+        if len(fields) != 4:
+            continue
+        label, _, section = fields[3].rpartition(':(')
+        name = label.replace('\\', '/').rsplit('/', 1)[-1].lower()
+        if not name.endswith(('.obj', '.o')) or name.endswith('.rcgu.o') or not section.endswith(')'):
+            continue
+        size = int(fields[1], 16)
+        if size:
+            row = result.setdefault(name, dict(sections=Counter()))
+            row['sections'][section[:-1]] += size
+    for name, row in result.items():
+        matches = candidates.get(name, [])
+        row['candidates'] = len(matches)
+        if len(matches) == 1:
+            path, member = matches[0]
+            if 'members' in facts['files'][path]:
+                row.update(archive=path, memberSha256=member['sha256'])
+    if not result:
+        raise ValueError('No native object sections in the COFF replay map')
+    return result
+
+
+def report(revision, role, output, compiler, recorded, receipt_sha, index, artifacts=None, link_map=None):
     facts = json.loads(index)
     image_field = 'sha256' if role == 'worker' else 'executableSha256'
     if facts['linkerSha256'] != LINKER or facts['imageSha256'] != recorded[image_field]:
@@ -314,6 +370,8 @@ def report(revision, role, output, compiler, recorded, receipt_sha, index, artif
         result['matchesOriginal'] = result['matchesImage'] and result['matchesReceipt']
         if artifacts is not None and result['matchesOriginal']:
             result['repeatedTargetArchives'] = link_archives(artifacts, facts, recorded['compilerUnits'])
+    if link_map is not None:
+        result['nativeContributions'] = native_contributions(link_map, facts)
     output.mkdir(parents=True, exist_ok=False)
     (output/'index.json').write_bytes(index)
     (output/'comparison.json').write_text(json.dumps(result, indent=2)+'\n', encoding='utf-8')
@@ -348,7 +406,8 @@ def main(role, output, index_python, revision):
         subprocess.run([index_python, '-B', Path(__file__).with_name('coff_inputs.py'), 'index',
                         capture, directory/name, linker, indexed, '--linker-sha256', compiler['linkerSha256']], check=True)
         report(revision, role, output, compiler, recorded, hashlib.sha256(raw).hexdigest(),
-               (indexed/'index.json').read_bytes(), artifacts)
+               (indexed/'index.json').read_bytes(), artifacts,
+               (indexed/'replayed.map').read_bytes() if revision == SOURCE_BUILT else None)
 
 
 if __name__ == '__main__':

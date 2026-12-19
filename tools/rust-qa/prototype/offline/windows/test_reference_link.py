@@ -86,6 +86,25 @@ class ReferenceLinkTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             link.check_receipt(link.CANDIDATE, 'worker', {'linkerSha256': '0'*64}, receipt)
 
+    def test_nonempty_native_sections_need_a_unique_member_and_matching_map(self):
+        raw = (b'00001000 00000010 16 main.obj:(.text)\n'
+               b'00001010 00000002  1 MAIN.OBJ:(.text)\n'
+               b'00002000 00000008  1 crt/other.obj:(.rdata)\n'
+               b'00002008 00000004  1 unknown.o:(.data)\n'
+               b'0000200c 00000000  1 zero.obj:(.bss)\n'
+               b'00002010 00000001  1 rust.rcgu.o:(.data)\n')
+        facts = dict(mapSha256=hashlib.sha256(raw).hexdigest(), files={
+            'a.lib': dict(members=[dict(name=r'F:\crt\main.obj', sha256='a'*64), dict(name='other.obj')]),
+            'b.lib': dict(members=[dict(name='other.obj')])})
+        self.assertEqual(link.native_contributions(raw, facts), {
+            'main.obj': dict(sections={'.text': 18}, candidates=1, archive='a.lib', memberSha256='a'*64),
+            'other.obj': dict(sections={'.rdata': 8}, candidates=2),
+            'unknown.o': dict(sections={'.data': 4}, candidates=0)})
+        with self.assertRaisesRegex(ValueError, 'Different COFF'):
+            link.native_contributions(raw + b' ', facts)
+        with self.assertRaisesRegex(ValueError, 'No native'):
+            link.native_contributions(b'', dict(facts, mapSha256=hashlib.sha256(b'').hexdigest()))
+
     def test_compiler_and_payload_archives_match_the_candidate_manifest(self):
         manifests = Path(__file__).resolve().parents[5]/'docs/rust'
         for revision, pins in link.SOURCE.items():
@@ -99,7 +118,8 @@ class ReferenceLinkTests(unittest.TestCase):
     @patch('builtins.print')
     def test_exact_images_and_their_replayed_indexes(self, _):
         runs = {link.DISCONNECT: 50066321065, link.PREVIOUS: 50179344517, link.DIRECTORY_RECHECK: 50237958281,
-                link.EXCLUDED_SHUTDOWN: 50349548914, link.CANDIDATE: 50489928554}
+                link.EXCLUDED_SHUTDOWN: 50349548914, link.CANDIDATE: 50489928554,
+                link.SOURCE_BUILT: 50535361290}
         self.assertEqual(set(link.IMAGES), {link.CONTROL, *runs})
         for records in (link.SOURCE, link.RECEIPTS, link.RECEIPT_CONTENTS):
             self.assertEqual(records.keys(), runs.keys())
