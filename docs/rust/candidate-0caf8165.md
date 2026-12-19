@@ -137,6 +137,8 @@ the two embedded guards. The last JSON must report `recipeMatched=true`
 and `rebuilt=false`. Compare the four digests with the [package record](candidate-artifacts.md#source-built-installer-at-0caf8165).
 Run the [supplemental MSI license comparison](msi-license-0caf8165.md#repeat-the-supplemental-review)
 after verifying both original companions. Keep both versions.
+Check the [two hosted x64 link reports](wix-host-rights.md#hosted-x64-sections-at-0caf8165)
+against the native compiler and source archives.
 Check the [Microsoft review](wix-host-rights.md#separate-the-installed-programs-from-the-build-tools)
 and [operator history](wix-operator-history.md) separately. Neither a
 matching archive nor the private trial authorizes redistribution.

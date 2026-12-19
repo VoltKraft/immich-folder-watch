@@ -92,6 +92,12 @@ document intentionally withholds a complete list using `NOASSERTION`.
 Evidence for individual files and the selected matches remain available.
 No change to an SPDX field supplies a redistribution grant.
 
+The [hosted x64 reference links](wix-host-rights.md#hosted-x64-sections-at-0caf8165)
+reproduced both application images and both receipts byte for byte.
+They establish static VC contributions in both images. They also
+identify the retained native SQLite and ring objects in the worker.
+Apply these findings only to the matching x64 images.
+
 Before any distribution resolve the three outstanding rows, the
 [VC and SDK grants](wix-host-rights.md#crt-evidence-for-the-two-msis),
 [host and operator obligations](wix-operator-history.md#private-decision-record),

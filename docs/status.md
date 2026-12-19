@@ -51,8 +51,8 @@ requirement. Exclude `56a25007`. The x64 MSI upgrade predecessor is
 The separate [Windows ARM64 assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50535361716/job/155933187121)
 reported failure without step data. The log request returned HTTP 404.
 The cause is unknown. The [ordinary ARM64 compile](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50535361249)
-and the required ARM64 MSI passed. The separate feasibility workflow passed. Two Linux assessment jobs
-were still pending at the last check. No ARM64 runtime result is claimed.
+and the required ARM64 MSI passed. The separate feasibility workflow
+passed. Two Linux assessment jobs were still pending at the last check. No ARM64 runtime result is claimed.
 
 **RI-AC09 remains open.** The [regular worksheet](rust/cargo-regular-2.md)
 has zero pending source decisions. The [four-target readback](rust/candidate-0caf8165.md#reconcile-the-modified-archives)
@@ -75,6 +75,13 @@ and had the same 186 selected license text matches.
 
 The [Microsoft comparison](rust/wix-host-rights.md#crt-evidence-for-the-two-msis)
 separates direct runtime imports, SDK terms and static VC contributions.
+The [hosted x64 replay](rust/wix-host-rights.md#hosted-x64-sections-at-0caf8165)
+at `0edf2835` matched both images and both compiler receipts exactly.
+The maps identified 30 editor and 32 worker objects from the VC startup
+library and one configuration object from the VC runtime library in
+each program. Both inputs need a basis for linked-output redistribution.
+The worker also had mapped sections from SQLite and 24 ring objects.
+All twelve ring assembly objects matched the original crate.
 The [WiX operator history](rust/wix-operator-history.md#historical-workflow-inventory)
 now covers 81 previous vendor SDK runs, including four gaps in the Git
 record. All 162 Windows link logs matched. The next three runs used

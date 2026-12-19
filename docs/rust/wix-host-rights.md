@@ -368,6 +368,126 @@ with tempfile.TemporaryDirectory() as work:
 PY
 ```
 
+### Hosted x64 sections at 0caf8165
+
+The [compile-only reference run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50539768610)
+used observer `0edf2835` and the archived `0caf8165` product tree.
+The [link observer](../../tools/rust-qa/prototype/offline/windows/coff-inputs.md#compare-the-hosted-compiler-with-the-local-windows-guest)
+compared the ordinary compiler image and the image from the captured
+link. Both matched the installed file digest for each application.
+Both compiler receipts matched byte for byte. The two artifacts
+contain JSON only. No product executable ran.
+
+| Program | Original Actions archive SHA-256 | Captured Cargo targets with observed member names / input only / absent |
+| --- | --- | --- |
+| [Editor](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50539768610/artifacts/17331151375) | `8d98e19959718f841003885fbc764f22e07eb97583d1657b825fa4fe3a0d57ad` | 82 / 37 / 8 |
+| [Worker](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50539768610/artifacts/17331230427) | `8e8ed1ec84c6c36d78a88337c77ecd7c9bba18e80c392143863b7a630aaf6614` | 75 / 51 / 2 |
+
+The following counts require a nonempty mapped input section, a
+unique archive member, an observed member name and its recorded digest.
+The byte totals include zero-initialized data. The last column counts
+sections whose names begin with `.text`. Rust code generation units,
+direct imports and linker-generated content fall outside these counts.
+
+| Program | Input | Members | Section bytes | Code section bytes |
+| --- | --- | ---: | ---: | ---: |
+| Editor | `msvcrt.lib` | 30 | 4,365 | 2,867 |
+| Editor | `vcruntime.lib` | 1 | 8 | 0 |
+| Worker | `MSVCRT.lib` | 32 | 4,939 | 3,417 |
+| Worker | `vcruntime.lib` | 1 | 8 | 0 |
+| Worker | ring | 24 | 361,001 | 174,498 |
+| Worker | SQLite | 1 | 1,558,108 | 1,360,402 |
+
+Both VC archives and the UCRT import archive matched the historical
+hashes above. The two new images include `exe_main.obj` and
+`initializers.obj` from the VC startup library. The only mapped
+`vcruntime.lib` object is `softmemtag.obj` with eight bytes in
+`.00cfg`. Five additional editor and six additional worker startup
+objects were read without a nonempty section attributed to them.
+The separate runtime installer cannot resolve the licensing of
+these static contributions. The terms for linked results remain
+unresolved on the evidence above. No ARM64 map was collected.
+
+The worker's SQLite object and 24 ring native objects have nonempty
+sections. All twelve pregenerated ring NASM objects matched the
+original crate. Of the 28 native objects in the captured ring archive,
+four had neither an observed member name nor a mapped contribution.
+They end in `constant_time_test.o`, `curve25519_64_adx.o`, `gfp_p256.o`
+and `p256.o`. The test library directive alone had left this uncertain.
+Retain the [source credits](cargo-math-resolution.md#ring-grant-scope)
+regardless of the member selection.
+
+Repeat offline with Python 3.13 from the observer checkout after
+[verifying and extracting the original transfer](candidate-0caf8165.md#verify-the-transfer).
+Set `evidence` to the private review's `reference` directory or put the
+two original Actions ZIPs above into a new directory as `desktop.zip`
+and `worker.zip`. Use a fresh private directory for two original crates.
+Compare the output with the tables above. The editor import library
+also matched the original `windows_x86_64_msvc` archive. The counts
+refer only to x64. Keep the two JSON pairs with the review.
+
+```bash
+set -euo pipefail
+work=$(mktemp -d "$results/sections-XXXXXXXX")
+python3.13 -IB - "$area" "$evidence" "$work" <<'PY'
+import hashlib, json, sys, tarfile
+from collections import Counter
+from pathlib import Path, PureWindowsPath
+from zipfile import ZipFile
+
+sys.path[:0] = ["tools/rust-qa/prototype/offline", "tools/rust-qa/prototype/offline/windows"]
+import cargo_link_inputs as cargo
+import coff_provenance as coff
+import reference_link as link
+
+area, evidence, work = map(Path, sys.argv[1:])
+rev = link.SOURCE_BUILT
+pins = {"worker": "8e8ed1ec84c6c36d78a88337c77ecd7c9bba18e80c392143863b7a630aaf6614",
+        "desktop": "8d98e19959718f841003885fbc764f22e07eb97583d1657b825fa4fe3a0d57ad"}
+with tarfile.open(area/"windows-x64-sources/windows-x64-sources.tar", "r|") as kit:
+    for member in kit:
+        for crate in coff.CRATES:
+            name = crate + ".crate"
+            if member.name == "inputs/artifacts/rust/assessment-cache/registry/cache/reviewed/" + name:
+                with (work/name).open("xb") as out:
+                    out.write(kit.extractfile(member).read())
+originals = coff.original_objects(work)
+for role, pin in pins.items():
+    path = evidence/(role + ".zip")
+    source = "prototype-" + role
+    filename = "compiler.json" if role == "desktop" else "build.json"
+    raw = (area/"windows-compiler-x64"/source/filename).read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == link.RECEIPTS[rev][role]
+    units, ambiguous = cargo.windows_capture(path, pin, rev, role, link.IMAGES[rev][role],
+                                             link.RECEIPTS[rev][role], json.loads(raw))
+    assert not ambiguous
+    with ZipFile(path) as capture:
+        report = json.loads(capture.read("comparison.json"))
+        index = json.loads(capture.read("index.json"))
+    assert report["source"] == link.SOURCE[rev]
+    files = coff.normalized(index)[1]
+    if role == "desktop":
+        assert files[coff.IMPORT]["sha256"] == originals[coff.IMPORT]
+    else:
+        native = coff.native_objects(files, originals)
+        print("Unobserved ring objects", native["ring"]["unobserved"])
+    sizes, counts, code = Counter(), Counter(), Counter()
+    for name, row in report["nativeContributions"].items():
+        lib = Path(row["archive"]).name
+        record = files[lib]
+        assert row["candidates"] == 1
+        assert name in {n.lower() for n in record["observedMemberNames"]}
+        matches = [m for m in record["members"] if PureWindowsPath(m["name"]).name.lower() == name]
+        assert [m["sha256"] for m in matches] == [row["memberSha256"]]
+        counts[lib] += 1
+        sizes[lib] += sum(row["sections"].values())
+        code[lib] += sum(n for k,n in row["sections"].items() if k.startswith(".text"))
+    print(role, Counter(r["stage"] for r in units.values()))
+    for lib in sorted(counts):
+        print(lib, counts[lib], sizes[lib], code[lib], files[lib]["sha256"])
+PY
+```
+
 ### Local link check for 0caf8165
 
 **Not run on the local Windows x64 VM.** Use a disposable standard
