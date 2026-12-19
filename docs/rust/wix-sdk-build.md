@@ -41,7 +41,8 @@ Roslyn and .NET Framework support digests were checked separately against
 the [Windows SDK ZIP](https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.401/dotnet-sdk-10.0.401-win-x64.zip).
 These inputs differ from the upstream package graph. The source archive
 also supplies three Microsoft `mergemod.dll` files and two validation
-cubes. Their rights require [separate review](wix-license-07e3a7ef.md#full-upstream-sdk-build-inputs).
+cubes to the full layout. The [Microsoft review](wix-microsoft.md)
+explains their omission from the fixture variant.
 The diagnostic preserves the [SimpleJson](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/api/wix/WixToolset.Data/Json/SimpleJson.cs)
 Outercurve notice and MIT grant, .NET notices, individual NuGet metadata
 and available package license texts. This inventory does not establish
@@ -110,7 +111,13 @@ PowerShell 7, both .NET SDKs 6.0.428 and 10.0.401 in the same x64
 installation, Visual Studio with MSBuild and MSVC x64 host tools for
 x86, x64 and ARM64, and the Windows SDK including MC and RC. The older SDK
 provides .NET 6 references. Run only the compiler and package checks.
-Allow the pinned source TAR and the six NuGet support downloads.
+Allow the pinned source TAR, the six NuGet support downloads and byte
+ranges from both official .NET SDK ZIPs. Since `a5412015` the full
+compile-only layout also requires both versioned notice sets. Cloud
+staging verified 48 source and notice files for the full layout and 34
+for the fixture layout before compilation. These counts exclude compiler
+outputs. The new full 193-file build is **not run**. Use the
+[fixture procedure](#synthetic-msi-qualification) for direct binding.
 The [private workflow](../../.github/workflows/rust-wix-sdk-source.yaml)
 now uses the reduced fixture variant on `rewrite/rust`.
 
@@ -134,7 +141,7 @@ python -IB "$qa/wix_sdk_build.py" $tar $dotnet $vs > $receipt
 if ($LASTEXITCODE) { throw 'SDK build failed' }
 $r = Get-Content $receipt -Raw | ConvertFrom-Json -AsHashtable
 if ($r.managed.assemblies.Count -ne 26 -or $r.native.Count -ne 3 -or
-    $r.managed.bindings.Count -ne 5 -or $r.package.files.Count -ne 191 -or
+    $r.managed.bindings.Count -ne 5 -or $r.package.files.Count -ne 193 -or
     $r.package.id -ne 'Ifw.Private.WixSdk' -or $r.sdkExecuted -or
     $r.msiBuilt -or $r.signed) { throw 'Unexpected result' }
 foreach ($arch in 'x86','x64','arm64') {
@@ -185,9 +192,9 @@ The [private workflow](../../.github/workflows/rust-wix-sdk-source.yaml)
 now uses `--bind-fixtures`. The [binder](../../tools/rust-qa/prototype/msi/wix_sdk_bind.py)
 runs the independently built x64 CLI on Windows x64. No precompiled
 WiX package is used. It reads the 34 files back from the private package
-and verifies their hashes again after compilation. The second run also
-requires the first run's compiler digest **before execution**. Neither
-run stages MergeMod or the ICE databases. No Burn stubs enter the CLI
+and verifies their hashes again after compilation. Since the second run it
+requires the first run's compiler digest **before execution**. No
+fixture run stages MergeMod or the ICE databases. No Burn stubs enter the CLI
 directory. See [Microsoft inputs and operator checks](wix-microsoft.md)
 before any use beyond the private exercise.
 
@@ -195,14 +202,43 @@ before any use beyond the private exercise.
 | --- | --- | --- |
 | [1b1ac79d](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50528629730) | 177 files, shared .NET notices | `fbf281c9d5d69f50c8e1439ba64a288741d6518b93c21ff24108fc765c94dbad` |
 | [ff60a7f7](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50529315764) | 179 files, both versioned .NET notices | `9bd26f99461876718af18a72b66d87665f6c2d3125c07fe362429ce04569635e` |
+| [a5412015](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50531250021) | 179 files, enforced template, notices and binding | `128a8b1a4c7e5d32d4eff096300cfc93c5da941105eef6250b8c189c0a195552` |
+| [13ff2f92](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50531935779) | 179 files, two normalized packages | `cb3f3dc17ebaf8cdf97081e8a4f5ae8a6bc97c3c46dc6bb2f1ce431f71651f21` |
 
-Both hosted Windows builds produced identical managed, native and binding
+All four Windows builds produced identical managed, native and binding
 records. The package changed when the two shared notices were replaced
 with four version-specific texts. The [offline inspection](wix-microsoft.md)
 checks the full binding record against SHA-256
 `30ebca6211046c2e8319ac251d5b6fb6057ebb92ced48bd9e2e532ad2379baf3`
 over sorted, compact JSON without a final newline. This catches two
 identical but incorrect results as well as a failed repeat.
+
+The 179 payload entries at `ff60a7f7` and `a5412015` were identical.
+The temporary NuGet archives had different hashes,
+`5f9126d36eb2e9eb8fce2a0277116433a25b67aa7e85be3182c5c050823dd160`
+and `b93b2da942284a778d25d612c97633f164c1ac04bd08a74e9155ceda8250fad9`.
+Neither archive was retained. A separate .NET 10.0.401 Linux control
+with three inert members reproduced ZIP timestamp drift even after
+fixing input times. Four generated metadata entries differed in time.
+Their contents were identical. This isolates a source of variation
+without assuming it was the only one on Windows.
+
+From `13ff2f92` two NuGet pack invocations use separate output directories
+with one compiled layout. Each raw package is checked before rewriting
+the unsigned private ZIP in sorted order with stored entries, fixed
+permissions and a fixed timestamp. All members, including the four
+NuGet metadata files, are compared individually with the raw package.
+A change to the content or final archive fails the build. Four Linux
+controls with varying input times gave one stable archive digest.
+Only the normalized package supplies the binder. This check is separate
+from rebuilding the compiler and is never applied to a vendor package.
+
+On Windows at `13ff2f92` the two raw digests differed. Both normalized
+packages had SHA-256
+`e34cf0f5c7b5d8f9e48558d4e7145a3faf42698dc822e4dc392685cc82448938`.
+All 179 payload hashes and the entire binding record matched the
+previous build at `a5412015`. A separate Windows rebuild of the
+normalized archive has **not run**.
 
 Each build uses the unchanged guarded WXS generator and **inert text**
 for the twelve installed files and the guard. Synthetic product IDs,
@@ -227,6 +263,9 @@ python -IB "$qa/wix_sdk_build.py" $tar $dotnet $vs --bind-fixtures > $receipt
 if ($LASTEXITCODE) { throw 'Private MSI qualification failed' }
 $r = Get-Content $receipt -Raw | ConvertFrom-Json -AsHashtable
 $b = $r.binding
+if ($r.package.sha256 -ne 'e34cf0f5c7b5d8f9e48558d4e7145a3faf42698dc822e4dc392685cc82448938' -or
+    $r.package.sha256 -ne $r.package.repeatedSha256 -or
+    $r.package.rawPackSha256.Count -ne 2) { throw 'Private SDK repeat failed' }
 if (!$r.sdkExecuted -or !$r.msiBuilt -or $r.signed -or !$b.synthetic -or $b.installed -or
     $r.package.files.Count -ne 179 -or $b.compilerFiles -ne 34 -or
     $b.compilerSha256 -ne 'bd135c4886493bde562374afea559c5d19fbe5fd5d7dcfccb1d9622926bfa903') {

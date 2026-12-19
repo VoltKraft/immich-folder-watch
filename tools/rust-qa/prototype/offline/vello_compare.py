@@ -204,7 +204,7 @@ def write_sources(directory, files):
         dest.write_bytes(data)
 
 
-def compare(work, cache, build):
+def compare(work, cache, build, *, accuracy=False):
     kit = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'kit_sources.py'))
 
     def read(name, digest):
@@ -235,6 +235,9 @@ def compare(work, cache, build):
         src = ['--crate-name', name, f'{name}/src/lib.rs']
         run(*rustc, *common, *src, '--test', '-o', 'tests')
         run('./tests', '--test-threads=1')
+        if accuracy:
+            run(*rustc, *common, *src, '--test', '-O', '-o', 'accuracy')
+            run('./accuracy', '--ignored', '--exact', 'flatten_simd::tests::accuracy')
         run(*rustc, *common, *src, '--crate-type=rlib', '-O')
         run(*rustc, *cpu, '--extern', f'vello_common=lib{name}.rlib',
             '--crate-name', 'cpu_' + name, 'cpu/src/lib.rs', '--crate-type=rlib', '-O')
@@ -249,6 +252,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('cache', type=Path, help='directory with upstream .crate files')
     parser.add_argument('build', type=Path, help='desktop/debug/build directory')
+    parser.add_argument('--accuracy', action='store_true', help='also run the slow upstream LUT test optimized')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as temp:
-        compare(Path(temp), args.cache.resolve(), args.build.resolve())
+        compare(Path(temp), args.cache.resolve(), args.build.resolve(), accuracy=args.accuracy)

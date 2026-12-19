@@ -27,7 +27,8 @@ is AGPL-3.0-only. Preserve the full texts and dated changes.
 - **[vello_common 0.2.0](vello-projection.md)** uses MIT and BSD-3-Clause
   for the retained material. Replace the disputed curve mapping and
   subdivision, reword specification passages and preserve [credits](../../rust/audit/notices/vello-credits.txt).
-  Each version passed 156 tests with one upstream accuracy test ignored.
+  Both versions passed 156 default tests plus the separately enabled
+  exhaustive lookup-table test.
   Fallback, SSE4.2 and AVX2 matched within each backend on 16,640 curves
   and 512 synthetic raster images. No Neon or native Windows run was made.
 
@@ -48,8 +49,16 @@ Use Linux x64 with Python 3.13, Git, GNU coreutils, Rust 1.100.0 and
 summary.json](cargo-notice-review-07e3a7ef.md#offline-replay) and `inputs`
 to the extracted `rust-linux-inputs-x86_64` directory from the
 [private run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50529967655).
-Verify the archive before extraction. No media or external service is
-required for the replay.
+Save the [archive hashes](license-build-3d674467.sha256) from this
+review outside the package checkout and set `list` to that absolute
+path. The file postdates the package revision. With all ten original
+ZIPs in `archives`, run the following at the repository root before
+extraction. No media or external service is required for the replay.
+
+```bash
+set -euo pipefail
+(cd "$archives" && sha256sum --strict --check "$list")
+```
 
 ```bash
 set -euo pipefail
@@ -96,6 +105,53 @@ The [reader](../../tools/rust-qa/prototype/offline/notice-inventory.md)
 also reproduced the earlier three-archive x64 report, both nine-archive
 Linux notice reports and the older decision file with two open keys.
 Do not mix any of the three inventories.
+
+## Linux package checks
+
+The [private Linux build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50529967655)
+produced the following SHA-256 values.
+
+| File | Linux x64 | Experimental Linux ARM64 |
+| --- | --- | --- |
+| Portable tar.gz | `f733c03163306460e4748e6d09228278e8fc85acf6694a09129b5647278979e0` | `456a2af1632e4f415bb79c352bf5f6fe5df6929fb8672950a37096956d964762` |
+| third-party-notices.zip | `1ab9725eb70793f48406728e69b48cc40e38b597a7cbb3e3f528b674b25a86d4` | `932b22b080eff45b8369cbff192548dc801af975885b45e27fc327e4a9fe6fae` |
+| Flatpak | `a7d5d4d381492d78739372bb7c448e3e21ae9448c5e31810485d4cf0576d3b76` | `3195d1f5224c88cc5e8f3d5838e7b29c27b9ecd9a1838daf08fd42e7c7cda403` |
+
+Both source TARs and inventories matched the local files byte for byte.
+Both portable notice ZIPs regenerated exactly. The reader authenticated
+each of the eleven projections and 68 distinct supplemental excerpts at
+103 ranges in 85 files across 45 owners. Of 264 x64 and 263 ARM64 open
+SPDX Cargo entries, 255 and 254 matched historical decisions by original
+archive identity. The other nine include libm and the eight records in
+the new decision file. These decisions rely on the delivered changes.
+
+For x64, repackaging the binaries with Ubuntu tools reproduced both
+artifacts. Three known GLib and OSTree diagnostics about an unset remote
+recurred during Ubuntu import on Debian. An independent Debian 13
+reimport verified all 16 files at commit
+`295abc6d97e3a3b1ccddd4d089b0dfc2cb5d6fb91f3554e854736e48a3bc9e16`.
+The [six worker scenarios](license-build-01bab378.md#repeat-the-checks)
+passed with worker SHA-256
+`278b7dd7881229393d140d1b45f81bc0ff017ff4bb8559f77fec9951c1e38bf6`.
+Use the last loop in that procedure with the verified x64 worker.
+Use a fresh private home, loopback and a tmpfs with more than 1 GiB
+free. Repackaging does not test the independent recipient compile.
+
+All ten hosted ZIPs matched the Actions hashes. The isolated Immich
+3.4.2 trial preserved the transferred bytes without a duplicate after
+restart. The disconnect test and four Stop cases passed. In the two
+hosted GNOME runs, Quit exited normally twice, one asset remained
+after restart, and the Flatpak transferred one file and preserved its
+profile through uninstall. The four-target source-only notice check
+confirmed 34 Windows owners, 72 files, 85 ranges and 57 distinct
+excerpts on each architecture. Installed notices remain unverified.
+
+The [Linux x64 Plasma check](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50529967639)
+passed. In optional ARM64 runtime observations the Plasma accessibility
+proxy timed out in `get_role`. The [Windows ARM64 observer](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50529967607)
+reported `Waiting for the source HWND at its field center`. Neither is
+a successful desktop observation. The [ordinary Windows ARM64 compile](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50529967647)
+passed. No new Windows product package is claimed.
 
 ## Remaining local checks
 

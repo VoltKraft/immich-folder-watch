@@ -12,19 +12,35 @@ at 261 of 271. No SPDX conclusions changed.
   rounding functions. Sampled results matched down to NaN payloads
   on Linux x64. [Vello](rust/vello-projection.md) replaces the disputed
   subdivision code. Three CPU paths matched on curve segments and
-  raster images. Both kits and their compiler inputs carry the changes.
+  raster images. Both versions passed the exhaustive estimator check.
+  Both kits and their compiler inputs carry the changes.
 - Both four-target reviews matched. The Windows source rehearsal on
   Linux used synthetic compiler records and verified the vendor TARs.
   Cloud checks passed 778 selected Rust tests, six debug worker trials,
   the private TLS checks, isolated socket, mount and portal tests, and
-  four Stop cases after a committed upload.
-- [Two Windows builds](rust/wix-sdk-build.md#synthetic-msi-qualification)
+  four Stop cases after a committed upload. Ten Python suites ran
+  1,087 tests with 29 skips. Separate runs passed the four Flatpak
+  repository and two assembly isolation cases and all eleven pxfm checks.
+- [All ten Linux ZIPs](rust/cargo-regular-2.md#linux-package-checks)
+  matched. Linux x64 and experimental ARM64 both built. The x64
+  repack matched both archives. Three Ubuntu import diagnostics
+  recurred on Debian. A separate import verified all 16 files.
+  Both hosted GNOME checks, six packaged worker scenarios, Immich
+  3.4.2 and the disconnect and Stop trials passed.
+- All five Windows x64 compiler jobs, ordinary Ubuntu and Windows
+  ARM64, x64 Plasma and realtime passed. The optional ARM64 Plasma
+  observer timed out and Windows ARM64 missed its source window.
+  The broader native assessment was pending and the feasibility
+  run was cancelled at this snapshot.
+- [Private Windows builds](rust/wix-sdk-build.md#synthetic-msi-qualification)
   produced identical inert MSIs per target on x64 and experimental
   ARM64. The x64 compiler uses 34 source-built and support files.
   MergeMod and ICE assets are excluded. [Microsoft inputs](rust/wix-microsoft.md)
   matched 30 SDK support DLLs and both versioned notice sets in the
-  second build. Prior WiX use, actual tool licenses and redistribution
-  rights remain separate operator decisions.
+  last three builds. At `13ff2f92` two packaging attempts on the same
+  compiled files produced byte-identical normalized SDK archives.
+  Prior WiX use, tool licenses and redistribution rights remain
+  separate operator decisions.
 
 No new Windows product installer was built. Preserve the earlier
 `07e3a7ef` pair and exclude `56a25007`. Follow the

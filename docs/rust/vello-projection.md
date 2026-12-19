@@ -125,19 +125,26 @@ Use the original registry containing the pinned Vello archives. The
 script checks both archive digests, projects in memory, verifies the
 modified archive and links the direct dependencies selected by Cargo's
 build fingerprints. It uses a fresh temporary directory. Missing CPU
-features or ambiguous dependency outputs fail the comparison.
+features or ambiguous dependency outputs fail the comparison. Replace `cache`
+with the actual upstream cache path if different. Run the
+[Cloud tests](codex-cloud.md#run-checks) first to prepare the desktop
+debug inputs.
 
 ```sh
 root="$PWD/artifacts/rust"
 export PATH="$root/toolchain/bin:$PATH"
-cache="$root/gui-registry/0a4cc8dc3db5daee67b22898a0b4b3ca09a15fd157691e3d19eb72c134f885fe/registry/cache/reviewed"
-python3 -IB tools/rust-qa/prototype/offline/vello_compare.py "$cache" "$root/codex-cloud/desktop/debug/build"
+cache="$root/gui-registry/6180fb196854c578a398941baffb13c57983db14814a7fc34d4a87c7d0fab2ac/registry/cache/reviewed"
+python3 -IB tools/rust-qa/prototype/offline/vello_compare.py "$cache" "$root/codex-cloud/desktop/debug/build" --accuracy
 ```
 
 Cloud results on 2026-12-19 with `std` and the single-threaded CPU
 renderer matched the following expectations. Each source passed 156
 unit tests. The upstream exhaustive lookup-table test
-`flatten_simd::tests::accuracy` remained ignored and was **not run**.
+`flatten_simd::tests::accuracy` is ignored in the default suite.
+With `--accuracy` both optimized test binaries ran it separately and
+passed. It compares the lookup table with the power-based estimate
+for every finite binary32 input. This tests the estimator, independently
+of curve and raster output.
 Each backend compared 16,640 synthetic cubic paths, including the
 256-curve grid from the scalar trial, degenerate controls, near-flat
 curves, rotations, reflections and large and small scales. The grid

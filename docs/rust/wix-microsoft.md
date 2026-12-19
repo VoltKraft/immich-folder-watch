@@ -144,7 +144,10 @@ expected license but a notice file with SHA-256
 It matched neither official Windows ZIP. This establishes a file
 difference. It cannot identify the originating SDK. The fixture build
 from `ff60a7f7` selects both versioned paths independently. The earlier
-full diagnostic is historical evidence only.
+full diagnostic is historical evidence only. From `a5412015` the
+builder also enforces both notice sets in the compile-only mode and
+checks the reviewed template before each fixture compilation. It rejects
+a changed binding record before returning a successful receipt.
 
 ## Repeat the offline check
 
@@ -183,15 +186,17 @@ installed or executed for this comparison.
 | `64a865c5` | `90bde8826232d2240f7e10164ae86b43d03fad1aed74f1100ef61699109ad43a` | `6fa59ce7024c5a4407e361f94cd9cfd53143effd4f0c62c609ca97e2b994f897` | `71d9d8d5a4be70cdb5c6ab002fea16cd54e0bd421a5348c459df3fd8616a0a37` |
 | `1b1ac79d` | `281ca0cd1ea4488d0dd715a6d0a23956137ef553ceca94c5340aa4e035ede7b9` | `967ee60fe718271fcee34da7396bfbe1c9e5f10f04d4242dc59babbd0ab5bc61` | `f55a3a86a81a58ca21899112a513ff7f2ddb3ad050385719d63d652dcc005867` |
 | [`ff60a7f7`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50529315764) | `6ecc1118e11ec7fcc2a4d7dabc89cd96b1b67ded8a1357a58dcf9cac9856f222` | `66c76c8408d870b307e88c1a5d7205e5990aac934adc7b00d14eef5632cc3e18` | `c33bab32011c89152ce49ff81cf1f108562bb54fc414e7eafd037e4a15252cf4` |
+| [`a5412015`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50531250021) | `c39268c75b7e3fc98b8961e9439b8d90148ed961c8daa204c649d3a963b3ef26` | `15d0be1d818c0caa3ca882485459689827101637cb20f16d516840cde20953e3` | `9257af73d88b5a28c19144f7bdb20417ce2fd40b1c79dbc6d0fa3ac66ed2a2c9` |
+| [`13ff2f92`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50531935779) | `9b6dccbf2d22e8137d1ed3b8dfb8999e65a893d1b330358823139a5ee8076b40` | `4d02b9d7b2d1324d6cc48300dce8d583a5870df4e56866f257f53052d63f3a12` | `89bfe0c1343cc73c6563556b60c07ba8642b2519be220c1cba7b1641e232526d` |
 
 The original full receipt contains five distinct merge and validation
 assets. The fixture receipts must contain none. With fixture evidence the
 checker also recomputes the digest of the 34 x64 CLI files and requires
-the same MSI digest across two synthetic builds **per target**. In the
-`1b1ac79d` and `ff60a7f7` runs the x64 compiler set produced the same
+the same MSI digest across two synthetic builds **per target**. In all
+fixture runs the x64 compiler set produced the same
 SHA-256
 `bd135c4886493bde562374afea559c5d19fbe5fd5d7dcfccb1d9622926bfa903`.
-Both versioned notice sets in the latter run matched their Windows ZIPs.
+Both versioned notice sets from `ff60a7f7` onward matched their Windows ZIPs.
 The fixture is inert. Production payload binding, ICE validation, install,
 repair, upgrade, removal and native ARM64 execution were **not tested**
 by this check. ARM64 acceptance remains build-only.
