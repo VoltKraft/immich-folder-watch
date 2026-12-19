@@ -1,4 +1,6 @@
 """Portable controls for the distinction between the SDK layouts and actual product evidence."""
+from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -41,3 +43,54 @@ class PrivateReceipts(unittest.TestCase):
                           sourceSha256=review.sdk.WIX_SOURCE)
             with patch.object(review.sdk, 'verify_layout'), self.assertRaisesRegex(ValueError, 'identity'):
                 review.verify(record, reduced)
+
+    def test_require_the_reviewed_build_host_and_each_target_environment(self):
+        record = dict(native={arch: dict(versions=dict(
+            UCRTVERSION='10.0.26100.0', WINDOWSSDKVERSION='10.0.26100.0', VCTOOLSVERSION='14.52.37025',
+            VSCMD_ARG_HOST_ARCH='x64', VSCMD_ARG_TGT_ARCH=arch)) for arch in review.sdk.ARCHES})
+        review.hosted_build(review.HOST, record)
+        for key in review.HOST:
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'Visual Studio'):
+                review.hosted_build({**review.HOST, key: 'other'}, record)
+        for arch, data in record['native'].items():
+            for key in data['versions']:
+                with patch.dict(data['versions'], {key: 'other'}), self.assertRaisesRegex(ValueError, 'native SDK'):
+                    review.hosted_build(review.HOST, record)
+
+    def test_starter_requires_the_same_kernel_import_library_as_the_guard(self):
+        for arch, libs in review.STARTER_LIBS.items():
+            imports = {'kernel32.dll': ['ExitProcess']}
+            expected = {**libs, 'kernel32.lib': review.process_guard.LIBRARIES[arch]['kernel32.lib']}
+            record = dict(imports=imports, windowsSdk='10.0.26100.0', sdkImportLibrarySha256=expected)
+            self.assertEqual(review.check_starter(arch, record, imports), expected)
+            for key in expected:
+                with patch.dict(expected, {key: 'other'}), self.assertRaisesRegex(ValueError, 'starter'):
+                    review.check_starter(arch, record, imports)
+            with self.assertRaisesRegex(ValueError, 'starter'):
+                review.check_starter(arch, record, {})
+
+    def test_compare_every_link_and_native_resource_with_both_archives(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            payload = folder / 'windows-payload-arm64'
+            linked = folder / 'private-rust-msi-arm64-experimental'
+            selected = []
+            for name in ('process-guard/compiler.json', 'process-guard/process-guard.dll',
+                         'message-resource/compiler.json', 'message-resource/ImmichFolderWatchMessages.dll',
+                         'prototype.msi', 'sdk.json', 'host.json', 'build.json'):
+                if '/' in name:
+                    dirs = (folder / 'windows-compiler-arm64', payload)
+                else:
+                    dirs = (folder / 'windows-linked-arm64', linked)
+                for directory in dirs:
+                    path = directory / name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(name)
+                selected.append(path)
+            self.assertEqual(len(review.native_inputs(folder, 'arm64', payload, linked)), 3)
+            for path in selected:
+                original = path.read_bytes()
+                path.write_bytes(b'changed')
+                with self.subTest(path=path), self.assertRaisesRegex(ValueError, 'Different'):
+                    review.native_inputs(folder, 'arm64', payload, linked)
+                path.write_bytes(original)

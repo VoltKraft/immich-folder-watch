@@ -24,12 +24,18 @@ UPDATE_STAGES = (*STAGES[:-1], 'repair-update', 'uninstall')
 GUARDED_STAGES = ('install', 'repair', 'blocked', 'blocked-worker', 'upgrade', 'repair-update', 'uninstall')
 EVENT_DLL = 'ImmichFolderWatchMessages.dll'
 INSTALLED_CHECK = 'prototype_msi_installed.ps1'
+SOURCE_REVISION = '0caf81653c615fa148419f7e68d19b46aa8a39ba'
+SOURCE_SDK = 'e34cf0f5c7b5d8f9e48558d4e7145a3faf42698dc822e4dc392685cc82448938'
+SOURCE_BINDER = dict(host='x64', creator='WiX Dev Build (6.0.2.0)',
+                     compilerSha256='bd135c4886493bde562374afea559c5d19fbe5fd5d7dcfccb1d9622926bfa903',
+                     sourceSha256='9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30')
 INSTALLATION_CHECKS = {
     'd0e8d92e854256ad7416fcade700aa41049c9293': 'prototype_msi_installed_2370.ps1',
     'bcb582c189ec9a4f81e98ce75241614e716cdd5d': 'prototype_msi_installed_2395.ps1',
     '6db1b8ece884a478711654c55f791936b1730699': 'prototype_msi_installed_2407.ps1',
     '56a250079d0ebbe4f2751c9714648ad801ea706e': 'prototype_msi_installed_2420.ps1',
-    '07e3a7efc245916cccf2236985b6cb91d56fd93c': INSTALLED_CHECK,
+    '07e3a7efc245916cccf2236985b6cb91d56fd93c': 'prototype_msi_installed_2436.ps1',
+    SOURCE_REVISION: INSTALLED_CHECK,
 }
 OLD_EVENT_INPUTS = {
     'old.msi': '09ec368137a3e4b04446d457c506ac0cab8acd03b89a49db05e2a3d088d2a88c',
@@ -106,6 +112,8 @@ def stage_candidate(root, seed, receipt, old, old_build, new, new_build):
     pair = runpy.run_path(str(HERE/'candidate_msi_pair.py'))
     builds = pair['verify_pair'](directory)
     pair['verify_payload'](builds['new'], receipt)
+    for build in builds.values():
+        verify_sdk(build)
     if script := INSTALLATION_CHECKS.get(builds['new'].get('revision')):
         shutil.copyfile(HERE/script, directory/INSTALLED_CHECK)
     if 'processGuard' in builds['new']:
@@ -197,6 +205,16 @@ def verify_event_provider(observed, build):
                                            locale=1033, text='Native event resource: Grüße 二'))
 
 
+def verify_sdk(build):
+    """Match the SDK independently for each generation across the binder change."""
+    if build['revision'] == SOURCE_REVISION:
+        if (build['sdkSha256'] != SOURCE_SDK or build.get('sourceBinder') != SOURCE_BINDER
+                or not build.get('processGuard') or 'utilSha256' in build):
+            raise ValueError('Expected the source-built x64 binder and native process guard')
+    elif build['sdkSha256'] != EXPECTED['wix.nupkg'] or 'sourceBinder' in build:
+        raise ValueError('Unexpected SDK for a historical MSI')
+
+
 def verify_installed_check(row, build, media):
     script = INSTALLATION_CHECKS.get(build['revision'])
     if not script or row['stage'] not in ('upgrade', 'repair-update'):
@@ -255,7 +273,7 @@ def verify_native_outputs(directory, inputs):
             assert build['archiveSha256'] == EXPECTED[variant+'.zip']
             assert build['builderSha256'] == media['build.py']
             assert build['templateSha256'] == media['Prototype.wxs']
-        assert build['sdkSha256'] == EXPECTED['wix.nupkg']
+        verify_sdk(build)
         if candidate and 'processGuard' in build:
             # verify_pair has authenticated the complete MSI and its exact original build receipt.
             guard = build['processGuard']

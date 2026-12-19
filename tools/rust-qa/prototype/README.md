@@ -930,6 +930,20 @@ for the download reserve. Supply the extracted worker.
 python3 -B tools/rust-qa/prototype/trash_edit.py "$worker"
 ```
 
+For the separate Linux x64 refusal test use an isolated writable
+OverlayFS directory with the same free space. Verify the filesystem
+first. Do not select this mode after a failure on a supported volume.
+
+```sh
+test "$(stat -fc %T "$scratch")" = overlayfs
+TMPDIR="$scratch" python3 -B tools/rust-qa/prototype/trash_edit.py "$worker" --expect-rollback-refusal
+```
+
+OverlayFS supplies no reviewed persistent generation to this worker.
+Expect the restored mapping to stay active, the edited recovery file
+to keep its identity, the restored remote original to stay intact and
+two scans to report the missing local name without any transfer.
+
 The loopback peer removes a photo from the inventory and reports it in
 trash. A same-size edit with the old timestamp must stay visible. After
 restoring the original bytes, write through the editor handle after the

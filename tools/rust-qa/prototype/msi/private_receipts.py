@@ -10,11 +10,41 @@ if __name__ == '__main__':
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 import candidate
 import process_guard
+import build_windows_launcher as starter
 import wix_sdk_build as sdk
 from inventory import require, sha
 
 FULL = '115611b8934461bf42fafa78528f916ca054441ba25a202a7d2bda6764b910d4'
 DEPS = 'tools/net6.0/wix.deps.json'
+
+
+# Hosted SDK jobs only. A matching installation does not establish licensing rights.
+HOST = dict(runner='github-hosted', channel='VisualStudio.18.Release', imageVersion='20261213.340.1',
+            installationVersion='18.13.12503.80', displayVersion='18.13.0', image='win25-vs2026',
+            product='Microsoft.VisualStudio.Product.Enterprise')
+VC = '14.52.37025'
+# Starter inputs from the two independently archived 07e3a7ef native compiler jobs.
+STARTER_LIBS = {
+    'x64': {'shell32.lib': 'c6a7ee4c2f67832d9d73700ff778cddd818c57f5b5355195e0dea00b79d2fe8e',
+            'user32.lib': 'e86009160c44b11e57565e2eefa78d1e878dc12e50f760ef25bbea143b74a773'},
+    'arm64': {'shell32.lib': '87902710e52a1fd8ef6ebcf5aa314f5a34a6932fbac3419c4aa6ab8754aae395',
+              'user32.lib': '24f7f1657d77ba404218dc23b475902c4df179f0b3b1d7b9eef99af0de2830e9'},
+}
+
+
+def hosted_build(host, record):
+    require(host == HOST, 'Review the hosted Visual Studio installation')
+    for arch in sdk.ARCHES:
+        versions = dict(UCRTVERSION=process_guard.SDK, WINDOWSSDKVERSION=process_guard.SDK,
+                        VCTOOLSVERSION=VC, VSCMD_ARG_HOST_ARCH='x64', VSCMD_ARG_TGT_ARCH=arch)
+        require(record['native'][arch]['versions'] == versions, 'Review the native SDK and VC tools')
+
+
+def check_starter(arch, record, imports):
+    expected = {**STARTER_LIBS[arch], 'kernel32.lib': process_guard.LIBRARIES[arch]['kernel32.lib']}
+    require(record['windowsSdk'] == process_guard.SDK and record['sdkImportLibrarySha256'] == expected
+            and record['imports'] == imports, 'Review the starter import libraries')
+    return expected
 
 
 def compare_layouts(full, reduced):
@@ -54,12 +84,29 @@ def verify(record, reduced):
     return files
 
 
+def native_inputs(directory, arch, payload, linked):
+    """Match both native builds to the delivered records, including the experimental target."""
+    compiler = directory / ('windows-compiler-' + arch)
+    for name in ('process-guard/compiler.json', 'process-guard/process-guard.dll',
+                 'message-resource/compiler.json', 'message-resource/' + candidate.build.EVENT_DLL):
+        require((compiler / name).read_bytes() == (payload / name).read_bytes(), 'Different native input ' + name)
+    for name in ('prototype.msi', 'sdk.json', 'host.json', 'build.json'):
+        require((directory / ('windows-linked-' + arch) / name).read_bytes() == (linked / name).read_bytes(),
+                'Different linked input ' + name)
+    return {
+        starter.BINARY: compiler / 'prototype-worker/launcher-compiler.json',
+        'immich-folder-watch.exe': compiler / 'prototype-desktop/compiler.json',
+        'immich-folder-watch-worker.exe': compiler / 'prototype-worker/build.json',
+    }
+
+
 def check_product(directory, reference, arch, revision):
     """Use alongside inventory.py which checks the actual MSI, guard stream and cabinet."""
     linked = directory / ('private-rust-msi-' + ('x64' if arch == 'x64' else 'arm64-experimental'))
     payload = directory / ('windows-payload-' + arch)
     receipt = json.loads((linked / 'sdk.json').read_bytes())
     verify(receipt, True)
+    hosted_build(json.loads((linked / 'host.json').read_bytes()), receipt)
     for field in ('managed', 'native', 'binding'):
         require(receipt[field] == reference[field], 'Different product compiler or fixture evidence')
     facts = json.loads((linked / 'build.json').read_bytes())
@@ -74,7 +121,10 @@ def check_product(directory, reference, arch, revision):
     prefix = 'immich-folder-watch-windows-' + arch
     portable = payload / (prefix + '.zip')
     require(candidate.build.digest(portable) == facts['archiveSha256'], 'Different portable ZIP')
+    sources = native_inputs(directory, arch, payload, linked)
     imports = {}
+    directives = {}
+    libraries = {}
     with ZipFile(portable) as package, tempfile.TemporaryDirectory() as work:
         require(sorted(package.namelist()) == sorted(prefix + '/' + name for name in candidate.build.FILES),
                 'Unexpected portable files')
@@ -84,10 +134,27 @@ def check_product(directory, reference, arch, revision):
             data = package.read(prefix + '/' + name)
             require(sha(data) == facts['files'][name], 'Different executable')
             program.write_bytes(data)
-            machine = candidate.windows_codegen.MACHINES[candidate.TARGETS[arch]]
+            receipt_name = stem + '-compiler.json'
+            raw = package.read(prefix + '/' + receipt_name)
+            source = sources.pop(name)
+            require(raw == source.read_bytes() and candidate.build.digest(source.with_name(name)) == sha(data),
+                    'Different native compiler output for ' + name)
+            program_record = json.loads(raw)
+            target = candidate.TARGETS[arch]
+            require(sha(raw) == facts['files'][receipt_name] and program_record['target'] == target
+                    and program_record['revision'] == revision
+                    and program_record['codegen']['windowsSdk'] == process_guard.SDK
+                    and program_record['codegen']['vcToolsVersion'] == VC, 'Different native toolchain')
+            if name == starter.BINARY:
+                libraries = check_starter(arch, program_record, starter.inspect_image(program, target))
+            else:
+                directives[name] = program_record['compilerUnits']['nativeBuildDirectives']
+            machine = candidate.windows_codegen.MACHINES[target]
             imports[name] = sorted(process_guard.pe_imports(program, machine))
-    return dict(msi=facts['sha256'], guard=guard['sha256'], portable=facts['archiveSha256'],
-                importLibraries=guard['sdkImportLibrarySha256'], programImports=imports)
+    require(libraries and not sources, 'Incomplete native program comparison')
+    return dict(starterLibraries=libraries, msi=facts['sha256'], guard=guard['sha256'], portable=facts['archiveSha256'],
+                importLibraries=guard['sdkImportLibrarySha256'], programImports=imports,
+                nativeBuildDirectives=directives)
 
 
 def compare(full, fixture):
@@ -106,8 +173,12 @@ if __name__ == '__main__':
     parser.add_argument('--products', nargs=2, metavar=('EXTRACTED_DIRECTORY', 'REVISION'))
     args = parser.parse_args()
     fixture = json.loads(args.fixture.read_bytes())
-    result = compare(json.loads(args.full.read_bytes()), fixture)
+    full = json.loads(args.full.read_bytes())
+    result = compare(full, fixture)
     if args.products:
+        for path, record in ((args.full, full), (args.fixture, fixture)):
+            hosted_build(json.loads(path.with_name('host.json').read_bytes()), record)
+        result.update(host=HOST, vc=VC, windowsSdk=process_guard.SDK)
         directory, revision = args.products
         result.update(revision=revision, products={a: check_product(Path(directory), fixture, a, revision)
                                                   for a in ('x64', 'arm64')})

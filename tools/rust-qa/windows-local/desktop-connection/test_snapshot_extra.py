@@ -34,7 +34,9 @@ class SnapshotExtra(unittest.TestCase):
         self.args.receipt.write_text(json.dumps(dict(PIN, entries=HASHES)))
 
     def test_only_exact_package_pairs(self):
-        self.assertEqual(set(current.PACKAGES), set(batch.DEVICE_COMPILERS))
+        self.assertEqual(set(batch.DEVICE_COMPILERS),
+                         {current.PREVIOUS, current.DISCONNECT, current.SESSION_MONITOR, current.DIRECTORY_RECHECK,
+                          current.STOP_CONTROL, current.STOP_FIX})
         for trial in batch.EXTRA_OBSERVERS:
             observer = install.product_observer(trial)
             check = observer['check_package']
@@ -107,11 +109,22 @@ class SnapshotExtra(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'comparison input'):
             replay.control(dict(inputs, clockControl=previous.CONTROL), self.root, PIN)
 
+    def test_new_package_cannot_use_an_older_device_fixture(self):
+        revision = '0caf81653c615fa148419f7e68d19b46aa8a39ba'
+        self.assertNotIn(revision, batch.DEVICE_COMPILERS)
+        with self.assertRaisesRegex(ValueError, 'No matching device recovery compiler'):
+            device.diagnostic(revision)
+        with self.assertRaisesRegex(ValueError, 'No matching device recovery compiler'):
+            replay.extra_inventory(dict(trial=device.MODE), {}, dict(revision=revision), HASHES, None, self.root)
+
     def test_diagnostic_must_match_the_selected_observer_and_remain_available(self):
+        self.enterContext(patch.dict(PIN, revision=current.STOP_FIX, packageSha256=current.STOP_FIX_PACKAGE))
+        self.enterContext(patch.dict(HASHES, current.STOP_FIX_PAIR))
+        self.args.receipt.write_text(json.dumps(dict(PIN, entries=HASHES)))
         receipt, image = self.root/'compiler.json', self.root/device.GUI
         image.write_bytes(b'isolated QA image')
         qa = device.HERE.parents[1]/'windows-device-recovery'
-        facts = dict(fixture='windows-device-recovery-v1', revision=current.REVISION,
+        facts = dict(fixture='windows-device-recovery-v1', revision=current.STOP_FIX,
                      target='x86_64-pc-windows-msvc', observerRevision='2507487f1b9b52620a4eb63839a48be9ee4b0c46',
                      executableSha256=device.digest(image), lockSha256=device.LOCK,
                      registryReceiptSha256=device.REGISTRY, qaSha256={
@@ -119,11 +132,11 @@ class SnapshotExtra(unittest.TestCase):
         receipt.write_text(json.dumps(facts))
         with patch.dict(os.environ, IFW_QA_DEVICE_INPUT=str(self.root), IFW_QA_DEVICE_COMPILER_SHA256=device.digest(receipt)), \
                 patch.object(batch, 'package_pin', return_value=PIN), \
-                patch.dict(batch.DEVICE_COMPILERS, {current.REVISION: device.digest(receipt)}):
+                patch.dict(batch.DEVICE_COMPILERS, {current.STOP_FIX: device.digest(receipt)}):
             batch.check_offline(self.args, [device.MODE])
-            inputs = self.inventory(device.MODE, device.stage, current.REVISION)
+            inputs = self.inventory(device.MODE, device.stage, current.STOP_FIX)
             self.verify_inventory(inputs)
-            with patch.dict(batch.DEVICE_COMPILERS, {current.REVISION: 'a'*64}):
+            with patch.dict(batch.DEVICE_COMPILERS, {current.STOP_FIX: 'a'*64}):
                 with self.assertRaisesRegex(ValueError, 'Different device recovery build'):
                     batch.check_offline(self.args, [device.MODE])
                 with self.assertRaisesRegex(ValueError, 'Different device recovery build'):

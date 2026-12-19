@@ -25,7 +25,7 @@ class Peer(flow["Peer"]):
         super().do_GET()
 
 
-def trial(worker, home, peer, title, nested):
+def trial(worker, home, peer, title, nested, *, expect_refusal=False):
     media = home / "media"
     media.mkdir(parents=True)
     file = (media / "Summer" if nested else media) / "remote.jpg"
@@ -85,6 +85,20 @@ def trial(worker, home, peer, title, nested):
         db.execute("""UPDATE sync_entries SET status=0, tombstone_expires_at_utc=NULL,
                       last_synchronized_at_utc=? WHERE asset_id='remote-id'""", (before,))
     peer.assets["remote-id"]["trashed"] = False
+    if expect_refusal:
+        # Without a generation witness the missing original cannot authorize
+        # a tombstone. A second restart must still preserve both sides.
+        for _ in range(2):
+            report = call("scan", failure=True)
+            assert report["failed"] == 1 and not report["pending"]
+            assert not report["downloaded"] and not report["uploaded"]
+            error, = report["errors"]
+            assert error.startswith(str(file) + ": ") and error.endswith("(os error 2)"), error
+            assert state() == [("remote-id", 0)] and not peer.trash and not peer.uploads
+            assert not peer.assets["remote-id"]["trashed"] and peer.assets["remote-id"]["bytes"] == ORIGINAL
+            assert not file.exists() and os.path.samestat(first, recovered.stat()) and recovered.read_bytes() == EDIT
+        return dict(lateEditRetained=True, sameTimeEditRefused=True, rollbackReconciled=False,
+                    rollbackRefused=True, restarts=2, repeatedTransfers=0)
     assert call("scan")["failed"] == 0
     assert state() == [("remote-id", 1)] and not peer.trash and not peer.uploads
     assert recovered.read_bytes() == EDIT and not file.exists()
@@ -94,12 +108,15 @@ def trial(worker, home, peer, title, nested):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("worker", type=Path)
+    parser.add_argument("--expect-rollback-refusal", action="store_true",
+                        help="Linux OverlayFS only. Require safe refusal after restoring the old mapping.")
     args = parser.parse_args()
     with ThreadingHTTPServer(("127.0.0.1", 0), Peer) as peer, tempfile.TemporaryDirectory() as tmp:
         thread = threading.Thread(target=peer.serve_forever, daemon=True)
         thread.start()
         try:
-            print(json.dumps({mode: trial(args.worker.resolve(), Path(tmp) / mode, peer, title, nested)
+            print(json.dumps({mode: trial(args.worker.resolve(), Path(tmp) / mode, peer, title, nested,
+                                          expect_refusal=args.expect_rollback_refusal)
                               for mode, title, nested in (("named", "Summer", False), ("root", "", False),
                                                           ("subfolder", "", True))}, indent=2))
         finally:

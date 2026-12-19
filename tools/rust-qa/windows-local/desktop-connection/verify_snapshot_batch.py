@@ -101,6 +101,7 @@ def extra_inventory(inputs, child, pin, hashes, ntfs_inputs, controls=install.RE
         if trial == 'clock-notifications':
             params['archive'] = batch.options(trial, controls)['clock_control']
         if trial == 'device-recovery':
+            require(pin['revision'] in batch.DEVICE_COMPILERS, 'No matching device recovery compiler.')
             receipt = install.product_observer(trial)['RECEIPT']
             require(inputs['files'][receipt] == batch.DEVICE_COMPILERS[pin['revision']], 'Different device recovery build.')
             params['revision'] = pin['revision']

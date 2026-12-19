@@ -1,9 +1,14 @@
 """Windows x64 desktop pairs for standard-console observations."""
 
-REVISION = '07e3a7efc245916cccf2236985b6cb91d56fd93c'
-PACKAGE = 'b18bc0836512834a78d5a35eb29cf0c9218e8fcb8c8ff4de5e815f67096d609f'
-PAIR = {'immich-folder-watch.exe': 'b07cea3074b0fab14cc95c02c14f0fb63d4d0756b1a2a166655fda0856e78fb7',
-        'immich-folder-watch-worker.exe': 'bde4a2757a3d10119f9241c9fe38fca0ac475712a20dc05be27e95b72d42c5c3'}
+STOP_FIX = '07e3a7efc245916cccf2236985b6cb91d56fd93c'
+STOP_FIX_PACKAGE = 'b18bc0836512834a78d5a35eb29cf0c9218e8fcb8c8ff4de5e815f67096d609f'
+STOP_FIX_PAIR = {'immich-folder-watch.exe': 'b07cea3074b0fab14cc95c02c14f0fb63d4d0756b1a2a166655fda0856e78fb7',
+                 'immich-folder-watch-worker.exe': 'bde4a2757a3d10119f9241c9fe38fca0ac475712a20dc05be27e95b72d42c5c3'}
+
+REVISION = '0caf81653c615fa148419f7e68d19b46aa8a39ba'
+PACKAGE = '018fc3ae3b3668e01b55553a065157d7dc416f565f2c3716f7a932fe328a1348'
+PAIR = {'immich-folder-watch.exe': 'b967de412aea1b4e87f00f6360903e79b88ce797dc7e7a5614092b9d8a9e7859',
+        'immich-folder-watch-worker.exe': 'ca9d1eacad337726b5243a07c24b0c4e1f1d0346df868b20873471e11505573d'}
 
 # The excluded worker is retained only for historical comparisons.
 STOP_CONTROL = '56a250079d0ebbe4f2751c9714648ad801ea706e'
@@ -32,6 +37,7 @@ PREVIOUS_PAIR = {'immich-folder-watch.exe': '29b1bd67475950f7b6495b785ac21261872
                  'immich-folder-watch-worker.exe': 'd0de8ff8b87da88940e57c08a8abc33734a01985e44b2032f3c18446724d4b19'}
 
 PACKAGES = {REVISION: (PACKAGE, PAIR),
+            STOP_FIX: (STOP_FIX_PACKAGE, STOP_FIX_PAIR),
             STOP_CONTROL: (STOP_CONTROL_PACKAGE, STOP_CONTROL_PAIR),
             DIRECTORY_RECHECK: (DIRECTORY_RECHECK_PACKAGE, DIRECTORY_RECHECK_PAIR),
             SESSION_MONITOR: (SESSION_MONITOR_PACKAGE, SESSION_MONITOR_PAIR),
@@ -44,4 +50,5 @@ def check_package(revision, package, entries):
         expected, pair = PACKAGES[revision]
         if package == expected and all(entries.get(name) == value for name, value in pair.items()):
             return
-    raise ValueError('Expected the matching 07e3a7ef, 56a25007, 6db1b8ec, bcb582c1, d0e8d92e or bc7b7918 x64 desktop and worker.')
+    revisions = ', '.join(key[:8] for key in PACKAGES)
+    raise ValueError(f'Expected the matching x64 desktop and worker for one of {revisions}.')

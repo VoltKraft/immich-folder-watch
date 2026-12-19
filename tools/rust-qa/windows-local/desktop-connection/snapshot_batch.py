@@ -41,7 +41,9 @@ EXTRA_OBSERVERS = ('clock-notifications', 'album-names', 'device-recovery')
 STANDARD_OBSERVERS = ('no-tray', 'ntfs-unchanged', 'pipe-loss', 'session-end', *EXTRA_OBSERVERS)
 CONSUMER = 'desktop-consumer'
 NOTEBOOKS = {
-    candidate_pair.REVISION: ('cloud-1219', '98658f1f926cc66956bb903067b50a23351ad55d32038edde45e45744b7478a7',
+    candidate_pair.REVISION: ('cloud-1219', 'd717ff06ca21d248f78c1c1f562d2f07981fc78b1d13355e344adf4b36fb2bf1',
+                              'f7e9d3eec17d7073a458b2d02c909ec6b6b7ccccd574cb2e0629e10c640eec80'),
+    candidate_pair.STOP_FIX: ('cloud-1219', '98658f1f926cc66956bb903067b50a23351ad55d32038edde45e45744b7478a7',
                               '7dfa210b0ae903c10aff898c7cc31a0c50706122a7a505e92ee2e8284f9e0ced'),
     candidate_pair.DISCONNECT: ('local-1217', '4c8a1cd41bbfc7434230107e984a03f3cfa80bbf6ca8676e9d4cd09922e2381a',
                                 '7fc051200f720d6e8b9243430871d70e884ca31f856b38560f4efad2325d363e'),

@@ -38,11 +38,18 @@ class WorkerRefusalTests(unittest.TestCase):
                 root = Path(work)
                 source = root/'input'
                 source.write_bytes(b'fixture')
-                new = {'processGuard': {}} if guarded else {}
-                pair = dict(verify_pair=Mock(return_value={'old': {}, 'new': new}), verify_payload=Mock())
+                old = dict(revision='07e3a7efc245916cccf2236985b6cb91d56fd93c', sdkSha256=disc.EXPECTED['wix.nupkg'])
+                new = (dict(revision=disc.SOURCE_REVISION, sdkSha256=disc.SOURCE_SDK, sourceBinder=disc.SOURCE_BINDER,
+                            processGuard={'revision': disc.SOURCE_REVISION}) if guarded else
+                       dict(revision='earlier', sdkSha256=disc.EXPECTED['wix.nupkg']))
+                pair = dict(verify_pair=Mock(return_value={'old': old, 'new': new}), verify_payload=Mock())
                 with patch.object(disc.runpy, 'run_path', return_value=pair), patch.object(disc, 'create_evidence_disk'):
                     media = disc.stage_candidate(root, root, {}, source, source, source, source)
                 self.assertEqual(disc.trial_stages(media), disc.GUARDED_STAGES if guarded else disc.UPDATE_STAGES)
+                self.assertEqual(disc.INSTALLED_CHECK in media, guarded)
+                if guarded:
+                    self.assertEqual(media[disc.INSTALLED_CHECK], disc.sha(disc.HERE/disc.INSTALLED_CHECK))
+                    self.assertFalse(any(name.endswith('.nupkg') for name in media))
                 for name in ('upload_new_stop.py', 'worker_flow.py'):
                     self.assertEqual(name in media, guarded)
                     if guarded:

@@ -63,7 +63,7 @@ def diagnostic(revision):
         observer = '464b78a6cca10a61ae73cbe08b4190b7049bd4a2'
         sources['build.py'] = '2be2cbccfa4da8a7e2ccf340e389f820a17f403787b5ceb91d2454cdf3aedfbf'
     else:
-        require(revision == pins['REVISION'], 'Unknown device comparison.')
+        require(revision == pins['STOP_FIX'], 'No matching device recovery compiler for this revision.')
         observer = '2507487f1b9b52620a4eb63839a48be9ee4b0c46'
     folder = Path(os.environ['IFW_QA_DEVICE_INPUT'])
     receipt, exe = folder/'compiler.json', folder/GUI
