@@ -151,9 +151,8 @@ def check_build(args):
     ring = next(p for p in cargo.values() if p["name"] == "ring")
     inventory = json.loads(files["inventory.json"])
     corrected = [r for r in inventory["packages"] if "registryCorrection" in r]
-    if corrected:
-        row, = corrected
-        case.assertEqual(row["name"], "accesskit_unix")
+    for row in corrected:
+        case.assertIn(row["name"], {"accesskit_unix", "atspi-common"})
         selected = [p for p in cargo.values() if p["name"] == row["name"]]
         case.assertEqual(len(selected), int("linux" in args.target))
         if selected:
@@ -163,7 +162,11 @@ def check_build(args):
             details = json.loads(entry["sourceInfo"])
             case.assertEqual(details["registryCorrection"], row["registryCorrection"])
             case.assertEqual(details["compilerTree"], row["compilerTree"])
-            case.assertEqual(set(details["nativeCompiler"]["modules"]), {"src/atspi/bus.rs", "src/context.rs"})
+            if row["name"] == "accesskit_unix":
+                case.assertEqual(set(details["nativeCompiler"]["modules"]), {"src/atspi/bus.rs", "src/context.rs"})
+            else:
+                case.assertNotIn("nativeCompiler", details)
+                case.assertEqual(len(details["compilerTree"]["transformations"]), 5)
     if any(row["name"] == "md-5" for row in inventory["packages"]):
         active = [p for p in cargo.values() if p["name"] == "md-5"]
         case.assertEqual(len(active), int("linux" in args.target))

@@ -278,8 +278,9 @@ def check_native(args):
                 case.assertEqual(record["registryCorrection"], correction)
                 details = {"repository/" + p: h for p, h in correction["inputs"].items()}
                 case.assertCountEqual(record["reconstructionFiles"], details)
-                case.assertEqual({p.rsplit("/", 1)[-1] for p in paths},
-                                 {"accesskit-MIT", "accesskit-Apache-2.0", "accesskit-Chromium-BSD"})
+                grants = ({"LICENSE-APACHE2.txt", "LICENSE-MIT.txt"} if row["name"] == "atspi-common" else
+                          {"accesskit-MIT", "accesskit-Apache-2.0", "accesskit-Chromium-BSD"})
+                case.assertEqual({p.rsplit("/", 1)[-1] for p in paths}, grants)
                 expected.update(details)
             if row["name"] == "md-5":
                 case.assertTrue("linux" in args.target)

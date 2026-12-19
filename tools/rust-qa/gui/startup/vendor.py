@@ -4,6 +4,7 @@ import errno
 import json
 from pathlib import Path
 import sys
+import subprocess
 from tempfile import TemporaryDirectory
 
 HERE = Path(__file__).resolve().parent
@@ -13,13 +14,20 @@ sys.path.insert(0, str(QA / "combined-profile"))
 from sources import local_caches, locked, prepare_registry, read, sha256, write, yaml_prepare
 
 # Measured from the two locks against the original complete combined compiler-tree receipt.
-RECEIPT_SHA256 = "1fde2469c1e00f08882bb863eca1110eb1c45fe78fe55e4b7767fcd3db0388e3"
-CORRECTED_RECEIPT_SHA256 = "6a169a3b2c15a259d24ee23f10fc4625876808ae121e2edd15469ab1e96d0478"
+PRE_LOCKSTEP_STOCK_SHA256 = "1fde2469c1e00f08882bb863eca1110eb1c45fe78fe55e4b7767fcd3db0388e3"
+PRE_LOCKSTEP_RECEIPT_SHA256 = "6a169a3b2c15a259d24ee23f10fc4625876808ae121e2edd15469ab1e96d0478"
 GUI_RECEIPT_SHA256 = "0a4cc8dc3db5daee67b22898a0b4b3ca09a15fd157691e3d19eb72c134f885fe"
+RECEIPT_SHA256 = "1c0606bf5dd52fb519a598f8a8d787d3de09cd6ec4bd0d20298cd69828d99ea7"
+CORRECTED_RECEIPT_SHA256 = "6180fb196854c578a398941baffb13c57983db14814a7fc34d4a87c7d0fab2ac"
+STOCK_RECEIPTS = {
+    PRE_LOCKSTEP_RECEIPT_SHA256: PRE_LOCKSTEP_STOCK_SHA256,
+    CORRECTED_RECEIPT_SHA256: RECEIPT_SHA256,
+}
 GUI_LOCK_RECEIPTS = {
+    "d90aa5e24fd74d56f69a05bac0137f66741d3fabea4c19035e4fd1f971a1f7dc": CORRECTED_RECEIPT_SHA256,
     "6716b1cc5835c1fbec9c9485773bdacfd63c4f5d01568a9aa94a8839c2e81d25": GUI_RECEIPT_SHA256,
-    "bdda6dc843f34b90bbe9efd99c84e994fd293a5d6ad88c52f6c70ceb8ea97679": CORRECTED_RECEIPT_SHA256,
-    "bbc6ba2168c4ac35363a685c85404d526d0af06eb8a49ed04b72d005d5919539": CORRECTED_RECEIPT_SHA256,
+    "bdda6dc843f34b90bbe9efd99c84e994fd293a5d6ad88c52f6c70ceb8ea97679": PRE_LOCKSTEP_RECEIPT_SHA256,
+    "bbc6ba2168c4ac35363a685c85404d526d0af06eb8a49ed04b72d005d5919539": PRE_LOCKSTEP_RECEIPT_SHA256,
 }
 
 
@@ -31,11 +39,24 @@ def selected_inputs():
     return selected
 
 
+def historical_startup_inputs():
+    """Use the last reviewed lock containing upstream AT-SPI and its XML validators."""
+    with TemporaryDirectory() as work:
+        gui = Path(work)
+        path = gui / "Cargo.lock"
+        path.write_bytes(subprocess.check_output(
+            ["git", "cat-file", "blob", "867a40bbcd261108b159c0205151b245c8ca5ce6:tools/rust-qa/gui/Cargo.lock"],
+            cwd=ROOT))
+        if GUI_LOCK_RECEIPTS.get(sha256(path)) != PRE_LOCKSTEP_RECEIPT_SHA256:
+            raise ValueError("Unexpected historical GUI lock")
+        return locked(gui)
+
+
 def prepare(output, registries, fetch, *, selected=None, receipt_sha=RECEIPT_SHA256):
-    if receipt_sha not in {RECEIPT_SHA256, GUI_RECEIPT_SHA256, CORRECTED_RECEIPT_SHA256}:
+    if receipt_sha not in GUI_LOCK_RECEIPTS.values() and receipt_sha not in STOCK_RECEIPTS.values():
         raise ValueError("The requested directory source has no reviewed receipt")
     vendor, inputs = prepare_registry(output, registries, fetch, selected_inputs() if selected is None else selected,
-                                      jobs=2, stock=receipt_sha != CORRECTED_RECEIPT_SHA256)
+                                      jobs=2, stock=receipt_sha not in STOCK_RECEIPTS)
     receipt = output / "registry-sources.json"
     write(receipt, inputs)
     if sha256(receipt) != receipt_sha:
@@ -74,8 +95,8 @@ def compiler_directory(registry, gui=QA / "gui", *, stock=False):
     if lock not in GUI_LOCK_RECEIPTS:
         raise ValueError("The GUI lock has no reviewed compiler source inventory")
     expected = GUI_LOCK_RECEIPTS[lock]
-    if stock and expected == CORRECTED_RECEIPT_SHA256:
-        expected = RECEIPT_SHA256
+    if stock:
+        expected = STOCK_RECEIPTS.get(expected, expected)
     selected = locked(gui)
     cache = ROOT / "artifacts/rust/gui-registry" / expected
     if not cache.exists():
@@ -114,10 +135,16 @@ if __name__ == "__main__":
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--cache", action="append", type=Path, help="Cargo home with original registry/cache archives")
     parser.add_argument("--fetch", action="store_true", help="Fetch missing checksum-pinned public original crates")
-    parser.add_argument("--corrected", action="store_true", help="Prepare the ordinary Flatpak-capable compiler sources")
+    profile = parser.add_mutually_exclusive_group()
+    profile.add_argument("--historical-startup", action="store_true", help="Replay the original 385-archive startup trial")
+    profile.add_argument("--corrected", action="store_true", help="Prepare the ordinary Flatpak-capable compiler sources")
     args = parser.parse_args()
     output = args.output.resolve()
     if output.exists() or not output.is_relative_to(ROOT / "artifacts/rust"):
         parser.error("Use a new output directory below artifacts/rust")
+    receipt = CORRECTED_RECEIPT_SHA256 if args.corrected else RECEIPT_SHA256
+    selected = None
+    if args.historical_startup:
+        selected, receipt = historical_startup_inputs(), PRE_LOCKSTEP_STOCK_SHA256
     print(prepare(output, [home / "registry" for home in args.cache or local_caches()], args.fetch,
-                  receipt_sha=CORRECTED_RECEIPT_SHA256 if args.corrected else RECEIPT_SHA256))
+                  selected=selected, receipt_sha=receipt))

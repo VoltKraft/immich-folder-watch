@@ -24,6 +24,7 @@ from realtime import hyper_util_source
 import workspace_http
 from storage.evidence import sha256
 accesskit_source = importlib.import_module("gui.flatpak-accessibility.accesskit_source")
+atspi_source = importlib.import_module("gui.flatpak-accessibility.atspi_source")
 spec = importlib.util.spec_from_file_location("rw02_yaml_prepare", QA / "yaml/prepare.py")
 yaml_prepare = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(yaml_prepare)
@@ -141,14 +142,19 @@ def prepare_registry(work, registries, fetch, allowed, *, jobs=4, stock=False):
             hyper_util_source.original(work)
             return prefix, hyper_tree(receipt)
         corrected_adapter = (name, version) == accesskit_source.KEY and not stock
-        if corrected_adapter:
+        # Stock only controls the AccessKit comparison. Preserve pre-backport
+        # AT-SPI bytes when rebuilding a historical lock containing its macros.
+        backport = (name, version) == atspi_source.KEY and ("zbus-lockstep", "0.5.2") not in allowed
+        if backport:
+            files, changes = atspi_source.registry_files(archive, checksum)
+        elif corrected_adapter:
             files, changes = accesskit_source.registry_files(archive, checksum)
         else:
             files, changes = yaml_prepare.source_files(archive, prefix, checksum)
         hashes = {path: yaml_prepare.digest(data) for path, data in files.items()}
         filtered = yaml_prepare.digest(yaml_prepare.canonical(hashes))
         review = yaml.get((name, version))
-        if changes and not (review or corrected_adapter):
+        if changes and not (review or corrected_adapter or backport):
             raise ValueError(f"Unreviewed transformed input {prefix}")
         if review and (checksum != review["archive_sha256"] or filtered != review["filtered_tree_sha256"]
                        or changes != review["source_filter"]):

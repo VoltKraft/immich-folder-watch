@@ -12,7 +12,7 @@ BASE = "c63d91c42eae9f71f07a2d1816214a1e16609ef8"
 UPDATED = "bb3afd5bb27becb6ab1143861196acc004b9556a"
 UPDATED_YAML = "7c317d1ec009960a6ec7c279539c5380358de956b9846fde7a18ddc0b579f450"
 LOCK = "bdda6dc843f34b90bbe9efd99c84e994fd293a5d6ad88c52f6c70ceb8ea97679"
-CANONICAL_LOCK = "bbc6ba2168c4ac35363a685c85404d526d0af06eb8a49ed04b72d005d5919539"
+CANONICAL_LOCK = "d90aa5e24fd74d56f69a05bac0137f66741d3fabea4c19035e4fd1f971a1f7dc"
 CANONICAL_GUI = ("tools/rust-qa/gui", "1aa374e9c69411aeffabb1889f8856897914b6e65db9d353076a586ea7b0eb59",
                  "8016917e3c50db7aa5ec1cb7472e1f1056c833a1f7f5f1c1bfa459b7efd51f54")
 CANONICAL_LINUX_SOCKET = "c6468ae0d3489b5515b84e69dee2fd3492d61bfe6790e624abc74d9d9f882e24"
@@ -96,7 +96,7 @@ class StartupAudit:
         if self.vendor.parts[-3:] != ("registry", "src", "reviewed"):
             raise ValueError("Use the reviewed startup registry directory")
         inventory = self.vendor.parents[2] / "registry-sources.json"
-        receipt = registry.CORRECTED_RECEIPT_SHA256 if canonical else registry.RECEIPT_SHA256
+        receipt = registry.CORRECTED_RECEIPT_SHA256 if canonical else registry.PRE_LOCKSTEP_STOCK_SHA256
         if source_profile.sha(inventory) != receipt:
             raise ValueError("The compiler source inventory differs from the selected GUI profile")
         self.registry = json.loads(inventory.read_bytes())
@@ -142,6 +142,9 @@ class StartupAudit:
         archive = self.vendor.parents[1] / "cache/reviewed" / (key + ".crate")
         if key == "base64-0.23.1":
             files, changes = yaml_prepare.source_files(archive, key, checksum)
+        elif key == "atspi-common-0.13.0":
+            from sources import atspi_source
+            files, changes = atspi_source.registry_files(archive, checksum)
         elif key == "accesskit_unix-0.24.1":
             from sources import accesskit_source
             files, changes = accesskit_source.registry_files(archive, checksum)

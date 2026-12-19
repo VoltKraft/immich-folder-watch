@@ -11,6 +11,19 @@ import unix_adapter
 
 
 class ProfileControls(unittest.TestCase):
+    def test_backport_rejects_missing_edits_or_changed_license(self):
+        review = json.loads(unix_adapter.atspi_source.REVIEW.read_bytes())
+        tree = dict(originalSha256=review["archiveSha256"], files=review["compilerTree"]["files"],
+                    compilerTreeSha256=review["compilerTree"]["sha256"],
+                    transformations=[dict(path=k, **v) for k, v in sorted(review["files"].items())])
+        record = unix_adapter.atspi_correction(tree, review["notices"])
+        self.assertEqual(len(record["inputs"]), 2)
+        for key in ("originalSha256", "compilerTreeSha256", "files", "transformations"):
+            with self.subTest(field=key), self.assertRaisesRegex(ValueError, "AT-SPI"):
+                unix_adapter.atspi_correction({**tree, key: None}, review["notices"])
+        with self.assertRaisesRegex(ValueError, "AT-SPI"):
+            unix_adapter.atspi_correction(tree, {"LICENSE-MIT.txt": "changed"})
+
     def test_native_library_needs_both_modified_adapter_inputs(self):
         source = unix_adapter.SOURCE
         modules = ["src/atspi/bus.rs", "src/context.rs"]

@@ -1,11 +1,11 @@
 {
-  "allCompilerTreesSha256": "412114dcbf38c8da79cb63dfa5734d0fe7495dad95e908bda751cb954bdd1bad",
-  "inventorySha256": "1fa82a8a66869ec52d0fe7e22b4ee4dec18452fcfd5673754fa7911562626489",
-  "lockSha256": "ff44785e595316c7182d7a020b5904f632c67fa0ac0e8d5d239c684794c00793",
-  "registryLockCount": 472,
+  "allCompilerTreesSha256": "bad26c7e34515d97ee603f4eb0d486a7fdfd835d83d81e83171965ef4bbb5db5",
+  "inventorySha256": "36f93a56003df7e337c46da1eb42380d399de156ad90d58baf70527cd558cfcb",
+  "lockSha256": "7e95c6f350f3e00b0832031755ab000458863b9140d79d67ba9e5160c3836819",
+  "registryLockCount": 469,
   "summary": {
-    "activeExternalPackages": 352,
-    "buildScriptOrMacroPackages": 69,
+    "activeExternalPackages": 349,
+    "buildScriptOrMacroPackages": 68,
     "fonts": 5,
     "multiVersion": {
       "calloop": [
@@ -68,12 +68,12 @@
       ]
     },
     "native": 509,
-    "notices": 642,
+    "notices": 639,
     "protocols": 101,
-    "registryPackages": 348,
+    "registryPackages": 345,
     "shaders": 16,
-    "sourceAttributionBlocks": 1258,
-    "sourceAttributionFiles": 2025,
+    "sourceAttributionBlocks": 1256,
+    "sourceAttributionFiles": 2023,
     "supplementalNoticeFiles": 40
   },
   "targets": {
@@ -98,7 +98,7 @@
     },
     "aarch64-unknown-linux-gnu": {
       "individualPackageCounts": {
-        "gui": 250,
+        "gui": 247,
         "linux-services": 70,
         "performance/worker": 25,
         "portal-dialog": 118,
@@ -111,10 +111,10 @@
         "syn 3.0.10"
       ],
       "newlyActiveFeatures": {},
-      "normalBuildFeatureSetsSha256": "f22518809b99b3f69a1817a676805d95c2f70cb7cc3d0b6c46a06ed44ff81fe9",
-      "packages": 337,
-      "registryPackages": 327,
-      "treeSha256": "32395145b32ecba819d8c78523a32f191907d6ed3e51589fae2e73d3e52820b9"
+      "normalBuildFeatureSetsSha256": "0034a014d4939aae0b4dcebd439f04d63cba2b3914aaf5d27be880b3ad0efa4c",
+      "packages": 334,
+      "registryPackages": 324,
+      "treeSha256": "0a61386f752a4c76d1d53db786d50245be68a7fd3fe83b2a1005b31726290d1b"
     },
     "x86_64-pc-windows-msvc": {
       "individualPackageCounts": {
@@ -137,7 +137,7 @@
     },
     "x86_64-unknown-linux-gnu": {
       "individualPackageCounts": {
-        "gui": 251,
+        "gui": 248,
         "linux-services": 70,
         "performance/worker": 26,
         "portal-dialog": 118,
@@ -150,10 +150,10 @@
         "syn 3.0.10"
       ],
       "newlyActiveFeatures": {},
-      "normalBuildFeatureSetsSha256": "62e26a16fe3939da5bc22afa8fa2ca617c099dd32b3e763919c7423b295037a9",
-      "packages": 338,
-      "registryPackages": 328,
-      "treeSha256": "11c99a1f1ba30dd075c1082c4b0da3df731ed9d8e5e63f10561713d31004c7b9"
+      "normalBuildFeatureSetsSha256": "f2b4eba605dbe7b1327b278dc505102294d0c5e11712f020bd54fdb29f6cba81",
+      "packages": 335,
+      "registryPackages": 325,
+      "treeSha256": "f13f94fa618018c802cd18e257be1d57b6fd87f970bbf32e3a033050ed9990df"
     }
   }
 }

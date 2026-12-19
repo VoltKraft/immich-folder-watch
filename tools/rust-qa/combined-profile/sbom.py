@@ -192,16 +192,23 @@ def verify(receipt, files, revision, target):
         if "registryCorrection" not in row:
             continue
         import unix_adapter
-        require(row["name"] + "-" + row["version"] == unix_adapter.CRATE, "Unexpected registry correction")
+        crate = row["name"] + "-" + row["version"]
+        require(crate in (unix_adapter.CRATE, unix_adapter.ATSPI), "Unexpected registry correction")
         correction = row["registryCorrection"]
-        paths = {p.relative_to(ROOT).as_posix() for p in unix_adapter.reconstruction_inputs()}
+        inputs = unix_adapter.atspi_inputs() if crate == unix_adapter.ATSPI else unix_adapter.reconstruction_inputs()
+        paths = {p.relative_to(ROOT).as_posix() for p in inputs}
         require(set(correction["inputs"]) == paths and
                 all(sources.get(path) == value for path, value in correction["inputs"].items()),
                 "Missing the patch, source review or reconstructor in the compiler witness")
-        tree = trees[unix_adapter.CRATE]
+        tree = trees[crate]
         require(tree == row["compilerTree"] and tree["originalSha256"] == row["archiveSha256"],
-                "Changed AccessKit Unix compiler tree")
+                "Changed accessibility compiler tree")
         key = row["name"] + " v" + row["version"]
+        if crate == unix_adapter.ATSPI:
+            require((key in features) == ("linux" in target)
+                    and not any(k.startswith(("zbus-lockstep", "zbus_xml ")) for k in features),
+                    "Unexpected AT-SPI dependency graph")
+            continue
         if "linux" in target:
             proof = native["accesskitUnix"]
             library = unix_adapter.compiled_library(files["build.log"].decode(), target)
@@ -414,7 +421,7 @@ def assemble(receipt, result_hash, files, revision, target, supplemental=None):
         else:
             row = checked[key]
             entry = external_package(key, row, extracted)
-            if "registryCorrection" in row:
+            if "registryCorrection" in row and row["name"] == "accesskit_unix":
                 details = json.loads(entry["sourceInfo"])
                 details["nativeCompiler"] = receipt["native"]["accesskitUnix"]
                 entry["sourceInfo"] = canonical(details)

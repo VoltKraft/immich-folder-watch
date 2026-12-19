@@ -68,8 +68,8 @@ def original(stock):
     fonts = ROOT / "rust/assets/fonts"
     if (data["target"] != TARGET or sha256(binary) != data["binary_sha256"]
             or sha256(stream) != data["compilerStreamSha256"] or sha256(graph) != data["graphSha256"]
-            or sha256(stock / "gui-registry-sources.json") != supply.RECEIPT_SHA256
-            or data["registryReceiptSha256"] != supply.RECEIPT_SHA256 or data["sources"] != source_hashes
+            or sha256(stock / "gui-registry-sources.json") != supply.PRE_LOCKSTEP_STOCK_SHA256
+            or data["registryReceiptSha256"] != supply.PRE_LOCKSTEP_STOCK_SHA256 or data["sources"] != source_hashes
             or {p.name: sha256(p) for p in fonts.glob("*.ttf")} != data["fonts"]
             or sha256(fonts / "OFL-1.1.txt") != data["font_notice"]):
         raise ValueError("The ordinary upstream editor, compiler inputs or feature report changed")
@@ -96,7 +96,7 @@ def stage(stock, directory, out):
             raise ValueError(f"Original text source differs for {name}")
         shutil.copytree(original, project / relative)
     inventory = directory.parents[2] / "registry-sources.json"
-    if sha256(inventory) != supply.RECEIPT_SHA256:
+    if sha256(inventory) != supply.PRE_LOCKSTEP_STOCK_SHA256:
         raise ValueError("Expected the source-bound GUI and YAML directory registry")
     selected = locked(gui)
     catalog = read(inventory)
@@ -161,7 +161,7 @@ def verify_candidate(binary, receipt, expected_sha):
     pins = read(accesskit_source.REVIEW)
     if (native["target"] != TARGET or native["originalReceiptSha256"] not in (RECEIPT, CURRENT_RECEIPT)
             or adapter != {**pins, "originalReceiptSha256": native["originalReceiptSha256"],
-                           "vendorReceiptSha256": supply.RECEIPT_SHA256}
+                           "vendorReceiptSha256": supply.PRE_LOCKSTEP_STOCK_SHA256}
             or sha256(binary) != native["binarySha256"] or sha256(out / "compiler.jsonl") != native["unitsSha256"]
             or sha256(out / "adapter.json") != native["adapterSha256"] or sha256(PATCH) != adapter["patchSha256"]
             or source_profile.tree_info(gui / PRIVATE) != adapter["compilerTree"]

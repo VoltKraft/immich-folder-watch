@@ -4,7 +4,7 @@ from pathlib import PurePosixPath
 import re
 import shutil
 
-from sources import ROOT, accesskit_source, read, sha256
+from sources import ROOT, accesskit_source, atspi_source, read, sha256
 
 
 CRATE = "-".join(accesskit_source.KEY)
@@ -25,6 +25,25 @@ def correction(tree, notices):
         raise ValueError("The corrected AccessKit Unix compiler inputs differ from the review")
     return {"upstreamRevision": review["sourceRevision"], "inputs": {
         path.relative_to(ROOT).as_posix(): sha256(path) for path in reconstruction_inputs()}}
+
+
+ATSPI = "-".join(atspi_source.KEY)
+
+
+def atspi_inputs():
+    return (atspi_source.REVIEW, atspi_source.REVIEW.with_name("atspi_source.py"))
+
+
+def atspi_correction(tree, notices):
+    review = read(atspi_source.REVIEW)
+    changes = [dict(path=name, **row) for name, row in sorted(review["files"].items())]
+    if (tree["transformations"] != changes or len(changes) != 5
+            or tree["originalSha256"] != review["archiveSha256"]
+            or tree["compilerTreeSha256"] != review["compilerTree"]["sha256"]
+            or tree["files"] != review["compilerTree"]["files"] or notices != review["notices"]):
+        raise ValueError("The AT-SPI compiler inputs differ from the review")
+    return {"upstreamRevision": review["sourceRevision"], "upstreamFix": review["upstreamFix"],
+            "inputs": {path.relative_to(ROOT).as_posix(): sha256(path) for path in atspi_inputs()}}
 
 
 def compiled_library(log, target):

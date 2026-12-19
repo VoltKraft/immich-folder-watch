@@ -106,6 +106,7 @@ def compile_gui(args, build, staging):
                HERE / "startup/audit_profile.py", HERE / "source_profile.py",
                HERE / "flatpak-accessibility/accesskit_source.py", HERE / "flatpak-accessibility/source-review.json",
                HERE / "flatpak-accessibility/application-bus.patch",
+               HERE / "flatpak-accessibility/atspi_source.py", HERE / "flatpak-accessibility/atspi-review.json",
                HERE.parent / "combined-profile/sources.py", HERE.parent / "yaml/prepare.py",
                HERE.parent / "audit-graph.py", HERE.parent / "storage/evidence.py"]
     original_sources = source_digests(sources)

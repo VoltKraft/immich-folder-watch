@@ -44,6 +44,7 @@ def source_witness():
              QA / "realtime/hyper-util-connect.patch", QA / "windows-local/combined.py", QA / "realtime/guest.py"]
     files += list((ROOT / "rust/audit").glob("*.json"))
     files.extend(unix_adapter.reconstruction_inputs())
+    files.extend(unix_adapter.atspi_inputs())
     files += [p for d in SPIKES for p in [QA / d / "Cargo.toml", QA / d / "Cargo.lock"]]
     files += [QA / d / "inputs.json" for d in ("storage", "yaml", "realtime")]
     files += [QA / "workspace_http.py", QA / "workspace-http/content-decoders.json"]

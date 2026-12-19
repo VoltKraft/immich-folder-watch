@@ -174,19 +174,24 @@ def patched_inputs(row, revision, members, text_review):
                              row["archiveSha256"] == text_review["baseCrates"][name], "Unreviewed GUI text changes")
         return reconstruction
     if row.get("registryCorrection"):
-        path = "tools/rust-qa/gui/flatpak-accessibility/source-review.json"
-        review = json.loads(sbom.blob(revision, path))
-        sbom.require(name == "accesskit_unix" and review["archiveSha256"] == row["archiveSha256"]
-                     and unix_adapter.correction(row["compilerTree"], row["supplementalNotices"]) == row["registryCorrection"],
-                     "Unreviewed AccessKit correction")
+        atspi = name == "atspi-common"
+        sbom.require(atspi or name == "accesskit_unix", "Unexpected registry correction")
+        filename = "atspi-review.json" if atspi else "source-review.json"
+        review = json.loads(sbom.blob(revision, "tools/rust-qa/gui/flatpak-accessibility/" + filename))
+        correction = (unix_adapter.atspi_correction(row["compilerTree"], row["notices"]) if atspi else
+                      unix_adapter.correction(row["compilerTree"], row["supplementalNotices"]))
+        sbom.require(review["archiveSha256"] == row["archiveSha256"] and correction == row["registryCorrection"],
+                     "Unreviewed accessibility correction")
         crate = name + "-" + row["version"]
-        directory = CACHE / "gui-registry" / vendor.CORRECTED_RECEIPT_SHA256 / "registry/src/reviewed"
+        lock = sbom.sha(sbom.blob(revision, "tools/rust-qa/gui/Cargo.lock"))
+        directory = CACHE / "gui-registry" / vendor.GUI_LOCK_RECEIPTS[lock] / "registry/src/reviewed"
         vendor.verify_sources(directory, {(name, row["version"]): row["archiveSha256"]}, {crate: row["compilerTree"]})
-        for path, change in review["files"].items():
-            actual = (directory / crate / path).read_bytes()
-            spans = row["sourceAttributions"][path]
-            sbom.require(spans["sha256"] == change["before"], "Changed original AccessKit attribution")
-            members.update(source_notices.excerpt_members({**spans, "sha256": change["after"]}, actual))
+        if not atspi:
+            for path, change in review["files"].items():
+                actual = (directory / crate / path).read_bytes()
+                spans = row["sourceAttributions"][path]
+                sbom.require(spans["sha256"] == change["before"], "Changed original AccessKit attribution")
+                members.update(source_notices.excerpt_members({**spans, "sha256": change["after"]}, actual))
         return review
     return None
 

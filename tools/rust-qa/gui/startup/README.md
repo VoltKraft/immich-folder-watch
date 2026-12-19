@@ -11,6 +11,10 @@ path. The source change is in [language.patch](language.patch). The signed
 
 ## Offline inputs
 
+Use `--historical-startup` and a checkout containing commit `867a40bb`
+to reconstruct this original comparison. The [current AT-SPI backport](../../../../docs/rust/zbus-lockstep-resolution.md)
+uses a separate 382-archive registry for the new desktop.
+
 The standalone renderer lock and YAML lock contain the 385 original registry
 archives used by this candidate. Their compiler trees contain 20,517 files. The combined review authenticates their
 original archives and compiler trees. Its existing YAML filter removes the
@@ -40,7 +44,7 @@ worker inputs.
 
 ```sh
 area=artifacts/rust/combined-profile
-python3 -B tools/rust-qa/gui/startup/vendor.py --output "$area/startup-vendor"
+python3 -B tools/rust-qa/gui/startup/vendor.py --historical-startup --output "$area/startup-vendor"
 python3 -B tools/rust-qa/gui/startup/qualify.py \
   --vendor "$area/startup-vendor/registry/src/reviewed" \
   --combined-receipt "$area/runs/digest-native-2f63c15" \

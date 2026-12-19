@@ -142,7 +142,7 @@ def run(cache, build, *, startup_vendor=None, combined_receipt=None, original_co
     registry_receipt = trial / "registry-sources.json"
     shutil.copyfile(receipt, registry_receipt)
     digest = sha(registry_receipt)
-    expected = (vendor.RECEIPT_SHA256 if startup_vendor is not None else
+    expected = (vendor.PRE_LOCKSTEP_STOCK_SHA256 if startup_vendor is not None else
                 vendor.GUI_LOCK_RECEIPTS[inputs["tools/rust-qa/gui/Cargo.lock"]])
     if digest != expected:
         raise ValueError("The compiler source receipt differs from the reviewed GUI lock")

@@ -248,6 +248,8 @@ def inventory(rows, vendor, staged, text):
             row["compilerTree"] = staged[prefix]
         if prefix == unix_adapter.CRATE:
             row["registryCorrection"] = unix_adapter.correction(row["compilerTree"], row["supplementalNotices"])
+        if prefix == unix_adapter.ATSPI:
+            row["registryCorrection"] = unix_adapter.atspi_correction(row["compilerTree"], row["notices"])
         for field in ("native", "shaders", "fonts"):
             row[field] = {p: files[p] if files is not None else sha256(compiler_root / p) for p in row[field]}
         if row["fonts"]:
@@ -273,8 +275,10 @@ def inventory(rows, vendor, staged, text):
             **{path: digest for *_, notices in UPSTREAM_NOTICES.values() for path, digest in notices.items()}}}
     archives = [vendor.parent.parent / "cache" / vendor.name]
     source_notices.complete_inventory(record, archives, read(Path(__file__).with_name("source-credits.json")))
-    source_notices.retain_zbus_acknowledgement(record, archives)
-    adapter = next(row for row in rows if "registryCorrection" in row)
+    # The archived inventories still retain their original README credit.
+    if {row["name"] for row in rows} & {"zbus-lockstep", "zbus-lockstep-macros", "zbus_xml"}:
+        raise ValueError("Unexpected validation dependencies in the production graph")
+    adapter = next(row for row in rows if row["name"] == "accesskit_unix")
     for change in adapter["compilerTree"]["transformations"]:
         name = change["path"]
         original = adapter["sourceAttributions"][name]

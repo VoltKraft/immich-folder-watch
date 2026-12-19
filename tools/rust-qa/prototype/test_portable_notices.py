@@ -1,6 +1,7 @@
 """Portable notices retain source-level rights for exactly the selected components."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -15,7 +16,7 @@ import portable_sbom
 ROOT = portable.ROOT
 BASELINES = portable.COMBINED / "qualified-notices-7517e3b/first"
 HEAD = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-CURRENT = portable.COMBINED / "runs/candidate/inventory.json"
+CURRENT = Path(os.environ.get("IFW_CURRENT_INVENTORY", portable.COMBINED / "runs/candidate/inventory.json"))
 PREVIOUS_CONNECTOR_REVISION = "3b70decdd2cb701c06cb5feae087ee677c643c9d"
 
 
@@ -55,6 +56,26 @@ class RegeneratedSourceNotices(unittest.TestCase):
                 self.assertTrue(all(f["notice"] in members for f in fonts.values()))
                 native = records["ring v0.17.14"]["ringTargetSelection"]["archSourceCandidates"]
                 self.assertEqual(len(native), 22 if platform.endswith("arm64") else 28)
+
+    def test_linux_backport_carries_both_grants_and_the_exact_reconstructor(self):
+        key = "atspi-common v0.13.0"
+        for arch in ("x64", "arm64"):
+            files, records, _ = portable.assemble("linux-" + arch, HEAD, {key}, CURRENT)
+            info = records[key]
+            self.assertEqual(info["licenseConcluded"], "MIT")
+            self.assertEqual(len(info["compilerTree"]["transformations"]), 5)
+            review = info["verifiedReconstruction"]
+            self.assertEqual(review["upstreamFix"], "c1c855f27e52c71b0649b63469c6b4be6b28f804")
+            for name, digest in review["notices"].items():
+                self.assertEqual(hashlib.sha256(files["crates/atspi-common-0.13.0/" + name]).hexdigest(), digest)
+            for name in ("atspi_source.py", "atspi-review.json"):
+                path = "tools/rust-qa/gui/flatpak-accessibility/" + name
+                self.assertEqual(files["repository/" + path], portable.sbom.blob(HEAD, path))
+            with self.assertRaisesRegex(ValueError, "not reviewed for this platform"):
+                portable.assemble("windows-" + arch, HEAD, {key}, CURRENT)
+            for retired in ("zbus-lockstep v0.5.2", "zbus-lockstep-macros v0.5.2", "zbus_xml v5.2.1"):
+                with self.assertRaisesRegex(ValueError, "Unreviewed portable"):
+                    portable.assemble("linux-" + arch, HEAD, {retired}, CURRENT)
 
     def test_linux_reuse_and_windows_platform_exclusion(self):
         key = "wayland-protocols-misc v0.3.12"
