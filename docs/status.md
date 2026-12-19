@@ -156,6 +156,19 @@ downloads. The login suite passed 49 of 51 checks. One historical case
 still lacks the local `00ef48f4` menu receipt and another skipped the
 private `bb98cf11` run 05. No new desktop observation was inferred.
 
+### Windows compiler inputs for 07e3a7ef
+
+The authenticated x64 ZIP and double-build receipt agree on SHA-256
+`b18bc0836512834a78d5a35eb29cf0c9218e8fcb8c8ff4de5e815f67096d609f`.
+All ten entries passed. The worker and editor and their original
+compiler receipts matched across the compiler and payload archives.
+The [reference link comparison](../tools/rust-qa/prototype/offline/windows/README.md#compare-the-archived-windows-x64-link-inputs)
+now selects this exact product revision. All 22 reference tests and
+25 workflow checks passed. Four workflow tests require PowerShell.
+The private Windows VM inputs and separate device recovery build
+compiled. The package checksum list now includes the six verified
+Windows compiler, source and payload archives. MSI checks remain open.
+
 ## Cloud handoff after the upload stop fix
 
 Use the [Cloud instructions](rust/codex-cloud.md) on `rewrite/rust` and

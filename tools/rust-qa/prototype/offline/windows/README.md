@@ -113,13 +113,15 @@ For `170eb55a`, the retained Windows compiler artifacts are `16475405426`
 
 The [private reference link workflow](../../../../../.github/workflows/rust-windows-x64-reference-link.yaml)
 compiles the editor and worker separately on Windows Server 2025.
-Changing that workflow on `rewrite/rust` selects `f6ca516c`. The two
-choices for manual dispatch are `f6ca516c` and the historical control
-`589014bd`. The observer verifies its own inputs before switching to
-the selected compiler checkout. It never launches the product.
+Changing that workflow on `rewrite/rust` selects `07e3a7ef`. Manual
+dispatch also offers the historical controls `56a25007`, `6db1b8ec`,
+`bcb582c1`, `d0e8d92e` and `589014bd`. Keep `56a25007` out of acceptance
+because of the upload worker shutdown defect. The observer verifies its
+own inputs before switching to the selected compiler checkout. It never
+launches the product.
 
-For `f6ca516c`, compare each `comparison.json` with its `index.json`
-and the original [compiler and payload archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49539238070).
+For `07e3a7ef`, compare each `comparison.json` with its `index.json`
+and the original [compiler and payload archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928554).
 The executable bytes must match. Compare complete compiler JSON content
 including array order. The observer separately reports differences in
 receipt bytes such as changes in object key order. Preserve a mismatch
@@ -825,10 +827,12 @@ portable ZIP hashes to `guest_media.CANDIDATES` and its full revision to
 stage uses the four current driver files and checks that its checkout
 driver accepts the selected revision. After assembling the DVD, record
 the ISO and `inputs.json` hashes in `guest_vm.CANDIDATE_MEDIA`. Check the
-driver selection and media bindings before preparing the guest.
+driver selection and media bindings before preparing the guest. Use
+Python 3.13 with Pillow for the full host suite. The COFF path checks
+require `ntpath.isreserved`, which Python 3.12 lacks.
 
 ```sh
-python3 -B -m unittest discover -s tools/rust-qa/prototype/offline/windows -p 'test_*.py'
+python3.13 -B -m unittest discover -s tools/rust-qa/prototype/offline/windows -p 'test_*.py'
 ```
 
 Keep the [Actions run ID and artifact digests](../../../../../docs/rust/candidate-artifacts.md)

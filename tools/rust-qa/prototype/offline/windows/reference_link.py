@@ -15,7 +15,8 @@ CONTROL = '589014bd62d2fed1c67958b826e7429aeced0bf1'
 DISCONNECT = 'd0e8d92e854256ad7416fcade700aa41049c9293'
 PREVIOUS = 'bcb582c189ec9a4f81e98ce75241614e716cdd5d'
 DIRECTORY_RECHECK = '6db1b8ece884a478711654c55f791936b1730699'
-CANDIDATE = '56a250079d0ebbe4f2751c9714648ad801ea706e'
+EXCLUDED_SHUTDOWN = '56a250079d0ebbe4f2751c9714648ad801ea706e'
+CANDIDATE = '07e3a7efc245916cccf2236985b6cb91d56fd93c'
 TARGET = 'x86_64-pc-windows-msvc'
 LINKER = '9f3aa9de13df67e33628e552f0560d72923b45d7c9f81f9f3cd2b8191f3c8e62'
 BINARIES = {'worker': 'immich-folder-watch-worker.exe', 'desktop': 'immich-folder-watch.exe'}
@@ -25,6 +26,10 @@ IMAGES = {
         'desktop': '9c31f2f63b5fc31d95afa62ac4980f6e78d397708130a1bbbfcbb7014183fff9',
     },
     CANDIDATE: {
+        'worker': 'bde4a2757a3d10119f9241c9fe38fca0ac475712a20dc05be27e95b72d42c5c3',
+        'desktop': 'b07cea3074b0fab14cc95c02c14f0fb63d4d0756b1a2a166655fda0856e78fb7',
+    },
+    EXCLUDED_SHUTDOWN: {
         'worker': '9968a6bf89d1e1f1a1b638b643bfac52c52ab389c3c60d5d4e1413851bd524b5',
         'desktop': '8a02933b2546016046c84fba47f67fd2fc70b62309cf430f055b0ac0fc7a8187',
     },
@@ -43,6 +48,10 @@ IMAGES = {
 }
 RECEIPTS = {
     CANDIDATE: {
+        'worker': '191b51544bb41aff19dc51850d29ab0d7a39df3f66f23e4ba1fd39afff6354b5',
+        'desktop': '5fb6bd0745f3ef98473b6a4119fe9aecb2d5678e782cf68eadeb9c1bc2eea0ec',
+    },
+    EXCLUDED_SHUTDOWN: {
         'worker': '103f7ae09e00ce92879fb8fc1857fd2ea608a327ba78f70caeb96091d2f07724',
         'desktop': 'd78f40c89cc089421017a5b48ab2df104d0d5290d0bddcae0a92cf605110f012',
     },
@@ -61,6 +70,10 @@ RECEIPTS = {
 }
 RECEIPT_CONTENTS = {
     CANDIDATE: {
+        'worker': '09d8d9048553ee5f2dcf66daf7ed23329abe372b0e9acadc15b9f1cefa2eea09',
+        'desktop': 'e1da69fbc8a717cdfc38b10ad9ff61493fb30d06ed07333c906afbd17083ecb8',
+    },
+    EXCLUDED_SHUTDOWN: {
         'worker': '4a17ce05f748d83e4eda04df6190090a7d700c4f792369715505473f716cedf5',
         'desktop': 'c7af43bb424f4d82a899cc7cb7626ac9cf15966d572d9de87941210fd58fc632',
     },
@@ -79,6 +92,14 @@ RECEIPT_CONTENTS = {
 }
 SOURCE = {
     CANDIDATE: {
+        'run': 50489928554,
+        'compilerArtifactId': 17310798243,
+        'compilerArchiveSha256': '46ecb0062cf4c0385d50bee3376d42ef50a53b4681167ea01a93e352c706e960',
+        'payloadArtifactId': 17311207766,
+        'payloadArchiveSha256': '6ea24aaa9b09eebe05bbb82a6e593a7f6fe8cf8332a5540d3b1657faaa2381e4',
+        'packageSha256': 'b18bc0836512834a78d5a35eb29cf0c9218e8fcb8c8ff4de5e815f67096d609f',
+    },
+    EXCLUDED_SHUTDOWN: {
         'run': 50349548914,
         'compilerArtifactId': 17250857423,
         'compilerArchiveSha256': 'e2382d0cfaa17589025533ef0d99b6f1e5200c79cfe75e037d30a11cafae4a8a',

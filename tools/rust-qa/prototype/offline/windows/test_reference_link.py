@@ -99,7 +99,7 @@ class ReferenceLinkTests(unittest.TestCase):
     @patch('builtins.print')
     def test_exact_images_and_their_replayed_indexes(self, _):
         runs = {link.DISCONNECT: 50066321065, link.PREVIOUS: 50179344517, link.DIRECTORY_RECHECK: 50237958281,
-                link.CANDIDATE: 50349548914}
+                link.EXCLUDED_SHUTDOWN: 50349548914, link.CANDIDATE: 50489928554}
         self.assertEqual(set(link.IMAGES), {link.CONTROL, *runs})
         for records in (link.SOURCE, link.RECEIPTS, link.RECEIPT_CONTENTS):
             self.assertEqual(records.keys(), runs.keys())
@@ -134,7 +134,7 @@ class ReferenceLinkTests(unittest.TestCase):
         for revision, other in permutations(link.SOURCE, 2):
             with self.subTest(revision=revision, other=other):
                 image = link.IMAGES[other]['worker']
-                same_image = link.CANDIDATE not in (revision, other)
+                same_image = {revision, other} <= {link.DISCONNECT, link.PREVIOUS, link.DIRECTORY_RECHECK}
                 self.assertEqual(image == link.IMAGES[revision]['worker'], same_image)
                 self.assertNotEqual(link.RECEIPTS[revision]['worker'], link.RECEIPTS[other]['worker'])
                 index = json.dumps(dict(imageSha256=image, linkerSha256=link.LINKER)).encode()
