@@ -12,7 +12,7 @@ index = "https://github.com/rust-lang/crates.io-index"
 replace-with = "reviewed-workspace"
 
 [source.reviewed-workspace]
-directory = "../artifacts/rust/workspace-sources/19f42d8b0f437de19a2964557a8b59db0f5e9a7288c16d3424e315e594b2d11d/vendor"
+directory = "../artifacts/rust/workspace-sources/8b43400a9b4ff6882ab8ffdc9fc49aacc357d1c34d4f7023f4e285199a7e9937/vendor"
 
 [patch.crates-io]
 hyper-util = { path = "../artifacts/rust/realtime-sources/hyper-util" }

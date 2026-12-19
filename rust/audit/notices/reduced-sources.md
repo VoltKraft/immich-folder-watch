@@ -15,6 +15,19 @@ public Cargo registry cache.
 * quick-xml 0.41.0 omits the HTML entity resolver and rejects the
   escape-html feature at compile time. XML entity handling remains available.
 
+* memchr 2.8.3 omits the adapted AI policy.
+* zerocopy 0.8.63 replaces a discussion quotation in the UI test
+  with comment padding. All test and snapshot positions are retained.
+* x11rb 0.13.2 omits the tutorial and record examples and their
+  manifest entries. The record extension remains available.
+* xkeysym 0.2.1 replaces Keysym::from_char with a separately authored
+  mapping. The table, forward lookup and tests retain their notices.
+* egui-wgpu 0.37.0 uses a new WGSL port of the MIT-licensed noise
+  function in Alan Wolfe's IGNLDS. See samples-8.md.
+* read-fonts 0.41.0 replaces embedded test samples with synthetic inputs,
+  external fixture lookups and length-checked fingerprints. It paraphrases
+  selected specification quotations in comments.
+
 The original licenses and credits apply to the retained upstream material.
 The project additions are covered by the project's AGPL-3.0-only terms
 (see LICENSE in the source kit). The archive list is shared across targets.

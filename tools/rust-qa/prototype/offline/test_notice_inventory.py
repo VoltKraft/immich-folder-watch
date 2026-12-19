@@ -454,7 +454,7 @@ class SourceCreditTests(unittest.TestCase):
             spans = [span for source in files for span in source['ranges']]
             return len(keys), len(files), len(spans), len({s['sha256'] for s in spans})
 
-        self.assertEqual(counts(credits.keys()), (45, 85, 103, 68))
+        self.assertEqual(counts(credits.keys()), (44, 84, 102, 67))
         self.assertEqual(counts(credits.keys() - audit.LINUX_CREDITS), (33, 71, 84, 56))
 
     def test_eight_additional_comments_preserve_prior_credits_and_reuse_checks(self):
@@ -468,8 +468,14 @@ class SourceCreditTests(unittest.TestCase):
         }
         self.assertEqual(expected.keys() & audit.LINUX_CREDITS, {'event-listener v5.4.2', 'thiserror v1.0.69'})
         self.assertIn(audit.credit_digest(credits), audit.fiat.provenance.REUSE_CREDIT_REVIEWS)
-        # Reverse just the two reviewed changes and recover the exact pre-projection review.
+        # Restore the former tutorial entry before reversing the first two changes.
         self.assertEqual(audit.credit_digest(credits), audit.PROJECTED_CREDITS)
+        self.assertNotIn('x11rb v0.13.2', credits)
+        credits['x11rb v0.13.2'] = dict(archiveSha256=audit.kit_source.PINS[audit.kit_source.X11RB], files={
+            'examples/tutorial.rs': dict(sha256='413dd0aef2f023d52d4bcbddd4dd5a5189c4c7a7356b5ebe78b2bbc12d8055b0',
+                ranges=[dict(start=1517, bytes=296,
+                             sha256='e64ed232132ff9d7ceaa43d9d24c6367b567108875ebd4948c7c5e66da1ab931')])})
+        self.assertEqual(audit.credit_digest(credits), audit.FIRST_CREDITS)
         libc = credits['libc v0.2.191']['files']
         self.assertNotIn('src/unix/nto/mod.rs', libc)
         libc['src/unix/nto/mod.rs'] = dict(
@@ -504,14 +510,27 @@ class SourceCreditTests(unittest.TestCase):
                             transformations=kit.changes(prefix))
             packages[' v'.join(prefix.rsplit('-', 1))] = dict(archiveSha256=kit.PINS[prefix], compilerTree=compiler,
                 notices=sorted(notices), sourceProjection=receipt, verifiedReconstruction=receipt.copy())
-        windows = {key: row for key, row in packages.items() if not key.startswith('quick-xml ')}
+        extras = {'x11rb-credits.txt': ('x11rb ',), 'xkeysym-credits.txt': ('xkeysym ',),
+                  'samples-8.md': ('egui-wgpu ', 'read-fonts ')}
+        for name, prefixes in extras.items():
+            path = 'rust/audit/notices/' + name
+            notices['repository/' + path] = (audit.fonts.ROOT/path).read_bytes()
+            for key, row in packages.items():
+                if key.startswith(prefixes):
+                    row['notices'].append('repository/' + path)
+        windows = {key: row for key, row in packages.items() if not key.startswith(('quick-xml ', 'x11rb ', 'xkeysym '))}
         with patch.object(audit.fiat.provenance, 'git', side_effect=lambda *a:
                           (audit.fonts.ROOT/a[-1].split(':')[1]).read_bytes()):
             def check(rows=packages, platform='linux-x64', projected=True):
-                audit.check_projections(rows, notices, platform, 'a'*40, projected)
+                selected = {k: v for k, v in notices.items() if not (
+                    platform.startswith('windows') and k.startswith('repository/rust/audit/notices/x'))}
+                audit.check_projections(rows, selected, platform, 'a'*40, projected)
 
             check()
             check(windows, 'windows-arm64')
+            tutorial = 'source-notices/e64ed232132ff9d7ceaa43d9d24c6367b567108875ebd4948c7c5e66da1ab931.txt'
+            with patch.dict(notices, {tutorial: b'old'}), self.assertRaisesRegex(ValueError, 'tutorial'):
+                check()
             with self.assertRaises(ValueError):
                 check(windows)
             with self.assertRaises(ValueError):
@@ -526,7 +545,7 @@ class SourceCreditTests(unittest.TestCase):
                     with patch.dict(row, change), self.assertRaises(ValueError):
                         check()
 
-    def test_projected_kits_require_all_three_archives_and_matching_vendor_tars(self):
+    def test_projected_kits_require_all_reviewed_archives_and_matching_vendor_tars(self):
         kit = audit.kit_source
         samples = {key: key.encode() for key in kit.PINS}
         atspi = ('inputs/' + audit.removed.ATSPI + '.crate', b'backport')

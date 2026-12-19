@@ -32,9 +32,9 @@ class WorkerSources(unittest.TestCase):
         worker.workspace_inputs(ROOT / "rust", packages, storage["sqlite"]["flags"])
         projected = {p["name"] + "-" + p["version"]: p["archive_sha256"] for p in packages
                      if p["name"] + "-" + p["version"] in kit.PINS}
-        self.assertEqual(projected, {kit.NAME: kit.PINS[kit.NAME]})
+        self.assertEqual(projected, {name: kit.PINS[name] for name in (kit.NAME, kit.MEMCHR)})
         self.assertEqual(worker.DIRECTORY.parent.name, worker.MANIFEST_SHA256)
-        self.assertTrue({QA / "kit_sources.py", kit.REVIEW, kit.REPLACEMENT} <= set(worker.http.sources()))
+        self.assertTrue({QA / "kit_sources.py", kit.REVIEW, kit.REPLACEMENT, kit.KEYSYM_SOURCE} <= set(worker.http.sources()))
 
     def setUp(self):
         scratch = tempfile.TemporaryDirectory()

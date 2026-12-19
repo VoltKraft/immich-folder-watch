@@ -53,6 +53,21 @@ def confirm_source_notices(bundle, inventory, libraries, target):
                 require(sbom.sha(data) == pin["sha256"], "Changed source with file-local rights: " + name + "/" + path)
 
 
+def renderer_identity(policy, records, inventory):
+    """Distinguish a historical original archive from the selected input to the WARP patches."""
+    upstream = policy["eguiWgpuArchiveSha256"]
+    selected = records["archives"]["egui-wgpu-0.37.0.crate"]
+    renderer, = [row for row in inventory["packages"] if row["name"] == "egui-wgpu"]
+    require(renderer["archiveSha256"] == upstream, "Different upstream x64 painter")
+    if "eguiWgpuProjectedArchiveSha256" not in policy:
+        require(selected == upstream and "sourceProjection" not in renderer, "Expected the original x64 painter")
+        return {"upstreamArchiveSha256": upstream}
+    require(selected == policy["eguiWgpuProjectedArchiveSha256"]
+            and renderer.get("sourceProjection", {}).get("archiveSha256") == selected,
+            "Different source projection for the x64 painter")
+    return {"upstreamArchiveSha256": upstream, "sourceProjection": renderer["sourceProjection"]}
+
+
 def additions(selection, target, revision, inventory):
     path = selection / ARCHIVES[target]
     files = verify_rights(path, selection / "additional-notices.zip")
@@ -85,7 +100,7 @@ def additions(selection, target, revision, inventory):
         require(set(review["packages"]) == CPU_NOTICES.keys()
                 and {n for names in CPU_NOTICES.values() for n in names} == review["notices"].keys(),
                 "Unattributed x64-only painter source or notice")
-        changes["egui-wgpu"] = dict(upstreamArchiveSha256=records["archives"]["egui-wgpu-0.37.0.crate"],
+        changes["egui-wgpu"] = dict(renderer_identity(policy, records, inventory),
                                     compiledTree=trees["egui-wgpu"],
                                     notices=sorted(n for n in files if n.startswith(("windows/notices/egui-wgpu/",
                                                                                   "windows/notices/first-party/"))))

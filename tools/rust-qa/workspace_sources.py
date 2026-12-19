@@ -21,7 +21,7 @@ STORAGE = QA / "storage/inputs.json"
 YAML = QA / "yaml/inputs.json"
 
 CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
-MANIFEST_SHA256 = "19f42d8b0f437de19a2964557a8b59db0f5e9a7288c16d3424e315e594b2d11d"
+MANIFEST_SHA256 = "8b43400a9b4ff6882ab8ffdc9fc49aacc357d1c34d4f7023f4e285199a7e9937"
 DIRECTORY = Path("..", "artifacts", "rust", "workspace-sources", MANIFEST_SHA256, "vendor")
 
 
@@ -115,7 +115,8 @@ def read_vendor(root, packages):
         if (row["original_archive_sha256"] != pin["archive_sha256"]
                 or any(row["files"].get(item["path"]) != item["sha256"]
                        for item in [*pin["notices"], *pin.get("native_sources", [])])
-                or ("source_filter" in pin and row["changes"] != pin["source_filter"])
+                or ("source_filter" in pin and ([] if row["name"] in kit_sources.PINS else row["changes"])
+                    != pin["source_filter"])
                 or ("resolution" in pin and row["files"] != pin["resolution"])):
             raise ValueError("The original native sources, filter or notices changed for " + row["name"])
         name = row["name"]

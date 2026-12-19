@@ -1129,21 +1129,6 @@
       }
     }
   },
-  "x11rb v0.13.2": {
-    "archiveSha256": "9993aa5be5a26815fe2c3eacfc1fde061fc1a1f094bf1ad2a18bf9c495dd7414",
-    "files": {
-      "examples/tutorial.rs": {
-        "ranges": [
-          {
-            "bytes": 296,
-            "sha256": "e64ed232132ff9d7ceaa43d9d24c6367b567108875ebd4948c7c5e66da1ab931",
-            "start": 1517
-          }
-        ],
-        "sha256": "413dd0aef2f023d52d4bcbddd4dd5a5189c4c7a7356b5ebe78b2bbc12d8055b0"
-      }
-    }
-  },
   "x11rb-protocol v0.13.2": {
     "archiveSha256": "ea6fc2961e4ef194dcbfe56bb845534d0dc8098940c7e5c012a258bfec6701bd",
     "files": {

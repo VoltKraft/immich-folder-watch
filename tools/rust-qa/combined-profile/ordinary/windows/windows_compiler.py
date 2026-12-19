@@ -59,7 +59,8 @@ def prepare(work, output, baseline, supplied, fetch, target):
         directory, _ = selection.prepare_registry(work, [p / "registry" for p in selection.local_caches()],
                                                    fetch, pool, jobs=2)
     review = selection.select_inputs(baseline, directory)
-    originals(directory, ("eframe", "winit", "egui-wgpu") if target == TARGET else ("eframe", "winit"))
+    # The x64 painter reads its reduced egui-wgpu archive directly from the verified registry.
+    originals(directory, ("eframe", "winit"))
     if target == TARGET:
         # The x64 CPU renderer has three additional archives outside the baseline registry lock.
         sys.path.insert(0, str(selection.windows_painter.SPIKE))

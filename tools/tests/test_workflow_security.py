@@ -180,7 +180,7 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         }
         expected = {ordinary + name: selection for name, selection in cases.items()}
         expected["tools/rust-qa/combined-profile/src/main.rs"] = linux | arm | x64 | desktop
-        for name in ("kit_sources.py", "kit-sources.json", "prototype/offline/libc_ioctl_trial.rs"):
+        for name in ("kit_sources.py", "kit-sources.json", "kit_samples.py", "kit-keysym.rs", "prototype/offline/libc_ioctl_trial.rs"):
             expected["tools/rust-qa/" + name] = linux | arm | x64 | desktop
         expected["tools/rust-qa/windows-local/ordinary_combined_guest.py"] = x64
         expected["tools/rust-qa/windows-local/test_ordinary_combined_guest.py"] = set()
@@ -355,7 +355,7 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         for workflow in (compiler, gui_compiler, storage_compiler, "rust-realtime.yaml",
                          "rust-linux-plasma.yaml", "rust-windows-arm64-display.yaml"):
             rules = (WORKFLOWS / workflow).read_text().split("  workflow_dispatch:", 1)[0].splitlines()
-            for item in ("kit_sources.py", "kit-sources.json", "prototype/offline/libc_ioctl_trial.rs"):
+            for item in ("kit_sources.py", "kit-sources.json", "kit_samples.py", "kit-keysym.rs", "prototype/offline/libc_ioctl_trial.rs"):
                 self.assertIn(f"      - 'tools/rust-qa/{item}'", rules, workflow)
         for workflow in (gui_compiler, tray_compiler, "rust-windows-arm64-display.yaml", "rust-linux-plasma.yaml"):
             rules = (WORKFLOWS / workflow).read_text().split("  workflow_dispatch:", 1)[0].splitlines()

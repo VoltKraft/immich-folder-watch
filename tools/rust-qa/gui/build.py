@@ -108,7 +108,7 @@ def compile_gui(args, build, staging):
                HERE / "flatpak-accessibility/application-bus.patch",
                HERE / "flatpak-accessibility/atspi_source.py", HERE / "flatpak-accessibility/atspi-review.json",
                HERE.parent / "combined-profile/sources.py", HERE.parent / "kit_sources.py", HERE.parent / "yaml/prepare.py",
-               HERE.parent / "kit-sources.json", HERE.parent / "prototype/offline/libc_ioctl_trial.rs",
+               HERE.parent / "kit-sources.json", HERE.parent / "kit_samples.py", HERE.parent / "kit-keysym.rs", HERE.parent / "prototype/offline/libc_ioctl_trial.rs",
                HERE.parent / "audit-graph.py", HERE.parent / "storage/evidence.py"]
     original_sources = source_digests(sources)
     original_drivers = source_digests(drivers)

@@ -29,6 +29,28 @@ def application_files(root):
     return [*project_sources(root, "windows"), *sorted((gui / "tests").glob("*.rs"))]
 
 
+def stage_renderer(directory, renderer, package, members):
+    """Use only the projected archive from this compiler's private directory source."""
+    import kit_sources
+
+    prefix = "egui-wgpu-" + renderer["version"]
+    if prefix != kit_sources.EGUI or renderer["checksum"] != kit_sources.PINS[prefix]:
+        raise ValueError("Unexpected upstream x64 renderer identity")
+    archive = directory.parents[1] / "cache" / directory.name / (prefix + ".crate")
+    if archive.is_symlink() or not archive.is_file():
+        raise ValueError("Missing projected x64 renderer archive")
+    raw = archive.read_bytes()
+    if kit_sources.sha(raw) != kit_sources.DERIVED[prefix]:
+        raise ValueError("Expected the projected x64 renderer archive")
+    files = kit_sources.files(prefix, raw)
+    package.mkdir(parents=True)
+    for name, data in files.items():
+        path = package / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    members["archives/" + archive.name] = raw
+
+
 def stage(project, directory, *, fetch=False, env=None):
     """Build an ordinary editor in an independent project; all Cargo updates use its offline directory."""
     from gui.startup import vendor
@@ -54,11 +76,9 @@ def stage(project, directory, *, fetch=False, env=None):
     windows_retained.prepare(gui, canonical, measured.warm.eframe_source, members)
     original_lock = tomllib.loads(lock.read_text(encoding="utf-8"))
     renderer, = [row for row in original_lock["package"] if row["name"] == "egui-wgpu"]
-    measured.prepare.extract(gui, "egui-wgpu", renderer, members, destination=LIBRARIES["egui-wgpu"])
-    archive = "egui-wgpu-" + renderer["version"] + ".crate"
-    members["archives/" + archive] = members.pop(archive)
-    pins = json.loads((SPIKE / "renderer-inputs.json").read_bytes())
     package = gui / LIBRARIES["egui-wgpu"]
+    stage_renderer(directory, renderer, package, members)
+    pins = json.loads((SPIKE / "renderer-inputs.json").read_bytes())
     _, patch = measured.gdi.apply_renderer(gui, project, package, members, pins, SPIKE / "cpu-paint.patch")
     members["cpu-paint.patch"] = patch
     if PAINTER_LIBRARIES != {"egui-wgpu": measured.gdi.PRESENTER, **measured.LOCAL}:

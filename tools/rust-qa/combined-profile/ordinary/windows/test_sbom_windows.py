@@ -9,7 +9,7 @@ from zipfile import ZipFile
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sbom_windows as windows
 from sbom_inputs_windows import compiler_sources, import_rows, sbom_inputs, zip_prefix
-from sbom_sources import apply_changes, confirm_source_notices, ordinary, verify_rights
+from sbom_sources import apply_changes, confirm_source_notices, ordinary, renderer_identity, verify_rights
 from source_index import TARGET
 
 
@@ -22,6 +22,26 @@ def zipped(members):
 
 
 class WindowsAttribution(unittest.TestCase):
+    def test_original_and_projected_painter_inputs_belong_to_distinct_reviews(self):
+        old = dict(eguiWgpuArchiveSha256="upstream")
+        current = dict(old, eguiWgpuProjectedArchiveSha256="reduced")
+        projection = dict(archiveSha256="reduced", reviewSha256="review")
+        source = dict(name="egui-wgpu", archiveSha256="upstream")
+        projected = dict(source, sourceProjection=projection)
+
+        def identity(policy, archived, row):
+            records = {"archives": {"egui-wgpu-0.37.0.crate": archived}}
+            return renderer_identity(policy, records, {"packages": [row]})
+
+        expected = dict(upstreamArchiveSha256="upstream")
+        self.assertEqual(identity(old, "upstream", source), expected)
+        self.assertEqual(identity(current, "reduced", projected), dict(expected, sourceProjection=projection))
+        for args in [(current, "upstream", source), (current, "reduced", source),
+                     (current, "reduced", dict(projected, archiveSha256="reduced")),
+                     (old, "upstream", projected), (old, "reduced", projected)]:
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                identity(*args)
+
     def test_repeated_dll_identity_preserves_both_native_descriptors_and_thunks(self):
         report = "  Image has the following dependencies:\r\n    kernel32.dll\r\n    KERNEL32.dll\r\n"
         table = {"kernel32.dll": ["CloseHandle"], "KERNEL32.dll": ["WriteFile", "#12"]}

@@ -97,7 +97,8 @@ def source_records(source_archive, policy):
     """Check the ZIP in place so a disconnected guest can authenticate the actual compiler sources."""
     review = json.loads((CPU / "upstream.json").read_bytes())
     archives = {name + "-" + p["version"] + ".crate": p["sha256"] for name, p in review["packages"].items()}
-    archives["egui-wgpu-0.37.0.crate"] = policy["eguiWgpuArchiveSha256"]
+    # The selected revision fixes one archive identity. Historical evidence predates the WGSL change.
+    archives["egui-wgpu-0.37.0.crate"] = policy.get("eguiWgpuProjectedArchiveSha256", policy["eguiWgpuArchiveSha256"])
     notices = {"notices/cpu/" + name: p["sha256"] for name, p in review["notices"].items()}
     for license_name in ("MIT", "Apache-2.0"):
         filename = "LICENSE-MIT" if license_name == "MIT" else "LICENSE-APACHE"

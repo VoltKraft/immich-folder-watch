@@ -29,6 +29,8 @@ on:
       - 'tools/rust-qa/gui/**'
       - 'tools/rust-qa/kit_sources.py'
       - 'tools/rust-qa/kit-sources.json'
+      - 'tools/rust-qa/kit_samples.py'
+      - 'tools/rust-qa/kit-keysym.rs'
       - 'tools/rust-qa/prototype/offline/libc_ioctl_trial.rs'
       - 'tools/rust-qa/windows-cpu-paint/**'
       - 'tools/rust-qa/windows-gdi-present/dib_layout.rs'

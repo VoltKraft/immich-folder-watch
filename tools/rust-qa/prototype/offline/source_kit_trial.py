@@ -42,8 +42,8 @@ def materialize(files, root, archive_hash, excluded=()):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('archives', type=Path, help='Directory with the three reviewed original crates')
-    parser.add_argument('output', type=Path, help='New private directory for all three sources')
+    parser.add_argument('archives', type=Path, help='Directory with the reviewed original crates')
+    parser.add_argument('output', type=Path, help='New private directory for all reviewed sources')
     args = parser.parse_args()
     args.output.mkdir(mode=0o700)
     result = {key: stage((args.archives / (key + '.crate')).read_bytes(), args.output, key) for key in PINS}

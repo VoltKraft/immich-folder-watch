@@ -79,7 +79,7 @@ def collect(verified, worksheet, revision=REVISION, worksheet_sha256=WORKSHEET):
     report = json.loads(raw)
     archive, used = notices.originals(verified, revision)
     source = notices.source_tar(archive('windows-x64-sources'))
-    texts = notices.zbus_inputs(archive, source, required, projected=notices.projected_sources(revision))
+    texts = notices.zbus_inputs(archive, source, required, projected=notices.projection_review(revision))
     records, roles, targets = {}, {}, {}
     for arch, machine in (('x64', 'x86_64'), ('arm64', 'aarch64')):
         _, elf, linux_notes = cargo.linux(archive, revision, arch, machine)

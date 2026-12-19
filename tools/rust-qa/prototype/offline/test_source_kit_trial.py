@@ -169,3 +169,72 @@ fn main() {
                                      cwd=root, capture_output=True)
             self.assertNotEqual(blocked.returncode, 0)
             self.assertIn(b'HTML entities excluded from this private source trial', blocked.stderr)
+
+    def test_removed_examples_preserve_extension_and_other_manifest_fields(self):
+        import tomllib
+
+        name = kit_sources.X11RB
+        raw = (INPUTS / (name + '.crate')).read_bytes()
+        original = kit_sources._read(name, raw)
+        reduced = kit_sources.files(name, raw)
+        self.assertEqual(original.keys() - reduced.keys(), {'examples/record.rs', 'examples/tutorial.rs'})
+        for path in ('Cargo.toml', 'Cargo.toml.orig'):
+            expected = tomllib.loads(original[path].decode())
+            expected['example'] = [item for item in expected['example'] if item['name'] not in ('record', 'tutorial')]
+            self.assertIn('record', expected['features'])
+            self.assertEqual(tomllib.loads(reduced[path].decode()), expected)
+        for path in reduced.keys() - {'Cargo.toml', 'Cargo.toml.orig'}:
+            self.assertEqual(original[path], reduced[path])
+
+    def test_policy_absence_and_exact_ui_test_locations(self):
+        for name in (kit_sources.MEMCHR, kit_sources.ZEROCOPY):
+            raw = (INPUTS / (name + '.crate')).read_bytes()
+            original = kit_sources._read(name, raw)
+            reduced = kit_sources.files(name, raw)
+            hashes = {k: trial.sha(v) for k, v in reduced.items()}
+            self.assertEqual(kit_sources.baseline_hashes(name, hashes), {k: trial.sha(v) for k, v in original.items()})
+            if name == kit_sources.MEMCHR:
+                hashes['AI_POLICY.md'] = trial.sha(original.pop('AI_POLICY.md'))
+            else:
+                path = 'tests/ui/diagnostic-not-implemented.rs'
+                hashes[path] = trial.sha(original[path])
+                self.assertEqual(trial.sha(reduced[path]),
+                                 'e98b8bf4cdef27a8c2225d99a9640516047cd1cf53685e132c2886a9292fd80d')
+                self.assertEqual(reduced[path][:1589], original[path][:1589])
+                self.assertEqual(reduced[path][3510:], original[path][3510:])
+                self.assertEqual(list(map(len, reduced[path].splitlines())), list(map(len, original[path].splitlines())))
+                original.pop(path)
+                reduced.pop(path)
+            self.assertEqual(original, reduced)
+            with self.assertRaisesRegex(ValueError, 'projected member'):
+                kit_sources.baseline_hashes(name, hashes)
+
+    @unittest.skipUnless(shutil.which('rustc'), 'Requires Rust for the complete character comparison')
+    def test_reverse_mapping_agrees_for_every_unicode_scalar(self):
+        name = kit_sources.XKEYSYM
+        raw = (INPUTS / (name + '.crate')).read_bytes()
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            for label, files in [('original', kit_sources._read(name, raw)), ('new', kit_sources.files(name, raw))]:
+                directory = root / label
+                trial.materialize(files, directory, kit_sources.PINS[name])
+                source = str(directory / 'src/lib.rs')
+                subprocess.run(['rustc', '--edition=2018', '-O', '--crate-name', label,
+                                '--crate-type=rlib', source], cwd=root, check=True)
+            extension = '.exe' if sys.platform == 'win32' else ''
+            check = root / ('check' + extension)
+            subprocess.run(['rustc', '--test', '--edition=2018', source, '-o', check], cwd=root, check=True)
+            subprocess.run([check], cwd=root, check=True)
+            (root / 'probe.rs').write_text("""
+fn main() {
+    let mut count = 0;
+    for ch in (0..=0x10ffff).filter_map(char::from_u32) {
+        assert_eq!(original::Keysym::from_char(ch).raw(), new::Keysym::from_char(ch).raw(), "{ch:?}");
+        count += 1;
+    }
+    assert_eq!(count, 1_112_064);
+}
+""", encoding='utf-8')
+            subprocess.run(['rustc', '--edition=2021', '-O', '--extern', 'original=liboriginal.rlib',
+                            '--extern', 'new=libnew.rlib', 'probe.rs', '-o', check], cwd=root, check=True)
+            subprocess.run([check], cwd=root, check=True)

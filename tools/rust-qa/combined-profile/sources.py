@@ -210,8 +210,12 @@ def prepare_registry(work, registries, fetch, allowed, *, jobs=4, stock=False):
         review = yaml.get((name, version))
         if changes and not (review or corrected_adapter or backport or reduced):
             raise ValueError(f"Unreviewed transformed input {prefix}")
-        if review and (checksum != review["archive_sha256"] or filtered != review["filtered_tree_sha256"]
-                       or changes != review["source_filter"]):
+        reviewed = filtered
+        if review and reduced:
+            original = kit_sources.baseline_hashes(prefix, hashes)
+            reviewed = yaml_prepare.digest(yaml_prepare.canonical(original))
+        if review and (checksum != review["archive_sha256"] or reviewed != review["filtered_tree_sha256"]
+                       or ([] if reduced else changes) != review["source_filter"]):
             raise ValueError(f"Compiler source differs from the YAML review: {prefix}")
         dest = vendor / prefix
         # Preserve executable bits on archived build tools as cargo vendor does.

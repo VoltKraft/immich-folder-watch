@@ -1,6 +1,6 @@
 {
-  "allCompilerTreesSha256": "77998c3092a9d84444349486963d4acd6ec2a0ddbf63fef6ab40d7c050db518e",
-  "inventorySha256": "1920f92836d34816d2fa834954fda76887e4ab599cdbaa134ce79708d83705f2",
+  "allCompilerTreesSha256": "459c757be4b1fc8d59de316e12870597d58f01e59a9537c1ca9eb34d7551adb3",
+  "inventorySha256": "109b3c5e68614db12e4ccd215d784a9c9c438b96778d365082aa60647dc057cf",
   "lockSha256": "7e95c6f350f3e00b0832031755ab000458863b9140d79d67ba9e5160c3836819",
   "registryLockCount": 469,
   "summary": {
@@ -72,9 +72,9 @@
     "protocols": 101,
     "registryPackages": 345,
     "shaders": 16,
-    "sourceAttributionBlocks": 1253,
-    "sourceAttributionFiles": 2020,
-    "supplementalNoticeFiles": 42
+    "sourceAttributionBlocks": 1246,
+    "sourceAttributionFiles": 2015,
+    "supplementalNoticeFiles": 45
   },
   "targets": {
     "aarch64-pc-windows-msvc": {

@@ -25,7 +25,7 @@
     },
     "egui-wgpu": {
       "files": 15,
-      "sha256": "85a368e9c6ce65088700360333b6c8d7cb3c715654adf716de655d7521c38ca5"
+      "sha256": "dd5c14314f9cc21dc33d9618f17a3aa99732b4ec04d03519c05775b9f15c20f1"
     },
     "hdrshot-egui-backend": {
       "files": 23,
@@ -41,6 +41,7 @@
     }
   },
   "eguiWgpuArchiveSha256": "0309cbe1febed48af5b974e4bcc424b35e9664863a4d402697147b57a488c864",
+  "eguiWgpuProjectedArchiveSha256": "a1377083903719a01aabeb8037ab9d74510e6a9d54ba69418edd12c17d246ab4",
   "lockSha256": "da5e70d05c709bdd4842c9ea281d06c71c49d0ef794d8d07ddda2a47d37559a8",
   "manifestSha256": "df5beabdb01b1eedb2db989c4693df4f4baba0d506933d511472c1e155631c71",
   "referenceCommit": "483f0534ffdddb0f677b62fcd3b5b48cc2b0fa98",

@@ -8,6 +8,12 @@ import unix_adapter
 from sources import kit_sources
 
 KIT_NOTICE = "rust/audit/notices/reduced-sources.md"
+KIT_CREDITS = {
+    "x11rb": "rust/audit/notices/x11rb-credits.txt",
+    "xkeysym": "rust/audit/notices/xkeysym-credits.txt",
+    "egui-wgpu": "rust/audit/notices/samples-8.md",
+    "read-fonts": "rust/audit/notices/samples-8.md",
+}
 KIT_REVIEW = "tools/rust-qa/kit-sources.json"
 
 FIAT_AUTHORS = "rust/audit/notices/ring-0.17.14-fiat-AUTHORS"
@@ -256,6 +262,9 @@ def inventory(rows, vendor, staged, text):
                 raise ValueError("Unexpected kit changes for " + prefix)
             row["sourceProjection"] = {"archiveSha256": kit_sources.DERIVED[prefix],
                                        "reviewSha256": sha256(ROOT / KIT_REVIEW)}
+            if name in KIT_CREDITS:
+                path = KIT_CREDITS[name]
+                row["supplementalNotices"][path] = sha256(ROOT / path)
             for path in (KIT_NOTICE, KIT_REVIEW):
                 row["supplementalNotices"][path] = sha256(ROOT / path)
         if prefix == unix_adapter.CRATE:
@@ -283,6 +292,7 @@ def inventory(rows, vendor, staged, text):
     record = {"packages": rows, "fonts": fonts, "originalNoticeFiles": {
             **{"rust/" + f["path"]: f["sha256"] for f in read(ROOT / "rust/audit/gui-inputs.json")["files"]
                if Path(f["path"]).suffix not in {".ttf", ".otf"}},
+            **{path: sha256(ROOT / path) for path in KIT_CREDITS.values()},
             KIT_NOTICE: sha256(ROOT / KIT_NOTICE), KIT_REVIEW: sha256(ROOT / KIT_REVIEW),
             **text["noticeFiles"], FIAT_AUTHORS: FIAT_AUTHORS_SHA256,
             **{path: digest for *_, notices in UPSTREAM_NOTICES.values() for path, digest in notices.items()}}}

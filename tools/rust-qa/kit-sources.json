@@ -1,10 +1,24 @@
 {
   "archives": {
+    "egui-wgpu-0.37.0": "a1377083903719a01aabeb8037ab9d74510e6a9d54ba69418edd12c17d246ab4",
     "libc-0.2.191": "539367c15ccb891b8bf2303cae2c8c2fe6407989721a8c8dfeecb1c72e003e92",
     "libm-0.2.16": "b474e03b0d92681de49e6e8432a8b2ec4b316eef21f22744059b7a60090f94a8",
-    "quick-xml-0.41.0": "b0adf2d59ad6ecaf2c0d950f1d7dfc14367edf68b242f67a9bcd4af45a79c219"
+    "memchr-2.8.3": "1c24298f4e5d592a83b373921304e152572a8db9e360fb61c29dbb2def3e73e9",
+    "quick-xml-0.41.0": "b0adf2d59ad6ecaf2c0d950f1d7dfc14367edf68b242f67a9bcd4af45a79c219",
+    "read-fonts-0.41.0": "a594ff67c788bb8a16844f5de166a15f48f958e41a94d0599e318ccb87395525",
+    "x11rb-0.13.2": "c94a7dda7a133f5d75539f4a302dd220dbe38654ec1603f9ca6cd57afbe08484",
+    "xkeysym-0.2.1": "d3c220f8721855de6fb7573da3302735773cbeffeb6ff8968fa2325eaa66ca39",
+    "zerocopy-0.8.63": "4cdb642f4d7acb5604fbf9ec71fac1a6a10f5c775737fc58c358cc243d78edcd"
   },
   "changes": {
+    "egui-wgpu-0.37.0": [
+      {
+        "action": "replace",
+        "filtered_sha256": "a227b209c9cfe5129927ac4dacc4a4790c28c07592943d62e101c131083af925",
+        "original_sha256": "70d31d5eed11e069f53c0c2bf6aca225242c2716806760ffdd1d74dc3c667998",
+        "path": "src/egui.wgsl"
+      }
+    ],
     "libc-0.2.191": [
       {
         "action": "replace",
@@ -61,6 +75,13 @@
         "path": "src/math/arch/x86/detect.rs"
       }
     ],
+    "memchr-2.8.3": [
+      {
+        "action": "omit",
+        "original_sha256": "eb058d5b8387f03159cf6ef868100459d7e01f49499733028fcc916bc97c1cc4",
+        "path": "AI_POLICY.md"
+      }
+    ],
     "quick-xml-0.41.0": [
       {
         "action": "replace",
@@ -68,16 +89,142 @@
         "original_sha256": "988fdcfe95d7087112aa3f6c90ca14773ff7a3b0f0d1d4d6a38599e14f93f40f",
         "path": "src/escape.rs"
       }
+    ],
+    "read-fonts-0.41.0": [
+      {
+        "action": "replace",
+        "filtered_sha256": "84e07df646565a0e7c2bcf11a1ba3ac66efe76b63c457a96e56d913fdea80a5e",
+        "original_sha256": "f9efb0328a6a59089b2327f9f50ff9f1f5885b74a29ea2fc7d0c4ce9a91e0df9",
+        "path": "src/ps/cff/index.rs"
+      },
+      {
+        "action": "replace",
+        "filtered_sha256": "312e6beefb6cef9a6b23040a050ed81c1cd336e38419afcf4d814848e1fdcc9e",
+        "original_sha256": "80b9733ff512b24f35d3090de989dc47724630857e318d96e27c5810b86f960a",
+        "path": "src/ps/cff/stack.rs"
+      },
+      {
+        "action": "replace",
+        "filtered_sha256": "dbe59b47feacca32d4b12e6ffec39c813fa75e00900e76e6dfe93cfdd14638ef",
+        "original_sha256": "32cc59dfded6b7942abaa2f3718132716124d1ebc72ab9e83d4b0033fccd2645",
+        "path": "src/ps/num.rs"
+      },
+      {
+        "action": "replace",
+        "filtered_sha256": "b8b3a718db76351ef0b34da8297aed78dbd647c20cefed4a80e5672536728b87",
+        "original_sha256": "9cbfe57589e4bf94e7b45c775ca8f3f7b8b2c44ee29d41510097d24ab8d9fbbc",
+        "path": "src/ps/type1.rs"
+      },
+      {
+        "action": "replace",
+        "filtered_sha256": "288f0c9f6ea6e8b8fbed6b8676ee593fcade2e84b0a79c2f7729fec42321060a",
+        "original_sha256": "3fcaea1850a6da2cdd7dffe09a269171a8d3a8784f72bf6a207e506580ab99b3",
+        "path": "src/tables/aat.rs"
+      },
+      {
+        "action": "replace",
+        "filtered_sha256": "853e1b646b8b0e5434933ab0e7085b571337d1f73b45e838168e71015b4b8710",
+        "original_sha256": "57a2aba0b6aace426b65313e9d35fe94d31f79c6cf4660088a540613b58ad7b3",
+        "path": "src/tables/feat.rs"
+      },
+      {
+        "action": "replace",
+        "filtered_sha256": "216a00fc3bfb5673563345100d27f5913136ed1a09498719169daf98f73976a5",
+        "original_sha256": "9291d2eecb5bee79a39c41bf3ccd8df0a5a5379262a0702f9448188d1377956f",
+        "path": "src/tables/glyf/bytecode/decode.rs"
+      },
+      {
+        "action": "replace",
+        "filtered_sha256": "3b2c32f21158cececfa4d3589ea5a2549d5fd8880e09dc9958cf2655fbef3a40",
+        "original_sha256": "b046175b8322f1ed09263f73294a4c29189bcce92e37bbffd0e3497cd87172a6",
+        "path": "src/tables/hdmx.rs"
+      },
+      {
+        "action": "replace",
+        "filtered_sha256": "8b14ebe599ee957643018b38254a5672f617c4a14263395fb999793fcaa805a4",
+        "original_sha256": "956fbb2d6b7fdcdaa094727ab086c883cdc6abc63af86d3d2568e464c3d74e58",
+        "path": "src/tables/instance_record.rs"
+      },
+      {
+        "action": "replace",
+        "filtered_sha256": "2a41cc882b8fc845788ce6e75cd1c7f927206f043dc327e84e98047966d9bc37",
+        "original_sha256": "603f4ea29c436c49155af0d9837fe33187a007bb4412f9f0a9704039d5e4a1c8",
+        "path": "src/tables/kern.rs"
+      },
+      {
+        "action": "replace",
+        "filtered_sha256": "b2b2bae9f629add9a75de377dcd925b75ec4650e071228fa6210704c716add6f",
+        "original_sha256": "da40f17ecedba7bba21cb53732d77fbe38549d0a16de9f3a857ac232df1f381d",
+        "path": "src/tables/ltag.rs"
+      },
+      {
+        "action": "replace",
+        "filtered_sha256": "a964e02b43ae34cde707b30fdf8f7b5f4d48c9f55a11f46fa63fa4e171e5a405",
+        "original_sha256": "c222d0b8c00788d503af81099317e9696ba61abe8d896c26dc1252a78dbe8180",
+        "path": "src/tables/variations.rs"
+      }
+    ],
+    "x11rb-0.13.2": [
+      {
+        "action": "replace",
+        "filtered_sha256": "e122629f2b36d716ee126da4c0baefd0603460e9f8181b6b4a1f356b8224244b",
+        "original_sha256": "7fb1b2b413a498a799a9cc25038a62efb37d36a8765c38de28a4c004b6b795bb",
+        "path": "Cargo.toml"
+      },
+      {
+        "action": "replace",
+        "filtered_sha256": "965f96b560e02ba19458e88b858fb9cc2e7ee82d3a6279d5d86ccf1789ecbe9c",
+        "original_sha256": "37d7886760cf9dca14a2dbed2f1b94f35748284770e690f0422b44bb043d181e",
+        "path": "Cargo.toml.orig"
+      },
+      {
+        "action": "omit",
+        "original_sha256": "21a75d7e32778a43985975f24962380f900cc024056217e709fd752e8e842a75",
+        "path": "examples/record.rs"
+      },
+      {
+        "action": "omit",
+        "original_sha256": "413dd0aef2f023d52d4bcbddd4dd5a5189c4c7a7356b5ebe78b2bbc12d8055b0",
+        "path": "examples/tutorial.rs"
+      }
+    ],
+    "xkeysym-0.2.1": [
+      {
+        "action": "replace",
+        "filtered_sha256": "9424449a6ec69957ebb1afbdcf2e257dd57c26d192ce3cba0ca00797c1a0a447",
+        "original_sha256": "75ff9d916d7a760e623f18db234894d35b77baabefb68814d08e5a4ca2484f45",
+        "path": "src/lib.rs"
+      }
+    ],
+    "zerocopy-0.8.63": [
+      {
+        "action": "replace",
+        "filtered_sha256": "e98b8bf4cdef27a8c2225d99a9640516047cd1cf53685e132c2886a9292fd80d",
+        "original_sha256": "04444c8b5e902ae5d6ca95d7bf049ea4dc992df03e05209abce7ca0de261cf73",
+        "path": "tests/ui/diagnostic-not-implemented.rs"
+      }
     ]
   },
   "trees": {
+    "egui-wgpu-0.37.0": "45f8c4dcfd20f2215d5f757adac6bb98a755a4cf5f454cc8af1c128bec69daef",
     "libc-0.2.191": "798dafbc37a57f6c3353a1b8d7d63a5db74c69d3e7d045fa1469f272574ee737",
     "libm-0.2.16": "493100eb285755c98deebe83cc4791bfa6480bb5044e7c7609e721c55ee90db2",
-    "quick-xml-0.41.0": "56765202377c1bcc0da87bab25926e419ae6fac1fc3845f51685d2c686c4e716"
+    "memchr-2.8.3": "5a49b4842f81f3d881b37881967be757bb9d27a2959a7102a89847d43f067c48",
+    "quick-xml-0.41.0": "56765202377c1bcc0da87bab25926e419ae6fac1fc3845f51685d2c686c4e716",
+    "read-fonts-0.41.0": "186492bc9708b5f4eb69129d62005c8c9ec90209c7744a69a6d1864305346035",
+    "x11rb-0.13.2": "32400a292c261149b2d9e0d293db3cdf0aceff4cba9358cc1cb8c04bd7de0ac4",
+    "xkeysym-0.2.1": "081334ab614661fa6e3802ed936df086c9acb5431ef3037f9bdb95dc15970e60",
+    "zerocopy-0.8.63": "7be358d57b42301c93b4e910493e6c18b8d1cf9c53ae6c08704bc98204c5229b"
   },
   "upstream": {
+    "egui-wgpu-0.37.0": "0309cbe1febed48af5b974e4bcc424b35e9664863a4d402697147b57a488c864",
     "libc-0.2.191": "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a",
     "libm-0.2.16": "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981",
-    "quick-xml-0.41.0": "e660451e55124f798a69a5af3f49ccfbefbd41910eefd25caf2393e1f3473ec1"
+    "memchr-2.8.3": "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98",
+    "quick-xml-0.41.0": "e660451e55124f798a69a5af3f49ccfbefbd41910eefd25caf2393e1f3473ec1",
+    "read-fonts-0.41.0": "046a7d674daf459825b32f5062056d6882db0d2f5a479fbd76ccfc870ac18709",
+    "x11rb-0.13.2": "9993aa5be5a26815fe2c3eacfc1fde061fc1a1f094bf1ad2a18bf9c495dd7414",
+    "xkeysym-0.2.1": "b9cc00251562a284751c9973bace760d86c0276c471b4be569fe6b068ee97a56",
+    "zerocopy-0.8.63": "e5fe1f8f1b06191a00962174c61aa5005e0bb391a6d80d07e24d115c01a92ed8"
   }
 }

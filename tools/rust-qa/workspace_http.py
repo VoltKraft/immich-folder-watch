@@ -27,7 +27,7 @@ HYPER_PATH = Path("../artifacts/rust/realtime-sources/hyper-util")
 def sources():
     """Files required to reproduce the resolution-only sources and HTTP audit."""
     return [REVIEW, REALTIME, DECODERS, QA / "workspace_http.py", QA / "kit_sources.py",
-            kit_sources.REVIEW, kit_sources.REPLACEMENT, QA / "realtime/hyper_util_source.py",
+            kit_sources.REVIEW, kit_sources.REPLACEMENT, kit_sources.KEYSYM_SOURCE, kit_sources.SAMPLES, QA / "realtime/hyper_util_source.py",
             QA / "realtime/hyper-util-connect.patch", *sorted((REVIEW.parent / "notices").iterdir())]
 
 
@@ -166,7 +166,10 @@ def prepare(packages, archive_home, vendor, fetch):
             files = {p: files[p] for p in pin["resolution"]}
         hashes = {p: yaml_source.digest(b) for p, b in sorted(files.items())}
         tree = yaml_source.digest(yaml_source.canonical(hashes))
-        if pin.get("filtered_tree_sha256", tree) != tree or pin.get("resolution", hashes) != hashes:
+        reviewed = tree
+        if name in kit_sources.PINS and "filtered_tree_sha256" in pin:
+            reviewed = yaml_source.digest(yaml_source.canonical(kit_sources.baseline_hashes(name, hashes)))
+        if pin.get("filtered_tree_sha256", reviewed) != reviewed or pin.get("resolution", hashes) != hashes:
             raise ValueError("Changed reviewed product directory source " + name)
         folder = vendor / name
         for member, value in files.items():

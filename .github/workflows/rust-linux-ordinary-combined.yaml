@@ -15,6 +15,8 @@ on:
       - 'tools/rust-qa/gui/Cargo.*'
       - 'tools/rust-qa/kit_sources.py'
       - 'tools/rust-qa/kit-sources.json'
+      - 'tools/rust-qa/kit_samples.py'
+      - 'tools/rust-qa/kit-keysym.rs'
       - 'tools/rust-qa/prototype/offline/libc_ioctl_trial.rs'
       - 'tools/rust-qa/gui/src/**'
       - 'rust/apps/immich-folder-watch/src/linux_legacy.rs'
