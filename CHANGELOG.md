@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Windows test packages include the seven missing Rust runtime credits and their license texts. Windows and Linux test packages cite the IETF Trust terms for the RFC excerpt and retain the complete code license.
+
 - The private Rust MSI review traces the installed notice archives and identifies the embedded font licenses. The Windows package builds the editor and worker with LLVM-MinGW and uses the Windows system runtime. The starter no longer asks for the Visual C++ redistributable.
 - The private Rust MSI license review reproduces both starters and process guards without Windows SDK libraries and records the reviewed file licenses separately from the original packages.
 - Before preparing a return copy for .NET, the Rust editor explains which files the final scan covers and which edits to back up separately.

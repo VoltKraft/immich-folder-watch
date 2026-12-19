@@ -305,7 +305,7 @@ class SourceCredits(unittest.TestCase):
     def render(self, platform, members, crates):
         def read(revision, filename):
             self.assertEqual(revision, 'selected')
-            self.assertIn(filename, (portable_sbom.CREDIT_FILE, portable_sbom.FORMAT_SOURCE, *portable_sbom.SUPPLEMENTS, *portable_sbom.FOLLOWUP_CREDITS, *portable_sbom.RESOLUTION_CREDITS, *portable_sbom.REVIEW_17_CREDITS))
+            self.assertIn(filename, (portable_sbom.CREDIT_FILE, portable_sbom.FORMAT_SOURCE, portable_sbom.RUNTIME_FILE, *portable_sbom.SUPPLEMENTS, *portable_sbom.FOLLOWUP_CREDITS, *portable_sbom.RESOLUTION_CREDITS, *portable_sbom.REVIEW_17_CREDITS))
             return (portable_sbom.ROOT / filename).read_bytes()
         with patch.object(portable_sbom, 'uses_package_inventory', return_value=True), \
                 patch.object(portable_sbom.sbom, 'blob', side_effect=read):
@@ -341,6 +341,40 @@ class SourceCredits(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'coverage'):
             self.render('windows-arm64', {}, self.windows)
 
+    def test_runtime_credits_and_ietf_source_reference(self):
+        for arch in ('x64', 'arm64'):
+            members = {}
+            _, guide = self.render('windows-' + arch, members, self.windows)
+            key = 'repository/' + portable_sbom.RUNTIME_FILE
+            self.assertEqual(guide.count(key), 1)
+            for line in ('Copyright 2015 Andrew Gallant, bluss and Nicolas Koch',
+                         'Copyright (c) 2019 The Crossbeam Project Developers',
+                         'Copyright 2016 The rust-dwarf Developers',
+                         'Copyright (c) 2009-2016 by the contributors listed in CREDITS.TXT',
+                         'Copyright (c) 2016-2018 The gimli Developers',
+                         'Copyright (c) 2015 The Gimli Developers',
+                         'Copyright © 1991-2024 Unicode, Inc.'):
+                self.assertIn(line.encode(), members[key])
+            native = members['repository/rust/audit/notices/native-supplement.md']
+            self.assertIn(b'https://trustee.ietf.org/wp-content/uploads/IETF-TLP-4.pdf', native)
+            self.assertNotIn(b'Licenses For Use Outside the IETF Standards Process', native)
+            self.assertIn(b'Copyright (c) 2014 IETF Trust and the persons identified as authors of the code.', native)
+            with patch.object(portable_sbom, 'RUNTIME_SHA', '0' * 64):
+                with self.assertRaisesRegex(ValueError, 'rust-runtime-credits'):
+                    self.render('windows-' + arch, {}, self.windows)
+
+    def test_historical_native_notice_cannot_be_substituted(self):
+        def read(revision, path):
+            data = (ROOT / path).read_bytes()
+            if path == portable_sbom.FORMAT_SOURCE:
+                return data.replace(portable_sbom.RUNTIME_FILE.encode(), b'')
+            self.assertNotEqual(path, portable_sbom.RUNTIME_FILE)
+            return data
+        with patch.object(portable_sbom, 'uses_package_inventory', return_value=True), patch.object(
+                portable_sbom.sbom, 'blob', side_effect=read):
+            with self.assertRaisesRegex(ValueError, 'native-supplement'):
+                portable_sbom.additional_notices('windows-x64', 'old', {}, self.windows)
+
     def test_linux_requires_actual_blur_and_license(self):
         grant = dict(license=portable_sbom.LGPL, text=portable_sbom.LGPL_PATH)
         grants = {f'{i}.xml': grant for i in range(17)}
@@ -357,6 +391,7 @@ class SourceCredits(unittest.TestCase):
                     self.render('linux-x64', {**members, path: b'changed'}, self.crates)
             sections, guide = self.render('linux-arm64', members, self.crates)
         self.assertEqual(len(sections), 40)
+        self.assertNotIn('repository/' + portable_sbom.RUNTIME_FILE, members)
         self.assertIn('KWin blur', guide)
         self.assertIn(portable_sbom.LGPL_PATH, guide)
 

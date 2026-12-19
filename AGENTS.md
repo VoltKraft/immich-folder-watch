@@ -132,6 +132,9 @@ file hashes and [companion](tools/rust-qa/prototype/msi/inventory.md)
 for each license review. Compare the [current MSI evidence](docs/rust/msi-llvm-review.md)
 with [Rust target libraries](docs/rust/windows-rust-std.md) and
 [CRT and unwind inputs](docs/rust/mingw-rights.md). Keep trial and earlier MSVC evidence separate.
+Verify the [runtime credits](docs/rust/windows-rust-std.md#windows-runtime-credit-file)
+inside each new Windows notice archive. Preserve historical notice bytes
+and the IETF code grant when checking the prose reference.
 Keep [prior operator use](docs/rust/wix-operator-history.md) separate.
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check

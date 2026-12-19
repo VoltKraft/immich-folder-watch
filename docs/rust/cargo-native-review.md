@@ -134,7 +134,8 @@ after whitespace and appendix placeholder bracket normalization.
   Keep the quote unmodified and clearly attribute the IETF and RFC number
   with the source. `LicenseRef-IETF-TLP-4-Excerpt` refers only to the
   prose under [Trust Legal Provisions 4.0 §§3.c–d](https://trustee.ietf.org/wp-content/uploads/IETF-TLP-4.pdf)
-  reproduced in the supplement. Use the complete applicable legal text
+  cited in the supplement. The reference replaces the optional verbatim
+  clauses in new packages. Use the complete applicable legal text
   if embedding this local reference in SPDX. This is a limited excerpt
   right. Do not apply AGPL modification rights to that prose. For an
   independently modifiable source package replace the paragraph with

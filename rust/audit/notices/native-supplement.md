@@ -283,51 +283,13 @@ The http crate's src/uri/mod.rs quotes the IETF's
 R. Fielding and J. Reschke, editors. Copyright (c) 2014 IETF Trust and
 the persons identified as the document authors. All rights reserved.
 
-The prose excerpt is reproduced without modification under the
-[IETF Trust Legal Provisions 4.0](https://trustee.ietf.org/wp-content/uploads/IETF-TLP-4.pdf),
-sections 3.c and 3.d, reproduced here in plain text. See the complete
-provisions for the scope, limitations and legends.
-
-```text
-c.      Licenses For Use Outside the IETF Standards Process. In addition to the rights
-granted with respect to Code Components described in Section 4 below, the IETF Trust hereby
-grants to each person who wishes to exercise such rights, to the greatest extent that it is permitted
-to do so, a non-exclusive, royalty-free, worldwide right and license under all copyrights and
-rights of authors:
-
-              i.     to copy, publish, display and distribute IETF Contributions and IETF
-Documents in full and without modification,
-
-               ii.    to translate IETF Contributions and IETF Documents into languages other
-than English, and to copy, publish, display and distribute such translated IETF Contributions and
-IETF Documents in full and without modification,
-
-               iii.  to copy, publish, display and distribute unmodified portions of IETF
-Contributions and IETF Documents and translations thereof, provided that:
-
-                    (x)   each such portion is clearly attributed to IETF and identifies the
-RFC or other IETF Document or IETF Contribution from which it is taken,
-
-                         (y)     all IETF legends, legal notices and indications of authorship
-
-
-
-contained in the original IETF RFC must also be included where any substantial portion of the
-text of an IETF RFC, and in any event where more than one-fifth of such text, is reproduced in a
-single document or series of related documents.
-
-       d.      Licenses that are not Granted. The following licenses are not granted pursuant to
-these Legal Provisions:
-
-               i.     any license to modify IETF Contributions or IETF Documents, or portions
-thereof (other than to make translations or to extract, use and modify Code Components as
-permitted under the licenses granted under Section 4 of these Legal Provisions) in any context
-outside the IETF Standards Process, or
-
-              ii.   any license to publish, display or distribute IETF Contributions or IETF
-Documents, or portions thereof, without the required legends and notices described in these
-Legal Provisions.
-```
+The short prose excerpt is unchanged. For the applicable permission
+and limits see the [IETF Trust Legal Provisions 4.0](https://trustee.ietf.org/wp-content/uploads/IETF-TLP-4.pdf),
+effective December 28, 2009, sections 3.c.iii and 3.d. Keep the excerpt
+intact with the IETF attribution and RFC number. For substantial excerpts
+and whenever more than one fifth of the RFC is reproduced across related
+documents, also retain all original legends, legal notices and author
+credits. Consult the complete provisions before reusing the text.
 
 The request-target ABNF is from the same IETF document. The following
 terms apply to that code component under section 4.c.

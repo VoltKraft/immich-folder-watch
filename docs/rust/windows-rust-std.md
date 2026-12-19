@@ -220,3 +220,47 @@ The local `dc28bf17` report SHA-256 is
 The GitHub file API and a separate raw-file download produced identical
 reports and ZIPs. For a new build rerun both observers with its verified
 artifacts and retain the four output files together.
+
+## Windows runtime credit file
+
+The [plain-text credits](../../rust/audit/notices/rust-runtime-credits.txt)
+carry the original permission texts for the Windows x64 and experimental
+ARM64 editor and worker. The UTF-8 file uses LF line endings and has
+122,923 bytes. Its SHA-256 is
+`255666dd04fbb2f5549d820ce947ca808b3a89a0ce45910049b66bbb273735e3`.
+The original `af03720d` installer evidence remains unchanged.
+
+The source comparison used both verified supplements from that build.
+All 94 Rust files and excerpts match byte for byte. Forty distinct texts
+cover those entries. Each block gives the SHA-256 of the original bytes
+and every associated source path. Two additional blocks contain the
+original LLVM 3.9.0 compiler-rt credits and license. That license includes
+the complete historical MIT permission. Keep the 2009–2015 notice and
+the 2009–2016 form in Rust's combined license.
+
+This preserves the [seven previously missing copyright lines](msi-llvm-review.md)
+for memchr, Crossbeam, rust-dwarf, compiler-rt, addr2line, object and
+Unicode, along with the associated permissions. The embedded Rust index
+lines are quoted verbatim, including their markup. The Fuchsia
+authors appear in the upstream index because it covers multiple platforms.
+
+From the project checkout, check the text and all original file hashes
+without a network connection.
+
+```sh
+python3.13 -IB -m unittest discover -s tools/rust-qa/prototype/offline/windows \
+  -p test_rust_runtime_credits.py
+sha256sum rust/audit/notices/rust-runtime-credits.txt
+```
+
+Expect two passing tests and the digest above. The first test checks the
+mapping from original names to measured SHA-256 values against a digest
+computed from the Rust observer's `notices` object. The second checks
+the seven attributions and the older LLVM MIT date.
+
+For a new candidate run the [paired comparison](#reproduce-the-private-comparison)
+using that commit and its compiler and payload archives. Expect an empty
+`coverage.noLiteralMatch` list for each architecture. Separately compare
+the installed `third-party-notices.zip` with the portable copy. A matching
+text inventory cannot establish the exact functions retained in either
+program or approve external redistribution.

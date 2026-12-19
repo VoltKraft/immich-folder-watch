@@ -153,8 +153,8 @@ jobs:
           cp -r artifacts/compiled/{message-resource,process-guard} artifacts/payload/
           prefix="immich-folder-watch-windows-$ARCH"
           unzip -p "artifacts/payload/$prefix.zip" "$prefix/third-party-notices.zip" > "$RUNNER_TEMP/notices.zip"
-          for crate in pxfm vello; do
-            credit="rust/audit/notices/$crate-credits.txt"
+          for name in pxfm-credits.txt vello-credits.txt native-supplement.md rust-runtime-credits.txt; do
+            credit="rust/audit/notices/$name"
             unzip -p "$RUNNER_TEMP/notices.zip" "repository/$credit" | cmp "$credit" -
           done
 

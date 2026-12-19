@@ -1,5 +1,12 @@
 # Project Status
 
+## Notice refresh in progress
+
+The Windows package recipe includes the [Rust runtime credits](rust/windows-rust-std.md#windows-runtime-credit-file).
+Both platforms cite the IETF Trust permission for the short prose excerpt
+and retain the complete ABNF grant. Recheck installed files and package
+licenses on both new MSIs before replacing the private baseline below.
+
 ## Private LLVM-MinGW packages at af03720d
 
 Use [these four packages](rust/candidate-artifacts.md#llvm-mingw-at-af03720d)
