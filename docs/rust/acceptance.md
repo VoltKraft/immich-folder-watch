@@ -5113,6 +5113,10 @@ their native receipts. The archive comparison is
 `e992f094ad491966f7cdb0070466e144158df61023de3d0c10f356148549ce8e`).
 [Native Ubuntu worker and menu observations](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46338582954).
 
+At `da032b2` both Ubuntu targets completed reconstruction and passed the
+physical Plasma Open, Restart and Quit trial with the original GUI and both
+workers on each host. [Two completed native menu trials](rw02-plasma.md#native-ubuntu-menu-at-da032b2).
+
 #### Abrupt guest loss after an acknowledged Windows save
 
 **Failed on local Windows Server 2025 x64 at `a2a725f`.** The standard

@@ -69,6 +69,23 @@ starts. The original, replacement and frozen donor family must survive.
 The [separate .NET return trial](large-import-return.md) exercises the
 shipping readers with the freelist fixture.
 
+## Independent history check
+
+From the repository root, recompute the expected former account in memory
+with Python 3.11 or newer. No profile, SQLite file or application is needed.
+
+```sh
+python3 -IB tools/rust-qa/prototype/shipping-handover/large_history_reference.py
+```
+
+The [script](large_history_reference.py) checks the ordered digest, text
+size, row count and final clock of 636900672600000000 UTC ticks. With no
+arguments, `reportsCompared` is zero. Append one or more retired-account
+report JSON paths to compare those values, the preserved account flag and
+both live row IDs. A report with `shippingReturn` must include the same
+retired clock and count in the .NET readback. A mismatch fails the command.
+Keep the original import, backup, restart and shipping reader trials separate.
+
 ## Keep the entire history on the active source
 
 Run the same private command twice with fresh directories. For the

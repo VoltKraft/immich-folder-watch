@@ -1,5 +1,44 @@
 # Project Status
 
+## Cloud handoff after the upload stop fix
+
+Use the [Cloud instructions](rust/codex-cloud.md) on `rewrite/rust` and
+compare the checkout with [draft PR #46](https://github.com/VoltKraft/immich-folder-watch/pull/46)
+before editing. The last **product** change was `d4daaf76`. The old
+environment pin `f520698a` predates the fix and the current test tools.
+Refresh the private environment from the head containing this handoff.
+Keep the implementation goal paused until explicitly requested.
+
+On December 19 a clean archive of `d4daaf76` passed the Cloud runner's
+`setup`, `check` and `--defer-legacy-sockets test` locally in a private
+Linux x64 namespace with preverified compiler inputs and loopback only.
+All 775 selected Rust tests passed, including the four legacy sockets.
+The separate TLS fixtures covered the four ignored HTTP tests. The
+namespace script repeated the sockets and passed Job Notebook's remaining
+mount test. All six worker peer reports passed. The compiler reported
+warnings in egui and hyper-util. This run used local caches and does not
+establish that a new Cloud task has restored the same inputs.
+
+The [portable checks](rust/codex-cloud.md#portable-regression-tests)
+passed 18 Python tests. The new blocked report observer reproduced
+`late-unmapped` at `56a25007`. The debug worker at `d4daaf76`
+(`8123f3e5a62b84f73ca99e83942792c61b265e1d215d6b5192a7ddfccfc07c41`)
+passed all three cases, with one upload then zero on restart. The
+independent 320,000-row reconstruction matched the import, return and
+signed reports. Eight modified fields were rejected. Local evidence is
+under `artifacts/rust/codex-cloud/handoff-d4daaf76/` with manifest
+SHA-256 `7dfec42efaf3854fb290d0f6ccd8adab1dec5f125d130ff1752516b2c385da1f`.
+The [Plasma archive readback](rust/rw02-plasma.md#native-ubuntu-menu-at-da032b2)
+documents an earlier revision.
+
+For source work use the [acceptance matrix](rust/acceptance.md#native-evidence-matrix)
+and [Cargo source review](rust/cargo-notice-review-56a25007.md). Keep
+license decisions separate from source matches. For the next package,
+repeat the [upload interruption and GDM checks](#stop-during-a-committed-upload-after-56a25007)
+and [timed Open logs trials](../tools/rust-qa/prototype/flatpak/installed-logs/README.md#compare-immediate-and-delayed-open-logs).
+The two-second GNOME trial remains pending. Keep the [native checklist](rust/candidate-checks.md)
+on GNOME and the local Windows x64 VM. No new release candidate was built.
+
 ## Local candidate verification from 2026-12-13 through 2026-12-19
 
 The application now supplies its recovery area and legacy settings name

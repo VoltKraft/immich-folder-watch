@@ -67,3 +67,62 @@ This exercise covers an editor disconnect while the worker can still run.
 The final case also loses the diagnostic pipe. Actual operating
 system sign-out during a transfer requires a separate disposable desktop
 session with an observer that survives the session change.
+
+## Linux x64 Stop after a committed upload
+
+[editor_stop_boundary.py](editor_stop_boundary.py) exercises the interval
+between committing the first mapping and delivering the final scan report.
+Run it with Python 3.11 or newer, assertions enabled, local loopback, Linux
+pidfds and access to the child process's `/proc` entries. The observer uses
+three fresh private profiles and the same three generated PNGs as the
+disconnect trial. It reads the journal slots with the
+[logout observer](flatpak/login-guest/end_guest.py).
+
+For an extracted package, run the [Linux x64](#linux-x64) Bubblewrap command
+with `/qa/editor_stop_boundary.py` in place of `/qa/editor_disconnect.py`
+and a separate output directory. Keep the whole QA tree mounted read-only.
+The worker's sibling `REVISION.txt` supplies the full package commit.
+
+For a development build, start in a clean, isolated Linux x64 checkout.
+Use the worker just built by the [Cloud test command](../../../docs/rust/codex-cloud.md#run-checks).
+Choose a new directory for the evidence and use a temporary filesystem
+that supports the worker's file identity checks. On OverlayFS a private
+tmpfs such as `/dev/shm` may be needed for `TMPDIR`.
+
+```sh
+set -eu
+qa=tools/rust-qa/prototype
+worker=artifacts/rust/codex-cloud/worker/debug/immich-folder-watch-worker
+out=artifacts/rust/codex-cloud/stop-01
+python3 -B "$qa/test_editor_stop_boundary.py"
+mkdir -m 700 "$out"
+python3 -IB "$qa/editor_stop_boundary.py" "$worker" --revision "$(git rev-parse HEAD)" \
+  > "$out/result.json" 2> "$out/attempt.log"
+```
+
+Record the exit code and JSON, including the worker and script digests.
+`revisionSource=argument` identifies an operator-supplied commit for a
+development build. A conflicting package revision is rejected.
+
+1. In all three cases, close stdin and verify that the ping closes while
+   `held.png` is still awaiting a reply. The worker must be alive with no
+   saved mapping or account clock at that point.
+2. In `normal`, allow the summary to pass. In `drain` and `term`, leave
+   exactly 18 bytes free in a one-page stdout pipe before accepting the
+   request. Require the exact transfer-end line, a blocked write and the
+   committed first mapping and clock. Drain the pipe for `drain`. For
+   `term`, send SIGTERM through the worker child's pidfd and wait for its
+   signal exit before reading the pipe.
+3. Check that the newest valid journal slot contains `late.png` with its
+   original directory and file stamp. On two fresh starts expect uploads
+   `[1, 0]`, a stable first row and exactly one clock advance. Confirm that
+   the final slot is empty and all originals are unchanged.
+
+Exit 0 (`recovered`) requires all three cases. Exit 1 (`late-unmapped`)
+requires successful controls and an empty journal with the late arrival
+still absent after both restarts in `term`. Exit 2 with `target-missed`
+means that the observer could not establish the interruption point.
+Exit 3 (`invalid-trial`) or missing JSON prevents a conclusion. Record
+unsupported sandbox features and repeat on native Linux. A desktop
+[logout during upload](flatpak/login-guest/README.md#end-the-session-during-an-upload)
+still needs its own observation.

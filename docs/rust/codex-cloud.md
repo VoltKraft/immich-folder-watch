@@ -25,6 +25,35 @@ applies when the owner of `/` prevents testing the Unix socket. Report any
 deferred cases with the exact revision. For native desktop acceptance,
 use the [handoff procedure](#continue-work-and-return-native-checks).
 
+## Portable regression tests
+
+Use the [current handoff](../status.md#cloud-handoff-after-the-upload-stop-fix)
+and verify the full branch commit against draft PR #46. A saved environment
+can still point to an older checkout. Run these checks from the repository
+root with Python 3.11 or newer. They use synthetic inputs and need no desktop,
+VM, downloaded candidate or previous `artifacts/` directory.
+
+```sh
+set -eu
+qa=tools/rust-qa/prototype
+python3 -B "$qa/test_editor_disconnect.py"
+python3 -B "$qa/test_editor_stop_boundary.py"
+python3 -IB "$qa/shipping-handover/large_history_reference.py"
+python3 -IB "$qa/flatpak/installed-logs/test_installed_logs.py"
+```
+
+After the full test command builds the debug worker, follow the
+[blocked report procedure](../../tools/rust-qa/prototype/editor-disconnect.md#linux-x64-stop-after-a-committed-upload).
+Use a private Linux x64 environment with loopback. Keep the revision,
+worker digest, exit code and JSON for each attempt. A sandbox that prevents
+observing the blocked write leaves this case pending on native Linux.
+
+The [history reconstruction](../../tools/rust-qa/prototype/shipping-handover/large-populated.md#independent-history-check)
+checks the expected values without opening a database. The native tester
+can also compare saved import reports. The log tests check the observer.
+Send the [two timed button trials](../../tools/rust-qa/prototype/flatpak/installed-logs/README.md#compare-immediate-and-delayed-open-logs)
+back to GNOME with the exact Flatpak revision. Keep both delays explicit.
+
 ## Prepare the environment
 
 To rebuild the snapshot, edit the existing private environment. For a first
@@ -59,9 +88,9 @@ commands as the task user.
 The install command needs HTTPS access to `static.rust-lang.org`,
 `static.crates.io`, `raw.githubusercontent.com`, `codeload.github.com`
 and `www.unicode.org` for missing originals. Keep certificate verification
-enabled. The current environment allows package manager domains and the
-single additional host `www.unicode.org` for Unicode 16. Unrestricted
-Internet access stays off. No application credentials, repository tokens
+enabled. Prefer package manager domains and the additional host
+`www.unicode.org` for Unicode 16. Verify the effective network policy
+in the editor before setup. No application credentials, repository tokens
 in scripts, VPN, VM images, private profiles or notebook caches are needed.
 
 The test suite builds the debug worker. To include a runnable desktop binary
@@ -79,8 +108,8 @@ sha256sum artifacts/rust/codex-cloud/desktop/debug/immich-folder-watch \
 ```
 
 Review the setup result and save the environment for future tasks using
-**Publish**. This saves the development environment only. Leave sharing
-private. Start a fresh task from that environment and repeat `check` to
+**Publish** or **Republish** for an existing environment. Keep the
+development environment private. Start a fresh task and repeat `check` to
 confirm the restored setup. If a new task lacks the caches, rerun `setup`
 in the environment editor. After intentional pin changes, use a fresh
 checkout if same-name inputs fail validation. Verify the updated snapshot

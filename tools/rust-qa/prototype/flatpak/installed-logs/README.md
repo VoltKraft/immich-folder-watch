@@ -30,3 +30,35 @@ The portal passes that directory to Nautilus, which must report exactly the
 expected URI. The photo, mapping, database inode and account clock must
 survive all three starts with one upload. This check covers the local app
 directory. Test external Documents grants and file locking separately.
+
+## Compare immediate and delayed Open logs
+
+For the [intermittent Nautilus timeout](../../../../../docs/status.md#flatpak-and-profile-handover-at-56a25007),
+use two fresh private desktops with the same bundle. Keep each output even
+if a command fails. Run the two commands separately on native GNOME.
+
+```sh
+/usr/bin/python3 -B "$qa/gnome_trial.py" --mode installed-logs --logs-delay 0 \
+  --output "$results/immediate" "$bundle"
+/usr/bin/python3 -B "$qa/gnome_trial.py" --mode installed-logs --logs-delay 2 \
+  --output "$results/delayed" "$bundle"
+```
+
+The optional flag records `logsDelaySeconds` in `inputs.json` and
+`result.json` and enables the same extra D-Bus tracing for both controls.
+With the flag omitted the ordinary trial runs without the added trace or
+delay. The output path never selects the delay.
+
+After Nautilus reports no open location and the monitor starts, the
+observer measures the wait before selecting **Connection** and **Open logs**.
+Check `fileManager.delayNs` and `fileManager.settled` in the result. For 0
+expect `false` and no intentional sleep. For 2 require at least 2,000,000,000
+nanoseconds, an empty `fileManager.afterDelay` and `true`. Missing timing
+evidence leaves the comparison incomplete. A delay alone cannot establish
+Nautilus readiness.
+
+Compare `open-uri.log` across runs. Match the OpenFile sender and serial
+to the reply destination and reply serial. Use its request path to identify
+the corresponding Response and compare sender departure in NameOwnerChanged
+with the Nautilus Open call. Retain any portal errors and timeouts. A
+returned handle alone does not establish that the expected directory opened.

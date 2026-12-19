@@ -41,6 +41,8 @@ Use [document ownership and precedence](docs/guidelines/documentation.md#documen
 to reconcile project decisions, defaults, and recorded state.
 
 For Codex Cloud, follow the [Rust setup and handoff](docs/rust/codex-cloud.md).
+Check the [portable regression tests](docs/rust/codex-cloud.md#portable-regression-tests)
+without relying on local package archives or profiles.
 Use only this repository on `rewrite/rust` and the existing draft PR. Read
 the [working agreements](#working-agreements), [goal rules](#short-prompts-and-goals),
 [handoff rules](#validation-and-handoff) and applicable
@@ -633,6 +635,8 @@ the previous session's exact activity line and one new upload in the same
 open window, with the original watcher and an unsaved edit. Compare the
 file manager's directory URI with the saved relative path. On Windows,
 also exercise the internal viewer, Event Viewer and Explorer on the local VM.
+For intermittent Flatpak failures compare [immediate and delayed Open logs](tools/rust-qa/prototype/flatpak/installed-logs/README.md#compare-immediate-and-delayed-open-logs)
+in fresh GNOME sessions. Check the measured wait and the actual directory.
 For changes to [live history](tools/rust-qa/prototype/live_log.py), read
 across a UTC day boundary and a partial UTF-8 write, temporarily replace
 the active directory and verify both the restored history and masked live errors.
@@ -831,6 +835,8 @@ upload and the saved log from that session.
   Compare the [populated large history](tools/rust-qa/prototype/shipping-handover/large-populated.md)
   with the freelist case. Check all 320,000 historical rows, their row IDs
   and account time, and the replacement on the active account after restart.
+  [Reconstruct the retired account](tools/rust-qa/prototype/shipping-handover/large-populated.md#independent-history-check)
+  independently of the SQL generator.
   Repeat with [all 320,000 mappings on the active source](tools/rust-qa/prototype/shipping-handover/large-populated.md#keep-the-entire-history-on-the-active-source).
   Check the excluded rows, expired mark in the first backup and exact
   account time after the replacement uploads.
@@ -1040,7 +1046,9 @@ upload and the saved log from that session.
   an unchanged NTFS download and startup without a tray. Compare the
   [four exit cases](tools/rust-qa/prototype/editor-disconnect.md) on both
   packaged x64 workers. Check the first upload and the late arrival
-  through two restarts. On GNOME verify the [project link](tools/rust-qa/prototype/gnome-release-link.md)
+  through two restarts. On Linux x64 also [block the final report](tools/rust-qa/prototype/editor-disconnect.md#linux-x64-stop-after-a-committed-upload)
+  and check the queue after the first mapping commits and the worker exits.
+  On GNOME verify the [project link](tools/rust-qa/prototype/gnome-release-link.md)
   with the offline receiver.
   For the [local SMB trial](docs/development.md#encrypted-smb-without-an-external-network),
   match the guest's encrypted connection to its server-side open file.

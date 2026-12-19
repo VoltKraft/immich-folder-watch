@@ -264,6 +264,20 @@ the hidden GUI accepted only the two current consenting watchers.
 The per-target readbacks, original job logs and archives are under
 `artifacts/rust/plasma/hosted-46114279356/`.
 
+### Native Ubuntu menu at da032b2
+
+At `da032b2` both native desktops completed the menu trial. Open restored
+the original window. Restart replaced worker PID 102 with 298 on x64
+and 100 with 294 on ARM64. Each replacement saw two file changes and then
+zero. Quit drained the replacement, removed the tray entry and exited the
+original GUI with code zero. Both archives bound the same eight observer
+scripts and the selected GUI and worker sources to their native binaries.
+The downloader logged no package-pool fallback in this successful run.
+The paired readback is `artifacts/rust/rw02-plasma-da032b2/two-native-menus.json`,
+SHA-256 `fa7e26aaf786aa2389a2969bba15d25f50d93751ea5b032cea37feca8b22c9a7`.
+[Ubuntu x64 archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46343338478/artifacts/15344162057) ·
+[Ubuntu ARM64 archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46343338478/artifacts/15344147108).
+
 ### Panel activation and artwork
 
 In the desktop runs at `549066f` and `ba02f8b`, the public binary-pool

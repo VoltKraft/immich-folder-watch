@@ -3,18 +3,28 @@ from contextlib import ExitStack
 from http.server import ThreadingHTTPServer
 import os
 from pathlib import Path
+import re
 import subprocess
 import threading
+import time
 
 IDENTIFIER = 'immich-folder-watch-prototype'
 STREAM = Path('/run/systemd/journal/stdout')
 MANAGER = 'org.freedesktop.FileManager1'
 OPEN = 'Open logs'
+PORTAL_TRACE = (
+    "type='method_return',sender='org.freedesktop.portal.Desktop'",
+    "type='signal',interface='org.freedesktop.DBus',member='NameOwnerChanged'",
+    "type='error',sender='org.freedesktop.portal.Desktop'",
+    "type='signal',interface='org.freedesktop.portal.Request',member='Response'",
+)
 
 
 def check_open(trace, inode, uri):
     """Match the directory FD at the OpenURI portal to the URI passed to Nautilus."""
-    calls = trace.split('method call ')[1:]
+    # A reply or signal can contain a URI that is missing from the actual call.
+    messages = re.split(r'(?m)^(?=(?:method call|method return|error|signal) )', trace)
+    calls = [message for message in messages if message.startswith('method call ')]
     assert len(calls) == 2, 'Expected one OpenFile request and one application Open'
     request, launch = calls
     header, *body = request.splitlines()
@@ -102,6 +112,22 @@ def locations(bus):
     return [value.rstrip('/') for value in values]
 
 
+def observe_delay(entry, bus, seconds):
+    """Measure the requested wait inside the private desktop before opening the directory."""
+    if seconds is None:
+        return
+    assert type(seconds) is int and seconds in (0, 2)
+    start = time.monotonic_ns()
+    if seconds:
+        time.sleep(seconds)
+    entry['delayNs'] = time.monotonic_ns() - start
+    assert entry['delayNs'] >= seconds * 1_000_000_000
+    if seconds:
+        entry['afterDelay'] = locations(bus)
+        assert not entry['afterDelay'], 'A directory opened before the delayed click'
+    entry['settled'] = bool(seconds)
+
+
 def file_manager(report, bus, build, profile):
     from gi.repository import Gio, GLib
     from gnome_trial import OUT, sha
@@ -125,11 +151,15 @@ def file_manager(report, bus, build, profile):
                                              directoryInode=directory.stat().st_ino)
         assert not entry['before']
         log = OUT/'open-uri.log'
+        delay = report.get('logsDelaySeconds')
+        extra = PORTAL_TRACE if delay is not None else ()
         monitor = checked_start(stack, ['stdbuf', '-oL', 'dbus-monitor', '--session',
                                        "type='method_call',interface='org.freedesktop.portal.OpenURI'",
+                                       *extra,
                                        "type='method_call',interface='org.freedesktop.Application',member='Open'"], log)
         wait_for(lambda: check_alive(monitor, log) or 'NameAcquired' in log.read_text(), 5,
                  'Private session bus monitor did not start')
+        observe_delay(entry, bus, delay)
         click('Connection', TABS, app)
         click(OPEN, ('button',), app)
 

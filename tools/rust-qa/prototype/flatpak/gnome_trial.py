@@ -170,12 +170,14 @@ def run(args):
             helper.write_bytes((PROTO/name).read_bytes())
             sources[name] = sha(helper)
             cmd.extend(['--ro-bind',str(helper),'/app/prototype/'+name])
-    write(output/'inputs.json', dict(runtime=pins, bundles=bundles, mode=args.mode, patchedDocuments=portal,
-                                   developmentWorker=development, expectStaleEdit=args.expect_stale_edit,
-                                   observer=sha(observer), helpers=sources, checkPortalUndo=args.check_portal_undo,
-                                   checkPortalHistory=args.check_portal_history, checkRollback=args.check_rollback,
-                                   interruptPortalSave=args.interrupt_portal_save,
-                                   checkTrashRollback=args.check_trash_rollback))
+    inputs = dict(runtime=pins, bundles=bundles, mode=args.mode, patchedDocuments=portal,
+                  developmentWorker=development, expectStaleEdit=args.expect_stale_edit,
+                  observer=sha(observer), helpers=sources, checkPortalUndo=args.check_portal_undo,
+                  checkPortalHistory=args.check_portal_history, checkRollback=args.check_rollback,
+                  interruptPortalSave=args.interrupt_portal_save, checkTrashRollback=args.check_trash_rollback)
+    if args.logs_delay is not None:
+        inputs['logsDelaySeconds'] = args.logs_delay
+    write(output/'inputs.json', inputs)
     cmd += ['--unsetenv', 'DISPLAY', '--unsetenv', 'DBUS_SESSION_BUS_ADDRESS', '--dir', runtime,
             '--setenv', 'XDG_RUNTIME_DIR', runtime, '--setenv', 'FLATPAK_SYSTEM_DIR', str(SYSTEM),
             '--setenv', 'FLATPAK_USER_DIR', '/tmp/home/.local/share/flatpak',
@@ -798,6 +800,9 @@ def inside(ip):
                 module = HERE/INSTALLED[pins['mode']]
                 sys.path.insert(0, str(module.parent))
                 driver = importlib.import_module(module.stem)
+                if 'logsDelaySeconds' in pins:
+                    assert pins['mode'] == 'installed-logs'
+                    report['logsDelaySeconds'] = pins['logsDelaySeconds']
                 driver.trial(report, shell, bus)
             else:
                 direct = pins['mode'] in REPAIR_MODES or pins['checkTrashRollback']
@@ -888,6 +893,8 @@ if __name__ == '__main__':
         parser.add_argument('--receipt-sha256', help='SHA-256 of the authenticated build.json for menu-repair')
         parser.add_argument('--cold-menu', action='store_true',
                             help='install before Shell startup and check removal in another fresh Shell')
+        parser.add_argument('--logs-delay', type=int, choices=(0, 2),
+                            help='trace portal replies and wait this many seconds before Open logs in installed-logs')
         parser.add_argument('--output', type=Path, required=True)
         parser.add_argument('bundles', nargs='*', type=Path)
         args = parser.parse_args()
@@ -895,6 +902,8 @@ if __name__ == '__main__':
             parser.error('Use --receipt-sha256 with --mode menu-repair')
         if args.cold_menu and args.mode != 'menu-repair':
             parser.error('Use --cold-menu only with --mode menu-repair')
+        if args.logs_delay is not None and args.mode != 'installed-logs':
+            parser.error('Use --logs-delay only with --mode installed-logs')
         if args.check_trash_rollback and (not args.check_rollback or args.patched_documents):
             parser.error('--check-trash-rollback requires --check-rollback and the stock portal')
         if args.check_rollback and args.mode != 'update':
