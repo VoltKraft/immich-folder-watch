@@ -5,7 +5,7 @@ import struct
 import tempfile
 import unittest
 from unittest.mock import patch
-from zipfile import ZipFile
+from zipfile import ZipFile, ZipInfo
 
 import wix_sdk_build as sdk
 
@@ -89,6 +89,32 @@ class SdkTests(unittest.TestCase):
                 else:
                     with self.assertRaises(ValueError):
                         sdk.check_package(archive, expected)
+
+    def test_only_container_metadata_is_normalized(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            expected = {'Sdk/Sdk.targets': sdk.sha(b'original')}
+            files = {sdk.ID + '.nuspec': f'<package><metadata><id>{sdk.ID}</id><version>{sdk.VERSION}</version>'
+                     '<packageTypes><packageType name="MSBuildSdk"/></packageTypes></metadata></package>',
+                     'Sdk/Sdk.targets': b'original', '_rels/.rels': b'metadata'}
+
+            def produce(i):
+                raw = folder / f'{i}.nupkg'
+                with ZipFile(raw, 'x') as z:
+                    for name in sorted(files, reverse=bool(i)):
+                        z.writestr(ZipInfo(name, (2020 + i, 1, 1, 1, 1, 0)), files[name])
+                return sdk.stable_package(raw, folder / f'{i}.stable', expected)
+
+            first, a = produce(0)
+            second, b = produce(1)
+            self.assertNotEqual(a, b)
+            self.assertEqual(first, second)
+            files['_rels/.rels'] = b'changed'
+            self.assertNotEqual(first['sha256'], produce(2)[0]['sha256'])
+            files['Sdk/Sdk.targets'] = b'changed'
+            with self.assertRaisesRegex(ValueError, 'Changed package payload'):
+                produce(3)
+            self.assertFalse((folder / '3.stable').exists())
 
     def test_native_x86_checks_pe32_clr_offset(self):
         image = bytearray(512)

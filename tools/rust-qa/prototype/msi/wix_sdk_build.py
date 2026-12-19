@@ -11,7 +11,7 @@ import tempfile
 from urllib.request import Request, urlopen
 import zlib
 import xml.etree.ElementTree as ET
-from zipfile import ZipFile
+from zipfile import ZipFile, ZipInfo
 
 search = sys.path[:]
 try:
@@ -380,6 +380,23 @@ def check_package(archive, expected):
     return dict(id=ID, version=VERSION, sha256=sha(archive.read_bytes()), files=actual)
 
 
+def stable_package(raw, destination, expected):
+    """Retain every private NuGet member, including metadata, without time or host attributes."""
+    original = check_package(raw, expected)
+    with ZipFile(raw) as source, ZipFile(destination, 'x') as output:
+        for name in sorted(source.namelist()):
+            # Stored members avoid a compressor-version dependency. This SDK is never signed.
+            entry = ZipInfo(name, (2000, 1, 1, 12, 0, 0))
+            entry.create_system = 3
+            entry.external_attr = 0o100644 << 16
+            output.writestr(entry, source.read(name))
+    with ZipFile(raw) as source, ZipFile(destination) as result:
+        require(sorted(source.namelist()) == result.namelist()
+                and all(source.read(name) == result.read(name) for name in result.namelist()),
+                'Changed NuGet metadata or payload during normalization')
+    return check_package(destination, expected), original['sha256']
+
+
 def package(layout, dotnet):
     expected = {p.relative_to(layout).as_posix(): sha(p.read_bytes()) for p in layout.rglob('*') if p.is_file()}
     root = layout.parent
@@ -395,9 +412,18 @@ def package(layout, dotnet):
 </package>''', encoding='utf-8')
     (root / 'global.json').write_text(json.dumps(dict(sdk=dict(version='10.0.401', rollForward='disable'))))
     host = dotnet / ('dotnet.exe' if os.name == 'nt' else 'dotnet')
-    subprocess.run([host, 'pack', nuspec, '--no-build', '-o', root], cwd=root,
-                   check=True, stdout=sys.stderr, timeout=120)
-    report = check_package(root / f'{ID}.{VERSION}.nupkg', expected)
+    filename = f'{ID}.{VERSION}.nupkg'
+    attempts = []
+    for label in ('first', 'second'):
+        out = root / label
+        out.mkdir()
+        subprocess.run([host, 'pack', nuspec, '--no-build', '-o', out], cwd=root,
+                       check=True, stdout=sys.stderr, timeout=120)
+        attempts.append(stable_package(out / filename, out / 'stable.nupkg', expected))
+    (report, first), (repeated, second) = attempts
+    require(report == repeated, 'Independent private NuGet packages differ')
+    (root / 'first/stable.nupkg').rename(root / filename)
+    report.update(rawPackSha256=[first, second], repeatedSha256=repeated['sha256'])
     report['nugetSha256'] = sha((dotnet / 'sdk/10.0.401/NuGet.Packaging.dll').read_bytes())
     return report
 
