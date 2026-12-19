@@ -42,7 +42,7 @@ SUPPLEMENTS = {
 }
 FOLLOWUP_CREDITS = {
     'rust/audit/notices/data-followup.md':
-        '8080302a8b1430474564ee59b337e1de1e216305389694a2c74fe382c77f0098',
+        '56f835a66bdc7b0e8838553ee813f819b8e5a5192dbfffe8def9501f02856d53',
     'rust/audit/notices/dictionary-followup.md':
         'cd29bdbb6d2cd5930c61864cd40cfab5df24795edd818724496bd67df8cd3eb4',
     'rust/audit/notices/native-followup.md':
@@ -111,6 +111,10 @@ def additional_notices(platform, revision, members, crates):
         selected = SUPPLEMENTS
         if b'rust/audit/notices/native-followup.md' in generator:
             selected = SUPPLEMENTS | FOLLOWUP_CREDITS
+            # This private checkpoint predates the second FreeType text.
+            if revision == '648cb682ddeca7a7d6772ebc0419dec150ad1383':
+                selected['rust/audit/notices/data-followup.md'] = (
+                    '8080302a8b1430474564ee59b337e1de1e216305389694a2c74fe382c77f0098')
         for path, digest in selected.items():
             name = 'repository/' + path
             content = sbom.blob(revision, path)

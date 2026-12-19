@@ -102,8 +102,12 @@ need their own checks. No packaged notice was changed in this review.
   [fc01e7dd](https://github.com/freetype/freetype/commit/fc01e7dd6710efade138d41b832dcd3f5893e3f9).
   All 45 file/revision pairs point to the FreeType terms, including
   `src/psaux` files with additional Adobe patent language.
-  All ten referenced revisions have the same [FTL.TXT](../../rust/audit/notices/skrifa-0.44.0-FreeType-FTL.TXT).
-  Keep it unaltered with the source and include the FreeType credit
+  Nine revisions have the same [FTL.TXT](../../rust/audit/notices/skrifa-0.44.0-FreeType-FTL.TXT).
+  The [tenth revision](https://github.com/freetype/freetype/blob/f1cd6dbfa0c98f352b698448f40ac27e8fb3832e/docs/FTL.TXT)
+  referenced for `cffgload.c` and `cffobjs.c` differs only in the two
+  URLs for the project website. The supplement includes this edition
+  as well (SHA-256 `5a5ee54c5001bbad1cdc1a57cc3dd4c42199b2da09d39c7ee41fab002d02967f`).
+  Keep both texts unaltered with source and include the FreeType credit
   in binary documentation. The supplement preserves the distinct
   notices, patent clauses and descriptions of changes. Inclusion of
   a reference credit does not imply a verbatim copy of that file.
