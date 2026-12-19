@@ -11,6 +11,7 @@ import uuid
 from zipfile import ZipFile
 
 import candidate
+import wix_microsoft
 from inventory import check_upgrade_rows, guard_registration, guard_search, require, sha
 
 build = candidate.build
@@ -50,6 +51,7 @@ def fixture(work, arch, tools_hash):
     payload = work / 'files'
     payload.mkdir()
     template = candidate.source(work, arch, guarded=True)
+    wix_microsoft.check_template(template.read_bytes(), arch)
     guard = work / 'process-guard.dll'
     files = [payload / name for name in sorted(build.FILES)] + [work / build.EVENT_DLL, guard]
     stamp = time.mktime((2000, 1, 1, 12, 0, 0, 0, 0, -1))

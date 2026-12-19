@@ -14,16 +14,18 @@ class SdkTests(unittest.TestCase):
     def test_verified_downloads_are_followed_by_private_packaging(self):
         support = {'sample.1.0.0': sdk.sha(b'input')}
         dotnet = Path('dotnet')
+        files = {f'notices/windows-sdk-{v}/{name}': value for v, notice in sdk.audit.NOTICES.items()
+                 for name, value in [('LICENSE.txt', sdk.audit.TERMS), ('ThirdPartyNotices.txt', notice)]}
         with (patch.object(sdk.sys, 'platform', 'win32'),
               patch.object(sdk.framework, 'PACKAGES', support),
               patch.object(sdk, 'urlopen') as fetch,
               patch.object(sdk, 'stage'), patch.object(sdk, 'notices'),
               patch.object(sdk, 'compile_managed', return_value={'assemblies': list(range(26))}),
               patch.object(sdk, 'compile_native', return_value={}),
-              patch.object(sdk, 'package', return_value={'id': sdk.ID}) as pack):
+              patch.object(sdk, 'package', return_value={'id': sdk.ID, 'files': files}) as pack):
             fetch.return_value.__enter__.return_value.read.return_value = b'input'
             report = sdk.build(Path('archive'), dotnet, Path('vs'))
-            self.assertEqual(report['package'], {'id': sdk.ID})
+            self.assertEqual(report['package']['id'], sdk.ID)
             pack.assert_called_once()
             self.assertEqual(pack.call_args.args[0].name, 'layout')
             self.assertEqual(pack.call_args.args[1], dotnet)
@@ -32,6 +34,11 @@ class SdkTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'support package'):
                 sdk.build(Path('archive'), dotnet, Path('vs'))
             pack.assert_called_once()
+            fetch.return_value.__enter__.return_value.read.return_value = b'input'
+            legacy = {'notices/dotnet/LICENSE.txt': sdk.audit.TERMS,
+                      'notices/dotnet/ThirdPartyNotices.txt': sdk.audit.NOTICES['6.0.428']}
+            with patch.dict(files, legacy, clear=True), self.assertRaisesRegex(ValueError, 'Both SDK notice sets'):
+                sdk.build(Path('archive'), dotnet, Path('vs'))
 
     def test_require_the_original_archive_before_staging(self):
         with tempfile.TemporaryDirectory() as work:

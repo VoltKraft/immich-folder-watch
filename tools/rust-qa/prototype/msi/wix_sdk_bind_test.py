@@ -25,6 +25,13 @@ class BindingTests(unittest.TestCase):
         other, _ = bind.fixture(self.root/'new-compiler', 'x64', 'b'*64)
         self.assertNotEqual(a['package'], other['package'])
 
+    def test_unreviewed_template_is_rejected_before_binding(self):
+        with patch.object(bind.wix_microsoft, 'TEMPLATES', {'x64': '0'*64}), \
+                patch.object(bind.subprocess, 'run') as invoke:
+            with self.assertRaisesRegex(ValueError, 'installer source'):
+                bind.compile_one(self.root/'changed', 'x64', self.root, bind.BINDER)
+            invoke.assert_not_called()
+
     def test_no_merge_library_in_reduced_runtime(self):
         raw = sdk.deps(self.root, binder=True)
         self.assertNotIn(b'mergemod', raw)

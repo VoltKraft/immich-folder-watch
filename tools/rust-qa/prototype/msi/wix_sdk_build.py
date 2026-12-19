@@ -17,6 +17,7 @@ search = sys.path[:]
 try:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import wix_sdk_bind as binding
+    import wix_microsoft as audit
     import wix_burn as burn
     import wix_framework_probe as framework
     import wix_native_probe as native
@@ -334,17 +335,14 @@ def windows_texts(layout):
             put(layout / 'notices' / ('windows-sdk-' + version) / name, raw)
 
 
-def notices(downloads, dotnet, layout, *, binder=False):
+def notices(downloads, layout):
     for package, digest in framework.PACKAGES.items():
         with ZipFile(original(downloads / (package + '.nupkg'), digest)) as data:
             for name in data.namelist():
                 if name.endswith('.nuspec') or name in ('LICENSE.TXT', 'THIRD-PARTY-NOTICES.TXT'):
                     put(layout / 'notices' / package / (Path(name).name + '.txt'), data.read(name))
-    if binder:
-        windows_texts(layout)
-    else:
-        for name in ('LICENSE.txt', 'ThirdPartyNotices.txt'):
-            put(layout / 'notices/dotnet' / name, (dotnet / name).read_bytes())
+    # The shared dotnet root can contain notices for an unrelated SDK.
+    windows_texts(layout)
     header = (layout.parent / 'api/wix/WixToolset.Data/Json/SimpleJson.cs').read_bytes().split(b'// VERSION:')[0]
     mit = (layout / 'notices/netstandard.library.2.0.3/LICENSE.TXT.txt').read_bytes()
     require(b'Copyright (c) 2011, The Outercurve Foundation.' in header and b'MIT License' in header
@@ -418,16 +416,19 @@ def build(source, dotnet, vs, *, binder=False):
                 data = response.read()
             require(sha(data) == digest, 'Unexpected support package ' + dependency)
             put(downloads / (dependency + '.nupkg'), data)
-        notices(downloads, dotnet, layout, binder=binder)
+        notices(downloads, layout)
         print('Compiling the SDK assemblies', file=sys.stderr)
         managed = compile_managed(root, downloads, dotnet, dotnet, vs / 'MSBuild/Current/Bin', layout, binder=binder)
         require(len(managed['assemblies']) == 26, 'Incomplete managed build')
         native_report = compile_native(root, source, vs, layout)
         report = dict(sourceRevision=WIX_REVISION, sourceSha256=WIX_SOURCE, managed=managed, native=native_report,
                       package=package(layout, dotnet), sdkExecuted=False, msiBuilt=False, signed=False)
+        files = report['package']['files']
+        require(audit.notices(files)['matchedVersions'] == sorted(audit.NOTICES), 'Both SDK notice sets required')
         if binder:
             archive = root / f'{ID}.{VERSION}.nupkg'
             report['binding'] = binding.qualify(archive, report['package'], root)
+            audit.check_binding(report, audit.host_files(files, 'x64'))
             report.update(sdkExecuted=True, msiBuilt=True)
         return report
 
