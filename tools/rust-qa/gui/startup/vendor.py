@@ -11,14 +11,14 @@ HERE = Path(__file__).resolve().parent
 QA = HERE.parents[1]
 ROOT = QA.parents[1]
 sys.path.insert(0, str(QA / "combined-profile"))
-from sources import local_caches, locked, prepare_registry, read, sha256, write, yaml_prepare
+from sources import kit_sources, local_caches, locked, prepare_registry, read, sha256, write, yaml_prepare
 
 # Measured from the two locks against the original complete combined compiler-tree receipt.
 PRE_LOCKSTEP_STOCK_SHA256 = "1fde2469c1e00f08882bb863eca1110eb1c45fe78fe55e4b7767fcd3db0388e3"
 PRE_LOCKSTEP_RECEIPT_SHA256 = "6a169a3b2c15a259d24ee23f10fc4625876808ae121e2edd15469ab1e96d0478"
 GUI_RECEIPT_SHA256 = "0a4cc8dc3db5daee67b22898a0b4b3ca09a15fd157691e3d19eb72c134f885fe"
-RECEIPT_SHA256 = "1c0606bf5dd52fb519a598f8a8d787d3de09cd6ec4bd0d20298cd69828d99ea7"
-CORRECTED_RECEIPT_SHA256 = "6180fb196854c578a398941baffb13c57983db14814a7fc34d4a87c7d0fab2ac"
+RECEIPT_SHA256 = "598cb394c06f4628d243a0990dfc3571010faa115893dd173d101be325f355d1"
+CORRECTED_RECEIPT_SHA256 = "c9b17556796236566b043b54b511ff0137e7101a63eaf64d2a8465cee1205372"
 STOCK_RECEIPTS = {
     PRE_LOCKSTEP_RECEIPT_SHA256: PRE_LOCKSTEP_STOCK_SHA256,
     CORRECTED_RECEIPT_SHA256: RECEIPT_SHA256,
@@ -72,10 +72,13 @@ def verify_sources(vendor, selected, catalog):
         expected = catalog[key]
         record = read(root / ".cargo-checksum.json")
         archive = vendor.parents[1] / "cache" / vendor.name / (key + ".crate")
+        projected = key in kit_sources.PINS and ("zbus-lockstep", "0.5.2") not in selected
+        if projected and (checksum != kit_sources.PINS[key] or expected["transformations"] != kit_sources.changes(key)):
+            raise ValueError(f"Different projected compiler receipt for {key}")
         if (root.is_symlink() or not root.is_dir() or archive.is_symlink()
                 or record["package"] != checksum or checksum != expected["originalSha256"]
-                or sha256(archive) != checksum):
-            raise ValueError(f"The supplied compiler source or original archive differs for {key}")
+                or sha256(archive) != (kit_sources.DERIVED[key] if projected else checksum)):
+            raise ValueError(f"The supplied compiler source or reviewed archive differs for {key}")
         hashes = {}
         for entry in root.rglob("*"):
             if entry.is_symlink() or not (entry.is_file() or entry.is_dir()):
@@ -117,7 +120,9 @@ def compiler_directory(registry, gui=QA / "gui", *, stock=False):
     directory = cache / "registry/src/reviewed"
     catalog = read(receipt)
     locked_names = {name + "-" + version for name, version in selected}
-    if set(catalog) != locked_names or {p.name for p in directory.iterdir()} != locked_names:
+    archives = cache / "registry/cache/reviewed"
+    if (set(catalog) != locked_names or {p.name for p in directory.iterdir()} != locked_names
+            or {p.name for p in archives.iterdir()} != {name + ".crate" for name in locked_names}):
         raise ValueError("The GUI lock differs from the reviewed registry")
     verify_sources(directory, selected, catalog)
     return directory

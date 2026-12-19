@@ -12,6 +12,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
     import source_kit_trial as trial
+    import kit_sources
 finally:
     sys.path.pop(0)
 
@@ -114,6 +115,17 @@ INPUTS = GUI / 'registry/cache/reviewed'
 
 @unittest.skipUnless(INPUTS.is_dir(), 'Requires the reviewed GUI archives')
 class OptionalInputTests(unittest.TestCase):
+    def test_repack_and_replay_only_exact_reviewed_bytes(self):
+        for name, digest in kit_sources.DERIVED.items():
+            raw = (INPUTS / (name + '.crate')).read_bytes()
+            packed = kit_sources.archive(name, raw)
+            self.assertEqual(kit_sources.sha(packed), digest)
+            self.assertEqual(kit_sources.archive(name, packed), packed)
+            self.assertEqual(kit_sources.files(name, packed), kit_sources.files(name, raw))
+            for bad in (raw[:-1], packed + b'x'):
+                with self.assertRaisesRegex(ValueError, 'Unexpected source'):
+                    kit_sources.archive(name, bad)
+
     def test_only_reviewed_changes(self):
         with tempfile.TemporaryDirectory() as work:
             for name, digest in [

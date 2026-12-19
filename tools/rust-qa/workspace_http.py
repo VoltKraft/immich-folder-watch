@@ -9,6 +9,7 @@ import tempfile
 import tomllib
 import urllib.request
 
+import kit_sources
 from realtime import hyper_util_source
 
 QA = Path(__file__).resolve().parent
@@ -25,7 +26,8 @@ HYPER_PATH = Path("../artifacts/rust/realtime-sources/hyper-util")
 
 def sources():
     """Files required to reproduce the resolution-only sources and HTTP audit."""
-    return [REVIEW, REALTIME, DECODERS, QA / "workspace_http.py", QA / "realtime/hyper_util_source.py",
+    return [REVIEW, REALTIME, DECODERS, QA / "workspace_http.py", QA / "kit_sources.py",
+            kit_sources.REVIEW, kit_sources.REPLACEMENT, QA / "realtime/hyper_util_source.py",
             QA / "realtime/hyper-util-connect.patch", *sorted((REVIEW.parent / "notices").iterdir())]
 
 
@@ -145,7 +147,15 @@ def prepare(packages, archive_home, vendor, fetch):
     def one(pin):
         name = pin["name"] + "-" + pin["version"]
         crate = archive(cache, pin["name"], pin["version"], pin["archive_sha256"], fetch)
-        files, changes = yaml_source.source_files(crate, name, pin["archive_sha256"])
+        if name in kit_sources.PINS:
+            # Offline kits carry the projected archive. Local caches can still hold the
+            # authenticated original. Cargo retains the original registry identity.
+            if pin["archive_sha256"] != kit_sources.PINS[name]:
+                raise ValueError("Unexpected upstream archive identity for " + name)
+            files = kit_sources.files(name, crate.read_bytes())
+            changes = kit_sources.changes(name)
+        else:
+            files, changes = yaml_source.source_files(crate, name, pin["archive_sha256"])
         manifest = tomllib.loads(files["Cargo.toml"].decode("utf-8"))["package"]
         if (manifest["name"], manifest["version"], manifest.get("license")) != (
                 pin["name"], pin["version"], pin["license_declared"]):
@@ -164,8 +174,11 @@ def prepare(packages, archive_home, vendor, fetch):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(value)
         yaml_source.write_json(folder / ".cargo-checksum.json", {"files": hashes, "package": pin["archive_sha256"]})
-        return dict(name=name, original_archive_sha256=pin["archive_sha256"], filtered_tree_sha256=tree,
-                    files=hashes, changes=changes)
+        row = dict(name=name, original_archive_sha256=pin["archive_sha256"], filtered_tree_sha256=tree,
+                   files=hashes, changes=changes)
+        if name in kit_sources.PINS:
+            row["kit_archive_sha256"] = kit_sources.DERIVED[name]
+        return row
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         observed = list(pool.map(one, packages))

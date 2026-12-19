@@ -33,6 +33,19 @@ class OriginalInputs(unittest.TestCase):
         locks['tools/rust-qa/gui/Cargo.lock'] = 'previous'
         self.assertEqual(zbus_removal.vendor_tar(locks, 'previous', 'old'), 'old')
 
+    def test_projection_marker_and_lock_must_match(self):
+        archives = {key + '.crate': value for key, value in input_set.kit_sources.PINS.items()}
+        with patch.object(input_set.subprocess, 'check_output', return_value=b''):
+            self.assertEqual(input_set.projected_archives('old', archives), {})
+        with patch.object(input_set.subprocess, 'check_output', return_value=b'marker'):
+            with self.assertRaisesRegex(ValueError, 'disagree'):
+                input_set.projected_archives('changed', archives)
+            with patch.object(input_set, 'git_blob', return_value=input_set.kit_sources.REVIEW.read_bytes()):
+                self.assertEqual(len(input_set.projected_archives('new', archives)), 3)
+                archives.popitem()
+                with self.assertRaisesRegex(ValueError, 'disagree'):
+                    input_set.projected_archives('new', archives)
+
     def test_stage_only_pinned_review_and_features_in_current_ubuntu_kit(self):
         fingerprint = hashlib.sha256(b'{}').hexdigest()
         review = dict(inventorySha256=fingerprint,
@@ -81,6 +94,7 @@ class OriginalInputs(unittest.TestCase):
             cache.mkdir(parents=True)
             item = cache / "example-0.1.0.crate"
             with (patch.object(input_set, "ROOT", root),
+                  patch.object(input_set, "projected_archives", return_value={}),
                   patch.object(input_set, "registry_pins", return_value=({item.name: "a" * 64}, {})),
                   patch.object(input_set, "gui_pins", return_value={}),
                   patch.object(input_set, "git_blob", return_value=(

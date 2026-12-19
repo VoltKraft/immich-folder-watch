@@ -58,8 +58,13 @@ def archive_inputs(package, locked, verify_unpacked):
     if verify_unpacked:
         from storage.evidence import verify_archive
         verify_archive(archive, root, expected)
-    elif sha256(archive) != expected:
-        raise ValueError(f"Archive differs from Cargo.lock: {root.name}")
+    elif (digest := sha256(archive)) != expected:
+        from kit_sources import DERIVED, PINS
+        # The corrected GUI verifies the directory and its transformations
+        # separately. The lock and archiveSha256 always identify upstream.
+        if (registry.parts[-3:] != ("registry", "src", "reviewed")
+                or PINS.get(root.name) != expected or DERIVED.get(root.name) != digest):
+            raise ValueError(f"Archive differs from Cargo.lock: {root.name}")
     files = {"notices": {}, "fonts": [], "native": [], "shaders": []}
     with tarfile.open(archive, "r|gz") as contents:
         for member in contents:

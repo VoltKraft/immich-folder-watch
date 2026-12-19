@@ -24,6 +24,29 @@ class WindowsSourceKitTests(unittest.TestCase):
             path = (kit['HERE'] / name).relative_to(kit['ROOT']).as_posix()
             self.assertEqual(hashlib.sha256(kit['git_blob'](recipe, path)).hexdigest(), expected)
 
+    def test_projected_vendor_trees_must_change_together_even_when_locks_match(self):
+        kit = runpy.run_path(str(Path(__file__).with_name('kit.py')))
+        reviews = kit['zbus_removal']
+        inputs = dict(revision='a' * 40, locks={'rust/desktop/Cargo.lock': reviews.DESKTOP_LOCK,
+                                               'tools/rust-qa/gui/Cargo.lock': reviews.GUI_LOCK})
+        vendor = kit['vendor_tars']
+        previous = kit['WORKER_VENDOR_TARS'][kit['CLEANUP_ACCESS']]
+        self.assertEqual(vendor(inputs, reviews.GUI_RECEIPT, 'old'), (reviews.VENDOR_TAR, previous))
+        projected = dict(inputs, projectedArchives={'fixture.crate': 'a' * 64})
+        new = kit['PROJECTED_WORKER_MANIFEST']
+        self.assertEqual(vendor(projected, reviews.PROJECTED_RECEIPT, new),
+                         (reviews.PROJECTED_TAR, kit['PROJECTED_WORKER_TAR']))
+        for record, desktop, worker in [
+                (inputs, reviews.PROJECTED_RECEIPT, new),
+                (projected, reviews.GUI_RECEIPT, new),
+                (projected, reviews.PROJECTED_RECEIPT, 'old')]:
+            with self.subTest(desktop=desktop, worker=worker), self.assertRaisesRegex(ValueError, 'Mixed'):
+                vendor(record, desktop, worker)
+        historical = {name: 'old' for name in inputs['locks']}
+        for revision, expected in kit['WORKER_VENDOR_TARS'].items():
+            self.assertEqual(vendor(dict(locks=historical, revision=revision), 'old', 'old'),
+                             (kit['DESKTOP_VENDOR_TAR'], expected))
+
     def test_worker_embeds_the_same_extension_list_with_both_checkout_policies(self):
         project = Path(__file__).resolve().parents[5]
         name = 'rust/apps/immich-folder-watch/src/worker/default-extensions.txt'

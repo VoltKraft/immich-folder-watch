@@ -19,6 +19,7 @@ try:
     from cargo_readme import LOCKS, canonical, check_lock, native, require, sha
     sys.path.insert(0, str(native.QA / 'combined-profile'))
     import licenses
+    from sources import kit_sources
 finally:
     sys.path[:] = search
 
@@ -269,8 +270,14 @@ def original(paths, key, digest, verified, revision):
         return raw
     archives = [p/filename for p in paths if (p/filename).is_file()]
     require(archives, 'Missing original archive for ' + key)
+    prefix = filename.removesuffix('.crate')
+    raw = None
     for path in archives:
+        if (kit_sources.PINS.get(prefix) == digest and path.stat().st_size <= 32 << 20
+                and sha(path.read_bytes()) == kit_sources.DERIVED[prefix]):
+            continue
         raw = native.authenticated(path, digest, 32 << 20)
+    require(raw is not None, 'Missing historical original for ' + key)
     return raw
 
 

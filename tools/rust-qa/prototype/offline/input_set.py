@@ -1,4 +1,4 @@
-"""Stage the authenticated original inputs for both portable x64 builds, without fetching."""
+"""Stage the authenticated inputs for both portable x64 builds, without fetching."""
 import hashlib
 import json
 from pathlib import Path
@@ -11,6 +11,8 @@ import tomllib
 import zbus_removal
 
 ROOT = Path(__file__).resolve().parents[4]
+sys.path.insert(0, str(ROOT / "tools/rust-qa"))
+import kit_sources
 sys.path.insert(0, str(ROOT / "tools/rust-qa/prototype"))
 from package import NOTICES
 from portable_notices import INVENTORY, INVENTORY_SHA
@@ -111,6 +113,40 @@ def stage_review(revision, root, files, source):
         files[path.as_posix()] = {"bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
 
 
+def projected_archives(revision, archives):
+    # The lock checksums intentionally identify upstream crates in both generations.
+    marker = "tools/rust-qa/kit-sources.json"
+    if not subprocess.check_output(["git", "ls-tree", revision, "--", marker], cwd=ROOT):
+        return {}
+    if (git_blob(revision, marker) != kit_sources.REVIEW.read_bytes()
+            or any(archives.get(key + ".crate") != digest for key, digest in kit_sources.PINS.items())):
+        raise ValueError("Source kit review and selected Cargo inputs disagree")
+    return {key + ".crate": digest for key, digest in kit_sources.DERIVED.items()}
+
+
+def registry_file(root, name, digest, locations, files, projections):
+    relative = REGISTRY / name
+    prefix = name.removesuffix(".crate")
+    paths = (d / name for d in locations if (d / name).is_file())
+    if name not in projections:
+        # A newer GUI cache may coexist with a retained historical original.
+        originals = (p for p in paths if prefix not in kit_sources.PINS
+                     or kit_sources.sha(p.read_bytes()) != kit_sources.DERIVED[prefix])
+        put(root, relative, digest, originals, files)
+        return
+    path = next(paths, None)
+    if path is None:
+        raise FileNotFoundError(f"Missing reviewed source {name}")
+    data = kit_sources.archive(prefix, path.read_bytes())
+    if digest != kit_sources.PINS[prefix] or kit_sources.sha(data) != projections[name]:
+        raise ValueError(f"Unexpected projected archive {name}")
+    target = root / relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("xb") as out:
+        out.write(data)
+    files[relative.as_posix()] = {"bytes": len(data), "sha256": projections[name]}
+
+
 def stage(revision: str, dest: Path, *, historical_notices=True, inventory=None):
     """Populate an existing empty directory. Bytes and pins are checked before publishing artifacts/."""
     if not re.fullmatch(r"[a-f0-9]{40}", revision):
@@ -118,6 +154,7 @@ def stage(revision: str, dest: Path, *, historical_notices=True, inventory=None)
     if dest.is_symlink() or not dest.is_dir() or any(dest.iterdir()):
         raise ValueError("Source input destination must be an existing, empty directory")
     archives, locks = registry_pins(revision)
+    projections = projected_archives(revision, archives)
     text_profile = git_blob(revision, "rust/audit/gui-text-inputs.json")
     text = gui_pins(revision, json.loads(text_profile))
     http = json.loads(git_blob(revision, "tools/rust-qa/realtime/inputs.json"))
@@ -132,7 +169,7 @@ def stage(revision: str, dest: Path, *, historical_notices=True, inventory=None)
     with tempfile.TemporaryDirectory(dir=dest) as scratch:
         root = Path(scratch)
         for name, digest in sorted(archives.items()):
-            put(root, REGISTRY / name, digest, (d / name for d in registry_dirs), files)
+            registry_file(root, name, digest, registry_dirs, files, projections)
         for name, digest in sorted(text.items()):
             put(root, GUI / name, digest, [ROOT / GUI / name], files)
         for name, digest in private.items():
@@ -151,6 +188,7 @@ def stage(revision: str, dest: Path, *, historical_notices=True, inventory=None)
                 notices[platform] = path.as_posix()
         (root / "artifacts").rename(dest / "artifacts")
     return {"revision": revision, "locks": locks, "cargoHome": CARGO_HOME.as_posix(), "registry": REGISTRY.as_posix(),
+            **({"projectedArchives": projections} if projections else {}),
             "registryArchives": len(archives), "guiOriginals": GUI.as_posix(), "guiInputCount": len(text),
             "guiReviewSha256": hashlib.sha256(text_profile).hexdigest(),
             "hyperUtilArchive": (REALTIME / next(iter(private))).as_posix(),

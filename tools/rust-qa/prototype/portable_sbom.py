@@ -60,6 +60,12 @@ RESOLUTION_CREDITS = {
     'rust/audit/notices/ports-resolution.md':
         'e8ea65b894fea6bc820a965addf16a2c92e48935a3d7a43249993d7efecd690c',
 }
+REVIEW_17_CREDITS = {
+    'rust/audit/notices/data-17.md':
+        '189929dcc44a18a73d3de52b1b185739845ab0600de7d39ce436256989602f82',
+    'rust/audit/notices/ports-17.md':
+        'b57f9a2ed329fc6e646b39708c204e74f5139127b5d0addb07f828436bbe6969',
+}
 LINUX_CREDITS = {'async-broadcast v0.7.2', 'async-signal v0.2.14', 'crossbeam-utils v0.8.23',
                  'fixedbitset v0.5.9', 'memmap2 v0.9.12', 'polling v3.11.0', 'thiserror v1.0.69',
                  'toml_edit v0.25.19+spec-1.1.0', 'wayland-scanner v0.31.11'}
@@ -123,6 +129,8 @@ def additional_notices(platform, revision, members, crates):
             selected = SUPPLEMENTS | FOLLOWUP_CREDITS
             if b'rust/audit/notices/libc-resolution.md' in generator:
                 selected |= RESOLUTION_CREDITS
+                if b'rust/audit/notices/data-17.md' in generator:
+                    selected |= REVIEW_17_CREDITS
             # This private checkpoint predates the second FreeType text.
             if revision == '648cb682ddeca7a7d6772ebc0419dec150ad1383':
                 selected['rust/audit/notices/data-followup.md'] = (
@@ -134,6 +142,11 @@ def additional_notices(platform, revision, members, crates):
                          'Missing, changed or conflicting notice supplement: ' + path)
             members[name] = content
             guide += name + '\n'
+    if any('sourceProjection' in info for info in crates.values()):
+        note = 'repository/rust/audit/notices/reduced-sources.md'
+        sbom.require(note in members, 'Missing modified-source notice')
+        guide += ('\nSome credits describe the original upstream archives. For changes and exclusions '
+                  'in the supplied source kit see ' + note + '.\n')
     members[CREDIT_PATH] = data
     return sections, guide
 

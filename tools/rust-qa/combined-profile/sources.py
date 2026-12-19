@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import sys
 import tarfile
+from tempfile import TemporaryDirectory
 import time
 import tomllib
 import urllib.error
@@ -21,6 +22,7 @@ SPIKES = ("gui", "linux-services", "portal-dialog", "windows-services", "storage
 sys.path.insert(0, str(QA))
 from gui import source_profile
 from realtime import hyper_util_source
+import kit_sources
 import workspace_http
 from storage.evidence import sha256
 accesskit_source = importlib.import_module("gui.flatpak-accessibility.accesskit_source")
@@ -124,18 +126,36 @@ def prepare_registry(work, registries, fetch, allowed, *, jobs=4, stock=False):
     locations = sorted({location for registry in registries for location in (registry / "cache").glob("*")
                         if location.is_dir()})
     locations.append(HYPER_ROOT.parent)
+    historical = ("zbus-lockstep", "0.5.2") in allowed
 
     def one(item):
         (name, version), checksum = item
         prefix = f"{name}-{version}"
         archive = cache / (prefix + ".crate")
-        original = next((directory / archive.name for directory in locations if (directory / archive.name).is_file()), None)
-        if original:
-            shutil.copyfile(original, archive)
-        elif fetch:
-            public_archive(name, archive, checksum)
-        else:
+        # A current GUI cache can also be present during historical replay.
+        # Only the historical locks use the unreduced crates.
+        candidates = (directory / archive.name for directory in locations)
+        original = next((p for p in candidates if p.is_file() and not (
+            historical and prefix in kit_sources.PINS and sha256(p) == kit_sources.DERIVED[prefix])), None)
+        reduced = prefix in kit_sources.PINS and not historical
+        if original is None and not fetch:
             raise FileNotFoundError(f"Missing {archive.name} in the private Cargo caches")
+        if reduced:
+            if checksum != kit_sources.PINS[prefix]:
+                raise ValueError(f"Different reduced source lock for {prefix}")
+            # Never write an upstream copy into the outgoing registry cache.
+            if original is None:
+                with TemporaryDirectory(dir=work) as temporary:
+                    download = Path(temporary) / archive.name
+                    public_archive(name, download, checksum)
+                    raw = download.read_bytes()
+            else:
+                raw = original.read_bytes()
+            archive.write_bytes(kit_sources.archive(prefix, raw))
+        elif original is not None:
+            shutil.copyfile(original, archive)
+        else:
+            public_archive(name, archive, checksum)
         if (name, version) == HYPER_KEY:
             receipt = hyper_util_source.reconstruct(archive, HYPER_ROOT)
             # Keep the authenticated original available to the standalone notice generator.
@@ -144,8 +164,10 @@ def prepare_registry(work, registries, fetch, allowed, *, jobs=4, stock=False):
         corrected_adapter = (name, version) == accesskit_source.KEY and not stock
         # Stock only controls the AccessKit comparison. Preserve pre-backport
         # AT-SPI bytes when rebuilding a historical lock containing its macros.
-        backport = (name, version) == atspi_source.KEY and ("zbus-lockstep", "0.5.2") not in allowed
-        if backport:
+        backport = (name, version) == atspi_source.KEY and not historical
+        if reduced:
+            files, changes = kit_sources.files(prefix, archive.read_bytes()), kit_sources.changes(prefix)
+        elif backport:
             files, changes = atspi_source.registry_files(archive, checksum)
         elif corrected_adapter:
             files, changes = accesskit_source.registry_files(archive, checksum)
@@ -154,7 +176,7 @@ def prepare_registry(work, registries, fetch, allowed, *, jobs=4, stock=False):
         hashes = {path: yaml_prepare.digest(data) for path, data in files.items()}
         filtered = yaml_prepare.digest(yaml_prepare.canonical(hashes))
         review = yaml.get((name, version))
-        if changes and not (review or corrected_adapter or backport):
+        if changes and not (review or corrected_adapter or backport or reduced):
             raise ValueError(f"Unreviewed transformed input {prefix}")
         if review and (checksum != review["archive_sha256"] or filtered != review["filtered_tree_sha256"]
                        or changes != review["source_filter"]):

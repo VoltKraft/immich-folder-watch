@@ -1,0 +1,83 @@
+{
+  "archives": {
+    "libc-0.2.191": "539367c15ccb891b8bf2303cae2c8c2fe6407989721a8c8dfeecb1c72e003e92",
+    "libm-0.2.16": "b474e03b0d92681de49e6e8432a8b2ec4b316eef21f22744059b7a60090f94a8",
+    "quick-xml-0.41.0": "b0adf2d59ad6ecaf2c0d950f1d7dfc14367edf68b242f67a9bcd4af45a79c219"
+  },
+  "changes": {
+    "libc-0.2.191": [
+      {
+        "action": "replace",
+        "filtered_sha256": "65f80e952ce0ad602a56bf606c8bf4a360033f740c18c4f7d658dbe15ff42465",
+        "original_sha256": "39afa8f72bdb7f6afa0dc9bed7e35ae0e78015dcbe520809a6324b8e58f3ca3c",
+        "path": "src/unix/linux_like/mod.rs"
+      },
+      {
+        "action": "omit",
+        "original_sha256": "e7fc7ada9e273c6cffe556f977db71a96c9e4a27f496a8223bc23e3fd876c05e",
+        "path": "src/unix/nto/arch/aarch64.rs"
+      },
+      {
+        "action": "omit",
+        "original_sha256": "6ebb8acc594e9dbfa80c363dcf56aca0125afdab4fb3a1fc2806ed8ffe9dc252",
+        "path": "src/unix/nto/arch/i686.rs"
+      },
+      {
+        "action": "omit",
+        "original_sha256": "4ff319773cd756d9dcace1348a3ac4569cf89a031436bdb57e66c9557a9eb948",
+        "path": "src/unix/nto/arch/mod.rs"
+      },
+      {
+        "action": "omit",
+        "original_sha256": "71e97cb09b938b2c6f01ba71e268221f8a51500ca309c71d6c8de61ee2c0e9c8",
+        "path": "src/unix/nto/arch/x86_64.rs"
+      },
+      {
+        "action": "omit",
+        "original_sha256": "1fc160ff187fb6b49744859e3da481a3e7264b248bbe289efff22fd1e6d699e9",
+        "path": "src/unix/nto/io_pkt/mod.rs"
+      },
+      {
+        "action": "omit",
+        "original_sha256": "abdd6170a7a21fea58f8f0630e99f50f3fd53c3be55140762ad780836dfdd370",
+        "path": "src/unix/nto/io_sock/mod.rs"
+      },
+      {
+        "action": "omit",
+        "original_sha256": "eda4d6eda067dcf7fe58c67b0cba20c2eae451a282c2e5e45bfd160265b42b2a",
+        "path": "src/unix/nto/mod.rs"
+      },
+      {
+        "action": "omit",
+        "original_sha256": "e27cc0189a9adc1af247f6bf939c43f1fe67c1fbee54dad44759ff8735b848d2",
+        "path": "src/unix/nto/neutrino.rs"
+      }
+    ],
+    "libm-0.2.16": [
+      {
+        "action": "replace",
+        "filtered_sha256": "a94de845340f11fef6073b3507fdf483e681b690500515dcda4665573b306b49",
+        "original_sha256": "1595d4416936b717ab10f6010aa944f945287ff774b945e55df9efa93e70ccdf",
+        "path": "src/math/arch/x86/detect.rs"
+      }
+    ],
+    "quick-xml-0.41.0": [
+      {
+        "action": "replace",
+        "filtered_sha256": "e123283531dcf46fceb9163ac93cb4ffd6be4c8088295f20d9476f9f693cad7c",
+        "original_sha256": "988fdcfe95d7087112aa3f6c90ca14773ff7a3b0f0d1d4d6a38599e14f93f40f",
+        "path": "src/escape.rs"
+      }
+    ]
+  },
+  "trees": {
+    "libc-0.2.191": "798dafbc37a57f6c3353a1b8d7d63a5db74c69d3e7d045fa1469f272574ee737",
+    "libm-0.2.16": "493100eb285755c98deebe83cc4791bfa6480bb5044e7c7609e721c55ee90db2",
+    "quick-xml-0.41.0": "56765202377c1bcc0da87bab25926e419ae6fac1fc3845f51685d2c686c4e716"
+  },
+  "upstream": {
+    "libc-0.2.191": "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a",
+    "libm-0.2.16": "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981",
+    "quick-xml-0.41.0": "e660451e55124f798a69a5af3f49ccfbefbd41910eefd25caf2393e1f3473ec1"
+  }
+}

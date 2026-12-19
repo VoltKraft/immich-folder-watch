@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from compare_media import CANDIDATES, TARGET, compare, digest, read
+from compare_media import CANDIDATES, TARGET, check_replay, compare, digest, read
 
 
 class CompareMediaTests(unittest.TestCase):
@@ -49,6 +49,27 @@ class CompareMediaTests(unittest.TestCase):
         self.assertEqual(result['originals'], 99)
         self.assertEqual(result['media']['candidate-media'], result['media']['candidate-repeat'])
         self.assertFalse(result['nativeBuilt'])
+
+    def test_projected_input_count_and_digests_are_checked_separately(self):
+        path = self.replay / 'sources.json'
+        sources = read(path)
+        fixture = {'fixture.crate': 'f' * 64}
+        candidate = self.root / 'reduced.tar'
+        kit = dict(revision=self.build.revision, target=TARGET,
+                   inputs=dict(registryArchives=99, projectedArchives=fixture),
+                   files={'reference/worker-sources.json': sources['workerSourcesSha256']})
+        with tarfile.open(candidate, 'w:') as archive:
+            data = json.dumps(kit).encode()
+            entry = tarfile.TarInfo('kit.json')
+            entry.size = len(data)
+            archive.addfile(entry, io.BytesIO(data))
+        sources.update(originals=98, projectedArchives=fixture)
+        path.write_text(json.dumps(sources))
+        self.assertEqual(check_replay(self.replay, candidate, self.build.revision)['originals'], 98)
+        for change in (dict(originals=99), dict(projectedArchives={'fixture.crate': '0' * 64})):
+            path.write_text(json.dumps({**sources, **change}))
+            with self.assertRaisesRegex(ValueError, 'Source replay'):
+                check_replay(self.replay, candidate, self.build.revision)
 
     def test_matching_unpinned_images_do_not_pass(self):
         for folder in ('candidate-media', 'candidate-repeat'):

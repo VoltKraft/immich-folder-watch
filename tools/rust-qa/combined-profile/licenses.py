@@ -5,6 +5,10 @@ from pathlib import Path
 from sources import HYPER_KEY, HYPER_ROOT, QA, ROOT, read, sha256, source_profile
 import source_notices
 import unix_adapter
+from sources import kit_sources
+
+KIT_NOTICE = "rust/audit/notices/reduced-sources.md"
+KIT_REVIEW = "tools/rust-qa/kit-sources.json"
 
 FIAT_AUTHORS = "rust/audit/notices/ring-0.17.14-fiat-AUTHORS"
 FIAT_AUTHORS_SHA256 = "ad74c036a6afaedc418fed65f171c877c2f74a4c70938a03930aa11c98a20508"
@@ -246,6 +250,14 @@ def inventory(rows, vendor, staged, text):
         else:
             row["originalCrate"] = f"https://static.crates.io/crates/{name}/{prefix}.crate"
             row["compilerTree"] = staged[prefix]
+        if prefix in kit_sources.PINS:
+            if (row["archiveSha256"] != kit_sources.PINS[prefix]
+                    or row["compilerTree"]["transformations"] != kit_sources.changes(prefix)):
+                raise ValueError("Unexpected kit changes for " + prefix)
+            row["sourceProjection"] = {"archiveSha256": kit_sources.DERIVED[prefix],
+                                       "reviewSha256": sha256(ROOT / KIT_REVIEW)}
+            for path in (KIT_NOTICE, KIT_REVIEW):
+                row["supplementalNotices"][path] = sha256(ROOT / path)
         if prefix == unix_adapter.CRATE:
             row["registryCorrection"] = unix_adapter.correction(row["compilerTree"], row["supplementalNotices"])
         if prefix == unix_adapter.ATSPI:
@@ -271,6 +283,7 @@ def inventory(rows, vendor, staged, text):
     record = {"packages": rows, "fonts": fonts, "originalNoticeFiles": {
             **{"rust/" + f["path"]: f["sha256"] for f in read(ROOT / "rust/audit/gui-inputs.json")["files"]
                if Path(f["path"]).suffix not in {".ttf", ".otf"}},
+            KIT_NOTICE: sha256(ROOT / KIT_NOTICE), KIT_REVIEW: sha256(ROOT / KIT_REVIEW),
             **text["noticeFiles"], FIAT_AUTHORS: FIAT_AUTHORS_SHA256,
             **{path: digest for *_, notices in UPSTREAM_NOTICES.values() for path, digest in notices.items()}}}
     archives = [vendor.parent.parent / "cache" / vendor.name]

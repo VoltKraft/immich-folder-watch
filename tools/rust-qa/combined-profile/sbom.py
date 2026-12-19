@@ -326,6 +326,10 @@ def external_package(key, row, extracted):
     input_data = {"upstreamArchive": url, "upstreamArchiveSha256": row["archiveSha256"], "compilerTree": tree,
                   "retainedNativeInputs": row["native"], "retainedShaderInputs": row["shaders"],
                   "inventoryRowSha256": sha(canonical(row).encode())}
+    if "sourceProjection" in row:
+        input_data["sourceProjection"] = row["sourceProjection"]
+        entry["licenseConcluded"] = UNKNOWN
+        entry["licenseComments"] += " Modified in the source kit. See reduced-sources.md."
     if "reconstructedSource" in row:
         input_data["reconstruction"] = row["reconstructedSource"]
     if "registryCorrection" in row:

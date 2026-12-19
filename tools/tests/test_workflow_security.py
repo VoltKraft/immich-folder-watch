@@ -165,6 +165,8 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         }
         expected = {ordinary + name: selection for name, selection in cases.items()}
         expected["tools/rust-qa/combined-profile/src/main.rs"] = linux | arm | x64 | desktop
+        for name in ("kit_sources.py", "kit-sources.json", "prototype/offline/libc_ioctl_trial.rs"):
+            expected["tools/rust-qa/" + name] = linux | arm | x64 | desktop
         expected["tools/rust-qa/windows-local/ordinary_combined_guest.py"] = x64
         expected["tools/rust-qa/windows-local/test_ordinary_combined_guest.py"] = set()
         for job in x64:
@@ -334,6 +336,11 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
             "tools/rust-qa/prototype/portable_units.py", "tools/rust-qa/prototype/portable_notices.py",
             "tools/rust-qa/prototype/portable_sbom.py", "tools/rust-qa/prototype/package.py",
         }
+        for workflow in (compiler, gui_compiler, storage_compiler, "rust-realtime.yaml",
+                         "rust-linux-plasma.yaml", "rust-windows-arm64-display.yaml"):
+            rules = (WORKFLOWS / workflow).read_text().split("  workflow_dispatch:", 1)[0].splitlines()
+            for item in ("kit_sources.py", "kit-sources.json", "prototype/offline/libc_ioctl_trial.rs"):
+                self.assertIn(f"      - 'tools/rust-qa/{item}'", rules, workflow)
         for filters in (worker_filters, paired_filters):
             self.assertCountEqual([p for p in filters if p in portable_inputs], portable_inputs)
             self.assertCountEqual([p for p in filters if p.startswith("tools/rust-qa/desktop-consumer/")],

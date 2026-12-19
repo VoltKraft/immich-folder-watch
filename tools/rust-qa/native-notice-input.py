@@ -1,4 +1,4 @@
-"""Prepare the original archives and the native compiler receipt used by the notice generator."""
+"""Prepare the reviewed archives and the native compiler receipt used by the notice generator."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import os
@@ -12,14 +12,20 @@ import notices
 import sbom
 import sources
 from realtime import hyper_util_source
+from sources import kit_sources
 
 
 def ensure_archive(name, version, checksum, locations, cache, fetch):
-    filename = f"{name}-{version}.crate"
+    prefix = f"{name}-{version}"
+    filename = prefix + ".crate"
     sbom.require(re.fullmatch(r"[a-zA-Z0-9_.+-]+", filename), "Invalid Cargo archive name")
+    accepted = {checksum}
+    if prefix in kit_sources.PINS:
+        sbom.require(checksum == kit_sources.PINS[prefix], f"Different upstream lock: {filename}")
+        accepted.add(kit_sources.DERIVED[prefix])
     existing = next((d / filename for d in locations if (d / filename).is_file()), None)
     if existing is not None:
-        sbom.require(not existing.is_symlink() and sources.sha256(existing) == checksum,
+        sbom.require(not existing.is_symlink() and sources.sha256(existing) in accepted,
                      f"Changed original archive: {filename}")
         return False
     if not fetch:
@@ -27,11 +33,13 @@ def ensure_archive(name, version, checksum, locations, cache, fetch):
     with tempfile.TemporaryDirectory(dir=cache) as directory:
         staged = Path(directory) / filename
         sources.public_archive(name, staged, checksum)
+        if prefix in kit_sources.PINS:
+            staged.write_bytes(kit_sources.archive(prefix, staged.read_bytes()))
         try:
             os.link(staged, cache / filename)
         except FileExistsError:
             winner = cache / filename
-            sbom.require(winner.is_file() and not winner.is_symlink() and sources.sha256(winner) == checksum,
+            sbom.require(winner.is_file() and not winner.is_symlink() and sources.sha256(winner) in accepted,
                          f"Conflicting archive: {filename}")
     return True
 

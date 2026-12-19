@@ -173,6 +173,16 @@ def patched_inputs(row, revision, members, text_review):
                              reconstruction["appliedRustDiffSha256"] == text_review["appliedRustDiffSha256"] and
                              row["archiveSha256"] == text_review["baseCrates"][name], "Unreviewed GUI text changes")
         return reconstruction
+    if "sourceProjection" in row:
+        review = sbom.blob(revision, "tools/rust-qa/kit-sources.json")
+        pins = json.loads(review)
+        crate = name + "-" + row["version"]
+        sbom.require(row["sourceProjection"] == {"archiveSha256": pins["archives"][crate],
+                                                "reviewSha256": sbom.sha(review)}
+                     and row["archiveSha256"] == pins["upstream"][crate]
+                     and row["compilerTree"]["transformations"] == pins["changes"][crate],
+                     "Source kit differs from reviewed changes")
+        return row["sourceProjection"]
     if row.get("registryCorrection"):
         atspi = name == "atspi-common"
         sbom.require(atspi or name == "accesskit_unix", "Unexpected registry correction")
@@ -210,7 +220,7 @@ def source_record(key, row, inventory, revision, target, caches, reuse, text_rev
     # Keep both the redistribution texts and the maps to their original source paths.
     names = set(content)
     names.update(grant["text"] for grant in source.get("protocolGrants", {}).values())
-    record = {k: source[k] for k in ("reviewedTopLevelLicense", "sourceAttributions", "protocolXml",
+    record = {k: source[k] for k in ("reviewedTopLevelLicense", "sourceProjection", "sourceAttributions", "protocolXml",
               "protocolGrants", "coreProtocolGenerator", "ringSourceInputs", "ringTargetSelection",
               "compressionSource", "sqlitePublicDomainHeader") if k in source}
     record.update(licenseDeclared=package["licenseDeclared"], licenseConcluded=package["licenseConcluded"],

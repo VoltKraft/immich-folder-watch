@@ -85,14 +85,24 @@ jobs:
              and .experimental == ($arch == "aarch64")
              and .ref == ("app/io.github.voltkraft.immich-folder-watch/" + $arch + "/master")' "$OUT/flatpak/build.json"
 
-      - name: Retain the source revision, original inputs and native build versions
+      - name: Retain the source revision, reviewed kit inputs and native build versions
         run: |
-          /usr/bin/python3 -B -c 'import os,sys,pathlib; sys.path.insert(0,"tools/rust-qa/prototype/offline"); import kit; kit.git_objects(pathlib.Path(os.environ["OUT"]),os.environ["GITHUB_SHA"])'
-          tar -cf "$OUT/originals.tar" \
-            --transform='s|^artifacts/rust/gui-registry/[^/]*/registry/cache/|artifacts/rust/assessment-cache/registry/cache/|' \
-            artifacts/rust/gui-source-inputs artifacts/rust/realtime-sources/*.crate \
-            artifacts/rust/gui-registry/*/registry/cache/reviewed/*.crate \
-            artifacts/rust/cargo-home/registry/cache/*/*.crate
+          /usr/bin/python3 -IB - <<'PYTHON'
+          import os, sys, tempfile
+          from pathlib import Path
+          sys.path.insert(0, "tools/rust-qa/prototype/offline")
+          import input_set, kit, kit_sources
+          out, revision = Path(os.environ["OUT"]), os.environ["GITHUB_SHA"]
+          kit.git_objects(out, revision)
+          with tempfile.TemporaryDirectory() as work:
+              root = Path(work)
+              staged = input_set.stage(revision, root, historical_notices=False)
+              if not staged.get("projectedArchives") or set(kit_sources.PINS.values()) & {
+                      row["sha256"] for row in staged["files"].values()}:
+                  raise ValueError("Unexpected original source in candidate archive")
+              (root / input_set.CARGO_HOME).rename(root / input_set.ARTIFACTS / "cargo-home")
+              kit.archive(root, out / "originals.tar")
+          PYTHON
           dpkg-query -W > "$OUT/native-packages.txt"
           cd "$OUT"
           sha256sum project.pack originals.tar native-packages.txt portable/*.tar.gz flatpak/{build.json,*.flatpak} > SHA256SUMS

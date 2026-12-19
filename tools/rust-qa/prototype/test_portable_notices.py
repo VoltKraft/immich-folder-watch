@@ -57,6 +57,26 @@ class RegeneratedSourceNotices(unittest.TestCase):
                 native = records["ring v0.17.14"]["ringTargetSelection"]["archSourceCandidates"]
                 self.assertEqual(len(native), 22 if platform.endswith("arm64") else 28)
 
+    def test_kit_projections_and_original_lock_identities_on_each_target(self):
+        pin = "tools/rust-qa/kit-sources.json"
+        review = json.loads(portable.sbom.blob(HEAD, pin))
+        for platform in portable.TARGETS:
+            names = {"libm v0.2.16"}
+            if platform.startswith("linux"):
+                names.update({"libc v0.2.191", "quick-xml v0.41.0"})
+            files, records, _ = portable.assemble(platform, HEAD, names, CURRENT)
+            self.assertEqual(files["repository/" + pin], portable.sbom.blob(HEAD, pin))
+            self.assertIn("repository/rust/audit/notices/reduced-sources.md", files)
+            for key, record in records.items():
+                crate = key.replace(" v", "-")
+                self.assertEqual(record["archiveSha256"], review["upstream"][crate])
+                self.assertEqual(record["sourceProjection"]["archiveSha256"], review["archives"][crate])
+                self.assertEqual(record["sourceProjection"], record["verifiedReconstruction"])
+                self.assertEqual(record["compilerTree"]["transformations"], review["changes"][crate])
+                self.assertEqual(record["licenseConcluded"], "NOASSERTION")
+                self.assertFalse({"src/unix/nto/mod.rs", "src/unix/linux_like/mod.rs", "src/escape.rs"}
+                                 & record.get("sourceAttributions", {}).keys())
+
     def test_linux_backport_carries_both_grants_and_the_exact_reconstructor(self):
         key = "atspi-common v0.13.0"
         for arch in ("x64", "arm64"):
@@ -227,7 +247,7 @@ class SourceCredits(unittest.TestCase):
     def render(self, platform, members, crates):
         def read(revision, filename):
             self.assertEqual(revision, 'selected')
-            self.assertIn(filename, (portable_sbom.CREDIT_FILE, portable_sbom.FORMAT_SOURCE, *portable_sbom.SUPPLEMENTS, *portable_sbom.FOLLOWUP_CREDITS, *portable_sbom.RESOLUTION_CREDITS))
+            self.assertIn(filename, (portable_sbom.CREDIT_FILE, portable_sbom.FORMAT_SOURCE, *portable_sbom.SUPPLEMENTS, *portable_sbom.FOLLOWUP_CREDITS, *portable_sbom.RESOLUTION_CREDITS, *portable_sbom.REVIEW_17_CREDITS))
             return (portable_sbom.ROOT / filename).read_bytes()
         with patch.object(portable_sbom, 'uses_package_inventory', return_value=True), \
                 patch.object(portable_sbom.sbom, 'blob', side_effect=read):
@@ -251,7 +271,7 @@ class SourceCredits(unittest.TestCase):
         members = {}
         sections, guide = self.render('windows-x64', members, self.windows)
         self.assertEqual(members[portable_sbom.CREDIT_PATH], self.data)
-        for path in portable_sbom.SUPPLEMENTS | portable_sbom.FOLLOWUP_CREDITS | portable_sbom.RESOLUTION_CREDITS:
+        for path in portable_sbom.SUPPLEMENTS | portable_sbom.FOLLOWUP_CREDITS | portable_sbom.RESOLUTION_CREDITS | portable_sbom.REVIEW_17_CREDITS:
             self.assertIn('repository/' + path, guide)
             self.assertEqual(members['repository/' + path], (ROOT / path).read_bytes())
         self.assertEqual(len(sections), 31)
@@ -302,6 +322,20 @@ class SourceCredits(unittest.TestCase):
             portable_sbom.additional_notices('windows-x64', 'old', members, self.windows)
         previous = portable_sbom.SUPPLEMENTS | portable_sbom.FOLLOWUP_CREDITS
         self.assertEqual(set(members), {portable_sbom.CREDIT_PATH, *('repository/' + p for p in previous)})
+
+    def test_new_credits_are_pinned_and_not_retroactive(self):
+        for path in portable_sbom.REVIEW_17_CREDITS:
+            with patch.dict(portable_sbom.REVIEW_17_CREDITS, {path: '0' * 64}):
+                with self.assertRaisesRegex(ValueError, 'notice supplement'):
+                    self.render('windows-x64', {}, self.windows)
+        def read(revision, path):
+            self.assertNotIn(path, portable_sbom.REVIEW_17_CREDITS)
+            data = (ROOT / path).read_bytes()
+            return data.replace(b'data-17.md', b'') if path == portable_sbom.FORMAT_SOURCE else data
+
+        with patch.object(portable_sbom, 'uses_package_inventory', return_value=True), patch.object(
+                portable_sbom.sbom, 'blob', side_effect=read):
+            portable_sbom.additional_notices('windows-x64', 'old', {}, self.windows)
 
     def test_resolution_digests_are_enforced(self):
         for path in portable_sbom.RESOLUTION_CREDITS:

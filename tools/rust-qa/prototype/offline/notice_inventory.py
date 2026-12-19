@@ -13,6 +13,8 @@ import tarfile
 import tempfile
 from zipfile import ZipFile
 
+PROJECTED_WORKER_TAR = '76b4a17cc9891187e8462f7868a554c20d6c64ddd8f0d0924f1b78c0b2ef6e6b'
+
 search = sys.path[:]
 try:
     sys.path.insert(0, str(Path(__file__).resolve().parent))

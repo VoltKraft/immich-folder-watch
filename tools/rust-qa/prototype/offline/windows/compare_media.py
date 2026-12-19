@@ -21,9 +21,11 @@ def check_replay(replay, source_tar, revision):
         kit = json.load(archive.extractfile('kit.json'))
     sources = read(replay / 'sources.json')
     worker = digest(replay / 'worker-sources.json')
+    projected = kit['inputs'].get('projectedArchives', {})
     if (sources['revision'] != revision or kit['revision'] != revision
             or sources['target'] != TARGET or kit['target'] != TARGET or sources['compiled'] is not False
-            or sources['originals'] != kit['inputs']['registryArchives']
+            or sources.get('projectedArchives', {}) != projected
+            or sources['originals'] + len(projected) != kit['inputs']['registryArchives']
             or worker != kit['files']['reference/worker-sources.json'] or worker != sources['workerSourcesSha256']):
         raise ValueError('Source replay differs from the measured DVD kit')
     return dict(sourceCheck=digest(replay / 'sources.json'), originals=sources['originals'], workerSourcesSha256=worker)

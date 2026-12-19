@@ -4,7 +4,7 @@ from pathlib import Path
 
 from gui import source_profile
 from gui.startup import vendor as registry
-from sources import yaml_prepare
+from sources import kit_sources, yaml_prepare
 
 QA = Path(__file__).resolve().parents[2]
 ROOT = QA.parents[1]
@@ -140,7 +140,11 @@ class StartupAudit:
         if not expected["transformations"]:
             return None
         archive = self.vendor.parents[1] / "cache/reviewed" / (key + ".crate")
-        if key == "base64-0.23.1":
+        if key in kit_sources.PINS:
+            if checksum != kit_sources.PINS[key] or source_profile.sha(archive) != kit_sources.DERIVED[key]:
+                raise ValueError(f"Different reduced archive for {key}")
+            files, changes = kit_sources.files(key, archive.read_bytes()), kit_sources.changes(key)
+        elif key == "base64-0.23.1":
             files, changes = yaml_prepare.source_files(archive, key, checksum)
         elif key == "atspi-common-0.13.0":
             from sources import atspi_source

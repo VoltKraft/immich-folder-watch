@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE.parents[2]))
-from prototype.offline.kit import archive, git_objects
+from prototype.offline.kit import archive, git_objects, verify_projection
 from input_set import ROOT, git_blob, stage
 import zbus_removal
 from replay import TARGET, digest, read
@@ -65,6 +65,8 @@ ARCHIVES = {
         'worker': 'e2969c63feb95bb1c2c2bd587ea83ea88c976557bc0e3e6dbe858a87b8449519',
     },
 }
+PROJECTED_WORKER_MANIFEST = '19f42d8b0f437de19a2964557a8b59db0f5e9a7288c16d3424e315e594b2d11d'
+PROJECTED_WORKER_TAR = '76b4a17cc9891187e8462f7868a554c20d6c64ddd8f0d0924f1b78c0b2ef6e6b'
 DESKTOP_VENDOR_TAR = 'abc6d4486579a692a2cbbefa05a8d3ae6eb79b001294eb25949793a483d89020'
 WORKER_VENDOR_TARS = {
     **dict.fromkeys((HISTORICAL, REPRODUCIBLE, WATCH_TREE),
@@ -74,6 +76,17 @@ WORKER_VENDOR_TARS = {
 }
 PROGRAMS = {'desktop': 'immich-folder-watch.exe', 'worker': 'immich-folder-watch-worker.exe',
             'starter': 'Start-Immich-Folder-Watch.exe'}
+
+
+def vendor_tars(inputs, gui_receipt, worker_manifest):
+    desktop = zbus_removal.vendor_tar(inputs['locks'], gui_receipt, DESKTOP_VENDOR_TAR)
+    reduced = 'projectedArchives' in inputs
+    if (reduced != (desktop == zbus_removal.PROJECTED_TAR)
+            or reduced != (worker_manifest == PROJECTED_WORKER_MANIFEST)):
+        raise ValueError('Mixed original and projected Windows compiler sources')
+    if reduced:
+        return desktop, PROJECTED_WORKER_TAR
+    return desktop, WORKER_VENDOR_TARS.get(inputs['revision'], WORKER_VENDOR_TARS[CLEANUP_ACCESS])
 
 
 def reference(directory, package, desktop, worker):
@@ -197,14 +210,15 @@ def create(output, package, desktop, worker, package_receipt=None, candidate_rev
         git_objects(kit, revision)
         gui = read(kit / 'reference/desktop.json')
         core = read(kit / 'reference/worker-sources.json')
-        desktop_tar = zbus_removal.vendor_tar(inputs['locks'], gui['registryReceiptSha256'], DESKTOP_VENDOR_TAR)
+        desktop_tar, worker_tar = vendor_tars(inputs, gui['registryReceiptSha256'],
+                                              core['filteredSourceManifestSha256'])
         gui_dir = ROOT / 'artifacts/rust/gui-registry' / gui['registryReceiptSha256']
         core_dir = ROOT / 'artifacts/rust/workspace-sources' / core['filteredSourceManifestSha256']
         for name, directory, evidence, expected, tar_digest in [
             ('desktop', gui_dir / 'registry/src/reviewed', gui_dir / 'registry-sources.json',
              gui['registryReceiptSha256'], desktop_tar),
             ('worker', core_dir / 'vendor', core_dir / 'source-manifest.json', core['filteredSourceManifestSha256'],
-             WORKER_VENDOR_TARS[CLEANUP_ACCESS if candidate_revision else revision])
+             worker_tar)
         ]:
             if digest(evidence) != expected:
                 raise ValueError(f'The prepared {name} vendor manifest differs from the native receipt')
@@ -221,6 +235,7 @@ def create(output, package, desktop, worker, package_receipt=None, candidate_rev
                 shutil.copyfile(HERE / name, kit / name)
         files = {path.relative_to(kit).as_posix(): digest(path) for path in sorted(kit.rglob('*')) if path.is_file()}
         manifest = dict(revision=revision, target=TARGET, compilerArchives=archives, inputs=inputs, files=files)
+        verify_projection(manifest)
         (kit / 'kit.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n', encoding='utf-8', newline='\n')
         finished = work / 'kit.tar'
         archive(kit, finished)

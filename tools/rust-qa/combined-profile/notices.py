@@ -27,14 +27,14 @@ def safe_path(path):
     return path
 
 
-def crate_members(prefix, archive_sha, wanted, caches, attributions=None):
+def crate_members(prefix, archive_sha, wanted, caches, attributions=None, projection=None):
     """Read only the selected regular members, preserving original bytes under their original paths."""
     require("/" not in safe_path(prefix), "Invalid crate identity")
     expected = {prefix + "/" + safe_path(path): digest for path, digest in wanted.items()}
     spans = {prefix + "/" + path: item for path, item in (attributions or {}).items()}
     selected = expected.keys() | spans.keys()
     found, result = set(), {}
-    with source_notices.original(prefix, archive_sha, caches) as contents:
+    with source_notices.original(prefix, archive_sha, caches, projection) as contents:
         for member in contents:
             if member.name not in selected:
                 continue
@@ -66,6 +66,8 @@ def external_notices(row, inventory, revision, caches, members, reuse, target, *
     source = row.get("originalCrate", f"https://static.crates.io/crates/{row['name']}/{prefix}.crate")
     record = {"upstreamArchive": source, "upstreamArchiveSha256": row["archiveSha256"],
               "compilerTree": row["compilerTree"], "reviewedTopLevelLicense": row["selected"]}
+    if "sourceProjection" in row:
+        record["sourceProjection"] = row["sourceProjection"]
     repository = dict(row["supplementalNotices"])
     originals = {}
     if row.get("reconstructedSource"):
@@ -122,7 +124,7 @@ def external_notices(row, inventory, revision, caches, members, reuse, target, *
             members.update(source_notices.excerpt_members(item, (compiler / safe_path(path)).read_bytes()))
         attributions = {}
     if originals or attributions:
-        members.update(crate_members(prefix, row["archiveSha256"], originals, caches, attributions))
+        members.update(crate_members(prefix, row["archiveSha256"], originals, caches, attributions, row.get("sourceProjection")))
     return record
 
 

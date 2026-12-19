@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
 import sys
@@ -59,6 +60,11 @@ def restore(kit, work, manifest):
     for name, sha in manifest['inputs']['locks'].items():
         if digest(repo / name) != sha:
             raise ValueError(f'Wrong lockfile in restored commit: {name}')
+    projection = repo / 'tools/rust-qa/prototype/offline/projection.py'
+    if projection.is_file():
+        runpy.run_path(str(projection))['verify'](manifest)
+    elif 'projectedArchives' in manifest['inputs']:
+        raise ValueError('Unexpected projection in a historical source kit')
     cache = repo / 'artifacts/rust'
     shutil.copytree(kit / 'inputs/artifacts', repo / 'artifacts')
     return repo, cache
@@ -82,7 +88,8 @@ def prepare(kit, work, manifest):
         raise ValueError('Starter source differs from the native compiler receipt')
 
     receipt = records / 'desktop-vendor.json'
-    if digest(receipt) != desktop['registryReceiptSha256']:
+    if (digest(receipt) != desktop['registryReceiptSha256']
+            or desktop['registryReceiptSha256'] != vendor.GUI_LOCK_RECEIPTS[digest(qa / 'gui/Cargo.lock')]):
         raise ValueError('Unexpected desktop vendor projection')
     registry = work / 'registry'
     gui_src = registry / 'src/reviewed'
@@ -100,6 +107,8 @@ def prepare(kit, work, manifest):
     source_profile.prepare(fetch=False, registry=cache / 'assessment-cache/registry')
     source_profile.validate()
 
+    if digest(records / 'worker-vendor.json') != source['filteredSourceManifestSha256']:
+        raise ValueError('Unexpected worker vendor projection')
     worker_vendor = cache / 'workspace-sources' / source['filteredSourceManifestSha256']
     unpack(kit / 'worker-vendor.tar', worker_vendor / 'vendor')
     shutil.copyfile(records / 'worker-vendor.json', worker_vendor / 'source-manifest.json')
@@ -128,6 +137,9 @@ def prepare(kit, work, manifest):
                    desktopSourceFiles=len(desktop['sourceSha256']), sharedTrayFiles=len(desktop['sharedTraySha256']),
                    starterSourceSha256=read(records / 'starter.json')['sourceSha256'],
                    originals=manifest['inputs']['registryArchives'], compiled=False)
+    if 'projectedArchives' in manifest['inputs']:
+        sources['projectedArchives'] = manifest['inputs']['projectedArchives']
+        sources['originals'] -= len(sources['projectedArchives'])
     return repo, env, gui_env, sources
 
 

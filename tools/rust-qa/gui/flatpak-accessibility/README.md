@@ -111,8 +111,14 @@ The original and corrected directories use separate receipt-keyed locations.
 
 Since `70c7c471`, both AccessKit selections also use the
 [reviewed AT-SPI backport](../../../../docs/rust/zbus-lockstep-resolution.md#reviewed-compiler-inputs).
-The corrected 382-crate GUI receipt is
+The corrected 382-crate GUI receipt before the source substitutions was
 `6180fb196854c578a398941baffb13c57983db14814a7fc34d4a87c7d0fab2ac`.
+Both current selections use the [three source substitutions](../../kit-sources.json)
+for libc, libm and quick-xml. The cache and directory contain the reviewed
+derived inputs. The lock still identifies upstream. The corrected receipt
+is `c9b17556796236566b043b54b511ff0137e7101a63eaf64d2a8465cee1205372`.
+The stock adapter control gives
+`598cb394c06f4628d243a0990dfc3571010faa115893dd173d101be325f355d1`.
 The historical comparison below used the original AT-SPI sources.
 
 | Historical local source comparison | Result |

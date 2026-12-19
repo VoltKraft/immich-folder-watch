@@ -10,6 +10,7 @@ import sys
 import tempfile
 import tomllib
 
+import kit_sources
 import workspace_http as http
 from legacy.casing_profiles import LICENSE_SHA256, PROFILES
 
@@ -20,7 +21,7 @@ STORAGE = QA / "storage/inputs.json"
 YAML = QA / "yaml/inputs.json"
 
 CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
-MANIFEST_SHA256 = "e254e358221d4d1b10b59d963b6ff58f6d6b1365f9988ae6fe828efd1515dde6"
+MANIFEST_SHA256 = "19f42d8b0f437de19a2964557a8b59db0f5e9a7288c16d3424e315e594b2d11d"
 DIRECTORY = Path("..", "artifacts", "rust", "workspace-sources", MANIFEST_SHA256, "vendor")
 
 
@@ -117,7 +118,15 @@ def read_vendor(root, packages):
                 or ("source_filter" in pin and row["changes"] != pin["source_filter"])
                 or ("resolution" in pin and row["files"] != pin["resolution"])):
             raise ValueError("The original native sources, filter or notices changed for " + row["name"])
-        folder = vendor / row["name"]
+        name = row["name"]
+        if name in kit_sources.PINS and (
+                row["original_archive_sha256"] != kit_sources.PINS[name]
+                or row.get("kit_archive_sha256") != kit_sources.DERIVED[name]
+                or row["changes"] != kit_sources.changes(name)
+                or row["filtered_tree_sha256"] != http.yaml_source.digest(http.yaml_source.canonical(row["files"]))
+                or http.fingerprint(row["files"]) != kit_sources.TREES[name]):
+            raise ValueError("Changed projected workspace input " + name)
+        folder = vendor / name
         expected = row["files"]
         files = list(folder.rglob("*"))
         if folder.is_symlink() or any(p.is_symlink() for p in files):
@@ -222,7 +231,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target", choices=sorted(json.loads(STORAGE.read_bytes())["target_graphs"]))
     parser.add_argument("--workspace", type=Path, default=ROOT / "rust")
-    parser.add_argument("--archive-home", type=Path, help="Cargo cache containing the original reviewed .crate files")
+    parser.add_argument("--archive-home", type=Path, help="Cargo cache containing reviewed originals or their pinned kit archives")
     parser.add_argument("--fetch", action="store_true", help="Fetch missing originals for the private source preparation")
     parser.add_argument("--output", type=Path, help="Write the JSON receipt separately from compiler diagnostics")
     args = parser.parse_args()

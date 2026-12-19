@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
 import sys
@@ -51,6 +52,11 @@ def prepare(repo, manifest):
     with (KIT / 'project.pack').open('rb') as pack:
         run(['git', 'index-pack', '--stdin'], cwd=repo, stdin=pack)
     run(['git', 'checkout', '--quiet', '--detach', revision], cwd=repo)
+    projection = repo / 'tools/rust-qa/prototype/offline/projection.py'
+    if projection.is_file():
+        runpy.run_path(str(projection))['verify'](manifest)
+    elif 'projectedArchives' in manifest['inputs']:
+        raise ValueError('Unexpected projection in a historical source kit')
     # The restored checkout owns its generated trees. Only the original input
     # kit is mounted read-only and can be reused for another independent build.
     cache = repo / 'artifacts/rust'
