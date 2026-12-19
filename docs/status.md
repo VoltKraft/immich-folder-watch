@@ -73,6 +73,14 @@ The ten-stage report SHA-256 was
 Repeat the [native transitions](rust/candidate-07e3a7ef-parity.md)
 on the target filesystems.
 
+The [installed profile reader](../tools/rust-qa/prototype/shipping-handover/README.md#update-the-installed-rust-profile-a-second-time)
+now checks both direct and interrupted return reports for this pair.
+It verifies the exact Flatpak receipts, process changes, pending and
+confirmed worker identities, row IDs, account time and final empty
+permission check. Both original build receipts passed with synthetic
+session records. The shipping handover suite passed all 52 tests.
+No genuine installed report was available for the new pair.
+
 ### License checks for 07e3a7ef
 
 The [package comparison](rust/cargo-notice-review-07e3a7ef.md) matched
@@ -85,8 +93,7 @@ distribution decision. RI-AC09 remains open.
 
 The combined profile regenerated successfully. The prototype suite
 passed 96 of 104 tests. One needs Windows file locks and seven need the
-historical reviewed notice cache. All 23 combined-profile and 48 shipping
-handover tests passed. The offline suite passed 218 of 224 tests including
+historical reviewed notice cache. All 23 combined-profile tests passed. The offline suite passed 218 of 224 tests including
 109 Cargo checks. The two namespace tests passed separately with the
 private assembly generator. Four checks still lacked historical inputs
 for `7dd1ec5`, `6a25a83` and `9b4e8e5`. Unrestricted module discovery also

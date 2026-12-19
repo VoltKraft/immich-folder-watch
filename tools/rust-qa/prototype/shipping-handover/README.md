@@ -610,6 +610,33 @@ inode, saved mappings and upload count again.
 
 ### Update the installed Rust profile a second time
 
+For the [current private comparison](../../../../docs/rust/candidate-07e3a7ef-parity.md#installed-transition-and-return),
+use the signed .NET 3.0.4 fixture and two separate private origins.
+First run the direct import with the current worker, bundle and host.
+In the same shell as the linked procedure, use `worker`, `bundle`,
+`next_host` and `results` from that page. Add `--local-runtime-update`
+to each run if using the reviewed December 2 Platform and GL pair.
+
+```bash
+handover=tools/rust-qa/prototype/shipping-handover
+python3 -B "$handover/linux.py" "$worker" \
+  --installed-flatpak "$bundle" --guarded-flatpak-updater "$next_host" \
+  --signed-origin-update --installed-profile-copy --output "$results/direct"
+python3 -B "$handover/installed_receipt.py" "$results/direct"
+```
+
+Expect three distinct uploads, the last in the signed application.
+For the adjacent update set `first_worker` and `first_bundle` to the
+[extracted predecessor](../../../../docs/rust/candidate-artifacts.md#application-paths-at-56a25007)
+at `56a25007`. Set `first_host` to its helper from `6d4fa6c7`.
+The predecessor is an isolated upgrade control only. Set `next_bundle`
+to the original `07e3a7ef` Flatpak and `next_host` to its separate helper
+from `7f3802cd`. Run the successor command on the linked page with
+those inputs. Then run
+`python3 -B "$handover/installed_receipt.py" --upgrade "$results/installed"`.
+Require the interruption, recovery and four distinct uploads described
+below. Neither run has been performed locally for this pair.
+
 To check login startup of an imported profile with the `1311dc8c` desktop,
 pass its bundle as `--installed-profile-successor` and add
 `--check-registered-login`. Provide the `d26da4a7` or later compatible
