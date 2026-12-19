@@ -17,6 +17,8 @@ build = candidate.build
 HOST = 'tools/net472/x64/'
 VERSION = '0.2.1234'
 CREATOR = 'WiX Dev Build (6.0.2.0)'
+# Verified CLI subset from the first source build at 1b1ac79d.
+BINDER = 'bd135c4886493bde562374afea559c5d19fbe5fd5d7dcfccb1d9622926bfa903'
 
 
 def canonical(data):
@@ -190,6 +192,7 @@ def qualify(archive, report, root):
     tools = root / 'binder'
     selected = extract(archive, report, tools)
     digest = canonical(selected)
+    require(digest == BINDER, 'Unexpected source-built compiler digest: ' + digest)
     results = {}
     for arch in ('x64', 'arm64'):
         print('Binding synthetic ' + arch + ' twice', file=sys.stderr)

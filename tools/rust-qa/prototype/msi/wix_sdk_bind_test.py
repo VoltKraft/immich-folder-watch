@@ -55,8 +55,40 @@ class BindingTests(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 bind.check_summary(facts, {**summary, key: changed})
 
+    def test_changed_compiler_is_never_invoked(self):
+        with patch.object(bind, 'extract', return_value={}), patch.object(bind, 'compile_one') as compiler:
+            with self.assertRaisesRegex(ValueError, 'compiler digest'):
+                bind.qualify(None, None, self.root)
+            compiler.assert_not_called()
+
+    @patch.object(bind, 'BINDER', bind.canonical({}))
     def test_repeat_mismatch_fails_build(self):
         with patch.object(bind, 'extract', return_value={}), patch.object(bind, 'compile_one', side_effect=[
                 dict(sha256='a'*64), dict(sha256='b'*64)]):
             with self.assertRaisesRegex(ValueError, 'compilations differ'):
                 bind.qualify(None, None, self.root)
+
+    def test_pinned_windows_sdk_notices_refuse_mixed_or_partial_downloads(self):
+        def compress(data):
+            return sdk.zlib.compress(data)[2:-4]
+
+        license_text = compress(b'license')
+        archive = license_text + b'header' + compress(b'notices')
+        bounds = (0, len(license_text)-1, len(license_text)+6, len(archive)-1, 200)
+        inputs = {'sample': (*bounds, sdk.sha(archive), sdk.sha(b'notices'))}
+        with (patch.object(sdk, 'SDK_TEXTS', inputs), patch.object(sdk, 'SDK_LICENSE', sdk.sha(b'license')),
+              patch.object(sdk, 'urlopen') as fetch):
+            response = fetch.return_value.__enter__.return_value
+            response.headers = {'Content-Range': f'bytes 0-{len(archive)-1}/200'}
+            response.status = 206
+            response.read.return_value = archive
+            sdk.windows_texts(self.root)
+            folder = self.root/'notices/windows-sdk-sample'
+            self.assertEqual((folder/'LICENSE.txt').read_bytes(), b'license')
+            self.assertEqual((folder/'ThirdPartyNotices.txt').read_bytes(), b'notices')
+            response.read.return_value = archive[:-1]
+            with self.assertRaisesRegex(ValueError, 'archive bytes'):
+                sdk.windows_texts(self.root)
+            response.status = 200
+            with self.assertRaisesRegex(ValueError, 'byte range'):
+                sdk.windows_texts(self.root)

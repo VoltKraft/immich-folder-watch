@@ -8,7 +8,8 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
+import zlib
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
 
@@ -305,14 +306,45 @@ def compile_native(root, source, vs, layout):
     return result
 
 
-def notices(downloads, dotnet, layout):
+# Exact compressed spans in the published Windows SDK ZIPs. The shared
+# installation root can contain notices from a different installed SDK.
+SDK_TEXTS = {
+    '6.0.428': (67438, 71513, 71565, 83700, 265214223,
+                '410822af03e132e351d238d5cdfaa65334679f7bd82f3226439e5f5d2b6c06a3',
+                'd5db0ed54363e40717ae09e746dec99ad5b09223cc1273bb870703176dd226b7'),
+    '10.0.401': (61464, 65516, 65568, 77345, 300608304,
+                 '667b4847a66df46b3080192a02165d07fed5b0cfc50d5a2b63b5266411991f32',
+                 'deb4427a295e1ed474b0d81c5a0d972c1b550b9a715cda939cdfa9236b1b418f'),
+}
+SDK_LICENSE = '7f6839a61ce892b79c6549e2dc5a81fdbd240a0b260f8881216b45b7fda8b45d'
+
+
+def windows_texts(layout):
+    for version, (a, b, c, end, size, digest, text_hash) in SDK_TEXTS.items():
+        url = f'https://builds.dotnet.microsoft.com/dotnet/Sdk/{version}/dotnet-sdk-{version}-win-x64.zip'
+        with urlopen(Request(url, headers={'Range': f'bytes={a}-{end}'}), timeout=90) as response:
+            require(response.status == 206 and response.headers.get('Content-Range') == f'bytes {a}-{end}/{size}',
+                    'Unexpected SDK license byte range for ' + version)
+            data = response.read(end-a+2)
+        require(len(data) == end-a+1 and sha(data) == digest, 'Different SDK archive bytes for ' + version)
+        for name, compressed, expected in [('LICENSE.txt', data[:b-a+1], SDK_LICENSE),
+                                            ('ThirdPartyNotices.txt', data[c-a:], text_hash)]:
+            raw = zlib.decompress(compressed, -15)
+            require(sha(raw) == expected, 'Different SDK notice for ' + version)
+            put(layout / 'notices' / ('windows-sdk-' + version) / name, raw)
+
+
+def notices(downloads, dotnet, layout, *, binder=False):
     for package, digest in framework.PACKAGES.items():
         with ZipFile(original(downloads / (package + '.nupkg'), digest)) as data:
             for name in data.namelist():
                 if name.endswith('.nuspec') or name in ('LICENSE.TXT', 'THIRD-PARTY-NOTICES.TXT'):
                     put(layout / 'notices' / package / (Path(name).name + '.txt'), data.read(name))
-    for name in ('LICENSE.txt', 'ThirdPartyNotices.txt'):
-        put(layout / 'notices/dotnet' / name, (dotnet / name).read_bytes())
+    if binder:
+        windows_texts(layout)
+    else:
+        for name in ('LICENSE.txt', 'ThirdPartyNotices.txt'):
+            put(layout / 'notices/dotnet' / name, (dotnet / name).read_bytes())
     header = (layout.parent / 'api/wix/WixToolset.Data/Json/SimpleJson.cs').read_bytes().split(b'// VERSION:')[0]
     mit = (layout / 'notices/netstandard.library.2.0.3/LICENSE.TXT.txt').read_bytes()
     require(b'Copyright (c) 2011, The Outercurve Foundation.' in header and b'MIT License' in header
@@ -386,7 +418,7 @@ def build(source, dotnet, vs, *, binder=False):
                 data = response.read()
             require(sha(data) == digest, 'Unexpected support package ' + dependency)
             put(downloads / (dependency + '.nupkg'), data)
-        notices(downloads, dotnet, layout)
+        notices(downloads, dotnet, layout, binder=binder)
         print('Compiling the SDK assemblies', file=sys.stderr)
         managed = compile_managed(root, downloads, dotnet, dotnet, vs / 'MSBuild/Current/Bin', layout, binder=binder)
         require(len(managed['assemblies']) == 26, 'Incomplete managed build')
