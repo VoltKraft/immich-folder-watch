@@ -1,4 +1,4 @@
-"""Build a disposable private SDK from WiX sources. Never run or publish the SDK."""
+"""Build a disposable private SDK from WiX sources. Optionally bind inert MSI fixtures. Keep only the receipt."""
 import argparse
 import json
 import os
@@ -15,6 +15,7 @@ from zipfile import ZipFile
 search = sys.path[:]
 try:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import wix_sdk_bind as binding
     import wix_burn as burn
     import wix_framework_probe as framework
     import wix_native_probe as native
@@ -34,7 +35,7 @@ COPYRIGHT = 'Copyright (c) .NET Foundation and contributors. All rights reserved
 WINDOWS_CSC_SHA = '89c788f615634094cc441593d167d9fba9a9f049a5d1ddea87d4fde222d6f42c'
 
 
-def stage(source, root, layout):
+def stage(source, root, layout, *, binder=False):
     front.stage(source, root)
     prefix = f'wix-{WIX_REVISION}/'
     with tarfile.open(fileobj=original(source, WIX_SOURCE), mode='r:gz') as tree:
@@ -63,6 +64,8 @@ def stage(source, root, layout):
         put(root / 'Errors.resources', read(f'src/{DTF}/Errors.resources'))
         put(root / 'wix.exe.manifest', read('src/wix/wix/wix.exe.manifest'))
         put(root / 'wix.exe.config', read('src/wix/wix/app.config'))
+        if binder:
+            return  # Neither merge modules nor ICE databases are used for direct binding.
         for target in ('net6.0', 'net472'):
             tools = layout / 'tools' / target
             for arch in ARCHES:
@@ -154,7 +157,7 @@ def check_references(root, dotnet, downloads, core_refs, layout):
     return report
 
 
-def compile_managed(root, downloads, dotnet, sdk6, build472, layout):
+def compile_managed(root, downloads, dotnet, sdk6, build472, layout, *, binder=False):
     sdk = dotnet / 'sdk/10.0.401'
     compiler = sdk / 'Roslyn/bincore/csc.dll'
     compiler_sha = WINDOWS_CSC_SHA if sys.platform == 'win32' else front.CSC_SHA
@@ -182,6 +185,9 @@ def compile_managed(root, downloads, dotnet, sdk6, build472, layout):
         (root / f'{target}.cs').write_text(
             f'[assembly: System.Runtime.Versioning.TargetFramework("{marker}")]\n'
             f'[assembly: System.Reflection.AssemblyCopyright("{COPYRIGHT}")]\n'
+            '[assembly: System.Reflection.AssemblyProduct("WiX Dev Build")]\n'
+            '[assembly: System.Reflection.AssemblyCompany("WiX Dev Build")]\n'
+            '[assembly: System.Reflection.AssemblyFileVersion("6.0.2.0")]\n'
             '[assembly: System.Reflection.AssemblyVersion("6.0.2.0")]\n'
             f'[assembly: System.Reflection.AssemblyInformationalVersion("{VERSION}")]')
         refs = {'standard': std, 'net472': fx, 'net6.0': six}[target].copy()
@@ -244,7 +250,7 @@ def compile_managed(root, downloads, dotnet, sdk6, build472, layout):
             for path in cli + libraries:
                 put(tools / path.name, path.read_bytes())
             options = dict(tfm=target, rollForward='Major', framework=dict(name='Microsoft.NETCore.App', version='6.0.0'))
-            put(tools / 'wix.deps.json', deps(tools))
+            put(tools / 'wix.deps.json', deps(tools, binder=binder))
             put(tools / 'wix.runtimeconfig.json', json.dumps(dict(runtimeOptions=options)).encode())
         else:
             for arch in ARCHES:
@@ -256,12 +262,13 @@ def compile_managed(root, downloads, dotnet, sdk6, build472, layout):
                 supportSha256=support_sha, packages=framework.PACKAGES)
 
 
-def deps(tools):
+def deps(tools, *, binder=False):
+    native_files = ('wixnative.exe',) if binder else ('wixnative.exe', 'mergemod.dll')
     runtime = '.NETCoreApp,Version=v6.0'
     key = f'wix/{VERSION}'
     files = {path.name: {} for path in tools.glob('*.dll') if path.name != 'WixToolset.BuildTasks.dll'}
     targets = {f'runtimes/win-{arch}/native/{filename}': dict(rid='win-' + arch, assetType='native')
-               for arch in ARCHES for filename in ('wixnative.exe', 'mergemod.dll')}
+               for arch in ARCHES for filename in native_files}
     metadata = dict(runtimeTarget=dict(name=runtime, signature=''), compilationOptions={},
                     targets={runtime: {key: dict(runtime=files, runtimeTargets=targets)}},
                     libraries={key: dict(type='project', serviceable=False, sha512='')})
@@ -320,8 +327,8 @@ Private source compilation test only. See NOTICES.txt and notices/SimpleJson.txt
 Original source terms and vendor package metadata are preserved in upstream/.
 This independent build uses direct compilers, private version resources, local SDK
 references and generated runtime metadata. No vendor SDK is used. No agreement
-is accepted. Microsoft merge and validation inputs are copied from the original
-source tree. Third-party terms require separate review. Do not distribute.
+is accepted. The direct binder omits Microsoft merge and validation inputs. The
+full layout copies these files from the original source tree. Third-party terms require separate review. Do not distribute.
 '''.encode())
 
 
@@ -365,12 +372,12 @@ def package(layout, dotnet):
     return report
 
 
-def build(source, dotnet, vs):
+def build(source, dotnet, vs, *, binder=False):
     require(sys.platform == 'win32', 'Requires Windows and Visual Studio')
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
         layout = root / 'layout'
-        stage(source, root, layout)
+        stage(source, root, layout, binder=binder)
         downloads = root / 'downloads'
         for dependency, digest in framework.PACKAGES.items():
             name, *version = dependency.rsplit('.', 3)
@@ -381,16 +388,24 @@ def build(source, dotnet, vs):
             put(downloads / (dependency + '.nupkg'), data)
         notices(downloads, dotnet, layout)
         print('Compiling the SDK assemblies', file=sys.stderr)
-        managed = compile_managed(root, downloads, dotnet, dotnet, vs / 'MSBuild/Current/Bin', layout)
+        managed = compile_managed(root, downloads, dotnet, dotnet, vs / 'MSBuild/Current/Bin', layout, binder=binder)
         require(len(managed['assemblies']) == 26, 'Incomplete managed build')
         native_report = compile_native(root, source, vs, layout)
-        return dict(sourceRevision=WIX_REVISION, sourceSha256=WIX_SOURCE, managed=managed, native=native_report,
-                    package=package(layout, dotnet), sdkExecuted=False, msiBuilt=False, signed=False)
+        report = dict(sourceRevision=WIX_REVISION, sourceSha256=WIX_SOURCE, managed=managed, native=native_report,
+                      package=package(layout, dotnet), sdkExecuted=False, msiBuilt=False, signed=False)
+        if binder:
+            archive = root / f'{ID}.{VERSION}.nupkg'
+            report['binding'] = binding.qualify(archive, report['package'], root)
+            report.update(sdkExecuted=True, msiBuilt=True)
+        return report
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for argument in ('source', 'dotnet', 'vs'):
         parser.add_argument(argument, type=Path)
+    parser.add_argument('--bind-fixtures', action='store_true',
+                        help='Omit merge and validation assets and bind two synthetic targets twice')
     args = parser.parse_args()
-    print(json.dumps(build(args.source.resolve(), args.dotnet.resolve(), args.vs.resolve()), indent=2, sort_keys=True))
+    print(json.dumps(build(args.source.resolve(), args.dotnet.resolve(), args.vs.resolve(),
+                           binder=args.bind_fixtures), indent=2, sort_keys=True))

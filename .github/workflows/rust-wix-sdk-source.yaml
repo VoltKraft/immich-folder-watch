@@ -7,7 +7,7 @@ on:
       - '.github/workflows/rust-wix-sdk-source.yaml'
       - 'tools/rust-qa/prototype/msi/wix_native_probe.py'
       - 'tools/rust-qa/prototype/msi/wix_burn*.py'
-      - 'tools/rust-qa/prototype/msi/wix_sdk_build*.py'
+      - 'tools/rust-qa/prototype/msi/wix_sdk_*.py'
       - 'tools/rust-qa/prototype/msi/wix_sdk_refs.cs'
       - 'tools/rust-qa/prototype/msi/wix_framework_probe.py'
       - 'tools/rust-qa/prototype/msi/wix_source_probe.py'
@@ -53,14 +53,14 @@ jobs:
             6.0.428
             10.0.401
 
-      - name: Build, pack, verify and discard the private SDK
+      - name: Compile the private SDK and bind inert MSI fixtures twice
         shell: pwsh
         run: |
           python -IB -m unittest discover -s tools/rust-qa/prototype/msi -p 'wix_*test.py'
           if ($LASTEXITCODE) { throw 'WiX diagnostic controls failed' }
           $tar = Join-Path $env:RUNNER_TEMP 'wix-source.tar.gz'
           $dotnet = Split-Path (Get-Command dotnet.exe).Source
-          python -IB tools/rust-qa/prototype/msi/wix_sdk_build.py $tar $dotnet $env:VSROOT > sdk.json
+          python -IB tools/rust-qa/prototype/msi/wix_sdk_build.py $tar $dotnet $env:VSROOT --bind-fixtures > sdk.json
           if ($LASTEXITCODE) { throw 'Private SDK compilation failed' }
           Get-Content sdk.json -Raw | ConvertFrom-Json | Select-Object sourceRevision, sdkExecuted, msiBuilt, signed
 

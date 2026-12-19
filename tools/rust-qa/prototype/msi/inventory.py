@@ -350,6 +350,10 @@ def guard_registration(rows):
 
 def guard_upgrade(msi, arch, version):
     """Only the current family's earlier versions may set the guard's upgrade property."""
+    check_upgrade_rows(arch, version, table(msi, 'Upgrade'), table(msi, 'Property'), table(msi, 'LaunchCondition'))
+
+
+def check_upgrade_rows(arch, version, rows, properties_rows, conditions):
     import candidate
     own = candidate.FAMILIES[arch]
     other = candidate.FAMILIES['arm64' if arch == 'x64' else 'x64']
@@ -360,14 +364,13 @@ def guard_upgrade(msi, arch, version):
         'WIX_DOWNGRADE_DETECTED': (own, version, '', '1033', '2', ''),
         'IFW_OTHER_ARCH': (other, '0.0.0', '', '', '258', ''),
     }
-    rows = table(msi, 'Upgrade')
     ranges = {row['ActionProperty']: (uuid.UUID(row['UpgradeCode']), row['VersionMin'], row['VersionMax'],
                                       row['Language'], row['Attributes'], row['Remove']) for row in rows}
     require(len(rows) == len(expected) and ranges == expected,
             'Unexpected Upgrade families, version ranges or detection properties')
     # In a UI installation Windows Installer can skip the second search.
     # Its public results must survive the transition to the elevated sequence.
-    rows = table(msi, 'Property')
+    rows = properties_rows
     properties = {row['Property']: row['Value'] for row in rows}
     require(len(properties) == len(rows), 'Duplicate installer property')
     # The next package searches for this language. Keep shutdown disabled
@@ -378,7 +381,6 @@ def guard_upgrade(msi, arch, version):
     secure = set(properties.get('SecureCustomProperties', '').split(';'))
     require(expected.keys() <= secure and expected.keys().isdisjoint(properties),
             'Expected secure, initially unset upgrade detection properties')
-    conditions = table(msi, 'LaunchCondition')
     require(len(conditions) == 2 and {row['Condition'] for row in conditions} == {
         'NOT WIX_DOWNGRADE_DETECTED', 'Installed OR NOT IFW_OTHER_ARCH'},
         'Missing downgrade or opposite-architecture refusal')

@@ -1,0 +1,62 @@
+"""Portable controls for the compiler-only synthetic MSI build."""
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from zipfile import ZipFile
+
+import wix_sdk_bind as bind
+import wix_sdk_build as sdk
+
+
+class BindingTests(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name)
+
+    def test_synthetic_files_and_recipe_stable_by_target(self):
+        a, b, arm = [bind.fixture(self.root / label, arch, 'a'*64)[0]
+                     for label, arch in [('first', 'x64'), ('repeat', 'x64'), ('arm', 'arm64')]]
+        self.assertEqual(a, b)
+        self.assertEqual(len(a['inputs']), 13)
+        self.assertNotEqual(a['product'], arm['product'])
+        self.assertNotEqual(a['package'], arm['package'])
+        other, _ = bind.fixture(self.root/'new-compiler', 'x64', 'b'*64)
+        self.assertNotEqual(a['package'], other['package'])
+
+    def test_no_merge_library_in_reduced_runtime(self):
+        raw = sdk.deps(self.root, binder=True)
+        self.assertNotIn(b'mergemod', raw)
+        self.assertEqual(raw.count(b'wixnative.exe'), 3)
+
+    def test_binder_omits_subdirectories_and_rejects_altered_files_and_merge_assets(self):
+        path = self.root / 'sdk.zip'
+        names = ['wix.exe', 'wixnative.exe', 'wix.exe.config', 'x64/burn.exe', *[f'{i}.dll' for i in range(31)]]
+        files = {bind.HOST + name: sdk.sha(b'input') for name in names}
+        with ZipFile(path, 'w') as archive:
+            for name in files:
+                archive.writestr(name, b'input')
+        report = dict(sha256=bind.build.digest(path), files=files)
+        selected = bind.extract(path, report, self.root/'tools')
+        self.assertEqual(len(selected), 34)
+        for name in ('cubes/darice.cub', 'mergemod.dll', 'wix.exe'):
+            with self.subTest(name=name), patch.dict(files, {bind.HOST+name: '0'*64}), self.assertRaises(ValueError):
+                bind.extract(path, report, self.root/'reject')
+        path.write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError, 'Different SDK archive'):
+            bind.extract(path, report, self.root/'unused')
+
+    def test_branding_platform_and_package_are_required(self):
+        facts = dict(architecture='arm64', package='code')
+        summary = {7: 'Arm64;1033', 9: 'code', 18: 'WiX Dev Build (6.0.2.0)'}
+        bind.check_summary(facts, summary)
+        for key, changed in [(7, 'x64;1033'), (9, 'other'), (18, '[AssemblyProduct] (6.0.2.0)')]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                bind.check_summary(facts, {**summary, key: changed})
+
+    def test_repeat_mismatch_fails_build(self):
+        with patch.object(bind, 'extract', return_value={}), patch.object(bind, 'compile_one', side_effect=[
+                dict(sha256='a'*64), dict(sha256='b'*64)]):
+            with self.assertRaisesRegex(ValueError, 'compilations differ'):
+                bind.qualify(None, None, self.root)
