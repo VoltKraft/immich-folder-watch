@@ -73,6 +73,25 @@ The two supplemental SPDX documents passed schema validation. The
 notice archives matched 1,636 and 1,633 manifest digests respectively
 and had the same 186 selected license text matches.
 
+A [second supplemental review](rust/msi-license-0caf8165.md#supplemental-findings-for-the-three-open-files)
+matched all 1,639 and 1,636 [notice members](rust/msi-notice-terms.md)
+to sources or generated roles. Twenty shared excerpts per ZIP have
+different decisions across their source packages. Preserve the IETF
+quotations and their separate code and prose terms. The [binary scan](rust/msi-embedded-terms.md)
+identified OFL-1.1 in five fonts per editor. The worker's license
+and copyright words belong to a compression dictionary. Both extended
+SPDX records passed schema validation and repeated identically. The
+three file conclusions and the package remain open per MSI.
+
+The [Linux GNU LLVM trial](rust/windows-gnullvm.md) built separate
+x64 and ARM64 editor and worker pairs. All four links replayed byte
+for byte. No input or archive entry matched any of the 34 known x64
+VC object hashes. Windows UCRT imports remain. The [replacement
+components](rust/mingw-rights.md) have their own notice obligations.
+The existing starter still requires VCRUNTIME140. Keep the original
+candidate and its runtime controls for acceptance. No alternative
+installer, Windows execution or complete toolchain rebuild was tested.
+
 The [Microsoft comparison](rust/wix-host-rights.md#crt-evidence-for-the-two-msis)
 separates direct runtime imports, SDK terms and static VC contributions.
 The [hosted x64 replay](rust/wix-host-rights.md#hosted-x64-sections-at-0caf8165)
@@ -88,6 +107,13 @@ record. All 162 Windows link logs matched. The next three runs used
 the independent SDK build. Actual agreement coverage, revenue and
 earlier use need private operator evidence. No terms were accepted
 and no payment or external contact occurred.
+
+The follow-up passed 175 MSI tests, 28 notice inventory tests and
+the portable Cloud controls. The Windows offline suite ran 127 tests
+with three skips for missing historical private guest records at
+`6dc70469` and `589014bd`. All four synthetic Stop cases recovered on
+the debug worker at `2b15a707`. The PowerShell loader instructions
+passed syntax checking only.
 
 The offline Cloud check passed. A first test run correctly refused
 downloads on the nearly full workspace. Repeating with a private

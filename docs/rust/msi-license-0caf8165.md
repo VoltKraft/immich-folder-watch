@@ -6,7 +6,8 @@ from [0caf8165](candidate-artifacts.md#source-built-installer-at-0caf8165).
 The original companion still has seven open files. This review changes
 no MSI, portable ZIP, installed file, source kit or workflow-generated
 companion. It applies only to the six authenticated input archives below.
-RI-AC09 remains open.
+The [later text review](#supplemental-findings-for-the-three-open-files)
+adds two authenticated reports and three worksheets. RI-AC09 remains open.
 
 ## Decisions for the seven files
 
@@ -145,3 +146,63 @@ Expect eight project conclusions, one FSF document permission, five
 and the [Windows and GNOME acceptance guide](candidate-0caf8165.md).
 Verify all twelve installed files and both credits on Windows after
 upgrade and repair. Keep ARM64 experimental with build-only acceptance.
+
+## Supplemental findings for the three open files
+
+The [embedded text scan](msi-embedded-terms.md) and [notice archive
+trace](msi-notice-terms.md) now support a second, separately named
+SPDX document for each installer. The original documents and the
+first review reproduce unchanged. Apply the following distinctions
+to both architectures.
+
+| Item | Established | What would permit a conclusion |
+| --- | --- | --- |
+| Editor | Five embedded Noto fonts declare OFL-1.1 in the program bytes. The new `licenseInfoInFiles` records this observation. | Account for the remaining linked code, including the CRT, and meet the font and code obligations together. |
+| Worker | The license words in the RFC 7932 dictionary confer no permission. The x64 reference also identifies native SQLite and ring sections. | Review the actual linked terms for both native libraries, the Rust target and CRT. Keep `licenseInfoInFiles` unspecified. |
+| Notice ZIP | All 1,639 x64 and 1,636 ARM64 entries have an origin or a generated role. Twenty shared excerpts on each target have different source decisions across their owners. | Determine the grant for each portion. Preserve verbatim text where required, including IETF quotations. Verify patch, data and documentation rights and the copies after repair. |
+| MSI | The project declaration is AGPL-3.0-only. The ZIP is a separate installed file. The editor and worker each contain linked code. | Establish which parts form one work, document the independent material, and satisfy the corresponding source and redistribution conditions for each part. |
+
+Under [AGPL sections 1, 5 and 6](../../LICENSE), independent documentation
+can be part of an aggregate if it meets the separateness and rights
+conditions. Apply verbatim copying permissions to their own texts.
+Preserve recipients' rights in the covered programs. Document the
+basis for treating each linked contribution as covered, independently
+permitted or within a specific exception. Check if a System Library
+can be separated when considering the corresponding source obligation.
+Record where recipients obtain the exact source, changes and build
+scripts. Resolve any incompatible terms or replace the affected input
+before transfer. A blanket AND of all source selections would impose
+terms on unrelated material. A project-only conclusion would overlook
+the outstanding rights in the linked images.
+
+The [replacement trial](windows-gnullvm.md) demonstrates a different
+link path for future builds. It cannot change the contents or rights
+of these MSIs. Keep all three file conclusions and the package
+conclusion at `NOASSERTION` per target. The remaining operator review
+also applies regardless of the SPDX field values.
+
+### Recreate the additional observations
+
+Complete the first review above. Run the [program comparison](msi-embedded-terms.md#repeat-the-comparison)
+and [archive comparison](msi-notice-terms.md#offline-replay) in the same
+shell. Keep the two JSON reports and all three worksheet inputs.
+The reviewer pins both report hashes and checks MSI, SPDX file IDs
+for the images and all three file digests before adding observations.
+
+```bash
+set -euo pipefail
+cp "$out/terms.json" "$results/terms.json"
+python3.13 -IB "$m/license_review.py" "$area/archives" "$results/imports.json" \
+  "$results/observed" --evidence "$results"
+(cd "$results/observed" && sha256sum --strict -c - <<'SHA'
+48706ba5e730cd4a335c36a792b48119f26b61861ef2582ac3324b0888bd11e9  x64.spdx.json
+3c0959af1acbe72c7a72a90dd98be5296f94810bfcfeaebfeb10d465a7b58d0a  x64.review.json
+a3ac8f9c841fbb129a2413095f04b049b5c18a87d550f8df9840a7f31289489e  arm64.spdx.json
+0985ae061f5441668f3e89cc4976f122fc778e932634044e46f196b0e3ff7613  arm64.review.json
+SHA
+)
+```
+
+Two runs agreed. Both documents passed the SPDX 2.3.1 JSON schema.
+All original checksums, file IDs, verification codes and external
+references matched. No file or package conclusion changed.

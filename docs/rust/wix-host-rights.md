@@ -301,6 +301,19 @@ a given program used the VC compiler or that Rust ships VC startup
 code. Check for actual compiler use when considering a compiler-based
 exception, including any native C objects in the worker.
 
+Microsoft's [component diagram](https://github.com/microsoft/STL/blob/7581ffdf333eb8d85f5daf254687a0cc332f9336/README.md#block-diagram)
+separates VCStartup and its initialization code from the open-source STL.
+The [STL license](https://github.com/microsoft/STL/blob/7581ffdf333eb8d85f5daf254687a0cc332f9336/LICENSE.txt#L205-L210)
+provides no evidence that those startup objects carry the same grant.
+[Microsoft's deployment guidance](https://learn.microsoft.com/en-us/cpp/windows/deployment-in-visual-cpp?view=msvc-170#static-linking)
+describes static linking. Verify rights under the applicable agreement.
+The [GNU Windows runtime example](https://www.gnu.org/licenses/gpl-faq.en.html#WindowsRuntimeAndGPL)
+addresses a separately supplied dynamic runtime for GPL software.
+It cannot settle whether these embedded objects qualify in this AGPL
+Rust build. See the [alternative link and outstanding checks](windows-gnullvm.md)
+and [replacement notices](mingw-rights.md). Previous use of the SDK
+and WiX remains a separate operator question.
+
 ### Compare the import evidence
 
 Use Python 3.13 from the observer root. Set `current` and `previous`

@@ -10,7 +10,9 @@ For RI-AC09 repeat the [four-target comparison](candidate-0caf8165.md#check-the-
 and the [installed notice checks](cargo-regular-2.md#remaining-local-checks).
 Repeat the [MSI license review](msi-license-0caf8165.md#repeat-the-supplemental-review)
 separately. Keep the historical seven open file records in each original
-companion. Confirm both credits and the [Linux relink materials](wayland-source-decisions.md).
+companion. Check the [supplemental text records](msi-license-0caf8165.md#recreate-the-additional-observations)
+for both targets. The [GNU LLVM builds](windows-gnullvm.md) are separate
+experiments. Confirm both credits and the [Linux relink materials](wayland-source-decisions.md).
 The [independent SDK](wix-sdk-build.md#full-and-reduced-sdk-checks)
 has separate compilation and binding records. Keep fixtures out of
 installation tests. Resolve [past vendor use](wix-operator-history.md)

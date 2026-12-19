@@ -192,16 +192,63 @@ def review(directory, arch, imports):
     return document, report
 
 
+EVIDENCE = {
+    'embedded.json': 'e6bfb16dfea38a19a0bfc8e144903315a4bbaa9486fe0ee1cee4247551c025cc',
+    'terms.json': '5d0f044a3870fa05871f481dfbb8071d96d3644cf3d1b2cea6d5d99656704426',
+}
+
+
+def observations(document, report, embedded, terms):
+    """Record actual text separately from the conclusions for the linked programs."""
+    require(embedded['msiSha256'] == report['msiSha256'] == terms['msiSha256'], 'Different installer')
+    rows = {PurePosixPath(row['fileName']).name: row for row in document['files']}
+    for name in (EDITOR, WORKER, NOTICES):
+        row = rows[name]
+        if name == NOTICES:
+            fingerprint = terms['noticesSha256']
+        else:
+            image = embedded['files'][name]
+            fingerprint = image['sha256']
+            require(image['installerId'] == row['SPDXID'], 'Different installer identifier')
+        require(row['licenseConcluded'] == UNKNOWN and
+                [c['checksumValue'] for c in row['checksums'] if c['algorithm'] == 'SHA256'] == [fingerprint],
+                'Different reviewed file ' + name)
+    fonts = embedded['files'][EDITOR]['components']
+    require(len(fonts) == 5 and all(any('SIL Open Font License, Version 1.1' in line
+                                        for line in font['description']) for font in fonts.values()),
+            'Missing font license')
+    rows[EDITOR]['licenseInfoInFiles'] = ['OFL-1.1']
+    rows[EDITOR]['licenseComments'] += ' OFL-1.1 identifies five embedded Noto font notices only.'
+    rows[WORKER]['licenseComments'] += (' The license and copyright words occur in the RFC 7932 dictionary.'
+                                        ' They supply no permission for the program.')
+    rows[NOTICES]['licenseComments'] += (
+        f" Traced {terms['counts']['members']} members. Assess copying of IETF excerpts, ABNF, data and prose"
+        " separately from the license of each complete source package.")
+    package, = document['packages']
+    package['licenseComments'] += (
+        ' Treat separately packaged documentation and the linked images according to their respective terms.'
+        ' No permission for static VC code is inferred from OS imports or alternative builds.')
+    document['creationInfo']['created'] = '2026-12-19T21:38:00Z'
+    document['documentNamespace'] = document['documentNamespace'].rsplit('-review-', 1)[0] + '-terms-' + digest(encode(document))
+    report.update(evidenceSha256=EVIDENCE, reviewedSpdxSha256=digest(encode(document)))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('archives', type=Path)
     parser.add_argument('imports', type=Path)
     parser.add_argument('output', type=Path)
+    parser.add_argument('--evidence', type=Path, help='Directory with both authenticated text reports')
     args = parser.parse_args()
     imports = json.loads(checked(args.imports, IMPORTS))
     results = {arch: review(args.archives, arch, imports) for arch in rebuild.TARGETS}
     require(results['x64'][1]['selectedTextMatches'] == results['arm64'][1]['selectedTextMatches'],
             'Recheck architecture-specific grants')
+    if args.evidence:
+        embedded, terms = [json.loads(checked(args.evidence/name, value))['targets']
+                           for name, value in EVIDENCE.items()]
+        for arch, (document, report) in results.items():
+            observations(document, report, embedded[report['target']], terms[arch])
     args.output.mkdir()
     for arch, (document, evidence) in results.items():
         (args.output / (arch + '.spdx.json')).write_bytes(encode(document))

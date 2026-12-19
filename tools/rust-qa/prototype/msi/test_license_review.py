@@ -52,6 +52,30 @@ class LicenseReview(unittest.TestCase):
             self.assertIn(dict(spdxElementId=row['SPDXID'], relationshipType='DOCUMENTATION_OF',
                                relatedSpdxElement=by_name[exe]['SPDXID']), document['relationships'])
 
+    def test_file_text_observations_do_not_relicense_program_or_package(self):
+        doc = self.revise()
+        rows = {Path(row['fileName']).name: row for row in doc['files']}
+        files = {name: dict(sha256=review.digest(self.files[name]), installerId=rows[name]['SPDXID'])
+                 for name in (review.EDITOR, review.WORKER)}
+        fonts = {n: dict(description=['SIL Open Font License, Version 1.1']) for n in range(5)}
+        files[review.EDITOR]['components'] = fonts
+        embedded = dict(msiSha256='a'*64, files=files)
+        terms = dict(msiSha256='a'*64, noticesSha256=review.digest(self.files[review.NOTICES]), counts=dict(members=7))
+        report = dict(msiSha256='a'*64)
+        for obj, key in [(terms, 'msiSha256'), (terms, 'noticesSha256'), (files[review.EDITOR], 'installerId'),
+                         (files[review.WORKER], 'sha256'), (fonts[1], 'description')]:
+            with self.subTest(key=key), patch.dict(obj, {key: 'changed'}), self.assertRaises(ValueError):
+                review.observations(self.revise(), report, embedded, terms)
+        before = doc['documentNamespace']
+        review.observations(doc, report, embedded, terms)
+        self.assertNotEqual(before, doc['documentNamespace'])
+        self.assertEqual(report['reviewedSpdxSha256'], review.digest(review.encode(doc)))
+        self.assertEqual(rows[review.EDITOR]['licenseInfoInFiles'], ['OFL-1.1'])
+        for name in (review.WORKER, review.NOTICES):
+            self.assertNotIn('licenseInfoInFiles', rows[name])
+        for item in (rows[review.EDITOR], rows[review.WORKER], rows[review.NOTICES], doc['packages'][0]):
+            self.assertEqual(item['licenseConcluded'], 'NOASSERTION')
+
     def test_every_reviewed_file_needs_its_own_cabinet_and_spdx_digest(self):
         for name, data in self.files.items():
             self.files[name] = data + b' appended text'

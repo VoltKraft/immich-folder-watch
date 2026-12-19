@@ -122,6 +122,10 @@ and the [offline x64 recipe](tools/rust-qa/prototype/msi/offline-msi.md#offline-
 For the [0caf8165 MSI license review](docs/rust/msi-license-0caf8165.md)
 reproduce both starters and guards from generated imports. Compare the
 supplemental SPDX records separately from the original companions.
+Trace [embedded program texts](docs/rust/msi-embedded-terms.md) and
+[installed notices](docs/rust/msi-notice-terms.md) to the same MSI before
+adding observations. Keep the [GNU LLVM comparison](docs/rust/windows-gnullvm.md)
+separate from candidate evidence and never execute its images in Cloud.
 Keep [prior operator use](docs/rust/wix-operator-history.md) separate.
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check

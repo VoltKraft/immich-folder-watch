@@ -1,0 +1,196 @@
+# Replace Visual C++ startup code in the Windows programs
+
+**A Linux cross-build can replace the observed startup objects.**
+The private trial uses Rust's `x86_64-pc-windows-gnullvm` and
+`aarch64-pc-windows-gnullvm` targets with the UCRT edition of LLVM-MinGW.
+Keep the [0caf8165 binaries and two MSIs](candidate-0caf8165.md)
+unchanged for acceptance. No Windows program ran in Cloud. These are
+separate experimental links. No installer was made from them.
+
+## Scope of the result
+
+The [x64 reference links](wix-host-rights.md#hosted-x64-sections-at-0caf8165)
+contain 30 and 32 VC startup objects plus a configuration object in
+each program. The union contains 34 different object hashes. We checked
+each replacement input and each archive entry against that union,
+including nested native objects inside Rust libraries. There was no
+match. This check can find a renamed object. It cannot recognize a
+recompiled implementation or establish the provenance of the original
+ARM64 images.
+
+Each link used a fresh target-specific Rust standard library, Clang,
+MinGW-w64 startup and C helpers, LLVM libunwind and Windows imports.
+No Microsoft SDK or VC toolset was supplied. No `.lib` was accepted.
+The [new runtime review](mingw-rights.md) explains the name
+`libmsvcrt.a`, the retained material and the notice requirements.
+The comparison covers named nonempty `.o` and `.obj` contributions
+other than Rust code generation units. It excludes import descriptors
+and linker synthesis. It does not characterize all inlined code.
+
+| Program | Link inputs | Archive entries | MinGW-w64 | libunwind | SQLite | ring | Direct DLLs and API sets |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| x64 editor | 178 | 43,224 | 34 | 5 | 0 | 0 | 29 |
+| x64 worker | 184 | 15,105 | 31 | 5 | 1 | 24 | 25 |
+| ARM64 editor | 178 | 55,044 | 26 | 5 | 0 | 0 | 27 |
+| ARM64 worker | 186 | 47,917 | 23 | 5 | 1 | 20 | 23 |
+
+Archive entry totals include archive indexes and name tables.
+Both replays produced report SHA-256
+`b0835ae5a52ace1ffcb729d11a1541cd1712dae1071d7622db64698643a1c775`
+using the fixed paths below.
+
+| Trial image | SHA-256 |
+| --- | --- |
+| x64 editor | `0680f700159738d4fd8bc4216d668901dd5f56fbf4927911bbdb817d241e7a63` |
+| x64 worker | `10f4295de4740a4a7b5117b1f5660b06349ac9e941beb8231015550de21cfb80` |
+| ARM64 editor | `d00e96870229bd2a616a421af427c3fcd48d3b54398a3554d18a529e58cc5712` |
+| ARM64 worker | `258768efcf61441db0ff5ff302575f3f5dea3e351f9ea72b967fe2e9265fdb54` |
+
+A second work path reproduced the two worker images and x64 editor.
+The full input records can vary. In particular 12 x64 and 20 ARM64
+retained ring objects had different hashes. Their differing section
+contents were confined to `.debug_line` on x64 and `.debug_info`,
+`.debug_line` and `.debug_str` on ARM64. The objects contain absolute
+compiler and vendor paths. Some ARM64 Rust libraries also differed
+between work paths. Keep input evidence for the actual build.
+
+All four PE32+ images had the expected machine and subsystem, ASLR,
+high entropy and NX flags, zero timestamp and no debug or delayed
+import directory. Their direct imports contain no `VCRUNTIME140.dll`,
+`msvcrt.dll`, libgcc, libunwind or winpthreads DLL. These checks cover
+the import tables. Dependencies of Windows DLLs and calls to
+`LoadLibrary` still require a runtime check. Both editors import
+`memcmp`, `memcpy` and `memmove` from the private UCRT API set.
+Both workers also import `memchr`, `strchr` and `strrchr`. Check these
+resolutions on the supported Windows baseline before changing targets.
+
+Compare Cargo compiler units to the original authenticated receipts
+after normalizing the target triple and keeping host units separate.
+The x64 worker has 168 entries and no package or feature change.
+Both 162-unit editors and the 171-unit ARM64 worker replace the
+`windows_*_msvc` build script and target library with the matching
+`windows_*_gnullvm` 0.52.6 pair. Preserve the MIT attribution for
+these Microsoft-authored import descriptions. The [import archive
+inspection](mingw-rights.md#llvm-threads-and-rust-imports) identifies
+their sections. Regenerate the target notices and source inventories.
+
+The worker projection contains only metadata and licenses for
+`windows_aarch64_gnullvm`. Its first ARM64 trial stopped at the missing
+`build.rs`. The [build script](../../tools/rust-qa/prototype/offline/windows/gnullvm_build.sh)
+uses a temporary directory of links with the single full crate from
+the reviewed editor registry. Both receipts and the worker lock give
+`32a4622180e7a0ec044bb555404c800bc9fd9ec262ec147edd5989ccd0c02cd3`.
+The first successful trial exposed the temporary vendor path. Remapping
+that path to `/ifw/vendor` removed it. No lock, source kit, project
+code or system installation changed.
+
+## Reproduce the private comparison
+
+Use an isolated Linux x64 build host with Bash, Python 3.13, Bubblewrap,
+Git, GNU tar with xz, curl, a native C compiler, the [restored Cloud
+inputs](codex-cloud.md#prepare-the-environment) and 6 GiB free on a
+private executable volume. Run from a clean `rewrite/rust` checkout
+with the 0caf8165 Git object available. Keep `area` from the
+[transfer check](candidate-0caf8165.md#verify-the-transfer) and
+`evidence` from the [hosted comparison](wix-host-rights.md#hosted-x64-sections-at-0caf8165).
+The two JSON-only reference ZIPs are `desktop.zip` and `worker.zip`.
+Use only trusted build inputs. Never supply an external linker capture.
+Raw captures include entire libraries. Keep them private.
+
+```bash
+set -euo pipefail
+umask 077
+python3 tools/codex-cloud/ifw.py check
+win=tools/rust-qa/prototype/offline/windows
+python3.13 -IB -m unittest discover -s "$win" -p test_gnullvm_probe.py
+inputs=$(mktemp -d)
+work=$(mktemp -d)
+base=https://github.com/mstorsjo/llvm-mingw/releases/download/20261215
+curl -fsSL "$base/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz" -o "$inputs/llvm.tar.xz"
+for arch in x86_64 aarch64; do
+  curl -fsSL "https://static.rust-lang.org/dist/2026-11-12/rust-std-1.100.0-$arch-pc-windows-gnullvm.tar.xz" \
+    -o "$inputs/$arch.tar.xz"
+done
+sandbox=(bwrap --unshare-all --die-with-parent --new-session --clearenv
+  --setenv HOME /probe/home --setenv LC_ALL C.UTF-8 --setenv PATH /usr/bin:/bin
+  --ro-bind /usr /usr --ro-bind /etc/alternatives /etc/alternatives
+  --ro-bind /etc/ld.so.cache /etc/ld.so.cache --symlink usr/bin /bin
+  --symlink usr/lib /lib --symlink usr/lib64 /lib64 --proc /proc --dev /dev
+  --tmpfs /tmp --ro-bind "$PWD" /repo --ro-bind "$inputs" /inputs
+  --ro-bind "$area/archives" /original --ro-bind "$evidence" /reference
+  --bind "$work" /probe --chdir /repo --)
+"${sandbox[@]}" bash "$win/gnullvm_build.sh" /inputs /probe
+for run in 1 2; do
+  "${sandbox[@]}" python3.13 -IB "$win/gnullvm_probe.py" /probe /original /reference \
+    > "$work/report-$run.json"
+done
+cmp "$work/report-1.json" "$work/report-2.json"
+sha256sum "$work/report-1.json" "$work"/target/*-pc-windows-gnullvm/release/*.exe
+```
+
+The build pins the release archive and the two Rust distributions
+before unpacking, uses frozen Cargo resolution and requests a capture
+only for the final PE link. The [reader](../../tools/rust-qa/prototype/offline/windows/gnullvm_probe.py)
+checks the Linux linker digest and the complete argument list.
+It drops library search paths, redirects the map and supplies the
+captured inputs explicitly. It requires a byte-identical image, matching
+native section sizes and a unique archive and member for each retained
+native object. This tests the final link. The Cloud run used staged
+invocations while fixing the ARM64 input and path. A second independent
+clean build of the whole toolchain remains outstanding.
+
+## Before adopting this target
+
+1. Pin and reconstruct the [runtime sources and notices](mingw-rights.md),
+   including header provenance. Confirm the two target support levels,
+   OS baselines, unwinding and hardening. The PE flags alone cannot
+   establish equivalence to the original protections.
+2. Keep the [existing launcher](../../rust/apps/windows-portable-start/main.rs)
+   for the MSVC candidate. Its explicit system-only load of
+   `VCRUNTIME140.dll` would still block the alternative on a clean guest.
+   For a new target remove that precondition in the matching starter,
+   check the two sibling files, retain argument handling and regenerate
+   [its import check](../../tools/rust-qa/prototype/build_windows_launcher.py).
+   Keep the [old missing-runtime control](../../tools/rust-qa/prototype/shipping-handover/windows/portable_runtime.py)
+   for old packages. Add a clean-machine success case for the new pair.
+3. Rebuild compiler receipts, portable and MSI inventories, notices,
+   source and relink kits and both MSI architectures from one approved
+   revision. Include installer actions, resources and all remaining
+   [operator checks](wix-host-rights.md). Repeat the package, offline
+   reconstruction and native x64 acceptance checks with matching new
+   evidence. ARM64 remains experimental with build-only acceptance.
+
+### Local x64 proof still required
+
+**Not run.** For the alternative links only, use a separate disposable,
+offline Windows x64 Desktop Experience guest, a fresh standard account,
+no real profiles and no VC redistributable. Do not remove any installed
+runtime. Start from a clean VM snapshot. Copy just the two privately
+built x64 EXEs into a new `C:\IFW-trial` and keep the trusted Linux
+`report-1.json` there. Run in Windows PowerShell with a clean PATH.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+Set-Location C:\IFW-trial
+if (Test-Path "$env:SystemRoot\System32\vcruntime140.dll") { throw 'Use the clean snapshot' }
+if (Get-ChildItem -Filter *.dll) { throw 'Unexpected app-local DLL' }
+$images = (Get-Content -Raw .\report-1.json | ConvertFrom-Json).images
+foreach ($role in 'worker','desktop') {
+    $file = if ($role -eq 'worker') { 'immich-folder-watch-worker.exe' } else { 'immich-folder-watch.exe' }
+    if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $images."x86_64-$role".image.sha256) { throw $role }
+}
+$profileDir = Join-Path $env:LOCALAPPDATA ("ifw-trial-" + [guid]::NewGuid())
+.\immich-folder-watch-worker.exe --help
+if ($LASTEXITCODE -ne 0) { throw 'Worker loader failed' }
+.\immich-folder-watch-worker.exe --profile "$profileDir" describe
+if ($LASTEXITCODE -ne 0) { throw 'Profile check failed' }
+Start-Process .\immich-folder-watch.exe -ArgumentList ('--profile "' + $profileDir + '"') -Wait
+```
+
+Expect usage text, a successful description of an empty private
+profile, an interactive editor, working fonts, and a clean Quit with
+no missing DLL, entry point or download prompt. Check the loaded
+modules while open. Repeat after login with the adapted starter,
+then use synthetic media to verify SQLite, TLS, Stop and recovery.
+A loader error blocks adoption. Follow the [current Windows and GNOME
+procedures](candidate-0caf8165.md) unchanged for the original packages.
