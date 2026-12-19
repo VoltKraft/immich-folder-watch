@@ -31,7 +31,8 @@ class NativeTests(unittest.TestCase):
     def test_cross_compiler_and_arm_host(self):
         with tempfile.TemporaryDirectory() as work:
             for host in ('x64', 'arm64'):
-                env = dict(VCToolsInstallDir=work, VSCMD_ARG_HOST_ARCH=host, VSCMD_ARG_TGT_ARCH='arm64')
+                env = native.compiler_environment(dict(VCToolsInstallDir=work, VSCMD_ARG_HOST_ARCH=host,
+                                                      VSCMD_ARG_TGT_ARCH='arm64'))
                 directory = Path(work) / 'bin' / ('Host' + host) / 'arm64'
                 directory.mkdir(parents=True)
                 for tool in ('cl', 'lib', 'link'):
@@ -39,6 +40,12 @@ class NativeTests(unittest.TestCase):
                 self.assertEqual(native.tools(env, 'arm64')['cl'], directory / 'cl.exe')
                 with self.assertRaisesRegex(ValueError, 'different architecture'):
                     native.tools(env, 'x64')
+
+    def test_windows_version_keys_survive_copying_the_environment(self):
+        for name in ('WindowsSDKVersion', 'WINDOWSSDKVERSION'):
+            env = native.compiler_environment({name: '10.0.26100.0', 'VCTOOLSVERSION': '14.52'})
+            self.assertEqual(env['WINDOWSSDKVERSION'], '10.0.26100.0')
+            self.assertEqual(env['VCTOOLSVERSION'], '14.52')
 
     def test_require_native_cli_identity_and_target(self):
         image = bytearray(512)

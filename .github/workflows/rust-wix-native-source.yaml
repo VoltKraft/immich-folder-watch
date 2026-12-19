@@ -34,8 +34,8 @@ jobs:
           $ErrorActionPreference = 'Stop'
           if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Expected a disposable hosted runner' }
           $finder = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $vs = & $finder -latest -products '*' -version '[17.0,18.0)' -property installationPath
-          if (-not $vs) { throw 'Visual Studio 2022 missing' }
+          $vs = & $finder -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'Visual Studio C++ tools missing' }
           "VSROOT=$vs" >> $env:GITHUB_ENV
           $tar = Join-Path $env:RUNNER_TEMP 'wix-source.tar.gz'
           Invoke-WebRequest 'https://codeload.github.com/wixtoolset/wix/tar.gz/b3f340393117094a75ea8ced77f2357e4aa095e7' -OutFile $tar

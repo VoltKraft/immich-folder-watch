@@ -62,11 +62,17 @@ def inputs(selected, project):
     return files
 
 
+def compiler_environment(values):
+    # Windows normalizes keys to uppercase. A plain os.environ.copy() loses
+    # the case-insensitive lookup used by the developer command prompt.
+    return {key.upper(): value for key, value in values.items()}
+
+
 def tools(env, arch):
     require(env['VSCMD_ARG_TGT_ARCH'].lower() == arch, 'Developer prompt targets a different architecture')
     host = env['VSCMD_ARG_HOST_ARCH'].lower()
     require(host in MACHINES, 'Use an x64 or ARM64 host compiler')
-    folder = Path(env['VCToolsInstallDir']) / 'bin' / ('Host' + host) / arch
+    folder = Path(env['VCTOOLSINSTALLDIR']) / 'bin' / ('Host' + host) / arch
     paths = {tool: folder / (tool + '.exe') for tool in ('cl', 'lib', 'link')}
     require(all(p.is_file() for p in paths.values()), 'Developer tools missing')
     return paths
@@ -117,7 +123,7 @@ def build(selected, arch, paths, env, work):
 
 def probe(source, arch):
     require(sys.platform == 'win32', 'Requires a Windows developer prompt')
-    env = os.environ.copy()
+    env = compiler_environment(os.environ)
     paths = tools(env, arch)
     selected = sources(source)
     result = []
@@ -125,7 +131,7 @@ def probe(source, arch):
         with tempfile.TemporaryDirectory() as work:
             result.append(build(selected, arch, paths, env, Path(work)))
     require(result[0] == result[1], 'Two independent helper builds differ')
-    versions = {key: env[key].strip('\\/') for key in ('WindowsSDKVersion', 'VCToolsVersion')}
+    versions = {key: env[key.upper()].strip('\\/') for key in ('WindowsSDKVersion', 'VCToolsVersion')}
     require(all(re.fullmatch(r'[0-9.]+', v) for v in versions.values()), 'Unexpected compiler version')
     return dict(sourceRevision=REVISION, sourceSha256=SOURCE, target=arch, host=env['VSCMD_ARG_HOST_ARCH'].lower(),
                 versions=versions, tools={k: sha(p.read_bytes()) for k, p in paths.items()},
