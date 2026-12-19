@@ -62,7 +62,13 @@ class MicrosoftInputs(unittest.TestCase):
         targets = {a: dict(sha256=a, repeatedSha256=a) for a in ('x64', 'arm64')}
         receipt = dict(binding=dict(synthetic=True, installed=False, compilerFiles=34,
                                     compilerSha256=digest, targets=targets))
-        self.assertEqual(check.check_binding(receipt, selected), digest)
+        reviewed = check.sha(json.dumps(receipt['binding'], sort_keys=True, separators=(',', ':')).encode())
+        with patch.object(check, 'BINDING', reviewed):
+            self.assertEqual(check.check_binding(receipt, selected), digest)
+            # Even a repeatable wrong package must fail the independent review.
+            with patch.dict(targets['arm64'], sha256='wrong', repeatedSha256='wrong'), \
+                    self.assertRaisesRegex(ValueError, 'changed Windows binding evidence'):
+                check.check_binding(receipt, selected)
         targets['arm64']['repeatedSha256'] = 'other'
         with self.assertRaisesRegex(ValueError, 'inconsistent'):
             check.check_binding(receipt, selected)

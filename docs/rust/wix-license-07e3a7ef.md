@@ -10,7 +10,9 @@ of these installers merely for installing Immich Folder Watch.
 The [Framework probe](wix-framework-probe.md) compiled the 6.0.2
 x64 and ARM64 managed executables from source. Both [C++ helpers](wix-framework-probe.md#observed-helper-builds)
 also compiled twice. The separate [private SDK build](wix-sdk-build.md#windows-compilation-record)
-packed and inspected both host layouts. MSI qualification remains pending.
+packed and inspected both host layouts. The [synthetic MSI checks](wix-sdk-build.md#synthetic-msi-qualification)
+passed for both targets. [Microsoft redistribution rights](wix-microsoft.md)
+and production installer qualification remain open.
 See the [comparison of WiX 5, 6 and 7](wix-alternatives.md) for other choices.
 
 ## Which terms apply

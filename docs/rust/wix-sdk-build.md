@@ -8,6 +8,9 @@ describe the independent compilation route under the
 No agreement was accepted, no vendor WiX package was requested and no
 candidate, installer or offline kit changed.
 
+The [synthetic MSI qualification](#synthetic-msi-qualification) extends
+the earlier compile-only diagnostic described below.
+
 ## What the diagnostic builds
 
 The [builder](../../tools/rust-qa/prototype/msi/wix_sdk_build.py) selects
@@ -109,7 +112,7 @@ x86, x64 and ARM64, and the Windows SDK including MC and RC. The older SDK
 provides .NET 6 references. Run only the compiler and package checks.
 Allow the pinned source TAR and the six NuGet support downloads.
 The [private workflow](../../.github/workflows/rust-wix-sdk-source.yaml)
-uses the same checks from `rewrite/rust`.
+now uses the reduced fixture variant on `rewrite/rust`.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -176,12 +179,76 @@ separate reviewed identity in the compiler, inventory and offline paths.
 The SDK digest participates in the package UUID. A self-built SDK cannot
 be substituted while retaining the historical receipts.
 
-## Remaining qualification
+## Synthetic MSI qualification
 
-**Not run** on this SDK are task loading, CLI or Burn execution, independent
-package reproducibility, MSI binding, installation, upgrade and removal.
-A future switch needs a separately reviewed toolchain and a new SDK pin.
-Preserve the vendor digest on historical receipts. Follow the
-[separate qualification steps](wix-license-07e3a7ef.md#independent-compilation-for-future-builds)
-before a new pair of candidate builds and the
-[local Windows x64 checks](candidate-checks.md#repeat-the-private-msi-upgrade). ARM64 remains experimental.
+The [private workflow](../../.github/workflows/rust-wix-sdk-source.yaml)
+now uses `--bind-fixtures`. The [binder](../../tools/rust-qa/prototype/msi/wix_sdk_bind.py)
+runs the independently built x64 CLI on Windows x64. No precompiled
+WiX package is used. It reads the 34 files back from the private package
+and verifies their hashes again after compilation. The second run also
+requires the first run's compiler digest **before execution**. Neither
+run stages MergeMod or the ICE databases. No Burn stubs enter the CLI
+directory. See [Microsoft inputs and operator checks](wix-microsoft.md)
+before any use beyond the private exercise.
+
+| Run | SDK payload | Actions ZIP SHA-256 |
+| --- | --- | --- |
+| [1b1ac79d](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50528629730) | 177 files, shared .NET notices | `fbf281c9d5d69f50c8e1439ba64a288741d6518b93c21ff24108fc765c94dbad` |
+| [ff60a7f7](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50529315764) | 179 files, both versioned .NET notices | `9bd26f99461876718af18a72b66d87665f6c2d3125c07fe362429ce04569635e` |
+
+Both hosted Windows builds produced identical managed, native and binding
+records. The package changed when the two shared notices were replaced
+with four version-specific texts. The [offline inspection](wix-microsoft.md)
+checks the full binding record against SHA-256
+`30ebca6211046c2e8319ac251d5b6fb6057ebb92ced48bd9e2e532ad2379baf3`
+over sorted, compact JSON without a final newline. This catches two
+identical but incorrect results as well as a failed repeat.
+
+Each build uses the unchanged guarded WXS generator and **inert text**
+for the twelve installed files and the guard. Synthetic product IDs,
+a package code derived from the exact inputs, version `0.2.1234`,
+fixed timestamps and a separate directory for each attempt keep the
+test repeatable. A read-only Windows Installer database check verifies
+the creator `WiX Dev Build (6.0.2.0)`, platform and package identities,
+three upgrade rules, launch conditions, action registration, UI and
+execution order, guard stream, cabinet and all twelve decompressed files.
+Only the JSON receipt is retained.
+
+For a local repeat use the licensed disposable x64 environment and
+PowerShell setup from [the compilation procedure](#repeat-the-compilation)
+**through the source hash check**. Use PowerShell 7.4 or newer for native
+output redirection. Also allow byte ranges from the two
+`builds.dotnet.microsoft.com` Windows SDK ZIPs. Start on a fresh VM
+without production profiles, media or credentials.
+
+```powershell
+$receipt = Join-Path $env:TEMP 'ifw-bind.json'
+python -IB "$qa/wix_sdk_build.py" $tar $dotnet $vs --bind-fixtures > $receipt
+if ($LASTEXITCODE) { throw 'Private MSI qualification failed' }
+$r = Get-Content $receipt -Raw | ConvertFrom-Json -AsHashtable
+$b = $r.binding
+if (!$r.sdkExecuted -or !$r.msiBuilt -or $r.signed -or !$b.synthetic -or $b.installed -or
+    $r.package.files.Count -ne 179 -or $b.compilerFiles -ne 34 -or
+    $b.compilerSha256 -ne 'bd135c4886493bde562374afea559c5d19fbe5fd5d7dcfccb1d9622926bfa903') {
+    throw 'Unexpected tools or execution'
+}
+$expected = @{
+    x64 = '0c3ad6f955364bfaf4f69b76b0a8577c13d2205ab69fe27674c38c7f367fc740'
+    arm64 = '4c65cb1b42f63ed53e10db1d8b452eae1bd95aab5655258c0c82cbf6fd59a01e'
+}
+foreach ($arch in $expected.Keys) {
+    $target = $b.targets[$arch]
+    if ($target.sha256 -ne $expected[$arch] -or $target.repeatedSha256 -ne $target.sha256 -or
+        $target.tables.files -ne 12 -or $target.tables.upgrades -ne 3) { throw "Review $arch" }
+}
+```
+
+**Not run** on the private SDK are MSBuild task loading, Burn execution,
+ICE validation, binding a production payload, signing, installation,
+repair, upgrade, process refusal and removal. Do not install fixtures.
+The [candidate path](#installer-inputs) still expects the original vendor
+digest. Before switching it, review the [remaining obligations](wix-microsoft.md),
+bind the real package twice with a separate approved identity, inspect
+the actual payload and repeat the [local Windows x64 tests](candidate-checks.md#repeat-the-private-msi-upgrade).
+Never mix the new binder with a historical package receipt. ARM64 remains
+experimental with package builds only.

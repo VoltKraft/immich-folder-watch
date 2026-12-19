@@ -17,6 +17,9 @@ finally:
 
 
 RECEIPT = '90bde8826232d2240f7e10164ae86b43d03fad1aed74f1100ef61699109ad43a'
+# The two independent receipt files have identical Windows binding evidence,
+# including CRLF template hashes, target MSIs, payloads and transaction order.
+BINDING = '30ebca6211046c2e8319ac251d5b6fb6057ebb92ced48bd9e2e532ad2379baf3'
 TERMS = '7f6839a61ce892b79c6549e2dc5a81fdbd240a0b260f8881216b45b7fda8b45d'
 NOTICES = {'10.0.401': 'deb4427a295e1ed474b0d81c5a0d972c1b550b9a715cda939cdfa9236b1b418f',
            '6.0.428': 'd5db0ed54363e40717ae09e746dec99ad5b09223cc1273bb870703176dd226b7'}
@@ -144,6 +147,8 @@ def check_binding(receipt, selected):
     require(set(targets) == TEMPLATES.keys()
             and all(item['sha256'] == item['repeatedSha256'] for item in targets.values()),
             'Missing or inconsistent repeated builds')
+    require(sha(json.dumps(binding, sort_keys=True, separators=(',', ':')).encode()) == BINDING,
+            'Review changed Windows binding evidence')
     return digest
 
 
