@@ -615,8 +615,10 @@ uses the registered **Immich Folder Watch Rust** source when available.
 A portable copy can also use the existing WPF source on a machine that has
 only that registration. With neither source registered, read the messages
 in the profile's session log.
-For file logging it opens the configured directory when available. Relative
-paths use the configuration base of the running worker, including after import.
+For file logging it opens the configured directory when available. The
+Flatpak editor waits up to 20 seconds for the desktop portal to confirm
+the request. If the request fails or times out, the editor warns you
+and opens the session log. Relative paths use the configuration base of the running worker, including after import.
 New Rust entries go to `immich-folder-watch-rust-YYYYMMDD.log` beside existing
 .NET and earlier Rust logs. The date is UTC.
 At the Information level, each completed upload names the local file, its

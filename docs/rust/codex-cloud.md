@@ -49,6 +49,12 @@ worker digest, exit code and JSON for each attempt. Check all four cases,
 including the fully blocked transfer-end event. A sandbox that prevents
 observing the blocked write leaves this case pending on native Linux.
 
+To test the Flatpak log viewer protocol without a display, install
+`dbus-daemon` and run
+`python3 tools/codex-cloud/ifw.py desktop controller::log_portal -- --include-ignored`.
+The private bus exercises the directory descriptor, request handle,
+success, cancellation and failure. It does not launch a viewer.
+
 The [history reconstruction](../../tools/rust-qa/prototype/shipping-handover/large-populated.md#independent-history-check)
 checks the expected values without opening a database. The native tester
 can also compare saved import reports. The log tests check the observer.

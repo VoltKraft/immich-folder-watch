@@ -10,6 +10,9 @@ use std::sync::{
 };
 use std::thread;
 
+#[cfg(target_os = "linux")]
+mod log_portal;
+
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) struct SelectedProfile {
     pub path: PathBuf,
@@ -813,8 +816,14 @@ fn run(
         );
     }
     command.arg(action.name());
+    // A Flatpak must keep its own portal request alive until the result.
+    // Ask the worker only for the saved, resolved viewer and activity.
+    #[cfg(target_os = "linux")]
+    let portal = action == Action::Logs && crate::autostart::portal::installed();
+    #[cfg(windows)]
+    let portal = false;
     match action {
-        Action::Logs => {
+        Action::Logs if !portal => {
             command.arg("--open");
         }
         Action::FollowLogs => {
@@ -852,14 +861,15 @@ fn run(
     let error_reader = thread::spawn(move || read_diagnostics(stderr));
     let mut input = child.stdin.take().expect("configured stdin pipe");
     let stdout = child.stdout.take().expect("configured stdout pipe");
-    let worker_exit = thread::spawn(move || -> Result<ExitStatus, String> {
+    let worker_exit = thread::spawn(move || -> Result<(ExitStatus, Receiver<()>), String> {
         if matches!(action, Action::Logs | Action::FollowLogs) {
             // Hold stdin open for the life of the read-only subscription. Cancellation
             // can still reap a reader blocked on an unavailable filesystem.
             if action == Action::Logs {
                 drop(input);
             }
-            return wait_for_query(child, &stopped).map_err(|error| error.to_string());
+            let status = wait_for_query(child, &stopped).map_err(|error| error.to_string())?;
+            return Ok((status, stopped));
         }
         let written = (|| -> Result<(), String> {
             if let Input::Draft(draft) = request {
@@ -876,7 +886,7 @@ fn run(
         drop(input);
         let status = child.wait().map_err(|error| error.to_string());
         written?;
-        status
+        Ok((status?, stopped))
     });
     let mut report = None;
     let mut protocol_error = None;
@@ -942,11 +952,14 @@ fn run(
     if !matches!(action, Action::Logs | Action::FollowLogs) || protocol_error.is_some() {
         let _ = stop_request.send(());
     }
+    // If cancellation raced a successful child exit, dropping our copy
+    // lets the portal detect dismissal even after wait_for_query read it.
+    drop(stop_request);
     if protocol_error.is_some() {
         let _ = std::io::copy(&mut output, &mut std::io::sink());
     }
     drop(output);
-    let status = worker_exit
+    let (status, _stopped) = worker_exit
         .join()
         .map_err(|_| "Worker controller stopped unexpectedly")??;
     let diagnostic = error_reader.join().unwrap_or_default();
@@ -974,6 +987,10 @@ fn run(
     }
     if let Some(error) = protocol_error {
         return Err(error);
+    }
+    #[cfg(target_os = "linux")]
+    if portal && let Some(result) = &mut report {
+        log_portal::open(result, &_stopped);
     }
     if let Some(report) = report {
         let _ = send.send(Event::Report(report));

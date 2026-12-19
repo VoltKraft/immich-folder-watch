@@ -81,6 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The Flatpak editor shows a warning and the session log when the desktop portal cannot confirm a request to open the log directory.
 - When Stop arrives during an upload, the Rust worker saves the completed mapping and late arrivals before reporting the end of the transfer to a stalled editor.
 - The Rust importer refuses .NET mappings and pending timestamp repairs whose stored keys disagree with their paths or account. It leaves the original profile intact.
 - On Linux desktops that announce logout through the session portal, the Rust editor asks the watcher to finish pending work before sign-out. Cancelling logout resumes a previously running watcher.

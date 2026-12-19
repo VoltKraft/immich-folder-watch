@@ -48,6 +48,27 @@ class InstalledLogs(unittest.TestCase):
             with self.subTest(trace=invalid), self.assertRaises(AssertionError):
                 qa.check_open(invalid, 741, URI)
 
+    def test_confirmation_requires_the_matching_portal_reply_and_response(self):
+        handle = '/org/freedesktop/portal/desktop/request/1_20/ifw_logs_34'
+        send = ('method call time=1 sender=:1.20 -> destination=org.freedesktop.portal.Desktop serial=3 '
+                'path=/org/freedesktop/portal/desktop; interface=org.freedesktop.portal.OpenURI; member=OpenFile\n')
+        reply = ('method return time=2 sender=:1.4 -> destination=:1.20 serial=260 reply_serial=3\n'
+                 f'   object path "{handle}"\n')
+        response = ('signal time=3 sender=:1.4 -> destination=:1.20 serial=261 '
+                    f'path={handle}; interface=org.freedesktop.portal.Request; member=Response\n   uint32 0\n')
+        unrelated = response.replace(handle, handle + '_other')
+        self.assertEqual(qa.portal_confirmation(send + unrelated + reply + response), handle)
+        self.assertEqual(qa.portal_confirmation(send + response + reply), handle)
+        for trace in (send + reply, send + response, send + reply + unrelated,
+                      send + reply.replace('reply_serial=3', 'reply_serial=30') + response,
+                      send + reply.replace(':1.20', ':1.200') + response,
+                      send + reply + response.replace(':1.4', ':1.41')):
+            with self.subTest(trace=trace):
+                self.assertIsNone(qa.portal_confirmation(trace))
+        for code in ('1', '2'):
+            with self.assertRaisesRegex(AssertionError, 'declined'):
+                qa.portal_confirmation(send + reply + unrelated + response.replace('uint32 0', f'uint32 {code}'))
+
     def test_default_and_immediate_control_do_not_sleep(self):
         entry = {}
         with patch.object(qa.time, 'sleep') as sleep, patch.object(qa, 'locations') as locations:

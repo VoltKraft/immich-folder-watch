@@ -32,6 +32,13 @@ and both donors. The retired history matched the independent digest
 This checks new copies only. Existing profiles and receipted stages are
 unchanged. Native handover, restart and return to .NET remain open.
 
+The Flatpak editor now holds its directory descriptor and request
+connection until a matching portal response, dismissal or timeout. All
+12 controller tests passed with the opt-in private D-Bus fixture. Nine
+[observer tests](../tools/rust-qa/prototype/flatpak/installed-logs/README.md)
+passed. The cause of the earlier intermittent failure remains unknown.
+Repeat both timed GNOME trials with the actual installed app.
+
 ## Cloud handoff after the upload stop fix
 
 Use the [Cloud instructions](rust/codex-cloud.md) on `rewrite/rust` and

@@ -31,6 +31,21 @@ expected URI. The photo, mapping, database inode and account clock must
 survive all three starts with one upload. This check covers the local app
 directory. Test external Documents grants and file locking separately.
 
+## Check the editor without GNOME
+
+On Linux with the [Cloud inputs](../../../../../docs/rust/codex-cloud.md)
+and `dbus-daemon`, run this from the repository root.
+
+```sh
+python3 tools/codex-cloud/ifw.py desktop log_portal -- --include-ignored
+```
+
+The opt-in test starts a private bus and a synthetic OpenURI service.
+It checks the actual directory descriptor and sends an unrelated success,
+an early matching success, cancellation, refusal and an unexpected handle.
+Other tests cover the session log fallback, timeout, dismissal and a symlink.
+The ordinary desktop suite skips the private bus test by default.
+
 ## Compare immediate and delayed Open logs
 
 For the [intermittent Nautilus timeout](../../../../../docs/status.md#flatpak-and-profile-handover-at-56a25007),
@@ -60,5 +75,15 @@ Nautilus readiness.
 Compare `open-uri.log` across runs. Match the OpenFile sender and serial
 to the reply destination and reply serial. Use its request path to identify
 the corresponding Response and compare sender departure in NameOwnerChanged
-with the Nautilus Open call. Retain any portal errors and timeouts. A
-returned handle alone does not establish that the expected directory opened.
+with the Nautilus Open call. Retain any portal errors and timeouts.
+The timed observer records `fileManager.confirmedRequest` only for the
+matching portal owner, handle and Response(0). Also require the expected
+Nautilus URI and directory inode.
+
+The Flatpak editor waits up to 20 seconds for confirmation on its own
+connection. An unavailable or unconfirmed viewer should show **Could not
+open the log viewer** and **Session log** with the saved activity. Record
+that outcome as a failed Nautilus trial even if a late window appears.
+A new click after closing the log starts a separate request. Do not retry
+automatically. Also check that hiding the editor or quitting while waiting
+dismisses the request without delaying the watcher shutdown.

@@ -38,6 +38,37 @@ def check_open(trace, inode, uri):
     assert [line.strip() for line in body].count(f'string "{uri}"') == 1
 
 
+def portal_confirmation(trace):
+    """Match the OpenFile call, returned request handle and final portal decision."""
+    messages = re.split(r'(?m)^(?=(?:method call|method return|error|signal) )', trace)
+    calls = [msg for msg in messages if msg.startswith('method call ') and
+             'interface=org.freedesktop.portal.OpenURI; member=OpenFile' in msg.splitlines()[0]]
+    if len(calls) != 1:
+        return None
+    header = calls[0].splitlines()[0]
+    sender, serial = re.search(r' sender=(\S+) -> destination=org.freedesktop.portal.Desktop serial=(\d+) ', header).groups()
+    replies = [msg for msg in messages if msg.startswith('method return ') and
+               f' destination={sender} ' in msg.splitlines()[0] and
+               re.search(rf' reply_serial={serial}\b', msg.splitlines()[0])]
+    if len(replies) != 1:
+        return None
+    owner = re.search(r' sender=(\S+) ', replies[0]).group(1)
+    handle = re.search(r'\n\s*object path "([^"]+)"', replies[0])
+    if not handle:
+        return None
+    request = handle.group(1)
+    responses = [msg for msg in messages if msg.startswith('signal ') and
+                 f' sender={owner} ' in msg.splitlines()[0] and
+                 msg.splitlines()[0].endswith(f' path={request}; interface=org.freedesktop.portal.Request; member=Response')]
+    if len(responses) != 1:
+        return None
+    code = re.search(r'\n\s*uint32 (\d+)\b', responses[0])
+    if code:
+        assert int(code.group(1)) == 0, 'Portal declined the OpenFile request'
+        return request
+    return None
+
+
 def validate(report, message):
     """Keep the saved activity and the native journal result independent."""
     data = report['journal']
@@ -171,6 +202,9 @@ def file_manager(report, bus, build, profile):
         wait_for(lambda: check_alive(monitor, log) or uri in log.read_text(), 5,
                  'Missing portal handover to Nautilus')
         check_open(log.read_text(), entry['directoryInode'], uri)
+        if delay is not None:
+            entry['confirmedRequest'] = wait_for(lambda: portal_confirmation(log.read_text()), 5,
+                                                  'Missing matching OpenFile response')
         assert directory.stat().st_ino == entry['directoryInode']
         pid, = bus.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
                              'GetConnectionUnixProcessID', GLib.Variant('(s)', (MANAGER,)), None,
