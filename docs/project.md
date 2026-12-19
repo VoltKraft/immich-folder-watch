@@ -10,11 +10,28 @@
   [Directory.Build.props](../Directory.Build.props), delivers the verified MSI
   protection and WinGet metadata correction. Deployed installations remain
   separate evidence.
-- Brief revision: `IFW-BRIEF-20261113-24`.
-- Plan maturity: Release 3.0.4 published; WinGet submission awaits Microsoft validation.
-- Active milestone: None; `M-RELEASE-3.0.4-20261113` publication and submission
-  verification are complete, with external catalog acceptance pending.
-- Implementation request / scope: The user selected the Windows MSI correction,
+- Brief revision: `IFW-BRIEF-20261212-02`.
+- Rust rewrite branch: `rewrite/rust`, selected by the user on 2026-11-14 for
+  all subsequent rewrite work. Planning commit `c123ce9` is preserved there;
+  local `main` retains the preceding shipping baseline `19dcbaf`.
+- Plan maturity: Rust analysis completed; the user's explicit 2026-11-14 follow-up
+  selects the complete RW-01 through RW-07 implementation and reusable foundation.
+  Release 3.0.4 remains the shipping reference. Native acceptance is outstanding.
+- Active milestone: `M-RUST-IMPLEMENTATION-20261114`. RW-01 met its reference
+  gate on 2026-11-20. RW-02 platform qualification and independent RW-03
+  foundation work are in progress under the same milestone.
+- Development environment: prepare [Codex Cloud](rust/codex-cloud.md) for
+  source work and automated Linux checks on `rewrite/rust`. The user selected
+  this move on December 12. Keep native desktop checks on the designated
+  test systems and record the exact revision for each handoff.
+- Implementation request / scope: The attached 2026-11-14 implementation request
+  supersedes the earlier analysis-only boundary for RW-01 through RW-07. The
+  [Rust release targets](#rust-release-targets) reflect the user's subsequent
+  decision on ARM64. Historical scope: On 2026-11-14 the user requested repository
+  analysis, GUI evaluation, architecture, a reusable technical standard and a
+  stepwise full Rust migration plan, explicitly without implementation. See the
+  selected analysis contract below. The follow-up selects moving these changes
+  to `rewrite/rust` and using that branch for further work. Earlier scope: the Windows MSI correction,
   push and installed-upgrade checks below. The prior WinGet icon correction
   and submission scope is retained as history. The 2026-11-10 request to implement
   Dependabot selects the repository configuration and maintenance documentation
@@ -25,8 +42,210 @@
   2026-11-10 follow-up explicitly requires complete directory-race remediation
   with subagents and regression tests in that same PR, without merging. The earlier
   distribution assignment remains preserved in its milestone and status history.
-- Requirement source: The current request and existing packaging/release contracts.
+- Requirement source: The explicit 2026-11-14 full implementation Goal request,
+  the 2026-11-14 Rust analysis request, its clarification of
+  Rust-only application code, and existing product/security/packaging contracts.
   The completed contributor-workflow migration remains recorded below.
+
+## First functional Rust prototype
+
+On November 30 the user prioritized a feature-complete prototype on Windows
+x64 and Linux x64 with GNOME. ARM builds, other Linux desktops and polish
+can follow. The first deliverable should be a runnable application on each
+of these two desktops, with known issues listed alongside the builds.
+
+The first proposed demonstration starts at the normal product entry point.
+Connect to an isolated Immich test server, select and save a watched folder,
+add a synthetic photo, observe its upload and restart the app. The saved
+folder and upload status must survive, and the photo must appear only once
+on the server. Then exercise `uploadNew`, `uploadAll` and bidirectional
+sync through that same application, including album changes, downloads,
+retries and authorized deletions. The overview, folder editor, connection,
+settings, logs and background controls must operate the actual worker.
+The [product parity requirements](rust-rewrite-plan.md) define the rest of
+the feature scope.
+
+The installed-profile switch on Windows x64 and Linux x64 GNOME preserves the
+old settings and synchronization state in a writable Rust copy. Its recovery
+check covers abrupt guest loss once the import is acknowledged and again
+after a later transfer checkpoint. On restart the same destination must open,
+the original and new asset mappings must survive, and the next scan must send
+neither photo again. If Immich accepted the upload before Rust received
+the asset ID, restarting must recover the same remote asset, finish the
+requested album assignment and record the successful transfer. Preserve a
+local original selected for removal until the returned asset can be verified.
+After a user imports an installed profile, launching the portable desktop
+without arguments should reopen that selected copy. Foreground activation
+and background start should reach the same profile. A missing or invalid
+registered import should offer recovery in the desktop. An explicit
+`--profile` remains available for separate profiles.
+After a portable update to a different directory, opening the new copy
+with the same profile should update its existing login entry. Verify the
+next background launch uses the new editor and worker and reopens the
+same transfer history on Windows x64 and Linux x64 with GNOME. Preserve
+disabled startup and entries belonging to other profiles.
+On the first foreground launch, a user with a retained MSI or Flatpak profile
+can confirm the initial import from the desktop. Show the source and proposed
+destination before creating the copy. A refusal must keep the original
+settings and synchronization history recoverable. An interrupted publication
+may resume from the desktop when the original staging identity can be verified.
+After a return to .NET and further transfers, the next foreground handover
+must show both Rust destinations, retain the previous settings, database and
+backups, and reopen the new history without sending earlier photos again.
+Settings should identify a login entry for the immediately preceding import,
+show its profile before removal and preserve any replacement made after the
+prompt opened. Starting the newer profile at login remains a separate choice.
+[Operator procedure](rust/prototype.md#switch-from-the-installed-net-application).
+
+Known cosmetic defects and platform-specific refinements can accompany the
+prototype. Errors that lose user data, delete the wrong asset or silently
+discard saved settings require a fix or safe failure in the affected flow.
+Use the local Windows x64 VM and a native x64 GNOME desktop to verify it.
+The [release matrix](#rust-release-targets), second desktop consumer and
+full x64 upgrade and rollback qualification belong to the later release candidate.
+
+## M-RUST-IMPLEMENTATION-20261114
+
+Selected on 2026-11-14 by the user's explicit full implementation request.
+This is one overall milestone with RW-01 through RW-07 as ordered work packages,
+not seven separately selected goals. The [rewrite plan](rust-rewrite-plan.md)
+owns their detailed prerequisites and exit evidence; the
+[acceptance record](rust/acceptance.md) maps them to actual checks. Complete
+the next eligible package autonomously under the
+[current target requirements](#rust-release-targets). The goal must not
+complete at a prototype, partial feature, or merely prepared workflow.
+
+Outcome: a fully functional Rust release candidate for Windows and Linux x64
+with experimental ARM64 builds, preserving product behavior/data/security and proving a reusable
+desktop foundation through an isolated second consumer. The existing .NET app
+remains a behavioral oracle throughout; the candidate cannot require its runtime.
+egui/eframe is the preferred candidate, subject to the [RW-02 feasibility decision](rust/rw02-stack-decision.md). Normal
+implementation decisions are delegated; fundamental changes require documented
+failed requirements and an evidence-based alternative, without relaxing criteria.
+The [combined dependency profile](rust/rw02-combined-profile.md) records the
+selected feasibility inputs, exact target features and offline reconstruction.
+The [native evidence matrix](rust/acceptance.md#native-evidence-matrix)
+tracks their observed coverage across all four targets.
+
+On November 23 the user selected an isolated installation and rollback
+trial for Ubuntu's Documents portal. Its scope is feasibility of the file
+lock through a real application grant. Distribution approval and any
+commitment to maintaining host packages require a separate decision.
+
+On November 27 the user assigned all Windows tests feasible on the local
+Server 2025 x64 VM to that VM. New GitHub jobs may compile x64 test inputs.
+Windows ARM64 and both Linux architectures keep their native Actions jobs.
+Previously started mixed-platform runs may finish.
+[Execution and evidence](../tools/rust-qa/windows-local/README.md).
+
+On December 6 the user allowed up to 4 GiB of RAM for the local Windows VM
+when a test needs it. The usual allocation is 2 GiB. Keep the host memory
+reserve in place and record the actual guest allocation with each run.
+
+On November 29 the user selected continued compatibility with Linux HTTP
+Digest proxies offering MD5 or SHA-256. Both CodeQL password-hashing
+findings for the protocol response remain open for candidate acceptance.
+The Rust CodeQL gate continues to fail on reported findings.
+[Decision and evidence](rust/acceptance.md#linux-digest-proxy-findings).
+
+### Rust release targets
+
+On 2026-12-12 the user designated **Windows ARM64 and Linux ARM64 as
+experimental** because suitable test systems are unavailable. This replaces
+the original four-platform runtime requirement. The November 28 decision
+had postponed Windows ARM64 tests but still required them before acceptance.
+
+| Rust target | Release status | Required platform evidence |
+| --- | --- | --- |
+| Windows x64 | Primary | Successful MSI build and native application, desktop and installer checks on the local x64 VM |
+| Linux x64 | Primary | Successful x86_64 Flatpak build and native application, desktop and package checks, with GNOME first |
+| Windows ARM64 | Experimental | Successful ARM64 MSI build only |
+| Linux ARM64 | Experimental | Successful aarch64 Flatpak build only |
+
+Build all four packages from the same release revision. A missing or failed
+ARM64 package build blocks release. ARM64 runtime, GUI, migration, installation,
+performance and second-consumer tests are optional throughout RW-01–RW-07.
+Missing or failed ARM64-only tests do not block acceptance. Record their
+actual results separately from build success. Label both ARM64 packages
+experimental in release notes and download listings.
+
+The x64 checks, shared security and licensing requirements, and publication
+boundaries remain unchanged. This decision applies only to the Rust rewrite.
+
+### Rust acceptance criteria
+
+Apply the [target requirements](#rust-release-targets) to each criterion
+below. A missing required result keeps the criterion open.
+
+| ID | Required result and evidence |
+| --- | --- |
+| RI-AC01 | RW-01 through RW-07 meet every prerequisite/exit gate in the plan; all PAR-01 through PAR-10 behaviors are implemented and verified against synthetic baseline cases. Test doubles never substitute for production functionality. |
+| RI-AC02 | All first-party application and GUI runtime code is Rust. No WebView, JavaScript frontend, Electron or .NET runtime. Reviewed native OS libraries and SQLite are allowed. Build the Windows and Linux x64 and ARM64 packages from one revision. |
+| RI-AC03 | Existing YAML and all SQLite state survive both C#→Rust and Rust→C# reads/writes: identities, repairs, tombstones, exact album provenance and transfer history. Consistent backups include WAL; crash, write failure and full-disk recovery pass. Unknown formats fail without destructive bootstrap. |
+| RI-AC04 | Handle-bound authorization covers reads, enumeration, absence, deletion, staging, publication, rename and timestamps, with no path fallback. Complete inventory and exact-ID authorization gates, startup revocation, live-file deletion authority, HTTPS/explicit HTTP, origin/redirect and streaming/time/message limits meet or exceed the reference. Independent boundary and call-site review plus adversarial native tests pass. |
+| RI-AC05 | One controlled per-user writer, including same Windows user across sessions and old/new interoperation; bounded channels, supervised tasks, durable shutdown and DB ownership. Native tray/reconnect, autostart, notifications, background/activation and logging pass platform tests. |
+| RI-AC06 | Full UI/draft/apply/status/error/log flows, DE/EN, keyboard, accessibility, DPI and Unicode/IME pass. Hidden startup, close/reopen/Quit, tray/portal denial, GPU failure and actually tested fallbacks pass on both x64 targets. Visible/hidden resource budgets are selected from same-machine baseline measurements and verified. |
+| RI-AC07 | Generic desktop crates stay independent of Immich/its profile. An isolated second desktop application proves lifecycle, settings, logs and synthetic background work on both x64 targets. Domain/sync/storage/platform interfaces remain independent of egui types. |
+| RI-AC08 | Automated builds produce four candidate packages. On both x64 targets, offline reconstruction and actual installation, upgrade, repair, uninstall and rollback after synthetic upload/download/deletion/repair activity pass. A database restore is never represented as undoing external side effects. |
+| RI-AC09 | Exact compiler, lockfile, feature/transitive/native/font graph and build inputs are pinned/audited for AGPL-3.0-only distribution. Notices, license inventory, SBOM and source/reconstruction artifacts exist. No inspection/control server is included in production. |
+| RI-AC10 | Independent migration and final integration reviews have no unresolved acceptance-blocking findings. Documentation, commits, draft PR, artifact manifest and acceptance matrix accurately distinguish executed/pass/fail/unavailable evidence. |
+
+Authorization and boundaries for this goal:
+
+- Work only on `rewrite/rust` in this existing repository; preserve history and
+  unrelated changes. Do not modify/merge `main`, force-push or rewrite published history.
+- Local saves/commits, pushes only to the existing origin's `rewrite/rust`, one
+  draft PR against `main`, and associated candidate Actions are authorized.
+  Audit workflow triggers before the first push and retain publication isolation.
+- No release tags, GitHub Releases, stable Pages/Flatpak distribution, WinGet or
+  Flathub submission, production installation, signing-identity modification or
+  changes to existing published artifacts. RW-08 needs a separate assignment.
+- Synthetic media and isolated test profiles only; no personal media, production
+  configuration/database or production Immich. Isolated installer/migration test
+  systems are permitted. Use suitable agents with exclusive file ownership;
+  the primary owns shared decisions, integration, records and commits.
+- Existing .NET rules continue to govern the reference implementation; Rust
+  follows the [desktop standard](rust-desktop-standard.md). No product version
+  bump is selected; implementation checkpoints remain under Unreleased.
+- Unavailable required native environments or external prerequisites are explicit missing
+  evidence. Continue independent work but do not bypass gates or mark the goal
+  complete. The actual Goal controls own active/blocked/complete state; status
+  records the run reference rather than implicitly activating future chats.
+
+## M-RUST-ANALYSIS-20261114
+
+Completed for analysis/documentation; see [validation and handoff](status.md#rust-rewrite-analysis-and-standard-proposal-2026-11-14).
+Historical analysis contract; implementation is now selected by the milestone
+above. Its analysis-only constraints describe the earlier completed assignment.
+
+Selected outcome: assess the existing application and recommend a concrete full
+Rust rewrite architecture and staged migration, also usable as the basis for
+future desktop applications. Deliver the [detailed analysis/plan](rust-rewrite-plan.md)
+and [proposed Rust Desktop Standard](rust-desktop-standard.md), preserving product
+history and distinguishing proposed design from implemented capability.
+
+| ID | Selected requirement / acceptance |
+| --- | --- |
+| RUST-AC01 | Inventory actual feature, architecture, configuration, SQLite, security and distribution contracts against local baseline `19dcbaf`; identify migration/rollback risks and source evidence. |
+| RUST-AC02 | Evaluate egui/eframe against credible alternatives using current primary sources, including exact-source licenses, fonts/features, accessibility, background lifecycle and ARM64 constraints. |
+| RUST-AC03 | Design first-party application and GUI entirely in Rust, without WebView/JavaScript/Electron. User explicitly permits native OS libraries and SQLite dependencies. |
+| RUST-AC04 | Preserve Windows/Linux x64/ARM64, AGPL-3.0-only, functions/config/SQLite data, portal/per-user boundaries and at-least-equivalent filesystem/data-loss protections; cover tray/autostart/notifications/background operation. |
+| RUST-AC05 | Define reusable boundaries/project structure, automated GitHub Actions builds/tests/distribution, phased dependencies, observable acceptance gates and controlled cutover/rollback. |
+| RUST-AC06 | Save and review planning documents and relevant entry/status links; no Rust scaffold, source/dependency/workflow change, installation, live Immich use, push or publication. |
+
+Design recommendation, pending feasibility evidence: egui/eframe as the first GUI
+candidate, independent application/domain layers, one supervised per-user process,
+native platform adapters, compatible YAML/SQLite codecs, and an isolated handle-based
+filesystem boundary. This is a proposed replacement for the existing .NET stack;
+the .NET preservation rules continue to govern the shipping code. The future
+implementation may change the stack only after that work is explicitly selected.
+No first-party implementation, version change or release was authorized by that
+analysis assignment; the implementation selection above supersedes only the
+RW-01 through RW-07 implementation restriction.
+
+RW-00 maps to this completed analysis milestone. RW-01 through RW-07 are now
+selected work packages; RW-08 remains unselected. Native spikes, exact dependency/
+font clearance and runtime acceptance are mandatory evidence, not inherited passes.
 
 ## M-RELEASE-3.0.4-20261113
 
@@ -620,8 +839,8 @@ workflow. The current distribution requirements are in its milestone below.
 - Completion boundary: No app behavior or product-version change; no Flathub
   submission changes, native UI test, or connection to Immich is required.
 
-The security and distribution milestones above preserve their historical scope.
-The current selected work is the dependency-maintenance milestone above.
+The security, distribution and dependency milestones above preserve their
+historical scope. Current selection is the Rust implementation milestone at the top.
 
 ## Structure and tools
 
@@ -635,9 +854,9 @@ The current selected work is the dependency-maintenance milestone above.
 | `src/ImmichFolderWatch.Tests.Core`, `src/ImmichFolderWatch.Tests`, `src/ImmichFolderWatch.Tests.Linux` | Portable, Windows-specific, and Linux GUI/protocol tests respectively |
 | `packaging/`, `assets/`, `tools/` | Distribution definitions, authoritative branding sources, maintenance/build utilities |
 
-The required SDK is selected by [global.json](../global.json): `10.0.100` with
-`latestFeature` roll-forward. This is a repository requirement, not confirmation
-of an installed SDK. Inspect available runtimes/tools before using them.
+The required SDK is selected by [global.json](../global.json): `10.0.401` with
+roll-forward disabled (verified 2026-11-14). This is a repository requirement,
+not confirmation of an installed SDK. Inspect available runtimes/tools before using them.
 
 ### Commands and manual workflows
 
@@ -658,6 +877,9 @@ Do not duplicate their command lists or run publication as routine validation.
 ## Canonical specifications and evidence
 
 - [Architecture](architecture.md): component boundaries and significant design decisions.
+- [Rust rewrite plan](rust-rewrite-plan.md) and [reusable desktop standard](rust-desktop-standard.md):
+  selected RW-01 through RW-07 design and mandatory gates; actual evidence in the
+  [acceptance record](rust/acceptance.md).
 - [Configuration](configuration.md): settings, modes, permissions, persistence,
   and deletion semantics. Bidirectional sync has consequential deletion behavior.
 - [User interface](user-interface.md), [Windows installation](installation-windows.md),

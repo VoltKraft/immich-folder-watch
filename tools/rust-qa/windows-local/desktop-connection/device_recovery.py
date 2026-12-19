@@ -1,0 +1,305 @@
+"""Verify WARP retry and device loss in a separate diagnostic build on an offline guest."""
+import argparse
+import ctypes
+from ctypes import wintypes
+from hashlib import file_digest, sha256
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import traceback
+
+HERE = Path(__file__).resolve().parent
+MODE = 'device-recovery'
+GUI = 'immich-folder-watch.exe'
+WORKER = 'immich-folder-watch-worker.exe'
+DIAGNOSTIC = 'device-editor.exe'
+RECEIPT = 'device-compiler.json'
+SIZE = 96 * 1024**2
+CASES = ('ordinary', 'retry', 'limit', 'visible', 'hidden')
+FIRST, SECOND = 'mmmmmmmm', 'iiiiiiii'
+LOCK = '37f9211466c4f3b37e736b0c56a934e98013dc1e79809e4e2feb62cfe694fe21'
+REGISTRY = '6a169a3b2c15a259d24ee23f10fc4625876808ae121e2edd15469ab1e96d0478'
+
+
+def require(condition, reason):
+    if not condition:
+        raise ValueError(reason)
+
+
+def digest(path):
+    with path.open('rb') as stream:
+        return file_digest(stream, 'sha256').hexdigest()
+
+
+def check_package(revision, package, entries):
+    runpy.run_path(str(HERE/'candidate_pair.py'))['check_package'](revision, package, entries)
+
+
+def diagnostic(revision):
+    # Each archived editor must retain its own builder and ordinary worker.
+    pins = runpy.run_path(str(HERE/'candidate_pair.py'))
+    qa = HERE.parents[1]/'windows-device-recovery'
+    sources = {n: sha256((qa/n).read_text('utf-8').encode()).hexdigest() for n in ('build.py', 'device_qa.rs')}
+    if revision == pins['PREVIOUS']:
+        observer = '0cc5ec4dd63d1ddb0f2d3f93075d678e0f9bd41a'
+        sources['build.py'] = '8d5f523e74f1aa5e13eda748292fedb287bff09a4b68af2ae16595ed4d20ff57'
+    elif revision == pins['DISCONNECT']:
+        observer = '56c7a1626d61d739ceaa9a386e63e0be9b863213'
+        sources['build.py'] = '72f215d0108b2faf224ffd6f70fac5c0204248d47682c492ccda40f3ad290e03'
+    elif revision == pins['SESSION_MONITOR']:
+        observer = '66de92e0eae58adcded6509f907bab42bb1e7801'
+        sources['build.py'] = '8cc571d667a78c0604232ef30cc873858029cddd77a7598bd3af1142634b9de7'
+    elif revision == pins['DIRECTORY_RECHECK']:
+        observer = '8673b9ac6e7876a23422fcdc8aa2da10414a96cd'
+        sources['build.py'] = 'c3a6394f1d183fa80ede39fc1f09148f324780b7617dee3f4e9423007a224145'
+    elif revision == pins['STOP_CONTROL']:
+        observer = '464b78a6cca10a61ae73cbe08b4190b7049bd4a2'
+        sources['build.py'] = '2be2cbccfa4da8a7e2ccf340e389f820a17f403787b5ceb91d2454cdf3aedfbf'
+    else:
+        require(revision == pins['REVISION'], 'Unknown device comparison.')
+        observer = '2507487f1b9b52620a4eb63839a48be9ee4b0c46'
+    folder = Path(os.environ['IFW_QA_DEVICE_INPUT'])
+    receipt, exe = folder/'compiler.json', folder/GUI
+    require(not folder.is_symlink() and not receipt.is_symlink() and not exe.is_symlink()
+            and receipt.is_file() and exe.is_file()
+            and receipt.stat().st_size + exe.stat().st_size <= SIZE
+            and digest(receipt) == os.environ['IFW_QA_DEVICE_COMPILER_SHA256'], 'Wrong diagnostic input.')
+    info = json.loads(receipt.read_bytes())
+    require(info['fixture'] == 'windows-device-recovery-v1' and info['target'] == 'x86_64-pc-windows-msvc'
+            and info['revision'] == revision and info['observerRevision'] == observer
+            and info['lockSha256'] == LOCK and info['registryReceiptSha256'] == REGISTRY
+            and info['qaSha256'] == sources and digest(exe) == info['executableSha256']
+            and all(info['executableSha256'] != pair[GUI] for _, pair in pins['PACKAGES'].values()),
+            'Unexpected recovery compiler receipt.')
+    return receipt, exe, info
+
+
+def stage(job, revision=None):
+    if revision is None:
+        revision = runpy.run_path(str(HERE/'candidate_pair.py'))['PREVIOUS']
+    receipt, exe, info = diagnostic(revision)
+    clock = runpy.run_path(str(HERE/'clock_notifications.py'))
+    files = runpy.run_path(str(HERE/'product_display.py'))['stage'](job)
+    for name, src in ((Path(__file__).name, Path(__file__)), (DIAGNOSTIC, exe), (RECEIPT, receipt)):
+        with src.open('rb') as source, (job/name).open('xb') as dest:
+            shutil.copyfileobj(source, dest)
+        files[name] = digest(job/name)
+    with (job/'windows_guest.py').open('xb') as f:
+        f.write(next(data for name, data in clock['observer_sources']() if name == 'windows_guest.py'))
+    files['windows_guest.py'] = digest(job/'windows_guest.py')
+    require(files[DIAGNOSTIC] == info['executableSha256']
+            and files[RECEIPT] == os.environ['IFW_QA_DEVICE_COMPILER_SHA256'], 'Diagnostic changed during staging.')
+    return files
+
+
+def check_trace(mode, trace):
+    if mode == 'ordinary':
+        require(trace == [], 'The ordinary package emitted a QA record.')
+    elif mode in ('retry', 'limit'):
+        end = ['request 2 normal', 'attach 1 WARP'] if mode == 'retry' else ['request 2 reject', 'unavailable']
+        require(trace == ['mode '+mode, 'request 1 reject', 'cpu-retry', *end], 'Unexpected CPU retry sequence.')
+    else:
+        require(mode in ('visible', 'hidden') and len(trace) == 8
+                and trace[:4] == ['mode '+mode, 'request 1 normal', 'attach 1 WARP', 'remove '+mode]
+                and re.fullmatch(r'removed 0x[89A-F][0-9A-F]{7}', trace[4])
+                and trace[5:] == ['callback Unknown', 'request 2 normal', 'attach 2 WARP'],
+                'Expected a real device failure, callback and replacement device.')
+
+
+def verify(inputs, desktop, result):
+    files = inputs['files']
+    pair = {k: files['app/'+k] for k in (GUI, WORKER)}
+    check_package(inputs['revision'], inputs['packageSha256'], pair)
+    require(inputs['trial'] == MODE and result['sourceRevision'] == inputs['revision']
+            and result['packageSha256'] == inputs['packageSha256'] and result['sha256'] == pair
+            and result['compilerSha256'] == files[RECEIPT] and files[DIAGNOSTIC] != pair[GUI]
+            and result['session'] == desktop['session'] and result['profilesRemoved'] is True
+            and not result['errors'] and set(result['cases']) == set(CASES), 'Incomplete recovery trial.')
+    for mode, row in result['cases'].items():
+        check_trace(mode, row['trace'])
+        require(row['editorSha256'] == (pair[GUI] if mode == 'ordinary' else files[DIAGNOSTIC])
+                and row['workerSha256'] == pair[WORKER] and row['unchanged'] is True
+                and type(row['exit']) is int and row['exit'] == (1 if mode == 'limit' else 0),
+                'Unexpected desktop, worker, exit or configuration.')
+        if mode == 'limit':
+            continue
+        before, after = row['before'], row['after']
+        require(before['pid'] == after['pid'] == row['pid'] > 0
+                and before['hwnd'] > 0 and after['hwnd'] > 0
+                and (before['hwnd'] != after['hwnd']) == (mode in ('visible', 'hidden')),
+                'Unexpected replacement window or process.')
+        if mode == 'hidden':
+            require(row['hiddenUntilOpen'] is True and row['peerExit'] == 0, 'Unexpected hidden recovery.')
+        for frame, old, new in ((before, FIRST, SECOND), (after, SECOND, FIRST)):
+            require(frame['session'] == desktop['session'] and frame['name'] == 'Immich API URL'
+                    and frame['role'] == 'ControlType.Edit' and frame['owned'] is True
+                    and frame['focusedBefore'] is True and frame['focusedAfter'] is True
+                    and frame['before'] == old and frame['after'] == new and frame['pixels'] > 0
+                    and frame['columns'] >= 24 and frame['rows'] >= 8
+                    and frame['beforeSha256'] != frame['afterSha256']
+                    and all(re.fullmatch('[a-f0-9]{64}', frame[k]) for k in ('beforeSha256', 'afterSha256')),
+                    'Expected the focused draft and a visible edit.')
+
+
+def wait_for(predicate, process, timeout=30):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end and process.poll() is None:
+        value = predicate()
+        if value:
+            return value
+        time.sleep(.15)
+    raise RuntimeError('Expected editor state did not arrive.')
+
+
+class Window:
+    def __init__(self, process):
+        self.process = process
+        self.api = ctypes.WinDLL('user32', use_last_error=True)
+        self.api.GetForegroundWindow.restype = wintypes.HWND
+        self.api.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+        self.api.IsWindowVisible.argtypes = [wintypes.HWND]
+        self.api.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+
+    def current(self, exclude=None):
+        handle = self.api.GetForegroundWindow()
+        pid = wintypes.DWORD()
+        if (handle and handle != exclude and self.api.GetWindowThreadProcessId(handle, ctypes.byref(pid))
+                and pid.value == self.process.pid and self.api.IsWindowVisible(handle)):
+            return handle
+        return None
+
+    def close(self, handle):
+        require(self.current() == handle and self.api.PostMessageW(handle, 0x10, 0, 0),
+                'Could not close the held editor window.')
+        wait_for(lambda: not self.api.IsWindowVisible(handle), self.process)
+
+
+def observe(editor, mode, root, row):
+    area = root/mode
+    area.mkdir()
+    profile, log = root/('profile-'+mode), area/'device.log'
+    env = {k: v for k, v in os.environ.items() if not k.lower().endswith('_proxy') and k != 'IFW_QA_DEVICE'}
+    env.update(IFW_EDITOR_EXE=str(editor), HTTPS_PROXY='http://127.0.0.1:1')
+    if mode != 'ordinary':
+        env['IFW_QA_DEVICE'] = mode
+    worker = editor.with_name(WORKER)
+    row.update(editorSha256=digest(editor), workerSha256=digest(worker))
+    subprocess.run([worker, '--profile', profile, 'describe'], cwd=area, env=env, check=True,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30,
+                   creationflags=subprocess.CREATE_NO_WINDOW)
+    config = profile/'active/config.yaml'
+    template = (HERE/'defaults.written.yaml').read_bytes()
+    require(template.count(b'language: auto') == 1 and b'apiKey: ""' in template and b'sources: []' in template,
+            'Expected an empty profile.')
+    original = template.replace(b'language: auto', b'language: en')
+    config.write_bytes(original)
+    identity = config.stat().st_ino
+
+    def trace():
+        if not log.exists():
+            return []
+        require(log.stat().st_size <= 1024, 'Excessive device trace.')
+        return log.read_text('ascii').splitlines()
+
+    def ui(action, handle):
+        vars_ui = dict(env, IFW_DISPLAY_ACTION=action, IFW_DISPLAY_PID=str(app.pid), IFW_DISPLAY_HWND=str(handle))
+        proc = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-File', root/'ui.ps1'],
+                              env=vars_ui, cwd=area, capture_output=True, timeout=50, check=True,
+                              creationflags=subprocess.CREATE_NO_WINDOW)
+        frame = json.loads(proc.stdout.decode('utf-8-sig'))
+        if 'errorLine' in frame:
+            row['uiErrorLine'] = int(frame['errorLine'])
+            raise RuntimeError('UI Automation failed.')
+        return frame
+
+    app = subprocess.Popen([editor, '--profile', profile], cwd=area, env=env,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    row['pid'] = app.pid
+    try:
+        if mode != 'limit':
+            window = Window(app)
+            first = ui('prime', 0)['hwnd']
+            row['before'] = ui('source', first)
+            require(first == row['before']['hwnd'] == window.current(), 'Unexpected first editor.')
+            current = first
+            if mode in ('visible', 'hidden'):
+                if mode == 'hidden':
+                    window.close(first)
+                (area/'remove-device').touch(exist_ok=False)
+                if mode == 'hidden':
+                    wait_for(lambda: 'callback Unknown' in trace(), app)
+                    time.sleep(2)
+                    row['hiddenUntilOpen'] = (not window.current() and not window.api.IsWindowVisible(first)
+                                              and 'request 2 normal' not in trace() and app.poll() is None)
+                    require(row['hiddenUntilOpen'], 'Editor reopened before activation.')
+                    # Activate the existing profile through an ordinary second launch.
+                    peer = root/'peer'
+                    peer.mkdir()
+                    row['peerExit'] = subprocess.run([editor, '--profile', profile], cwd=peer, env=env, timeout=25,
+                                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+                wait_for(lambda: 'attach 2 WARP' in trace(), app)
+                current = wait_for(lambda: window.current(exclude=first), app)
+            # No click or SetFocus between the two captures.
+            row['after'] = ui('destination', current)
+            ui('quit', current)
+        row['exit'] = app.wait(timeout=30)
+        row['unchanged'] = identity != 0 and identity == config.stat().st_ino and config.read_bytes() == original
+    finally:
+        if app.poll() is None:
+            app.kill()
+            app.wait(timeout=10)
+        row['trace'] = trace()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('editor', type=Path)
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    work = Path(r'C:\ifw-ui')
+    require(sys.platform == 'win32' and __debug__ and sys.flags.isolated and args.editor == work/'app'/GUI
+            and args.output == work/'result-1.json' and not args.output.exists(), 'Expected one fresh console trial.')
+    job = json.loads((HERE/'manifest.json').read_bytes())
+    pair = {name: digest(args.editor.parent/name) for name in (GUI, WORKER)}
+    require(job['mode'] == MODE and job['packageExecutables'] == pair
+            and args.editor.with_name('REVISION.txt').read_text('ascii').strip() == job['sourceRevision']
+            and job['files'][DIAGNOSTIC] == digest(HERE/DIAGNOSTIC) != pair[GUI]
+            and job['files'][RECEIPT] == digest(HERE/RECEIPT)
+            and json.loads((HERE/RECEIPT).read_bytes())['revision'] == job['sourceRevision'], 'Wrong guest input.')
+    guest = runpy.run_path(str(HERE/'windows_guest.py'))
+    guest['preflight']()
+    session = guest['run_ps']('(Get-Process -Id $PID).SessionId | ConvertTo-Json')
+    report = dict(standardUser=True, architecture='AMD64', session=session, sourceRevision=job['sourceRevision'],
+                  sha256=pair, packageSha256=job['packageSha256'], compilerSha256=digest(HERE/RECEIPT),
+                  cases={}, errors={})
+    with tempfile.TemporaryDirectory(dir=work, prefix='device-') as name:
+        root = Path(name)
+        script = runpy.run_path(str(HERE/'product_display_guest.py'))['ui_script'](HERE)
+        (root/'ui.ps1').write_text(script, encoding='utf-8-sig')
+        diagnostic = root/GUI
+        shutil.copyfile(HERE/DIAGNOSTIC, diagnostic)
+        shutil.copyfile(args.editor.with_name(WORKER), root/WORKER)
+        require(digest(diagnostic) == job['files'][DIAGNOSTIC] and digest(root/WORKER) == pair[WORKER],
+                'Diagnostic copy changed.')
+        for mode in CASES:
+            row = report['cases'][mode] = {}
+            try:
+                observe(args.editor if mode == 'ordinary' else diagnostic, mode, root, row)
+            except Exception as error:
+                frames = traceback.extract_tb(error.__traceback__)[-5:]
+                report['errors'][mode] = dict(error=type(error).__name__,
+                                              frames=[(Path(f.filename).name, f.lineno) for f in frames])
+    report['profilesRemoved'] = not root.exists()
+    with args.output.open('x', encoding='utf-8') as stream:
+        json.dump(report, stream, allow_nan=False, separators=(',', ':'))
+
+
+if __name__ == '__main__':
+    main()

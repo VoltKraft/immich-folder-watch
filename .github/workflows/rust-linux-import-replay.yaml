@@ -1,0 +1,111 @@
+name: Private Linux x64 profile round trip
+
+on:
+  push:
+    branches: [rewrite/rust]
+    paths:
+      - '.github/workflows/rust-linux-import-replay.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  profile:
+    if: github.ref == 'refs/heads/rewrite/rust'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CANDIDATE: 182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify the original portable x64 package from run 49001733318
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16629020869/zip" > portable.zip
+          echo '86dc58d0e2f1643a9675920e4a64188e02d164f7f9e7a388b16a6c00683b355b  portable.zip' | sha256sum --strict --check
+          unzip -q portable.zip immich-folder-watch-linux-x64.tar.gz
+          echo 'b32341b8b740d0f217963ba171a928713ecd777223423aae62d189cb527f3ae5  immich-folder-watch-linux-x64.tar.gz' | sha256sum --strict --check
+          tar -xzf immich-folder-watch-linux-x64.tar.gz
+          cd immich-folder-watch-linux-x64
+          sha256sum --strict --check SHA256SUMS
+          grep -Fx "$CANDIDATE" REVISION.txt
+
+      - name: Verify the matching x64 Flatpak and build receipt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16628627478/zip" > bundle.zip
+          echo '85b77f587927f1363ea70d71dbf87d41c4b6241dc35e5fb4f8111e9c4554e754  bundle.zip' | sha256sum --strict --check
+          unzip -q bundle.zip build.json immich-folder-watch.flatpak
+          sha256sum --strict --check - <<'SUMS'
+          c3c471b7184c65161e502e3c3422372828eedbeaa4fb6bdb88c01b5a6828a8e3  build.json
+          e929ab3d70ebd9ebf2d841dd279d3c1e7f9b4d6d8ff89c3b66ed9e8d5e89f840  immich-folder-watch.flatpak
+          SUMS
+
+      - name: Prepare the disposable desktop
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends bubblewrap dbus libglib2.0-bin python3-gi python3-pil \
+            gir1.2-glib-2.0 gir1.2-atspi-2.0 at-spi2-core libvulkan1 mesa-vulkan-drivers libgl1-mesa-dri \
+            xvfb libx11-6 libxdamage1 libxres1 libxtst6 libxkbcommon-x11-0 libwayland-client0 mutter gnome-shell \
+            xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-gnome x11-utils gir1.2-gtk-3.0 \
+            gnupg flatpak ostree fuse3
+          bash tools/rust-qa/hosted-linux-namespace.sh prepare
+
+      - name: Pin the signed freedesktop Platform in a private installation
+        id: platform
+        run: /usr/bin/python3 -B tools/rust-qa/portal-dialog/hosted_runtime.py
+
+      - name: Verify the shipping 3.0.4 inputs and graphics extension
+        env:
+          PLATFORM: ${{ steps.platform.outputs.deployment }}
+        run: /usr/bin/python3 -B tools/RustCompatibilityOracle/installed/launch/hosted.py "$PLATFORM"
+
+      - name: Import, restart on GNOME and reopen the new checkpoint with the signed desktop
+        env:
+          PLATFORM: ${{ steps.platform.outputs.deployment }}
+        run: |
+          bin="$RUNNER_TEMP/immich-folder-watch-linux-x64"
+          qa=tools/rust-qa/prototype/shipping-handover
+          /usr/bin/python3 -B "$qa/linux.py" "$bin/immich-folder-watch-worker" --hosted-runtime "$PLATFORM" \
+            --import-profile "$bin/immich-folder-watch" --output results
+          /usr/bin/python3 -B "$qa/import_receipt.py" results > receipt.json
+
+      - name: Observe the installed migration advice and return through the portable application
+        env:
+          PLATFORM: ${{ steps.platform.outputs.deployment }}
+        run: |
+          bin="$RUNNER_TEMP/immich-folder-watch-linux-x64"
+          qa=tools/rust-qa/prototype/shipping-handover
+          /usr/bin/python3 -B "$qa/linux.py" "$bin/immich-folder-watch-worker" --hosted-runtime "$PLATFORM" \
+            --installed-flatpak "$RUNNER_TEMP/immich-folder-watch.flatpak" --portable-after-update --output updated
+          /usr/bin/python3 -B "$qa/import_receipt.py" updated > updated.json
+
+      - name: Identify the failed step without exposing profiles or logs
+        if: failure()
+        run: |
+          for area in results results/run updated updated/run; do
+            /usr/bin/python3 -B tools/rust-qa/prototype/gnome_diagnostics.py "$area"
+          done
+
+      - name: Remove the private namespace helper
+        if: always()
+        run: bash tools/rust-qa/hosted-linux-namespace.sh cleanup
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-linux-import-receipt-${{ github.sha }}
+          path: |
+            receipt.json
+            updated.json
+          if-no-files-found: error
+          retention-days: 14

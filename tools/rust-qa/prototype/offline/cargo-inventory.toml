@@ -1,0 +1,17 @@
+# Only for the offline, receipt-bound comparison in cargo_inventory.py.
+[licenses]
+allow = [
+    "AGPL-3.0-only", "MIT", "Apache-2.0", "Unicode-3.0", "BSD-3-Clause",
+    "ISC", "Zlib",
+    # Windows editor only
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# The driver independently checks both endpoints of every unversioned edge.
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

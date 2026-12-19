@@ -1,0 +1,126 @@
+"""Bind the real console sign-out to the pending upload and its recovery in a later login."""
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+import runpy
+
+
+HERE = Path(__file__).resolve().parent
+MODE = 'session-end'
+PINS = runpy.run_path(str(HERE/'candidate_pair.py'))
+REVISIONS = (PINS['DISCONNECT'], PINS['SESSION_MONITOR'], PINS['DIRECTORY_RECHECK'],
+             PINS['STOP_CONTROL'], PINS['REVISION'])
+GUI, WORKER = 'immich-folder-watch.exe', 'immich-folder-watch-worker.exe'
+
+
+def permission_source():
+    return HERE.parents[1]/'prototype/shipping-handover/windows/product_ime.py'
+
+
+def require(condition, reason):
+    if not condition:
+        raise ValueError(reason)
+
+
+def check_package(revision, package, entries):
+    require(revision in REVISIONS, 'Expected a reviewed Windows session control.')
+    PINS['check_package'](revision, package, entries)
+
+
+def observer_sources():
+    pipe = runpy.run_path(str(HERE/'pipe_loss.py'))
+    files = pipe['observer_sources']()
+    del files['pipe_loss.py']
+    files['product_ime.py'] = permission_source().read_bytes()
+    for name in ('candidate_pair.py', 'session_end.py', 'session_end_guest.py', 'session_end.ps1', 'no_tray.ps1'):
+        files[name] = (HERE/name).read_bytes()
+    return files
+
+
+def stage(job):
+    files = observer_sources()
+    for name, data in files.items():
+        with (job/name).open('xb') as stream:
+            stream.write(data)
+    return {name: sha256(data).hexdigest() for name, data in files.items()}
+
+
+def encode(record):
+    return json.dumps(record, sort_keys=True, separators=(',', ':'), allow_nan=False).encode('ascii')
+
+
+def positive(*values):
+    return all(type(value) is int and value > 0 for value in values)
+
+
+def verify(inputs, desktop, result):
+    pair = {name: inputs['files']['app/'+name] for name in (GUI, WORKER)}
+    check_package(inputs['revision'], inputs['packageSha256'], pair)
+    require(inputs['trial'] == MODE and result['sourceRevision'] == inputs['revision'] and result['sha256'] == pair
+            and result['packageSha256'] == inputs['packageSha256'] and result['standardUser'] is True
+            and result['architecture'] == 'AMD64' and result['profilesRemoved'] is True and 'error' not in result,
+            'Incomplete package or guest identity.')
+    require(all(inputs['files'][name] == sha256(data).hexdigest() for name, data in observer_sources().items()),
+            'Changed session observer.')
+    held = result['held']
+    permissions = runpy.run_path(str(permission_source()))
+    for login in (held, result):
+        permissions['verify_peer'](login['access'])
+    require(sha256(encode(held)).hexdigest() == result['heldSha256'] and held['revision'] == inputs['revision']
+            and held['login'] == result['firstLogin'], 'Different first login or acceptance receipt.')
+    first, second = result['firstLogin'], result['secondLogin']
+    require(all(first[k] == desktop[k] for k in ('sid', 'session', 'explorer'))
+            and first['sid'] == second['sid'] and re.fullmatch(r'S-1-5-21-(?:[0-9]+-){3}[0-9]+', first['sid'])
+            and first['logonId'] != second['logonId'] and first['explorerStarted'] < second['explorerStarted'],
+            'Expected another login of the same account.')
+    ordinary = runpy.run_path(str(HERE.parents[1]/'windows-desktop/win32.py'))['ordinary_console']
+    for login, app in ((first, held['app']), (second, result['restarted'])):
+        require(positive(login['session'], login['explorer'], login['explorerStarted'])
+                and re.fullmatch('[a-f0-9]{64}', login['logonId']) and login['beforeProcesses'] == []
+                and ordinary(login['console'], 'Default') and login['console']['session'] == login['session'],
+                'Expected a clean, unlocked console.')
+        require(positive(app['editor'], app['worker'], app['hwnd'], app['editorStarted'], app['workerStarted'])
+                and len({login['explorer'], app['editor'], app['worker']}) == 3
+                and login['explorerStarted'] <= app['editorStarted'] <= app['workerStarted']
+                and app['parent'] == app['editor'] and app['session'] == login['session']
+                and app['profileMatched'] is True and app['visibleQuit'] == 'Quit',
+                'Expected a single visible editor and its original watcher.')
+    cut = result['signOut']
+    require(positive(cut['commandPid'], held['port']) and held['port'] <= 65535
+            and cut['heldSha256'] == result['heldSha256'] and cut['openAfterRequest'] is True
+            and cut['worker'] == held['app']['worker'] and cut['editor'] == held['app']['editor']
+            and cut['workerStarted'] == held['app']['workerStarted']
+            and held['app']['workerStarted'] < second['explorerStarted']
+            and result['restoredPort'] == held['port'] and result['processesAfterQuit'] == []
+            and type(result['quitExit']) is int and result['quitExit'] == 0,
+            'The original upload must be open at sign-out and the new desktop must quit cleanly.')
+    probe = runpy.run_path(str(HERE/'pipe_loss.py'))['load_probe'](HERE.parents[1]/'prototype')
+    names = (probe['FIRST'], probe['LATE'])
+    def original(name):
+        return sha256(probe['FILES'][name]).hexdigest()
+    def check_file(state, name):
+        require(state['sha256'] == original(name) and state['size'] == len(probe['FILES'][name])
+                and positive(state['fileId'], state['created'], state['written'], state['changed'])
+                and state['links'] == 1 and state['readOnly'] is True, 'Changed NTFS original.')
+    check_file(held['file'], names[0])
+    check_file(result['late'], names[1])
+    require(result['late']['fileId'] != held['file']['fileId']
+            and held['file'] == result['beforeRestart'] == result['afterQuit'] == result['afterScan']
+            and result['late'] == result['lateAfterScan']
+            and re.fullmatch('[a-f0-9]{64}', held['config']) and held['config'] == result['configBefore']
+            == result['configAfter'], 'File or configuration changed across logins.')
+    require(held['db'] == result['beforeDb'] == dict(rows=[], clocks=[]), 'Unexpected unacknowledged mapping.')
+    expected = []
+    for name, outcome in ((names[0], 'accepted'), (names[0], 'duplicate'), (names[1], 'created')):
+        expected.append(dict(name=name, sha256=original(name), id=probe['IDS'][name], result=outcome))
+    require(held['posts'] == expected[:1] and result['posts'] == expected and result['scanPosts'] == []
+            and result['scan'] == dict(uploaded=0, failed=0, downloaded=0, pending=0, unchanged=2),
+            'Missing or repeated original.')
+    rows = [[index, name, probe['IDS'][name], len(probe['FILES'][name]), 0, 0]
+            for index, name in enumerate(names, 1)]
+    for key, count in (('recovered', 1), ('afterQuitDb', 2), ('afterScanDb', 2)):
+        record = result[key]
+        require(record['rows'] == rows[:count] and len(record['clocks']) == 1
+                and re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{7}\+00:00', record['clocks'][0]),
+                'Different row, upload identity or missing account time.')

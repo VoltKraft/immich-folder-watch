@@ -1,0 +1,519 @@
+"""Synthetic negative controls for four-target notice comparisons."""
+import copy
+import io
+import json
+import tarfile
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import notice_inventory as audit
+
+
+class NoticeTests(unittest.TestCase):
+    def test_installer_documents_follow_the_candidate_recipe_even_with_the_same_open_count(self):
+        revision = 'e'*40
+        recipe = Path(audit.msi.__file__).read_bytes()
+        license_text = (audit.fonts.ROOT/'LICENSE').read_bytes()
+        grant = '\n'.join(license_text.decode().splitlines()[4:6])
+        payload = {name: name.encode() for name in audit.msi.build.FILES}
+        payload.update({'LICENSE': license_text, 'README.md': b'Guide', 'REVISION.txt': (revision + '\n').encode()})
+        payload['SHA256SUMS'] = ''.join(f'{audit.sha(payload[n])}  {n}\n'
+                                       for n in sorted(payload.keys()-{'SHA256SUMS'})).encode()
+        payload[audit.msi.MESSAGE] = b'resource'
+        installed = {name: dict(sha256=audit.sha(data), sha1=audit.msi.spdx_sha1(data), directory='bin')
+                     for name, data in payload.items()}
+        rows = {name: dict(fileName='./bin/'+name, checksums=audit.msi.checksums(row['sha256'], row['sha1']),
+                           licenseConcluded=audit.UNKNOWN) for name, row in installed.items()}
+        rows[audit.msi.MESSAGE]['licenseConcluded'] = 'AGPL-3.0-only'
+        document = dict(files=list(rows.values()), packages=[dict(licenseConcluded=audit.UNKNOWN)])
+        evidence = {}
+
+        def verify():
+            return audit.installer_licenses(document, installed, revision, 'x64', evidence)
+
+        with patch.object(audit.fiat.provenance, 'git', return_value=b'older recipe'), \
+                patch.object(audit, 'PRE_DOCUMENT_REVIEW', audit.sha(b'older recipe')):
+            self.assertEqual(verify(), 11)
+            with patch.dict(rows['LICENSE'], licenseConcluded='AGPL-3.0-only'), self.assertRaises(ValueError):
+                verify()
+        with patch.object(audit.fiat.provenance, 'git', return_value=b'unknown recipe'), \
+                self.assertRaisesRegex(ValueError, 'changed MSI license inventory'):
+            verify()
+        with patch.object(audit.fiat.provenance, 'git', side_effect=lambda *a:
+                          license_text if a[-1].endswith(':LICENSE') else recipe), \
+                patch.object(audit.msi.subprocess, 'check_output', return_value=b'Guide'):
+            with self.assertRaisesRegex(ValueError, 'document evidence'):
+                verify()
+            evidence.update(audit.msi.portable_documents(revision, 'x64', installed), documentGrant=grant)
+            for name, decision in audit.msi.DOCUMENT_LICENSES.items():
+                rows[name]['licenseConcluded'] = decision
+            ref = dict(licenseId='LicenseRef-FSF-Verbatim', extractedText=grant)
+            document['hasExtractedLicensingInfos'] = [ref]
+            self.assertEqual(verify(), 7)
+            with patch.dict(ref, extractedText='other terms'), self.assertRaisesRegex(ValueError, 'FSF'):
+                verify()
+            with patch.dict(rows['README.md'], licenseConcluded=audit.UNKNOWN), \
+                    patch.dict(rows['immich-folder-watch.exe'], licenseConcluded='AGPL-3.0-only'), \
+                    self.assertRaisesRegex(ValueError, 'file conclusion'):
+                verify()
+            with patch.dict(rows['SHA256SUMS'], checksums=rows['LICENSE']['checksums']), \
+                    self.assertRaisesRegex(ValueError, 'digest'):
+                verify()
+
+    def test_zbus_profile_is_selected_by_commit_and_unknown_inventory_is_refused(self):
+        revision = 'a' * 40
+        folder = (audit.fonts.ROOT/audit.CREDITS).parent
+        current = json.loads((folder/'review.json').read_bytes())['inventorySha256']
+        self.assertEqual(json.loads((folder/'ordinary/profile.json').read_bytes())['priorInventorySha256'], current)
+        prior = '41bda19222f6e779b8d2652201bd6423debfef50db18ec93a1e20f296b16c187'
+        self.assertNotEqual(prior, current)
+        self.assertEqual(audit.ZBUS_REVIEWS, {prior, current})
+        self.assertTrue(audit.ZBUS_REVIEWS.isdisjoint(audit.BEFORE_ZBUS))
+        with patch.object(audit.fiat.provenance, 'git') as git:
+            for digest in audit.BEFORE_ZBUS | audit.ZBUS_REVIEWS:
+                git.return_value = json.dumps(dict(inventorySha256=digest)).encode()
+                self.assertEqual(audit.zbus_required(revision), digest in audit.ZBUS_REVIEWS)
+                self.assertEqual(git.call_args.args[-1], revision + ':tools/rust-qa/combined-profile/review.json')
+            git.return_value = b'{"inventorySha256":"unknown"}'
+            with self.assertRaisesRegex(ValueError, 'coverage'):
+                audit.zbus_required(revision)
+
+    def test_zbus_historical_absence_and_exact_linux_only_ownership(self):
+        credit, terms = audit.ZBUS_CREDIT['sha256'], audit.ZBUS_TERMS['sha256']
+        path, label = ('source-notices/' + value + '.txt' for value in (credit, terms))
+        texts = {credit: b'example paragraph', terms: b'example terms'}
+        source = dict(sha256=audit.ZBUS_README, ranges=[audit.ZBUS_TERMS])
+        row = dict(archiveSha256=audit.ZBUS_CRATE, compilerTree={}, licenseConcluded=audit.UNKNOWN,
+                   notices=[label], sourceAttributions={'README.md': source})
+        packages = {audit.ZBUS: row}
+        files = {label: texts[terms]}
+        check = audit.check_zbus
+        for arch in ('x64', 'arm64'):
+            self.assertFalse(check(packages, files, 'linux-' + arch, False, texts)['packaged'])
+            for required in (False, True):
+                self.assertFalse(check({}, {}, 'windows-' + arch, required, texts)['packaged'])
+                with self.assertRaises(ValueError):
+                    check(packages, files, 'windows-' + arch, required, texts)
+        with self.assertRaises(ValueError):
+            check(packages, files, 'linux-x64', True, texts)
+        row['notices'].append(path)
+        files[path] = texts[credit]
+        with self.assertRaises(ValueError):
+            check(packages, files, 'linux-x64', True, texts)
+        source['ranges'].insert(0, audit.ZBUS_CREDIT)
+        for arch in ('x64', 'arm64'):
+            self.assertTrue(check(packages, files, 'linux-' + arch, True, texts)['packaged'])
+        for owners, members, required in [
+                (packages, files, False),
+                (packages, {**files, path: texts[credit] + b'\n'}, True),
+                (packages, {**files, 'extra': texts[credit]}, True),
+                (packages, {**files, label: b'changed'}, True),
+                ({**packages, 'other v1': dict(notices=[path])}, files, True),
+                ({audit.ZBUS: dict(row, archiveSha256='0'*64)}, files, True),
+                ({audit.ZBUS: dict(row, licenseConcluded='MIT')}, files, True)]:
+            with self.assertRaises(ValueError):
+                check(owners, members, 'linux-x64', required, texts)
+
+    def test_dep5_is_bound_to_original_owner_and_bytes(self):
+        path = 'crates/half-2.7.1/.reuse/dep5'
+        data = b'Files: *\r\n'
+        row = dict(archiveSha256=audit.HALF_ARCHIVE, notices=[path])
+        with patch.object(audit, 'HALF_DEP5', audit.sha(data)):
+            self.assertEqual(audit.check_reuse({audit.HALF: row}, {path: data}), audit.sha(data))
+            for packages, content in [({'other': row}, data), ({audit.HALF: dict(row, notices=[])}, data),
+                                      ({audit.HALF: row}, data.replace(b'\r', b''))]:
+                with self.assertRaisesRegex(ValueError, 'REUSE'):
+                    audit.check_reuse(packages, {path: content})
+
+    def setUp(self):
+        self.text = audit.sha(b'license')
+        self.path = 'source-notices/' + self.text + '.txt'
+        self.hashes = {self.path: self.text}
+        self.row = dict(notices=[self.path], sourceAttributions={'x': dict(ranges=[dict(sha256=self.text)])},
+                        licenseDeclared='MIT', licenseConcluded=audit.UNKNOWN, reviewedTopLevelLicense='MIT',
+                        compilerTree=dict(files=2), archiveSha256='a'*64, upstreamArchive='upstream', sourceInfo='crate')
+        self.manifest = dict(packages={'example v1': self.row}, notices=self.hashes)
+        self.package = dict(name='example', versionInfo='1', SPDXID='SPDXRef-Cargo-example', sourceInfo='crate',
+                            licenseDeclared='MIT', licenseConcluded=audit.UNKNOWN, downloadLocation='upstream',
+                            checksums=audit.msi.checksums('a'*64))
+
+    def test_supply_list_refuses_mixed_revisions_and_changed_archive_bytes(self):
+        revision = '0'*40
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/'archives').mkdir()
+            (root/'checks').mkdir()
+            rows = {str(i): dict(run=1, id=i, archive=f'{i}-{revision}.zip', sha256=self.text) for i in range(20)}
+            (root/'checks/archives.sha256').write_text(''.join(f"{self.text}  {r['archive']}\n" for r in rows.values()))
+            verified = root/'verified.json'
+            verified.write_text(json.dumps(rows))
+            archive, used = audit.originals(verified, revision)
+            path = root/'archives'/rows['0']['archive']
+            path.write_bytes(b'license')
+            self.assertEqual(archive('0'), path)
+            self.assertEqual(used['0']['sha256'], self.text)
+            path.write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError, 'Different Actions archive'):
+                archive('0')
+            wrong, _ = audit.originals(verified, '1'*40)
+            with self.assertRaisesRegex(ValueError, 'Different Actions archive'):
+                wrong('0')
+            rows.pop('9')
+            verified.write_text(json.dumps(rows))
+            with self.assertRaisesRegex(ValueError, 'Actions list'):
+                audit.originals(verified, revision)
+
+    def test_match_exact_cargo_row_and_license(self):
+        self.assertEqual(audit.cargo_rows(self.manifest, [self.package]), self.manifest['packages'])
+        for changed in [[], [self.package]*2, [dict(self.package, licenseConcluded='MIT')],
+                        [dict(self.package, sourceInfo='other')], [dict(self.package, checksums=[])]]:
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                audit.cargo_rows(self.manifest, changed)
+
+    def test_upstream_notice_requires_the_git_original_and_its_own_cargo_row(self):
+        key, path = 'example v1', 'rust/audit/notices/example-1-original'
+        member = 'repository/' + path
+        files = {member: b'license'}
+        rows = {key: dict(notices=[member])}
+        entry = f'100644 blob {"a"*40}\t{path}\0'.encode()
+        with patch.object(audit, 'PORT_NOTICES', {key: {'original': self.text}}), \
+                patch.object(audit.subprocess, 'check_output') as git:
+            git.return_value = b''
+            self.assertEqual(audit.check_ports('0'*40, {}, {}, 'linux-x64'), {})
+            with self.assertRaisesRegex(ValueError, 'Unexpected upstream notice'):
+                audit.check_ports('0'*40, rows, files, 'linux-x64')
+            git.return_value = entry.replace(b'100644', b'120000')
+            with self.assertRaisesRegex(ValueError, 'upstream notice mode'):
+                audit.check_ports('1'*40, rows, files, 'linux-x64')
+            git.side_effect = [entry, b'license']
+            self.assertEqual(audit.check_ports('1'*40, rows, files, 'linux-x64'), {key: {member: self.text}})
+            for packages, texts, original in [
+                ({}, {}, b'license'), ({}, files, b'license'),
+                ({'other v1': rows[key]}, files, b'license'),
+                (dict(rows, other=rows[key]), files, b'license'),
+                (rows, {member: b'license\r\n'}, b'license'),
+                (rows, {member: b'changed'}, b'changed'),
+            ]:
+                git.side_effect = [entry, original]
+                with self.subTest(packages=packages, texts=texts), self.assertRaisesRegex(ValueError, 'upstream notice'):
+                    audit.check_ports('1'*40, packages, texts, 'linux-x64')
+
+    def test_linux_header_is_required_only_for_the_two_linux_packages(self):
+        key = 'xkbcommon-dl v0.4.2'
+        path = 'rust/audit/notices/xkbcommon-dl-0.4.2-libxkbcommon-header'
+        member = 'repository/' + path
+        entry = f'100644 blob {"a"*40}\t{path}\0'.encode()
+        rows = {key: dict(notices=[member])}
+        files = {member: b'license'}
+        with patch.object(audit, 'PORT_NOTICES', {key: {'libxkbcommon-header': self.text}}), \
+                patch.object(audit.subprocess, 'check_output') as git:
+            for arch in ['x64', 'arm64']:
+                git.side_effect = [entry, b'license']
+                self.assertIn(key, audit.check_ports('1'*40, rows, files, 'linux-' + arch))
+                git.side_effect = [entry, b'license']
+                with self.assertRaisesRegex(ValueError, 'upstream notice'):
+                    audit.check_ports('1'*40, {}, {}, 'linux-' + arch)
+                git.side_effect = None
+                git.return_value = entry
+                self.assertEqual(audit.check_ports('1'*40, {}, {}, 'windows-' + arch), {})
+                for owners, texts in [(rows, {}), ({}, files), ({'other v1': rows[key]}, {})]:
+                    with self.assertRaisesRegex(ValueError, 'Linux upstream notice'):
+                        audit.check_ports('1'*40, owners, texts, 'windows-' + arch)
+
+    def test_reconstructed_tree_must_not_claim_the_upstream_archive(self):
+        for field in [self.row, self.row['compilerTree']]:
+            field['transformations' if field is not self.row else 'verifiedReconstruction'] = ['changed']
+            with self.assertRaisesRegex(ValueError, 'modified source'):
+                audit.cargo_rows(self.manifest, [self.package])
+            audit.cargo_rows(self.manifest, [dict(self.package, checksums=[], downloadLocation=audit.UNKNOWN)])
+            self.row.pop('verifiedReconstruction', None)
+
+    def test_receipt_only_and_transformed_sources_keep_target_manifest_hashes(self):
+        receipt = dict(files=2, sha256='c'*64, patchCommit='b'*40)
+        gui = dict(self.row, compilerTree=dict(files=2, sha256='c'*64),
+                   verifiedReconstruction=receipt, sourceInfo='upstream with reviewed changes; '
+                   + json.dumps(receipt, sort_keys=True, separators=(',', ':')))
+        tree = dict(originalSha256='a'*64, transformations=[dict(path='README.md')])
+        filtered = dict(self.row, compilerTree=tree, licenseConcluded='MIT')
+        patched = dict(gui, compilerTree=tree)
+        packages = dict(gui=gui, patched=patched, filtered=filtered, original=self.row)
+        before = copy.deepcopy(packages)
+        changed = audit.modified_sources(packages)
+        self.assertEqual(packages, before)
+        self.assertEqual(set(changed), {'gui', 'patched', 'filtered'})
+        self.assertEqual(changed['filtered']['licenseConcluded'], 'MIT')
+        self.assertNotIn('verifiedReconstruction', changed['filtered'])
+        self.assertEqual(changed['filtered']['compilerTree'], tree)
+        self.assertEqual(changed['patched']['compilerTree'], tree)
+        open_rows = audit.worksheet({'linux-x64': ({'gui': gui, 'patched': patched}, self.hashes)})
+        for key in open_rows:
+            self.assertEqual(changed[key]['licenseConcluded'], audit.UNKNOWN)
+            self.assertEqual(changed[key]['verifiedReconstruction'], receipt)
+            self.assertEqual(changed[key]['manifestRowSha256'], open_rows[key]['manifestRowSha256']['linux-x64'])
+        self.assertNotEqual(changed['gui']['manifestRowSha256'], changed['patched']['manifestRowSha256'])
+
+    def test_modified_sources_refuse_missing_or_conflicting_receipts(self):
+        source = 'upstream with reviewed changes; {"files":2}'
+        for row in [dict(self.row, sourceInfo=source),
+                    dict(self.row, verifiedReconstruction=dict(files=2)),
+                    dict(self.row, sourceInfo=source, verifiedReconstruction=dict(files=3))]:
+            with self.subTest(row=row), self.assertRaisesRegex(ValueError, 'reconstruction'):
+                audit.modified_sources({'example v1': row})
+        tree = dict(originalSha256='c'*64, transformations=[dict(path='README.md')])
+        with self.assertRaisesRegex(ValueError, 'modified source archive'):
+            audit.modified_sources({'example v1': dict(self.row, compilerTree=tree)})
+
+    def test_excerpt_bytes_and_protocol_text_are_bound_to_this_row(self):
+        audit.check_texts('example', self.row, self.hashes)
+        with self.assertRaisesRegex(ValueError, 'source excerpts'):
+            audit.check_texts('example', self.row, {self.path: 'b'*64})
+        grant = dict(protocolXml=['protocol.xml'], protocolGrants={'protocol.xml': dict(text='license')},
+                     notices=['protocol.xml', 'license'])
+        texts = {'protocol.xml': 'a'*64, 'license': self.text}
+        audit.check_texts('protocol', grant, texts)
+        grant['notices'].remove('license')
+        with self.assertRaisesRegex(ValueError, 'protocol grant'):
+            audit.check_texts('protocol', grant, texts)
+
+    def test_only_target_selection_can_differ_in_shared_ring_rows(self):
+        left = ({audit.RING: self.row}, self.hashes)
+        right = copy.deepcopy(left)
+        right[0][audit.RING]['ringTargetSelection'] = {'kind': 'arm'}
+        self.assertEqual(audit.compare(left, right)['differences'], {audit.RING: ['ringTargetSelection']})
+        worksheet = audit.worksheet(dict(first=left, second=right))
+        self.assertEqual(len(set(worksheet[audit.RING]['manifestRowSha256'].values())), 2)
+        right[0][audit.RING]['reviewedTopLevelLicense'] = 'other'
+        with self.assertRaisesRegex(ValueError, 'shared row'):
+            audit.compare(left, right)
+        with self.assertRaisesRegex(ValueError, 'shared notice'):
+            audit.compare(left, (left[0], {self.path: 'c'*64}))
+
+    def test_ring_requires_correct_target_and_original_authors(self):
+        rule = audit.fiat.provenance.source_notices
+        build = b'build recipe'
+        raw = {'build.rs': build, audit.fiat.FIAT: b'AUTHORS file'}
+        row = dict(ringSourceInputs={'build.rs': audit.sha(build)}, ringTargetSelection={'generatedFrom': {}},
+                   notices=[audit.AUTHORS])
+        with patch.object(rule, 'ring_targets', return_value={'arm64': {'generatedFrom': {'a': 'b'}},
+                                                              'x64': {'generatedFrom': {}}}), \
+                patch.object(audit.fiat, 'metadata', return_value={'crateSha256': 'a'*64}), \
+                patch.object(audit.fiat, 'notice_set', return_value={'attributedFiles': 1}):
+            with self.assertRaisesRegex(ValueError, 'target-specific ring inputs'):
+                audit.check_ring(raw, row, {}, {}, '0'*40, 'arm64')
+            with self.assertRaisesRegex(ValueError, 'Fiat attribution'):
+                audit.check_ring(raw, row, {audit.AUTHORS: b'different'}, {}, '0'*40, 'x64')
+
+
+class FileReviewTests(unittest.TestCase):
+    def setUp(self):
+        self.body = b'// SPDX-License-Identifier: MIT\nfn run() {}'
+        self.fragment = self.body.splitlines()[0]
+        self.path = 'source-notices/' + audit.sha(self.fragment) + '.txt'
+        self.hashes = {self.path: audit.sha(self.fragment)}
+        self.source = {'src/lib.rs': dict(sha256=audit.sha(self.body), ranges=[
+            dict(start=0, bytes=len(self.fragment), sha256=audit.sha(self.fragment))])}
+        self.direct = {'LICENSE': audit.sha(b'MIT')}
+
+    @staticmethod
+    def archive(files, mode='w:gz'):
+        stream = io.BytesIO()
+        with tarfile.open(fileobj=stream, mode=mode) as tar:
+            for name, body in files:
+                item = tarfile.TarInfo(name)
+                item.size = len(body)
+                tar.addfile(item, io.BytesIO(body))
+        return stream.getvalue()
+
+    def compare(self, *extra):
+        raw = self.archive([('sample-1/LICENSE', b'MIT'), ('sample-1/src/lib.rs', self.body), *extra])
+        return audit.check_fragments(raw, 'sample-1', self.direct, self.source, self.hashes)
+
+    def test_file_observation_requires_the_original_and_the_excerpt(self):
+        record = self.compare()
+        self.assertEqual(record['src/lib.rs']['observedSpdxLines'], ['MIT'])
+        self.body += b' '
+        with self.assertRaisesRegex(ValueError, 'source checksum'):
+            self.compare()
+        self.body = self.body[:-1]
+        self.hashes[self.path] = audit.sha(b'changed')
+        with self.assertRaisesRegex(ValueError, 'packaged source excerpt'):
+            self.compare()
+
+    def test_missing_repeated_or_different_notice(self):
+        with self.assertRaisesRegex(ValueError, 'Unexpected source member'):
+            self.compare(('sample-1/LICENSE', b'MIT'))
+        self.direct['COPYING'] = self.direct['LICENSE']
+        with self.assertRaisesRegex(ValueError, 'Missing original'):
+            self.compare()
+        self.direct['LICENSE'] = audit.sha(b'CHANGED')
+        with self.assertRaisesRegex(ValueError, 'Different direct'):
+            self.compare()
+
+    def test_out_of_bounds_excerpt(self):
+        self.source['src/lib.rs']['ranges'][0]['start'] = len(self.body)
+        with self.assertRaisesRegex(ValueError, 'byte range'):
+            self.compare()
+
+    def test_license_from_another_crate_has_one_origin(self):
+        grant = 'crates/provider-1/LICENSE'
+        hashes = {grant: audit.sha(b'MIT')}
+        first = self.archive([('provider-1/LICENSE', b'MIT')])
+        second = self.archive([('consumer-2/README', b'example')])
+
+        def row(raw):
+            return dict(archiveSha256=audit.sha(raw), compilerTree={}, reviewedTopLevelLicense='MIT',
+                        licenseConcluded=audit.UNKNOWN, notices=[grant])
+
+        rows = {'provider v1': row(first), 'consumer v2': row(second)}
+        with tempfile.TemporaryDirectory() as work:
+            kit = Path(work)/'sources.tar'
+
+            def review(*inputs):
+                kit.write_bytes(self.archive(inputs, 'w'))
+                return audit.review_sources(kit, '0'*40, {'test': (rows, hashes)})
+
+            provider = ('cache/provider-1.crate', first)
+            consumer = ('cache/consumer-2.crate', second)
+            self.assertEqual(review(provider, consumer)['consumer v2']['notices'], hashes)
+            with self.assertRaisesRegex(ValueError, 'archives missing'):
+                review(consumer)
+            with self.assertRaisesRegex(ValueError, 'Ambiguous input'):
+                review(provider, consumer, provider)
+            with self.assertRaisesRegex(ValueError, 'Different original crate'):
+                review((provider[0], second), consumer)
+
+
+class SourceCreditTests(unittest.TestCase):
+    def setUp(self):
+        self.key = 'polling v3.11.0'
+        self.text = b'// credit\r\n'
+        self.body = self.text * 2
+        self.digest = audit.sha(self.text)
+        self.path = 'source-notices/' + self.digest + '.txt'
+        self.excerpts = {self.digest: self.text}
+        self.notices = {self.path: self.text}
+        self.crate = FileReviewTests.archive([('polling-3.11.0/src/lib.rs', self.body)])
+        self.file = dict(sha256=audit.sha(self.body), ranges=[
+            dict(start=start, bytes=len(self.text), sha256=self.digest) for start in (0, len(self.text))])
+        self.credit = dict(archiveSha256=audit.sha(self.crate), files={'src/lib.rs': self.file})
+        self.row = dict(archiveSha256=self.credit['archiveSha256'], compilerTree={}, notices=[self.path],
+                        sourceAttributions=copy.deepcopy(self.credit['files']))
+
+    def test_candidate_git_tree_selects_the_pinned_credit_review(self):
+        revision = 'a' * 40
+        entry = f'100644 blob {"b"*40}\t{audit.CREDITS}\0'.encode()
+        data = (audit.fonts.ROOT/audit.CREDITS).read_bytes()
+        with patch.object(audit.subprocess, 'check_output') as git:
+            git.return_value = b''
+            self.assertEqual(audit.reviewed_credits(revision), {})
+            git.return_value = entry.replace(b'100644', b'120000')
+            with self.assertRaisesRegex(ValueError, 'credit mode'):
+                audit.reviewed_credits(revision)
+            git.side_effect = [entry, data + b' ']
+            with self.assertRaisesRegex(ValueError, 'credit inventory'):
+                audit.reviewed_credits(revision)
+            git.side_effect = [entry, data]
+            credits = audit.reviewed_credits(revision)
+            self.assertEqual(git.call_args.args[0][-1], revision + ':' + audit.CREDITS)
+
+        def counts(keys):
+            files = [source for key in keys for source in credits[key]['files'].values()]
+            spans = [span for source in files for span in source['ranges']]
+            return len(keys), len(files), len(spans), len({s['sha256'] for s in spans})
+
+        self.assertEqual(counts(credits.keys()), (45, 86, 104, 69))
+        self.assertEqual(counts(credits.keys() - audit.LINUX_CREDITS), (33, 72, 85, 57))
+
+    def test_eight_additional_comments_preserve_prior_credits_and_reuse_checks(self):
+        credits = json.loads((audit.fonts.ROOT/audit.CREDITS).read_bytes())
+        expected = {
+            'displaydoc v0.2.7': ('src/lib.rs', [(3918, 431)]),
+            'event-listener v5.4.2': ('src/lib.rs', [(39, 92), (355, 83)]),
+            'proc-macro2 v1.0.107': ('src/rustc_literal_escaper.rs', [(0, 106)]),
+            'thiserror v1.0.69': ('tests/test_expr.rs', [(142, 147), (1139, 31)]),
+            'thiserror v2.0.21': ('tests/test_expr.rs', [(166, 147), (1163, 31)]),
+        }
+        self.assertEqual(expected.keys() & audit.LINUX_CREDITS, {'event-listener v5.4.2', 'thiserror v1.0.69'})
+        self.assertIn(audit.credit_digest(credits), audit.fiat.provenance.REUSE_CREDIT_REVIEWS)
+        texts = {}
+        for key, (path, offsets) in expected.items():
+            files = credits.pop(key)['files']
+            self.assertEqual(set(files), {path})
+            ranges = files[path]['ranges']
+            self.assertEqual([(r['start'], r['bytes']) for r in ranges], offsets)
+            texts[key] = [r['sha256'] for r in ranges]
+        self.assertEqual(texts['thiserror v1.0.69'], texts['thiserror v2.0.21'])
+        prior = 'ef213dc2147ed2ebce253d1d361405eab7300276ca927eea082a01a6dcef0685'
+        self.assertEqual(audit.credit_digest(credits), prior)
+        self.assertIn(prior, audit.fiat.provenance.REUSE_CREDIT_REVIEWS)
+
+    def test_ranges_are_recovered_from_each_original_crate_even_without_file_review(self):
+        ring = FileReviewTests.archive([('ring-0.17.14/build.rs', b'build recipe')])
+        sample = ('cache/polling-3.11.0.crate', self.crate)
+        with tempfile.TemporaryDirectory() as work, patch.dict(
+                audit.fiat.CRATES[audit.fiat.RING], checksum=audit.sha(ring)):
+            kit = Path(work)/'sources.tar'
+
+            def read(*items, credits=None):
+                kit.write_bytes(FileReviewTests.archive([('cache/ring-0.17.14.crate', ring), *items], 'w'))
+                return audit.original_inputs(kit, {self.key: self.credit} if credits is None else credits)
+
+            self.assertEqual(read(credits={}), ({'build.rs': b'build recipe'}, {}))
+            self.assertEqual(read(sample)[1], self.excerpts)
+            with self.assertRaisesRegex(ValueError, 'Missing original'):
+                read()
+            with self.assertRaisesRegex(ValueError, 'Unexpected source input'):
+                read(sample, sample)
+            with self.assertRaisesRegex(ValueError, 'credit archive'):
+                read((sample[0], ring))
+            self.file['ranges'][1]['start'] += 1
+            with self.assertRaisesRegex(ValueError, 'original credit range'):
+                read(sample)
+            self.file['sha256'] = '0'*64
+            with self.assertRaisesRegex(ValueError, 'credit source'):
+                read(sample)
+
+    def test_same_text_can_have_multiple_owners_but_each_occurrence_is_required(self):
+        other = 'winit v0.30.13'
+        credits = {self.key: self.credit, other: self.credit}
+        packages = {self.key: self.row, other: copy.deepcopy(self.row)}
+
+        def check(rows, platform='linux-x64'):
+            return audit.check_credits(credits, self.excerpts, rows, self.notices, platform)
+
+        digest = audit.sha((json.dumps(credits, sort_keys=True, indent=2) + '\n').encode())
+        self.assertEqual(check(packages), dict(inventorySha256=digest,
+                                               owners=2, files=2, ranges=4, excerpts=1))
+        for arch in ['x64', 'arm64']:
+            self.assertEqual(check({other: self.row}, 'windows-' + arch)['ranges'], 2)
+            with self.assertRaisesRegex(ValueError, 'credit owners'):
+                check(packages, 'windows-' + arch)
+            with self.assertRaisesRegex(ValueError, 'credit owners'):
+                check({other: self.row}, 'linux-' + arch)
+        with self.assertRaisesRegex(ValueError, 'range or owner'):
+            check(dict(packages, wrong=self.row))
+        for package in [dict(self.row, archiveSha256='0'*64), dict(self.row, verifiedReconstruction={'files': 1}),
+                        dict(self.row, compilerTree={'transformations': ['changed']})]:
+            with self.assertRaisesRegex(ValueError, 'credit package'):
+                check(packages | {other: package})
+        source = self.row['sourceAttributions']['src/lib.rs']
+        for changed in [dict(source, sha256='0'*64), dict(source, ranges=source['ranges'][:1]),
+                        dict(source, ranges=source['ranges'][:1]*2), dict(source, ranges=source['ranges']*2)]:
+            with self.subTest(changed=changed), self.assertRaisesRegex(ValueError, 'range or owner'):
+                self.row['sourceAttributions']['src/lib.rs'] = changed
+                check(packages)
+
+    def test_missing_edited_or_unowned_installed_credit(self):
+        credits = {self.key: self.credit}
+        self.assertEqual(audit.check_credits(credits, self.excerpts, {}, {}, 'windows-arm64')['owners'], 0)
+        for rows, texts, platform in [({self.key: self.row}, {}, 'linux-x64'),
+                                      ({self.key: self.row}, {self.path: self.text.rstrip()}, 'linux-arm64'),
+                                      ({}, self.notices, 'windows-x64')]:
+            with self.subTest(platform=platform), self.assertRaisesRegex(ValueError, 'credit bytes'):
+                audit.check_credits(credits, self.excerpts, rows, texts, platform)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,0 +1,297 @@
+name: Build private Rust MSI candidates
+run-name: Private Windows portable and MSI builds for x64 and experimental ARM64 at ${{ github.sha }}
+
+on:
+  push:
+    branches: [rewrite/rust]
+    paths:
+      - '.github/workflows/rust-candidate-windows.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    if: github.ref == 'refs/heads/rewrite/rust'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: windows-2025, target: x86_64-pc-windows-msvc }
+          - { arch: arm64, runner: windows-11-arm, target: aarch64-pc-windows-msvc }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      NATIVE_TARGET: ${{ matrix.target }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install the pinned native compiler
+        shell: bash
+        run: bash tools/rust-qa/install-toolchain.sh "$NATIVE_TARGET"
+
+      - name: Compile the product desktop and event messages
+        shell: pwsh
+        run: |
+          . ./tools/rust-qa/enter-windows-build.ps1 -Architecture $env:ARCH
+          $options = @('--target', $env:NATIVE_TARGET)
+          if ($env:ARCH -eq 'arm64') { $options += '--product-only' }
+          python -B tools/rust-qa/gui/prototype_build.py @options
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B tools/rust-qa/platform-logs/build_message_dll.py --revision $env:GITHUB_SHA --target $env:NATIVE_TARGET --output artifacts/rust/local-vm-inputs/message-resource
+          exit $LASTEXITCODE
+
+      - name: Compile the launcher and worker
+        shell: pwsh
+        run: |
+          . ./tools/rust-qa/enter-windows-build.ps1 -Architecture $env:ARCH
+          $out = New-Item -ItemType Directory -Path artifacts/rust/local-vm-inputs/prototype-worker
+          $env:CARGO_HOME = Join-Path $env:GITHUB_WORKSPACE 'artifacts/rust/cargo-home'
+          $env:CARGO_TARGET_DIR = Join-Path $env:GITHUB_WORKSPACE 'artifacts/rust/prototype-worker-build'
+          python -B tools/rust-qa/workspace_sources.py $env:NATIVE_TARGET --fetch --output (Join-Path $out.FullName 'sources.json') | Out-Null
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B tools/rust-qa/prototype/build_windows_launcher.py $out.FullName --target $env:NATIVE_TARGET
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Set-Location rust
+          python -B ../tools/rust-qa/prototype/portable_units.py --windows-worker $out.FullName --revision $env:GITHUB_SHA --target $env:NATIVE_TARGET
+          exit $LASTEXITCODE
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-compiler-${{ matrix.arch }}-${{ github.sha }}
+          path: |
+            artifacts/rust/local-vm-inputs/prototype-desktop/
+            artifacts/rust/local-vm-inputs/prototype-worker/
+            artifacts/rust/local-vm-inputs/message-resource/
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.arch == 'x64'
+        with:
+          name: desktop-consumer-windows-x64-${{ github.sha }}
+          path: artifacts/rust/local-vm-inputs/desktop-consumer/
+          if-no-files-found: error
+          retention-days: 14
+
+  payload:
+    needs: compile
+    if: github.ref == 'refs/heads/rewrite/rust' && !cancelled()
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-compiler-${{ matrix.arch }}-${{ github.sha }}
+          path: artifacts/compiled
+
+      - name: Reconstruct the reviewed source inventory and compare two portable packages
+        shell: bash
+        run: |
+          bash tools/rust-qa/install-toolchain.sh x86_64-unknown-linux-gnu
+          export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH"
+          export CARGO_HOME="$PWD/artifacts/rust/cargo-home"
+          python3 -B tools/rust-qa/workspace_sources.py x86_64-unknown-linux-gnu --fetch > /dev/null
+          python3 -B -c 'import runpy; runpy.run_path("tools/codeql-rust/stage.py")["prepare_gui"](True)'
+          python3 -B tools/rust-qa/native-notice-input.py cache --fetch-missing
+          python3 -B tools/rust-qa/combined-profile/run.py --output artifacts/rust/combined-profile/runs/candidate
+          for role in desktop worker; do
+            zip -qj "artifacts/$role.zip" "artifacts/compiled/prototype-$role/"*
+          done
+          for folder in payload repeat; do
+            python3 -B tools/rust-qa/prototype/package.py "windows-$ARCH" --desktop artifacts/desktop.zip \
+              --worker artifacts/worker.zip --notices artifacts/rust/combined-profile/runs/candidate/inventory.json \
+              --output "artifacts/$folder"
+          done
+          cmp artifacts/payload/*.zip artifacts/repeat/*.zip
+          cp -r artifacts/compiled/message-resource artifacts/payload/
+
+      - name: Reconstruct the x64 compiler inputs offline
+        if: matrix.arch == 'x64'
+        shell: bash
+        run: |
+          export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH"
+          python3 -B tools/rust-qa/prototype/offline/windows/kit.py --candidate-revision "$GITHUB_SHA" \
+            --desktop artifacts/desktop.zip --worker artifacts/worker.zip \
+            --repeat-package artifacts/repeat/immich-folder-watch-windows-x64.zip \
+            --package artifacts/payload/immich-folder-watch-windows-x64.zip --output artifacts/windows-x64-sources.tar
+          mkdir artifacts/kit
+          tar -xf artifacts/windows-x64-sources.tar -C artifacts/kit
+          cp artifacts/kit/reference/portable-package.json artifacts/payload/windows-package.json
+          python3 -B artifacts/kit/replay.py --work "$RUNNER_TEMP/offline"
+          cd artifacts
+          sha256sum windows-x64-sources.tar desktop.zip worker.zip > SHA256SUMS
+          sha256sum --strict --check SHA256SUMS
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.arch == 'x64'
+        with:
+          name: windows-x64-sources-${{ github.sha }}
+          path: |
+            artifacts/windows-x64-sources.tar
+            artifacts/SHA256SUMS
+            artifacts/desktop.zip
+            artifacts/worker.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-payload-${{ matrix.arch }}-${{ github.sha }}
+          path: artifacts/payload/
+          if-no-files-found: error
+          retention-days: 14
+
+  link:
+    needs: payload
+    if: github.ref == 'refs/heads/rewrite/rust' && !cancelled()
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: windows-2025, target: x86_64-pc-windows-msvc }
+          - { arch: arm64, runner: windows-11-arm, target: aarch64-pc-windows-msvc }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-payload-${{ matrix.arch }}-${{ github.sha }}
+          path: artifacts/payload
+
+      - name: Install the pinned native compiler for the installer guard
+        shell: bash
+        run: bash tools/rust-qa/install-toolchain.sh "${{ matrix.target }}"
+
+      - name: Compile the process guard and both private installers twice
+        shell: pwsh
+        run: |
+          . ./tools/rust-qa/enter-windows-build.ps1 -Architecture $env:ARCH
+          Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/wixtoolset.sdk/6.0.2/wixtoolset.sdk.6.0.2.nupkg" -OutFile artifacts/wixtoolset.sdk.nupkg
+          python -B tools/rust-qa/prototype/msi/candidate.py $env:ARCH $env:GITHUB_SHA artifacts/payload artifacts/wixtoolset.sdk.nupkg artifacts/linked
+          exit $LASTEXITCODE
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-linked-${{ matrix.arch }}-${{ github.sha }}
+          path: artifacts/linked/
+          if-no-files-found: error
+          retention-days: 14
+
+  inventory:
+    needs: link
+    if: github.ref == 'refs/heads/rewrite/rust' && !cancelled()
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, label: x64 }
+          - { arch: arm64, label: arm64-experimental }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-payload-${{ matrix.arch }}-${{ github.sha }}
+          path: artifacts/payload
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-linked-${{ matrix.arch }}-${{ github.sha }}
+          path: artifacts/linked
+
+      - name: Check the x64 handover observer with synthetic receipts
+        if: matrix.arch == 'x64'
+        run: python3 -B -m unittest discover -s tools/rust-qa/prototype/shipping-handover/windows -p test_first_registration.py
+
+      - name: Verify upgrade detection, process refusal and every installed file
+        shell: bash
+        run: |
+          python3 -B -m unittest discover -s tools/rust-qa/prototype/msi -p test_inventory.py
+          python3 -B -m unittest discover -s tools/rust-qa/prototype/msi -p test_process_guard.py
+          python3 -B -m unittest discover -s tools/rust-qa/prototype/offline -p test_notice_inventory.py
+          jq -e --arg revision "$GITHUB_SHA" --arg arch "$ARCH" \
+            '.revision == $revision and .architecture == $arch
+             and .processGuard.revision == $revision and .processGuard.architecture == $arch
+             and .processGuard.target == .target
+             and .processGuard.name == "process-guard.dll"
+             and .processGuard.imports == {"kernel32.dll":["CloseHandle","CreateToolhelp32Snapshot","GetLastError","Process32FirstW","Process32NextW"],"msi.dll":["#145"]}
+             and .processGuard.sha256 == .processGuard.repeatedSha256
+             and .processGuard.codegen.coffTimestamp == 0
+             and .processGuard.codegen.debugDirectoryBytes == 0
+             and .processGuard.codegen.linker == "rust-lld.exe"
+             and .processGuard.export == "IfwObserveProcesses" and .processGuard.property == "IfwPrototypeOpen"
+             and .experimental == ($arch == "arm64")
+             and .target == (if $arch == "arm64" then "aarch64-pc-windows-msvc" else "x86_64-pc-windows-msvc" end)' \
+            artifacts/linked/build.json
+          read -r msi_digest _ < <(sha256sum artifacts/linked/prototype.msi)
+          read -r payload_digest _ < <(sha256sum "artifacts/payload/immich-folder-watch-windows-$ARCH.zip")
+          if [[ "$ARCH" == x64 ]]; then
+            jq -e --arg revision "$GITHUB_SHA" --arg digest "$payload_digest" \
+              --slurpfile msi artifacts/linked/build.json \
+              '.revision == $revision and .packageSha256 == $digest and .repeatSha256 == $digest
+               and (.entries | length) == 10
+               and .entries == ($msi[0].files | del(.SHA256SUMS))' \
+              artifacts/payload/windows-package.json
+          fi
+          jq -e --arg digest "$msi_digest" --arg payload "$payload_digest" \
+            '.sha256 == $digest and .repeatedSha256 == $digest and .archiveSha256 == $payload' artifacts/linked/build.json
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends msitools p7zip-full
+          for companion in artifacts/linked/companion.zip "$RUNNER_TEMP/repeated-companion.zip"; do
+            python3 -B tools/rust-qa/prototype/msi/inventory.py artifacts/linked/prototype.msi artifacts/linked/build.json \
+              "artifacts/payload/immich-folder-watch-windows-$ARCH.zip" "$companion" --process-guard \
+              --event-compiler artifacts/payload/message-resource/compiler.json
+          done
+          cmp artifacts/linked/companion.zip "$RUNNER_TEMP/repeated-companion.zip"
+          cd artifacts/linked
+          unzip -p companion.zip inventory.json | jq -e --arg revision "$GITHUB_SHA" '
+            .projectLicenseEvidence as $proof
+            | $proof.revision == $revision and $proof.reviewedSource == true and $proof.reviewedResource == true
+              and $proof.license == "AGPL-3.0-only"
+              and $proof.messageDllSha256 == .installed["ImmichFolderWatchMessages.dll"].sha256'
+          unzip -p companion.zip installer.spdx.json | jq -e '
+            [.files[] | select(.SPDXID == "SPDXRef-MessageSource"
+              or (.fileName | endswith("/ImmichFolderWatchMessages.dll")))] as $messages
+            | ($messages | length) == 2 and all($messages[]; .licenseConcluded == "AGPL-3.0-only")
+              and ([.files[] | select(.licenseConcluded == "NOASSERTION")] | length) == 7
+              and ([.files[] | select(.licenseConcluded == "NONE") | .fileName | split("/")[-1]] | sort)
+                == ["REVISION.txt", "SHA256SUMS"]
+              and any(.files[]; (.fileName | endswith("/README.md")) and .licenseConcluded == "AGPL-3.0-only")
+              and any(.files[]; (.fileName | endswith("/LICENSE")) and .licenseConcluded == "LicenseRef-FSF-Verbatim")
+              and .hasExtractedLicensingInfos[0].licenseId == "LicenseRef-FSF-Verbatim"'
+          sha256sum prototype.msi companion.zip build.json | tee SHA256SUMS
+          sha256sum --strict --check SHA256SUMS
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: private-rust-msi-${{ matrix.label }}-${{ github.sha }}
+          path: artifacts/linked/
+          if-no-files-found: error
+          retention-days: 14

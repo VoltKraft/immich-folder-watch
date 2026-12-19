@@ -1,0 +1,91 @@
+name: Record the original Windows x64 package link inputs
+
+on:
+  push:
+    branches: [rewrite/rust]
+    paths:
+      - '.github/workflows/rust-windows-x64-reference-link.yaml'
+  workflow_dispatch:
+    inputs:
+      reference:
+        description: Archived Windows x64 package
+        type: choice
+        required: true
+        default: '07e3a7ef'
+        options: ['07e3a7ef', '56a25007', '6db1b8ec', 'bcb582c1', 'd0e8d92e', '589014bd']
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    if: github.ref == 'refs/heads/rewrite/rust'
+    runs-on: windows-2025
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        role: [desktop, worker]
+    env:
+      NATIVE_TARGET: x86_64-pc-windows-msvc
+      REFERENCE: ${{ github.event_name == 'push' && '07e3a7ef' || inputs.reference }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Keep the observer separate from the archived compiler checkout
+        shell: pwsh
+        run: |
+          $observer = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'ifw-link-observer')
+          $pins = @{
+            'reference_link.py' = '308bcd92885d3b46738047571f708ba5cfea3e452493d0aef6c4c552798e9d56'
+            'coff_inputs.py' = 'f44b78b9897206ad1897aab46b351d09b8b3744b9bff1c5206d1658a2650f539'
+          }
+          foreach ($file in $pins.Keys) {
+            $source = Get-Content "tools/rust-qa/prototype/offline/windows/$file" -Raw -Encoding utf8
+            $bytes = [Text.Encoding]::UTF8.GetBytes($source.Replace("`r`n", "`n"))
+            if ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)) -ne $pins[$file]) {
+              throw "Unexpected observer: $file"
+            }
+            [IO.File]::WriteAllBytes((Join-Path $observer.FullName $file), $bytes)
+          }
+          switch -CaseSensitive ($env:REFERENCE) {
+            '589014bd' { $revision = '589014bd62d2fed1c67958b826e7429aeced0bf1' }
+            'd0e8d92e' { $revision = 'd0e8d92e854256ad7416fcade700aa41049c9293' }
+            'bcb582c1' { $revision = 'bcb582c189ec9a4f81e98ce75241614e716cdd5d' }
+            '6db1b8ec' { $revision = '6db1b8ece884a478711654c55f791936b1730699' }
+            '56a25007' { $revision = '56a250079d0ebbe4f2751c9714648ad801ea706e' }
+            '07e3a7ef' { $revision = '07e3a7efc245916cccf2236985b6cb91d56fd93c' }
+            default { throw 'Unknown reference package' }
+          }
+          git switch --detach $revision
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "REPLAY_REVISION=$revision" >> $env:GITHUB_ENV
+
+      - name: Install the pinned compiler
+        shell: bash
+        run: bash tools/rust-qa/install-toolchain.sh "$NATIVE_TARGET"
+
+      - name: Compile the archived product and record its native linker inputs
+        id: capture
+        shell: pwsh
+        run: |
+          . ./tools/rust-qa/enter-windows-build.ps1 -Architecture x64
+          $version = Get-ChildItem "$env:RUNNER_TOOL_CACHE/Python" -Directory |
+            Where-Object { $_.Name -match '^3\.13\.\d+$' } |
+            Sort-Object { [Version]$_.Name } -Descending | Select-Object -First 1
+          if (-not $version) { throw 'Python 3.13 is required for the Windows COFF index.' }
+          python -B "$env:RUNNER_TEMP/ifw-link-observer/reference_link.py" ${{ matrix.role }} artifacts/rust/reference-link/${{ matrix.role }} --revision "$env:REPLAY_REVISION" --index-python "$($version.FullName)/x64/python.exe"
+          exit $LASTEXITCODE
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && (success() || (steps.capture.outcome == 'failure' && hashFiles('artifacts/rust/reference-link/*/comparison.json') != '')) }}
+        with:
+          name: windows-x64-link-${{ env.REFERENCE }}-${{ matrix.role }}-${{ github.sha }}
+          path: |
+            artifacts/rust/reference-link/${{ matrix.role }}/comparison.json
+            artifacts/rust/reference-link/${{ matrix.role }}/index.json
+          if-no-files-found: error
+          retention-days: 14

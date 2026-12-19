@@ -153,15 +153,22 @@ public sealed class RealtimeTransportSecurityTests
         var field = typeof(ImmichRealtimeClient).GetField("_socket", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
         var socket = Assert.IsType<SocketIOClient.SocketIO>(field.GetValue(client));
         socket.Options.ReconnectionDelayMax = 1;
-        socket.Options.ConnectionTimeout = TimeSpan.FromMilliseconds(100);
+        // A 100 ms timeout can expire before the listener continuation runs,
+        // leaving a second pre-stop attempt queued as a false positive.
+        socket.Options.ConnectionTimeout = TimeSpan.FromSeconds(2);
+        var reconnect = server.AcceptTcpClientAsync(timeout.Token);
         disconnect.SetResult();
-        await serving;
-        using var stalledReconnect = await server.AcceptTcpClientAsync(timeout.Token);
+        using var stalledReconnect = await reconnect;
+        using var reader = new StreamReader(stalledReconnect.GetStream());
+        var request = await reader.ReadLineAsync(timeout.Token);
+        Assert.StartsWith("GET /socket.io/?", request);
+        Assert.False(server.Pending(), "Another reconnect was queued before Stop.");
 
         await client.StopAsync(timeout.Token);
+        await serving;
         // Observe beyond the bounded attempt timeout: its failed handshake may
         // finish asynchronously after Stop has disposed that scope.
-        using var observation = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+        using var observation = new CancellationTokenSource(socket.Options.ConnectionTimeout + TimeSpan.FromSeconds(1));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
         {
             using var unexpected = await server.AcceptTcpClientAsync(observation.Token);

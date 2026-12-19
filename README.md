@@ -222,8 +222,21 @@ settings, and deletion behavior for each mode.
 - [Architecture](./docs/architecture.md)
 - [Troubleshooting](./docs/troubleshooting.md)
 - [Development](./docs/development.md)
+- [Rust development in Codex Cloud](./docs/rust/codex-cloud.md)
 - [Project brief and selected scope](./docs/project.md)
 - [Project status and next action](./docs/status.md)
+- [Run the local Rust prototype on Windows x64 and GNOME Linux x64](./docs/rust/prototype.md)
+- [Rust rewrite and migration plan](./docs/rust-rewrite-plan.md)
+- [Reusable Rust desktop standard](./docs/rust-desktop-standard.md)
+- [Rust implementation acceptance record](./docs/rust/acceptance.md)
+
+The full Rust candidate and reusable desktop foundation are being developed on
+`rewrite/rust`. The released application continues to use .NET/WPF/Avalonia.
+The Rust prototype is tested on Windows x64 and Linux x64 with GNOME.
+**Windows ARM64 and Linux ARM64 are experimental for Rust.** Each requires
+a successful package build. Runtime and upgrade testing on ARM64 is optional.
+See the [Rust release targets](./docs/project.md#rust-release-targets).
+Publication and replacement of the shipping product require a separate decision.
 
 For Codex-assisted work, start at [AGENTS.md](./AGENTS.md). Discuss an idea or
 request a concrete change; Codex maintains the plan and status. Once a milestone

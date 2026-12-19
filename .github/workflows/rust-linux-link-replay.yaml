@@ -1,0 +1,163 @@
+name: Verify native objects in both private Linux x64 executables
+
+on:
+  push:
+    branches: [rewrite/rust]
+    paths:
+      - '.github/workflows/rust-linux-link-replay.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  reconstruct:
+    if: github.ref == 'refs/heads/rewrite/rust'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      REVISION: 07e3a7efc245916cccf2236985b6cb91d56fd93c
+      NATIVE_TARGET: x86_64-unknown-linux-gnu
+      CARGO_HOME: ${{ github.workspace }}/artifacts/rust/cargo-home
+      REVIEW: artifacts/rust/combined-profile/runs/candidate
+      OUT: artifacts/rust/candidate
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Fetch only the original x64 input archive from run 50489928469
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17309764893/zip" > inputs.zip
+          echo 'a8c4060b1fe0e66db972789aa6f1510f0deaa80c734bfc87be36e39e50872c4e  inputs.zip' | sha256sum --strict --check
+
+      - name: Fetch three pinned observers separately from the original build inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -m 700 "$RUNNER_TEMP/audit"
+          cd "$RUNNER_TEMP/audit"
+          for file in hosted_link.py native_link_map.py linked_objects.py; do
+            gh api -H 'Accept: application/vnd.github.raw+json' \
+              "repos/$GITHUB_REPOSITORY/contents/tools/rust-qa/prototype/offline/$file?ref=$GITHUB_SHA" > "$file"
+          done
+          sha256sum --strict --check - <<'OBSERVERS'
+          a4356595ad8840f9f358e8f43e70da4e64cf90d7b860e54b1afebff960999d2c  hosted_link.py
+          661185206bf311de0bc94a79d632f8e7f45b1b4ccdd71b101aceeb0d1f413681  native_link_map.py
+          c89dd0e466a07700f8e5b3fb1ce78fee13439779984e5c2564ee00208b04e5ff  linked_objects.py
+          OBSERVERS
+          chmod 444 *.py
+
+      - name: Restore one Git commit and the original crate and font caches
+        run: |
+          test "$PWD" = "$GITHUB_WORKSPACE"
+          test -z "$(ls -A)"
+          kit="$RUNNER_TEMP/inputs/candidate"
+          unzip -q "$RUNNER_TEMP/inputs.zip" 'candidate/*' -d "$RUNNER_TEMP/inputs"
+          (cd "$kit" && sha256sum --strict --check --ignore-missing SHA256SUMS)
+          git init --quiet --template=
+          printf '%s\n' "$REVISION" > .git/shallow
+          git index-pack --stdin < "$kit/project.pack"
+          git checkout --quiet --detach "$REVISION"
+          git fsck --full --no-dangling
+          tar -xf "$kit/originals.tar"
+          git diff --exit-code HEAD
+          test ! -e "$REVIEW"
+          test ! -e "$OUT"
+          mkdir tools/rust-qa/gui/artifacts
+
+      - name: Install native build tools
+        id: setup
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          # Replay uses only Ubuntu packages. Unrelated runner feeds can reject index requests.
+          ubuntu_sources=/etc/apt/sources.list.d/ubuntu.sources
+          test -s "$ubuntu_sources"
+          ubuntu_only=(-o "Dir::Etc::sourcelist=$ubuntu_sources" -o Dir::Etc::sourceparts=-)
+          sudo apt-get "${ubuntu_only[@]}" update
+          sudo apt-get "${ubuntu_only[@]}" install --yes --no-install-recommends build-essential binutils pkg-config \
+            bubblewrap flatpak ostree desktop-file-utils python3-gi gir1.2-glib-2.0 gir1.2-gdkpixbuf-2.0 librsvg2-common
+          /usr/bin/python3 -B - <<'PYTHON'
+          import gi
+          gi.require_version('GdkPixbuf', '2.0')
+          from gi.repository import GdkPixbuf
+          icon = 'packaging/flatpak/icons/scalable/apps/io.github.voltkraft.immich-folder-watch.svg'
+          GdkPixbuf.Pixbuf.new_from_file(icon)
+          PYTHON
+          bash tools/rust-qa/install-toolchain.sh "$NATIVE_TARGET"
+          echo "$GITHUB_WORKSPACE/artifacts/rust/toolchain/bin" >> "$GITHUB_PATH"
+          bash tools/rust-qa/hosted-linux-namespace.sh prepare
+
+      - name: Recreate the dependency graph and both packages in a networkless namespace
+        run: |
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          test "$PWD" = "$GITHUB_WORKSPACE"
+          test ! -e artifacts/rust/prototype-release-target
+          # Both Cargo fingerprints and the source directory must match the ordinary build.
+          bwrap --unshare-all --clearenv --die-with-parent --new-session \
+            --ro-bind "$RUNNER_TEMP/audit" /audit \
+            --ro-bind /usr /usr --ro-bind /etc /etc \
+            --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+            --proc /proc --dev /dev --tmpfs /tmp --tmpfs /run --dir /var/tmp --dir /tmp/home \
+            --ro-bind "$PWD" "$PWD" --bind "$PWD/artifacts/rust" "$PWD/artifacts/rust" \
+            --bind "$PWD/tools/rust-qa/gui/artifacts" "$PWD/tools/rust-qa/gui/artifacts" \
+            --setenv HOME /tmp/home --setenv TMPDIR /tmp --setenv LANG C.UTF-8 \
+            --setenv PATH "$PWD/artifacts/rust/toolchain/bin:/usr/bin:/bin" \
+            --setenv CARGO_HOME "$CARGO_HOME" --setenv CARGO_NET_OFFLINE true \
+            --chdir "$PWD" -- /bin/bash -euo pipefail -s -- "$REVISION" "$REVIEW" "$OUT" <<'OFFLINE'
+          revision=$1 review=$2 out=$3
+          /usr/bin/python3 -B -c 'import socket; assert {name for _, name in socket.if_nameindex()} == {"lo"}'
+          /usr/bin/python3 -B tools/rust-qa/workspace_sources.py x86_64-unknown-linux-gnu > /dev/null
+          /usr/bin/python3 -B -c 'import runpy; runpy.run_path("tools/codeql-rust/stage.py")["prepare_gui"](False)'
+          /usr/bin/python3 -B tools/rust-qa/native-notice-input.py cache
+          /usr/bin/python3 -B tools/rust-qa/combined-profile/run.py --output "$review"
+          proto=tools/rust-qa/prototype
+          evidence=/tmp/native-link
+          /usr/bin/python3 -B /audit/hosted_link.py --evidence "$evidence" -- "$revision" --arch x86_64 --consumer \
+            --replay-stage "ifw-prototype-build-${revision:0:8}" \
+            --notices "$review/inventory.json" --output "$out/portable"
+          # Raw linker archives and maps stay in the temporary namespace.
+          mkdir "$out/link"
+          cp "$evidence"/{result,object-index,linked-objects}.json "$out/link/"
+          archive="$out/portable/immich-folder-watch-linux-x64.tar.gz"
+          read -r digest _ < <(sha256sum "$archive")
+          /usr/bin/python3 -B "$proto/flatpak/build.py" --revision "$revision" --arch x86_64 \
+            --archive "$archive" --sha256 "$digest" --notices "$review/inventory.json" --output "$out/flatpak"
+          OFFLINE
+
+      - name: Remove the private namespace helper
+        if: always() && steps.setup.outcome != 'skipped'
+        run: bash tools/rust-qa/hosted-linux-namespace.sh cleanup
+
+      - name: Compare all three results with the original package and its archived manifest
+        run: |
+          output="$PWD/$OUT"
+          kit="$RUNNER_TEMP/inputs/candidate"
+          cd "$output"
+          sha256sum --strict --check - <<'SUMS'
+          d670afd2126e872d5eca218dfadaba6476ed0b42401fcfe5dd9a2eea0a61b614  portable/immich-folder-watch-linux-x64.tar.gz
+          8cacbd4de654d40915e564479139d37e72978320c03aaf4eab11f8bade525009  flatpak/build.json
+          6bc6044430d86c8b5d80c4b2dfeaa5e61fb2bf44dfd7e99a7be89767cb086f97  flatpak/immich-folder-watch.flatpak
+          SUMS
+
+          cp "$kit"/{project.pack,originals.tar,native-packages.txt,SHA256SUMS} .
+          sha256sum --strict --check SHA256SUMS
+          dpkg-query -W > replay-packages.txt
+          sha256sum SHA256SUMS replay-packages.txt
+          cd link
+          sha256sum result.json object-index.json linked-objects.json | tee SHA256SUMS
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-x64-linked-objects-${{ github.sha }}
+          path: |
+            artifacts/rust/candidate/SHA256SUMS
+            artifacts/rust/candidate/link/SHA256SUMS
+            artifacts/rust/candidate/link/result.json
+            artifacts/rust/candidate/link/object-index.json
+            artifacts/rust/candidate/link/linked-objects.json
+          if-no-files-found: error
+          retention-days: 14

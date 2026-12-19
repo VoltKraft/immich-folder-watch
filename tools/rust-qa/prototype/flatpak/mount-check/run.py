@@ -1,0 +1,127 @@
+"""Start one private bind-mount probe or an isolated GNOME comparison."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+from volume import Drive, digest, identity, lock_errno, require_absent, require_private
+
+HERE = Path(__file__).resolve().parent
+REVISION = '07e3a7efc245916cccf2236985b6cb91d56fd93c'
+BINARIES = {
+    'immich-folder-watch': '71e7f256f51fc938a9948662d924df7b8d70dffc1434909d2368adda9941a4a4',
+    'immich-folder-watch-worker': 'eeb322300b685aff6f16ce06bb6df38fe0f451fc6093be9b0ed6659e1fed7dfb',
+}
+PROVIDER = {
+    'documents': 'd58417869c6961c5ea318744b563ec728fa6101af9e228a83dd332ac371f90b6',
+    'stock-38': 'dd0b626dd10ac8673482fb00f7dcd733dad723aba0781dd8bd4966eaa1b753b1',
+}
+
+
+def probe(work):
+    drive = Drive(work)
+    photo = drive.camera/'old.jpg'
+    photo.write_bytes(b'isolated bind mount check')
+    source = drive.slot/'Camera'
+    with drive.mounted() as first:
+        old = source/photo.name
+        assert not lock_errno(old) and old.samefile(photo)
+        with old.open('rb') as held:
+            drive.detach()
+            require_absent(source)
+            assert held.read() == photo.read_bytes()
+            second = drive.attach()
+            assert first != second and old.samefile(photo)
+            assert os.path.samestat(old.stat(), os.fstat(held.fileno()))
+    return dict(probeOnly=True, mountIds=[first, second], restored=identity(photo),
+                sha256=digest(photo), detached=True)
+
+
+def inside(args):
+    require_private()
+    work = Path(os.environ['HOME']).parent
+    if args.mode == 'probe':
+        result = probe(work)
+    else:
+        assert os.readlink('/proc/self/ns/net') != os.environ['IFW_BEFORE_NET']
+        assert os.environ.get('DBUS_SESSION_BUS_ADDRESS') and os.environ['XDG_RUNTIME_DIR'] == str(work/'xdg_runtime_dir')
+        sys.path.insert(0, str(HERE.parents[1]))
+        import gnome_desktop
+        import gnome_upload_queue_order
+        from unittest.mock import patch
+        from observer import observe
+        result = dict(revision=REVISION, executables=BINARIES, mode=args.mode)
+        def trial(*parameters):
+            observe(*parameters, evidence=result, expected_provider=PROVIDER.get(args.mode))
+        # Reuse the deferred-launch observer slot so no default watcher starts.
+        with patch.object(gnome_upload_queue_order, 'verify', trial):
+            gnome_desktop.private_trial(args.exe, args.output, work, False, False, False, None, False,
+                                        queue_order=args.mode)
+        assert result['finished']
+    (args.output/'result.json').write_text(json.dumps(result, indent=2) + '\n')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--mode', choices=['probe', 'native', *PROVIDER], required=True)
+    parser.add_argument('--exe', type=Path)
+    parser.add_argument('--patched-documents', type=Path)
+    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--inside', action='store_true', help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    if not __debug__ or not os.getuid():
+        parser.error('Use an unprivileged account and keep Python assertions enabled')
+    if (args.mode != 'probe') != bool(args.exe) or (args.mode == 'documents') != bool(args.patched_documents):
+        parser.error('Supply --exe for desktop trials and --patched-documents only for documents')
+    if args.inside:
+        inside(args)
+        return
+    if args.exe:
+        args.exe = args.exe.resolve(strict=True)
+        assert args.exe.name == 'immich-folder-watch'
+        assert args.exe.with_name('REVISION.txt').read_text().strip() == REVISION
+        for name, sha in BINARIES.items():
+            assert digest(args.exe.with_name(name)) == sha
+    if args.patched_documents:
+        provider = args.patched_documents.resolve(strict=True)
+        assert digest(provider) == PROVIDER['documents']
+    args.output = args.output.resolve()
+    args.output.mkdir(mode=0o700, parents=True)
+    os.umask(0o077)
+    with tempfile.TemporaryDirectory(dir=args.output if not args.exe else '/tmp', prefix='ifw-mount-') as name:
+        work = Path(name)
+        env = dict(PATH='/usr/bin:/usr/sbin:/bin', LC_ALL='C.UTF-8', PYTHONDONTWRITEBYTECODE='1',
+                   GSETTINGS_BACKEND='keyfile', GIO_USE_VFS='local', XDG_CURRENT_DESKTOP='GNOME',
+                   XDG_SESSION_TYPE='wayland', ATSPI_DBUS_IMPLEMENTATION='dbus-daemon', NO_PROXY='127.0.0.1')
+        for key in ('HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME', 'XDG_RUNTIME_DIR'):
+            path = work/key.lower()
+            path.mkdir(mode=0o700)
+            env[key] = str(path)
+        if args.patched_documents:
+            launcher = work/'test-documents'
+            launcher.symlink_to(provider)
+            service = Path(env['XDG_DATA_HOME'])/'dbus-1/services/org.freedesktop.portal.Documents.service'
+            service.parent.mkdir(parents=True)
+            service.write_text(f'[D-BUS Service]\nName=org.freedesktop.portal.Documents\nExec={launcher}\n')
+        for ns in ('mnt', 'user', 'net'):
+            env['IFW_BEFORE_' + ns.upper()] = os.readlink('/proc/self/ns/' + ns)
+        command = ['unshare', '--user', '--map-current-user', '--keep-caps', '--mount', '--propagation', 'private',
+                   '--pid', '--fork', '--kill-child', '--mount-proc']
+        if args.exe:
+            command += ['--net', '--', 'sh', '-ec', 'ip link set lo up && exec dbus-run-session -- "$@"', 'mount-session']
+        command += [sys.executable, '-B', str(HERE/'run.py'), '--inside', '--mode', args.mode,
+                    '--output', str(args.output)]
+        if args.exe:
+            command.extend(['--exe', str(args.exe)])
+        if args.patched_documents:
+            command.extend(['--patched-documents', str(provider)])
+        with (args.output/'session.log').open('x') as log:
+            subprocess.run(command, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=220)
+    print(args.output/'result.json')
+
+
+if __name__ == '__main__':
+    main()

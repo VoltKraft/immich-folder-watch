@@ -1,0 +1,95 @@
+{
+  "frozenWindowInputs": {
+    "revision": "64fb3cfd0bdf0af71d982c008b4e1f21280c30ff",
+    "editor": "windowsLaunchArguments",
+    "ordinary": [
+      {
+        "main.rs": "7e01d336a3eb6753f5d4fb06ab75db221a9fa41718aa5999f76c8a6a99b47cd6",
+        "native_window.rs": "2730c05904abb398b96a6d84fb7d26cc17ef70ed74e5fbd84c6f84dc5e676082",
+        "graphics.rs": "d13c3087261770a73f3e904d677b71ace1deba6efce47f68061f3a40184d828e"
+      },
+      {
+        "main.rs": "7e01d336a3eb6753f5d4fb06ab75db221a9fa41718aa5999f76c8a6a99b47cd6",
+        "native_window.rs": "cc85b8b7ba902dd343ff6f432ae13fd7f257edbe8217a154e4d5b2d81d1cdac8",
+        "graphics.rs": "318c89e91acf59bb164e3296ef149423e37251c03d0910c84d116a329371f9fc"
+      },
+      {
+        "main.rs": "7e01d336a3eb6753f5d4fb06ab75db221a9fa41718aa5999f76c8a6a99b47cd6",
+        "native_window.rs": "956d9a8e96f5f4410c822a99de2829b8d1c39d8e223c809b1002378a1c55ad15",
+        "graphics.rs": "318c89e91acf59bb164e3296ef149423e37251c03d0910c84d116a329371f9fc"
+      }
+    ]
+  },
+  "editors": {
+    "startupLanguage": {
+      "main": "4edc76ff7af596588264cf0c6ea8d3f55c13bde1eb21b585ce7dc73bd9abf74e",
+      "frameReadyMain": [
+        "0660062611fc6d920fac69b82c793c677e467dcc4881c4ae2ac3e24cc782fcbe",
+        "285d0613ef49348c43f7ac4c80be4b88052a2b9ca3289a2303ccd7c906090b08"
+      ]
+    },
+    "linuxLaunchArguments": {
+      "main": "780e3bec74d44f9ad27ad619c28b38ef4dc7b799c93bc96d734c11f6bf36a08b",
+      "frameReadyMain": [
+        "d091fb951f008ac66e9c92ab6d1fa9ff87d2c8b76ca4189a2fa7f6d7db5c1c1d",
+        "ea78da048bb2b661258d477396e85c8364c76ddf95239bc9189713bfc3288d65"
+      ]
+    },
+    "windowsStartupLanguage": {
+      "main": "58e4950d5d0e855639493552b15ce0e57b61abc68e82bddcb95ec5de43bbfa02",
+      "frameReadyMain": [
+        "726c78c0d301db5dd15083412eb138920f22706aef5eb0d749dacdb631666714",
+        "91401613bb204876c94fa56c9fdad91af7e6808a596c0db913105a8e7c1dfbd0"
+      ]
+    },
+    "windowsLaunchArguments": {
+      "main": "4bfe677a8e5a2faaf049caed781358d58befb3989a5be90b79c416b38a5d5e71",
+      "frameReadyMain": [
+        "62443a6e73f94d1641502b786670b3d65b25c809f55222ca899d911b16271bce",
+        "e369b8b00a60013c4ae407d59ed2f5a2a2f6413b146c1c8091521e6e85e9179e"
+      ]
+    }
+  },
+  "builds": [
+    {
+      "editors": ["startupLanguage"],
+      "retained": {
+        "canonicalLockSha256": "bdda6dc843f34b90bbe9efd99c84e994fd293a5d6ad88c52f6c70ceb8ea97679",
+        "canonicalManifestSha256": "40293313b276c9023e69b75741d356af9388c29f80566a892a2e08c0201d85fb",
+        "retainedLockSha256": "be65e75e02c15396387240cda7fb7dbc2ee178987253cc8a6a40f3a5ef7bcf49",
+        "retainedManifestSha256": "e479402502c6fe5ded823e005b84bc0b73bc7a5934931fc79d240fffe36e0592"
+      },
+      "frameCompilerFiles": {
+        "Cargo.lock": "6e7d2a2e1c6cb9f8b6e44adf8f0ef53bfaa435792330f4fd2da517ef675b3c80",
+        "manifests/native-gui-assessment/Cargo.toml": "9346bfd9ba85a8ffa0d7b021f6590a85ae54011bae06254e284460610d82ffff"
+      }
+    },
+    {
+      "editors": ["startupLanguage", "linuxLaunchArguments"],
+      "retained": {
+        "canonicalLockSha256": "bbc6ba2168c4ac35363a685c85404d526d0af06eb8a49ed04b72d005d5919539",
+        "canonicalManifestSha256": "4a71ed38209d72995c372137fdb153756d5b1ce99192c2f61f9ea5bf5c48f474",
+        "retainedLockSha256": "350317b0d30c1183c9f2e120bf48435b539c9b769d5c746500d1333eee9e6128",
+        "retainedManifestSha256": "691c23948e89da76f7bfda5ca999e6e6f52e49df3e5cfa4b7da18f82ba7b4fc7"
+      },
+      "frameCompilerFiles": {
+        "Cargo.lock": "d0a6ed6e98864fa2ee69df9396f911454508d2232112ebd1018014816b88d587",
+        "manifests/native-gui-assessment/Cargo.toml": "e6f1dff3c9a3547ab3fec9ee0eecb7d638f82f6d051461dd1c625c68b8423072"
+      }
+    },
+    {
+      "editors": ["windowsStartupLanguage", "windowsLaunchArguments"],
+      "windowsYaml": true,
+      "retained": {
+        "canonicalLockSha256": "bbc6ba2168c4ac35363a685c85404d526d0af06eb8a49ed04b72d005d5919539",
+        "canonicalManifestSha256": "1aa374e9c69411aeffabb1889f8856897914b6e65db9d353076a586ea7b0eb59",
+        "retainedLockSha256": "350317b0d30c1183c9f2e120bf48435b539c9b769d5c746500d1333eee9e6128",
+        "retainedManifestSha256": "678af50ca9c60cda22ca16d2dcfbdbcbc371913e11d50b1123aad3f292ef004a"
+      },
+      "frameCompilerFiles": {
+        "Cargo.lock": "d0a6ed6e98864fa2ee69df9396f911454508d2232112ebd1018014816b88d587",
+        "manifests/native-gui-assessment/Cargo.toml": "fdd0f965f51431808a06e6a790217e27a43436f8a7379cab2305a56b33c7b222"
+      }
+    }
+  ]
+}

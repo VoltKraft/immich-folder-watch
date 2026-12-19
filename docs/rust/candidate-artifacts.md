@@ -1,0 +1,1617 @@
+# Private Rust candidate artifacts
+
+## Upload stop at 07e3a7ef
+
+Use [these private inputs](candidate-07e3a7ef-parity.md) for the next local
+Windows x64 and GNOME x64 runs. The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928469)
+and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928554)
+workflows passed at `07e3a7efc245916cccf2236985b6cb91d56fd93c`. Both
+experimental ARM64 builds passed. No ARM64 runtime result is required.
+Keep the [additional source notices](candidate-07e3a7ef-notices.md)
+alongside these private test inputs. Redistribution remains open.
+
+| Original application file | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `b18bc0836512834a78d5a35eb29cf0c9218e8fcb8c8ff4de5e815f67096d609f` |
+| [Windows x64 MSI 0.2.2436](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928554/artifacts/17311164724) | `16b64729c92ac86c15ef4fce7a1b3100db0d58649d9053c2152b75ff0566661a` |
+| [Windows ARM64 MSI 0.2.2436](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928554/artifacts/17312155124) | `4430ee9053e200dd0c474fcee2181554abb3f3f01557d0e308fc6cbacdfb69f1` |
+| Linux x64 portable tar.gz | `d670afd2126e872d5eca218dfadaba6476ed0b42401fcfe5dd9a2eea0a61b614` |
+| Linux x64 Flatpak | `6bc6044430d86c8b5d80c4b2dfeaa5e61fb2bf44dfd7e99a7be89767cb086f97` |
+| Linux ARM64 Flatpak | `b6c9faaec5229905fbae19f3b63df8b27041d65914f720a5a8d783d990d09e9c` |
+
+The [20 original Actions ZIPs](candidate-07e3a7ef.sha256) matched the
+workflow IDs, branch, revision, sizes and SHA-256 digests. Both MSI
+files and receipts match the original linker outputs. The independent
+[receipt reconstruction](candidate-07e3a7ef-parity.md#recreate-the-offline-archive-receipt)
+produced SHA-256 `5063c9e3576038b20f6f4248a66b76a5a8a7266ea9cebb61235c68e531c241e1`.
+Store the following two extra Actions ZIPs intact in `extra/`.
+
+| Observer input | SHA-256 of Actions ZIP |
+| --- | --- |
+| [Windows x64 workspace at 07e3a7ef](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928481/artifacts/17311165570) | `61350220f015c828d56c674cdbb361d885c464e1b331d666d7554bc9a4d321ad` |
+| [Device fixture at 2507487f targeting 07e3a7ef](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50490025061/artifacts/17310273971) | `d630db03af2e74ec331661df1f3d587df3949c1496b3cb217b67852788991da9` |
+
+Keep the previous x64 MSI as the upgrade predecessor only. The standalone
+0.1.4 comparison requires its own historical inputs and a fresh guest.
+The separate Linux host helper is built from `7f3802cd`. Neither the
+diagnostic editor nor the upgrade helper replaces the packaged pair.
+
+## Application paths at `56a25007`
+
+**Excluded** after the [upload shutdown failure](../status.md#stop-during-a-committed-upload-after-56a25007).
+This record describes historical observations only.
+
+The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548905)
+and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548914)
+builds passed at `56a250079d0ebbe4f2751c9714648ad801ea706e`.
+The [20 original archives](candidate-56a25007.sha256) and the separate
+[Windows x64 test archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548823/artifacts/17250317977)
+matched their Actions identifiers, sizes and SHA-256 digests. Both hosted
+GNOME comparisons passed. Both MSIs matched their repeated builds.
+The [runtime comparison](../status.md#verified-package-inputs-at-56a25007)
+covers ten program images and eight compiler roles. ARM64 is experimental.
+Use [6db1b8ec](#directory-revalidation-at-6db1b8ec) for the upgrade comparison.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `0bd25c8d00eb58db765de5901c22c75f07f0e577ca781bdd97d5d9b2dd1ff0ee` |
+| Windows x64 MSI 0.2.2420 | `103ff95f0f83706ca792c918c45ff35d583de570f19fb256d6639ca904f5b461` |
+| Windows ARM64 MSI 0.2.2420 (experimental) | `93c8b68824ac9ada546672fe30ac36897a934611a568543d88d3f247e82d315f` |
+| Linux x64 Flatpak | `1d845ee86c22cc83a1a4c11f1e26718bd870e7295326473ceed1c045a4974a8e` |
+| Linux ARM64 Flatpak (experimental) | `7a163791b0f612230be93f2e200dc7d42a9f451e85c588319e00d8c54575f3d9` |
+
+## Directory revalidation at `6db1b8ec`
+
+The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958277)
+and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958281)
+builds passed at `6db1b8ece884a478711654c55f791936b1730699`. The [20 original archives](candidate-6db1b8ec.sha256)
+and separate [Windows x64 test archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958341)
+matched their Actions identifiers, sizes and SHA-256 digests. Both hosted
+GNOME tests passed. Each MSI matched its second build. Two independent
+inventory comparisons confirmed the native imports and Cargo dependencies
+on all four targets. ARM64 remains experimental. Use the
+[previous package](#gnome-session-monitor-at-bcb582c1) as the upgrade control.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `08a3b72167a356a07083cd7f862f8a119dfdd76bd64f27dab86ec1a6b209076d` |
+| Windows x64 MSI 0.2.2407 | `de9733b1ffb26c8f73268e80dc25796e5d4352450accbe7ba671cfc64900ce6c` |
+| Windows ARM64 MSI 0.2.2407 (experimental) | `8cac4aab55a70418b22ff5a0ab864fb3d172c413b26ecd83c02a04a88949468f` |
+| Linux x64 Flatpak | `56a5807b54f00aefa071efa3210104e50f4cf70cd94fa78cf28e0b71c345737a` |
+| Linux ARM64 Flatpak (experimental) | `81d9fa33addaf1c0d04e22e19db4b3a2220d875f672451a197a7edf29cdfb902` |
+
+## GNOME session monitor at `bcb582c1`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50179344517)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50179344362)
+passed at `bcb582c189ec9a4f81e98ce75241614e716cdd5d`. All [20 original archives](candidate-bcb582c1.sha256)
+matched the Actions IDs, sizes and digests. Both installers matched their
+repeated builds and the companion ZIP inventories. For both Linux targets
+the Flatpak receipts matched the portable archives, programs, compiler
+receipts and notices. Both hosted GNOME checks passed. The separate
+[Windows x64 VM inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50179344301)
+passed their build. The [previous package](#editor-disconnect-at-d0e8d92e)
+remains a control for the installer, Flatpak and logout tests.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `f59827ff29f951bce0e74f66c2f27be5fd320954bd9a6b9d9e77127c84b2260f` |
+| Windows x64 MSI 0.2.2395 | `48fd844128e2589035d08d5692bb5e15adefb66f8f90e29035192a3adc15fd8f` |
+| Windows ARM64 MSI 0.2.2395 (experimental) | `6092709074e82236da363227157b10b8bd9d3ed602243a5c06cc2af4b66b230d` |
+| Linux x64 Flatpak | `45f3c0d5097472dad79243e6e0475d6626529581f354c4b37f8bd8949a1e954c` |
+| Linux ARM64 Flatpak (experimental) | `bce385ca1bf5419f80cc651366b028acafde1ba810dcc2b940118fc718324e61` |
+
+## Editor disconnect at `d0e8d92e`
+
+[Fedora logout during upload](../status.md#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified these packages. Keep them for comparison.
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50066321065)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50066320875)
+passed at `d0e8d92e854256ad7416fcade700aa41049c9293`. All [20 original archives](candidate-d0e8d92e.sha256)
+matched the Actions digests and passed decompression. Both MSI builds
+reproduced their installer hashes and matched the original ZIP inventories.
+Both Flatpak receipts matched the portable archives and executable pairs.
+The separate [Windows x64 VM inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50066321060)
+also passed their build. The [previous package](#windows-hidden-editor-at-bc7b7918)
+remains a comparison for the [missed upload](../status.md#editor-disconnect-during-upload-at-bc7b7918).
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `46cf2230a718d278574aa541a8336fa477cf81d9b77522676f19ccd8e99fcd8b` |
+| Windows x64 MSI 0.2.2370 | `75c979b01b744e2f7109f7b68a0271dbb6e13f3208e9d754d773af9688ba4bb6` |
+| Windows ARM64 MSI 0.2.2370 (experimental) | `cd42580dcca5757f80769fc31ded239ae15331041a95fe14f2790165bd2d557b` |
+| Linux x64 Flatpak | `2e0ec35770afd2990249e57df359487a0bcecf917552e2ae40fadc3f73e8e0c6` |
+| Linux ARM64 Flatpak (experimental) | `3f00634287d1a931f6ff7edaeed77dca88790491bada1ece1defdb032c67f679` |
+
+## Windows hidden editor at `bc7b7918`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49845639446)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49845646064)
+passed at `bc7b7918849bf5d16f182fd3b583315599b774b5`. All [20 original archives](candidate-bc7b7918.sha256)
+matched the Actions digests and passed decompression. Both MSI receipts
+match their original portable packages and repeated builds. Both Flatpak
+receipts match their portable binaries. The [Windows x64 VM inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49845627836)
+are separate. Retain the [prior packages](#windows-retained-activation-at-586c6c36)
+for the installation and performance comparisons.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `c2897b09587def96c2a58cb818705985370f635e9aae9ac08824398676e3a57e` |
+| Windows x64 MSI 0.2.2335 | `76be7a46a7119eabb8bea41f5a8a308174244ff09436502c46c4948b7cfca810` |
+| Windows ARM64 MSI 0.2.2335 (experimental) | `2d08436fc45565bf94dc14debf9924b9c2a75ca2c98ab14e2ac9d4366f068773` |
+| Linux x64 Flatpak | `2f89b3109654f71ab628b5cb7e1a855cc714b404fd38d339410fd1f39a6f7095` |
+| Linux ARM64 Flatpak (experimental) | `4bf074af779e1c4f8d2cbcfa0f1c49a996073f1f49312278bc978904b7b8bb84` |
+
+## Windows retained activation at `586c6c36`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49783497492)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49783502611)
+passed at `586c6c36fd6116e6927dae12b23f188ab5b7ae96`. All [20 original archives](candidate-586c6c36.sha256)
+matched the Actions digests and passed decompression. Both MSI receipts
+match their original portable packages and repeated builds. Both Flatpak
+receipts match their portable binaries. The [Windows x64 VM inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49783486890)
+are separate. Retain the [prior packages](#windows-software-redraws-at-89770be3)
+for the installation and performance comparisons.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `9b42e40cb84b658b6d72a900a9e46d9a7e7a7863f481d8c508ade7d1cee852cf` |
+| Windows x64 MSI 0.2.2326 | `faad55f7ec44cb20d291da9a963e7c2e6019e902defc1b4fafebffa44b9affe1` |
+| Windows ARM64 MSI 0.2.2326 (experimental) | `ef51dab8c8610881f5f373557bb7b150da5b7b0cecc26fead7a39397f085ea56` |
+| Linux x64 Flatpak | `9af5cfd47c68c7a425b17b41fb10ec57a6fcd79da33326423b3d461c0e24efbb` |
+| Linux ARM64 Flatpak (experimental) | `b414b9dc2fb967f52407b0b01b1dedf4548bdc72c7f4e58a4a8452735fdf3aa0` |
+
+## Windows software redraws at `89770be3`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49772082302)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49772087155)
+passed at `89770be31685d810e66b12843d9d9a5d41d1a5ae`. All [20 original archives](candidate-89770be3.sha256)
+matched the Actions digests and passed decompression. Both MSI receipts
+match their original portable packages and repeated builds. Both Flatpak
+receipts match their portable binaries. The [Windows x64 VM inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49772068307)
+are separate. Retain the [prior packages](#windows-scan-rendering-at-eb9e9adb)
+for the installation and performance comparisons.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `7a73c0cac3518aa43fd9bcadf9ae64b76a48e9a275f2c990db9807b072283f1b` |
+| Windows x64 MSI 0.2.2324 | `fba5047a296d0ce5f42cf7e779959a9918d24726c6b9de32d412b7ad855af65f` |
+| Windows ARM64 MSI 0.2.2324 (experimental) | `78e37f9df5c6875732b9db6b0953e73e18b113277696b55b71dd4d3e77de7732` |
+| Linux x64 Flatpak | `2c886bd28ca85282fb9f80dcc15b01e19dddbb161929473e38f46fe33beb18e0` |
+| Linux ARM64 Flatpak (experimental) | `55eb337ca4f8488a1e9844883b4fd2127616c1d7060086d30d2074b79fa2d152` |
+
+## Windows scan rendering at `eb9e9adb`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49760589178)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49760597438)
+passed at `eb9e9adba31ff29759aae2d7de31d744235dcedb`. All [20 original archives](candidate-eb9e9adb.sha256)
+matched the Actions digests and passed decompression. Both MSI receipts
+match their original portable packages and repeated builds. Both Flatpak
+receipts match their portable binaries. The [Windows x64 VM inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49760572271)
+are separate. Retain the [prior packages](#windows-tray-activation-at-3c272064)
+for the installation and performance comparisons.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `36c21423f1a3c0954db4a17c40023a191089ac365131ed0ba38ca7e8a8c679eb` |
+| Windows x64 MSI 0.2.2322 | `a6aa7aca26c96ce85d5ea6f810c44ffc1050df65794b9abb5dcbf273d322369b` |
+| Windows ARM64 MSI 0.2.2322 (experimental) | `befae89215b68872df50fe727a6e928055c6fab7679b47621e7b64723be4005a` |
+| Linux x64 Flatpak | `e4325ce8890c39c2f19e44c6af7766419680b435ad4cd81b96ab46762e87951c` |
+| Linux ARM64 Flatpak (experimental) | `a8466f0e7205c1f6a7f3368ef65df555ea21416b48fb9bda532fb5b36f9aa384` |
+
+## Windows tray activation at `3c272064`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49740849936)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49740854475)
+passed at `3c272064d2a18d5d96035da5ce9e27a22b87c46b`. All [20 original archives](candidate-3c272064.sha256)
+matched the Actions digests and passed decompression. Both MSI receipts
+match their original portable packages and repeated builds. Both Flatpak
+receipts match their portable binaries. The [Windows x64 VM inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49740831620)
+are separate. Retain the [prior packages](#windows-deletion-paths-at-9bd98eb0)
+for the installation and performance comparisons.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `7fbf33f6742d9d62a5cbfbbbc464804837247bae01ad8b37f4202a0b27e7fa28` |
+| Windows x64 MSI 0.2.2319 | `9dcdeed5add27dc79b691bfff66a62cebf0564af3f379ecd60a84fd7d168700c` |
+| Windows ARM64 MSI 0.2.2319 (experimental) | `faeeb6c490d06fe5d0a777346104be43f2f4ccac667df46a06a44ca024f33bc7` |
+| Linux x64 Flatpak | `8458d5d47e6f345242fbc1e377b34c680a2e87087c1285851508db18080505d0` |
+| Linux ARM64 Flatpak (experimental) | `c1e990e65a13ec643e22f62c38923978d1a37b058792979dcd2b3fd7d7c51397` |
+
+## Windows deletion paths at `9bd98eb0`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49710372592)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49710369259)
+passed at `9bd98eb0b94a4d401a4d246d66b240247d0b6395`. The [20 original archives](candidate-9bd98eb0.sha256)
+matched the Actions digests and passed decompression. Both Flatpak receipts
+match their portable binaries. The MSI receipts match the original portable
+packages, installer hashes and repeated builds. The [Windows x64 VM inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49710370094)
+are separate. Retain the [prior packages](#album-recovery-on-a-replaced-drive-at-ebfbe9f5)
+for upgrades and the Windows deletion comparison.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `246bad1612e1b31163df4c112e917048000005b81b2ca262ee2ac822b6955cbc` |
+| Windows x64 MSI 0.2.2313 | `c4805eb99d126e6318c52c2f31ff09a78fc129aafd66e906b628e64904e86f15` |
+| Windows ARM64 MSI 0.2.2313 (experimental) | `cc21df7ebc72378fe207ea1daafd25b2e1636e9352f3ba875b1b37ea8e4e8936` |
+| Linux x64 Flatpak | `24f6d5a4c03853f062f60832bec6ccfdf9fc4247ddb6b815320109e5af9adb7c` |
+| Linux ARM64 Flatpak (experimental) | `d618c39acf18891336b4a0dd47a0bb1400cf31aede968ccbbcb16a2325a91375` |
+
+## Album recovery on a replaced drive at `ebfbe9f5`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49699946393)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49699942423)
+passed at `ebfbe9f5d7c3e378711365d47216f0a448ed8cdc`. The [20 original archives](candidate-ebfbe9f5.sha256)
+matched the Actions digests and passed decompression. Both Flatpak receipts
+match their portable binaries. The MSI receipts match the original portable
+packages, installer hashes and repeated builds. The [Windows x64 VM inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49699920140)
+are separate. Retain the [prior packages](#disconnected-windows-drives-at-83b43f00)
+for upgrades and the interrupted album removal comparison.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `1a51057c7a980f1cf42399bfec626534b69bf8a2de9e1373a6b657677a92af88` |
+| Windows x64 MSI 0.2.2307 | `cbc0c78e52f67c6243b993cf1622315f4097c959d705d148faa442ec599d59b8` |
+| Windows ARM64 MSI 0.2.2307 (experimental) | `91557d2f6eb26a0b1a8652f4aea0d40a9603eaa3c1120c5057a909e5bfcebb20` |
+| Linux x64 Flatpak | `e90cba96724be58cd90186e1a5889c81e3027bb66f15bfefb11320c2185ad353` |
+| Linux ARM64 Flatpak (experimental) | `e543807c7096b659a86f06afd281fe1ad8dc039d46d0e222d5360e8fe9ded32e` |
+
+## Disconnected Windows drives at `83b43f00`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49690458492)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49690454714)
+passed at `83b43f00850439d494ff33454609e686cacbaa27`. The [20 original archives](candidate-83b43f00.sha256)
+matched the Actions digests and passed decompression. Both Flatpak receipts
+match their portable binaries. The MSI receipts match the original portable
+packages, installer hashes and repeated builds. The [Windows x64 VM inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49690437509)
+are separate. Retain the [prior packages](#login-checkbox-confirmation-at-f6ca516c)
+for upgrades and the original drive failure.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `09862cbb1a964233a6342fa2777f4cbdc312fbab7eb78255e4e6a6da30726720` |
+| Windows x64 MSI 0.2.2302 | `0451a7862f71d968b92a34a1b2ec98ec5506c1b904b1b813c59027e1199bf60e` |
+| Windows ARM64 MSI 0.2.2302 (experimental) | `d30bbf75d9ef31502dbd8d23fdb64514f706c5c6c74dd4b965df12e8c28a5cbc` |
+| Linux x64 Flatpak | `7c6a3fbcf9594b926e5409f640856aa26b6953dceb7920827c025afac6a976ae` |
+| Linux ARM64 Flatpak (experimental) | `3491f3bdc27038ca17c3e1bc4dbf25b9adb35722d7943c038ba12f1eb878735b` |
+
+## Login checkbox confirmation at `f6ca516c`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49539238070)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49539230153)
+passed at `f6ca516cc64acf0c6591f03946548c9c3cc12851`. The [20 original archives](candidate-f6ca516c.sha256)
+matched the Actions digests and passed decompression. Both Flatpak receipts
+match their portable binaries. The MSI receipts match the original portable
+packages, installer hashes and repeated builds. The [Windows x64 VM inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49539232245)
+are separate. Retain the [prior packages](#retry-after-a-locked-checkpoint-at-58d54666)
+for upgrade and login comparisons.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `6d4d84bdcea7d970cc07540dacb60b7d6e6ce8526661e7eb7dce659d806243e3` |
+| Windows x64 MSI 0.2.2277 | `6197a600202e71d8c5ee95127df84be1e9dba80edd5fcd2abbb38177c6112ed7` |
+| Windows ARM64 MSI 0.2.2277 (experimental) | `b05e70ae25a0b01b393fd1a631172e389f627f477f42a0d69a46c700636674d2` |
+| Linux x64 Flatpak | `311210d53929074909723cbfc22b044264540abdd57a291784618078dd3bd3a7` |
+| Linux ARM64 Flatpak (experimental) | `7f8edc5c18fd5ec0e5aef33a01d6786e7f016409b5d946327636b01e2da36857` |
+
+## Retry after a locked checkpoint at `58d54666`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49532569373)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49532564435)
+passed at `58d546665ad7dd1b74c445563b025ea3dc1974db`. The [20 original archives](candidate-58d54666.sha256)
+matched the Actions digests and passed decompression. Both Flatpak receipts
+match their portable binaries. The MSI receipts match the original portable
+packages, installer hashes and repeated builds. The [Windows x64 VM inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49532563970)
+are separate. Retain the [prior packages](#additional-source-credits-at-2d37d918)
+for upgrade and retry comparisons.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `5c435c93755ec04e463139aa3cdd3384d4c37a92dcf583a8f45065861b5b04e0` |
+| Windows x64 MSI 0.2.2273 | `ba9d23857294016c1ca555169c94cfc87d2253d8dac1fa5858b416f6ea816c59` |
+| Windows ARM64 MSI 0.2.2273 (experimental) | `0d3b403311b84ca218702b74b4d70182cac50b3c27c229f8e56afbf6e286112b` |
+| Linux x64 Flatpak | `45301a04a5630fbee400aea4c730b23e0c6f226813e3bab0370fb9d2bb7c7b41` |
+| Linux ARM64 Flatpak (experimental) | `853e5923f45daff5cf287f6941da620194bbaf1fa79e0d7f4846ae4187157532` |
+
+## Additional source credits at `2d37d918`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49523445209)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49523439254)
+passed at `2d37d9187c717f32d2100b5fd269165bedfc8515`. All [20 original archives](candidate-2d37d918.sha256)
+matched Actions. The x64 MSI ProductCode is `{EB6D4143-8137-52F6-89CD-08456A580CFF}`.
+Use the [original workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49523451053)
+for the NTFS comparison. Its x64 archive has SHA-256
+`46413c79fc846829f42f25911de9752e47e5a7b8d2c2d5987a6d1d6e088bd508`.
+Retain [the previous pair](#flatpak-login-and-notifications-at-37a79e77) for upgrades.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `5bfeb40760cece0b20525effe3e867d336ec296eeb41624cab036bd49444df53` |
+| Windows x64 MSI 0.2.2269 | `87f3a0430a3b2a203011f21a6881c0fb4a68c696c7b21497780a5005502f8135` |
+| Windows ARM64 MSI 0.2.2269 (experimental) | `1aa78c4f3c3b395b74a066850b54eb95a3ba3cd6ab9187c6a3bc683dc52072c7` |
+| Linux x64 Flatpak | `b99551aa7f256652439177cce97d0bfbb7717364c05ecca941d6133fb527f2d8` |
+| Linux ARM64 Flatpak (experimental) | `b158de8ef0f06a312de9fbc810ffde9619721c63e7959085f68abf3021ec4983` |
+
+## Flatpak login and notifications at `37a79e77`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49513191776)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49513187018)
+passed at `37a79e7706d19b9ec4c5e167e1f9dca2fa01c917`. All [20 original archives](candidate-37a79e77.sha256)
+matched Actions. The x64 MSI ProductCode is `{5CF4523B-EE6D-5BEA-AC53-3BDBBB20B452}`.
+Use the [original workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49513165606)
+for the NTFS comparison. Its x64 archive has SHA-256
+`91928cff8d1ac2c497b8db8c2a438376cdce9a7f8a5386f8ac18d4859be87f65`.
+Retain [the previous pair](#desktop-platform-services-at-bb98cf11) for upgrades.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `ae2d019e6af12c9877bac2574d2e27087d8e3868f8daeae1531d2f7e522ec06c` |
+| Windows x64 MSI 0.2.2264 | `879d690ed2c0710078cb351c9482eace40188b7b8902b9236aa5798ddbd67d27` |
+| Windows ARM64 MSI 0.2.2264 (experimental) | `4a5c78ea7c29a9c8e7adef2bdfcf15768106176287b7d3762cb680fabf64ef89` |
+| Linux x64 Flatpak | `a4375f1f4d18ccc78aab7f8e096b4e567c50a1e1622884e1b216dd05fd230eaa` |
+| Linux ARM64 Flatpak (experimental) | `311805d9bd510feca814677a21550a2ee02739394935b5544a28ab0be02135d3` |
+
+## Desktop platform services at `bb98cf11`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49470142472)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49470146352)
+passed at `bb98cf11ca2b64e9f710f77fe8d7f1dbee013170`. All [20 original archives](candidate-bb98cf11.sha256)
+matched Actions. The x64 MSI ProductCode is `{AABF82AB-C508-5DA7-AE73-00D64B8B29B6}`.
+Use the [original workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49470109889)
+for the NTFS comparison. Its x64 archive has SHA-256
+`619d577183bda0b3fdeae20affae562f1a382386c09567d82952325131f8a576`.
+Retain [the previous pair](#x11-remap-at-00ef48f4) for upgrades.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `c258cb35462ca28c0438a9de4ff6b783cbc410f40ffaebe6a7d97b2a426d6ea0` |
+| Windows x64 MSI 0.2.2255 | `7d4d31521d3fd16096375a078cbeaef441d21a8ac9979389f2637ea8bce5f33a` |
+| Windows ARM64 MSI 0.2.2255 (experimental) | `9024fd15dca7c12c3462d8943c03a26015dba260ec16cf47b81719baffa6fd31` |
+| Linux x64 Flatpak | `b23d89f96ba100ab39cc80a826bed5e9d315c71c4117974a006f0757a2c61d4b` |
+| Linux ARM64 Flatpak (experimental) | `fc981fc9d5130174822135060f3416cfb8a273e0336d352368b926d588722171` |
+
+## X11 remap at `00ef48f4`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49368723206)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49368716860)
+passed at `00ef48f4fca976135323ff8f360a69aab3244cb1`. All [20 original archives](candidate-00ef48f4.sha256)
+matched Actions. The x64 MSI ProductCode is `{B79E051B-0BA9-51A0-A240-6FD75EC3A70F}`.
+Repeat the [installed Xwayland comparison](../../tools/rust-qa/performance/product/README.md)
+with the same eleven limits on the idle host. Record the [three scan times](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#active-source-history-after-a-filter-change)
+and the [offline edit](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#observe-ntfs-names)
+with this pair. Check [recent deletions](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#recent-deletions-across-two-folders)
+in both folder orders. Repeat the [live replacement checks](../../tools/rust-qa/prototype/README.md#replacement-during-the-deletion-interval)
+through expiry. Include the [intervening startup](../../tools/rust-qa/prototype/selection_gap.py)
+after importing the edited Summer photo before accepting the worker.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `887aa3965b51d39ba037f4ef0d24c23e38bfba9b879b4ee443a2c51f5827a018` |
+| Windows x64 MSI 0.2.2237 | `3b4b82c61676891d4f08134b38aa8b1ed4d2916e8d33c0ad485257f6a4b02d67` |
+| Windows ARM64 MSI 0.2.2237 (experimental) | `c55ccbef761c348db257ae7a5e50cc01a8a28f864b75746682c4c81dd75727c1` |
+| Linux x64 Flatpak | `3ec6371048fd0080380035f2abd10755313c4f9f73458564f33622b985d8dbbc` |
+| Linux ARM64 Flatpak (experimental) | `67eb7380c58e40a7abfb6d5b1877361619486beb4827fca7329ffd05d6846772` |
+
+## Vacant excluded names at `567c8472`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49343428738)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49343435874)
+passed at `567c847299727fc1e7bd24791f043bf2f77c0102`. All [20 original archives](candidate-567c8472.sha256)
+matched Actions. The x64 MSI ProductCode is `{6BE6BEC6-7BCB-5855-953A-D8F80E392EE2}`.
+Record the [three scan times](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#active-source-history-after-a-filter-change)
+and the [offline edit](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#observe-ntfs-names)
+with this pair. Check [recent deletions](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#recent-deletions-across-two-folders)
+in both folder orders. Repeat the [live replacement checks](../../tools/rust-qa/prototype/README.md#replacement-during-the-deletion-interval)
+through expiry. Include the [intervening startup](../../tools/rust-qa/prototype/selection_gap.py)
+after importing the edited Summer photo before accepting the worker.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `0c8cf3ddb96c8cefb6b3123eb52910dea1931131d1a5a8f65ca408c1888d269f` |
+| Windows x64 MSI 0.2.2231 | `b9d4dccaa98b19bc4453965fef6d4ad629a807cba50790b0fd12eb1393b79218` |
+| Windows ARM64 MSI 0.2.2231 (experimental) | `ba9fc7869c6f9b2a300a8cfd053a75bc7e41bf554389fdb72ec25460c607b9dd` |
+| Linux x64 Flatpak | `3bb82ef9251b88ddc7b6f0cc71df126089d50d654087c69b8324018a6ccbea62` |
+| Linux ARM64 Flatpak (experimental) | `de12f9eb14c8f62338a89ab0d90c0ff2742af54d0c1d2c30e0b26068dc9e3c3d` |
+
+## Intervening starts at `f69ded14`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49337972743)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49337979936)
+passed at `f69ded148f2eb0fb1e8be85af2441bafe0072266`. All [20 original archives](candidate-f69ded14.sha256)
+matched Actions. The x64 MSI ProductCode is `{FE52E8F4-B7A3-5A74-899D-9130D461557E}`.
+The portable GNOME retry passed after the initial registry rate limit.
+The [vacant name check](../status.md#vacant-excluded-name-at-f69ded14)
+rejected the package before the local Windows trials. Keep the 0.2.2222
+MSI as the preceding Windows comparison.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `60e34d6b12b598944136f202d969be6ae6e3ef88b4f99256bc3dd92b89ae55a5` |
+| Windows x64 MSI 0.2.2228 | `3c3601393e129be8f623bcc35367a04e367969da0213c449acd2b8057474dd90` |
+| Windows ARM64 MSI 0.2.2228 (experimental) | `4b0d96f13d5c408e9b7694e13768ceb7ba64d5dc2bc3d9bd67e05c00b875d286` |
+| Linux x64 Flatpak | `c51b0bdde4ca6c472ac1ed8c025b8ef103b6b776205a15842004c13dce6a9193` |
+| Linux ARM64 Flatpak (experimental) | `7f0f69bf446120065adbafc5cb1e7b1c32da6d03036f3cb4560c7002866edf5a` |
+
+## Library switch and duplicate edits at `7fb475ba`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49318156984)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49318164350)
+passed at `7fb475ba29d8080d4d36cf66206a2e1b81611cf0`. All [20 original archives](candidate-7fb475ba.sha256)
+matched Actions. The x64 MSI ProductCode is `{8365BB7E-CA0F-5DD6-82A7-131747CF05B1}`.
+Record the [three scan times](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#active-source-history-after-a-filter-change)
+and the [offline edit](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#observe-ntfs-names)
+with this pair. Check [recent deletions](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#recent-deletions-across-two-folders)
+in both folder orders. Repeat the [live replacement checks](../../tools/rust-qa/prototype/README.md#replacement-during-the-deletion-interval)
+through expiry before accepting the new worker.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `7c8b262ad576e854984080e6ae5db5fc8c194a1c8ef07b972e38ae5ce900c721` |
+| Windows x64 MSI 0.2.2222 | `8e6e01c6c219c343175dc9adff15225fdbe17981ace44df3ba3039cd9fca8d45` |
+| Windows ARM64 MSI 0.2.2222 (experimental) | `a8c9da9a53b5e7b8e30e9025f60574c95840fac223e0918a50d854098e1008da` |
+| Linux x64 Flatpak | `1c2d195c49c4c4564ababdd6087e44ff760a47a33e01189f9f0f28db6bd1f806` |
+| Linux ARM64 Flatpak (experimental) | `b2f899e6ca4adda7a2e6f442a23a9fa29dd5fa7a8e16f5d760da65176832fbf4` |
+
+## Replacement and cleanup at `11ed12c4`
+
+Rejected after the [library and inbox comparisons](../status.md#library-switch-and-overlapping-cleanup-failures-at-11ed12c4).
+Keep these archives as controls.
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49296623346)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49296637289)
+passed at `11ed12c49f9b434a25fca8cc064bcd7b6e5c44b5`. All [20 original archives](candidate-11ed12c4.sha256)
+matched Actions. The x64 MSI ProductCode is `{66FCB18F-2FB4-5FFD-945E-74EC2089C767}`.
+Record the [three scan times](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#active-source-history-after-a-filter-change)
+and the [offline edit](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#observe-ntfs-names)
+with this pair. Check [recent deletions](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#recent-deletions-across-two-folders)
+in both folder orders. Repeat the [live replacement checks](../../tools/rust-qa/prototype/README.md#replacement-during-the-deletion-interval)
+through expiry before accepting the new worker.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `167908236cbbc63e5aa7e275061e9bbbf9eb40c5ef9c4ff37d34d87558f9990d` |
+| Windows x64 MSI 0.2.2217 | `966b056f43d5ae828fc423b0a37228285f284992eb1b96e854357b6fc89563a3` |
+| Windows ARM64 MSI 0.2.2217 (experimental) | `0e8930c6725a146e26cf0ba05bbfc82e0bac8332bd431b9e9a653049c2e92abf` |
+| Linux x64 Flatpak | `0bb2cacca5b73a27ec01b0e3ee2e126a311e156720cbe3d466c53d69219a97c6` |
+| Linux ARM64 Flatpak (experimental) | `f3600b779dbd762b92e8eb0f383adba29ca1900b81e8a301648cc631afdb11db` |
+
+## Replacement and cleanup at `98a2b39f`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49293282650)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49293288940)
+passed at `98a2b39f2750335d2ca5c110b3a90fb9591d0d53`. All [20 original archives](candidate-98a2b39f.sha256)
+matched Actions. The x64 MSI ProductCode is `{6F25EBE7-4F2D-5A34-BB3F-1F9CE39A92EF}`.
+The [empty album comparison](../status.md#empty-album-failure-at-98a2b39f)
+rejected this build. Retain the Linux x64 portable worker for the
+[interrupted album switch and second edit](../../tools/rust-qa/prototype/README.md#replacement-during-the-deletion-interval).
+The successful experimental builds establish package creation only.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `51fde72f1d2aa917d613a4cd8655256fb5505e0d5c8d3ca6c3c4b4114d7267e5` |
+| Windows x64 MSI 0.2.2215 | `64ba2003b6e5906fa6db3faf1d92f2d0862857eb19ec6b1b42a271b25b046c70` |
+| Windows ARM64 MSI 0.2.2215 (experimental) | `f3ff6deca56eb42ef3d63630e666c692ed3e2346088d0a647d6d07822a597e1a` |
+| Linux x64 Flatpak | `da81f463dd81a89ce3560099dcc00fe21c57e6089a1e8887bfb15a430bb0a580` |
+| Linux ARM64 Flatpak (experimental) | `f974db471a9abc2742e368743ea62731219bd6dc6ff43de5d258daeb9560b86b` |
+
+## Cross-folder deletions at `f20c4f99`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49284650505)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49284655681)
+passed at `f20c4f99ec6b2361dfea179085f974b7c0ea2eac`. All [20 original archives](candidate-f20c4f99.sha256)
+matched Actions. The x64 MSI ProductCode is `{845D70E6-0347-579B-A443-81E5CA3EA03E}`.
+Record the [three scan times](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#active-source-history-after-a-filter-change)
+and the [offline edit](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#observe-ntfs-names)
+with this pair. Check [recent deletions](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#recent-deletions-across-two-folders)
+in both folder orders.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `37a2c7f60e429590c521406aaa6245c6ae6ad42871e11fa67760e8f2eb66de85` |
+| Windows x64 MSI 0.2.2209 | `b2d79a9e682eb2915e45551d81fb2dbf38d4089365841a51be5f52d49afa07e7` |
+| Windows ARM64 MSI 0.2.2209 (experimental) | `a12fc37ff3aa954146e81ba21a3134b1c05f52bafbaf5ead80e17701914eba82` |
+| Linux x64 Flatpak | `d03a310b3f60cae4264a4ad147beb70555cf9ad8a6d49aec0e111ad0252d489b` |
+| Linux ARM64 Flatpak (experimental) | `54b6bcad4f5f48de6b9ca805226aad613c3bc93b41c0580a2bc4689730da3443` |
+
+## ASCII path comparison at `edbe2024`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49235706885)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49235711135)
+passed at `edbe202430b4232cd4c49c5e3728d214f0820b07`. All [20 original archives](candidate-edbe2024.sha256)
+matched Actions. The x64 MSI ProductCode is `{E7FAC3C6-B74F-58CD-AC36-4417E9F356E1}`.
+Record the [three scan times](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#active-source-history-after-a-filter-change)
+and the [offline edit](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#observe-ntfs-names)
+with this pair.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `d918586514e710590d6d83719b2814f551db923eb70b815c1dd0a0b8eb2a2075` |
+| Windows x64 MSI 0.2.2197 | `9b109526059c8dfd1eb2c5215cbd59a2e491d0886f4eb2c174f52e83f126ed4c` |
+| Windows ARM64 MSI 0.2.2197 (experimental) | `b8ee0c48f7d8cabe857bc4a8f085cba287c573f515c36bf15ebdc1c7e76d9d3b` |
+| Linux x64 Flatpak | `a36eb62c1d50bfbee1254891045033da1086006e66b06a829423cbc18c88363c` |
+| Linux ARM64 Flatpak (experimental) | `f4cbf7f557ad4fbf3731124a960d3654c168539887e724665364409f2108e535` |
+
+## Windows album test setup at `01d41985`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49222593780)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49222596682)
+passed at `01d419856ec34dfb4d6ad291c8882dbc5d7aa67f`. All [20 original archives](candidate-01d41985.sha256)
+matched Actions. The x64 MSI ProductCode is `{EC1F1652-101E-5EF0-8519-83C0A74CF33A}`.
+Repeat the [watched and polling cases](../../tools/rust-qa/prototype/README.md#same-folder-renames-without-a-notification) on this revision.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `e72f1b1c381f801f2dc28179a777a12d2847ba70e0f5f17bfd4a36fff8aaae55` |
+| Windows x64 MSI 0.2.2190 | `ca0b2e8d84886c86623f3b89a1afea90d052b1500c26a166a339c48654404c37` |
+| Windows ARM64 MSI 0.2.2190 (experimental) | `ad6ccbb1e8f4dff1b0f02141e7616e38c50a423ac2d3acc689e4b3cd983beb0d` |
+| Linux x64 Flatpak | `e8edf6776e77ed8e5f3f9a2be20ea1d1f54e5d9d5c5da7ed09499614ee7ca65d` |
+| Linux ARM64 Flatpak (experimental) | `3af158c7d4a266c92e8d99410d87feff7d32ef3b87e30cd5a2d1c98174b7b591` |
+
+## Album ownership after blocked moves at `0c18cca7`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49219571881)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49219575013)
+passed at `0c18cca72fdcdac1ca9908f3b77394f2d7177c62`. All [20 original archives](candidate-0c18cca7.sha256)
+matched Actions. The x64 MSI ProductCode is `{CEFBF1C9-FB00-5674-BC78-3D2A2F33BACA}`.
+Repeat the [watched and polling cases](../../tools/rust-qa/prototype/README.md#same-folder-renames-without-a-notification) on this revision.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `980d58d860301a144d568c69fa89cdd2f5d54249384da626e61bb39301ab34c3` |
+| Windows x64 MSI 0.2.2189 | `1e4a34aed91c951778fc864ab7327bb255d412a31d2d6ce95453bfe3deaf58db` |
+| Windows ARM64 MSI 0.2.2189 (experimental) | `63a2d8a85e77bb0b5d709b0c23a9aa8d8134db7072ed1bdb1651c416228ac3ce` |
+| Linux x64 Flatpak | `11dec666d141def1ce48b6ae9893cdde234449da0bc523b9d273bd8994a67c34` |
+| Linux ARM64 Flatpak (experimental) | `21d7f68f9ee4b0f21ea161a1e5ca31db4ebc34cf33408f97716b8b68eca41338` |
+
+## Indexed NTFS renames at `0b717dbc`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49214251320)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49214254795)
+passed at `0b717dbc23217861094403bd0d29c20d08ca4e2e`. All [20 original archives](candidate-0b717dbc.sha256)
+matched Actions. The x64 MSI ProductCode is `{657C1D9D-3E0B-5C81-9A06-B51A0C11D9A2}`.
+Repeat the [watched and polling cases](../../tools/rust-qa/prototype/README.md#same-folder-renames-without-a-notification) on this revision.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `70aedce80743a34b0170d9e58a606787301bb6ba37152e11aa923a559bd0ee8e` |
+| Windows x64 MSI 0.2.2187 | `6c63bfd236d2af043454635018578f0e340e6132ede32ea3081c8487d00e6146` |
+| Windows ARM64 MSI 0.2.2187 (experimental) | `9bf6353728af74af4771f70620877ccf60b3a2d27132c2687a8efb86ff3cebdb` |
+| Linux x64 Flatpak | `0122fcb73c611a9199767b2553905ad75c535e8cb9665fd9a24c214ad5412d39` |
+| Linux ARM64 Flatpak (experimental) | `1b3d9771ab1d3b2b05c603249a05d09034dcc27577e020f4d91324670a70fb05` |
+
+## Album rename conflicts at `d1ef8a39`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49207878212)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49207881163)
+passed at `d1ef8a39f8e51c0bc53666b2eacb09e37447d722`. All [20 original archives](candidate-d1ef8a39.sha256)
+matched Actions. The x64 MSI ProductCode is `{560B3801-6DBB-5B91-97C2-A41E6D6951A3}`.
+Use `635d0c64` for the [two-photo conflict comparison](../../tools/rust-qa/prototype/README.md#a-saved-mapping-at-the-rename-destination).
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `011db50926959a0bb2939695e207b0a8b3409d3cb526b6153ba28687ba97dfef` |
+| Windows x64 MSI 0.2.2184 | `2574e1fbbfdb9e5621acbecec777c693a329e02016dd524772c832f85b3f6287` |
+| Windows ARM64 MSI 0.2.2184 (experimental) | `031ac3f0ea8997a48d0c9698acfb132f55fba7244662978961179818308c7bb6` |
+| Linux x64 Flatpak | `1f0903f0a082e86cacd48f327e45342e604132807c7e333cd06fd3119efd3e8c` |
+| Linux ARM64 Flatpak (experimental) | `2e0ee12ecc0bdc44f613273b29522ec76626d51e4ab200b9d269efc7bcb50d1f` |
+
+## Whole-library histories at `635d0c64`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49204292318)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49204295372)
+passed at `635d0c64ed1022f2ad0df6ce4316b3325ba34e7e`. All [20 original archives](candidate-635d0c64.sha256)
+matched Actions. The x64 MSI ProductCode is `{2FA56B53-1B8B-5B86-A64E-A0E565178007}`.
+Use `49860d2b` for the [large album and file rename comparisons](../../tools/rust-qa/prototype/README.md#large-album-histories-and-local-renames).
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `2c0f9e5b581ac3ca3db7b8ff9624f02b51889628af9d31ec8e973b6e7a9640c5` |
+| Windows x64 MSI 0.2.2182 | `2fcec40a1244a5147896d019207a124c7e61a807267922dfd501af16394adab4` |
+| Windows ARM64 MSI 0.2.2182 (experimental) | `48d1a9981d7f30d89341f944ea83388fe1ba2facecf0da5233123a3fcbb009b0` |
+| Linux x64 Flatpak | `7264bdab80a0248cd71edbcbcff4945dc1957a87c9601cce7711d7f463d6b293` |
+| Linux ARM64 Flatpak (experimental) | `57c0c545d1a69bc5294f7290ed1249ffbed2887e53d58274e996dc7ce6a00061` |
+
+## Active mirror histories at `49860d2b`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49199006134)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49199009179)
+passed at `49860d2b5153e6279359a7bc939666a216916aef`. All [20 original archives](candidate-49860d2b.sha256)
+matched Actions. The x64 MSI ProductCode is `{9442BD43-DFB5-5B5B-B4B3-153C157520DF}`.
+Use `a83ecf87` for the [active mirror comparison](../../tools/rust-qa/prototype/README.md#large-histories-in-an-active-mirror)
+and [desktop controls](../../tools/rust-qa/prototype/gnome_quit_check.md#pause-during-a-check-and-restore-without-a-tray).
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `072445924a5af4b466e2637effef9c566df056f3ceb35f93ad7e77d8f735f987` |
+| Windows x64 MSI 0.2.2180 | `4d685d6ab6b5b2dfd0a3f9bfdc964d8520450a5bfccfafcf8c43376dfc74d0e0` |
+| Windows ARM64 MSI 0.2.2180 (experimental) | `68330dcfc3eb9acfbce42563e97550767b54e47504818c863321e41cf9cedb8b` |
+| Linux x64 Flatpak | `8e6786e586422f347fdec17cefbb6ed5485a81a453e6aa08629252df76f93b1c` |
+| Linux ARM64 Flatpak (experimental) | `b68bb7c45c734f527123b1705c7b883a1803f19205120173206e2527d9a46051` |
+
+## First login history at `a83ecf87`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49188169317)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49188172658)
+passed at `a83ecf87cebfabf171644a777eec9df0002b400d`. All [20 original archives](candidate-a83ecf87.sha256)
+matched Actions. The x64 MSI ProductCode is `{3243CBA5-0617-507F-99E6-15B7EA7FB3F4}`.
+Use the [first import comparison](../../tools/rust-qa/prototype/shipping-handover/changed-donor.md#first-import-before-publication)
+with `49418a6f` as the login control and `9153d990` as the earlier import control.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `ca073e993ce3637c49e5e940bffe67e3a0013e928a47e51b70e215424cf9ed7c` |
+| Windows x64 MSI 0.2.2171 | `d57c30065bd5606d9ba42bbbcb37ee61ef6ed08e80a47b1a8906587f223f67f4` |
+| Windows ARM64 MSI 0.2.2171 (experimental) | `83da0b8110960cc5c288c14687e19cba1d03753cca576f9abae775073ded16d1` |
+| Linux x64 Flatpak | `076719e658bc11b376c6a8516dcea72f7e0b66e2f8e1eaaf2671acaa6a8d7ca7` |
+| Linux ARM64 Flatpak (experimental) | `305e1ab745909598d354eced5273059d66cb8a9b5cb7ecd3985239c65028c9bc` |
+
+## First import before publication at `49418a6f`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49184114237)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49184117082)
+passed at `49418a6fdc5cf8088b27f03eabd72e73af66c2fe`. All [20 original archives](candidate-49418a6f.sha256)
+matched Actions. The x64 MSI ProductCode is `{1E27A4FA-D335-5AE2-96C7-B18E70265096}`.
+Use the [first import comparison](../../tools/rust-qa/prototype/shipping-handover/changed-donor.md#first-import-before-publication)
+with the earlier worker as the control.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `a8d7da6051b47d84eb95ded279e82722c877c2fa22a517d771fb77581671d5c6` |
+| Windows x64 MSI 0.2.2167 | `07e8d4aaa8f9ed35f0a6e76e587eaf07de5b32be3a7d0db1cc2ddfd9858203d9` |
+| Windows ARM64 MSI 0.2.2167 (experimental) | `627663d854af1a933faf75a193e869cc7f599d96f89866765218863b0baa32c7` |
+| Linux x64 Flatpak | `7d76fe3f4d555eb0cdbdeaaaddde38d8c95a1c57896040c429a39e16d56e0c88` |
+| Linux ARM64 Flatpak (experimental) | `14432ce98f4b9ed639544c3347fc055a394165f3f4f27bc1515863913c6b1382` |
+
+## Local edits during album recovery at `9153d990`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49180824338)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49180827152)
+passed at `9153d990cc4868b043839c9288f9c14f4ef56579`. All [20 original archives](candidate-9153d990.sha256)
+matched Actions. The x64 MSI ProductCode is `{23526F36-8089-52A7-93A4-5F6FDA90EC58}`.
+Use the [restored membership comparison](../../tools/rust-qa/prototype/README.md#restoring-membership-before-the-local-move)
+with the earlier worker as the control.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `492fd7b9d23eea8bd2c2c4907a516038f63c73ce2dcfa276499b1c1e8508ea21` |
+| Windows x64 MSI 0.2.2162 | `678141baf7478b1caef8b80355dac2f57f6ab6e4270af1cd9dccd23a426bfe13` |
+| Windows ARM64 MSI 0.2.2162 (experimental) | `32722bd5fac202231f3655c385d233ffc17a71ceb793c41d9cf596505a685bf2` |
+| Linux x64 Flatpak | `01eb578259708fe7aff3339434940bd2a6e0451817f3549c7983d29c3ac2e47e` |
+| Linux ARM64 Flatpak (experimental) | `bbffeed878050a9118d9219a6f506756f54227f8bdbb48dc435bc485dd3ecef6` |
+
+## REUSE declaration and source credits at `b38fec32`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49176426708)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49176430339)
+passed at `b38fec328663985b84575b55d61cb08c5c904332`. All [20 original archives](candidate-b38fec32.sha256)
+matched Actions. The x64 MSI ProductCode is `{74E7DCF7-9402-55BE-A6CF-F7845854B8A3}`.
+Check the [REUSE declaration and author credits](rw02-combined-notices.md#reuse-metadata-and-additional-author-comments)
+against the original source kit.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `e30be87ef190e3d2d872ee373419784f45848aae773f1d563d02a1c401495819` |
+| Windows x64 MSI 0.2.2155 | `116bdbdfbd2d81967ffa9fd83a7a0f38fdb0c66d7e18cae2469662caaee25199` |
+| Windows ARM64 MSI 0.2.2155 (experimental) | `62ab74cc094b17b11d68c14fab5e5f63bedb63f842732c6e42c77f16bfff099c` |
+| Linux x64 Flatpak | `d584d891d8bba212f53713df3913df64e17a05ff1c38cd238bcce1ef0a3fafe4` |
+| Linux ARM64 Flatpak (experimental) | `7e88284e83e9a38f6de1ba40aa06cefa97c2026928af0ef439128f103b32b8d8` |
+
+## Keep interrupted settings during handover at `1782c07f`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49165586120)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49165588739)
+passed at `1782c07f84f89d880aa7639234373b7d5db6f225`. All [20 original archives](candidate-1782c07f.sha256)
+matched Actions. The x64 MSI ProductCode is `{74114F37-51F8-5FB6-8967-2A7AB78DB4E7}`.
+The [upstream files](rw02-combined-notices.md#reviewed-author-comments-and-upstream-files) cover 13 Cargo
+dependencies on Linux and nine on Windows.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `b407a672fdeee94ac62349b7d6440827ccfe2d912727ab628380d993f49931cb` |
+| Windows x64 MSI 0.2.2138 | `0b0e801015e94bb67c4ef488862fba78ac662a3244bc002259a0d2121265aa5a` |
+| Windows ARM64 MSI 0.2.2138 (experimental) | `dbd36abcef3457b1c2f5fac2e87e60eeca324b2616c74da9cfaa1dbc2654d3d6` |
+| Linux x64 Flatpak | `67da32524516e1cf21c2dcb0ba2645e6cf11ed2ffdc56b47268c20b25a33cc3e` |
+| Linux ARM64 Flatpak (experimental) | `022329e3e25216c33eaba12a5ca14cea3f120f8c6239a26154be7a27f592165a` |
+
+## Interrupted imports and settings recovery at `600e58ab`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49163137600)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49163141902)
+passed at `600e58ab6a2d083fbb72faaf840f9a3d32cbd976`. All [20 original archives](candidate-600e58ab.sha256)
+matched Actions. The x64 MSI ProductCode is `{C742ACB3-B321-5B9C-9164-ECD1BD3D8CB6}`.
+The [upstream files](rw02-combined-notices.md#reviewed-author-comments-and-upstream-files) cover 13 Cargo
+dependencies on Linux and nine on Windows.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `ac443404937acebc355ff074eba3937ac9a73ce5c985613c05970e11eee8202a` |
+| Windows x64 MSI 0.2.2135 | `49ede02d96ffcfff25fec79dc1e3bb4da9578a1a0bc3c4e0ad0e589485d1a256` |
+| Windows ARM64 MSI 0.2.2135 (experimental) | `c5bed92bfaa0dfbc5289cad383f9247c7189a135e4b552cd58119b14ef7d12d8` |
+| Linux x64 Flatpak | `8e505db6341f8cab3978073da97d0422757ded966f62b8cece5b53af7b7c41b5` |
+| Linux ARM64 Flatpak (experimental) | `8c3713a1d0a39437e597c1c67a9fb1843ef8544300e29ff39e96ac65398ff442` |
+
+## Additional source credits at `78c47669`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49155964828)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49155967659)
+passed at `78c476695b51adba2a429bcdaad1e8462fb63ecc`. All [20 original archives](candidate-78c47669.sha256)
+matched Actions. The x64 MSI ProductCode is `{9429A261-6979-5ECD-B80C-9A95B500CBAC}`.
+The [upstream files](rw02-combined-notices.md#reviewed-author-comments-and-upstream-files) cover 13 Cargo
+dependencies on Linux and nine on Windows.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `bf963a666ecae11bacfaed53b9cde747be853985edfb593b57904c674de00de9` |
+| Windows x64 MSI 0.2.2126 | `8940705b9e5768ab763f31792cf963aecba2abbde03c9d86372401116d06cfbc` |
+| Windows ARM64 MSI 0.2.2126 (experimental) | `6062069b69749b36f3fc25c4506b2068191deefeb22987f7b7037356efc762f8` |
+| Linux x64 Flatpak | `fc2db67b7ac97be38722576376b16d392ec9fb6186d4cf18e8d64a7c2f31ec0b` |
+| Linux ARM64 Flatpak (experimental) | `fc2124801be00be7ed21425830d0bd1bff834cb407b79c8645e746eb4f54a6d7` |
+
+## Accessible settings lists at `47f0cd28`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49152486312)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49152489642)
+passed at `47f0cd280e290d86ebc2d60e041151a46dea7e20`. All [20 original archives](candidate-47f0cd28.sha256)
+matched Actions. The x64 MSI ProductCode is `{FBDC14FF-2DEE-5357-B841-EC01E23246A8}`.
+The [upstream files](rw02-combined-notices.md#xkb-and-parser-credits) cover nine Cargo
+dependencies on Linux and seven on Windows.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `c80a68982725f2cb271492c58379ed45eb3129fe64c67a0cf1f20230baefde13` |
+| Windows x64 MSI 0.2.2121 | `e660748dbb1257400da689d3dfea2fdce8bcba82229f3080162a0fcb7f8a4270` |
+| Windows ARM64 MSI 0.2.2121 (experimental) | `02c2016d0527f5829ca5048063081a0d8b35f638b3d4211a2e8dcfd896c7580a` |
+| Linux x64 Flatpak | `1c2fbee9197e2b413d4abda82d57a8b8c3d7e14486a3bc3349fd75be5dcea7f9` |
+| Linux ARM64 Flatpak (experimental) | `e25393e665452594de81cf0a8657aadfce21248fb362d8eceef50a5d52dba943` |
+
+## XKB and parser credits at `e9d077f7`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49148595470)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49148598408)
+passed at `e9d077f76a81cac14e33350b6c82d2c8d582cb66`. All [20 original archives](candidate-e9d077f7.sha256)
+matched Actions. The x64 MSI ProductCode is `{B9584F94-8D15-5C5E-8C16-DD6592681AF9}`.
+The [upstream files](rw02-combined-notices.md#xkb-and-parser-credits) cover nine Cargo
+dependencies on Linux and seven on Windows.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `58f089b7141a0afa0f6d3688f3076fe55493fa40e461bb7503ed4085fdd35d40` |
+| Windows x64 MSI 0.2.2113 | `3e2620d2841a992c546948c064f1fd6485b99cc7c48c135f8e825ffca537b140` |
+| Windows ARM64 MSI 0.2.2113 (experimental) | `d08bc9c3d181047bdc19184a5070bbc965e19e25849e6f2dec698b3271d76656` |
+| Linux x64 Flatpak | `94004dc5fcca16d4629347639dec6c088315f11245f1edd22791fa6ed2bc4b32` |
+| Linux ARM64 Flatpak (experimental) | `6767b7e47eef0e5b637b344065ab9582ad5d45179825593acf1bad16f7595d77` |
+
+## Seven upstream files at `e1b3b728`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49143866743)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49143869982)
+passed at `e1b3b728279c123a30ac6ce01f2177bb688e5f4d`. All [20 original archives](candidate-e1b3b728.sha256)
+matched Actions. The x64 MSI ProductCode is `{AAB1C5DD-289A-52CB-8EB5-C093ABB834CB}`.
+This package includes seven [additional upstream files](rw02-combined-notices.md#tectonic-credit-in-cfg_aliases)
+for five Cargo dependencies.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `f776e219270945ebe61577579a2376941cb7cf4e67caf8af57b8b147f72cb27d` |
+| Windows x64 MSI 0.2.2105 | `1a263af41c2614bbeb4f03547511878298de8d781f532b220acd8e55349700b3` |
+| Windows ARM64 MSI 0.2.2105 (experimental) | `eb15810a7d3134a25bd5845ddcde755655e1895b22c30d13c93aa6ae69673d45` |
+| Linux x64 Flatpak | `15f37609afad098e75f9b7f00d37c4e237f0a86078c2d854dac577fa938d53de` |
+| Linux ARM64 Flatpak (experimental) | `9f14783370be84f712b21214c368728f98b4c8c17960857259e5db23ab26ebc7` |
+
+## Four upstream credits at `2f93e483`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49142984326)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49142987400)
+produced four packages at `2f93e483111c521247fe0cb51c6a663974deef40`. The x64 MSI ProductCode is `{1A76EAEB-CF71-5BB1-8155-42F3E0F1D646}`.
+The [19 available archives](control-2f93e483-incomplete.sha256) matched Actions.
+The Linux x64 build job failed after packaging when the registry refused the
+pinned server image. The hosted Immich archive is missing. Both separate
+GNOME jobs passed with the packaged binaries. The [local transfer tests](../status.md#large-imports-and-isolated-immich-at-2f93e483)
+passed with the same x64 worker. The package record is incomplete.
+This control includes the first six upstream notice files. It precedes
+the additional Tectonic credit.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `72c025396cafa650f03e87ef4c31aab0e38f83ca92e81f4ae9292aac33f96b76` |
+| Windows x64 MSI 0.2.2101 | `c0d44a38968af93eec9e29ebf2cf2ab45dfa7411a7d3562dbb19bee35d9375d0` |
+| Windows ARM64 MSI 0.2.2101 (experimental) | `070b727c97b03ca01165cbff9ce691c1de543c802c6c02f639d5b9ce4d650c40` |
+| Linux x64 Flatpak | `05984bfb5a0cfd27d173f67a272e6fa9a2704166f71feb1255e720f601e41b68` |
+| Linux ARM64 Flatpak (experimental) | `59467b30f5031c4602e5b6518213699bf71280815d050c439e9c23cd01e37768` |
+
+## Localized diagnostics at `982ec3a9`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49140652198)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49140655345)
+passed at `982ec3a9725a353a7140da1e1c8948528c978d6e`. All [20 original archives](candidate-982ec3a9.sha256)
+matched Actions. The x64 MSI ProductCode is `{9C592E50-FE44-51EF-8995-AC16AAECA58C}`.
+This control updates scan errors and monitoring messages when the user
+switches languages. It precedes the six additional upstream files.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `1c2471605e71cb52f75f2f6e9d5f1208cd681dda24a30d2eea37013aecea6371` |
+| Windows x64 MSI 0.2.2099 | `ddc1096aca3cd64f0d99d27f06f3a73c57f3719f3529ffdfafd544c3e9bb95b9` |
+| Windows ARM64 MSI 0.2.2099 (experimental) | `2441a1681dc0207aa9a40178576f88ad58a60cfdff26620acea5f27bdea0eea4` |
+| Linux x64 Flatpak | `640f33a5419ace9312ffbae428a1849b8509b48e4d1c7f0356f1dfbb57f47821` |
+| Linux ARM64 Flatpak (experimental) | `2cd92c719aa75d282f88265a689b9f0fb84a4b2c9d3d40e5fc5dab5885199a5e` |
+
+## Scan results at `f6f4ace6`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49139071553)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49139074800)
+passed at `f6f4ace62809893b0fc46ecdb1e3546f495e6058`. All [20 original archives](candidate-f6f4ace6.sha256)
+matched Actions. The x64 MSI ProductCode is `{1CC609EC-AE32-5FB1-AFB9-0D59E72CD15E}`.
+Both editors translate scan counts when the language changes. A manual
+scan waits for a successful worker exit before announcing completion.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `5a45865b6cb619cba8b02024ad51839b19a2e826454757c1fdf6a3b4ab24659e` |
+| Windows x64 MSI 0.2.2097 | `a78071d93c3ab59d270333b2b21b8f6d156ec08ca5840444036605ca218a6719` |
+| Windows ARM64 MSI 0.2.2097 (experimental) | `101d1fd5b530df38e90482e66f10380680849a2e9d505bd06b5bcda9f3c99f43` |
+| Linux x64 Flatpak | `83397a5f2e809aad2cbfec5086a7e7c47085ff5e5339242034d17fae804c6daa` |
+| Linux ARM64 Flatpak (experimental) | `06ac0eb69ee6923c3f2add20c364a3b390d0d6522386c9d0c6d672e8a1626330` |
+
+## Direct folder history at `fea47882`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49133086402)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49133089008)
+passed at `fea47882d9e42d8743e26b331e1b099eb1ec18bf`. All [20 original archives](candidate-fea47882.sha256)
+matched Actions. The x64 MSI ProductCode is `{E3F63ABE-02A3-5D60-AA0F-5F9F2990B4A9}`.
+The Linux worker carries the existing rows to the same directly granted
+folder on a supported portal edit. Compare [the four installed tests](../../tools/rust-qa/prototype/flatpak/README.md#existing-transfer-history-after-a-path-change)
+with the earlier failing control.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `902d328d6592a60e0b93a512780bd546a996b17f8f59a634f9cd5c0131f18aee` |
+| Windows x64 MSI 0.2.2091 | `336ec78f1923bd391c70d41b97f5ca0269cd4b141536ff4868e4df1c9af398bc` |
+| Windows ARM64 MSI 0.2.2091 (experimental) | `03910a8b6a316f5e14473810ed845d9fa682e24109af57801b028434238845f2` |
+| Linux x64 Flatpak | `cfc46d6978809586860e2cc0d0103d483a7100ec197ec20d480484b8b2e8b2b1` |
+| Linux ARM64 Flatpak (experimental) | `60581eba3ddacf39fe081ab2c4a7c40b82b83dbc533c37d9130763966d22e5ea` |
+
+## Tray restart and Quit at `6d89e7d4`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49124042397)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49124045202)
+produced both MSI and Flatpak pairs at `6d89e7d45497f7c485250cc57811d31cc8cd56e1`. All [20 original archives](candidate-6d89e7d4.sha256)
+matched Actions. The first x64 run hit a registry rate limit fetching
+PostgreSQL after packaging. The [second Linux run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49125528632)
+supplied only the isolated Immich reports. Both recorded the original
+packaged worker's SHA-256. Both GNOME jobs passed in the first run.
+The x64 MSI ProductCode is `{4AE44013-E15C-5450-8719-F7636F4194A2}`.
+The editor processes queued commands before starting a replacement
+watcher when an upload finishes during a tray restart.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `c5ce2ce16b8d78cc97efbec1728bca09daea8bf61b0a53b04272b2c7ce7fd052` |
+| Windows x64 MSI 0.2.2079 | `9f0f98d88a82a4e2a241e463c921f431224718429c3c1255a6089bb108dae039` |
+| Windows ARM64 MSI 0.2.2079 (experimental) | `78c592d83a567a0c9c1580593949c47a6a59de5c12110c4436ad1ed45e9d43fa` |
+| Linux x64 Flatpak | `47cf21f527b3455e7166854a1f15febcb03dc25e6247ad0e1ac1f3c0970867f9` |
+| Linux ARM64 Flatpak (experimental) | `3c0f3dfecf64cf2f6e0e97e687f9d5c4fa5c0ff426bae28f11c2c313531b0519` |
+
+## Large import recovery at `659dcc94`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49117965633)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49117968202)
+passed at `659dcc94dbef2d72ad33e375680aad1db17186ba`.
+All [20 original archives](candidate-659dcc94.sha256) matched Actions.
+The x64 MSI ProductCode is `{68810156-5293-5CE9-B239-FE673508F39D}`.
+The worker checks the first sealed snapshot in one bounded SQLite read
+transaction when a large imported mapping exceeds the history cache.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `fd94aa4933bec1badd4acfb75778dcf64e0718f1e663ebd311dfedf05aa9052e` |
+| Windows x64 MSI 0.2.2071 | `db397beb6b479c40d77eb9a27e611b535df881aeae8eb0ef160180c01560c4e3` |
+| Windows ARM64 MSI 0.2.2071 (experimental) | `3303d4c262ddd98a208842ce8c55df01b88fbfbd033a53d52a7ff6fe26e6795e` |
+| Linux x64 Flatpak | `2f0610a90d6a07f918a06a7eb0ede36508949f5bb196cbeff0b46ff539bb41e4` |
+| Linux ARM64 Flatpak (experimental) | `2101a1a66f0ef6ff86b6bffc2bbd63279f8e7940124497c8c3425b7d5ebf724a` |
+
+## Interrupted backup publication at `473eca1e`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49107388850)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49107391421)
+passed at `473eca1e0359b33561aef7531243c9dc78895991`.
+All [20 original archives](candidate-473eca1e.sha256) matched Actions.
+The x64 MSI ProductCode is `{85F5DB5A-D520-5C35-8E34-A0AE0C1FFB9E}`.
+This pair retains the unfinished hard-link pair and verifies fresh sealed generations.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `a2b4dfc0b5e6872dbed03c60f7bcdac1d4820c6a3b3acef6b7b59cfa3fd9ff4d` |
+| Windows x64 MSI 0.2.2061 | `f4a842449db2161cc81f61820bf632ced814568ce71a030519627c32d4ba65fe` |
+| Windows ARM64 MSI 0.2.2061 (experimental) | `6a0f9c0c0c0075be7c403d1900d31654c0a3c2edad70d67ce2a50f05ae37c9c5` |
+| Linux x64 Flatpak | `f411c5ede46b6f6c738a815005b1385b55d38d425b68834b4eb6f6c2be61fa99` |
+| Linux ARM64 Flatpak (experimental) | `1c60694352f3e0f8a6ee6c08849b1fd464952ee7d54e025e14163ae268979316` |
+
+## Unsealed backup recovery at `9334ec76`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49106479808)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49106482395)
+passed at `9334ec7681b2496e6d2447d92a3d2fedfe4abea1`.
+All [20 original archives](candidate-9334ec76.sha256) matched Actions.
+The x64 MSI ProductCode is `{8E8DFF25-D873-575F-AD14-B1F95C3C0E96}`.
+Use this build as a control for process loss with both hard links.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `1372966bd160c15818f5c1acda9f0bd5cdbb722c47004e9f04f5526232d5d2b8` |
+| Windows x64 MSI 0.2.2059 | `2212caca909302a35391eec57090de61656900351e449b69f826abcc78070168` |
+| Windows ARM64 MSI 0.2.2059 (experimental) | `2e8e8f6b83ddb8fdbad8ac47afa0e37cb0dc1cd03204f318581e2ad1ce4b85a2` |
+| Linux x64 Flatpak | `4b32e009323cccbdd657404c0d87e76c1b18304ce44b713c61943de7d574626e` |
+| Linux ARM64 Flatpak (experimental) | `0c83ab54e09e917968dec51a1e42f3c93e536b6a6e5b2cf1d128a4286a1973cf` |
+
+## Fiat author supplement at `de3531ce`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49104006624)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49104008902)
+passed at `de3531ce0c35a39d1c70bb90fb2cb7f1bd9339a1`.
+All [20 original archives](candidate-de3531ce.sha256) matched Actions.
+The x64 MSI ProductCode is `{F067489A-0BBE-51AF-8DD5-A754A1BAE074}`.
+Both hosted GNOME runs passed. The [local import checks](../status.md#restart-after-an-unfinished-copy-or-an-earlier-clock) reproduced two restart failures. This package is a control.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `c3c8391f6d6634a1cf9096042cedbd73fce5de8deb9303354ee70363f8765c77` |
+| Windows x64 MSI 0.2.2054 | `f79c4c5317cff78614ef255bf356cf86573b8aedcc5c426b24767a63a488112b` |
+| Windows ARM64 MSI 0.2.2054 (experimental) | `1deb7bfb3cf88113926314f73a4dfd0ff04dd269395752e1d645f69ea80c0996` |
+| Linux x64 Flatpak | `def3143a1fec109529dcd580ab3f5fd69a5d3a9957ab62b4af7e54796c8b6766` |
+| Linux ARM64 Flatpak (experimental) | `c3ca99b5a5d42739dcd9d28833425c76ce864fe17af3f6b5dac654b57dbe4ff9` |
+
+## Return scope and cleanup history at `a98ebe9e`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49102481842)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49102484881)
+passed at `a98ebe9e3107f53c77af861952ee8de586ef0557`.
+All [20 original archives](candidate-a98ebe9e.sha256) matched Actions.
+The x64 MSI ProductCode is `{1D04D3D2-7D04-53F7-AAF6-B760EA607B47}`.
+The [GNOME checks](../status.md#flatpak-rollback-and-wal-recovery-at-a98ebe9e) exercised rollback with a retained tombstone. Use this package as the interrupted backup and clock control.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `ad86b763958f751c3dee7d14f611ce5bb0e7b8807e3ac57abdc1ff01d296b8bc` |
+| Windows x64 MSI 0.2.2051 | `38f18094a74b5c4b50f984b795b4e437c6e13db40eec1515512197ff9c41f605` |
+| Windows ARM64 MSI 0.2.2051 (experimental) | `e6005fed0d5d9825ebc181f400ab94448dd8c76e1cc38c78dd2232193e8ee934` |
+| Linux x64 Flatpak | `de8c01f754458f86a53dc5b6b4f97da7fa6f2c9ebf5bf6972977b40864fa9621` |
+| Linux ARM64 Flatpak (experimental) | `0e3c378d29c917c74eb6da2c84d8c62036ec303aa23c371b0e20059a704fdae4` |
+
+## Portal cleanup refusal at `0ef64328`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49101179846)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49101182041)
+passed at `0ef64328fecf7b298327c65b54f515d32b588436`.
+All [20 original archives](candidate-0ef64328.sha256) matched Actions.
+The x64 MSI ProductCode is `{8B24B5A9-564E-5454-9962-DA2A994CF85A}`.
+The [GNOME checks](../status.md#packaged-writer-protection-at-0ef64328) exercised both portal providers.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `7bb0d35986269d530a2a45ea4e274641c5c72bb20638938d50621ef6e57f06cd` |
+| Windows x64 MSI 0.2.2049 | `623c3d5b28584682d091527af99f0bd021e783fa9f30fc63627c632e3314ded4` |
+| Windows ARM64 MSI 0.2.2049 (experimental) | `2e4443444a4d9cd2e23bfe7630492f0b22c4114974ed4dd6e53c3f090f12953b` |
+| Linux x64 Flatpak | `daa60e38b1bb6e10ef7cd050776f6076056ab870e027bd4f78a0efd64fedbed3` |
+| Linux ARM64 Flatpak (experimental) | `9a2f6ae43085ab1c28f97c28604cab0cadb0cfdd96a6991432a01ac32d5973f0` |
+
+## Shared writer and session control at `2ecb1c08`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49099629074)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49099631517)
+passed at `2ecb1c082b1f39d5b409adf9af7a44b71c751df6`.
+All [20 original archives](candidate-2ecb1c08.sha256) matched Actions.
+The x64 MSI ProductCode is `{6B053E40-5C57-51B8-9765-4DF926AA0B2A}`.
+Use this intermediate build for the two-session WPF trial. It predates the FUSE cleanup correction.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `543951a2141d423c9ef87dcdad5f4898ed7a36069d297f2be157a4422af725fc` |
+| Windows x64 MSI 0.2.2046 | `4bb1784c39ead7115f8e5d7d8151aedd5a8f378dfc4ee97c81bef8064b715a37` |
+| Windows ARM64 MSI 0.2.2046 (experimental) | `d41caf31808d666439c6f9e7066686fe35568e7c148112f29e2d6cb3af2ddbab` |
+| Linux x64 Flatpak | `3d720c8f91c31b08a1dcc9197cf6c0c72d4116440e765024e9775ac962548c5b` |
+| Linux ARM64 Flatpak (experimental) | `44f893b4ef8c6a2f189232c1d6229a14aba654cbd57cf3940b909cef4125eca1` |
+
+## First scan and graphics recovery at 8eb2be54
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49091075929)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49091079232)
+passed at `8eb2be544443f9dd3c2e6e286bc47cfd100f2144`.
+All [20 original archives](candidate-8eb2be54.sha256) matched Actions.
+The [Windows x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49091057040/artifacts/16666474173)
+matched `34d1689b9aa4b177f521e48ff86b6fd1ee24407a8b265c06a833729cb0c71b1e`.
+The x64 MSI ProductCode is `{3678822D-73F0-576D-881B-48AA60701BAD}`.
+Keep this [affected Linux worker](../status.md#linux-x64-and-the-shared-writer-at-8eb2be54)
+as a private control for deletion after upload.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `689983cea21e315a5fb0cf421707cdfa411274c0022f554299c831d4294eea00` |
+| Windows x64 MSI 0.2.2044 | `e3ec7403630e469d99432232a2140a4fb682228a7833bd8a0fa7774cdeca2cae` |
+| Windows ARM64 MSI 0.2.2044 (experimental) | `eb7d44a7de3a276fbe2820054ac364a7b9bce937756fcfbc5ab07f2ffccd89dc` |
+| Linux x64 Flatpak | `e1218153c13ace7722fcdde860e29cd4e8e2330dc76bede24c9068898ec63b7c` |
+| Linux ARM64 Flatpak (experimental) | `f301c31afb7ca2f334067e72b4abad2ddc960dc99059908c5d8c08b0ea3c42e9` |
+
+## Import capacity and Windows IME at c4612411
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49088344105)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49088346968)
+passed at `c4612411aa52b1e4f570326342305e8452f4096e`.
+All [20 original archives](candidate-c4612411.sha256) matched Actions.
+Both installer inventories and both Flatpak reimports passed.
+The [Linux x64 first scan](../status.md#process-loss-before-the-first-imported-scan)
+remains the control for a lost mapping checkpoint. Use this pair to verify
+the updated Windows composition handling independently of the next fixes.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.2038 | `34542dcd5042228679fcdee4e6214af3bcf6baddb250232ff1f9291c2ef63025` |
+| Windows ARM64 MSI 0.2.2038 (experimental) | `8b4ebe8ee3dfe618eb6edfacc7dd0d5d5e3d622105768fada275ae1e86d49e41` |
+| Linux x64 Flatpak | `d42ca5b449cb146efdf91b02d7be8f0265f84a13e6296f33e08d82ae09838d7e` |
+| Linux ARM64 Flatpak (experimental) | `43d8a23599c2ebb46dbbb0eb2b8aba411124f107e88ffa81da38e0f27b67b12c` |
+
+The [x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49088321500/artifacts/16666295603)
+matched SHA-256 `d97702e20c5b1a66d474c17992faa8cdeb65d7183b54497a12eeab238b45cf8f`.
+The portable ZIP matched `18e46b35c4ade68ccd3350ff08dea9eda4592217c43313464fddb432c0322611`.
+Use x64 ProductCode `{C9DBAACD-44F2-5189-BC20-838275059657}` and
+the authenticated 0.2.2028 and 0.1.4 predecessors on separate guests.
+
+## Tray focus and import retry at 25221fec
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49085539906)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49085542365)
+passed at `25221fec504d627563d0a3a29d1b8dc0cbdf080f`.
+All [20 original archives](candidate-25221fec.sha256) matched Actions.
+Both installer inventories and both Flatpak reimports passed.
+Use this package to check [Windows tray focus](../status.md#windows-tray-focus-after-minimizing-at-df8cb56f)
+with Job Notebook. It predates the receipt capacity and Windows IME fixes.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.2028 | `92a0b51e245eb3c1164b2f17d17afda93b31ac6c6159615e0901cd45e7b276ee` |
+| Windows ARM64 MSI 0.2.2028 (experimental) | `0220f4ffa6d08fb1f806f595b515da9dcac5b20457088e7dcf29d625bbb71f7e` |
+| Linux x64 Flatpak | `4b679c3f265bfaabd20d7b565f21c02823425f267e9f4ec3412752820135d45d` |
+| Linux ARM64 Flatpak (experimental) | `e6bb1ab89c4795b0cfa515a4c091cb7fca4bdf77ea8cf55006bd7d51372098dd` |
+
+The [x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49085528150/artifacts/16664826230)
+matched SHA-256 `45ad6eba11726cc359d62a7499471dfe6286b36582dd4041ee6dcee75e48007f`.
+The portable ZIP matched `0b986afa3541cfa8a268de3c2178f51dda161999f8b1f9767ae8ee65ce5b3306`.
+Use x64 ProductCode `{72D28028-3722-550C-99EE-7B5041253305}` and
+the authenticated 0.2.2020 and 0.1.4 predecessors on separate guests.
+
+## Portable startup protection at db0ade09
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49082302786)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49082304978)
+passed at `db0ade092c6d1b91a3b24a41c5075acbea7eb93c`.
+All [20 original archives](candidate-db0ade09.sha256) matched Actions.
+Both installer inventories and both Flatpak reimports passed.
+The [signed Linux controls](../status.md#portable-startup-and-desktop-checks-at-db0ade09)
+passed. This build still predates the [Windows tray focus correction](../status.md#windows-tray-focus-after-minimizing-at-df8cb56f).
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.2020 | `ded150b017587025b22377d5508722cc8325274c4825933d5f4751df4de0b478` |
+| Windows ARM64 MSI 0.2.2020 (experimental) | `275fde656a981d7c703e4961ea153dba9064cdc04f219c2be86181def7ac4f72` |
+| Linux x64 Flatpak | `791ae4892d31889a3b50622ecdcf2cd28a63f11d52ec21c86a194ac098532733` |
+| Linux ARM64 Flatpak (experimental) | `20b1b0d864f03aa110735acd6c92420feea5a06b993554ccce6468d042abab4e` |
+
+The [x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49082288448/artifacts/16662778027)
+matched SHA-256 `a2525541f5f6951ac9d6a8a5dfde7696bf68c165e9807f0a666b156f282c6fc7`.
+The portable ZIP matched `b8464276919e9f13e8c49892e7e1a9a9ad19c6ed7c90bf27a44136dcca9bd78d`.
+Use x64 ProductCode `{8AFE74C8-16FE-5BEA-B720-9BF6C4A22A34}` and
+the authenticated 0.2.2017 and 0.1.4 predecessors on separate guests.
+
+## Desktop shutdown checks at df8cb56f
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49079849697)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49079852001)
+passed at `df8cb56f1ab5c7d5709d3ae00c2622cc06fcc269`.
+All [20 original archives](candidate-df8cb56f.sha256) matched Actions.
+Both installer inventories and both Flatpak reimports passed.
+The portable GNOME package passed immediate reopening, Quit during a login
+change, Quit during a blocked check and mixed DPI. It predates the
+[portable Linux startup guard](../../tools/rust-qa/prototype/shipping-handover/legacy_reentry.md).
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.2017 | `662ea1575de104dc36f50cab1b1800ca92920d0bca8b9dea806b8a94ae560ec0` |
+| Windows ARM64 MSI 0.2.2017 (experimental) | `498c7b70d22c7fe5e8775f3cc56616104493d2a77fc58fe52322349e4dde2fa1` |
+| Linux x64 Flatpak | `d47e3032275c2f185eb96a4c5d5fcaec1631813ec7a9c969029fabc5433459ab` |
+| Linux ARM64 Flatpak (experimental) | `8f7742504ce631ee34b3da3c29bbb64fad90b90cbf1dd4d1cc62285b3401690a` |
+
+The [x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49079809807/artifacts/16662395543)
+matched SHA-256 `0e44cbd6831c5e3f39ff5b6864aeeea7c14a344698f74fce703381d24370495b`.
+The portable ZIP matched `d8771fe658544066a1d6dd4c9418d49ad86632e6439114f0b66c501dec504797`.
+Use x64 ProductCode `{863B1F0D-513D-52C2-86C7-E5C1DA850487}` and
+the authenticated 0.2.2010 and 0.1.4 predecessors on separate guests.
+
+## Early exit control at 5f8f3644
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49077905652)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49077905678)
+passed at `5f8f36445e48589207b4bf9781de56e44281070e`.
+All [20 original archives](candidate-5f8f3644.sha256) matched Actions.
+Both installer inventories and both Flatpak reimports passed.
+The [Linux registration and scale checks](../status.md#linux-import-and-scale-checks-at-5f8f3644)
+passed. Use this version to reproduce [lost activation](../status.md#closing-and-reopening-the-wayland-editor)
+and the [interrupted login change](../status.md#login-change-during-quit).
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.2010 | `610f13ae085091ff4dfcbecf5f10e5faca16641d04a0dd4acff0049221367c02` |
+| Windows ARM64 MSI 0.2.2010 (experimental) | `e65f84bfcc467bf63d516cc98de6086ce6813e330bc26ed3f241168350c06fcb` |
+| Linux x64 Flatpak | `ab7f302c9f70395dad616bd7447f13ad1fda8303e31b8f99416e073ccd5460e9` |
+| Linux ARM64 Flatpak (experimental) | `3f9322bf3ce9c4f4032ff1ed622b7fbfabc9367acf1cbef191cf40aaa667facc` |
+
+The [x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49077905586/artifacts/16660549169)
+matched SHA-256 `457c0e31d827818bea47b56b20cdfb514b26451a7b795d0c16c0efbf904aa95b`.
+The portable ZIP matched `7a919090eb62bae9b1464e4fe2f05bce974759b8b9601efabdef5678d5f73865`.
+Use x64 ProductCode `{1988C3C1-1633-5582-A07C-D40FE72DA7B4}` and
+the authenticated 0.2.2002 and 0.1.4 predecessors on separate guests.
+
+## Reserved name control at 6fb3f711
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49075588559)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49075586581)
+passed at `6fb3f71156456944769cf20107ff49a8e343a022`.
+All [20 original archives](candidate-6fb3f711.sha256) matched Actions.
+Both installer inventories and both Flatpak reimports passed.
+The [native GNOME tray checks](../status.md#packaged-gnome-tray-checks-at-6fb3f711)
+passed. Repeat the [reserved name comparison](../status.md#reserved-first-import-names-and-old-profiles)
+on the next x64 packages.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.2002 | `0bb96517cae93e8126844dc36536e1a4cfdad27041d52317f5ef8d7dfd16ccf1` |
+| Windows ARM64 MSI 0.2.2002 (experimental) | `6968dbceee6f7e4b3d3e3f117f57e2849296bd2c49825e8066be293908e08ef5` |
+| Linux x64 Flatpak | `e8baf0e9e88ddd11c1b7e656ccaee03702b935afd75fe267266f657a1776330b` |
+| Linux ARM64 Flatpak (experimental) | `ee2bd6963c5ad0a7613c454d8c904c09be4d89bcb6d69ec3ba03a35553c9dcab` |
+
+The [x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49075576958/artifacts/16660093394)
+matched SHA-256 `b5b708a36b625d8a7de6de725a21200347c1660a7f9657d885fdb9b33f8fed55`.
+The portable ZIP matched `b420857824f9306f01dfa16c8de2c9fe5993cf4508828b24983f64bca7aaed10`.
+Use x64 ProductCode `{4A9A779E-5591-5EA9-B981-E17D092C93A5}` and
+the authenticated 0.2.1996 and 0.1.4 predecessors on separate guests.
+
+## Background startup control at b97c7ae0
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49072751024)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49072751012)
+passed at `b97c7ae074d6597b6717e45e9852e2de5000a122`.
+All [20 original archives](candidate-b97c7ae0.sha256) matched Actions.
+Both installer inventories and both Flatpak reimports passed.
+The [Linux imports](../status.md#packaged-linux-imports-at-b97c7ae0) and all
+11 installed GNOME limits passed. The [tray startup change](../status.md#tray-availability-during-background-startup)
+requires a new package on both x64 platforms.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.1996 | `f98386d285e0a5e0dc10e8b8340836d8447e1cc6e85e7a3f7e9d9f49a73007ad` |
+| Windows ARM64 MSI 0.2.1996 (experimental) | `0bbeb567ed39e6a463e260cb7415b55e6e734a59daa7f717f0c57e054d9cb359` |
+| Linux x64 Flatpak | `10bdcfad312977013243d4f4b535d91c833a1243c6167137022d6e451eb2ecfb` |
+| Linux ARM64 Flatpak (experimental) | `7d6adeeb19a6aa842a88de21ee906355279933fedee1f04f4833a100b318a12c` |
+
+The [x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49072751019/artifacts/16659081969)
+matched SHA-256 `5f0e4cc7df5fcff4b4db34e9d4250d3795dc2d5f26932cdb161ba4b6bb44cf2a`.
+The portable ZIP matched `f18aa9221fa2c420d175a63b0e0a28c1e8f21e6000c198f749df42cdb33c12b5`.
+Use x64 ProductCode `{4688EFD3-42AD-54CA-BF50-8BC638429591}` and
+the authenticated 0.2.1986 and 0.1.4 predecessors on separate guests.
+
+## Manual import control at 9c2f5565
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49067672207)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49067672107)
+passed at `9c2f55657fc4bab7fcbfaaf87162adfb2e9d042b`.
+All [20 original archives](candidate-9c2f5565.sha256) matched Actions.
+Both installer inventories and both Flatpak reimports passed. Both
+process guards reproduced exactly. The [manual import control](../status.md#manual-import-and-crowded-data-directory-at-9c2f5565)
+and the installed GNOME close latency prevent acceptance.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.1986 | `fb3fc08be429a0ef9c63f6f9376fc8164523c01d2fe39ffc920620bdf3ae9c97` |
+| Windows ARM64 MSI 0.2.1986 (experimental) | `219867fd3ba5c588337ccd07add8300462015efff16835d8e92a0d359c384649` |
+| Linux x64 Flatpak | `895ddf26d11f0baaecf8240cb247f3283d8be101f203482710a36b49c6bc0b31` |
+| Linux ARM64 Flatpak (experimental) | `baa22e79878e42e616678deba40bd479f1ebaf637539417b140b8264e151f82c` |
+
+The [Windows x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49067672041/artifacts/16656089810)
+matched SHA-256 `ad4e1026d2ad54cce86bebec026f0b8c4b453193497302bb2dade65bf9814b38`.
+The portable ZIP matched `c1cb3efb3e18e53d8fce11dae086428072c3cd5f505ac1a142831e890ca8960a`.
+Use x64 ProductCode `{06134AC5-5660-59B5-AF5F-646E5CFB47EA}` and
+the authenticated 0.2.1978 and 0.1.4 predecessors on separate guests.
+
+## First registration control at 63f54660
+
+The [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49065229277)
+and [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49065229293)
+jobs passed at `63f546602b673800b9d31085280aeb6a538350cf`.
+All [20 original archives](candidate-63f54660.sha256) matched Actions.
+Both MSI inventories and both Flatpak reimports passed. Both process
+guards reproduced. The x64 MSI payload matched the portable ZIP. Four
+altered inventories failed. Independent x64 OSTree verification matched
+the 13 installed files and nested notices. Use these packages to
+reproduce the [competing import](../status.md#concurrent-first-imports-at-63f54660).
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.1978 | `6786a6978ede78a238076ec4f1b2ef572b7414b3e3c8393e23971d47acf52cb2` |
+| Windows ARM64 MSI 0.2.1978 (experimental) | `8526aa2976ac6ff62241ae46afaa71206a4555f874d01bdf01489463902f483a` |
+| Linux x64 Flatpak | `e2ee201b604042f383d39c4ca35d8c3b9caf909dca30ecadc106847144193f6e` |
+| Linux ARM64 Flatpak (experimental) | `de56a44e07ce60e6101110e139cc0061d718a2c6c07fdcdb9983e9e2a6175bc5` |
+
+The [Windows x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49065288469/artifacts/16655823703)
+matched SHA-256 `c941f0b9e9bd41d0ab16cbedaf54654b016dea86bd736773ce03680f019258e6`.
+The portable ZIP matched `dda74bf5c5a36085a0df2adbca486fba20499ecdb571d073c7113fe08583ca12`.
+
+## Import interruption control at dab7a4d5
+
+The [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49061683255)
+and [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49061683254)
+builds passed at `dab7a4d5637924fb013f96e0e300b31bbb11ae06`.
+All [20 original archives](candidate-dab7a4d5.sha256) matched Actions.
+Both installer inventories and both Flatpak reimports passed. The ten
+portable x64 files matched the MSI payload. A missing file, altered
+hash, revision mismatch and repeat digest mismatch were each rejected.
+The [two new interruptions](../status.md#two-further-import-interruptions-at-dab7a4d5)
+rule out using this set as the release candidate.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.1965 | `3e5a4490672dc6015ab6a664a424b008bf5df647857e415df917db96730d40ce` |
+| Windows ARM64 MSI 0.2.1965 (experimental) | `7809ae3b16567cb60e5ed14de9431b9ffeb643af3b58fd8f0fcf296db7487d37` |
+| Linux x64 Flatpak | `0e3709d3657b3a9a2f35110b27c88c185aeecd703848f7022347664665e6f745` |
+| Linux ARM64 Flatpak (experimental) | `480c638ad42365acef702bb20ad20a3b2d701370b8a899c98ea0736786ad18d8` |
+
+The [Windows x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49061683222/artifacts/16654696301)
+matched SHA-256 `64c35eac253a8cba097f03fdeb2c7a6e354cf87ecbbc3503999b792b7ecf37dc`.
+The portable ZIP matched `3f5ac0af6bcea75c10fb265c882e1a905ce873cca226298662495fb2d8fc1393`.
+
+## First installer with the Rust process guard at 77569b9f
+
+The [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49057694082)
+and [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49057693996)
+workflows passed at `77569b9fdd139e4f13fece40d4d0cf8a87a6ce1e`.
+All [20 archives](candidate-77569b9f.sha256) matched Actions. The two
+Flatpak reimports and both [MSI inventories](../../tools/rust-qa/prototype/msi/inventory.md#private-pair-at-77569b9f)
+passed. The x64 MSI payload matched all ten portable files and refused
+the four altered records. Retain the package as a control for the
+[disconnected import](../status.md#disconnected-reservations-at-77569b9f).
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.1948 | `dddad1ebb502ba5a7a04de39d2ae3803ab03faa85c19eb9f78692c53c6523cf7` |
+| Windows ARM64 MSI 0.2.1948 (experimental) | `b85edb400992eabaf9dc41aee18b0df794b5297f827efb64f018abefd67055fb` |
+| Linux x64 Flatpak | `305da79db3d01f5a3f32e10697efe38b173a5035c6201d21d9f145d40d08e2f3` |
+| Linux ARM64 Flatpak (experimental) | `ef4ed77484467e4cb611854e996c81e6cea6b8361818b1dfae48c971eecca6cf` |
+
+The [Windows x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49057694160/artifacts/16652532096)
+has SHA-256 `532f6add05c0a5c87c9e3bc6883f42ef235488a19370ba6018c714ec088bf4a9`.
+The portable ZIP has SHA-256
+`35cdd2a727718efb90d921b86c085a0c020af2f4d057722f9625eaf711a93922`.
+Use the [Linux input archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49057693996/artifacts/16652119149)
+and the [three recorded digests](../../tools/tests/linux_replay_pins.py)
+to check the portable archive, Flatpak receipt and bundle independently.
+
+## Successor reservation packages at 0bbaf0d7
+
+The [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49053375310)
+and [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49053375320)
+workflows passed at `0bbaf0d7ec7cb127a6aab2251c7729a70b2f4d4b`.
+All [20 original archives](candidate-0bbaf0d7.sha256) matched Actions.
+Both installer inventories and both Flatpak reimports passed. The ten
+x64 portable file hashes matched the corresponding MSI entries. The
+new comparison refused a missing file, a changed hash, another revision
+and a different repeat-build digest.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.1932 | `71a4e7207b58ae0f4fdc6a362bcfc5adfdd2146cf086ea1bbfffa190f27e0850` |
+| Windows ARM64 MSI 0.2.1932 (experimental) | `7cdba468e0ba900e08e678f8b73fbe2c67cafcae445f60a0b495a507aea7c1f0` |
+| Linux x64 Flatpak | `e8ba3f8693f253481081ac69cb8b14b9124623a58e903d221b73c7322cb9a3ca` |
+| Linux ARM64 Flatpak (experimental) | `e0ab216c39e844cd9b0d28bbc689d3042766bee50f72398737330bc598bfef03` |
+
+The [Windows x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49053375303/artifacts/16649894692)
+has SHA-256 `ebfb6779e47e5e8b22e72d7127271096b94d30695436ba6c75bf3f59acb2dfdc`.
+The portable ZIP has SHA-256
+`f5630df13bd79f35d68e70aca6289d7bef6695c6a0b941538d096d37c859083c`.
+The NTFS and UNC inputs passed local staging checks. Record actual
+guest observations separately. See the [x64 Linux checks](../status.md#private-linux-packages-at-0bbaf0d7)
+for the input archive and verified helper. The [independent Linux rebuild](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49053375265)
+at this head reproduced the preceding `08551812` package.
+
+## Legacy receipt control at 08551812
+
+The [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49049565872)
+and [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49049565816)
+workflows passed at `08551812640401294e09668d7d0e70f6f52bc3ea`.
+All [20 archives](candidate-08551812.sha256) matched the Actions
+digests. Both Linux packages reimported and both Windows MSI
+inventories passed. Use this revision to reproduce the
+[competing import](../status.md#a-competing-import-with-an-older-receipt).
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.1917 | `8d979ee491a11f464838afee7688b6302653cd77ba782b4cb561a587d6bb0f74` |
+| Windows ARM64 MSI 0.2.1917 (experimental) | `625661fc43b8f6357c2f7cda8a14227fd2864915f25e43b89aa37f032efc4f3d` |
+| Linux x64 Flatpak | `a38ab60588e35587c0dfe4d51827aee614fbe18bcfcf9a94f8831d326e441b53` |
+| Linux ARM64 Flatpak (experimental) | `82a375a785646558b248e06a08aa6082382036ebe35147def1b9646795b57e4c` |
+
+The [x64 Windows workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49049565781/artifacts/16649541111)
+has SHA-256 `a0af4eaec5e935588815f56903e2fa53386725cb7ff683de539370c4df52fc4f`.
+The three harnesses contain the six exact NTFS test names. The portable
+ZIP has SHA-256 `e5be00b4d0da88a2b51ef99ba4456fa9aca962db87c4a157e986626ab91f8078`.
+
+The [Linux x64 input archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49049565816/artifacts/16649356631)
+contains the reference digests for the tarball
+`28ba831822c189ba623b7efcd2bb7bd9c7a44dc31061336f35537eb4789c336d`,
+the receipt `0ba0ee5b9ff3c6eb9aa379eabe1ecf0349c7eac292cb8578609f41c69863125d`
+and the x64 Flatpak. The host helper at `ab0b7922` uses OSTree commit
+`72519c169a841384c8cd8baa1720f700b31a55ca866463c5c92e0bdda4cfb363`.
+
+## Import controls at 448d53b9
+
+The [Linux workflow](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49047051265)
+passed both package builds, the isolated Immich test and both GNOME
+jobs at `448d53b9d669cf6046438e48acc4ed4a20e4ef50`.
+The [x64 input archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49047051265/artifacts/16648495572)
+is pinned for independent reconstruction. Compare the portable
+SHA-256 `045fe54acf1f0859759036b91a8a668544af3c593538b0461706b779e6ebae94`
+and receipt `a4e172464b204ec718d89b76f1ef4b62ba120e8c33ad540f20214f9920a55ca1`
+with the bundle below. The private host helper uses the original
+OSTree commit `6b24399dc7c7bf1cd4dd661ec3f56b8f86771d0d724732947404673a12d6dbb6`.
+
+The [Windows x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49047051361/artifacts/16648420903)
+has SHA-256 `231fc857d87a6b4f6fb016ea9ff7d01039eec671532c61806acd8fe6638f7853`.
+All six exact test names are present in its three selected executables.
+The [Windows package workflow](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49047051371)
+passed both MSI builds and both inventories. All [20 archives](candidate-448d53b9.sha256)
+matched their original Actions digests. The x64 portable ZIP has SHA-256
+`cdb6e2af01f6223116a055ae246ce3b5008f27bc15610846e1d8eaf6553f32e7`.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.1910 | `e2d2a832df39591c8ae27b81383c2b2495a4d8d5d3a451c49be884372b6c5079` |
+| Windows ARM64 MSI 0.2.1910 (experimental) | `04726fb760f2207a4a126dadac79da185ee9e399cd14c04f50bb5f909ef43c5b` |
+| Linux x64 Flatpak | `8e0147575a894bff273c1b1e212ef348f7c20f765167db92816b92c540ad363a` |
+| Linux ARM64 Flatpak (experimental) | `70be78c2c4b0c826af4362df71db96d7c67c5a1d4dad3583dd97a2c8e68df97b` |
+
+## Repeated graphics recovery at 485cd259
+
+The [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49046138464)
+and [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49046138393)
+packages at `485cd2594085c51d0c252f498138a4a43b3eaf83` predate the
+WPF admission change. All [20 archives](candidate-485cd259.sha256)
+matched their Actions digests. The GNOME editor survived two independent
+graphics incidents in one session and passed the second guided import.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.1907 | `e3081753d673b111e3141e48497ccec81f18a1bf4838c9d9874c481c80137e69` |
+| Windows ARM64 MSI 0.2.1907 (experimental) | `17467fa2568d5494b428b9286135f9eb8c78287a49624542cba7543b8598ad1a` |
+| Linux x64 Flatpak | `5402b391e7d4baf3ad49286cc1000deddabcb1bc14b65b640b10643ad292cfea` |
+| Linux ARM64 Flatpak (experimental) | `766217120d8951e80ee26ea5e5db1a70c055f831b9d4be8b7faa50eb82928f87` |
+
+## Recovery control at bfeb00c3
+
+The [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49043879168)
+and [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49043879123)
+workflows passed for `bfeb00c3d15cdc2024698ae82cc0d7e60430f3d4`.
+All [20 original archives](candidate-bfeb00c3.sha256) were downloaded
+and verified before extraction. Retention starts expiring on December 27 UTC.
+The [Windows x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49043879148/artifacts/16646394229)
+has SHA-256 `80b230c206cc1f925974e299a954d2c80a99f293136f85db576c8e82aa993c11`.
+Use this revision to check the first NTFS alignment fix and to reproduce
+the [second graphics failure](../status.md#two-independent-failures-in-the-same-editor).
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.1901 | `e5fc4f53250b15ad723b29724bc601088e9fa2d501df735b45d9f44178b92e7d` |
+| Windows ARM64 MSI 0.2.1901 (experimental) | `cbcb12b3a17cc7028179488f4b74456bfc951b982d5d4781215313619b4a5e1c` |
+| Linux x64 Flatpak | `6977cce6a7a5318cc54161f63ecd48b92193739212d044076ef2aa0dbd6a319a` |
+| Linux ARM64 Flatpak (experimental) | `5d436d25dc8695e3367da9d3e547a6e6f74915e9209b5d95e2e94c21d61eef6c` |
+
+## Replacement build at a531bdfd
+
+The [replacement run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49039754185)
+used `a531bdfd6b57fc6ccd0288ec58f2847142db4e78`. Both Linux package
+receipts and downloaded bundles agreed. The x64 job failed during
+namespace setup after the build. Both hosted GNOME jobs passed.
+See the [local repeat](../status.md#replacement-packages-at-a531bdfd).
+The [Windows run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49039754288)
+passed both compiler, payload, linker and installer inventory jobs.
+Check the [19 original ZIPs](candidate-a531bdfd.sha256) before extraction.
+The failed x64 step produced no hosted Immich report. The local repeat
+is separate. These private packages expire on December 26 UTC.
+
+| Target | MSI 0.2.1895 SHA-256 | Companion SHA-256 |
+| --- | --- | --- |
+| [Windows x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49039754288/artifacts/16645172649) | `7b37d3febfb41bbbd8a00ac5a4431fa43c1a55b4569975acb0f9e9e7b6c4b591` | `5fc0f277e5679a6aa1da776a6e04f7306af5652fc3201bb69196f19fb67264c6` |
+| [Windows ARM64 (experimental)](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49039754288/artifacts/16645367084) | `8c9ca9911898765d14df118686109100283d5875cdc2796a5e4348e3130e43d2` | `b2330d45836122731a3514f8ada530c817f172183d4a0412349b4815c24366d9` |
+
+| Target | Flatpak SHA-256 | Build receipt SHA-256 |
+| --- | --- | --- |
+| Linux x64 | `ef401e5ffdefda580fad7abf8ba3373fdf342b31ba4f2eca940c43ef45661216` | `d76bc34d6012256eeca432f06c6468d45f5dfab83ba5e534d6a6c7142a244db3` |
+| Linux ARM64 (experimental) | `8c4fbfce168d0d6ce4a83d487f0c3a01584a216526d98ae84856868983a9694e` | `2baff21671c81fb78b1760372b7295562beb4dbd343c632011e93f06f6d56f0f` |
+
+## Original comparison packages
+
+The four packages use [`182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d`](https://github.com/VoltKraft/immich-folder-watch/commit/182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d).
+These are short-lived test inputs for [isolated native checks](candidate-checks.md).
+Keep the Windows Server 2025 x64 VM and the Linux x64 GNOME account
+separate from production. Both ARM64 packages are experimental.
+
+- [Windows build and inventory](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733236)
+- [Linux build, reimport and GNOME jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318)
+- [Acceptance status](acceptance.md#candidate-build-evidence)
+
+## Installer files
+
+This table applies only to the [original comparison at `182d21a4`](#original-comparison-packages).
+For another build, use the section for its exact commit and architecture.
+
+Verify the downloaded Actions ZIP first. Extract each archive into its
+own directory. The digests below refer to the inner files. On Windows,
+use the final `private-rust-msi` archive. The intermediate `windows-linked`
+archive lacks the verified companion. Keep that companion and the build
+receipt with the installer.
+
+| Target | File | SHA-256 |
+| --- | --- | --- |
+| Windows x64 | `prototype.msi` | `667e1d660640c410482178618a04f8f83c7745282e398b2e062d9fd05700c170` |
+| Windows x64 | `companion.zip` | `1f3ff4d76299bc3d87032d87fc123357a8a419e5c499ca0581bc38c1552194cd` |
+| Windows ARM64 (experimental) | `prototype.msi` | `45af64fd23ade8b25590a8f1387f3e5ad340cf0ff37f98e798102791be7e5a35` |
+| Windows ARM64 (experimental) | `companion.zip` | `10fcfa09f28de99981293687e3af7ddc25a5b83246aa03a502990050702846ee` |
+| Linux x64 | `immich-folder-watch.flatpak` | `e929ab3d70ebd9ebf2d841dd279d3c1e7f9b4d6d8ff89c3b66ed9e8d5e89f840` |
+| Linux x64 | `immich-folder-watch-linux-x64.tar.gz` | `b32341b8b740d0f217963ba171a928713ecd777223423aae62d189cb527f3ae5` |
+| Linux ARM64 (experimental) | `immich-folder-watch.flatpak` | `7e7e8c1a0a27f24799c06232ee92e8b2adb34301ad2951d1445a538447ed5da7` |
+| Linux ARM64 (experimental) | `immich-folder-watch-linux-arm64.tar.gz` | `697278f9763851fce41b29cab93032cdc9884550149b9b0b7cec1a292c3c2f2d` |
+| Windows x64 | `immich-folder-watch-windows-x64.zip` | `158e70b79fc452e2dc072210a6c215c0a1823d7424f80696461d66bd8316841d` |
+| Windows ARM64 (experimental) | `immich-folder-watch-windows-arm64.zip` | `5ee70f120d0d2ab28c465ecd86eb346372d531bb445189e22018fba844113341` |
+| Linux x64 | `job-notebook` | `19cd692d35924e8bf18737ca86a52d5f3b03da041c5d1ae5ad520ac190d6a0e4` |
+| Windows x64 | `job-notebook.exe` | `52275269be01210467e09178d59f7cad2e5533f84ea2f326767f9a56258a16df` |
+
+## Private Cloud test copies
+
+The following local ZIPs contain unchanged Actions archives, a checksum
+list and staging instructions. The Windows copy includes the MSI, payload,
+compiler and Job Notebook archives. The Linux copy includes the Flatpak,
+portable application, Job Notebook, Immich and GNOME reports. Its
+`control/` directory holds the separate [older Flatpak for the update
+trial](candidate-checks.md#linux-x64-with-gnome). Verify that ZIP using
+the older digest in the checklist. Download the
+source archives separately for disconnected reconstruction. Compare these
+outer digests first and check the contained ZIPs against the list below.
+The copies are temporary Cloud files under
+`artifacts/rust/prototype/182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d/handoff/`.
+They are not published downloads.
+
+| Cloud test copy | SHA-256 |
+| --- | --- |
+| `ifw-windows-x64-182d21a4-private-test.zip` | `d76c24be68ca1a9d1f2608f7160a088b492beb3b09d0f0d2ae6ba75f75ae0cdc` |
+| `ifw-linux-x64-182d21a4-private-test.zip` | `6c6bae07488a90c9cbce3eaf576da3226e5fd7a02ac6cbb834e43f4ec58b9722` |
+| `control/ifw-windows-x64-cf96c667-control.zip` | `45b2b9ae018606951a0389c6eb9c37e672c78958d0d5d7e6bef9e0619616dfe1` |
+
+The Windows control is a separate, unchanged [Actions ZIP](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759253/artifacts/16626400546)
+for the [private MSI upgrade](candidate-checks.md#repeat-the-private-msi-upgrade).
+Use `control/SHA256SUMS` from that directory. The two test kits are unchanged.
+
+## Original Actions ZIPs
+
+The links require repository access. Retention is 14 days. The earliest
+recorded expiry is 2026-12-26 17:17:43 UTC. Each name below has
+`-182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d.zip` appended on download.
+Use the [checksum list](candidate-archives.sha256) in the download directory
+with `sha256sum --check --ignore-missing candidate-archives.sha256`.
+Confirm each intended archive appears with `OK`. The command skips absent
+files. The recorded digests identify the originals even after expiry.
+They cannot recover expired files.
+
+| Archive | Bytes | SHA-256 |
+| --- | ---: | --- |
+| [desktop-consumer-windows-x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733236/artifacts/16628990979) | 4795571 | `51ba6ce08ff639b297dfcc680b3fdb35369eff14545df69a1d9f0d38dbdc3cb1` |
+| [private-rust-msi-arm64-experimental](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733236/artifacts/16629506509) | 31936843 | `cc89e48ca95a3ddab562686c8bb2fe6da63e21fe98a13d18b6bb61ee3f585f5f` |
+| [private-rust-msi-x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733236/artifacts/16629685385) | 32809961 | `9c08cd2983f6e7fa8f770527f2dac81ca47bce3cfaeeb6fca06d9ff654980421` |
+| [windows-compiler-arm64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733236/artifacts/16628976813) | 24251819 | `1375013d056fa65528c7492952b5b160f63e102dedc8b2d0b8a7273baf02b167` |
+| [windows-compiler-x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733236/artifacts/16628303828) | 25084469 | `1d04d709a88596d0981f00ff21f1d406213803ecae7147420a4c3c9e82940300` |
+| [windows-linked-arm64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733236/artifacts/16628704741) | 22058991 | `ac05567f628cb3d63506919fca55278c0ed69bfb3bd421fc59343b1d023768d7` |
+| [windows-linked-x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733236/artifacts/16628814056) | 22932103 | `15a3ecb59be42fcebe2d776cce47c5c165876a6e8f35a3ee5b56d35324746d39` |
+| [windows-payload-arm64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733236/artifacts/16629186877) | 24721713 | `d104f9eb3fa42e2fcb6e46ff20377b9654b2bd26c8f804211dedcd41dcbe680a` |
+| [windows-payload-x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733236/artifacts/16629027842) | 25640572 | `a4217e3f833283e6cd8a242857fd2de11bab93dddafb5565046cfa01db62de7d` |
+| [windows-x64-sources](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733236/artifacts/16628933352) | 209793356 | `1ec21773f054586459c2aade67124dfed5da7a60b6f433fbfb9aea847ad6ab83` |
+| [desktop-consumer-linux-x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16629166099) | 7977269 | `adf9c320d52c505ad7d089a95bdbb313e42c66ce9159e1dec475e230fb5e3320` |
+| [rust-flatpak-aarch64-experimental](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16628663231) | 20436814 | `1477c5d86a50421d021322e1387baf73c46889deb7893ba8a7239c603cf313e2` |
+| [rust-flatpak-x86_64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16628627478) | 21648771 | `85b77f587927f1363ea70d71dbf87d41c4b6241dc35e5fb4f8111e9c4554e754` |
+| [rust-gnome-flatpak](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16629221401) | 1555 | `ecf4b253b7e0eeaa75f06e7bff6add000d967acb398441c1a0c7681465631697` |
+| [rust-gnome-portable](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16629136407) | 790 | `11a9728f7b42a58d84fb613b3197c59295a28d1ca6c9ebbb0d92bbcbea291ced` |
+| [rust-immich-linux-x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16628293844) | 2668 | `5b035e01bc98e4a76b0f5018991a3c137bdc4706771f58fa5bbf79e7e7fd361a` |
+| [rust-linux-inputs-aarch64-experimental](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16628658281) | 117433164 | `913ae5cb31e0fa9681eaef75faf8b8a6d56f146a7160ed59a9e4d4a7aedd4cf0` |
+| [rust-linux-inputs-x86_64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16629250490) | 117434502 | `9f8e14848a10a0f43e159c39556e572d3974bc9fb683b95ce8840b4af8146676` |
+| [rust-portable-aarch64-experimental](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16628787430) | 28635056 | `ee6a539b31a64cb38f4ab8a3411772553fd2520e5030498ad80f67e5776e7cae` |
+| [rust-portable-x86_64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16629020869) | 29756115 | `86dc58d0e2f1643a9675920e4a64188e02d164f7f9e7a388b16a6c00683b355b` |
+
+## Linux x64 archive reconstruction
+
+The [reconstruction at `97ef83ce`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49011309039)
+used only the [original x64 source archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16629250490)
+for the project and its dependencies. The pinned Rust compiler and native
+Ubuntu tools were installed before entering the networkless namespace.
+The rebuilt portable archive, Flatpak and receipt matched all three
+candidate hashes. Flatpak reimport passed.
+
+Save the separate [comparison ZIP](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49011309039/artifacts/16633530328)
+with SHA-256 `43901e021f5f56df7a071df063534850fedc74d6a22f00cd94838886a1607cb8`.
+Its manifest lists all six inputs and outputs. The two native package
+lists each contain 1,225 lines and compare byte for byte.
+
+| File in comparison ZIP | SHA-256 |
+| --- | --- |
+| `SHA256SUMS` | `635a0ca14c6569e8f578eaaca190a22a2dee9ae7cc229e7aeec743decf7fa1ec` |
+| `native-packages.txt` and `replay-packages.txt` | `b4f50ecf7b8a50c4a82a4e7f8b7650e1f2686372933ab4942aae4845a904f141` |
+
+## GNOME replay receipts
+
+The [independent Ubuntu run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49005101660)
+used the `c131bf72` test driver with packages built from `182d21a4`
+and the `cf96c667` control. All six package digests matched before the
+desktop trials. The links below identify separate Actions ZIPs, outside
+the original package checksum list and the Cloud test copies. Save them
+before 26 December 2026.
+
+| Report | ZIP SHA-256 |
+| --- | --- |
+| [checksums-candidate](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49005101660/artifacts/16629544154) | `9c1622937e879dd18f17a68718a47ad62f0fb97c37f372807ba70ee0f8bb0162` |
+| [checksums-control](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49005101660/artifacts/16629857855) | `d1ac2520d78a6d17d58f5cf369dbfe0a8ef1287117141be67304462ffa27407b` |
+| [gnome-repair-portal](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49005101660/artifacts/16630601520) | `f0b9a28c4affc82f2244163a29bfa9ca6055c24694f4cb2424f8fb99aa43b0eb` |
+| [gnome-three-modes](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49005101660/artifacts/16630243608) | `e743daa59be34fb5e574fc2af6b5a0d9e926b9bf53d6c86b1211cced184ee147` |
+| [gnome-update](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49005101660/artifacts/16630536648) | `75c0fd377157fdbb6222b409cece3fa4427779b2f49e6e881da69719d8c37dbb` |
+
+## GNOME package rollback receipts
+
+The [replay at `062a5b08`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49023435375)
+used the same control and candidate. Both package checksum lists and both
+Flatpak build receipts matched the previous run byte for byte. The update
+report includes the extra rollback, upload with the earlier editor and
+return to the candidate. Keep these ZIPs separate from the previous reports.
+
+| Report | ZIP SHA-256 |
+| --- | --- |
+| [gnome-repair-portal](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49023435375/artifacts/16638227057) | `33c7de09304290e9b63ea91b567181c10e14d088162c71aeb01424807b7c567f` |
+| [gnome-update](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49023435375/artifacts/16638187409) | `0dcb096247960c63e80d585f6c05ffaf7db8c2f35d171e2af6fd25f400810d9f` |
+| [checksums-control](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49023435375/artifacts/16637832357) | `898deb7fc0b86f08f9222d7f754bf571d49d5c41b756cbb24c667370ff806a1c` |
+| [checksums-candidate](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49023435375/artifacts/16637779344) | `3d80ce2b10ee16b9cfc072a4c5c97fcca069b6f6ea56ee74543162201bfde958` |
+| [gnome-three-modes](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49023435375/artifacts/16637364878) | `d46bab4e5fad35030aa1efe98e449a4f24eb85a2aaef3ea590df20e52d464f75` |
+
+## GNOME rollback after grant repair and deletion
+
+The [replay at `9fc690a0`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49028016443)
+reproduced both previous checksum lists and both Flatpak build records
+byte for byte. The ten-session update trial used Immich 3.4.2. The last
+two requests in the transfer log are verification reads before trashing
+the synthetic original. Neither package switch after deletion transferred
+any media. See the [rollback observations](../status.md#gnome-rollback-of-the-private-rust-package).
+
+| Report | ZIP SHA-256 |
+| --- | --- |
+| [gnome-repair-portal](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49028016443/artifacts/16640440596) | `5923433d25c7b6019bf363e80979064778220bce2f20fff34bfc60d740d34f44` |
+| [gnome-three-modes](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49028016443/artifacts/16640415934) | `0aa301e5239743fa3d1762535424a3374262f944aff89bfbd4a5113514fa2927` |
+| [checksums-control](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49028016443/artifacts/16639704158) | `666d1d6499ed2842afd61081995892ecd130f788f7a3186ee63d0c3080340ed9` |
+| [gnome-update](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49028016443/artifacts/16639639567) | `31749174145e93d41fdcac1bbcd566115e8edd5b7fa8ae88868f57b56d38d78d` |
+| [checksums-candidate](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49028016443/artifacts/16639209294) | `6c64efd30014ae33a9792db2b5d1beb9b11a1ff3dde6368b1254cd126a2affea` |
+
+## Signed desktop and portable Rust profile
+
+The [portable trial](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49028659353)
+at `91a23dda` used the archived Linux x64 package. The [extended trial](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49029206875)
+at `0e2592ec` repeated it and added a separate private same-ID update.
+The two `receipt.json` files agreed on every field except the digest of
+the underlying session report. In `updated.json` the Rust commit and
+bundle digest matched the original Flatpak build record. Both trials
+verified the same editor and worker as the three-mode replay. These
+tests use a loopback API fixture. No user profile or session log is
+included in either archive.
+
+| Report | ZIP SHA-256 |
+| --- | --- |
+| [Portable import](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49028659353/artifacts/16639957987) | `dd0bc3e447a7a16202de81d95a99cec33a6098f1e13ee71b5229e2224ec0ca82` |
+| [Portable import and Flatpak update](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49029206875/artifacts/16640002880) | `7e40e0d3cf8a6c8a8a97fce82abac48df4dc6dc9871256acb436e5ea3442e43d` |

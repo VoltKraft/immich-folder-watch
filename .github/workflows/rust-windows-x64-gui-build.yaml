@@ -1,0 +1,129 @@
+name: Compile Windows x64 GUI VM inputs
+
+on:
+  push:
+    branches: [rewrite/rust]
+    paths:
+      # The local guest combines the ordinary compiler outputs and worker from one revision.
+      - '.github/workflows/rust-windows-x64-gui-build.yaml'
+      - '.github/workflows/rust-windows-x64-tray-build.yaml'
+      - '.github/workflows/rust-windows-x64-combined-build.yaml'
+      - 'tools/rust-qa/combined-profile/Cargo.*'
+      - 'tools/rust-qa/combined-profile/src/**'
+      - 'tools/rust-qa/combined-profile/ordinary/run.py'
+      - 'tools/rust-qa/combined-profile/ordinary/profile.json'
+      - 'tools/rust-qa/combined-profile/ordinary/native_linux.py'
+      - 'tools/rust-qa/combined-profile/ordinary/windows/windows_compiler.py'
+      - 'tools/rust-qa/combined-profile/ordinary/windows/cargo_witness.py'
+      - 'tools/rust-qa/combined-profile/ordinary/windows/source_index.py'
+      - 'tools/rust-qa/combined-profile/ordinary/windows/compile_x64.py'
+      - 'tools/rust-qa/combined-profile/ordinary/windows/source-index.json'
+      - 'tools/rust-qa/windows-local/ordinary_combined_guest.py'
+      - '.gitattributes'
+      - 'rust/Cargo.toml'
+      - 'rust/crates/desktop-lifecycle/**'
+      - 'rust/assets/fonts/**'
+      # Portable packages verify that the desktop and worker came from the same commit.
+      - 'rust/**'
+      - 'tools/rust-qa/workspace-http/**'
+      - 'tools/rust-qa/workspace_http.py'
+      - 'tools/rust-qa/workspace_sources.py'
+      - 'tools/rust-qa/prototype/build_windows_launcher.py'
+      - 'tools/rust-qa/prototype/windows_codegen.py'
+      - 'tools/rust-qa/prototype/portable_units.py'
+      - 'tools/rust-qa/prototype/portable_notices.py'
+      - 'tools/rust-qa/prototype/portable_sbom.py'
+      - 'tools/rust-qa/prototype/package.py'
+      - 'tools/rust-qa/windows-imports/formats.py'
+      - 'rust/audit/gui*'
+      - 'rust/audit/notices/**'
+      - 'rust/toolchain-inputs.json'
+      - 'tools/rust-qa/gui/**'
+      - 'tools/rust-qa/desktop-consumer/Cargo.*'
+      - 'tools/rust-qa/desktop-consumer/src/**'
+      - 'tools/rust-qa/desktop-consumer/graph.py'
+      - 'tools/rust-qa/windows-cpu-paint/**'
+      - 'tools/rust-qa/windows-gdi-present/dib_layout.rs'
+      - 'tools/rust-qa/windows-gdi-present/gdi_build.py'
+      - 'tools/rust-qa/windows-frame-cost/prepare.py'
+      - 'tools/rust-qa/windows-frame-cost/sources.json'
+      - 'tools/rust-qa/verify-gui-inputs.py'
+      - 'tools/rust-qa/build-gui-probe.py'
+      - 'tools/rust-qa/windows-local/workspace.py'
+      - 'tools/rust-qa/storage/evidence.py'
+      - 'tools/rust-qa/install-toolchain.sh'
+      - 'tools/rust-qa/enter-windows-build.ps1'
+      - 'tools/rust-qa/check-toolchain.py'
+      - 'tools/rust-qa/audit-graph.py'
+      - 'tools/rust-qa/windows-launcher/local_build.py'
+      - 'tools/rust-qa/windows-warm-window/**'
+      - 'tools/rust-qa/windows-inventory/**'
+      - 'tools/rust-qa/windows-performance/**'
+      - 'tools/rust-qa/yaml/**'
+      - 'tools/rust-qa/performance/worker/**'
+      - 'tools/rust-qa/performance/worker-inputs.json'
+      - 'rust/crates/safe-fs/**'
+      - '!**/*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    if: github.ref == 'refs/heads/rewrite/rust'
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      NATIVE_TARGET: x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # The GUI source reconstruction reads its pinned historical lockfile.
+
+      - name: Install the pinned compiler
+        shell: bash
+        run: bash tools/rust-qa/install-toolchain.sh "$NATIVE_TARGET"
+
+      - name: Compile the product desktop and its independent foundation consumer for the local x64 guest
+        shell: pwsh
+        run: |
+          . ./tools/rust-qa/enter-windows-build.ps1 -Architecture x64
+          python -B tools/rust-qa/gui/prototype_build.py
+          exit $LASTEXITCODE
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-prototype-desktop-windows-x64-${{ github.sha }}
+          path: artifacts/rust/local-vm-inputs/prototype-desktop/
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-consumer-windows-x64-${{ github.sha }}
+          path: artifacts/rust/local-vm-inputs/desktop-consumer/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Compile the ordinary GUI and native test harnesses
+        shell: pwsh
+        run: |
+          . ./tools/rust-qa/enter-windows-build.ps1 -Architecture x64
+          python -B tools/rust-qa/build-gui-probe.py $env:NATIVE_TARGET --local-x64-inputs artifacts/rust/local-vm-inputs/gui
+          exit $LASTEXITCODE
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-gui-tests-windows-x64-${{ github.sha }}
+          path: artifacts/rust/local-vm-inputs/gui/tests/
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-gui-windows-x64-${{ github.sha }}
+          path: artifacts/rust/local-vm-inputs/gui/desktop/
+          if-no-files-found: error
+          retention-days: 14

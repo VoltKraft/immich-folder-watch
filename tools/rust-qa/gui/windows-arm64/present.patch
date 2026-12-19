@@ -1,0 +1,49 @@
+--- a/src/graphics.rs
++++ b/src/graphics.rs
+@@ -1,4 +1,8 @@
+ //! Own graphics generations and bounded renderer recovery independently of the desktop model.
++#[cfg(all(windows, target_arch = "aarch64"))]
++#[path = "arm64_present.rs"]
++mod arm64_present;
++
+ use eframe::{egui_wgpu::WgpuSetup, wgpu};
+ use std::sync::Arc;
+ use std::sync::atomic::{AtomicU8, Ordering};
+@@ -75,6 +79,15 @@
+         };
+         #[cfg(target_os = "windows")]
+         {
++            println!(
++                "GRAPHICS_DX12_WAIT generation={} policy={:?}",
++                self.generation,
++                setup
++                    .instance_descriptor
++                    .backend_options
++                    .dx12
++                    .latency_waitable_object
++            );
+             let original = Arc::clone(&setup.device_descriptor);
+             let generation = self.generation;
+             setup.device_descriptor = Arc::new(move |adapter| {
+@@ -154,6 +167,10 @@
+                     .and_then(|w| w.window_handle().ok())
+                     .is_some_and(|h| matches!(h.as_raw(), RawWindowHandle::Wayland(_)));
+         }
++        #[cfg(all(windows, target_arch = "aarch64"))]
++        {
++            self.change_surface_mode = arm64_present::choose(creation, self.generation);
++        }
+         let render = creation
+             .wgpu_render_state
+             .as_ref()
+@@ -195,6 +212,10 @@
+     }
+ 
+     pub(super) fn apply_surface_choice(&mut self, frame: &mut eframe::Frame) {
++        #[cfg(all(windows, target_arch = "aarch64"))]
++        if std::mem::take(&mut self.change_surface_mode) {
++            arm64_present::apply(frame, self.generation);
++        }
+         // On Wayland, keep the compositor's latest ready buffer without waiting for a FIFO slot.
+         // The selected Vulkan adapter must have advertised Mailbox for this exact surface.
+         if std::mem::take(&mut self.change_surface_mode)

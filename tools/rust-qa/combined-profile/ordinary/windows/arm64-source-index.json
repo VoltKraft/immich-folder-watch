@@ -1,0 +1,15 @@
+{
+  "format": "ifw-ordinary-arm64-selection-v1",
+  "selection": {
+    "Cargo.lock": "8a6ac15a26cd142977812901f4fa6145463e944dcb4ec3fe6d318d544a897d08",
+    "Cargo.toml": "94fe3f084746e056e3d4fdf102e4ae6ab82553ffeb1462c1e6daedf3ee55076a",
+    "aarch64-pc-windows-msvc.json": "e2e5d5487b2946ea20d62ac05edb49d3961b5623fac8a8157409525c62e615b4",
+    "additional-notices.zip": "ad2354a6bb59191f7183c011a13cce3303e16e18636f8556e1678d5a6533ddf7",
+    "arm64-source.zip": "b4aa12cb524d8d2c6c50d3254d55b70a68de8aa0300c2205358440117e18e2c4",
+    "integrated-sources.json": "1be6b6007944a80d003c761619346a10e959f3bf05e6b9a742bd4c8ba6b96839",
+    "project-sources.json": "892bba5968a07dd0571c928577cee3effa07a22ae1f23ec27769b5c91d12e626"
+  },
+  "selectionReceiptSha256": "8cbfd73e67fc681b7fe6f57f4576114ea0f1c43b41f05b028cd741b7f25a4ebb",
+  "selectionSource": "4f1d3838593cd2474ae90dce6973381992272e80",
+  "target": "aarch64-pc-windows-msvc"
+}

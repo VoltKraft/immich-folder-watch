@@ -1,0 +1,1377 @@
+# Private x64 candidate checks
+
+The [current private handover](candidate-07e3a7ef-parity.md) selects
+`07e3a7efc245916cccf2236985b6cb91d56fd93c`. Read the
+[Cloud checks](../status.md#additional-source-decisions-and-integrated-tests)
+separately from local Windows x64 and GNOME acceptance. Both native
+runs are **pending**. Prior results below are historical controls only.
+
+For RI-AC09 [repeat the notice checks](cargo-notice-review-07e3a7ef.md#replay-the-notice-generator)
+with the authenticated inputs. The supplemental document and Linux
+notice were tested in a separate simulation only. Check both installed
+copies after a fresh package build. Keep the [WiX operator evidence](wix-license-07e3a7ef.md)
+private and test [source access and relinking](wayland-license-07e3a7ef.md)
+from the recipient's materials. These checks remain open.
+
+### Excluded package at 56a25007
+
+The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548905)
+and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548914)
+builds passed at `56a250079d0ebbe4f2751c9714648ad801ea706e`.
+[The blocked summary comparison](../status.md#stop-during-a-committed-upload-after-56a25007) disqualified `56a25007`. The first local fix passed nine Linux trials. A [full pipe](../status.md#cloud-validation-after-the-full-pipe-fix) exposed a second blocked write.
+
+The [package parity table](candidate-56a25007-parity.md) covers the
+application-selected recovery and settings paths. The previous x64
+results are controls. This package is excluded from release consideration.
+
+[All 777 Rust tests](../status.md#private-packages-at-56a25007) passed. Two Fedora builds reproduced the inventory worker and receipt. Both experimental ARM64 package builds passed.
+
+[All four builds and the runtime comparison](../status.md#verified-package-inputs-at-56a25007) passed. GNOME passed 29 local cases and their independent replay.
+
+[The GNOME and independent build comparisons](../status.md#gnome-and-independent-builds-at-56a25007) passed. Two Ubuntu runs measured identical workers per architecture. The corrected worker selection passed on Ubuntu x64.
+
+[All 271 open Cargo keys](../status.md#cargo-source-comparison-at-56a25007) have source comparisons. RI-AC09 remains open for license decisions, including the separate installer records.
+
+[The 26 handovers and 21 Flatpak cases](../status.md#flatpak-and-profile-handover-at-56a25007) have successful reports. Opening the log directory intermittently failed on both packages. Both installed returns are recorded separately below.
+
+[46 Linux worker cases and four interrupted trash profiles](../status.md#linux-short-comparisons-and-interrupted-trash-at-56a25007) passed. The Windows comparison is prepared.
+
+[Both installed Linux returns](../status.md#installed-signed-returns-at-56a25007) preserved the original row IDs. The second update recovered after interruption.
+
+[All 23 local Windows x64 desktop cases](../status.md#windows-snapshot-series-at-56a25007) passed on one verified snapshot and passed replay. Local installer and further NTFS trials remain open.
+
+[The large Linux histories](../status.md#large-linux-imports-and-recovery-at-56a25007) preserved 320,000 mappings. All 20 import interruptions and four full-volume comparisons passed.
+
+[17 album interruption checks and seven cold cases](../status.md#linux-album-interruption-and-cold-starts-at-56a25007) passed. Two initial counts differed from a periodic-only run. Both workers agreed with watches active.
+
+[All 118 Linux worker comparisons and eleven Xwayland limits](../status.md#linux-worker-and-installed-performance-at-56a25007) passed. The signed .NET control needed one retry at shutdown.
+
+[Both offline Windows rebuilds](../status.md#offline-windows-zip-and-msi-at-56a25007) reproduced the original ZIP and MSI. The packaged guide needs the linked correction.
+
+[Six WPF snapshot cases and Linux recovery](../status.md#wpf-imports-and-linux-recovery-at-56a25007) passed. Two Linux .NET readers checked six exports each. Both power-loss sequences passed.
+
+**[The GNOME logout trial](../status.md#gnome-logout-with-a-late-arrival-at-56a25007) failed.** The third login missed the late upload. The ordinary login trial with Immich passed.
+
+### Package controls at 6db1b8ec
+
+The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958277)
+and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958281)
+private builds passed at `6db1b8ece884a478711654c55f791936b1730699`.
+The [replacement checks](candidate-6db1b8ec-parity.md) require both x64 platforms.
+The [Documents correction](../status.md#transient-documents-name-at-bcb582c1)
+passed 2,000 local watcher starts and 20,000 directory selections.
+The previous package is disqualified.
+
+[All four packages and 772 Rust tests](../status.md#private-packages-and-camera-restart-at-6db1b8ec) passed. Camera restart passed 200 fresh profiles and 12 desktop trials. Native acceptance remains open.
+
+[Runtime and hosted reconstructions](../status.md#runtime-and-hosted-reconstructions-at-6db1b8ec) passed. RI-AC02 is satisfied. Native installation and the separate license review remain open.
+
+[Windows Core and Linux worker histories](../status.md#windows-core-and-linux-worker-histories-at-6db1b8ec) passed 32 Windows comparisons and 80 Linux cases. The first stock Documents mount check ran out of host watches.
+
+[All 23 Windows snapshot cases](../status.md#windows-desktop-replay-at-6db1b8ec) passed individual replay across two batches. Installer, handover, restart after power loss and performance tests remain open.
+
+[Large Linux imports and recovery](../status.md#large-imports-and-selected-history-at-6db1b8ec) passed. The 100,000 selected mapping limit per source still applies. Windows import checks remain open.
+
+[118 Linux worker cases and two GNOME login trials](../status.md#linux-worker-matrix-and-gnome-logins-at-6db1b8ec) passed the functional checks. One strict route comparison differed by an optional ping.
+
+[GNOME camera and desktop comparisons](../status.md#gnome-camera-and-desktop-comparisons-at-6db1b8ec) passed 32 cases, 64 additional steps and the camera repeat. Both x64 Job Notebook trials passed. Shared filesystem paths remain under review.
+
+[GNOME folder edits and MSI comparison](../status.md#gnome-folder-edits-and-msi-comparison-at-6db1b8ec) passed 28 host cases, a separate album retry and both installer inventories. The first host album result lacked a native watch.
+
+[Four Windows WPF controls](../status.md#windows-wpf-snapshot-controls-at-6db1b8ec) passed. The next revision moves product paths out of the generic filesystem layer and requires new packages.
+
+## Earlier packages and controls
+
+All [four private packages at `bcb582c1`](candidate-artifacts.md#gnome-session-monitor-at-bcb582c1)
+passed their builds, including both experimental ARM64 targets.
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50179356996) passed.
+[CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50179356954)
+was cancelled. The [current parity table](candidate-bcb582c1-parity.md) lists the outstanding x64 checks.
+
+[Three GNOME sessions](../status.md#gnome-logout-with-a-pending-upload-at-bcb582c1) passed at `bcb582c1`. The confirmed upload survived logout and the late arrival transferred once.
+
+[All 769 Linux tests](../status.md#isolated-linux-x64-suites-at-bcb582c1) passed on the candidate tree, including six new desktop tests and two worker tests.
+
+The [private upgrade helper](../status.md#private-upgrade-helper-for-bcb582c1) passed its input and unit checks. Installed handovers remain open.
+
+Both [Windows media preparations and the ordinary GNOME login](../status.md#package-and-installation-inputs-at-bcb582c1) passed. Windows guest compilation and installation remain open.
+
+[RI-AC02](../status.md#independent-runtime-review-at-bcb582c1) passed for the new package. Native installation and performance checks are separate.
+
+[Source and font comparisons](../status.md#cargo-trees-and-bundled-fonts-at-bcb582c1) passed. The 271 Cargo license conclusions remain open.
+
+[All 20 Linux interruption checks](../status.md#linux-account-time-after-interruption-at-bcb582c1) passed on a fresh repeat, including recovery with the candidate after an older writer stopped.
+
+[Both hosted x64 reconstructions](../status.md#hosted-x64-reconstruction-and-source-records-at-bcb582c1) passed. Two Windows compiler observations and the RI-AC09 license decisions remain open.
+
+[Both MSI inventories](../status.md#windows-installer-contents-at-bcb582c1) passed two comparisons and 68 host tests. The installer guest runs remain open.
+
+[Windows sign-out and recovery](../status.md#windows-logout-during-an-upload-at-bcb582c1) passed on the first cold restore with two originals and a quiet final scan.
+
+[Windows pipe loss, a locked original and offline album recovery](../status.md#inventory-worker-measurements-and-windows-recovery-at-bcb582c1) passed. The corrected inventory observer passed 29 host tests.
+
+[Four Linux interruption cases](../status.md#watcher-loss-during-soft-trash-at-bcb582c1) preserved the correct originals and sent one soft-trash request per profile.
+
+[Eight Windows restores](../status.md#windows-album-interruptions-and-permission-checks-at-bcb582c1) passed individual replay, including the album move, connection history and permission cases.
+
+[Fifteen Windows restores](../status.md#windows-editor-accessibility-and-ntfs-uploads-at-bcb582c1) passed individual replay, including NVDA, English and German, disconnected folders and in-place NTFS edits.
+
+[Four private Immich comparisons](../status.md#windows-first-uploads-and-shared-album-originals-at-bcb582c1) passed on Windows. The 19 completed restores passed individual readback.
+
+[All 23 Windows desktop restores](../status.md#complete-windows-desktop-snapshot-batch-at-bcb582c1) passed with no observer retries. The common disk and all children were removed.
+
+[Three large Linux imports](../status.md#large-linux-imports-and-signed-readback-at-bcb582c1) preserved all 320,000 historical rows and their IDs. Both return readers agreed on the closed copies.
+
+[One Windows Core session](../status.md#windows-core-and-interrupted-trash-at-bcb582c1) passed 28 regular results and four interrupted soft-trash cases. Both full readbacks agreed.
+
+[Two GNOME series](../status.md#gnome-folder-grants-and-live-menu-at-bcb582c1) have 61 verified results. One initial watcher failure remains unexplained after seven successful repeats. Live menu refresh passed.
+
+[GNOME lifecycle, graphics and accessibility](../status.md#gnome-lifecycle-and-mount-restart-at-bcb582c1) passed. RI-AC07 passed on both x64 desktops. An intermittent watcher startup failure blocks qualification.
+
+[A transient Documents name](../status.md#transient-documents-name-at-bcb582c1) disqualified `bcb582c1`. The local correction passed 2,000 worker starts. The replacement packages require fresh verification.
+
+[Fedora logout during upload](../status.md#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified `d0e8d92e`.
+
+All [four private packages at `d0e8d92e`](candidate-artifacts.md#editor-disconnect-at-d0e8d92e)
+passed their builds, including the experimental ARM64 targets.
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50066337956) passed.
+[CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50066338237)
+failed at the analysis step on both x64 targets. Native qualification remains open.
+
+The [Linux x64 correction at `d0e8d92e`](../status.md#packaged-linux-worker-after-editor-exit-at-d0e8d92e) passed twelve upload interruptions and the file move checks.
+
+The [independent package and runtime review](../status.md#private-packages-and-runtime-at-d0e8d92e) passed RI-AC02.
+
+[GNOME lifecycle, graphics, accessibility and Job Notebook](../status.md#gnome-activation-and-accessibility-at-d0e8d92e) passed on the portable x64 pair.
+
+[Cargo sources, notices and fonts](../status.md#cargo-trees-and-packaged-notices-at-d0e8d92e) passed the technical comparisons. The 271 Cargo licensing conclusions remain open.
+
+The [private Flatpak helper](../status.md#private-flatpak-helper-inputs-at-d0e8d92e) passed its offline checks and both signed handovers.
+
+[Large Linux imports](../status.md#large-linux-imports-at-d0e8d92e) passed all eight report comparisons, including 20 interruptions.
+
+[Windows compiler and MSI media](../status.md#windows-installer-and-compiler-inputs-at-d0e8d92e) passed staging, including both upgrade paths. Guest builds and installation remain open.
+
+[All 761 Linux tests](../status.md#isolated-linux-x64-suites-at-d0e8d92e) passed on the candidate tree.
+
+[All 15 archived .NET profile imports](../status.md#archived-signed-profiles-at-d0e8d92e) passed on Linux x64.
+
+[Eleven Immich worker cases and both signed Flatpak returns](../status.md#signed-flatpak-returns-and-isolated-immich-at-d0e8d92e) passed on Linux x64.
+
+The [active Linux mirror](../status.md#active-linux-mirror-at-d0e8d92e) preserved 320,000 mappings through an upload, a download and restart.
+
+[Windows editor loss](../status.md#windows-editor-loss-and-ntfs-inputs-at-d0e8d92e) passed on the first cold snapshot. The large NTFS trial has since passed native replay.
+
+[All 106 packaged Linux worker checks](../status.md#linux-worker-comparisons-at-d0e8d92e) passed, including 22 longer comparisons.
+
+[The 45 portable GNOME checks](../status.md#gnome-folders-and-recovery-at-d0e8d92e) passed, including both SQLite interruptions.
+
+The [Windows x64 reference build](../status.md#windows-link-reference-at-d0e8d92e) now targets the candidate compiler records.
+
+The [Linux reconstruction and checkpoint readback](../status.md#linux-rebuild-and-checkpoint-readback-at-d0e8d92e) passed on the candidate files.
+
+[Windows NTFS read protection and installer comparisons](../status.md#windows-locked-original-and-installer-inputs-at-d0e8d92e) passed on the candidate files.
+
+[Linux mount, menu and login preparation](../status.md#isolated-linux-desktop-inputs-at-d0e8d92e) passed. Live menu refresh and GDM login remain open.
+
+The [Windows reference compiler](../status.md#windows-reference-compiler-and-graphics-preparation-at-d0e8d92e) reproduced both programs and both compiler receipts.
+
+The [tray fallback observer](../status.md#windows-test-dvd-layout-at-d0e8d92e) stopped before product launch. The corrected DVD passed readback and the repeat reached the editor.
+
+The [Cargo link comparison](../status.md#cargo-dependencies-and-x64-link-evidence-at-d0e8d92e) traced 1,045 program relationships. RI-AC09 remains open.
+
+[Eighteen installed Flatpak cases and two update controls](../status.md#installed-flatpak-tests-at-d0e8d92e) passed. Live menu refresh is still open.
+
+[The Windows Cargo observer](../status.md#windows-cargo-archive-matching-at-d0e8d92e) passed the offline controls.
+
+[Sixteen GNOME album and folder checks](../status.md#gnome-album-mirrors-and-folder-grants-at-d0e8d92e) passed on the portable pair.
+
+[The second Windows reference build](../status.md#windows-cargo-versions-at-d0e8d92e) resolved all eight version assignments.
+
+[Linux journal, full volume and album recovery](../status.md#linux-recovery-and-interrupted-album-changes-at-d0e8d92e) passed. The first periodic scan differed from the watched controls.
+
+[The GNOME session-end observer](../status.md#fedora-logout-and-login-preparation-at-d0e8d92e) passed host tests and both preflights. Guest runs remain open.
+
+[Six GNOME notifications, four native watcher trials and 257 live originals](../status.md#gnome-notifications-and-large-directory-deletion-at-d0e8d92e) passed.
+
+[GNOME mount recovery](../status.md#disconnected-gnome-folders-at-d0e8d92e) passed on the direct path and through the test Documents provider.
+
+[Desktop performance and Windows power loss](../status.md#desktop-measurement-inputs-at-d0e8d92e) passed input checks. Windows measurements and power cuts remain open.
+
+[All 26 Linux handover cases](../status.md#signed-linux-handovers-at-d0e8d92e) passed, including German and English restarts around Save.
+
+[Six portable GNOME updates](../status.md#portable-gnome-login-at-d0e8d92e) passed with 14 transfers, including an imported profile with the old editor still running.
+
+[Twelve additional Linux worker trials](../status.md#additional-linux-worker-trials-at-d0e8d92e) passed, including 18 album changes and recursive uploadNew with 1,024 subdirectories.
+
+[Six cold Windows desktops](../status.md#first-six-cold-windows-checks-at-d0e8d92e) passed individual replay. This series stopped at the eleventh child.
+
+[Independent Linux migration review and signed Core readback](../status.md#independent-linux-migration-review-at-d0e8d92e) confirmed 320,000 historical mappings plus a new transfer.
+
+[Four Cargo source comparisons](../status.md#cargo-notice-sources-by-group-at-d0e8d92e) covered 7,196 notice occurrences. Additional references and all 271 SPDX conclusions remain open.
+
+[All eleven installed Linux desktop limits](../status.md#installed-gnome-resource-comparison-at-d0e8d92e) passed on Xwayland. The Windows comparison remains open.
+
+[Ten Windows cases](../status.md#windows-notification-observer-and-cold-copies-at-d0e8d92e) passed individual replay. After a timeout the observer began refreshing the Shell process list.
+
+[All 18 Windows desktop cases](../status.md#windows-manual-scan-and-private-servers-at-d0e8d92e) passed individual replay across two bases, including the visible pending warning and completion.
+
+[Linux restart tests](../status.md#immediate-linux-writer-restart-at-d0e8d92e) reproduced the parallel failure three times. All 35 library repeats passed with the restart cases in separate processes.
+
+[All 20 Linux clock comparisons](../status.md#linux-account-clock-and-upgrade-interruptions-at-d0e8d92e) passed, including eight live interruptions between the older worker's writes.
+
+[Windows large imports and active NTFS history](../status.md#windows-large-imports-and-active-ntfs-history-at-d0e8d92e) passed on the candidate. Both donors survived and the active mirror retained 320,000 mappings.
+
+[The Windows clock comparison](../status.md#windows-clock-observation-after-the-third-snapshot-series) missed the old commit interval. The revised observer passed host tests. Native replay remains open.
+
+[The independent NTFS review](../status.md#independent-ntfs-migration-readback-at-d0e8d92e) distinguished the two large donor files from the active 320,000-row mirror. RI-AC03 remains open.
+
+[Windows album names, graphics and Job Notebook](../status.md#windows-album-names-graphics-and-job-notebook-at-d0e8d92e) passed separate readback. RI-AC07 passed. The first sign-out trial stopped before logoff.
+
+[The second Windows clock run](../status.md#second-windows-clock-observation-at-d0e8d92e) missed 16 old-worker intervals. The revised NTFS observer still needs a native trial.
+
+[The Linux remount and both power-loss tests](../status.md#linux-remount-and-guest-power-loss-at-d0e8d92e) passed on the packaged worker.
+
+[GDM login and activation](../status.md#fedora-login-and-the-held-upload-observer-at-d0e8d92e) passed on Fedora. The first held-upload trial stopped before a photo was added.
+
+[The live menu test](../status.md#live-gnome-menu-refresh-at-d0e8d92e) passed on GNOME Shell 51.2 in the separate Fedora guest.
+
+[The Linux relink preflight](../status.md#changed-wayland-protocol-preflight-at-d0e8d92e) passed. The modified executable still needs a hosted build.
+
+[The optional Windows compiler observation](../status.md#windows-build-observation-for-presser-and-libc-at-d0e8d92e) passed preparation. Native output verification remains open.
+
+[The second Fedora logout run](../status.md#fedora-first-scan-and-periodic-ping-at-d0e8d92e) stopped before the held upload. A separate worker control passed.
+
+[The native Linux relink](../status.md#linux-desktop-linked-with-a-changed-wayland-protocol-at-d0e8d92e) passed on the archived sources. All 295 editor compiler units matched.
+
+[Windows sign-out, all 20 clock cases and three notification checks](../status.md#windows-logout-and-commit-recovery-at-d0e8d92e) passed on two independent copies of one verified snapshot.
+
+[Notification timing and routing](../status.md#warning-intervals-and-notification-identities-at-d0e8d92e) passed on the two x64 editors within the observed cases.
+
+[The Linux logout correction](../status.md#linux-session-shutdown-after-d0e8d92e) passed the private portal control. The new Flatpak also passed the GDM trial.
+
+[Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
+
+The [four packages at `bc7b7918`](../status.md#windows-hidden-editor-packages-at-bc7b7918),
+[758 Linux tests](../status.md#isolated-rust-tests-at-bc7b7918)
+and [package observer checks](../status.md#package-observer-checks-for-bc7b7918) passed.
+The [Windows and Xwayland comparisons](../status.md#desktop-performance-at-bc7b7918)
+each passed all 11 limits. The [inventory and Flatpak helper](../status.md#cargo-comparisons-and-flatpak-helper-at-bc7b7918)
+passed their technical checks. The [large Linux imports](../status.md#linux-large-imports-at-bc7b7918),
+[GNOME activation and accessibility](../status.md#gnome-activation-and-accessibility-at-bc7b7918)
+and [Windows offline media](../status.md#windows-offline-media-at-bc7b7918) passed.
+The [independent runtime review](../status.md#independent-runtime-review-at-bc7b7918) passed RI-AC02.
+Both [large NTFS imports and active history](../status.md#windows-large-imports-and-active-ntfs-history-at-bc7b7918)
+and [45 GNOME cases](../status.md#gnome-desktop-and-menu-at-bc7b7918) passed.
+The [second WPF import and filtered NTFS mirror](../status.md#second-wpf-import-and-large-filtered-ntfs-mirror-at-bc7b7918),
+[106 Linux worker comparisons and 18 of 19 installed Flatpak cases](../status.md#linux-worker-and-installed-flatpak-checks-at-bc7b7918)
+passed. The [live GNOME menu repeat](../status.md#live-gnome-menu-and-desktop-returns-at-bc7b7918)
+completed case 19. All [11 Immich worker cases and both signed returns](../status.md#linux-worker-transfers-and-signed-returns-at-bc7b7918)
+and the [reconstruction readback](../status.md#independent-reconstruction-readback-at-bc7b7918)
+passed. The [offline Windows compiler](../status.md#native-windows-offline-compiler-at-bc7b7918)
+reproduced the exact ZIP. [GNOME and remount tests](../status.md#gnome-notifications-and-linux-recovery-at-bc7b7918)
+and [snapshot and recovery checks](../status.md#snapshot-handover-and-database-recovery-at-bc7b7918) passed.
+[Changed donors and interrupted settings](../status.md#changed-donor-and-interrupted-settings-at-bc7b7918),
+[both Ubuntu power cuts](../status.md#ubuntu-guest-power-loss-at-bc7b7918)
+and [Fedora menu and login](../status.md#fedora-menu-and-login-at-bc7b7918) passed.
+The [offline Windows MSI](../status.md#native-windows-offline-msi-at-bc7b7918)
+matched byte for byte. The [portable update and shared Linux return](../status.md#portable-update-and-shared-linux-return-at-bc7b7918)
+and [Windows observer tests](../status.md#windows-return-and-album-observers-for-bc7b7918) passed.
+[All 20 Windows clock cases and Explorer delivery](../status.md#windows-clocks-and-explorer-delivery-at-bc7b7918) passed.
+[NTFS album recovery and Job Notebook](../status.md#ntfs-album-recovery-and-job-notebook-at-bc7b7918)
+passed. RI-AC07 passed on both x64 platforms. The [paired Windows and
+GNOME exchange](../status.md#paired-windows-and-gnome-exchange-at-bc7b7918)
+passed. The [16 additional GNOME cases](../status.md#gnome-mirrors-and-grants-at-bc7b7918),
+[installer companion and starter](../status.md#installer-companion-and-portable-starter-at-bc7b7918)
+and [remaining Cargo archive comparisons](../status.md#remaining-cargo-trees-at-bc7b7918)
+passed. The [five reconstructed trees](../status.md#five-reconstructed-cargo-trees-at-bc7b7918),
+[migration readback](../status.md#migration-evidence-review-at-bc7b7918)
+and [five portable GNOME updates](../status.md#portable-gnome-login-at-bc7b7918)
+passed. The [Windows recovery replay](../status.md#windows-recovery-replay-at-b9bc46ca)
+passed on earlier controls. The [Linux target archive readback](../status.md#linux-target-archive-readback-at-bc7b7918)
+and [Linux checkpoint and return tests](../status.md#linux-checkpoints-and-divergent-histories-at-bc7b7918)
+passed. [Eight Windows snapshot trials](../status.md#additional-windows-snapshot-trials-at-bc7b7918),
+[both MSI upgrades](../status.md#windows-msi-upgrades-to-022335),
+[both WPF returns](../status.md#windows-checkpoint-return-at-bc7b7918)
+and [NTFS journal and first-profile recovery](../status.md#ntfs-journals-and-first-start-at-bc7b7918)
+passed. [Windows rollback, contrast, the second session and seven
+snapshot trials](../status.md#windows-rollback-and-seven-snapshot-trials-at-bc7b7918) passed.
+[Mixed DPI, Japanese IME, 513 album folders and upload batches](../status.md#windows-display-and-ntfs-batches-at-bc7b7918)
+passed. The first SMB guest failed before the Rust tests.
+[Portable service migration](../status.md#portable-windows-service-migration-at-bc7b7918)
+passed, including a competing session and a private Immich upload.
+[Installed service migration and 33 Windows filesystem checks](../status.md#windows-service-successor-and-smb-at-bc7b7918)
+passed, including installer rollback and encrypted loopback SMB.
+[Windows graphics recovery](../status.md#windows-device-recovery-at-bc7b7918)
+passed with an ordinary control and four separate diagnostic cases.
+[Portable update, three folder modes and second Windows login](../status.md#portable-windows-update-and-second-login-at-bc7b7918)
+passed, including the first subsequent upload.
+RI-AC08 passed the installation and return review on both x64 platforms.
+[Linux metadata and the GNOME release link](../status.md#linux-metadata-and-release-link-at-bc7b7918) passed.
+[Windows COFF readback](../status.md#windows-coff-inputs-at-bc7b7918) matched both executables and identified intermediate differences.
+[Three Windows power cuts](../status.md#windows-guest-power-loss-at-bc7b7918) preserved the imported history and one copy of each original.
+Both x64 reviews, CodeQL and license conclusions remain open.
+
+The [four packages at `586c6c36`](../status.md#windows-retained-activation-packages-at-586c6c36)
+and [752 Linux tests](../status.md#isolated-rust-tests-at-586c6c36) passed.
+The [Windows comparison](../status.md#windows-performance-at-586c6c36) passed eight limits.
+Idle reopen and both scan limits remain open. The [inventory and Flatpak
+checks](../status.md#cargo-and-flatpak-verification-at-586c6c36) passed.
+The [paired GNOME and Windows exchange](../status.md#paired-windows-and-gnome-exchange-at-586c6c36),
+[HTTPS photo](../status.md#first-windows-https-upload-at-586c6c36) and
+[HTTPS video](../status.md#windows-https-video-at-586c6c36) passed.
+Both [large NTFS imports](../status.md#windows-large-imports-and-ntfs-checks-at-586c6c36),
+[106 Linux worker comparisons](../status.md#full-linux-worker-comparison-at-586c6c36)
+and the [portable update and login test](../status.md#windows-portable-update-and-three-folders-at-586c6c36)
+passed. The [GNOME activation and accessibility tests](../status.md#gnome-activation-and-journal-fallback-at-586c6c36)
+and [second WPF import with a filtered mirror](../status.md#windows-second-import-and-filtered-mirror-at-586c6c36)
+also passed. All [11 Linux worker trials against Immich](../status.md#linux-transfers-against-immich-at-586c6c36)
+passed on their first attempt. The [large Linux import and readback](../status.md#linux-import-interruptions-and-full-readback-at-586c6c36),
+[45 GNOME cases](../status.md#gnome-desktop-suite-at-586c6c36),
+[signed returns and 11 Xwayland limits](../status.md#linux-signed-desktop-and-installed-performance-at-586c6c36),
+[513 Windows album folders](../status.md#windows-large-album-directories-at-586c6c36)
+and [disconnected Windows source](../status.md#windows-disconnected-source-at-586c6c36) passed.
+Both [MSI upgrades to 0.2.2326](../status.md#two-msi-upgrades-to-022326),
+the [installed Flatpak comparisons](../status.md#installed-flatpak-comparisons-at-586c6c36)
+and the [signed desktop return](../status.md#signed-flatpak-return-at-586c6c36) passed.
+The [separate Visual diagnostic](../status.md#dx12-visual-diagnostic-at-586c6c36)
+still missed the scan reopen limit and cannot qualify the package.
+Both native x64 reviews, [CodeQL on both targets](../status.md#codeql-job-status-at-586c6c36-and-9bf06624)
+and license conclusions remain open.
+
+The [four packages at `89770be3`](../status.md#windows-software-redraw-packages-at-89770be3)
+and [751 Linux tests](../status.md#isolated-rust-tests-at-89770be3) passed.
+The [Windows comparison](../status.md#windows-performance-at-89770be3) passed nine limits.
+Both reopen times exceeded the limits on the local Windows guest.
+
+The [four packages at `eb9e9adb`](../status.md#windows-scan-rendering-packages-at-eb9e9adb),
+[748 Rust tests](../status.md#isolated-rust-and-windows-observer-tests-at-eb9e9adb)
+and [GNOME menu checks](../status.md#flatpak-menu-refresh-at-eb9e9adb) passed.
+The [Windows comparison](../status.md#windows-performance-at-eb9e9adb) passed nine
+limits and exceeded both scan limits in the local VM.
+
+The [four builds at `3c272064`](../status.md#windows-tray-activation-packages-at-3c272064)
+and [745 Rust tests](../status.md#isolated-rust-and-windows-observer-tests-at-3c272064)
+passed. The [GNOME grid and reconstruction checks](../status.md#gnome-grid-and-package-reconstruction-at-3c272064)
+passed. The [first complete Windows measurement](../status.md#first-complete-windows-comparison-at-3c272064)
+passed ten limits and exceeded the idle reopen limit by 1.407 ms. The
+[idle-host repeat](../status.md#windows-scan-latency-at-3c272064) exceeded both scan
+limits. The following build changes the Windows editor and watcher priority.
+
+The [four packages at `9bd98eb0`](candidate-artifacts.md#windows-deletion-paths-at-9bd98eb0)
+and the [Linux return and interruption tests](../status.md#private-candidate-packages-and-import-checks-at-9bd98eb0)
+passed. The [Linux test suites, NTFS preparations and Flatpak controls](../status.md#linux-suites-and-ntfs-test-preparation-at-9bd98eb0)
+passed. The [independent runtime review and Linux reconstruction](../status.md#independent-runtime-review-at-9bd98eb0)
+also passed. The [45 GNOME cases, large histories and offline media](../status.md#gnome-large-histories-and-offline-inputs-at-9bd98eb0)
+and [second GNOME login](../status.md#second-gnome-login-at-9bd98eb0)
+passed. The [Immich and desktop returns](../status.md#immich-transfers-and-signed-desktop-returns-at-9bd98eb0)
+and [106 worker comparisons and 11 Xwayland limits](../status.md#linux-workers-and-installed-performance-at-9bd98eb0)
+passed. After the [first NTFS comparison](../status.md#first-windows-deletion-comparison-at-9bd98eb0),
+the [fresh Windows run](../status.md#windows-peer-deletion-and-large-histories-at-9bd98eb0)
+passed the deletion comparison, both large imports and the active history.
+The [Windows performance comparison](../status.md#windows-performance-at-9bd98eb0)
+failed five of eleven limits. Test the subsequent tray and rendering
+changes on a new package.
+A [Linux launch comparison](../status.md#concurrent-linux-launch-and-restart-controls-after-9bd98eb0)
+exposed a collision in the standalone compatibility probe. Its fix
+and the isolated restart test are subsequent changes. Both x64
+platforms still need native acceptance. Linux CodeQL remains open.
+
+The [four packages at `ebfbe9f5`](candidate-artifacts.md#album-recovery-on-a-replaced-drive-at-ebfbe9f5)
+passed the [build, archive and live GNOME menu checks](../status.md#four-private-packages-and-live-gnome-menu-at-ebfbe9f5).
+Both experimental ARM64 builds and the [independent runtime review](../status.md#independent-runtime-review-at-ebfbe9f5)
+passed. The [Linux interruption tests](../status.md#linux-interruption-and-retry-controls-at-ebfbe9f5),
+[first desktop and Flatpak checks](../status.md#first-13-gnome-and-18-flatpak-checks-at-ebfbe9f5)
+and [inventory and offline media checks](../status.md#source-inventories-and-offline-media-at-ebfbe9f5)
+passed. The [populated .NET return](../status.md#returning-320000-historical-mappings-to-net-at-ebfbe9f5)
+and [Job Notebook on GNOME](../status.md#job-notebook-on-gnome-at-ebfbe9f5)
+passed. The [extended GNOME checks](../status.md#gnome-lifecycle-and-graphics-at-ebfbe9f5)
+also passed. After the [first NTFS interruption](../status.md#first-windows-ntfs-run-at-ebfbe9f5),
+the [full repeat](../status.md#complete-windows-ntfs-run-at-ebfbe9f5)
+passed both large imports and the active history.
+A [Windows path comparison](../status.md#windows-comparison-of-a-pending-deletion-before-the-first-upload-scan)
+requires the comparison with an unopened upload peer on NTFS.
+The [106 worker comparisons and 45 GNOME trials](../status.md#106-worker-comparisons-and-45-gnome-trials-at-ebfbe9f5)
+passed.
+
+The [four packages at `83b43f00`](candidate-artifacts.md#disconnected-windows-drives-at-83b43f00)
+passed the [build and archive checks](../status.md#four-private-packages-at-83b43f00).
+The [734 Linux tests](../status.md#linux-test-suites-at-83b43f00),
+[import recovery](../status.md#initial-linux-imports-and-desktop-checks-at-83b43f00),
+[large histories](../status.md#linux-history-and-worker-checks-at-83b43f00),
+[native GNOME and portal checks](../status.md#native-gnome-and-portal-checks-at-83b43f00)
+and the [runtime review](../status.md#independent-runtime-review-at-83b43f00)
+passed. The [Windows drive comparison](../status.md#windows-drive-recovery-at-83b43f00)
+and [hosted reconstructions](../status.md#hosted-reconstructions-at-83b43f00)
+passed. The [service migration and 106 worker comparisons](../status.md#service-migration-and-106-worker-comparisons-at-83b43f00)
+also passed.
+
+The [Linux suites and Windows observer tests](../status.md#offline-linux-suites-and-windows-observers-at-ebfbe9f5)
+passed for the [startup recovery fix](../status.md#album-marker-expiry-after-the-83b43f00-review).
+At `ebfbe9f5` the [large imports and Flatpak controls](../status.md#large-imports-and-flatpak-controls-at-ebfbe9f5)
+and [GNOME HTTPS video transfer](../status.md#https-video-on-gnome-at-ebfbe9f5)
+passed. The host could not register an export watch. The Fedora
+guest verified live refresh. Both large Windows imports passed in the full repeat.
+
+Keep [the four packages at `f6ca516c`](candidate-artifacts.md#login-checkbox-confirmation-at-f6ca516c) as controls.
+The [Linux test suites](../status.md#offline-linux-test-suites-at-f6ca516c)
+passed 728 cases, including all four TLS cases and the notebook bind mount.
+Both [installed login trials](../status.md#confirmed-login-changes-at-f6ca516c)
+and the [import retry checks](../status.md#import-recovery-on-the-f6ca516c-worker)
+passed. The [GNOME transfer tests](../status.md#gnome-transfers-and-desktop-recovery-at-f6ca516c)
+and [both Linux power-loss cases](../status.md#import-recovery-across-linux-boots-at-f6ca516c)
+passed. The [large donor import](../status.md#large-donor-after-sqlite-rollback-at-f6ca516c)
+passed after SQLite rollback. The [profile and cleanup checks](../status.md#interrupted-profile-creation-and-cleanup-at-f6ca516c)
+and [transfer clock checks](../status.md#transfer-clocks-after-a-refused-mapping-at-f6ca516c)
+passed on Linux.
+The [106 worker comparisons](../status.md#all-106-linux-worker-comparisons-at-f6ca516c),
+[ext4 remount and eleven private Immich checks](../status.md#linux-remount-installed-launch-and-private-immich-at-f6ca516c)
+passed on Linux. The [album recovery and signed snapshots](../status.md#album-recovery-and-signed-snapshots-at-f6ca516c),
+[download reserve and ordering](../status.md#download-reserve-and-ordering-at-f6ca516c)
+and [settings and mixed folder deletion](../status.md#settings-and-mixed-folder-deletion-at-f6ca516c)
+checks also passed. Both live host menu trials timed out.
+[Both Windows imports](../status.md#large-windows-imports-and-a-separate-timeout-at-f6ca516c)
+passed. The [full NTFS repeat](../status.md#complete-windows-ntfs-run-at-f6ca516c)
+passed at 4096 MiB. The 320,000-row restart took 24.268 seconds under
+the same 180-second limit it exceeded at 3072 MiB.
+The [live menu](../status.md#live-gnome-menu-in-the-fedora-guest-at-f6ca516c)
+and [GDM login](../status.md#gdm-login-across-two-wayland-sessions-at-f6ca516c)
+passed in separate Fedora guests. Use the reviewed `media-07` for the
+menu after the December 15 RPM updates. The [installed Linux comparison](../status.md#installed-linux-resource-comparison-at-f6ca516c)
+passed all eleven limits. Complete the Windows comparison.
+Private MSI upgrades to 0.2.2277 from [0.2.2273](../status.md#private-windows-msi-upgrade-to-022277)
+and [0.1.4](../status.md#windows-msi-upgrade-from-014-at-f6ca516c) passed.
+Use [the x64 coverage table](acceptance.md#x64-coverage-at-f6ca516c)
+to distinguish worker results from desktop tests. [Job Notebook](../status.md#job-notebook-during-a-second-hidden-job-at-f6ca516c)
+passed twice alongside the GNOME editor. The [Windows consumer](../status.md#job-notebook-on-windows-x64-at-f6ca516c)
+also passed with unchanged product settings and history.
+The [language and scan](../status.md#language-switching-and-manual-scan-on-windows-at-f6ca516c),
+[connection history](../status.md#connection-history-on-windows-at-f6ca516c),
+[mixed DPI](../status.md#windows-mixed-dpi-at-f6ca516c),
+[NVDA](../status.md#english-and-german-nvda-traversal-at-f6ca516c)
+and [Japanese input](../status.md#japanese-text-entry-on-windows-at-f6ca516c)
+trials passed in five separate Windows x64 guests.
+The [independent runtime review](../status.md#independent-runtime-review-at-f6ca516c)
+passed RI-AC02. The [migration review](../status.md#independent-large-profile-migration-review-at-f6ca516c)
+confirmed the large imports. The [second WPF import and large mirror](../status.md#second-guided-import-and-large-ntfs-mirror-at-f6ca516c)
+and [512 and 513 album directories](../status.md#album-directory-limit-on-windows-at-f6ca516c)
+passed in separate guests. The album comparison needed one observer retry.
+Windows recovered after [import and checkpoint power loss](../status.md#windows-power-loss-after-import-and-transfer-at-f6ca516c)
+and [loss of the server response](../status.md#windows-power-loss-after-server-acceptance-at-f6ca516c).
+The [return from Settings](../status.md#preparing-a-wpf-return-from-settings-at-f6ca516c),
+[contrast and cancellation](../status.md#windows-contrast-and-cancellation-at-f6ca516c)
+and [WPF and Rust in separate sessions](../status.md#wpf-and-rust-in-separate-windows-sessions-at-f6ca516c)
+passed. The [interrupted SQLite writes](../status.md#interrupted-sqlite-writes-and-low-space-on-windows-at-f6ca516c),
+[first profile](../status.md#interrupted-first-windows-profile-at-f6ca516c),
+[batch timing](../status.md#windows-upload-batch-timing-at-f6ca516c),
+[interrupted album recovery](../status.md#interrupted-album-recovery-and-sqlite-replay-on-windows-at-f6ca516c)
+and [membership change while closed](../status.md#windows-album-membership-while-closed-at-f6ca516c)
+passed. The [disconnected drive](../status.md#watcher-exited-with-a-disconnected-windows-drive-at-f6ca516c)
+stopped the watcher in all four attempts. The [corrected package](../status.md#windows-drive-recovery-at-83b43f00)
+passed the extended test.
+Use the [fresh encrypted guest](../../tools/rust-qa/windows-local/desktop-connection/powercut/README.md) for new power loss tests.
+
+Keep [`58d54666`](candidate-artifacts.md#retry-after-a-locked-checkpoint-at-58d54666)
+as the [missing disable request control](../status.md#signed-switches-and-intermittent-login-action-at-58d54666).
+Its [packaged retry](../status.md#packaged-retry-after-a-locked-checkpoint-at-58d54666)
+and [Linux recovery](../status.md#active-histories-and-recovery-on-linux-at-58d54666) passed.
+
+After the [locked import fix](../status.md#retry-a-temporarily-locked-import-backup),
+run [both database sizes](../../tools/rust-qa/prototype/shipping-handover/imported_interruption.md#retry-a-sealed-import-in-the-same-watcher)
+with and without the lock. Check the original watcher and two fresh starts.
+
+Retain [the four packages at `2d37d918`](candidate-artifacts.md#additional-source-credits-at-2d37d918).
+The [four notice comparisons](../status.md#private-packages-at-2d37d918)
+include eight new comment ranges. The [Linux history trials](../status.md#active-histories-and-offline-inventories-at-2d37d918)
+and [signed profile updates](../status.md#signed-profile-updates-at-2d37d918) passed.
+Check the installed copies, private MSI upgrades, graphical login and
+native transfers on the current packages.
+
+Retain [the four packages at `37a79e77`](candidate-artifacts.md#flatpak-login-and-notifications-at-37a79e77) as controls.
+The [installed login and notification repeats](../status.md#installed-login-and-notifications-at-37a79e77)
+passed. The [live menu and repair](../status.md#live-gnome-menu-and-installed-folder-history-at-37a79e77)
+and [GDM login cycle](../status.md#gnome-login-across-two-gdm-sessions-at-37a79e77)
+passed in separate guests. The [Linux interrupted imports](../status.md#interrupted-imports-and-active-histories-at-37a79e77)
+and [native watches](../status.md#native-filesystem-events-at-37a79e77)
+passed. Repeat the [prior NTFS comparison](../status.md#native-windows-ntfs-control-at-bb98cf11)
+with the new package. Continue x64 desktop, performance and installer checks.
+
+Keep the [four packages at `bb98cf11`](candidate-artifacts.md#desktop-platform-services-at-bb98cf11)
+as controls for the [login refusal](../status.md#flatpak-login-refusal-after-a-fast-change)
+and [notification](../status.md#flatpak-notifications-and-the-issuing-profile)
+failures in the installed Flatpak.
+The [installed Xwayland comparison and mount trials](../status.md#installed-comparison-and-disconnected-folders-at-bb98cf11)
+and [interrupted Linux imports](../status.md#recovery-and-large-imports-at-bb98cf11)
+passed. Both [installed profile switches](../status.md#signed-profile-updates-at-bb98cf11),
+[six signed returns](../status.md#six-signed-linux-returns-at-bb98cf11)
+and [14 Flatpak trials](../status.md#linux-flatpak-and-archive-checks-at-bb98cf11)
+passed. The [live menu trial](../status.md#live-gnome-menu-at-bb98cf11)
+passed in the isolated guest.
+The [Windows contrast repeat](../status.md#windows-contrast-and-wpf-return-at-bb98cf11)
+passed with one verified Quit click and a full WPF return.
+Check Windows x64 on a fresh encrypted disk.
+Use the [verified packages at `00ef48f4`](../status.md#private-packages-at-00ef48f4) as controls.
+The [installed comparison](../status.md#installed-close-latency-at-00ef48f4)
+passed all eleven limits. The Linux package passed both history sizes and
+all 32 intervening starts. The [extended NTFS comparison](../status.md#native-windows-x64-at-00ef48f4)
+passed, including all 28 imports. The [Windows three-folder repeat](../status.md#windows-permission-and-login-repeat-at-00ef48f4)
+passed after the focus observer change. The [paired exchange](../status.md#paired-desktop-exchange-at-00ef48f4),
+[Windows rebuild](../status.md#native-windows-compiler-comparison-at-00ef48f4)
+and [offline MSI comparison](../status.md#native-msi-comparison-at-00ef48f4)
+passed. The [MSI upgrades from 0.2.2231 and standalone 0.1.4](../status.md#windows-installer-upgrades-at-00ef48f4)
+passed in separate guests. The [power loss and ext4 checks](../status.md#power-loss-and-ext4-remount-at-00ef48f4)
+passed. Keep the earlier packages as controls for the failures below.
+
+For the [Windows repeat import](../../tools/rust-qa/prototype/shipping-handover/windows/repeat-import-changed-donor.md)
+use the [updated guest and verifier](../status.md#windows-changed-donor-inputs-at-00ef48f4).
+The [full Windows verification](../status.md#windows-repeat-import-and-filtered-sync-at-00ef48f4)
+passed `repeat.changedFirst` with both login history checks,
+`repeat.changedDonor` and the filtered sync inventory. The [512/513
+album comparison](../status.md#windows-512-and-513-album-directories-at-00ef48f4)
+passed in a separate guest. The [cross-session WPF handover](../status.md#windows-console-and-remote-session-at-00ef48f4)
+and [mixed DPI](../status.md#windows-mixed-dpi-at-00ef48f4) passed on Windows.
+The [NVDA trial](../status.md#windows-screen-reader-at-00ef48f4)
+and [Japanese composition](../status.md#windows-japanese-input-at-00ef48f4)
+passed in separate guests. The [desktop export](../status.md#windows-return-from-settings-at-00ef48f4),
+[NTFS recovery with little free space](../status.md#windows-interrupted-import-database-at-00ef48f4),
+[interrupted membership removal](../status.md#windows-interrupted-album-recovery-at-00ef48f4)
+and [first profile with 24 KiB free](../status.md#windows-first-profile-with-little-free-space-at-00ef48f4)
+passed with the same package.
+On Linux both [signed reentry trials and the busy tray restart](../status.md#busy-tray-restart-and-signed-reentry-at-00ef48f4)
+passed, along with the [supplementary GNOME transfers](../status.md#remaining-gnome-trials-at-00ef48f4).
+
+Use `f69ded14` for the [vacant name regression](../status.md#vacant-excluded-name-at-f69ded14).
+In [the 513-row case](../../tools/rust-qa/prototype/active_history_guards.py),
+the old PNG name is filtered and vacant. Verify one JPEG download
+after expiry, removal of the old row and one unchanged file on restart.
+Repeat the 100,001-row filter change and the occupied cases below.
+
+Retain `7fb475ba` for the [failure after an intervening start](../status.md#intervening-starts-at-7fb475ba).
+Run all 32 [intervening start cases](../../tools/rust-qa/prototype/selection_gap.py)
+with the Linux package. The [NTFS observer](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#replacement-during-the-deletion-interval)
+now requires 28 imports, three local removals and six cross-folder cases.
+Check both deletion intervals with a start on an unrelated folder before
+restoring the mirror and enabling cleanup in its parent.
+
+Retain `11ed12c4` as the [library and inbox failure control](../status.md#library-switch-and-overlapping-cleanup-failures-at-11ed12c4).
+For `7fb475ba` repeat the [unlisted destination and second edit](../../tools/rust-qa/prototype/README.md#replacement-during-the-deletion-interval)
+with both a named album and the whole library. Check the last membership
+removal and the duplicate ID in both source orders. On local NTFS require
+20 imports, three local removals and six cross-folder cases.
+The [Linux x64 comparisons](../status.md#linux-switch-and-duplicate-comparisons-at-7fb475ba)
+and the [Windows NTFS run](../status.md#native-windows-x64-at-7fb475ba)
+passed, including both large NTFS imports and the active 320,000 rows.
+
+At `11ed12c4` the original checks passed.
+The [Linux worker](../status.md#linux-x64-replacement-and-history-checks-at-11ed12c4)
+passed both orders with the original deadline. On [local NTFS](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#replacement-during-the-deletion-interval)
+the archived observer had 16 imports, three local removals and six
+cross-folder cases. Keep both the exact and one-tick-longer intervals.
+The [local guest](../status.md#native-windows-x64-and-flatpak-comparisons-at-11ed12c4)
+passed both intervals, both large imports and the active 320,000-row trial.
+Retain `98a2b39f` for the [empty album failure](../status.md#empty-album-failure-at-98a2b39f).
+
+For `98a2b39f`, repeat the [replacement and cleanup checks](../../tools/rust-qa/prototype/README.md#replacement-during-the-deletion-interval)
+on both x64 platforms. Keep `f20c4f99` as the [failure control](../status.md#replacement-and-selection-failures-at-f20c4f99).
+Reverse the source order and publish the former original both before
+and after the replacement. Require its first download after expiry in
+the same watcher. Preserve the edited photo across the album switch,
+including cleanup by the other inbox. After a confirmed local unlink,
+compare the running and restarted workers with a private copy missing
+the completion receipt. Only the latter should report the ambiguous name.
+
+For `f20c4f99`, compare both source orders after a confirmed import
+on [Linux](../../tools/rust-qa/prototype/README.md#recent-deletions-across-two-mirrors)
+and [Windows](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#recent-deletions-across-two-folders).
+Verify two starts before expiry, the first download and another restart.
+A matching basename at an independent path must remain available.
+The [Linux imports](../status.md#linux-deletion-expiry-and-overlapping-inbox-at-f20c4f99)
+and [320,000-row trial](../status.md#linux-package-history-and-imports-at-f20c4f99)
+passed. The [Windows comparison](../status.md#complete-ntfs-comparison-at-f20c4f99)
+passed with 4,096 MiB and the original deadline.
+
+For `edbe2024` compare the [first NTFS scan timeout](../status.md#first-ntfs-run-at-01d41985)
+and the [missing original read](../status.md#second-ntfs-run-at-01d41985)
+with one full guest run. Keep the 180-second worker limit and record
+the first scan, download and restart separately. Require the offline
+edit's held file, content mismatch and exactly one original read.
+The [first attempt](../status.md#first-ntfs-run-at-edbe2024) met those
+offline edit requirements but exceeded the deadline on the large active
+history. The [second attempt](../status.md#second-ntfs-run-at-edbe2024)
+also timed out at 3,072 MiB. The [complete 4,096 MiB run](../status.md#complete-ntfs-run-at-edbe2024)
+passed both cases with the original deadline. Preserve the guest RAM
+allocation and the [backup and request timings](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#active-source-history-after-a-filter-change)
+when comparing runs. Keep direct directory moves separate from moves
+that required parking.
+
+Use `0b717dbc` as the [lost ownership control](../status.md#blocked-album-moves-at-0b717dbc).
+Repeat the [257-file remote album move](../../tools/rust-qa/prototype/README.md#remote-rename-of-an-album-with-257-active-files)
+on both corrected x64 packages. On NTFS, verify the live handle and
+the second immediate file rename before the next album inventory.
+
+Repeat the [two failed Windows renames](../status.md#native-windows-checks-at-635d0c64)
+with `00ef48f4`. Include the [periodic mirror](../../tools/rust-qa/prototype/README.md#same-folder-renames-without-a-notification)
+and verify the original file and parent in the library test. Compare
+the 257th photo on NTFS and Linux. Report every direct folder refusal
+independently of the subsequent synthetic comparison.
+
+Use `635d0c64` for the [conflicting album rename](../../tools/rust-qa/prototype/README.md#a-saved-mapping-at-the-rename-destination).
+Exercise both directions with the replacement on both x64 filesystems.
+Verify both rows before and after the second refusal, then retry with
+a different name in the original watcher.
+
+Use `49860d2b` to reproduce the [whole-library and rename failures](../../tools/rust-qa/prototype/README.md#large-album-histories-and-local-renames).
+Repeat on `00ef48f4` with 100,001 excluded mappings in a single
+album and 100,000 excluded files beside a renamed photo. Verify each
+original, the unrelated download, row IDs, occupied folder refusal,
+the new title and the live ownership record after a local rename.
+
+Use `a83ecf87` as the control for the [active mirror histories](../../tools/rust-qa/prototype/README.md#large-histories-in-an-active-mirror).
+Repeat the [populated WAL import](../../tools/rust-qa/prototype/shipping-handover/large-populated.md#keep-the-entire-history-on-the-active-source)
+with both the retired and active account. Verify transfers on the
+same active source after excluding its older files. Run the 513-row
+conflict and malformed-record tests and both filter changes with the
+saved membership. On Linux keep 10,000 excluded remote IDs in the
+same album. Repeat the [two desktop controls](../../tools/rust-qa/prototype/gnome_quit_check.md#pause-during-a-check-and-restore-without-a-tray)
+and [Job Notebook](../../tools/rust-qa/desktop-consumer/README.md) with
+the replacement pair. Keep the Xwayland observations distinct from
+Windows taskbar and Wayland results.
+
+For `00ef48f4`, repeat the [first import after a donor change](../../tools/rust-qa/prototype/shipping-handover/changed-donor.md#first-import-before-publication)
+and [both GNOME dialogs](../../tools/rust-qa/prototype/shipping-handover/gnome-changed-donor.md)
+in English and German. Check both registry writes and confirm that
+only the separately approved new destination starts a watcher. On both x64 platforms check the login history
+after the new confirmation. Require the exact new selection and no
+previous login profile. Repeat after reopening on Windows. The
+`49418a6f` Linux control must reproduce the missing destination error.
+
+Use the [four packages at 00ef48f4](candidate-artifacts.md#x11-remap-at-00ef48f4)
+for the current run. The older examples below identify their own inputs.
+Keep the earlier results separate and use fresh profiles with the following
+substitutions for this revision.
+
+- On Windows x64, use the [00ef48f4 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49368693681/artifacts/16799211760)
+  with SHA-256 `74bc28aef1f00d5e016ebbf114325e3cc4348f41ef6d116fb60c8e2687690f2d`.
+  Run the [five active history cases](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md),
+  both conflict directions, the large album and file rename cases, both
+  large NTFS imports, the three interrupted Save positions
+  and both [guided imports with a changed donor](../../tools/rust-qa/prototype/shipping-handover/windows/repeat-import-changed-donor.md).
+- For the [two MSI upgrades](#repeat-the-private-msi-upgrade), use 0.1.4
+  and [0.2.2231](candidate-artifacts.md#vacant-excluded-names-at-567c8472)
+  in separate guests. Use the 0.2.2237 MSI and portable pair in each.
+  Match the full revision `00ef48f4fca976135323ff8f360a69aab3244cb1`,
+  ProductCode `{B79E051B-0BA9-51A0-A240-6FD75EC3A70F}`, the eleven
+  inventoried files and the separate event message DLL against the
+  original 0.2.2237 receipt. Use the [prepared media](../../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-00ef48f4)
+  for the independent installer build.
+- On Linux x64, keep `cf96c667` as the older bundle for rollback.
+  Set `newer_bundle` to the verified `00ef48f4` Flatpak. Repeat the
+  [combined Save and donor checks](#linux-x64-with-gnome), including
+  the first transfer and the next writable start. Match the desktop,
+  worker and Job Notebook with their own build receipts.
+
+Use `b38fec32` as the earlier album recovery control.
+On both x64 workers, [restore album membership during recovery](../../tools/rust-qa/prototype/README.md#restoring-membership-before-the-local-move).
+Check the conflict on two fresh starts after a same-size edit with the
+original file time. Save the edit outside the mirror and restore the
+original bytes in place. Compare the next two starts with replacement
+by another file containing identical bytes. Keep both mappings and the
+second album copy throughout.
+
+Use the [original archives](candidate-artifacts.md) for each control.
+For a new package compare the program and test input hashes with its
+own build receipts before reusing a result. In particular, repeat the
+[notice inventory](../../tools/rust-qa/prototype/offline/notice-inventory.md)
+with the [13 Linux and ten Windows files](rw02-combined-notices.md#xkb-and-parser-credits)
+from `e9d077f7`. Check the expected
+Cargo owner of each text in every target. Record outstanding license
+decisions separately from these byte comparisons.
+
+From the [source credit update](rw02-combined-notices.md#reviewed-author-comments-and-upstream-files)
+onward, expect 20 upstream files per Linux package and 15 per Windows
+package. Check the original comment locations against all four payloads
+and the ring attribution map against the Linux link record. Keep the
+earlier counts for the archived packages up to and including `47f0cd28`.
+After `1782c07f`, compare the [REUSE file and additional comments](rw02-combined-notices.md#reuse-metadata-and-additional-author-comments)
+with the authenticated source kit. Require the exact half declaration
+on all targets and both test locations for x11rb-protocol on Linux.
+When the [combined review](../../tools/rust-qa/combined-profile/review.json)
+includes the [zbus-lockstep acknowledgement](../../tools/rust-qa/prototype/offline/notice-inventory.md#check-the-zbus-lockstep-readme-acknowledgement),
+check the original 128 bytes in both Linux archives and the installed
+payload. Verify the Windows inventories omit the crate. Compare with
+`01d41985` and keep the historical grant open.
+
+Use `fea47882` as the [manual scan control](../../tools/rust-qa/prototype/README.md#manual-scan-with-a-file-still-changing).
+Require a single warning for the incomplete scan and a single completion
+after a successful retry. Switch the paused editor between English and
+German. Check the exact counts under the last scan heading on GNOME and
+in the local Windows x64 editor. At `f6f4ace6` the German heading still
+had an English error below it. Check the diagnostic under the current
+heading before retrying. Keep the editor open for both language changes.
+Use the [standalone Windows language trial](../../tools/rust-qa/windows-local/desktop-connection/README.md#manual-scan-in-two-languages-on-windows)
+for the pending file. The portable login test checks the two saved
+languages in separate profiles and leaves this additional test out.
+At `e1b3b728` [the pointer path passed but Expand failed](../status.md#windows-manual-scan-and-language-control-at-e1b3b728).
+In the successor require UI Automation to expand, collapse and reopen
+the Language combo box in each direction without a pointer fallback.
+
+Use the [installed Flatpak history comparison](../../tools/rust-qa/prototype/flatpak/README.md#existing-transfer-history-after-a-path-change)
+with `6d89e7d4` as the failing control. Require two preserved rows in
+upload-all and three in the named mirror. Check each standard path edit
+and repeat both with a competing SQLite writer. A replacement directory
+must leave the receipt in place until the original is restored.
+
+Use `659dcc94` as the [queued Restart and Quit control](../../tools/rust-qa/prototype/gnome_quit_check.md#quit-and-a-queued-tray-restart).
+Repeat the normal and busy schedules. Both must retain the saved album
+and all three mappings with no fourth watcher. On local Windows x64,
+include the tray restart check during the portable update.
+
+Compare [large imports](../../tools/rust-qa/prototype/shipping-handover/imported_tombstone.md#large-first-backup)
+with the `473eca1e` control. Check a replacement after an exact 120-second
+mark with and without a settings change and repeat with a one-tick offset.
+A substituted database must still prevent the upload.
+For the [WAL comparison](../status.md#large-wal-imports-and-successor-recovery-at-47f0cd28)
+use the same package and run the corrected worker with `--wal` and
+`--large --wal`. Verify the original main database has the live row
+and that the committed view has the removal mark. Compare the first
+sealed snapshot and both scans with the standalone controls.
+
+For [`fea47882`](candidate-artifacts.md#direct-folder-history-at-fea47882),
+use the [original Windows workspace archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49133086262/artifacts/16684516984) and the
+[two NTFS restart profiles](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#restart-after-importing-a-large-database).
+Require the large donor, first seal and both local originals to survive
+one replacement upload and a second scan without another transfer.
+For the [localized diagnostics package](candidate-artifacts.md#localized-diagnostics-at-982ec3a9)
+use the [matching Windows workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49140651969/artifacts/16687653123)
+with SHA-256 `a1141fbf652c432b518aee429b16348417e4edcceca747d532e81cb29f713e26`.
+For `e1b3b728` use the [Windows workspace from the same commit](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49143851721/artifacts/16689372041)
+with SHA-256 `5f93d12ac17b73692076e80e4c55f82ede3b54a541cad26b678f876d8e580efb`.
+Compare the 14 shared Python inputs with the [Linux transfer run](../status.md#large-imports-and-linux-recovery-at-e1b3b728)
+before accepting the Windows results.
+For `e9d077f7` use the [corresponding Windows workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49148573430/artifacts/16691101562)
+with SHA-256 `4abaf90b7753668deb3c9fdc23353895a9e937ab494d3abc5c0a58ed0a8f2285`.
+Verify the [XKB and parser credits](rw02-combined-notices.md#xkb-and-parser-credits)
+on both Linux targets. Both Windows inventories should have the shared
+permissions and credits without the Linux-only owners.
+
+Use [a98ebe9e](candidate-artifacts.md#return-scope-and-cleanup-history-at-a98ebe9e)
+for the [unsealed snapshot](../../tools/rust-qa/prototype/shipping-handover/imported_interruption.md)
+and [backward clock](../../tools/rust-qa/prototype/shipping-handover/imported_clock.md)
+controls. Confirm the two refused scans and both occupied generations.
+Use `9334ec76` with `--links-control` for the two interrupted hard links.
+With `473eca1e`, verify all nine cases, including both names of
+each retained file, the new seal, refusal after a database substitution
+and all seven generations after four restarts. Repeat the four link
+cases with [committed WAL pages](../../tools/rust-qa/prototype/shipping-handover/imported_interruption.md#import-committed-wal-pages-before-the-two-hard-link-stops).
+Compare the [packaged Linux results](../status.md#packaged-linux-restart-at-473eca1e)
+with the separate [NTFS restart fixture](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md)
+and its synthetic reservation. Leave the host and guest clocks unchanged.
+Repeat the [native transfer suite](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#transfer-checks-in-the-same-standard-account)
+including the separate single scan on both systems.
+
+Use [8eb2be54](candidate-artifacts.md#first-scan-and-graphics-recovery-at-8eb2be54)
+as the Linux [shared writer](../../tools/rust-qa/prototype/cleanup_open_writer.md)
+control. Verify the replacement in one scan, a running watcher, the
+stock GNOME Documents portal and the local NTFS transfer suite. Compare
+the committed time, retention through a write with restored timestamp,
+both server originals and the first quiet restart. Keep the old control
+separate from the two earlier import and graphics checks.
+Use the [Documents portal comparison](../../tools/rust-qa/prototype/flatpak/README.md#a-writer-outside-the-documents-portal)
+without a development override on the replacement. Both providers
+must preserve edits. The provider with shared locks must upload the edit
+on the first scan after disabling deletion. Include the four
+`--keep-after-upload` cases on the local NTFS guest.
+Run [`--export-after-cleanup`](../../tools/rust-qa/prototype/cleanup_open_writer.md#export-the-selected-files-after-a-blocked-cleanup)
+on the replacement. Check the selection warning before the desktop
+export on both systems. Keep the two exported files and restart the
+shipping application in a separate handover trial.
+
+Use `c4612411` for the [first backup interruption](../../tools/rust-qa/prototype/shipping-handover/imported_interruption.md)
+control. Compare the next package before and after the first seal,
+including an identical database replacement after process loss.
+Repeat the [pre-scan language change](../../tools/rust-qa/prototype/shipping-handover/imported_tombstone.md)
+and the [cold graphics start](../../tools/rust-qa/prototype/gnome_first_device.md).
+Check one refusal and two refusals separately from a later device loss.
+
+Use the [0.2.2028 packages](candidate-artifacts.md#tray-focus-and-import-retry-at-25221fec)
+as the prior Windows installer and Linux control for the
+[29th profile import](../../tools/rust-qa/prototype/shipping-handover/receipt_limit.md).
+The older Linux worker leaves an unpublished stage. Require an unchanged
+parent and a successful retry on the replacement. Repeat the
+[Japanese album edit](../../tools/rust-qa/prototype/shipping-handover/windows/product-ime.md)
+on a fresh Windows desktop. Record Escape separately from commit, save,
+reopen and capability restoration. Check the two-session
+[service migration](../../tools/rust-qa/windows-local/desktop-connection/README.md)
+with both packaged workers using the same profile.
+
+Use the [0.2.2020 packages](candidate-artifacts.md#portable-startup-protection-at-db0ade09)
+as the portable Linux startup control and Windows upgrade predecessor.
+For the [tray focus failure](../status.md#windows-tray-focus-after-minimizing-at-df8cb56f)
+run the same [Windows observer](../../tools/rust-qa/prototype/shipping-handover/windows/tray-minimized.md)
+on the replacement release pair with matching Job Notebook. Require the
+original foreground HWND and field focus without any observer activation.
+Repeat the signed Linux startup check, second import, Settings return,
+installed update and resource comparison on the same replacement revision.
+Verify both independent x64 reference links and [native Linux source notices](../../tools/rust-qa/prototype/offline/native-provenance.md)
+against that revision's original archives.
+Compare the [eight Cargo lists](../../tools/rust-qa/prototype/offline/cargo-inventory.md)
+with the portable notices and the compiler receipts. Review all duplicate
+versions with their active parent requirements.
+
+Use the [0.2.2017 packages](candidate-artifacts.md#desktop-shutdown-checks-at-df8cb56f)
+as the desktop shutdown control. Repeat the [signed Linux startup check](../../tools/rust-qa/prototype/shipping-handover/legacy_reentry.md)
+on the rebuilt pair. Verify the default and explicit profile while the
+watcher holds the original settings. Run the signed second import, return
+copy and installed Flatpak switch as separate trials. On Windows check
+[minimized Close and pending Quit](../../tools/rust-qa/prototype/shipping-handover/windows/tray-minimized.md)
+with Job Notebook, then retry NVDA with the corrected path. Track
+the failed desktop reference link independently of the worker and MSI.
+
+Use `5f8f3644` as the [early exit control](../status.md#closing-and-reopening-the-wayland-editor).
+On the next shared release revision, run the [Close and Open pair](../../tools/rust-qa/prototype/gnome-rapid-activation.md)
+and [Quit during login startup](../../tools/rust-qa/prototype/gnome-login-quit.md).
+Check the draft, original watcher and new upload on Wayland, then check
+the login file after restart. Move the [same window between scales](../../tools/rust-qa/prototype/gnome-mixed-dpi.md).
+On both desktops check closing a minimized editor and Quit with a connection
+check still pending. Verify tray, Job Notebook, login, resource limits and
+the repeat import on the exact pair. The [first Windows reader attempt](../status.md#windows-screen-reader-cleanup-at-b97c7ae0)
+did not establish a speech result. Check profile cleanup separately from
+the program directory on the disposable disk.
+
+The [0.2.2002 packages](candidate-artifacts.md#reserved-name-control-at-6fb3f711)
+predate the [manual-name correction](../status.md#reserved-first-import-names-and-old-profiles).
+On the next package repeat all five Linux first-import cases including
+[`--case reserved --stage-from /older`](../../tools/rust-qa/prototype/shipping-handover/README.md#lose-the-first-registration-during-an-upload).
+On Windows require both NTFS spellings to be refused before publishing
+anything during the guided repeat. Use a fresh guest for each of the
+[NVDA](../../tools/rust-qa/prototype/shipping-handover/windows/screen-reader.md),
+[Japanese IME](../../tools/rust-qa/prototype/shipping-handover/windows/product-ime.md)
+and [mixed DPI](../../tools/rust-qa/windows-local/desktop-connection/product-display.md)
+trials. Retain the guest capability restoration result and the two
+actual DPI readings in their respective reports.
+
+Use the [0.2.1996 packages](candidate-artifacts.md#background-startup-control-at-b97c7ae0)
+as controls for the [background startup correction](../status.md#tray-availability-during-background-startup).
+On each replacement x64 desktop check initial visibility, tray restart,
+activation, login startup, Job Notebook and the installed resource limits.
+Repeat the [Linux import checks](../status.md#packaged-linux-imports-at-b97c7ae0)
+and the Windows guided repeat import. For the isolated Windows share,
+record the first native open error or successful marker read before
+counting any product operations.
+
+Use `9c2f5565` for the [manual first import and large directory controls](../status.md#manual-import-and-crowded-data-directory-at-9c2f5565).
+Run [the three first registration cases and the repeat import](../../tools/rust-qa/prototype/shipping-handover/README.md#lose-the-first-registration-during-an-upload)
+on the replacement. Require a single upload with the alternate data home,
+refusal after shutdown in the same parent and a normal launch among
+4,097 unrelated files. In the repeat case, verify the next import in
+the original parent and a second data home after changing the donor
+language. On Windows check the manual name with the
+original NTFS identities and an unavailable transfer lock during the
+guided second handover. Record the lock test separately from a live upload.
+
+Use the [0.2.1978 packages](candidate-artifacts.md#first-registration-control-at-63f54660)
+as controls. The x64 ProductCode is `{5A3C51E0-7BCC-5B98-BD65-168DC6F27D7C}`.
+For the [first registration comparison](../../tools/rust-qa/prototype/shipping-handover/README.md#lose-the-first-registration-during-an-upload),
+check two competing uploads on the original Linux worker and only one
+on the replacement. Check both file IDs and 14 refusals in the
+[Windows repeat handover](../../tools/rust-qa/prototype/shipping-handover/windows/README.md#missing-first-receipt-with-a-local-reservation).
+Repeat the [GNOME comparison](../../tools/rust-qa/performance/product/README.md)
+without other builds or a running guest. Keep the existing thresholds.
+
+Use the [0.2.1965 packages](candidate-artifacts.md#import-interruption-control-at-dab7a4d5)
+to reproduce the two [interrupted imports](../status.md#two-further-import-interruptions-at-dab7a4d5).
+On the replacement worker, repeat the [Linux flush and WAL trials](../../tools/rust-qa/prototype/shipping-handover/README.md#import-an-updated-net-profile-on-gnome)
+and the [Windows second import](../../tools/rust-qa/prototype/shipping-handover/windows/README.md#import-again-after-returning-to-wpf).
+Verify the two pre-index records separately when the other one is
+damaged. Check both names before registration with the original claim
+set aside. Preserve the private copy and repeat the consent check.
+
+The [first MSI pair with the Rust guard](candidate-artifacts.md#first-installer-with-the-rust-process-guard-at-77569b9f)
+uses version 0.2.1948. The x64 ProductCode is
+`{3D7C1986-4D6F-513A-97C6-8191794DD3E5}`. Check 0.2.1932 and the
+standalone 0.1.4 predecessor on separate fresh guests. Use the x64
+0.2.1948 ZIP and its matching receipt for both comparisons.
+
+In both guided second imports, check the interrupted copy before
+confirmation. Compare its path in the dialog and its identity after
+the next restart on [GNOME](../../tools/rust-qa/prototype/shipping-handover/README.md#import-an-updated-net-profile-on-gnome)
+and [Windows](../../tools/rust-qa/prototype/shipping-handover/windows/README.md#import-again-after-returning-to-wpf).
+The older Windows and Linux workers at `0bbaf0d7` can leave a pending
+third import with only a local reservation in the second profile.
+Remove the initial registration temporarily and check that explicit
+profiles cannot use the reserved paths.
+
+Use `77569b9f` to reproduce the [disconnected registration](../status.md#disconnected-reservations-at-77569b9f).
+For the replacement, require the four disconnected cases on the packaged
+Linux worker and six refusals in the guided second import on both desktops.
+Verify both registration file IDs and the resumed scan with the original
+four mappings. Use `--check-build-language` with the portable Windows
+trial to exercise the DE and EN keyboard paths on the local console.
+
+Repeat the [offline predecessor and stage checks](../../tools/rust-qa/prototype/shipping-handover/README.md)
+and the [installed X11 comparison](../../tools/rust-qa/performance/product/README.md)
+on the replacement pair. Verify the [embedded MSI process check](../../tools/rust-qa/prototype/msi/process-guard.md)
+against each architecture's build record before testing live refusal on x64.
+Keep earlier package measurements and inventory records separate.
+
+Use the [0bbaf0d7 packages](candidate-artifacts.md#successor-reservation-packages-at-0bbaf0d7)
+for native verification after the reservation change. Pair the original
+Linux x64 bundle with the separate host helper at `856a79d0`. Use the
+Windows x64 0.2.1932 portable receipt and the matching workspace ZIP for
+the [NTFS comparison](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md)
+and the [private UNC check](../../tools/rust-qa/windows-local/desktop-connection/README.md#exercise-a-private-unc-share-on-the-fresh-windows-guest).
+Use separate fresh guests for the 0.1.4 and 0.2.1917 predecessors.
+The x64 0.2.1932 ProductCode is `{76B7CAC1-A752-5FF2-BBDC-04FDA96D3C25}`.
+
+Use `08551812640401294e09668d7d0e70f6f52bc3ea` as a control for the
+[active directory recovery and desktop performance checks](../status.md#packaged-import-and-graphics-checks-at-08551812).
+Use its own verified x64 package receipts on each system. The separate
+Linux host helper at `ab0b7922` accepts this precise Flatpak. Keep
+the [installed comparison](../../tools/rust-qa/performance/product/README.md)
+free of concurrent builds and VMs. Both products have the same two
+scan launches per trial, with the original 25 ms cadence and thresholds.
+
+Use the [recovery control](candidate-artifacts.md#recovery-control-at-bfeb00c3)
+for the NTFS comparison with the [first replacement](candidate-artifacts.md#replacement-build-at-a531bdfd).
+The [next control](candidate-artifacts.md#import-controls-at-448d53b9)
+includes the repeated graphics recovery and WPF admission changes.
+Use it to reproduce the [idle repaint and interrupted import failures](../status.md#installed-gnome-comparison-at-448d53b9).
+For acceptance repeat the full x64 sequence on the same corrected revision.
+For the original comparisons below use `182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d` with disposable
+accounts, synthetic photos and an isolated Immich server. The
+[acceptance record](acceptance.md#candidate-build-evidence) distinguishes
+the automated results from the outstanding checks. This is a private
+test build. The Flatpak uses the shipping ID. Never point either build
+at a production profile or server.
+
+Save the [original Actions archives](candidate-artifacts.md) and their SHA-256 values before the
+14-day retention period expires. Verify each download against the Actions
+digest before extraction. Match the Git revision in the receipts, then
+compare the installed files with the package inventory. Keep the results
+under a fresh directory per run. Record OS, session, storage, GPU, scale,
+build, timestamps, expected and actual outcomes. Keep credentials, settings,
+database contents and raw desktop recordings out of issue reports.
+
+## Windows x64
+
+Start with the [07e3a7ef handover](candidate-07e3a7ef-parity.md#windows-x64).
+Use the verified x64 ZIP and double-build receipt for all 23 desktop
+cases. Check each [installed upgrade](#repeat-the-private-msi-upgrade)
+in a fresh guest. Never use `56a25007` as a target.
+
+### Earlier Windows controls
+
+For [`bc7b7918`](candidate-artifacts.md#windows-hidden-editor-at-bc7b7918)
+use the verified ZIP and double-build receipt with the
+[offline desktop batch](../../tools/rust-qa/windows-local/desktop-connection/README.md#offline-desktop-tests-from-one-cold-snapshot).
+Keep the [paired exchange](../status.md#paired-windows-and-gnome-exchange-at-bc7b7918)
+and both [installed upgrades](#repeat-the-private-msi-upgrade) on separate
+fresh systems. The installed x64 ProductCode is
+`{45F87F4C-C3F7-57F7-9932-0888A23BA479}` for version 0.2.2335.
+
+For `1782c07f` use the [Windows workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49165585455/artifacts/16698745279)
+with SHA-256 `02cfb97ac1b99fb6bc0501c39a967532c05594807d79e7c8042e8ea51030ed4d`.
+Repeat both [large imports](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#restart-after-importing-a-large-database)
+and verify [all three Save positions](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#import-a-newer-profile-after-an-interrupted-save)
+including the linked original. The [Linux comparison](../status.md#large-imports-and-combined-recovery-at-1782c07f)
+checks the two sides of the exchange. Use another clean guest to check
+[two confirmations after WPF transfers](../../tools/rust-qa/prototype/shipping-handover/windows/repeat-import-changed-donor.md).
+Reconcile the saved login shortcut against the previous working profile,
+the preserved copy and the newly confirmed destination.
+
+For `600e58ab` use the [Windows workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49163138264/artifacts/16697346273)
+with SHA-256 `393454eb2be8150b0c64cb8f112214b031597b6971797ad704c07467642dfe67`.
+Use the [three NTFS profiles](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#restart-after-importing-a-large-database)
+on a fresh encrypted disk. Compare all mapping and account fields,
+row IDs, timestamps, settings and the reservation on both starts.
+Use the [Linux removal marks](../status.md#large-imports-and-settings-recovery-at-600e58ab)
+as a separate comparison. Check the [guided second import](../../tools/rust-qa/windows-local/desktop-connection/README.md#repeat-the-import-after-wpf-transfers)
+on the standard desktop after returning to WPF.
+
+For `78c47669` use the [Windows workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49155964593/artifacts/16694168286)
+with SHA-256 `7c679181ffd72ab32c5f1986d41f54a4796f320ab9619027d06fa52a2121c0cb`.
+Repeat the [NTFS comparison](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#restart-after-importing-a-large-database)
+with three separate profiles. Require both the standalone and the
+WAL-only large removal marks. Compare each replacement and its
+original donor after two starts with the [Linux result](../status.md#large-imports-on-linux-at-78c47669).
+Use the [two MSI upgrade pairs](../status.md#package-checks-at-78c47669)
+in separate guests for 0.2.2121 and standalone 0.1.4 to 0.2.2126.
+Independently check the [compiler disc](../../tools/rust-qa/prototype/offline/windows/README.md)
+and [MSI disc](../../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-78c47669)
+in disconnected guests.
+
+For [47f0cd28](candidate-artifacts.md#accessible-settings-lists-at-47f0cd28)
+use [the matching workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49152485266/artifacts/16692696897)
+with SHA-256 `18a7498212703e04443ceb27f6bf6f5972ad6be98224d32667a17fdf294cb3ed`.
+The [installer input review](../status.md#package-checks-at-47f0cd28)
+matched both upgrades to 0.2.2121. Use 0.2.2113 and standalone 0.1.4
+as separate predecessors. The [hosted replay](../status.md#independent-x64-reconstruction-at-47f0cd28)
+does not establish that either installer works in the guest.
+
+For [e9d077f7](candidate-artifacts.md#xkb-and-parser-credits-at-e9d077f7)
+upgrade 0.2.2105 to 0.2.2113. Start again in a separate guest from
+standalone 0.1.4. The [host checks](../status.md#package-checks-at-e9d077f7)
+matched both inputs. Verify the live refusals, both repairs, the upgrade
+after Quit and retained history after removal. Rebuild the
+[offline MSI](../../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-e9d077f7)
+on a third disk.
+
+For [e1b3b728](candidate-artifacts.md#seven-upstream-files-at-e1b3b728)
+use the [0.2.2099 predecessor](candidate-artifacts.md#localized-diagnostics-at-982ec3a9)
+for 0.2.2105. Repeat with standalone 0.1.4 in a separate guest. The
+host verifier matched both pairs to the new portable ZIP. Check both
+repairs, refusal while either process is running, the normal upgrade
+after Quit and the retained history after removal. Keep the
+[offline MSI comparison](../../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-e1b3b728)
+separate from these two trials.
+
+For [fea47882](candidate-artifacts.md#direct-folder-history-at-fea47882),
+use 0.2.2079 from [6d89e7d4](candidate-artifacts.md#tray-restart-and-quit-at-6d89e7d4)
+as the predecessor for 0.2.2091. Repeat with standalone 0.1.4 on a
+second fresh disk. Both pairs passed the [host verifier](../../tools/rust-qa/windows-local/desktop-connection/candidate_msi_pair.py)
+with the 0.2.2091 portable ZIP and receipt. Require both live refusals,
+both repairs and the saved history after removal. Keep the older
+examples below on their own package revisions.
+
+For [659dcc94](candidate-artifacts.md#large-import-recovery-at-659dcc94),
+run the [private installer comparison](#repeat-the-private-msi-upgrade)
+from 0.2.2061 to 0.2.2071, then from 0.1.4 to 0.2.2071 on a separate
+fresh disk. The host verified both installer and receipt pairs against
+the new portable ZIP. Check the two live refusals, both repairs, all
+three mappings and the saved history after uninstall. Keep the
+[offline assembly](../../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-659dcc94)
+separate from these installation checks.
+
+For `473eca1e` use the [0.2.2061 successor](candidate-artifacts.md#interrupted-backup-publication-at-473eca1e)
+and the 0.2.2038 predecessor from `c4612411`. Repeat the
+[private installer comparison](#repeat-the-private-msi-upgrade)
+with this pair and its own 0.2.2061 portable ZIP and receipt. Use
+a separate fresh guest for 0.1.4 to 0.2.2061. Both input pairs passed
+the host verifier. Keep the following older examples bound to their
+original revisions.
+
+For the earlier replacement comparison use 0.2.1877 as the predecessor and 0.2.1895
+as the successor. Run the separate 0.1.4 to 0.2.1895 comparison on a new
+disk. In both cases use the successor's own ZIP and receipt. The x64
+0.2.1895 ProductCode is `{7E3733A2-435D-59E3-AEDD-880CADCAD340}`.
+For the original 0.2.1877 check, use revision
+`182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d` and ProductCode
+`{2DFF1320-AE0D-5E5D-AA59-61CC789818F2}`. The PowerShell example
+below checks 0.2.2436.
+
+### Current Windows procedure
+
+Use the [Server 2025 Desktop Experience VM guide](../../tools/rust-qa/windows-local/README.md)
+and a healthy backing on reliable storage. Exclude both backing chains
+with recorded Btrfs errors. Use a standard account for desktop operation.
+Keep MSI administration in the disposable VM.
+
+1. Extract the x64 [payload, compiler, sources and final MSI](../../tools/rust-qa/prototype/msi/README.md#compile-a-current-x64-and-experimental-arm64-pair).
+   Keep the package receipt with the ZIP and use the separate
+   `desktop-consumer-windows-x64` build for Job Notebook. Run the
+   [disconnected reconstruction](../../tools/rust-qa/prototype/offline/windows/README.md)
+   against the original digests.
+2. Follow the [portable login update](../../tools/rust-qa/windows-local/desktop-connection/README.md#updating-the-portable-directory-with-login-startup-enabled).
+   For the command below use the `170eb55a` control ZIP with SHA-256
+   `b8fa6dcfc16b6400d06d31f4da1ab8de7a82872d492c2953077ff629b9643db8`,
+   its original double-build receipt and the pinned VC++ installer. Set
+   the input paths as in the VM guide. Run from the Linux host checkout.
+
+   ```sh
+   driver=tools/rust-qa/windows-local/desktop-connection/install.py
+   python3 -B "$driver" "$windows_iso" "$python_zip" "$product_zip" "$package_receipt" "$new_evidence" \
+     --trial three-folders --storage encrypted-local \
+     --portable-update-from "$previous_zip" "$previous_receipt" "$vc_redist_x64" \
+     --check-launch-aliases --check-portable-login-peer --check-cleanup-permissions \
+     --consumer-build "$notebook_compiler_output"
+   python3 -B "$driver" "$windows_iso" "$python_zip" "$product_zip" "$package_receipt" "$consumer_evidence" \
+     --trial desktop-consumer --storage encrypted-local --consumer-build "$notebook_compiler_output"
+   ```
+
+   Verify the relocated Startup shortcut, one writer after sign-in, all
+   five asset IDs and a new upload. Check the hidden job, independent
+   settings, tray activation, Quit and restart of both applications.
+3. Exercise the [installed update](../../tools/rust-qa/prototype/msi/README.md#exercise-an-installed-update)
+   from the [previous standalone 0.1.4 MSI](../status.md#private-windows-x64-installer)
+   with SHA-256 `229326ecac51f4f6ad9d2dad862c733888819040630ac8cee1e45757c9e46374`.
+   Confirm refusal during
+   active monitoring, repair of a missing worker, a clean upgrade after
+   Quit, the expected Start menu entry and [Event Viewer messages](../../tools/rust-qa/prototype/msi/README.md#native-messages-in-the-windows-event-viewer).
+   Disable login startup, uninstall and check that registration and
+   binaries are gone while settings, photos and transfer history remain.
+   The private 0.2 series does not upgrade the published WPF product.
+   Keep the separate WPF and service migration recipes bound to their
+   approved packages. Never substitute this MSI for a pinned helper input.
+4. Check NTFS junctions, mixed-case paths, alternate spellings of the
+   import staging name and the retired service profile. Exercise a second
+   session belonging to the same user, including old and new processes.
+   Verify [writer exclusion](rw02-cross-session.md) and graceful stop.
+5. On local NTFS use the [same-revision workspace and native observer](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md)
+   to run the workspace test
+   `unlink_windows::tests::query_the_original_object_through_move_and_removal_of_both_names`.
+   Confirm that the held object reports a remaining accessible link until
+   the final name disappears. Record any OS error and the operation that
+   triggered it. Run the [large album tests](../../tools/rust-qa/prototype/README.md)
+   with immediate and delayed move, a surviving link and cancellation of
+   a pending deletion. Only a confirmed final unlink may trash the asset.
+
+### Repeat the private MSI upgrade
+
+Run this additional check on a fresh VM. Keep the 0.1.4 compatibility
+trial above separate. Extract the [0.2.2420 predecessor](candidate-artifacts.md#application-paths-at-56a25007)
+and [0.2.2436 candidate](candidate-artifacts.md#upload-stop-at-07e3a7ef)
+into separate directories. Verify both archive and package digests.
+Set `old` and `new` to those directories. Use the 0.2.2436 portable
+ZIP and `windows-package.json` for both runs. The previous
+[0.2.2264](candidate-artifacts.md#flatpak-login-and-notifications-at-37a79e77)
+to [0.2.2269](candidate-artifacts.md#additional-source-credits-at-2d37d918)
+comparison uses its own successor ZIP and receipt. The earlier 0.2.1870 to
+0.2.1877 comparison belongs to the [cloud controls](candidate-artifacts.md#private-cloud-test-copies).
+
+Follow the [VM observer procedure](../../tools/rust-qa/windows-local/desktop-connection/README.md#test-the-two-private-x64-candidate-installers)
+during the first command. Run the second after shutdown.
+
+```sh
+vm=tools/rust-qa/windows-local/desktop-connection
+python3 -B "$vm/install.py" "$windows_iso" "$python_zip" "$product_zip" "$package_receipt" "$msi_evidence" \
+  --trial prototype-msi --storage encrypted-local --guest-ram-mib 3072 \
+  --prototype-candidate-inputs "$old/prototype.msi" "$old/build.json" \
+    "$new/prototype.msi" "$new/build.json" "$vc_redist_x64"
+python3 -B "$vm/prototype_msi_disc.py" "$msi_evidence"
+```
+
+Check for Installer error 1603 only while the older watcher is running.
+For a package with the Rust process guard, check both the open editor
+and the watcher alone. Verify the same worker PID, start time, shortcut,
+photos and history before and after the second refusal.
+Both repairs must restore the worker and message DLL. Check the owner
+of the event source after each operation. Require three distinct uploads
+and unchanged original files, settings and transfer records after removal.
+
+### Verify the Windows installation
+
+After the upgrade and again after repairing the new version, run this
+read-only comparison in 64-bit PowerShell from the directory containing
+the verified x64 MSI and `build.json`. Check the version and product code
+in Windows Installer separately. Keep the older test helpers pinned to
+their respective historical packages.
+
+The [guest observer](../../tools/rust-qa/windows-local/desktop-connection/prototype_msi_installed.ps1)
+runs the comparison for this revision from the protected new MSI directory.
+The [installer supervisor](../../tools/rust-qa/windows-local/desktop-connection/prototype_msi_system.py)
+also queries Windows Installer for the version registered under the product code.
+Check `installedCheck` in both `upgrade.json` and `repair-update.json`.
+The [WiX declaration](../../tools/rust-qa/prototype/msi/NativeEventLog.wxs)
+places the event resource in the shared 64-bit Common Files folder.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$record = Get-Content -LiteralPath .\build.json -Raw | ConvertFrom-Json
+if ($record.revision -ne '07e3a7efc245916cccf2236985b6cb91d56fd93c' -or
+    $record.productCode -ne '{63FF56E4-0589-5879-BB62-BFE3441F18A1}' -or
+    $record.version -ne '0.2.2436' -or $record.architecture -ne 'x64') {
+    throw 'Unexpected installer receipt'
+}
+$installed = Join-Path $env:ProgramFiles 'Immich Folder Watch Rust Prototype'
+$expected = @($record.files.PSObject.Properties)
+if ($expected.Count -ne 11) { throw 'Incomplete file inventory' }
+foreach ($entry in $expected) {
+    $file = Join-Path $installed $entry.Name
+    if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $entry.Value) {
+        throw "Unexpected file content in $file"
+    }
+}
+$shared = Join-Path $env:CommonProgramFiles 'Immich Folder Watch'
+$dll = Join-Path $shared $record.eventMessages.name
+if ((Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash -ne $record.eventMessages.sha256) {
+    throw 'Unexpected event message library'
+}
+'All twelve installed files match the verified build receipt.'
+```
+
+## Linux x64 with GNOME
+
+Start with the [07e3a7ef handover](candidate-07e3a7ef-parity.md#gnome-x64).
+The following older comparisons retain their original revision pins.
+
+At `1782c07f`, repeat the [four combined failures at 600e58ab](../status.md#changed-donor-after-an-interrupted-save-at-600e58ab)
+in addition to the sixteen earlier worker cases. Test both sides of
+the settings exchange in each language on GNOME. Verify the [retained
+database and latest donor](../status.md#populated-history-and-native-folder-scope-at-1782c07f)
+before and after confirming the new profile. Record the first watcher
+and its first transfer separately from registration and preservation.
+
+For `600e58ab`, check the [populated history](../status.md#populated-history-and-desktop-recovery-at-600e58ab)
+and both interruption points in each language with the matching desktop
+and worker. Keep the four first-generation restart cases separate from
+the twelve changed-source and resumption cases.
+
+Use a fresh GNOME Wayland account with the signed Freedesktop Platform
+and GL extension 26.08. Retain the matching portable tarball, Flatpak,
+`build.json`, original source inputs and separate Job Notebook.
+Verify `SHA256SUMS` inside the extracted program directory and compare
+`REVISION.txt` with the candidate commit. Follow the [native input extraction](../../tools/rust-qa/prototype/flatpak/README.md#native-package-builds)
+for the Actions archive. It contains a project pack, original crate and
+font inputs and native package versions. Supply the pinned toolchain and
+the host packages separately. Compare the three SHA-256 values for the
+portable archive, Flatpak and receipt with the [archive reconstruction](candidate-artifacts.md#linux-x64-archive-reconstruction).
+Use the [standalone offline procedure](../../tools/rust-qa/prototype/offline/README.md)
+only with its separate kit containing `kit.json` and `rebuild.py`.
+Record the first differing input or file on a mismatch.
+
+For the update trial, use the [earlier x64 Flatpak and receipt](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759256/artifacts/16625678188)
+from `cf96c667` as a control. The Linux Cloud test ZIP includes this
+archive under `control/`. Save the Actions copy before
+2026-12-26 16:08 UTC. Its ZIP SHA-256 is
+`bb48596b3b0ecf1faed0ee5e88071ddc0b4e6602e25d772749e2a1894426ccc8`
+and the bundle SHA-256 is
+`e3e457cb315c0c7872d7394c094b6867547fcb37e49c4aaaad37cc10a98070a4`.
+Set `older_bundle` and `newer_bundle` to the extracted Flatpaks at
+`cf96c667` and `182d21a4`, each beside its own `build.json`. The control
+predates the import recovery fixes. Use it only to test package
+replacement, rollback and retention in this disposable Rust profile.
+Use the separate migration trials for older application formats.
+
+1. Run the [native GNOME harness](../../tools/rust-qa/prototype/README.md#gnome-first-launch-with-immich-342)
+   and [second desktop application](../../tools/rust-qa/desktop-consumer/README.md#native-checks)
+   with the same package revision. Use the [corrected test driver](https://github.com/VoltKraft/immich-folder-watch/commit/0bb1010f6c32ddb6f8d30d93c8b134bde717b87c)
+   or its successor for the three-mode check. GNOME 46 may complete a
+   typed folder path to its only photo. Select the empty folder before
+   adding the initial photos. Both must exist before Save and apply.
+   For each check use a fresh output directory.
+   Run the storage test on a Linux host with `strace`, Python SQLite,
+   `setpriv`, `ip`, private user and mount namespaces and 4 KiB pages.
+   Set `bin` to the extracted program directory and `results` to an
+   empty evidence directory.
+
+   ```sh
+   qa=tools/rust-qa/prototype
+   python3 -IB "$qa/hot_journal_space.py" "$bin/immich-folder-watch-worker" --fresh > "$results/recovery.json"
+   python3 -B "$qa/gnome_desktop.py" --exe "$bin/immich-folder-watch" --output "$results/first" --real-server
+   python3 -B "$qa/gnome_desktop.py" --exe "$bin/immich-folder-watch" --output "$results/modes" --real-server --three-modes
+   python3 -B "$qa/flatpak/gnome_trial.py" --mode single-folder --output "$results/direct" "$newer_bundle"
+   python3 -B "$qa/flatpak/gnome_trial.py" --mode repair-portal --output "$results/repair" "$newer_bundle"
+   python3 -B "$qa/flatpak/gnome_trial.py" --check-rollback --mode update --output "$results/update" "$older_bundle" "$newer_bundle"
+   ```
+
+   Check `update/result.json` for both `rollback` and `reapply`. The control
+   must show the candidate's existing transfers, upload one more photo
+   and then yield to the same candidate commit. The final restart must
+   retain the extra mapping without another transfer. Verify that
+   uninstall retains the resulting profile. Compare with the
+   [six-session report](candidate-artifacts.md#gnome-package-rollback-receipts).
+   For the stock portal with error 38, one camera file must remain
+   untransferred. Require zero failures after correcting its grant in
+   the separate repair trial. On that same stock portal, run the
+   [extended trial](../../tools/rust-qa/prototype/flatpak/README.md#native-package-builds)
+   in a fresh installation by adding `--check-trash-rollback` to the
+   update command and selecting another output directory. Verify
+   `retainedTombstone`, `trash-rollback` and `trash-reapply`. The chosen
+   asset must still be in the server trash. Verify the four remaining
+   server originals against the local files. Compare the original reads,
+   final rows and expiry with the [ten-session result](candidate-artifacts.md#gnome-rollback-after-grant-repair-and-deletion).
+
+2. Follow the [installation and update guide](../../tools/rust-qa/prototype/flatpak/README.md#install-in-the-test-account).
+   Start from the application menu, sign out and back in with startup
+   enabled, activate a second time and restart the tray during a transfer.
+   Repeat the [tray replacement during upload](../../tools/rust-qa/prototype/flatpak/README.md#restart-the-installed-tray-during-an-upload),
+   [portal refusals](../../tools/rust-qa/prototype/flatpak/installed-portal.md),
+   [journal and file manager](../../tools/rust-qa/prototype/flatpak/installed-logs/README.md)
+   and [notification action](../../tools/rust-qa/prototype/flatpak/installed-notification.md).
+   In the [graphical login cycle](../../tools/rust-qa/prototype/flatpak/login-guest/README.md),
+   require the second activation to restore the original editor window.
+   Check the stock Documents portal's file locking limitation. Follow
+   the [single-directory grant](../../tools/rust-qa/prototype/flatpak/README.md#use-an-external-test-folder)
+   and verify both originals, retained mappings and restart. Leave other
+   folders inaccessible. The [private installed switches](../status.md#installed-flatpak-repair-and-signed-updates-at-edbe2024)
+   passed for `edbe2024`. The app grid and removal were verified on fresh
+   Shell processes. At `00ef48f4` the [live grid](../status.md#live-gnome-grid-at-00ef48f4)
+   also passed in a single Shell. Keep login and menu evidence separate.
+3. Verify file and database identities after update, repair and removal.
+   Confirm that the app disappears from the menu and the profile remains.
+   Test mounts and unavailable folders with both native and portal paths.
+   The [private mount trials](../status.md#gnome-folder-disconnection-at-00ef48f4)
+   used the extracted application. Keep the positive grant and the stock
+   lock refusal separate from installed sandbox results.
+4. Repeat `gnome_desktop.py --exe DESKTOP --output NEW_DIRECTORY --check-appearance`.
+   Confirm all five appearance states, especially a fast switch from
+   high-contrast dark to high-contrast light. Keep the same watcher and
+   check a single upload. Use a GNOME session with the Settings portal
+   and Nautilus for the log location check.
+
+### Return to the signed Linux desktop
+
+Before the desktop switch, repeat the [archived profile checks](../status.md#archived-profiles-and-registration-at-78c47669)
+and [large WAL interruption cases](../status.md#interrupted-large-imports-at-78c47669).
+Preserve all backup generations when checking a substituted database.
+Repeat the [populated history comparison](../../tools/rust-qa/prototype/shipping-handover/large-populated.md),
+the [full historical return to .NET](../../tools/rust-qa/prototype/shipping-handover/large_populated_return.md)
+and the [changed donor comparison](../../tools/rust-qa/prototype/shipping-handover/changed-donor.md).
+Check both confirmation dialogs in the foreground. Preserve the staged
+copy without monitoring it. Decline the subsequent offer and reopen it
+before importing the newer .NET state into a fresh destination.
+Exercise [both restart commands](../../tools/rust-qa/prototype/shipping-handover/changed-donor.md#restart-with-the-first-donor-generation)
+with an interrupted Save and a removed journal. Check the batch size and
+all transfer rows after reopening the selected profile.
+Use [the combined Save and donor comparison](../../tools/rust-qa/prototype/shipping-handover/changed-donor.md#new-net-transfers-or-settings-after-an-interrupted-save)
+with the `600e58ab` worker as the blocked control. Compare every settings
+witness before and after accepting a new destination.
+
+Use the [signed 3.0.4 fixture and reviewed runtime](../../tools/rust-qa/prototype/shipping-handover/README.md#import-into-a-writable-gnome-profile-and-return-to-net)
+in a disposable account. Keep the matching extracted portable pair in
+`bin` and the candidate bundle beside its original `build.json`. These
+commands run separate private installations against a loopback peer.
+On systems with the [reviewed December 2 Platform and GL pair](../../tools/rust-qa/prototype/shipping-handover/README.md#update-the-installed-rust-profile-a-second-time),
+add `--local-runtime-update` to each invocation of `linux.py`.
+
+```sh
+qa=tools/rust-qa/prototype/shipping-handover
+python3 -B "$qa/linux.py" "$bin/immich-folder-watch-worker" --import-profile "$bin/immich-folder-watch" --output "$results/portable-return"
+python3 -B "$qa/import_receipt.py" "$results/portable-return"
+python3 -B "$qa/linux.py" "$bin/immich-folder-watch-worker" --installed-flatpak "$newer_bundle" --portable-after-update --output "$results/updated-return"
+python3 -B "$qa/import_receipt.py" "$results/updated-return"
+```
+
+Compare with the [two Cloud receipts](candidate-artifacts.md#signed-desktop-and-portable-rust-profile).
+Expect mapping counts 1, 2, 2 on import and 1, 2, 3 after the update
+and a third upload in .NET. Check both languages, refusal to copy into
+the unguarded Flatpak and the original profile after uninstall. Keep
+the private output directories local. Share only the compact receipts.
+Repeat the separate [WAL return](../../tools/rust-qa/prototype/shipping-handover/same-profile.md)
+and verify the original lock, both mappings after return and the
+single mapping in the copy without the WAL.
+
+## Both x64 desktops
+
+The [paired exchange at edbe2024](../status.md#paired-desktop-exchange-at-edbe2024)
+passed on the fourth observer attempt. Repeat the
+[three-photo exchange](../../tools/rust-qa/windows-local/desktop-connection/README.md#exchange-photos-with-a-private-gnome-desktop)
+when the package changes. Preserve the original and retry input hashes.
+
+- Verify the [operator flows](prototype.md) with all three folder modes,
+  an interrupted transfer, remote trash, simultaneous local edits,
+  album removal and timestamp repair. Check original bytes, asset IDs,
+  mapping counts, repaired times, tombstones and retry after restart.
+  Confirm the original can be recovered. A database restore cannot undo
+  uploads, deletions or changes on another computer.
+- Change the API URL without supplying a new key. Check local refusal
+  before any request to the new address. Deny original downloads and
+  verify the inbox file remains. Reject a draft while watching and
+  confirm that Overview still shows saved values until Apply succeeds.
+- Repeat the [late import comparison](../../tools/rust-qa/prototype/README.md)
+  with disposable profiles. Verify that a directory claimed during a
+  running watch stops it before upload or removal of private settings.
+- Verify DE and EN, keyboard, screen reader, IME, high contrast, mixed
+  DPI, GPU failure and recovery, resume and hidden operation. Record
+  same-machine resource measurements against the shipping application.
+- On a fresh account, import into a new directory within an existing
+  independent test profile. Check the original profile ID and settings
+  after reopening the parent. Interrupt a later import before the
+  registry switch. Both the proposed destination and its staging directory
+  must refuse a new child profile. Resume and compare the donor, receipt,
+  mappings and retained copies. On Linux repeat the [flush and WAL checks](../../tools/rust-qa/prototype/shipping-handover/README.md).
+- On Linux, repeat the [signed snapshot check](../../tools/rust-qa/prototype/shipping-handover/README.md#import-the-archived-signed-worker-profiles)
+  before the installed handover. Keep the matched WAL and SHM together.
+- Exercise shutdown during transfer, full disk, interrupted Apply, restore
+  and supported old/new profile handovers with WAL. Check exact retained
+  files and mappings on both sides. Retain recovery generations for review.
