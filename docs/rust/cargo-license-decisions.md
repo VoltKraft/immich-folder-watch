@@ -1,5 +1,10 @@
 # Cargo source license decisions for the Rust candidate
 
+**Current coverage is [230 of 271 sources](cargo-notice-review-07e3a7ef.md#review-of-the-last-94-keys).**
+The 177-source report and its 94-key queue below form the immutable
+baseline for the follow-up. Use the combined report for the 41 keys
+still open.
+
 The two Cargo lockfiles are unchanged from `e9e9e457` to `07e3a7ef`.
 This review records 159 additional source license decisions. Together with the [18 prior identifications](cargo-notice-review-982ec3a9.md#source-decisions)
 this covers **177 of the 271 Cargo keys** in the [last source review](cargo-notice-review-56a25007.md).

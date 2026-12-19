@@ -2,16 +2,16 @@
 
 The [four private packages](candidate-artifacts.md#upload-stop-at-07e3a7ef)
 use the same 271 distinct open Cargo keys across 916 target entries.
-The [source decisions](cargo-license-decisions.md) now cover 177 of
+The [combined decisions](#review-of-the-last-94-keys) now cover 230 of
 those keys. The matching package comparison passed. The original SPDX
 still reports `NOASSERTION` for all 271. RI-AC09 remains open.
 
 | Target | Open Cargo entries | Source decisions matched | Open runtime entries | Open executables |
 | --- | ---: | ---: | ---: | ---: |
-| Linux x64 | 266 | 172 | 4 | 2 |
-| Linux ARM64 | 265 | 171 | 4 | 2 |
-| Windows x64 | 193 | 125 | 34 | 3 |
-| Windows ARM64 | 192 | 124 | 34 | 3 |
+| Linux x64 | 266 | 225 | 4 | 2 |
+| Linux ARM64 | 265 | 224 | 4 | 2 |
+| Windows x64 | 193 | 160 | 34 | 3 |
+| Windows ARM64 | 192 | 159 | 34 | 3 |
 
 Each portable package also has one open package entry. Both MSI files
 have seven open file records and one open installer record each. The
@@ -22,11 +22,39 @@ matched the corresponding notice and SPDX files. Five embedded font
 faces matched their expected sources. The separately regenerated combined
 profile inventory matched the original x64 Linux inventory byte for byte.
 
+## Review of the last 94 keys
+
+The [earlier 177 decisions](cargo-license-decisions.md) remain reproducible
+as a separate report. The follow-up adds 53. It checked the original
+archives and recorded terms even where evidence was insufficient to
+assign a license. The separate Wayland comparison covered 196 files.
+The other 88 archives contained 8,803 files with 1,913 indexed ranges.
+83 compiler trees were unchanged. Five matched the reconstructed input
+report. No target, archive or XML reuse counts twice in the 271 keys.
+
+| Material | Examined | New choices | Open |
+| --- | ---: | ---: | ---: |
+| [Wayland and Plasma](wayland-source-decisions.md) | 6 | 6 | 0 |
+| [Reconstructed sources](cargo-reconstructed-review.md) | 5 | 5 | 0 |
+| [Ports and adaptations](cargo-ports-review.md) | 25 | 19 | 6 |
+| [Data and graphics](cargo-data-review.md) | 26 | 8 | 18 |
+| [Native and platform sources](cargo-native-review.md) | 22 | 15 | 7 |
+| [Test material and inherited terms](cargo-reconstructed-review.md#further-checks-on-nine-open-sources) | 9 | 0 | 9 |
+| [zbus-lockstep](zbus-lockstep-resolution.md) | 1 | 0 | 1 |
+| Total | 94 | 53 | 41 |
+
+See the individual reviews for the donor evidence and per-file scope.
+The decisions are technical selections for these sources. A compound
+expression can cover independent examples, documentation or graphics.
+It says nothing by itself about the presence of a particular function
+in a program. Keep `LicenseRef` terms with their exact texts when
+preparing any future SPDX document.
+
 ## Findings that affect distribution
 
 - The [sixth archive review](cargo-license-decisions.md#sixth-review-of-ten-archives)
   adds ten decisions. Each application build has fewer inputs than the
-  shared source set. Keep the 94 outstanding decisions separate from
+  shared source set. Keep the 41 outstanding decisions separate from
   notice coverage and the subset of inputs with retained code.
 - The [original notices](candidate-07e3a7ef-notices.md) omit specific
   credits, including Sean McArthur's 2017 MIT line for the hyper-tls
@@ -38,6 +66,15 @@ profile inventory matched the original x64 Linux inventory byte for byte.
   descriptors. The original XML and LGPL text are present. The initial
   guide lacks a prominent notice. Check installed visibility, source
   access and recipient relinking before any distribution.
+- Preserve the [GPLv3 material](cargo-ports-review.md#gpl-material-in-documentation-and-clipboard-code)
+  in nom, winnow and wl-clipboard-rs. Apply the respective §13 terms
+  to combinations. Check the [IETF excerpt](cargo-native-review.md#containers-and-worker-inputs)
+  in http for modification limits. The three getrandom archives still
+  need a decision on their Linux self-test reference. Do not assume
+  compatibility for GPL-2.0-only code.
+- Prefer the [tested AT-SPI route](zbus-lockstep-resolution.md) for
+  future builds. Existing private source kits still contain the original
+  macro inputs on Windows and Linux.
 - Neither [MSI](wix-license-07e3a7ef.md) embeds the former WiX Util
   action. The build operator must still establish how the precompiled
   SDK terms apply. Three compiler receipts per installer support a
@@ -66,13 +103,18 @@ python3 -IB -m unittest discover -s tools/rust-qa/prototype -p test_portable_not
 IFW_CREDIT_REPLAY="$area" python3 -IB -m unittest discover -s tools/rust-qa/prototype -p test_credit_replay.py -v
 ```
 
-All five selection tests and the [four-target replay](../../tools/rust-qa/prototype/test_credit_replay.py)
+All seven selection tests and the [four-target replay](../../tools/rust-qa/prototype/test_credit_replay.py)
 passed. Require a completed replay without skips. The historical path
 regenerated all four original notice ZIPs byte for byte. The simulation
-then substituted only the current notice generator source and credit
-document for the notice step in a temporary directory. The generator
+then substituted only the current generator and notice inputs for
+the notice step in a temporary directory. The generator
 checked 40 archive identities on each Linux target and 31 on each Windows
-target. The shared document covers the union. The manifest maps selected
+target. The shared document covers the union. All targets also received
+[reconstruction](../../rust/audit/notices/reconstructed-supplement.md),
+[port](../../rust/audit/notices/ports-supplement.md),
+[data](../../rust/audit/notices/data-supplement.md) and
+[native](../../rust/audit/notices/native-supplement.md) notices plus
+the [GPL version 3 text](../../tools/rust-qa/storage-faults/windows-image/COPYING.dosfstools). The manifest maps selected
 inputs to sections. The SPDX comments and namespace changed. Original
 notices, program records, relationships and license conclusions matched.
 
@@ -148,11 +190,23 @@ python3 -IB "$qa/cargo_link_evidence.py" --revision "$revision" \
   --desktop "$checks/desktop.zip" --desktop-sha256 2a2efc24619e3bd3384029f778aa805fd0a25d4b969453535fe17ed38f6ee8a3 \
   --worker "$checks/worker.zip" --worker-sha256 43178eb66460886e10f0d96f18cafea5501f20333b4cfb5037a7600fa2c376c4 \
   "$area/verified.json" "$out/links"
+python3 -IB "$qa/wayland_decisions.py" --revision "$revision" --worksheet "$sheet" --sha256 "$digest" "$area/verified.json" > "$out/wayland.json"
+python3 -IB "$qa/cargo_followup.py" --worksheet "$sheet" --previous "$out/decisions.json" \
+  --wayland "$out/wayland.json" --rebuilt "$out/rebuilt.json" > "$out/summary.json"
+python3 -IB - "$out/summary.json" <<'PYTHON'
+import json, sys
+with open(sys.argv[1]) as source:
+    report = json.load(source)
+assert report['total'] == 230 and len(report['remainingSources']) == 41
+print(*report['remainingSources'], sep='\n')
+PYTHON
 sha256sum "$out"/*.json "$out/links/summary.json" "$out/ledger/ledger.json"
 ```
 
 | Report | Observed SHA-256 |
 | --- | --- |
+| summary.json | `f510eb83cc692f7f3a221704166a718c7928372662278c3fb37888fa88dd8e0d` |
+| wayland.json | `e1cb774a04500a689d55df259e90788e62cf78dd3faae0df5290e39c12c49d6c` |
 | decisions.json | `a8a0e2dde753d68a5dff00f9105dc61b2320a931c69ef77c3693ff2fe92f7e9b` |
 | ledger/ledger.json | `98d1b836796568ba5a26b1a7bf0910b0c610edb1e60801bc261927049885d946` |
 | single.json | `eec567565951d03d2cec8c09ef3d3eb951b8d52c926ce3ed54aaaec4ccea225d` |
@@ -166,8 +220,10 @@ sha256sum "$out"/*.json "$out/links/summary.json" "$out/ledger/ledger.json"
 
 ## Before any distribution decision
 
-Resolve the [94 remaining sources](cargo-license-decisions.md#evidence-still-needed-for-94-source-decisions),
-including the UAX #44 terms and inherited data. Check each additional
+Resolve the [41 remaining sources](#review-of-the-last-94-keys).
+The [ICU4X decision](cargo-data-review.md#icu4x-software-and-data)
+covers the publisher's embedded comments only. It grants no general
+permission to copy the standalone Unicode reports. Check each additional
 credit in the [supplement](candidate-07e3a7ef-notices.md) against the
 corresponding distributed source and binary material. Verify the resulting
 credits in installed notices and review the executable, runtime and
