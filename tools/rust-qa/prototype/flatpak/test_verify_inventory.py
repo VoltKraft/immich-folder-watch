@@ -20,6 +20,13 @@ def packed(entries):
     return data.getvalue()
 
 
+class LocalBuildTests(unittest.TestCase):
+    def test_require_exact_revision_before_reading_any_payload(self):
+        for revision in ('HEAD', 'd382227f', 'a' * 40 + ':LICENSE'):
+            with self.subTest(revision=revision), self.assertRaisesRegex(ValueError, 'full source revision'):
+                audit.verify_payload(revision, b'', b'', b'')
+
+
 class TreeTests(unittest.TestCase):
     def setUp(self):
         files = {k: k.encode() for k in (*audit.PROGRAMS, 'LICENSE', 'REVISION.txt', 'compiler.json', audit.NOTICE)}

@@ -139,7 +139,7 @@ python3 -IB -m unittest discover -s "$qa" -p test_wix_source_probe.py
 python3 -IB "$qa/wix_source_probe.py" "$sources" "$area/archives" "$DOTNET_ROOT" | sha256sum
 ```
 
-Two runs in separate temporary directories reproduced report SHA-256
+Three runs in separate temporary directories reproduced report SHA-256
 `321b54e12b7c381dd76ede27ba4584288ef1d7e07e02800e1c4d71fd2ca6644d`.
 The four regression tests passed. The report hashes the compiled assemblies
 and expanded templates. Generated WiX library IDs and timestamps vary.

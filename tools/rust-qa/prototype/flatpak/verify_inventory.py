@@ -221,7 +221,12 @@ def verify_notices(files, revision, compiler):
 
 
 def verify(archives, revision):
-    tar, receipt, bundle = inputs(archives, revision)
+    return verify_payload(revision, *inputs(archives, revision))
+
+
+def verify_payload(revision, tar, receipt, bundle):
+    """Check local build bytes or authenticated Actions members. The caller establishes provenance."""
+    require(re.fullmatch('[a-f0-9]{40}', revision), 'Expected full source revision')
     facts = json.loads(receipt)
     files = unpack_portable(tar)
     with tempfile.TemporaryDirectory(prefix='ifw-flatpak-audit-', dir='/tmp') as tmp:

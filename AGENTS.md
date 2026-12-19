@@ -87,8 +87,10 @@ count each Cargo name and version once across the five groups. Check
 target variants separately and count Plasma's XML mappings once.
 Keep source matches distinct from SPDX conclusions.
 Compare the [zbus-lockstep acknowledgement](tools/rust-qa/prototype/offline/notice-inventory.md#check-the-zbus-lockstep-readme-acknowledgement)
-with the original crate on both Linux targets. Verify its absence on
-Windows and keep the historical grant separate from the byte comparison.
+with the original crate on both historical Linux targets. Verify its
+absence on Windows. After the [AT-SPI backport](docs/rust/zbus-lockstep-resolution.md)
+verify absence of all three retired sources in both kits and all four
+production graphs. Keep historical grants separate from byte comparisons.
 Check the [six upstream files](docs/rust/rw02-combined-notices.md#upstream-notices-for-four-rust-ports-and-adaptations)
 and the [Tectonic header](docs/rust/rw02-combined-notices.md#tectonic-credit-in-cfg_aliases)
 against the original citations and the notices for each target that includes the crate.
@@ -97,7 +99,10 @@ against the locked originals and the new package worksheet. Verify the
 [MSI document conclusions](tools/rust-qa/prototype/msi/inventory.md#portable-documents-in-the-guarded-installer)
 against the candidate's actual guide, license text, revision and digests.
 [Replay the supplemental credits](docs/rust/cargo-notice-review-07e3a7ef.md#replay-the-notice-generator)
-against the four original notice archives. Check the installed notice
+against the four original notice archives using the historical inventory.
+Keep current inputs separate. Include `--review-41` in the
+[combined review](docs/rust/cargo-notice-review-07e3a7ef.md#offline-replay).
+Check the installed notice
 and Linux relink materials separately before distribution.
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check

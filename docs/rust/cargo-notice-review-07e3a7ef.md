@@ -2,16 +2,16 @@
 
 The [four private packages](candidate-artifacts.md#upload-stop-at-07e3a7ef)
 use the same 271 distinct open Cargo keys across 916 target entries.
-The [combined decisions](#review-of-the-last-94-keys) now cover 230 of
+The [combined decisions](#review-of-the-last-41-keys) now cover 246 of
 those keys. The matching package comparison passed. The original SPDX
 still reports `NOASSERTION` for all 271. RI-AC09 remains open.
 
 | Target | Open Cargo entries | Source decisions matched | Open runtime entries | Open executables |
 | --- | ---: | ---: | ---: | ---: |
-| Linux x64 | 266 | 225 | 4 | 2 |
-| Linux ARM64 | 265 | 224 | 4 | 2 |
-| Windows x64 | 193 | 160 | 34 | 3 |
-| Windows ARM64 | 192 | 159 | 34 | 3 |
+| Linux x64 | 266 | 241 | 4 | 2 |
+| Linux ARM64 | 265 | 240 | 4 | 2 |
+| Windows x64 | 193 | 173 | 34 | 3 |
+| Windows ARM64 | 192 | 172 | 34 | 3 |
 
 Each portable package also has one open package entry. Both MSI files
 have seven open file records and one open installer record each. The
@@ -21,6 +21,39 @@ require confirmation. Both Flatpak reimports and both MSI extractions
 matched the corresponding notice and SPDX files. Five embedded font
 faces matched their expected sources. The separately regenerated combined
 profile inventory matched the original x64 Linux inventory byte for byte.
+
+## Review of the last 41 keys
+
+Two runs matched byte for byte. Of the 41 keys left by the
+[previous review](#review-of-the-last-94-keys), 16 now have a source
+selection. Each row covers a distinct group. The JSON report lists the
+25 remaining name and version pairs in `remainingSources`.
+
+| Evidence | Reviewed | Selected | Open |
+| --- | ---: | ---: | ---: |
+| [Native sources](cargo-native-followup.md) | 7 | 4 | 3 |
+| [Ports, tests and examples](cargo-ports-followup.md) | 15 | 6 | 9 |
+| [Graphics, protocols and data](cargo-data-followup.md) | 16 | 4 | 12 |
+| [ICU provider and quick-xml](cargo-dictionary-followup.md) | 2 | 2 | 0 |
+| [Historical lockstep source](zbus-lockstep-resolution.md) | 1 | 0 | 1 |
+| Total | 41 | 16 | 25 |
+
+The [three getrandom comparisons](cargo-native-followup.md#getrandom-and-the-linux-citation)
+support MIT for 0.2.17, 0.3.4 and 0.4.3. The cited Linux self-test
+describes the same idea. The comparison found no copied statements
+or comments. The replay checks ten compiler library records across
+the four targets. None selected the optional `rdrand` backend. Check
+again after feature changes. This does not establish link retention.
+
+Prioritize [libc 0.2.191](cargo-native-followup.md#libc-02191).
+Five comments and four checks match a Linux kernel Rust file marked
+GPL-2.0 without the syscall exception. Verify permission or replace
+the affected input before distribution. Also review the historical
+WHATWG grant for quick-xml. It does not expressly cover distribution.
+A source selection alone cannot clear even a source kit for sharing.
+
+The [new Linux x64 build](license-build-d382227f.md) includes 24 of
+these 25 open sources. Keep the four original reports unchanged.
 
 ## Review of the last 94 keys
 
@@ -54,7 +87,7 @@ preparing any future SPDX document.
 
 - The [sixth archive review](cargo-license-decisions.md#sixth-review-of-ten-archives)
   adds ten decisions. Each application build has fewer inputs than the
-  shared source set. Keep the 41 outstanding decisions separate from
+  shared source set. Keep the 25 outstanding decisions separate from
   notice coverage and the subset of inputs with retained code.
 - The [original notices](candidate-07e3a7ef-notices.md) omit specific
   credits, including Sean McArthur's 2017 MIT line for the hyper-tls
@@ -69,12 +102,11 @@ preparing any future SPDX document.
 - Preserve the [GPLv3 material](cargo-ports-review.md#gpl-material-in-documentation-and-clipboard-code)
   in nom, winnow and wl-clipboard-rs. Apply the respective §13 terms
   to combinations. Check the [IETF excerpt](cargo-native-review.md#containers-and-worker-inputs)
-  in http for modification limits. The three getrandom archives still
-  need a decision on their Linux self-test reference. Do not assume
-  compatibility for GPL-2.0-only code.
-- Prefer the [tested AT-SPI route](zbus-lockstep-resolution.md) for
-  future builds. Existing private source kits still contain the original
-  macro inputs on Windows and Linux.
+  in http for modification limits. Do not assume compatibility for
+  GPL-2.0-only code.
+- The [AT-SPI backport](zbus-lockstep-resolution.md) removes the
+  validators from new production builds. Existing private source kits
+  still contain the original macro inputs on Windows and Linux.
 - Neither [MSI](wix-license-07e3a7ef.md) embeds the former WiX Util
   action. The build operator must still establish how the precompiled
   SDK terms apply. Three compiler receipts per installer support a
@@ -86,24 +118,23 @@ preparing any future SPDX document.
 On Linux x64 use Python 3.11+, Git, GNU readelf, the
 [authenticated inputs](candidate-07e3a7ef-parity.md#prepare-the-private-inputs)
 and the [reviewed Cargo caches](codex-cloud.md#run-checks). Use the
-current observer checkout with the same lockfiles. The private test
-also needs the [combined inventory](../../.github/workflows/rust-candidate-linux.yaml)
-and font assets. Use a fresh output directory when regenerating them.
-Keep the original workflow archives read-only.
+current observer with the original inventory, four adjacent target
+JSON files and historical font and crate inputs. Set `evidence` to
+the extracted private license report root. A fresh combined profile
+uses the changed AT-SPI graph. Keep it separate from the historical
+inventory and keep the original workflow archives read-only.
 
 ```bash
 set -euo pipefail
 revision=07e3a7efc245916cccf2236985b6cb91d56fd93c
 area=artifacts/rust/prototype/$revision/cloud-1219
-review=artifacts/rust/combined-profile/runs/candidate
-if [[ ! -f $review/inventory.json ]]; then
-  python3 -B tools/rust-qa/combined-profile/run.py --output "$review"
-fi
+export IFW_CREDIT_INVENTORY="${evidence:?Set the extracted report directory}/reports/07e3a7ef/inventory.json"
+test -f "$IFW_CREDIT_INVENTORY"
 python3 -IB -m unittest discover -s tools/rust-qa/prototype -p test_portable_notices.py -k SourceCredits
 IFW_CREDIT_REPLAY="$area" python3 -IB -m unittest discover -s tools/rust-qa/prototype -p test_credit_replay.py -v
 ```
 
-All seven selection tests and the [four-target replay](../../tools/rust-qa/prototype/test_credit_replay.py)
+All eight selection tests and the [four-target replay](../../tools/rust-qa/prototype/test_credit_replay.py)
 passed. Require a completed replay without skips. The historical path
 regenerated all four original notice ZIPs byte for byte. The simulation
 then substituted only the current generator and notice inputs for
@@ -113,7 +144,8 @@ target. The shared document covers the union. All targets also received
 [reconstruction](../../rust/audit/notices/reconstructed-supplement.md),
 [port](../../rust/audit/notices/ports-supplement.md),
 [data](../../rust/audit/notices/data-supplement.md) and
-[native](../../rust/audit/notices/native-supplement.md) notices plus
+[native](../../rust/audit/notices/native-supplement.md) notices,
+the four additional `*-followup.md` files in the same directory and
 the [GPL version 3 text](../../tools/rust-qa/storage-faults/windows-image/COPYING.dosfstools). The manifest maps selected
 inputs to sections. The SPDX comments and namespace changed. Original
 notices, program records, relationships and license conclusions matched.
@@ -136,12 +168,11 @@ a separate repository and compares all 16 paths and bytes. This includes
 The test uses temporary user directories and never installs the bundle.
 
 The Cloud replay passed in a networkless, unprivileged container with
-a read-only checkout and private temporary filesystems. Nested bubblewrap
-was unavailable. A temporary wrapper disabled only the inner Flatpak
-icon validator sandbox during export. Icon validation ran. The checked-in
-test and builder keep their normal sandbox settings.
+a read-only checkout and private temporary filesystems. The latest replay used
+the default icon validator sandbox. The separate [Linux x64 build
+and import](license-build-d382227f.md) passed with the same setting.
+No new MSI was built.
 
-**No new candidate installers or portable packages were built.**
 For the next candidate, inspect the installed notice archive on both x64
 systems. Verify its digest against the portable copy, follow the guide
 to the credit sections and on Linux to the complete LGPL text. Repeat
@@ -202,7 +233,7 @@ sheet=$out/notice-files.json
 digest=e41a2570764769a5ccb1aae9ad689ebd9e427fd954d8987b1401f6479e024eef
 python3 -IB "$qa/notice_inventory.py" --file-review --revision "$revision" "$area/verified.json" > "$sheet"
 echo "$digest  $sheet" | sha256sum --strict --check -
-python3 -IB "$qa/cargo_license_decisions.py" --revision "$revision" --worksheet "$sheet" --sha256 "$digest" > "$out/decisions.json"
+python3 -IB "$qa/cargo_license_decisions.py" --revision "$revision" --worksheet "$sheet" --sha256 "$digest" --verified "$area/verified.json" > "$out/decisions.json"
 python3 -IB "$qa/cargo_review_ledger.py" --revision "$revision" --worksheet-sha256 "$digest" "$area/verified.json" "$sheet" "$out/ledger"
 python3 -IB "$qa/cargo_single_ranges.py" --revision "$revision" --worksheet-sha256 "$digest" "$area/verified.json" "$sheet" > "$out/single.json"
 python3 -IB "$qa/cargo_remaining_trees.py" --revision "$revision" "$area/verified.json" "$sheet" > "$out/remaining.json"
@@ -215,12 +246,12 @@ python3 -IB "$qa/cargo_link_evidence.py" --revision "$revision" \
   "$area/verified.json" "$out/links"
 python3 -IB "$qa/wayland_decisions.py" --revision "$revision" --worksheet "$sheet" --sha256 "$digest" "$area/verified.json" > "$out/wayland.json"
 python3 -IB "$qa/cargo_followup.py" --worksheet "$sheet" --previous "$out/decisions.json" \
-  --wayland "$out/wayland.json" --rebuilt "$out/rebuilt.json" > "$out/summary.json"
+  --wayland "$out/wayland.json" --rebuilt "$out/rebuilt.json" --verified "$area/verified.json" --review-41 > "$out/summary.json"
 python3 -IB - "$out/summary.json" <<'PYTHON'
 import json, sys
 with open(sys.argv[1]) as source:
     report = json.load(source)
-assert report['total'] == 230 and len(report['remainingSources']) == 41
+assert report['total'] == 246 and len(report['remainingSources']) == 25
 print(*report['remainingSources'], sep='\n')
 PYTHON
 sha256sum "$out"/*.json "$out/links/summary.json" "$out/ledger/ledger.json"
@@ -228,7 +259,8 @@ sha256sum "$out"/*.json "$out/links/summary.json" "$out/ledger/ledger.json"
 
 | Report | Observed SHA-256 |
 | --- | --- |
-| summary.json | `f510eb83cc692f7f3a221704166a718c7928372662278c3fb37888fa88dd8e0d` |
+| summary.json | `09fdb122aac10ea0fef2fe714b06d212d0c3990985e4fdc2f39426f79fa96cc4` |
+| Previous 230 decisions (omit `--review-41`) | `f510eb83cc692f7f3a221704166a718c7928372662278c3fb37888fa88dd8e0d` |
 | wayland.json | `e1cb774a04500a689d55df259e90788e62cf78dd3faae0df5290e39c12c49d6c` |
 | decisions.json | `a8a0e2dde753d68a5dff00f9105dc61b2320a931c69ef77c3693ff2fe92f7e9b` |
 | ledger/ledger.json | `98d1b836796568ba5a26b1a7bf0910b0c610edb1e60801bc261927049885d946` |
@@ -243,7 +275,7 @@ sha256sum "$out"/*.json "$out/links/summary.json" "$out/ledger/ledger.json"
 
 ## Before any distribution decision
 
-Resolve the [41 remaining sources](#review-of-the-last-94-keys).
+Resolve the [25 remaining sources](#review-of-the-last-41-keys).
 The [ICU4X decision](cargo-data-review.md#icu4x-software-and-data)
 covers the publisher's embedded comments only. It grants no general
 permission to copy the standalone Unicode reports. Check each additional
