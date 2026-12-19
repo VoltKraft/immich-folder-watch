@@ -44,6 +44,12 @@ selects the current package revision. Its three host tests passed.
 
 [All 23 local Windows x64 desktop cases](#windows-snapshot-series-at-56a25007) passed on one verified snapshot and passed replay. Local installer and further NTFS trials remain open.
 
+[The large Linux histories](#large-linux-imports-and-recovery-at-56a25007) preserved 320,000 mappings. All 20 import interruptions and four full-volume comparisons passed.
+
+[17 album interruption checks and seven cold cases](#linux-album-interruption-and-cold-starts-at-56a25007) passed. Two initial counts differed from a periodic-only run. Both workers agreed with watches active.
+
+[All 118 Linux worker comparisons and eleven Xwayland limits](#linux-worker-and-installed-performance-at-56a25007) passed. The signed .NET control needed one retry at shutdown.
+
 ### Package controls at 6db1b8ec
 
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958277)
@@ -24559,6 +24565,137 @@ consumer comparisons and the boundary review satisfy RI-AC07.
 | `win-snapshot-01/clock-notifications/result.json` | `48e557fed0662392183a26037374454b2569010eab21f048f253f76537629187` |
 | `win-snapshot-01/device-recovery/result.json` | `9699cc585b1c0cf6efdfbfce72521cf5229737b762d1db2296ba1c007e6069d2` |
 | `win-snapshot-01/desktop-consumer/result.json` | `9c0d1a905ec916e56a33924b04e0dcf8b6d52f07e24ac277b75763c4aac72ad5` |
+
+### Large Linux imports and recovery at 56a25007
+
+The first preparation lacked an output directory for the observer
+tests. It stopped before importing a profile. Its logs were retained,
+the duplicate observer was removed and the preparation repeated in
+empty output directories. Both input archives and all eight portable
+members matched. The eight import and return reports passed comparison
+against `9bd98eb0`. The `bcb582c1` comparison covered 92 selected fields.
+Run digests, peak memory and starting reserves were separate.
+
+The independent readback regenerated 320,000 retired-account rows with
+143,680,000 text bytes. Three populated profiles matched the expected
+digest. The next upload received row 320,001. The same QA reader checked two return copies in
+40 batches of 8,000 points each. It used the reference Core library
+for one and signed 3.0.4 Core for the other. The hot donor kept 384 unrelated
+account clocks out of 385. Twenty interruption cases covered nine
+ordinary profiles, four WAL controls and seven with a 134,397,952-byte
+main database and an 8,272-byte WAL. All 40 restarts matched the expected outcomes. The populated
+282,521,600-byte history was a separate uninterrupted comparison.
+
+The active mirror independently checked 320,000 rows, 133,120,000
+history bytes and a 259,747,840-byte database against `bc7b7918`.
+The first worker uploaded, the second downloaded and the third reported
+two unchanged files without another transfer. The memory
+scope peaked at 1,326,186,496 bytes with no out-of-memory events.
+The full-volume cases interrupted staging, journal retention and both
+seals. Each refused twice, uploaded once after the space was returned
+and sent nothing on the next start. The private databases and media
+expired with the test filesystems. Windows and power-loss tests remain
+separate.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-inputs-01/evidence.sha256` | `fe4565c7f688f35272baad264639e4616052b60720f3007bfc5744385d1dd1c8` |
+| `large-inputs-01/summary.json` | `4f02dd932c4968f3b797eeeadb271775c2f342fb566f168d5e42128a408033e7` |
+| `large-inputs-01/paired-bcb582c1.json` | `7dd4997d22c86660c2321edad63862d5e7516eb076f748177c1cb07637411b6a` |
+| `large-interruption-01/verification.json` | `ce8552cda8388d74b3419e950ab774445d262366f660848fabc61d34eabe30dc` |
+| `large-populated-signed-01/verified.json` | `7ff4370bb3d45b03ac741e2cdb2ecca3a14ca89b55dad676cd3ab4be243fbd7a` |
+| `migration-review-01/report.json` | `bf6e51144fb11a7d8ca52ec4ebd6d839d85806f68c709dcd5f4cdaeda97da961` |
+| `large-active-01/verification.json` | `0be1c5750b2fc9eafd98e7f2958e958ce62201c203d9341f2d610ebd2d932175` |
+| `recovery-01/verification.json` | `9aad301a5c4dc5d5306fb5b28f69a5d3dc0c6d24b0c9c444ad83ec471ebc8d1c` |
+
+### Linux album interruption and cold starts at 56a25007
+
+The first test scope did not constrain CPU affinity to the requested
+core. An explicit taskset binding fixed admission. The older control
+then correctly refused both downloads because the 512 MiB test volume
+was smaller than the 1 GiB download reserve. The rerun used a 2 GiB
+logical filesystem with the same 1 GiB memory cap and no swap.
+All 17 interruption reports passed replay. One reproduced the duplicate
+transfer at `5ec834d`. The other 16 checked the candidate on restart.
+They covered both sides of the move, edited originals, twelve directory
+flush failures and four expiry checks. For six older `1782c07f` controls,
+both restarts reported one unchanged file previously and zero now.
+The comparison recorded these twelve differences separately. The other
+four counts, memberships and mutations matched.
+
+The original seven-case cold comparison completed its file and server
+checks. The strict comparison with the earlier `d0e8d92e` capture failed
+at the first uploaded-local report. In both that case and the previous
+worker's upload case, the older observation had two periodic-only
+sources, one pending file and zero unchanged files. The new one had
+two native watches, no pending files and one unchanged file. Both
+recorded one upload, one download and no failure. Upload progress
+changed from 1 of 1 to 2 of 2. The observer accumulates downloads until
+the first upload.
+
+A fresh comparison on the same host used the original `d0e8d92e` and
+`56a25007` packages with the same observer. Both matched each other
+and the first new capture on all five counts in 27 initial, cold
+and restart reports across seven cases and two `76d04ef` controls.
+The independent recheck retained both differences from the periodic-only
+baseline. The signed worker removed the first mapping without a recovery
+copy. Rust retained an inactive row and moved the original into recovery.
+Each kept the second mapping and the account clock.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `safe-fs-review-02/preparation.sha256` | `77ae79ef612a435dd928f7b000f3906f794631d266ffda35a9d586b02674e812` |
+| `safe-fs-review-02/results-cuts/summary.json` | `58a7d9b3fb885778fb4995a153abc2e45eab23c0b45b44980e6665192c8c183b` |
+| `safe-fs-review-02/results-cold/cold-start/stdout.partial` | `153593d88496d8f2c3405e3aa7960e8da5ff65d258ced3414656a966465fd595` |
+| `cold-match-01/evidence.sha256` | `12dabde3b8f53a17fd898b028cf9d28c58e6011e57c90847a2c023978bfdacc6` |
+| `cold-match-01/summary.json` | `7f1952bdc759dcd14df66abf1754a74906eb496067749ce929fcd2262df19f38` |
+
+### Linux worker and installed performance at 56a25007
+
+The strict Linux x64 comparison checked 106 local cases, eleven private
+Immich projects and a separate disconnect case with three repetitions.
+All original keys and all 118 new reports matched the expected inputs.
+The four interrupted trash profiles remain additional. The 22 long
+observations matched `d0e8d92e`, including the HTTP routes after
+identifying the reported worker by its new revision.
+
+In the first signed replacement control the new file arrived 994,356,926
+ns after expiry. The signed .NET process then returned nonzero on Stop.
+The observer did not retain the process error text. The unchanged retry
+passed. The comparison expected a colon after Python's AssertionError.
+This assertion had no message. The independent readback checked the
+exact original run and log digests, the Stop assertion, the empty partial
+result, the failed exit and absence of an out-of-memory event. It then
+repeated the same 22 comparisons. The first failed attempt remains in
+the evidence.
+
+The [installed comparison](../tools/rust-qa/performance/product/README.md)
+ran the signed 3.0.4 reference and the candidate on the same Xwayland
+display within private GNOME. The smoke trial and independent replay
+passed. Across three trials per application the observer checked 24
+launches, twelve scans of 100,000 directory entries and six render
+traces. All eleven candidate metrics met their limits. Median RSS was
+140.828 MiB visible and 140.832 MiB hidden. Both idle measurements
+used 0.067 percent of one CPU with zero render passes per second.
+Startup took 295.668 ms. While scanning, the 95th percentiles for
+showing and closing the window were 7.643 and 12.291 ms. The timing
+comparison covers Xwayland only. Native Wayland behavior and Windows
+resource limits have separate checks.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `linux-run-01/worker-watch-01/all-worker-106.sha256` | `09a511ae1888648973ad73ca88aa9b7e4b1f308ec16c3522f4d246a5e4c8b75e` |
+| `linux-run-01/real-worker-all-01.sha256` | `e4ec41cf27d9681e6c0bd2cb7851abb4cbd2e6d1ad5240dcca56f774f49dd735` |
+| `linux-run-01/editor-disconnect-01/evidence.sha256` | `9d7f2e6842510e88366c87af17628288609842bde679f25e4291e901df660500` |
+| `linux-run-01/worker-long-01/evidence.sha256` | `b147a8397f03f66f720a5beff1c40df2dc861da2ec71d5e4d41a276681e3e90c` |
+| `linux-run-01/worker-long-01/comparison.json` | `964f72bdde9edd3e683f39ed09a01a97a91ae6e33c011e1c227348a185a99f6d` |
+| `long-replay-01/evidence.sha256` | `1034ec69bc39ed42825e4affcf7ab44885974e8c9cffed6005b9574aeacc947f` |
+| `linux-series-prep-01/worker-verify-01.log` | `f6e95c9764ffec7967152fb59e287b7844c71ec253ba7b82ab98a59a5dc8d194` |
+| `gnome-budget/probe-smoke-01/evidence.sha256` | `2c0fc4c03024661dc7cfe1512a5e74b325bfd3c64db21754e0e56e6317ac048e` |
+| `gnome-budget/probe-pair-01/evidence.sha256` | `8321422f39e9db840220fbdb970c6be1feeb7900db3b985b5cbcbb4a23cb6c1b` |
+| `gnome-budget/probe-pair-01/reference-budget.json` | `e364a26130321401100564d5ca2b52609bc7c98988a6d6137d8be73c97a7a8a2` |
+| `gnome-budget/probe-pair-01/result.json` | `5e1441478c89e6ec4200e2b4b34bf465dfeef7d885dab74d6de1370d5daf5027` |
+| `gnome-budget/replay-01.json` | `6c07f9e3f94c3c0c1f8c4def75646c3e774bde281f91fe5f6d622eba3df28214` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

@@ -23,6 +23,12 @@ results are controls. Use the verified packages for native testing.
 
 [All 23 local Windows x64 desktop cases](../status.md#windows-snapshot-series-at-56a25007) passed on one verified snapshot and passed replay. Local installer and further NTFS trials remain open.
 
+[The large Linux histories](../status.md#large-linux-imports-and-recovery-at-56a25007) preserved 320,000 mappings. All 20 import interruptions and four full-volume comparisons passed.
+
+[17 album interruption checks and seven cold cases](../status.md#linux-album-interruption-and-cold-starts-at-56a25007) passed. Two initial counts differed from a periodic-only run. Both workers agreed with watches active.
+
+[All 118 Linux worker comparisons and eleven Xwayland limits](../status.md#linux-worker-and-installed-performance-at-56a25007) passed. The signed .NET control needed one retry at shutdown.
+
 ### Package controls at 6db1b8ec
 
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958277)
