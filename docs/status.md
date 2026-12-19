@@ -1,5 +1,55 @@
 # Project Status
 
+## Regular sources and independent WiX SDK at 1ec515d9 and 64a865c5
+
+**RI-AC09 remains open. Keep all artifacts private.** The
+[regular source review](rust/cargo-regular-8.md) resolved six of eight
+questions by changing the delivered sources. The kits contain 463 original
+and nine modified registry archives. The [historical decisions](rust/cargo-notice-review-07e3a7ef.md)
+still cover 261 of 271 original keys. SPDX conclusions remain unchanged.
+The [remaining two sources](rust/cargo-math-8.md) need further work on
+LLVM and CORE-MATH attribution in pxfm and permission for a Vello
+adaptation. The alternative math and cubic paths changed sampled outputs.
+
+- The [Linux package checks](rust/cargo-regular-8.md#linux-package-verification-at-1ec515d9)
+  passed on x64 and experimental ARM64. All ten Actions ZIPs matched.
+  Both notice ZIPs and source TARs reproduced exactly. The reader now
+  verifies the replacement shader and its grants without requiring a
+  removed excerpt. The old three-archive x64 report still matched.
+  Repackaging the x64 binaries reproduced the portable and Flatpak.
+  Three remote-related GLib and OSTree diagnostics recurred on Ubuntu
+  tools under Debian. Independent Debian import verified all 16 files.
+- Both hosted GNOME jobs passed, including Quit, restart, one Flatpak
+  upload and profile retention on uninstall. The packaged x64 worker
+  passed six synthetic trials locally. The isolated Immich 3.4.2 trial
+  preserved bytes and reported no duplicate after restart. The four Stop
+  cases and disconnect checks passed.
+- The [WiX 6.0.2 SDK](rust/wix-sdk-build.md#windows-compilation-record)
+  compiled and packed on Windows x64 without vendor WiX binaries.
+  The build checked 26 managed outputs, five assembly directories,
+  x86, x64 and ARM64 helpers and Burn stubs and 191 payload files.
+  Only the JSON receipt was kept. The [operator review](rust/wix-license-07e3a7ef.md#resolving-the-operator-question)
+  covers prior vendor access separately. Revenue, support coverage and
+  any fee remain unverified. Microsoft support file redistribution rights
+  remain open. No SDK execution, new MSI or installer test occurred.
+- Cloud formatting, Clippy, 778 selected Rust tests, four deferred socket
+  tests, the isolated mount test and six debug worker scenarios passed.
+  Ten Python suites covered 1,061 tests. Four Flatpak integration and two
+  assembly isolation tests passed separately. After those runs and the
+  PowerShell and .NET replay, 21 tests requiring other platforms or
+  historical inputs remained skipped. The portable copy trials included
+  320,000 rows. The Linux and Windows kit staging checks, negative
+  renamed-original control and all four dependency trees passed.
+- All five Windows x64 compiler jobs, ordinary Ubuntu and Windows ARM64,
+  Plasma and realtime checks passed. The optional ARM64 display and
+  broader native assessments are separate from package acceptance.
+
+There is no matching Windows build for this Linux package. Keep the
+[07e3a7ef acceptance pair](rust/candidate-checks.md) together. The
+[remaining local checks](rust/cargo-regular-8.md#remaining-local-checks)
+include independent recipient builds, relinking and installed Windows x64
+and GNOME approval. ARM64 remains experimental. No publication or merge.
+
 ## Regular source kits and package checks at 01bab378
 
 **Keep the builds private. RI-AC09 remains open.** The

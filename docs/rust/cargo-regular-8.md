@@ -100,6 +100,53 @@ An extra copy of the original xkeysym under a different name failed.
 The earlier Linux x64 notice review at `01bab378` also reproduced its
 previous report exactly.
 
+## Linux package verification at 1ec515d9
+
+The [private Linux build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50526151046)
+used `1ec515d9c34cad30237b7fa9692b9949e8887ace`. Both release package jobs
+passed. Check the [ZIP digests](license-build-1ec515d9.sha256) before
+extracting with the [private package procedure](../../tools/rust-qa/prototype/flatpak/README.md).
+In the download directory with the original archive names, set `repo`
+to this review checkout and run
+`sha256sum --strict --check "$repo/docs/rust/license-build-1ec515d9.sha256"`.
+
+| Verified file | Linux x64 SHA-256 | Experimental Linux ARM64 SHA-256 |
+| --- | --- | --- |
+| Portable tar.gz | `51f0299ed38859b7dfe75aa9a915cd8cba98325c9afd5852eba609e965ff9b2e` | `4ecd31821ee097e21595950262fffcf53acc921b863999d208a5f983f8dd747c` |
+| third-party-notices.zip | `cdf75e36428815d146f29872b1b6d1ed454097ddf8ea82b8d9661db6e46a74f1` | `88760b96a170f011ae1fc77d13e712fedeb12ad9b51e6f3bdc2beda7e2be36ab` |
+| Flatpak | `d5e81f2336a8efc272220b58bfd0fc95bb2051cf2524017a6bf58e017303de0c` | `24f1e82bfbe4910cf7f7e28b2b9d30f4f5d4c2b4aac52c85f361ebc3aaa97bc5` |
+
+Both source TARs matched the local one. The portable package checks
+regenerated both notice archives exactly. Each covered 102 ranges in
+84 files across 44 owners. The [four-target inventory reader](../../tools/rust-qa/prototype/offline/notice-inventory.md)
+initially rejected the new shader because it expected the removed
+attribution excerpt. The regression test reproduced the error. The
+reader now checks the exact two shader hashes, modified compiler tree,
+reconstruction receipt, MIT and sample credits. The package bytes are
+unchanged. All nine projections passed. Of 264 x64 and 263 ARM64 open
+Cargo rows, 255 and 254 matched historical decisions by key and upstream
+hash. Both had the same nine remaining upstream keys, including libm.
+
+Repackaging the x64 binaries with the [Ubuntu tools](license-build-01bab378.md#hosted-linux-results)
+reproduced the portable and Flatpak bytes in a networkless namespace.
+Three GLib and OSTree diagnostics about a missing remote recurred during
+Ubuntu import on Debian. A separate Debian 13 import verified all 16
+files and commit `e9be1fde702c459009a6adb50743b5bdf8244b6e123b6ad8bfda6fdb9b4dab4d`.
+This checks repackaging. An independent recipient compile and Wayland
+relink of this revision are **not run**.
+
+The six [synthetic worker tests](license-build-01bab378.md#repeat-the-checks)
+passed on the extracted and verified x64 worker. For a repeat use the
+final shell loop in that section with `binary` pointing to the extracted
+worker and a new private results directory. Expect SHA-256
+`e7796cf6a4a7f59cd98195b6b4e4748c3f19204c645cd89778360f788b4eb787`.
+The isolated hosted Immich 3.4.2 trial preserved uploaded bytes without
+a duplicate after restart. All four Stop cases recovered and the
+disconnect trial passed. Both hosted GNOME jobs passed. The portable
+app exited normally twice and retained one asset. The Flatpak trial
+reported one successful upload, the same imported commit and retained
+profile data after uninstall. All ten ZIPs matched their Actions records.
+
 ## Remaining local checks
 
 **Not run for this revision.** No new paired Windows MSI exists. Keep
