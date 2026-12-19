@@ -18,7 +18,7 @@ class Decisions(unittest.TestCase):
     def test_decisions_are_pinned_to_the_reviewed_archives(self):
         table = audit.TABLE.read_text(encoding='utf-8')
         records = audit.decisions(table)
-        self.assertEqual(len(records), 167)
+        self.assertEqual(len(records), 177)
         self.assertEqual(records['self_cell v1.3.0']['sourceLicense'], 'Apache-2.0')
         self.assertEqual(records['cfg_aliases v0.2.2']['sourceLicense'], 'MIT')
         self.assertEqual(records['bytemuck v1.25.2']['sourceLicense'], 'MIT')
@@ -141,6 +141,36 @@ class Decisions(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Missing queue terms'):
             audit.verify_credits('futures-channel', records['futures-channel v0.3.34'],
                                  {path: b'2010-2011 Dmitry Vyukov'}, {path: {}}, {})
+
+    def test_combined_whatwg_selection_needs_the_actual_data_grant(self):
+        decisions = audit.decisions(audit.TABLE.read_text(encoding='utf-8'))
+        key = 'encoding_rs v0.8.44'
+        item = decisions[key]
+        self.assertEqual(audit.top_level(item), 'MIT AND BSD-3-Clause')
+        self.assertEqual(item['sourceLicense'], 'MIT AND BSD-3-Clause AND CC0-1.0')
+        files = {'LICENSE-MIT': (audit.ROOT/'rust/audit/notices/accesskit-MIT').read_bytes(),
+                 'LICENSE-WHATWG': b'Another BSD owner'}
+        with self.assertRaisesRegex(ValueError, 'Different WHATWG terms'):
+            audit.verify_grant(key, item, files)
+        with self.assertRaisesRegex(ValueError, 'Missing encoding test dedications'):
+            audit.verify_credits('encoding_rs', item, files, {}, {})
+
+    def test_plural_isc_and_short_notice_are_separate_from_declared_choices(self):
+        decisions = audit.decisions(audit.TABLE.read_text(encoding='utf-8'))
+        key = 'untrusted v0.9.0'
+        self.assertEqual(audit.top_level(decisions[key]), 'ISC')
+        with self.assertRaisesRegex(ValueError, 'Different untrusted grant'):
+            audit.verify_grant(key, decisions[key], {'LICENSE.txt': b'THE AUTHOR DISCLAIMS'})
+        cursor = decisions['cursor-icon v1.2.0']
+        self.assertEqual(audit.top_level(cursor), 'MIT')
+        with self.assertRaisesRegex(ValueError, 'Missing W3C'):
+            audit.verify_credits('cursor-icon', cursor, {}, {'src/lib.rs': {'ranges': []}}, {})
+
+    def test_port_requires_the_exact_donor_text(self):
+        decisions = audit.decisions(audit.TABLE.read_text(encoding='utf-8'))
+        files = {'README.md': b'vitaut/zmij/tree/b32688a1849d1b8f092c1740c61a6b05ea4679ae'}
+        with self.assertRaisesRegex(ValueError, 'Missing upstream port'):
+            audit.verify_credits('zmij', decisions['zmij v1.0.23'], files, {}, {})
 
     def test_candidate_rejects_changed_coverage_and_source_evidence(self):
         key = 'sample v1.2.3'

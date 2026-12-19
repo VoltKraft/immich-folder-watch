@@ -1,9 +1,9 @@
 # Cargo source license decisions for the Rust candidate
 
 The two Cargo lockfiles are unchanged from `e9e9e457` to `07e3a7ef`.
-This review records 149 additional source license decisions. Together with the [18 prior identifications](cargo-notice-review-982ec3a9.md#source-decisions)
-this covers **167 of the 271 Cargo keys** in the [last source review](cargo-notice-review-56a25007.md).
-104 still require a source decision. The disqualified package remains a
+This review records 159 additional source license decisions. Together with the [18 prior identifications](cargo-notice-review-982ec3a9.md#source-decisions)
+this covers **177 of the 271 Cargo keys** in the [last source review](cargo-notice-review-56a25007.md).
+94 still require a source decision. The disqualified package remains a
 historical control. Its 271 aggregate SPDX conclusions stay at
 `NOASSERTION`. [RI-AC09](../project.md#rust-acceptance-criteria) remains open.
 
@@ -412,7 +412,86 @@ and terms. They do not establish when an adaptation was made.
   Retain [the Rust Project Developers' 2014 MIT text](https://github.com/rust-num/num/blob/num-0.1.31/LICENSE-MIT)
   at SHA-256 `6485b8ed310d3f0340bf1ad1f47645069ce4069dcc6bb46c7d5c6faf41de1fdb`.
 
-### Evidence still needed for 104 source decisions
+### Sixth review of ten archives
+
+The package comparison checks the original notice inventory. Keep
+the following additional texts for the source copies and any relevant
+binary distributions. A matching donor identifies terms for the
+adaptation. Unless the source names a revision, the match does not
+date the original copy.
+
+- **Encoding** covers encoding_rs. Both manifests offer
+  `(Apache-2.0 OR MIT) AND BSD-3-Clause`. Select MIT for Mozilla's code.
+  The [publisher's COPYRIGHT](https://github.com/hsivonen/encoding_rs/blob/8e8556af3cf976392b993a9dbe07456a5ef58469/COPYRIGHT)
+  and [WHATWG grant](https://github.com/hsivonen/encoding_rs/blob/8e8556af3cf976392b993a9dbe07456a5ef58469/LICENSE-WHATWG)
+  match the crate. The data and label headers in `src/data.rs` and
+  `src/lib.rs` reproduce the complete BSD text, including Apple, Google,
+  Mozilla and Microsoft. Keep the text, disclaimer and non-endorsement
+  condition with the [Encoding Standard](https://encoding.spec.whatwg.org/)
+  tables. Fifteen files separately mark test code with a CC0 dedication.
+- **Cursor** covers cursor-icon. Kirill Chibisov's MIT alternative
+  applies alongside the [2018 CSS cursor specification](https://www.w3.org/TR/2018/REC-css-ui-3-20180621/#cursor).
+  It expressly links the [2015 W3C terms](https://www.w3.org/copyright/software-license-2015/).
+  The full permission and disclaimers from “By obtaining” match
+  [W3C-20150513](https://spdx.org/licenses/W3C-20150513.html) after
+  normalizing bullets, copyright symbols and whitespace. The excerpt
+  omits the introductory sentence before “License”. Include the entire
+  original license in a user-viewable location as well as both dated
+  credits, the short notice, source URI and description of changes.
+  The replay requires all three original attribution ranges.
+- **Plural** covers untrusted. Both manifests declare ISC. The
+  [template](https://github.com/spdx/license-list-data/blob/v3.27.0/json/details/ISC.json)
+  varies the author but specifies “DISCLAIMS”. The original uses
+  “THE AUTHORS DISCLAIM”. The grant still allows copying, modification
+  and redistribution with both notices. Record the [exact grant](cargo-notice-review-982ec3a9.md#two-additional-multi-range-checks)
+  as a local `LicenseRef-untrusted-0.9.0` for the source review. Any
+  SPDX document adopting it must include the verbatim `LICENSE.txt`
+  as extracted licensing information. Its SHA-256 is
+  `7abd9b6960dcf7d4d0a48606a5b71bfe37d472db68d70637f3a58a56785f1621`.
+  Keep Brian Smith's years from
+  all six headers. `src/no_panic.rs` has no separate copyright header.
+- **Port** covers zmij. Both the [C++ header](https://github.com/vitaut/zmij/blob/b32688a1849d1b8f092c1740c61a6b05ea4679ae/zmij.h)
+  and [implementation](https://github.com/vitaut/zmij/blob/b32688a1849d1b8f092c1740c61a6b05ea4679ae/zmij.cc)
+  at the explicit README revision offer MIT or Boost. Select MIT
+  alongside the Rust MIT grant. The [Victor Zverovich text](../../rust/audit/notices/zmij-1.0.23-vitaut-MIT)
+  matches the original and the notices on all four targets.
+- **Odds** covers fixedbitset. The `IndexRange` trait documentation
+  and four implementations match `src/range.rs` in
+  [odds 0.2.26](https://static.crates.io/crates/odds/odds-0.2.26.crate)
+  apart from formatting. The import switched to `core`. Retain the
+  2016 Odds Project Developers MIT text at SHA-256
+  `165202b242cf2fa43d4d2498cbfe329dd99e98ae0ec82227b5b2701f2d6c219e`.
+- **Signal** covers async-signal. Its `Signal` variants and aliases
+  match [rustix 0.36.0](https://static.crates.io/crates/rustix/rustix-0.36.0.crate)
+  in `src/backend/linux_raw/process/types.rs` after removing the
+  namespace, three variants and adjusting platform attributes. Preserve
+  rustix's COPYRIGHT and MIT alternative and the [signal-hook credit](https://github.com/vorner/signal-hook/blob/3473f4520a710f05d352275731100807196de519/LICENSE-MIT)
+  for the eight-signal example with its default-handler comment.
+- **Rng** covers digest's test helper in `src/dev/rng.rs`. Its four
+  state words and update sequence correspond to
+  [rand_xorshift 0.4.0](https://static.crates.io/crates/rand_xorshift/rand_xorshift-0.4.0.crate).
+  Keep the Rand and Rust developer credits in `COPYRIGHT`, `src/lib.rs`
+  and `LICENSE-MIT`. Both 0.3.0 and 0.4.0 have the same MIT file.
+- **Once** covers once_cell. The queue and ordering comments in
+  `src/imp_std.rs` correspond to [Rust 1.31's Once](https://github.com/rust-lang/rust/blob/1.31.0/src/libstd/sync/once.rs).
+  Preserve the 2014 Rust Project Developers header. The separate
+  pointer helper comments match [sptr 0.3.2](https://static.crates.io/crates/sptr/sptr-0.3.2.crate)
+  in `src/lib.rs`. Its original manifest offers MIT or Apache-2.0.
+  Keep both citations and the MIT text. The lazy_static and lazy_cell
+  references in `src/lib.rs` describe the API history.
+- **Index** covers toml_edit. `src/index.rs` identifies the
+  [serde_json indexing implementation](https://github.com/serde-rs/json/blob/v1.0.40/src/value/index.rs).
+  Both use a sealed trait and delegate references and strings. The
+  TOML implementations add item and table handling. Retain the citation
+  and [MIT text](https://github.com/serde-rs/json/blob/v1.0.40/LICENSE-MIT).
+- **Tokio** covers tokio-rustls. Both its README and
+  [0.1.0 library header](https://static.crates.io/crates/tokio-rustls/tokio-rustls-0.1.0.crate)
+  identify the fork. The early wrapper description and I/O delegation
+  match [tokio-tls 0.1.0](https://static.crates.io/crates/tokio-tls/tokio-tls-0.1.0.crate).
+  Keep the MIT texts crediting Tokio contributors and quininer kel in
+  2016, alongside the crate's 2017 grant.
+
+### Evidence still needed for 94 source decisions
 
 Each crate name covers all its remaining versions in the frozen 271-key
 inventory. Counts refer to versions. Each row gives the next check and
@@ -423,16 +502,23 @@ leaves any other conditions in the earlier source reviews in force.
 | 5 | Verify the complete reconstructed tree and corresponding notices against the exact patches or generated tables | `accesskit_unix`, `egui`, `epaint`, `hyper-util`, `unicode-bidi` |
 | 6 | Trace each XML and generated binding, including cross-crate reuse, linked code and LGPL relink materials | `wayland-client`, `wayland-protocols`, `wayland-protocols-experimental`, `wayland-protocols-misc`, `wayland-protocols-plasma`, `wayland-protocols-wlr` |
 | 9 | Trace each native routine, generator or ABI binding to the matching grant and link result, including conditional sources | `libsqlite3-sys`, `libm`, `ring`, `libc`, `rustix`, `linux-raw-sys`, `cc` |
-| 4 | Identify the Rust or Cargo source revision and carry its original attribution through adaptations or copied tests | `allocator-api2`, `eframe`, `once_cell`, `wgpu-types` |
-| 29 | Verify the cited donor and retained terms for ports, forks, copied fragments or macro expansions | `arboard`, `async-signal`, `calloop`, `chacha20`, `digest`, `emath`, `fearless_simd`, `fixedbitset`, `http-body-util`, `miniz_oxide`, `nom`, `os_pipe`, `parking_lot`, `rand`, `renderdoc-sys`, `rustls-platform-verifier`, `serde_json`, `sha2`, `simd-adler32`, `simdutf8`, `tokio-rustls`, `toml_edit`, `tower`, `tracing`, `winnow`, `wl-clipboard-rs`, `xkbcommon-dl`, `zbus-lockstep`, `zmij` |
-| 17 | Map generated tables, protocol constants, fonts or documentation to the exact original data and reuse terms | `color`, `const-oid`, `cursor-icon`, `harfrust`, `icu_collections`, `icu_normalizer`, `icu_properties`, `icu_provider`, `kurbo`, `quick-xml`, `read-fonts`, `skrifa`, `unicode-segmentation`, `unicode-width`, `x11rb`, `x11rb-protocol`, `xkeysym` |
+| 3 | Identify the Rust or Cargo source revision and carry its original attribution through adaptations or copied tests | `allocator-api2`, `eframe`, `wgpu-types` |
+| 23 | Verify the cited donor and retained terms for ports, forks, copied fragments or macro expansions | `arboard`, `calloop`, `chacha20`, `emath`, `fearless_simd`, `http-body-util`, `miniz_oxide`, `nom`, `os_pipe`, `parking_lot`, `rand`, `renderdoc-sys`, `rustls-platform-verifier`, `serde_json`, `sha2`, `simd-adler32`, `simdutf8`, `tower`, `tracing`, `winnow`, `wl-clipboard-rs`, `xkbcommon-dl`, `zbus-lockstep` |
+| 16 | Map generated tables, protocol constants, fonts or documentation to the exact original data and reuse terms | `color`, `const-oid`, `harfrust`, `icu_collections`, `icu_normalizer`, `icu_properties`, `icu_provider`, `kurbo`, `quick-xml`, `read-fonts`, `skrifa`, `unicode-segmentation`, `unicode-width`, `x11rb`, `x11rb-protocol`, `xkeysym` |
 | 7 | Review tests, examples, contributor policies or documentation and their donor notices independently of runtime inclusion | `codespan-reporting`, `encoding_rs_io`, `memchr`, `petgraph`, `rustls`, `serde-saphyr`, `zerocopy` |
-| 4 | Compare the precise inherited or additional terms, including corresponding notice requirements and the selected license spelling | `encoding_rs`, `granit-parser`, `rustls-webpki`, `untrusted` |
+| 2 | Compare the precise inherited or additional terms, including corresponding notice requirements and the selected license spelling | `granit-parser`, `rustls-webpki` |
 | 10 | Check the exact asset, shader or algorithm donors and preserve their separate credits | `egui-wgpu`, `fastrand`, `image`, `moxcms`, `naga`, `peniko`, `png`, `pxfm`, `vello_common`, `vello_cpu` |
 | 13 | Trace references in implementations, tests and platform adapters to donor revisions and notices | `getrandom`, `hashbrown`, `http`, `rusqlite`, `tokio`, `tower-http`, `wgpu`, `wgpu-hal`, `winit` |
 
 Specific follow-ups from the original archives include these checks.
 
+- **zbus-lockstep** names a fork in its README. In
+  [zbus-xml-match's original macro](https://github.com/TTWNO/zbus-xml-match/blob/a9503a385078a533e74b6940fd8f2825b32b91c3/src/lib.rs)
+  and the current `src/lib.rs`, the interface lookup and calls to
+  `interfaces()`, `signals()` and `args()` overlap. The original
+  [README](https://github.com/TTWNO/zbus-xml-match/blob/a9503a385078a533e74b6940fd8f2825b32b91c3/README.md)
+  and manifest give no explicit grant. Resolve the contributor terms for
+  the inherited files separately from the downstream MIT declaration.
 - **icu_properties** carries byte-identical copies of both data inputs
   read by the [ICU4X generator](https://github.com/unicode-org/icu4x/blob/031d9e89f6a3fd26a14491e090729d46094328fd/tools/make/codegen/src/properties.rs#L108-L143).
   Preserve both 2026 data headers. The comments at `src/code_point_map.rs:382`
@@ -483,9 +569,6 @@ Specific follow-ups from the original archives include these checks.
   `tests/nested_enums.rs` and `tests/read_multiple.rs` verify the
   assumed contributor grants from yaml/yaml-serde PRs 9 and 10. Trace
   the JEF9 input in `tests/block_scalar_eof.rs` to its original.
-- For **untrusted**, compare
-  “THE AUTHORS DISCLAIM” to the singular verb in the
-  [ISC template](https://github.com/spdx/license-list-data/blob/v3.27.0/json/details/ISC.json).
 
 ## Offline replay
 
@@ -503,16 +586,18 @@ python3 -IB "$qa/cargo_license_decisions.py" > "$out/sources.json"
 sha256sum "$out/sources.json"
 ```
 
-All 13 regression tests passed. Two source replays returned identical
-JSON with SHA-256 `183c1d669c505c07bf4612bfbde587f058c64b67496c588ce741db9507cb0197`.
-The 167 archives contain 6,419 files and 768 indexed ranges in 578 files.
-The selected source expressions are 140 MIT, four Apache-2.0, two Zlib,
+All 16 regression tests passed. Two source replays returned identical
+JSON with SHA-256 `3adbc68ac62e24bcc5f83c46ae7650e34fe780b2502f9423e7954f442d8f5a15`.
+The 177 archives contain 6,652 files and 833 indexed ranges in 618 files.
+The selected source expressions are 147 MIT, four Apache-2.0, two Zlib,
 one BSD-3-Clause, seven MIT AND BSD-3-Clause, three MIT AND CC-BY-4.0,
 one MIT AND CC0-1.0, two Unicode-3.0, three MIT AND Unicode-3.0, one
-Unicode-3.0 AND MIT, one Apache-2.0 AND MIT, one MIT AND BSD-2-Clause-Views
-and one MIT AND CC-BY-3.0 AND CC-BY-4.0. The order distinguishes
-the primary choice when a test or benchmark adds a Unicode or MIT
-grant. See the Data group for the two cumulative Cargo declarations.
+Unicode-3.0 AND MIT, one Apache-2.0 AND MIT, one MIT AND BSD-2-Clause-Views,
+one MIT AND CC-BY-3.0 AND CC-BY-4.0, one MIT AND W3C-20150513, one
+MIT AND BSD-3-Clause AND CC0-1.0 and one LicenseRef-untrusted-0.9.0.
+The order distinguishes the primary choice when a test or benchmark
+adds a Unicode or MIT grant. See the Data and Encoding groups for the
+cumulative Cargo declarations.
 The [historical archive table](cargo-notice-review-982ec3a9.md#source-decisions)
 supplies the earlier 18. The check rejects unreviewed archive, lock,
 tree, attribution and notice changes.
@@ -529,14 +614,14 @@ python3 -IB "$qa/cargo_license_decisions.py" --revision "$(git rev-parse 07e3a7e
   --worksheet "$sheet" --sha256 "$digest" > "$out/candidate.json"
 ```
 
-Expect 162 matches for Linux x64 and 161 for Linux ARM64. Expect 118
-for Windows x64 and 117 for Windows ARM64.
+Expect 172 matches for Linux x64 and 171 for Linux ARM64. Expect 125
+for Windows x64 and 124 for Windows ARM64.
 These counts come from the frozen normal and build dependency trees for
 the worker and desktop, including the two experimental ARM64 builds.
 The check requires the same 271 open keys and compares each selected
 record to the original archive, unmodified compiler tree, notice files,
 terms and source ranges. A changed target assignment, extra protocol
-grant or changed open set requires review. Follow the remaining 104 keys
+grant or changed open set requires review. Follow the remaining 94 keys
 in `candidate.remainingSources` against the [open questions by source group](cargo-notice-review-56a25007.md#source-questions-by-group).
 Keep installer and runtime decisions separate.
 
@@ -565,6 +650,7 @@ starts with `rust/audit/`, which indicates a repository supplement.
 | `async-lock v3.5.0` | README | MIT | `LICENSE-MIT` | `0876700b0d007ad25d5508865a4259c3af9af6d296bf663a0d586d0bc3369f6f` |
 | `async-process v2.5.0` | Library | MIT | `LICENSE-MIT` | `fc50921ec0055cdd8a16de48773bfeec5c972598674347252c0399676be7da75` |
 | `async-recursion v1.2.0` | Headers | MIT | `LICENSE-MIT` | `4f8abc12baad266b1c8cec146854c195b5864b4221d4b2ca7296a7ae82d9e451` |
+| `async-signal v0.2.14` | Signal | MIT | `LICENSE-MIT` | `52b5aaafa020cf5053a01f2a60e8ff5dccf550f0f77ec54a4e47285ac2bab485` |
 | `async-task v4.7.1` | Library | MIT | `LICENSE-MIT` | `8b75356056920673b02621b35afd0f7dda9306d03c79a30f5c56c44cf256e3de` |
 | `async-trait v0.1.92` | README | MIT | `LICENSE-MIT` | `82f6aeea286b8eb4dd3431a1be1b59d290ace00f5bfd8e2a159bc2a05e2c1667` |
 | `atomic-waker v1.1.2` | Futures | MIT | `LICENSE-MIT` | `1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0` |
@@ -585,11 +671,14 @@ starts with `rust/audit/`, which indicates a repository supplement.
 | `crc32fast v1.5.5` | Probes | MIT | `LICENSE-MIT` | `2b929dd2a135771f40afabd1073f85eed59c800b7c61901e5c254270497dad64` |
 | `crossbeam-utils v0.8.23` | Adaptations | MIT | `LICENSE-MIT` | `a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6` |
 | `crypto-common v0.2.2` | README | MIT | `LICENSE-MIT` | `ce6e4c961d6cd6c9a86db418387425e8bdeaf05b3c8bc1411e6dca4c252f1453` |
+| `cursor-icon v1.2.0` | Cursor | MIT AND W3C-20150513 | `LICENSE-MIT` | `f27ae1dd37df86211c42e150270f82743308803d90a6f6e6651cd730d5e1732f` |
+| `digest v0.11.3` | Rng | MIT | `LICENSE-MIT` | `f1dd6dbb5841937940781866fa1281a1ff7bd3bf827091440879f9994983d5c2` |
 | `displaydoc v0.2.7` | Context | MIT | `LICENSE-MIT` | `c6232dd377dcc64799954cbd3a9bb882e9cdc1308ccd87b1c098f1fb2eaf82a8` |
 | `document-features v0.2.12` | Headers | MIT | `LICENSE-MIT` | `d4b8a88685455ed29a21542a33abd9cb6510b6b129abadabdcef0f4c55bc8f61` |
 | `downcast-rs v1.2.1` | README | MIT | `LICENSE-MIT` | `75b325c5dbd37f80359721ad39aca5a29fb04c89279657cffdda8736d0c0b9d2` |
 | `dpi v0.1.2` | Split | Apache-2.0 AND MIT | `LICENSE` | `d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76` |
 | `either v1.19.0` | README | MIT | `LICENSE-MIT` | `0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be` |
+| `encoding_rs v0.8.44` | Encoding | MIT AND BSD-3-Clause AND CC0-1.0 | `LICENSE-MIT` | `89253175e704ab869b04f9db224d38630e0211a53841a79181deae0889e169f5` |
 | `equivalent v1.0.3` | README | MIT | `LICENSE-MIT` | `00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826` |
 | `errno v0.3.15` | Rust | MIT | `LICENSE-MIT` | `e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776` |
 | `euclid v0.22.14` | Credits | MIT | `LICENSE-MIT` | `f1a05365e3b1c6d1650318537c7460c6923f1abdd272ad6842baa2b509957a06` |
@@ -598,6 +687,7 @@ starts with `rust/audit/`, which indicates a repository supplement.
 | `fallible-streaming-iterator v0.1.9` | README | MIT | `LICENSE-MIT` | `7360491ce676a36bf9bb3c56c1aa791658183a54d2744120f27285738d90465a` |
 | `fdeflate v0.3.7` | Context | MIT | `LICENSE-MIT` | `1e6853b52649d4ac5c0bd02320cddc5ba956bdb407c4b75a2c6b75bf51500f8c` |
 | `find-msvc-tools v0.1.15` | Probes | MIT | `LICENSE-MIT` | `1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48` |
+| `fixedbitset v0.5.9` | Odds | MIT | `LICENSE-MIT` | `5905ec755cc8386d7928353e4d356d2be3e89e81e5ca01fe630a1ca4d08dc175` |
 | `flate2 v1.1.11` | Headers | MIT | `LICENSE-MIT` | `626d4928326b646e70f65ed36fc7cf9f206bdb68a0019ee7c6b4709da4e084c4` |
 | `font-types v0.12.7` | Direct | MIT | `LICENSE-MIT` | `835ae9d781464a79026cde387f9cbc650c9a4909d7cf7e658b127e3c35d2f35d` |
 | `form_urlencoded v1.2.2` | Headers | MIT | `LICENSE-MIT` | `cb4cb245038516f5f85277875cdaa4f7d2c9a0fa0468de06ed190163b1581fcf` |
@@ -633,6 +723,7 @@ starts with `rust/audit/`, which indicates a repository supplement.
 | `multiversion_no_op v1.0.0` | Credits | MIT | `LICENSE-MIT` | `743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d` |
 | `nohash-hasher v0.2.0` | Headers | MIT | `LICENSE-MIT` | `2bf50223579dc7cdcfb3bfcacf7069ff68243f8c363f62ffa99cf000a6b9c451` |
 | `num-traits v0.2.19` | Declarations | MIT | `LICENSE-MIT` | `071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841` |
+| `once_cell v1.21.4` | Once | MIT | `LICENSE-MIT` | `9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50` |
 | `openssl-probe v0.2.2` | README | MIT | `LICENSE-MIT` | `7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1` |
 | `parking v2.2.1` | Credits | MIT | `LICENSE-MIT` | `f38d5652c16fde515bb1ecef450ab0f6a219d619a7274976324d5e377f7dceba` |
 | `parking_lot_core v0.9.12` | Headers | MIT | `LICENSE-MIT` | `2621685985a2ebf1c516881c026032ac7deafcda1a2c9b7850dc81e3dfcb64c1` |
@@ -674,13 +765,16 @@ starts with `rust/audit/`, which indicates a repository supplement.
 | `thiserror v1.0.69` | Examples | MIT AND BSD-3-Clause | `LICENSE-MIT` | `b6aaf5339b578ea85b50e080feb250a3e8ae8cfcdff9a461c9ec2904bc923f52` |
 | `thiserror v2.0.21` | Examples | MIT AND BSD-3-Clause | `LICENSE-MIT` | `09e52cb86a36cede5cb101bf8908837b3e4c6e5e59fe7fd85c23fb56200d189e` |
 | `tinystr v0.8.5` | Bench | Unicode-3.0 AND MIT | `LICENSE` | `abc840c238154d58f9e86b2792261edfde565a17696e1cda1a449de27979801a` |
+| `tokio-rustls v0.26.6` | Tokio | MIT | `LICENSE-MIT` | `c9cc2678c2cdd569ef8215e2afd7954ada2ae20b4fdd2c5fe6139a3b02d105db` |
 | `toml_datetime v1.1.3+spec-1.1.0` | README | MIT | `LICENSE-MIT` | `173f25c883cd2176a2d8212155638c0a60d484a9d84546d270866f40f56b6e49` |
+| `toml_edit v0.25.19+spec-1.1.0` | Index | MIT | `LICENSE-MIT` | `dd43688c4858d7264ae1cf9a9f874a67c3feb74a883b1cd7bebd6a4ea8307218` |
 | `toml_parser v1.1.5+spec-1.1.0` | README | MIT | `LICENSE-MIT` | `baa693a8032d7e1cada7d0041e96126df243179ff061456783ac7f12bda4744c` |
 | `tracing-core v0.1.36` | Adaptations | MIT | `LICENSE` | `db97caf9d906fbde555dd62fa95ddba9eecfd14cb388e4f491a66d74cd5fb79a` |
 | `tree_magic_mini v3.2.2` | Fork | MIT | `LICENSE` | `b8765b90061cba6c22b5831f675da109ae5561588290f9fa2317adab2714d5a6` |
 | `typenum v1.20.1` | Adaptations | MIT | `LICENSE-MIT` | `b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20` |
 | `unicode-ident v1.0.27` | Data | MIT AND Unicode-3.0 | `LICENSE-MIT` | `a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563` |
 | `unicode-properties v0.1.5` | Data | MIT AND Unicode-3.0 | `LICENSE-MIT` | `993ad287eb20e8ba755312801cfe1413e0f25d604075863acaddca10b04c1833` |
+| `untrusted v0.9.0` | Plural | LicenseRef-untrusted-0.9.0 | `LICENSE.txt` | `8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1` |
 | `url v2.5.8` | Examples | MIT AND BSD-3-Clause | `LICENSE-MIT` | `ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed` |
 | `utf8_iter v1.1.0` | Pinned | MIT | `LICENSE-MIT` | `af3bd9d3e571c26fcce9d033b87ea5ab061b8d2ffe9b7a5675d810d68f03edf0` |
 | `utf_types v1.0.0` | Tests | MIT AND CC0-1.0 | `LICENSE-MIT` | `3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6` |
@@ -698,3 +792,4 @@ starts with `rust/audit/`, which indicates a repository supplement.
 | `zerocopy-derive v0.8.63` | Headers | MIT | `LICENSE-MIT` | `863ad3ac83293fb4d740aedbfdc9240dd8d1a50c1099acd76ce80ce7c7230c7f` |
 | `zeroize v1.9.2` | Pinned | MIT | `LICENSE-MIT` | `85ccff8a4805aba1eaa4cd4afcd49f7557dd2cf5fd79ffc37f8959466effc5aa` |
 | `zerovec v0.11.9` | Unicode | Unicode-3.0 | `LICENSE` | `f58a2799cfe9a1670c7ea8edbd52ef8edb93cb37a7f83bf31ba9e35d9dae6a40` |
+| `zmij v1.0.23` | Port | MIT | `LICENSE-MIT` | `29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b` |

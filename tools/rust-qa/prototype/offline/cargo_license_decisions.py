@@ -22,9 +22,9 @@ finally:
 
 ROOT = native.QA.parents[1]
 TABLE = ROOT / 'docs/rust/cargo-license-decisions.md'
-TABLE_SHA = 'a4ca2f33a9d3d0b4497747bd8ca6f2a1e6350e00a4ec36cb41a7c35ce569ee4e'
-RECORDS_SHA = '967f69c7649d4f6b03dae187d313e7c004d78ae48d050afc4cd80a2ecf4c2202'
-TARGETS_SHA = '6e1417ef167a5190a96a0274b805909c359303a5c0a7e3a0a58c346e5ce6f587'
+TABLE_SHA = 'c1dec602350b4c807720f0e2a88e76306fa04f12eb182adf0f034e1292ade74c'
+RECORDS_SHA = 'b5080ba1f1e77f8a64397780cb53e4784f6df3c9c0df8abdb988f404b95102fb'
+TARGETS_SHA = 'fe2f589aee13b3d76ee3dcbc4718f41c760a20cfec0f54efbe7491b80f50a24c'
 OPEN_KEYS_SHA = '9b5ff82caf14a811103454c42df252819827552e840378102d03e7b5ec1b8da2'
 
 
@@ -45,7 +45,11 @@ def top_level(decision):
     selection = decision['sourceLicense']
     # unicode-ident and unicode-properties require Unicode-3.0 in the
     # manifest. For idna that additional grant applies to a test input.
-    if decision.get('group') in ('Family', 'Tests', 'Covenant', 'Examples', 'IDNA', 'Bench', 'Conduct', 'Queue'):
+    if decision.get('group') == 'Plural':
+        return 'ISC'
+    if decision.get('group') == 'Encoding':
+        return selection.removesuffix(' AND CC0-1.0')
+    if decision.get('group') in ('Cursor', 'Family', 'Tests', 'Covenant', 'Examples', 'IDNA', 'Bench', 'Conduct', 'Queue'):
         return selection.split(' AND ')[0]
     return selection
 
@@ -62,7 +66,13 @@ def verify_grant(key, decision, files):
     else:
         actual = normalized(files[grant])
     choice = top_level(decision)
-    if choice in ('MIT', 'MIT AND Unicode-3.0'):
+    if choice == 'ISC':
+        # The publisher uses a plural verb where the SPDX template fixes the singular form.
+        require(key == 'untrusted v0.9.0' and decision['sourceLicense'] == 'LicenseRef-untrusted-0.9.0'
+                and sha(files[grant]) == '7abd9b6960dcf7d4d0a48606a5b71bfe37d472db68d70637f3a58a56785f1621',
+                'Different untrusted grant')
+        return
+    if choice in ('MIT', 'MIT AND Unicode-3.0', 'MIT AND BSD-3-Clause'):
         reference = normalized((ROOT / 'rust/audit/notices/accesskit-MIT').read_bytes())
         if key == 'bytemuck v1.25.2':
             # SPDX MIT explicitly permits this insertion. Preserve it in the actual notice.
@@ -83,6 +93,13 @@ def verify_grant(key, decision, files):
             third = files['LICENSE-THIRD-PARTY']
             require(sha(third) == '6226d0632e2e1a80c23597e964da9812ae193c535fe058154afb034e94167aa5'
                     and normalized(third).endswith(reference), 'Changed third-party terms for '+key)
+        if choice == 'MIT AND BSD-3-Clause':
+            whatwg = files['LICENSE-WHATWG']
+            require(key == 'encoding_rs v0.8.44'
+                    and sha(whatwg) == '838118388fe5c2e7f1dbbaeed13e1c7f3ebf88be91319c7c1d77c18e987d1a50'
+                    and all(normalized(whatwg) in normalized(files[p].replace(b'//', b''))
+                            for p in ('src/data.rs', 'src/lib.rs')), 'Different WHATWG terms')
+            return
         if choice == 'MIT':
             return
         actual = normalized(files['LICENSE-UNICODE'])
@@ -120,6 +137,8 @@ def inspect(key, decision, files, credits):
     declared = declared.replace('/', ' OR ')
     if declared == '(MIT OR Apache-2.0) AND Unicode-3.0':
         choices = ['MIT AND Unicode-3.0', 'Apache-2.0 AND Unicode-3.0']
+    elif declared == '(Apache-2.0 OR MIT) AND BSD-3-Clause':
+        choices = ['MIT AND BSD-3-Clause', 'Apache-2.0 AND BSD-3-Clause']
     else:
         choices = declared.split(' OR ')
     require(top_level(decision) in choices, 'Unavailable license choice for '+key)
@@ -157,6 +176,25 @@ def inspect(key, decision, files, credits):
 def verify_credits(name, decision, files, attribution, notices):
     """Check special source credits separately from the top-level Cargo choice."""
     group = decision.get('group')
+    if group == 'Plural':
+        grant = b' '.join(files['LICENSE.txt'].replace(b'//', b'').split()).partition(b'Permission to use')[2]
+        require(len(attribution) == 6 and grant and all(
+            b'Permission to use' + grant in b' '.join(files[p].replace(b'//', b'').replace(b'#', b'').split())
+            for p in attribution), 'Missing plural ISC headers')
+    if group == 'Cursor':
+        expected = {'5e8180c67533a501bfe005444ec2a724287b92aea527ab8b15e298ec585251a4',
+                    '49cdc96592b58b3f79de8cbbccba1acff38f9469e5e1acdb1cf35c06cb33f6b6',
+                    '50d04c96062fee03d39483d8c5933a88daa772056951c42cbe87a87f22c34644'}
+        require(expected <= {r['sha256'] for r in attribution['src/lib.rs']['ranges']},
+                'Missing W3C attribution, license or short notice')
+    if group == 'Encoding':
+        require(sum(b'creativecommons.org/publicdomain/zero/1.0/' in files[p] for p in attribution) == 15,
+                'Missing encoding test dedications')
+    if group == 'Port':
+        require(b'vitaut/zmij/tree/b32688a1849d1b8f092c1740c61a6b05ea4679ae' in files['README.md']
+                and notices.get('repository/rust/audit/notices/zmij-1.0.23-vitaut-MIT')
+                == 'a69b36adb8d116376bcd580772fa45f08fffecc17833cb9822532f4e4f5ec372',
+                'Missing upstream port grant')
     if group == 'Family':
         require('repository/rust/audit/notices/accesskit-Chromium-BSD' in notices
                 and any(b'LICENSE.chromium' in files[p] for p in attribution), 'Missing Chromium terms')
