@@ -109,7 +109,7 @@ class LedgerTests(unittest.TestCase):
             self.assertEqual({p.name for p in folder.iterdir()}, {'review.tsv', 'ledger.json'})
 
     def test_both_programs_and_host_units_survive_with_different_features(self):
-        triple = 'x86_64-pc-windows-msvc'
+        triple = 'x86_64-pc-windows-gnullvm'
         desktop, worker = 'immich-folder-watch.exe', 'immich-folder-watch-worker.exe'
         key = 'example v1'
         host = dict(package=key, compiledFor=['host'], features=['a'])

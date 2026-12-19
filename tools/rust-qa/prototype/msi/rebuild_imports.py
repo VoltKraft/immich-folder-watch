@@ -1,4 +1,4 @@
-"""Reproduce the 0caf8165 starter and process guard with Linux Rust and generated OS imports."""
+"""Reproduce the historical Windows inputs or verify the new starter with Linux Rust and generated OS imports."""
 import argparse
 import hashlib
 import io
@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tarfile
 import tempfile
 from zipfile import ZipFile
@@ -89,18 +90,21 @@ def originals(archives, arch, grant):
     return {GUARD: guard, STARTER: launcher}, digest(raw)
 
 
-def imports(arch, program):
+def imports(arch, program, *, current=False):
     """Named import hints observed in the PEs. Only MsiSetPropertyW uses an ordinal."""
     if program == GUARD:
         return {'KERNEL32.dll': dict(CloseHandle=162, CreateToolhelp32Snapshot=285, GetLastError=658,
                                      Process32FirstW=1124, Process32NextW=1126),
                 'msi.dll': {'MsiSetPropertyW': '#145'}}
-    return {'KERNEL32.dll': dict(CloseHandle=162, CreateProcessW=263, ExitProcess=395, FreeLibrary=473,
-                                 GetCommandLineW=517, GetFileAttributesW=629, GetModuleFileNameW=678,
-                                 GetUserDefaultUILanguage=849, LoadLibraryExW=1019,
-                                 lstrcpynW=1680 if arch == 'x64' else 1674),
-            'SHELL32.dll': dict(ShellExecuteW=433 if arch == 'x64' else 432),
-            'USER32.dll': dict(MessageBoxW=670)}
+    kernel = dict(CloseHandle=162, CreateProcessW=263, ExitProcess=395, GetCommandLineW=517,
+                  GetFileAttributesW=629, GetModuleFileNameW=678, GetUserDefaultUILanguage=849,
+                  lstrcpynW=1680 if arch == 'x64' else 1674)
+    libraries = {'KERNEL32.dll': kernel}
+    if not current:
+        kernel.update(FreeLibrary=473, LoadLibraryExW=1019)
+        libraries['SHELL32.dll'] = dict(ShellExecuteW=433 if arch == 'x64' else 432)
+    libraries['USER32.dll'] = dict(MessageBoxW=670)
+    return libraries
 
 
 def definition(dll, symbols, hinted):
@@ -117,6 +121,10 @@ def definition(dll, symbols, hinted):
 def compare(original, rebuilt, control, libraries):
     if rebuilt != original:
         raise ValueError('Rebuilt image differs from the original payload')
+    check_control(original, control, libraries)
+
+
+def check_control(original, control, libraries):
     expected = bytearray(original)
     for symbols in libraries.values():
         for name, hint in symbols.items():
@@ -131,11 +139,27 @@ def compare(original, rebuilt, control, libraries):
         raise ValueError('Unexpected difference outside the named import hints')
 
 
-def rebuild(work, toolchain, arch, program, original):
+def rebuild(work, toolchain, arch, program, original, *, current=False):
     folder = work / program.split('.')[0]
     folder.mkdir()
     source, pin = SOURCES[program]
-    (folder / 'input.rs').write_bytes(checked(ROOT / source, pin))
+    if current:
+        # Keep the frozen comparison independent of the current launcher module.
+        if program != STARTER or original is not None:
+            raise ValueError('The current starter has no historical input')
+        paths = sys.path.copy()
+        try:
+            sys.path.insert(0, str(ROOT / 'tools/rust-qa/prototype'))
+            import build_windows_launcher as starter
+        finally:
+            sys.path[:] = paths
+        pin = starter.SOURCE_SHA256
+        data = checked(ROOT / starter.SOURCE, pin)
+    else:
+        data = subprocess.check_output(['git', 'show', REVISION + ':' + source], cwd=ROOT)
+        if digest(data) != pin:
+            raise ValueError('Unexpected historical source ' + source)
+    (folder / 'input.rs').write_bytes(data)
     if program == GUARD:
         crate, kind = 'ifw_process_guard', 'lib'
         flags = ['/dll', '/noentry', '/export:IfwObserveProcesses']
@@ -149,7 +173,7 @@ def rebuild(work, toolchain, arch, program, original):
     run(toolchain / 'bin/rustc', '--sysroot', work, '--edition=2024', '--crate-name', crate,
         '--crate-type', kind, '--target', TARGETS[arch], '--emit=obj', '-Cpanic=abort',
         '-Copt-level=2', '-Cdebuginfo=0', '-o', 'input.obj', 'input.rs')
-    libraries = imports(arch, program)
+    libraries = imports(arch, program, current=current)
 
     def link(hinted):
         output = folder / ('observed' if hinted else 'zero')
@@ -169,17 +193,28 @@ def rebuild(work, toolchain, arch, program, original):
         return image.read_bytes()
 
     rebuilt, control = link(True), link(False)
-    compare(original, rebuilt, control, libraries)
+    if current:
+        binary = folder / 'observed' / program
+        starter.windows_codegen.verify_image(binary, [str(work)], TARGETS[arch])
+        starter.inspect_image(binary, TARGETS[arch])
+        if digest(rebuilt) != starter.IMAGE_SHA256[arch]:
+            raise ValueError('Rebuilt starter differs from the reviewed image')
+        check_control(rebuilt, control, libraries)
+    else:
+        compare(original, rebuilt, control, libraries)
     return dict(sourceSha256=pin, sha256=digest(rebuilt), size=len(rebuilt), imports=libraries,
                 zeroHintSha256=digest(control))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('archives', type=Path)
+    parser.add_argument('archives', type=Path, nargs='?', help='Archived 0caf8165 payloads (historical comparison)')
+    parser.add_argument('--current-starter', action='store_true', help='Verify both LLVM-MinGW-era launcher pins')
     parser.add_argument('rust_std', type=Path)
     parser.add_argument('--toolchain', type=Path, default=ROOT / 'artifacts/rust/toolchain')
     args = parser.parse_args()
+    if args.current_starter == bool(args.archives):
+        parser.error('Supply either the original archives or --current-starter')
     toolchain = args.toolchain.resolve()
     for path, pin in HOST.items():
         checked(toolchain / path, pin)
@@ -191,11 +226,17 @@ def main():
             pin = pins['targets'][target]['rust-std']['sha256']
             raw = checked(args.rust_std / (target + '.tar.xz'), pin)
             files, grant = metadata(raw, target, Path(work))
+            if args.current_starter:
+                result = rebuild(Path(work), toolchain, arch, STARTER, None, current=True)
+                targets[target] = dict(rustStdSha256=pin, metadata=files, images={STARTER: result})
+                continue
             images, archive = originals(args.archives, arch, grant)
             results = {name: rebuild(Path(work), toolchain, arch, name, data) for name, data in images.items()}
             targets[target] = dict(archiveSha256=archive, rustStdSha256=pin, metadata=files, images=results)
-    print(json.dumps(dict(revision=REVISION, targets=targets, host=HOST, rustMitSha256=MIT),
-                     indent=2, sort_keys=True))
+    report = dict(targets=targets, host=HOST, rustMitSha256=MIT)
+    if not args.current_starter:
+        report['revision'] = REVISION
+    print(json.dumps(report, indent=2, sort_keys=True))
 
 
 if __name__ == '__main__':

@@ -6,7 +6,8 @@ import re
 import subprocess
 import sys
 
-from package import NAMES, ROOT, TARGETS, WINDOWS_LAUNCHER, WINDOWS_LAUNCHER_SOURCE, linux_image
+from package import (LAUNCHER_TARGETS, NAMES, ROOT, WINDOWS_LAUNCHER, WINDOWS_LAUNCHER_SOURCE,
+                     application_target, linux_image)
 
 sys.path.insert(0, str(ROOT / 'tools/rust-qa/combined-profile'))
 sys.path.insert(0, str(ROOT / 'tools/rust-qa/windows-imports'))
@@ -167,23 +168,25 @@ def program_inputs(stage, platform, revision):
     windows = platform.startswith('windows-')
     machine = ARM64 if platform == 'windows-arm64' else AMD64
     programs = {}
+    target = application_target(platform, revision)
     for stem in NAMES:
         name = stem + ('.exe' if windows else '')
         filename = stem + '-compiler.json' if windows else 'compiler.json'
         raw = (stage / filename).read_bytes()
         receipt = json.loads(raw)
-        target = TARGETS[platform]
         image = stage / name
-        digest = sbom.sha(image.read_bytes())
+        binary = image.read_bytes()
+        digest = sbom.sha(binary)
         if windows:
             field = 'executableSha256' if stem == NAMES[0] else 'sha256'
             expected = receipt[field].lower()
             units = receipt['compilerUnits']
+            if target.endswith('-gnullvm'):
+                import gnullvm
+                gnullvm.validate(receipt, target, binary)
             imports = sorted({dll.lower() for dll in pe_imports(image, machine)})
         else:
-            with image.open('rb') as binary:
-                header = binary.read(20)
-            if not linux_image(header, platform):
+            if not linux_image(binary[:20], platform):
                 raise ValueError(f'Wrong ELF architecture for {name}')
             expected = receipt['executables'][name]['sha256']
             units = receipt['compilerUnits'][name]
@@ -213,9 +216,16 @@ def program_inputs(stage, platform, revision):
         raw = (stage / filename).read_bytes()
         receipt = json.loads(raw)
         image = stage / WINDOWS_LAUNCHER
-        imports = {dll.lower(): sorted(names) for dll, names in pe_imports(image, machine).items()}
+        starter_target = LAUNCHER_TARGETS[platform]
         digest = sbom.sha(image.read_bytes())
-        if (receipt['revision'] != revision or receipt['target'] != TARGETS[platform] or
+        if target.endswith('-gnullvm'):
+            from build_windows_launcher import IMAGE_SHA256, SOURCE_SHA256, inspect_image
+            imports = inspect_image(image, starter_target)
+            if receipt['sourceSha256'] != SOURCE_SHA256 or digest != IMAGE_SHA256[platform.removeprefix('windows-')]:
+                raise ValueError('Starter differs from the independent generated-import build')
+        else:
+            imports = {dll.lower(): sorted(names) for dll, names in pe_imports(image, machine).items()}
+        if (receipt['revision'] != revision or receipt['target'] != starter_target or
                 receipt['sha256'] != digest or receipt['imports'] != imports or
                 sbom.sha(sbom.blob(revision, WINDOWS_LAUNCHER_SOURCE)) != receipt['sourceSha256']):
             raise ValueError('The standalone launcher differs from its compiler evidence')
@@ -225,11 +235,44 @@ def program_inputs(stage, platform, revision):
     return programs
 
 
+def windows_components(target, revision, programs, members, packages, edge):
+    """Include the selected static runtimes and distinguish the windows-rs import archive."""
+    import gnullvm_notices
+    components = gnullvm_notices.add(members, target, lambda path: sbom.blob(revision, path))
+    if components.keys() != {'mingw-w64', 'libunwind', 'windows-rs'}:
+        raise ValueError('Review the Windows runtime inventory')
+    selected = f"windows_{target.split('-')[0]}_gnullvm v0.52.6"
+    for component, record in sorted(components.items()):
+        paths = record['notices']
+        if not paths or not set(paths) <= members.keys():
+            raise ValueError('Missing Windows attribution for ' + component)
+        ident = sbom.ident('Native', component)
+        entry = sbom.package(ident, component, 'LIBRARY', concluded=record['licenseConcluded'])
+        entry.update(versionInfo=record['version'], sourceInfo=record['source'],
+                     licenseComments='See the original notices in ' + ', '.join(paths))
+        packages.append(entry)
+        for stem in NAMES:
+            name = stem + '.exe'
+            image = sbom.ident('Executable', name)
+            if component == 'windows-rs':
+                imports = {key for key, roles in programs[name]['cargo'].items()
+                           if key.startswith('windows_') and target in roles}
+                expected = {selected} if stem == NAMES[0] or target.startswith('aarch64-') else set()
+                if imports != expected:
+                    raise ValueError('Review the windows-rs import archive for ' + name)
+                if imports:
+                    edge(ident, 'BUILD_DEPENDENCY_OF', image, 'Import descriptions from ' + selected)
+            else:
+                edge(image, 'STATIC_LINK', ident)
+    return components, gnullvm_notices.GUIDE
+
+
 def create(stage, platform, revision, baseline, destination):
     from portable_notices import assemble
     if not re.fullmatch(r'[0-9a-f]{40}', revision):
         raise ValueError('Expected the complete compiler source revision')
     programs = program_inputs(stage, platform, revision)
+    target = application_target(platform, revision)
     keys = {key for info in programs.values() for key in info.get('cargo', {})}
     members, crates, fonts = assemble(platform, revision, keys, baseline)
     if crates.keys() != keys:
@@ -290,6 +333,10 @@ def create(stage, platform, revision, baseline, destination):
         entry = sbom.package(image, exe, 'APPLICATION', LICENSE, checksum=info['sha256'])
         entry.update(versionInfo=revision, packageFileName=exe,
                      sourceInfo=f"Compiler receipt {info['compilerReceipt']}, SHA-256 {info['compilerReceiptSha256']}.")
+        if target.endswith('-gnullvm') and exe == WINDOWS_LAUNCHER:
+            entry.update(licenseConcluded=LICENSE,
+                         licenseComments='Project starter matches a single-object build with generated OS imports. '
+                                         'Preserve the Rust MIT permission and attribution in ' + CREDIT_PATH + '.')
         packages.append(entry)
         edge(ROOT_ID, 'CONTAINS', image)
         for lib in info['imports']:
@@ -320,6 +367,10 @@ def create(stage, platform, revision, baseline, destination):
         packages.append(entry)
         edge(sbom.ident('Executable', desktop), 'CONTAINS', ident)
 
+    native = {}
+    if target.endswith('-gnullvm'):
+        native, text = windows_components(target, revision, programs, members, packages, edge)
+        guide += '\n' + text
     epoch = int(sbom.git('show', '-s', '--format=%ct', revision))
     title = name + '-' + revision
     document = dict(spdxVersion='SPDX-2.3', dataLicense='CC0-1.0', SPDXID='SPDXRef-DOCUMENT', name=title,
@@ -332,6 +383,8 @@ def create(stage, platform, revision, baseline, destination):
     sbom.validate_references(document)
     manifest = dict(platform=platform, revision=revision, programs=programs, packages=crates, fonts=fonts,
                     notices={path: sbom.sha(data) for path, data in sorted(members.items())})
+    if native:
+        manifest['nativeComponents'] = native
     if credits:
         manifest['additionalSourceCredits'] = dict(path=CREDIT_PATH, sections=credits)
     if members.keys() & {'manifest.json', 'portable.spdx.json', 'NOTICE.txt'}:

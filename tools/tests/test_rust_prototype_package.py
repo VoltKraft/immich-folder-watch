@@ -39,6 +39,42 @@ class PrototypePackageTests(unittest.TestCase):
                 package["windows_image"](folder, archive, "worker.exe", "build.json", "sha256", "aarch64-pc-windows-msvc")
             self.assertFalse((folder / "worker.exe").exists())
 
+    def test_revision_selects_only_the_expected_windows_abis(self):
+        revision = "f" * 40
+        source = b"standalone starter"
+        editor, worker = package["NAMES"]
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            desktop, service = folder / "desktop.zip", folder / "worker.zip"
+            for arch, machine in [("x64", "x86_64"), ("arm64", "aarch64")]:
+                platform = "windows-" + arch
+                gnu, sdk = (machine + "-pc-windows-" + abi for abi in ("gnullvm", "msvc"))
+                for current, first, second, starter, accepted in [
+                        (True, gnu, gnu, sdk, True), (False, sdk, sdk, sdk, True),
+                        (True, sdk, sdk, sdk, False), (False, gnu, gnu, sdk, False),
+                        (True, gnu, sdk, sdk, False), (True, gnu, gnu, gnu, False)]:
+                    with self.subTest(current=current, editor=first, worker=second, starter=starter):
+                        with zipfile.ZipFile(desktop, "w") as out:
+                            out.writestr(editor + ".exe", b"first")
+                            out.writestr("compiler.json", json.dumps(dict(revision=revision, target=first,
+                                                                         executableSha256=package["sha"](b"first"))))
+                        with zipfile.ZipFile(service, "w") as out:
+                            out.writestr(worker + ".exe", b"second")
+                            out.writestr("build.json", json.dumps(dict(revision=revision, target=second,
+                                                                      sha256=package["sha"](b"second"))))
+                            out.writestr(package["WINDOWS_LAUNCHER"], b"starter")
+                            out.writestr("launcher-compiler.json", json.dumps(dict(
+                                revision=revision, target=starter, sha256=package["sha"](b"starter"),
+                                sourceSha256=package["sha"](source))))
+                        git = [b"gnullvm_notices.py" if current else b"", package["WINDOWS_LAUNCHER_SOURCE"], source]
+                        with patch("subprocess.check_output", side_effect=git):
+                            if accepted:
+                                result = package["windows_programs"](folder, platform, desktop, service)
+                                self.assertEqual(result, revision)
+                            else:
+                                with self.assertRaisesRegex(ValueError, "Compiler receipt"):
+                                    package["windows_programs"](folder, platform, desktop, service)
+
     def test_windows_launcher_must_match_the_worker_and_tracked_source(self):
         source = b"launcher source"
         image = b"compiler output"

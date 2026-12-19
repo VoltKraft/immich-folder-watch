@@ -32,16 +32,19 @@ The assembly step accepts `--repeat-package SECOND_ZIP` and checks the
 two packages, source revision, SPDX program hashes and the exact local VM
 unpacker. Use `reference/portable-package.json` or the identical
 `windows-package.json` from the x64 payload for the VM. These are two
-ZIP assemblies from one compiler pair. A native offline recompile remains
-a separate test.
+ZIP assemblies from one compiler pair. Keep the matching Actions digests
+and run ID with the kit.
 
-Use the [offline check](#restore-and-check-the-sources-without-a-network-connection)
-and the [local candidate rebuild](#rebuild-a-pinned-candidate-in-the-local-x64-guest).
-The kit contains the package-specific
-notices and SPDX with the compiler records. For this recipe, the workflow's
-portable ZIP comparison and MSI inventory replace the historical
-`portable-package.json` and prior notice baselines. Keep the matching
-Actions digests and run ID with the kit.
+For a new x64 kit, [check the sources](#restore-and-check-the-sources-without-a-network-connection)
+and [rebuild the applications and starter](#rebuild-the-llvm-mingw-applications-and-native-starter).
+The same commit supplies all three programs. In `kit.json`, `target` is
+`x86_64-pc-windows-gnullvm` for the editor and worker. The separate
+`starterTarget` is `x86_64-pc-windows-msvc`. The Git pack includes the
+compiler drivers, [toolchain pins](../../gnullvm-inputs.json) and notice
+sources. The Linux host compiler, LLVM-MinGW and Rust target archives,
+native Windows compiler and Windows SDK are separate prerequisites.
+The [pinned guest builds](#rebuild-a-pinned-candidate-in-the-local-x64-guest)
+apply to historical MSVC applications only.
 
 For historical packages the assembler selects the source revision by the SHA-256 of the entire portable
 ZIP and checks both original compiler archives for the same revision.
@@ -113,8 +116,12 @@ python -B C:\ifw-src\replay.py --work C:\ifw-work
 
 The check restores the private Git checkout, checks the two vendor trees against
 the compiler receipts, prepares the embedded fonts and reviewed text renderer,
-regenerates the worker's Windows source receipt, and resolves the desktop lock
-with frozen Cargo. It writes `sources.json` to the new directory. Expect
+regenerates the workspace source receipt and resolves the desktop lock
+with frozen Cargo. Current kits compare the Linux x64 host's workspace
+projection byte for byte and also resolve both Windows application locks
+for the GNU LLVM target. Each application's compiler receipt identifies
+its actual compilation units. The check writes `sources.json` to the new
+directory. Expect
 `originals` to be 461 and the eleven `projectedArchives` digests to match
 `kit.json`. Earlier kits carry nine, three or no modified archives. This step
 also runs on Linux x64 with the same Rust/Cargo release and the Windows target
@@ -130,6 +137,66 @@ is a separate check.
 For `170eb55a`, the retained Windows compiler artifacts are `16475405426`
 (editor) and `16474590890` (worker and starter). The portable SPDX SHA-256 is
 `2a024ae5caa5b1de2ea72d4f3756d29549e2db9e1da22e46b74e8ad9731c3fe3`.
+
+## Rebuild the LLVM-MinGW applications and native starter
+
+Use a private Linux x64 host with Git, Bash, GNU tar, xz, a host C
+compiler and Python 3.13. Put the pinned Linux x64 Rust 1.100.0
+distribution's `bin` on PATH directly. The build uses a fresh home
+directory. Use short paths without spaces or commas. From the matching
+project checkout, prepare the external inputs with curl while online.
+
+```sh
+umask 077
+inputs="$PWD/artifacts/rust/cross-x64"
+python3.13 -IB tools/rust-qa/prototype/gnullvm.py fetch x64 "$inputs"
+```
+
+Transfer `llvm.tar.xz` and `x86_64.tar.xz` together and set `inputs` to
+their absolute directory on the offline host. The build checks their
+SHA-256 digests before extraction. Verify the complete
+`windows-x64-sources` Actions artifact against its original digest first.
+In the extracted artifact directory, keep the TAR and both compiler ZIPs
+beside `SHA256SUMS`. Use a fresh private directory for replay.
+
+```sh
+set -eu
+umask 077
+sha256sum --strict -c SHA256SUMS
+root=$(mktemp -d /tmp/ifw.XXXXXXXX)
+mkdir "$root/kit"
+tar -xf windows-x64-sources.tar -C "$root/kit"
+python3.13 -IB "$root/kit/replay.py" --work "$root/rebuild" --cross-inputs "$inputs"
+cat "$root/rebuild/pe-comparison.json"
+```
+
+Expect `identical` true for `desktop` and `worker`. Both images in
+`rebuild/programs/prototype-{desktop,worker}` must match their original
+and independently relinked SHA-256 values. `identicalReceipt` compares
+the parsed compiler records before normalization. Rust archives, Rust
+code generation objects and native objects within Rust archives can
+carry local paths. The comparison allows changes to those intermediate
+digests while checking filenames, mapped sizes, DLL imports, Cargo units,
+runtime archives, toolchain hashes and full PE hashes. Preserve both
+reports and compiler directories for any difference.
+
+For the starter, use a separate offline Windows x64 Visual Studio developer
+shell. Provide the licensed SDK and toolset versions in
+`reference/starter.json`, the native Rust 1.100.0 MSVC distribution, Git
+and Python 3.13. After extracting the verified TAR as above, use a new
+work directory.
+
+```powershell
+python -B C:\ifw-src\replay.py --work C:\ifw-starter --compile
+if ($LASTEXITCODE) { throw "Starter replay failed" }
+Get-Content C:\ifw-starter\pe-comparison.json
+```
+
+Expect only `starter` with `identical` true. The replay verifies the
+compiler, linker, toolset and the SDK import libraries `kernel32.lib`
+and `user32.lib`. Neither replay launches Windows applications. The
+local starter rebuild and Windows runtime acceptance remain pending
+until performed on the matching candidate.
 
 ### Compare the archived Windows x64 link inputs
 
@@ -1193,7 +1260,8 @@ to the native build. Check the guest result separately.
 
 ## Native compilation and comparison
 
-Start a Windows x64 Visual Studio developer shell with the native compiler,
+These instructions apply to historical kits with all three programs
+compiled for MSVC. Start a Windows x64 Visual Studio developer shell with the native compiler,
 headers, libraries and linker on PATH. Use Rust's native x64 MSVC distribution
 as pinned in the restored `rust/toolchain-inputs.json`. Its complete archive
 SHA-256 is `8c9dabd0a03ebb9d9b8f64fc5298b22ce3c5de7c80e38a075fcc6d81a0e1e7ec`.

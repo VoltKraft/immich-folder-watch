@@ -23,6 +23,7 @@ import windows_codegen
 # Normalized reduced SDK at 13ff2f92. The full compile-only layout is never executable here.
 PRIVATE_SDK = 'e34cf0f5c7b5d8f9e48558d4e7145a3faf42698dc822e4dc392685cc82448938'
 TARGETS = {arch: target for target, arch in windows_codegen.ARCHITECTURES.items()}
+APPLICATION_TARGETS = {arch: target.removesuffix('msvc') + 'gnullvm' for arch, target in TARGETS.items()}
 FAMILIES = {'x64': build.FAMILY, 'arm64': uuid.uuid5(build.FAMILY, 'experimental arm64')}
 NAMESPACE = '{http://wixtoolset.org/schemas/v4/wxs}'
 MESSAGE = runpy.run_path(str(HERE.parents[1] / 'platform-logs/build_message_dll.py'))
@@ -90,9 +91,32 @@ def source(work, arch, *, guarded=False):
     return path
 
 
+def check_program(path, record, arch, *, gnu):
+    """The installer helper tools retain their native target for either application ABI."""
+    import build_windows_launcher as starter
+    target = TARGETS[arch]
+    windows_codegen.verify_image(path, [], target)
+    if gnu and path.name != starter.BINARY:
+        if (record['target'] != APPLICATION_TARGETS[arch] or 'codegen' in record
+                or record['compilerUnits']['binary'] != path.name):
+            raise ValueError('Expected LLVM-MinGW compiler record for ' + path.name)
+        import gnullvm
+        gnullvm.validate(record, APPLICATION_TARGETS[arch], path.read_bytes())
+    else:
+        if record['target'] != target or record['codegen']['linkerSha256'] != windows_codegen.LINKERS[target]:
+            raise ValueError('Different native compiler record for ' + path.name)
+        if gnu and (record['sha256'] != starter.IMAGE_SHA256[arch] or record['sourceSha256'] != starter.SOURCE_SHA256
+                    or record['entryPoint'] != 'ifw_start' or record['imports'] != starter.inspect_image(path, target)):
+            raise ValueError('Different starter for LLVM-MinGW applications')
+
+
 def prepare(inputs, work, arch, revision, guard=None, *, private=False):
     facts = identity(arch, revision)
     target = facts['target']
+    if private:
+        if guard is None:
+            raise ValueError('The private SDK requires the native guard')
+        facts['applicationTarget'] = APPLICATION_TARGETS[arch]
     prefix = 'immich-folder-watch-windows-' + arch
     archive = inputs / (prefix + '.zip')
     payload = work / 'files'
@@ -120,12 +144,13 @@ def prepare(inputs, work, arch, revision, guard=None, *, private=False):
         record = json.loads((payload / receipt).read_bytes())
         program = manifest['programs'][executable]
         field = 'executableSha256' if stem == 'immich-folder-watch' else 'sha256'
-        windows_codegen.verify_image(payload / executable, [], target)
-        if (record['revision'] != revision or record['target'] != target
-                or record['codegen']['linkerSha256'] != windows_codegen.LINKERS[target]
+        check_program(payload / executable, record, arch, gnu=private)
+        if (record['revision'] != revision
                 or record[field] != files[executable] or program['sha256'] != files[executable]
                 or program['compilerReceiptSha256'] != files[receipt]):
             raise ValueError('Program differs from its compiler receipt or notices: ' + stem)
+    if private and set(manifest.get('nativeComponents', {})) != {'mingw-w64', 'libunwind', 'windows-rs'}:
+        raise ValueError('Missing LLVM-MinGW notices')
     compiler = inputs / 'message-resource/compiler.json'
     event = json.loads(compiler.read_bytes())
     dll = work / build.EVENT_DLL
@@ -153,8 +178,6 @@ def prepare(inputs, work, arch, revision, guard=None, *, private=False):
                  eventMessages=dict(name=dll.name, sha256=build.digest(dll), compilerSha256=build.digest(compiler)))
     if private:
         import wix_sdk_bind as binder
-        if guard is None:
-            raise ValueError('The private SDK requires the native guard')
         binder.wix_microsoft.check_template(template.read_bytes(), arch)
         facts.update(sdkSha256=PRIVATE_SDK, sourceBinder=dict(
             host='x64', compilerSha256=binder.BINDER, sourceSha256=binder.wix_microsoft.WIX_SOURCE,

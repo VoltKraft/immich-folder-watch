@@ -143,7 +143,8 @@ def check_package(revision, isolated, payload):
     unpack = runpy.run_path(str(HERE.parents[2] / 'windows-local/desktop-connection/runtime_disc.py'))['unpack']
     with tempfile.TemporaryDirectory(dir=isolated) as name:
         reference = Path(name) / 'reference'
-        assembler['copy_receipts'](reference, revision, portable, isolated / 'desktop.zip', isolated / 'worker.zip')
+        assembler['copy_receipts'](reference, revision, portable, isolated / 'desktop.zip',
+                                   isolated / 'worker.zip', target=manifest['target'])
         for path in reference.iterdir():
             if digest(path) != digest(kit / 'reference' / path.name):
                 raise ValueError('Source kit compiler evidence differs for ' + path.name)

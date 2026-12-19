@@ -283,6 +283,9 @@ def spdx_document(facts, files, action, portable_spdx, message_source=None, guar
     if evidence:
         document['hasExtractedLicensingInfos'] = [dict(licenseId=VERBATIM,
                 name='FSF permission to copy the license document verbatim', extractedText=evidence['documentGrant'])]
+        if 'applicationTarget' in facts:
+            import application_licenses
+            application_licenses.conclude(document, evidence['applications'])
         # A revised inventory for an unchanged MSI needs a separate SPDX namespace.
         document['documentNamespace'] += '-' + sha(json.dumps(document, sort_keys=True).encode())
     return document
@@ -544,6 +547,10 @@ def inventory(msi, receipt, portable, util=None, sources=None, event_compiler=No
         raise ValueError('This MSI has no compiled message resource')
     files = cabinet_files(msi, installed, directory)
     evidence = project_evidence(facts, files, compilation) if process_guard else None
+    if 'applicationTarget' in facts:
+        import application_licenses
+        require(process_guard and 'sourceBinder' in facts, 'LLVM-MinGW requires the private SDK and process guard')
+        evidence['applications'] = application_licenses.inspect(portable, facts, files, evidence['documentGrant'])
     material['portable.spdx.json'] = portable_spdx
     doc = spdx_document(facts, files, action, portable_spdx, material.get('project/Messages.mc'),
                         material if process_guard else None, evidence)

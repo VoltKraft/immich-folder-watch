@@ -8,13 +8,18 @@ from urllib.parse import unquote
 
 
 def build(command, target, binary, **options):
+    process = subprocess.run([*command, '--message-format=json-render-diagnostics'],
+                             stdout=subprocess.PIPE, check=True, **options)
+    return from_messages(process.stdout, target, binary)
+
+
+def from_messages(output, target, binary):
+    """Apply the same checks to a captured cargo rustc stream from a cross-link."""
     name = binary.removesuffix('.exe')
     units = []
     native = {}
     executables = []
-    process = subprocess.run([*command, '--message-format=json-render-diagnostics'],
-                             stdout=subprocess.PIPE, check=True, **options)
-    messages = [json.loads(line) for line in process.stdout.splitlines() if line.strip()]
+    messages = [json.loads(line) for line in output.splitlines() if line.strip()]
     if not messages or messages[-1] != {'reason': 'build-finished', 'success': True}:
         raise ValueError(f'Cargo did not finish building {binary}')
     for msg in messages:

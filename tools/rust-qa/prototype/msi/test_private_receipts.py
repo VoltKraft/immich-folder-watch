@@ -69,6 +69,16 @@ class PrivateReceipts(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'starter'):
                 review.check_starter(arch, record, {})
 
+    def test_new_starter_no_longer_uses_the_shell_import_library(self):
+        for arch, libs in review.STARTER_LIBS.items():
+            imports = review.starter.IMPORTS
+            expected = {'user32.lib': libs['user32.lib'],
+                        'kernel32.lib': review.process_guard.LIBRARIES[arch]['kernel32.lib']}
+            record = dict(imports=imports, windowsSdk=review.process_guard.SDK, sdkImportLibrarySha256=expected)
+            self.assertEqual(review.check_starter(arch, record, imports, legacy=False), expected)
+            with patch.dict(expected, libs), self.assertRaisesRegex(ValueError, 'starter'):
+                review.check_starter(arch, record, imports, legacy=False)
+
     def test_compare_every_link_and_native_resource_with_both_archives(self):
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work)

@@ -463,7 +463,10 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
             consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
             hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, minor_shortcut_starts=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target_control=None, prototype_events=None, service_reference=None, service_successor=None, service_portable=None, connected_service=False, service_profile_guards=False, service_rdp_guard=False, check_login_peer=False, check_upload_new_replacement=False, ntfs_inputs=None, check_encoded_inventory=False, prototype_event_update=None, prototype_candidate=None,
             check_cleanup_permissions=False, unlink_workspace=None, smb_workspace=None, wpf_rdp_guard=False, contrast=False,
-            snapshot_files=None, clock_control=None):
+            snapshot_files=None, clock_control=None, system_ucrt=False):
+    if system_ucrt and (trial != 'three-folders' or mode != 'encrypted-local' or runtime_control or portable_update
+                        or snapshot_files is not None):
+        raise ValueError('The system UCRT trial needs a fresh encrypted desktop and only the candidate package.')
     if contrast and (trial != 'guided-handover' or mode != 'encrypted-local' or wpf_rdp_guard or service_rdp_guard or connected_service):
         raise ValueError('Contrast requires an encrypted guided handover on the offline console.')
     if wpf_rdp_guard and (trial != 'guided-handover' or mode != 'encrypted-local' or service_rdp_guard or connected_service):
@@ -490,8 +493,9 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
     elif mode != 'encrypted-local' or console_login:
         raise ValueError('Snapshot trials require the ordinary encrypted local console.')
     portable = runtime_control or portable_update
-    if portable:
+    if portable or system_ucrt:
         runtime = runpy.run_path(str(HERE/'runtime_disc.py'))
+    if portable:
         runtime['stage_seed'](seed, portable[2])
     if cutover:
         client, sdk, extension, redist = cutover
@@ -660,9 +664,11 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         files['cutover_profile.py'] = bootstrap.digest(job/'cutover_profile.py')
     if service_successor or service_portable:
         files['sample.png'] = bootstrap.digest(output/'sample.png')
+    if system_ucrt:
+        inputs['runtimeControl'] = runtime['stage_ucrt'](job, package, receipt, files, imports)
     if portable:
         key = 'portableUpdate' if portable_update else 'runtimeControl'
-        inputs[key] = runtime['stage_packages'](job, portable, package, receipt, files, update=bool(portable_update))
+        inputs[key] = runtime['stage_packages'](job, portable, package, receipt, files, imports, update=bool(portable_update))
         if portable_update:
             inputs[key]['checkProcessLifetime'] = True
         if check_launch_aliases:
@@ -2054,6 +2060,8 @@ def main():
                         help='After verifying portable sign-in, read the failed and recovered check in a separate empty profile.')
     controls.add_argument('--portable-update-from', nargs=3, type=Path, metavar=('OLD_ZIP','OLD_RECEIPT','VC_REDIST'),
                           help='Open a relocated portable update and start the same profile from its Windows login shortcut.')
+    controls.add_argument('--system-ucrt', action='store_true',
+                          help='Check the LLVM-MinGW portable starter on a fresh x64 desktop without a VC installation.')
     controls.add_argument('--runtime-control', nargs=3, type=Path, metavar=('OLD_ZIP','OLD_RECEIPT','VC_REDIST'),
                           help='Check first launch before and after the pinned x64 Microsoft runtime installation.')
     controls.add_argument('--first-start-control', nargs=2, type=Path, metavar=('PACKAGE','RECEIPT'),
@@ -2132,7 +2140,9 @@ def main():
         parser.error('Select the prototype or reference MSI inputs for --trial prototype-msi.')
     if args.prototype_candidate_inputs and args.storage != 'encrypted-local':
         parser.error('The candidate MSI verification requires --storage encrypted-local.')
-    if portable and args.trial != 'three-folders':
+    if args.system_ucrt and args.storage != 'encrypted-local':
+        parser.error('Use --system-ucrt with --storage encrypted-local.')
+    if (args.system_ucrt or portable) and args.trial != 'three-folders':
         parser.error('The portable package controls require the three-folder desktop trial.')
     if bool(args.video) != (args.trial == 'real-immich-video'):
         parser.error('Use --video with the real-immich-video trial.')
@@ -2209,6 +2219,9 @@ def main():
                 if args.upload_new_ntfs_inputs:
                     kit, _ = args.upload_new_ntfs_inputs
                     staging += 2*(args.package.stat().st_size + (kit/'msi-worker.zip').stat().st_size + (kit/'runtime.zip').stat().st_size)
+                if args.system_ucrt:
+                    with zipfile.ZipFile(args.package) as current_zip:
+                        staging += 2*(sum(inf.file_size for inf in current_zip.infolist()) - application)
                 if portable:
                     old_zip, _, redist = portable
                     with zipfile.ZipFile(old_zip) as previous_zip, zipfile.ZipFile(args.package) as current_zip:
@@ -2247,7 +2260,7 @@ def main():
                              args.msi,args.powershell,args.album_control,args.consumer_build,args.sync_inventory_control,
                              args.membership_control,args.rollback_control,args.connection_control,args.hot_journal_control,
                              args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client,args.check_login_connection,args.minor_shortcut_starts,check_tray_restart=args.check_tray_restart,check_build_language=args.check_build_language,check_realtime_history=args.check_realtime_history,log_target_control=args.log_target_control,prototype_events=args.prototype_event_log_inputs,service_reference=args.service_reference,service_successor=args.service_successor_inputs,service_portable=args.service_portable_inputs,connected_service=args.connected_service,service_profile_guards=args.service_profile_guards,service_rdp_guard=args.service_rdp_guard,check_login_peer=args.check_portable_login_peer,check_upload_new_replacement=args.check_upload_new_replacement,ntfs_inputs=args.upload_new_ntfs_inputs,check_encoded_inventory=args.check_encoded_inventory,prototype_event_update=args.prototype_event_update_inputs,
-                             prototype_candidate=args.prototype_candidate_inputs,
+                             prototype_candidate=args.prototype_candidate_inputs, system_ucrt=args.system_ucrt,
                              check_cleanup_permissions=args.check_cleanup_permissions, unlink_workspace=args.unlink_workspace,
                              smb_workspace=args.smb_workspace, wpf_rdp_guard=args.wpf_rdp_guard, contrast=args.contrast)
             if args.checkpoint_iso:

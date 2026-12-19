@@ -12,6 +12,43 @@ import notice_inventory as audit
 
 
 class NoticeTests(unittest.TestCase):
+    def test_runtime_credits_and_edges_must_match_each_specific_image(self):
+        target = 'x86_64-pc-windows-gnullvm'
+        prefix = 'crates/windows_x86_64_gnullvm-0.52.6/'
+        originals = {p: p.encode() for p in audit.native.LICENSES}
+        notices = {prefix + p: data for p, data in originals.items()}
+        revision = 'e' * 40
+        ident = audit.fonts.elf_fonts.sbom.ident
+        desktop, worker, starter = [ident('Executable', n) for n in audit.fonts.PROGRAMS[audit.fonts.WINDOWS]]
+
+        def read(path):
+            return (audit.fonts.ROOT / path).read_bytes()
+
+        def edge(src, relation, dest):
+            return dict(spdxElementId=src, relationshipType=relation, relatedSpdxElement=dest)
+
+        with patch.dict(audit.native.LICENSES, {p: audit.sha(raw) for p, raw in originals.items()}), \
+                patch.object(audit.fiat.provenance, 'git', side_effect=lambda *a: read(a[-1].split(':')[1])):
+            expected = audit.native.add(notices, target, read)
+            rows = [dict(name=name, SPDXID=ident('Native', name), licenseConcluded=item['licenseConcluded'],
+                         sourceInfo=item['source'], versionInfo=item['version']) for name, item in expected.items()]
+            edges = [edge(exe, 'STATIC_LINK', ident('Native', lib))
+                     for exe in (desktop, worker) for lib in ('mingw-w64', 'libunwind')]
+            edges.append(edge(ident('Native', 'windows-rs'), 'BUILD_DEPENDENCY_OF', desktop))
+            doc = dict(packages=rows, relationships=edges)
+
+            def verify():
+                audit.check_native(dict(nativeComponents=expected), notices, doc, target, revision)
+
+            verify()
+            with patch.dict(rows[0], licenseConcluded='MIT'), self.assertRaisesRegex(ValueError, 'terms'):
+                verify()
+            with patch.dict(edges[0], spdxElementId=starter), self.assertRaisesRegex(ValueError, 'relationships'):
+                verify()
+            with patch.dict(notices, {expected['libunwind']['notices'][0]: b'altered'}), \
+                    self.assertRaisesRegex(ValueError, 'notices'):
+                verify()
+
     def test_installer_documents_follow_the_candidate_recipe_even_with_the_same_open_count(self):
         revision = 'e'*40
         recipe = Path(audit.msi.__file__).read_bytes()
@@ -51,7 +88,26 @@ class NoticeTests(unittest.TestCase):
                 rows[name]['licenseConcluded'] = decision
             ref = dict(licenseId='LicenseRef-FSF-Verbatim', extractedText=grant)
             document['hasExtractedLicensingInfos'] = [ref]
-            self.assertEqual(verify(), 7)
+            with patch.object(audit, 'LLVM_MSI', 'newer recipe'), \
+                    patch.object(audit, 'DOCUMENT_REVIEWS', {audit.sha(recipe)}):
+                self.assertEqual(verify(), 7)
+            with self.assertRaisesRegex(ValueError, 'application evidence'):
+                verify()
+            evidence['applications'] = dict(target=audit.candidate.APPLICATION_TARGETS['x64'],
+                sha256={k: v['sha256'] for k, v in installed.items() if k.endswith(('.exe', '.json', '.zip'))})
+            for name in audit.msi.build.EXES:
+                rows[name + '-compiler.json']['licenseConcluded'] = 'NONE'
+            rows['Start-Immich-Folder-Watch.exe']['licenseConcluded'] = 'AGPL-3.0-only'
+            package, = document['packages']
+            package.update(licenseDeclared='AGPL-3.0-only', licenseInfoFromFiles=[audit.UNKNOWN])
+            self.assertEqual(verify(), 3)
+            with patch.dict(package, licenseDeclared=audit.UNKNOWN), self.assertRaises(ValueError):
+                verify()
+            with patch.dict(evidence['applications'], target='msvc'), self.assertRaises(ValueError):
+                verify()
+            with patch.dict(rows['immich-folder-watch-compiler.json'], licenseConcluded=audit.UNKNOWN), \
+                    self.assertRaisesRegex(ValueError, 'file conclusion'):
+                verify()
             with patch.dict(ref, extractedText='other terms'), self.assertRaisesRegex(ValueError, 'FSF'):
                 verify()
             with patch.dict(rows['README.md'], licenseConcluded=audit.UNKNOWN), \

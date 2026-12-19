@@ -3,7 +3,7 @@
 #![cfg_attr(all(windows, not(test)), no_main)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
-// Rust's asm-free launcher is linked directly to three Windows SDK import libraries.
+// Rust's asm-free launcher is linked directly to two Windows SDK import libraries.
 // Wide constants here are ASCII only so they never depend on the Windows code page.
 #[cfg(any(windows, test))]
 macro_rules! wide {
@@ -37,9 +37,33 @@ fn sibling(path: &mut [u16], directory_len: usize, filename: &[u16]) -> bool {
     true
 }
 
+// Keep the full directory returned by Windows, including any extended-length
+// prefix. Check the worker first so a successful call leaves the editor selected.
+#[cfg(any(windows, test))]
+fn select_editor(path: &mut [u16], len: usize, mut exists: impl FnMut(&[u16]) -> bool) -> bool {
+    if len == 0 || len >= path.len() {
+        return false;
+    }
+    let Some(separator) = path[..len]
+        .iter()
+        .rposition(|&c| c == b'\\' as u16 || c == b'/' as u16)
+    else {
+        return false;
+    };
+    for file in [
+        wide!("immich-folder-watch-worker.exe").as_slice(),
+        wide!("immich-folder-watch.exe").as_slice(),
+    ] {
+        if !sibling(path, separator + 1, file) || !exists(&path[..separator + 1 + file.len()]) {
+            return false;
+        }
+    }
+    true
+}
+
 #[cfg(all(windows, not(test)))]
 mod win {
-    use super::sibling;
+    use super::select_editor;
     use core::{
         ffi::c_void,
         mem::{MaybeUninit, size_of},
@@ -47,14 +71,7 @@ mod win {
     };
 
     const CAPACITY: usize = 32768;
-    const LOAD_LIBRARY_SEARCH_SYSTEM32: u32 = 0x800;
-    const IDOK: i32 = 1;
-    const MB_OKCANCEL: u32 = 1;
     const MB_ICONERROR: u32 = 0x10;
-    const MB_ICONINFORMATION: u32 = 0x40;
-    const MB_DEFBUTTON2: u32 = 0x100;
-    const DOWNLOAD: &[u16] =
-        wide!("https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist");
     const TITLE: &[u16] = wide!("Immich Folder Watch");
 
     // Windows can return extended-length executable paths and command lines. The
@@ -96,8 +113,6 @@ mod win {
         fn lstrcpynW(dest: *mut u16, src: *const u16, capacity: i32) -> *mut u16;
         fn GetUserDefaultUILanguage() -> u16;
         fn GetFileAttributesW(path: *const u16) -> u32;
-        fn LoadLibraryExW(name: *const u16, file: *mut c_void, flags: u32) -> *mut c_void;
-        fn FreeLibrary(module: *mut c_void) -> i32;
         fn CreateProcessW(
             application: *const u16,
             command: *mut u16,
@@ -122,83 +137,25 @@ mod win {
             flags: u32,
         ) -> i32;
     }
-    #[link(name = "shell32")]
-    unsafe extern "system" {
-        fn ShellExecuteW(
-            owner: *mut c_void,
-            action: *const u16,
-            file: *const u16,
-            args: *const u16,
-            directory: *const u16,
-            show: i32,
-        ) -> isize;
-    }
 
-    fn message(english: &[u16], german: &[u16], flags: u32) -> i32 {
+    fn error(english: &[u16], german: &[u16]) {
         let language = unsafe { GetUserDefaultUILanguage() };
         let text = if language & 0x3ff == 7 {
             german
         } else {
             english
         };
-        unsafe { MessageBoxW(null_mut(), text.as_ptr(), TITLE.as_ptr(), flags) }
-    }
-
-    fn missing_runtime() -> u32 {
-        let answer = message(
-            #[cfg(target_arch = "aarch64")]
-            wide!(
-                "Immich Folder Watch needs the Microsoft Visual C++ v14 Redistributable (ARM64). Open Microsoft's download page? Install the ARM64 package, then start Immich Folder Watch again."
-            ),
-            #[cfg(not(target_arch = "aarch64"))]
-            wide!(
-                "Immich Folder Watch needs the Microsoft Visual C++ v14 Redistributable (x64). Open Microsoft's download page? Install the x64 package, then start Immich Folder Watch again."
-            ),
-            #[cfg(target_arch = "aarch64")]
-            wide!(
-                "Immich Folder Watch braucht die Microsoft Visual C++ v14-Laufzeit (ARM64). Die Downloadseite von Microsoft im Browser aufrufen? Installieren Sie das ARM64-Paket und starten Sie Immich Folder Watch danach erneut."
-            ),
-            #[cfg(not(target_arch = "aarch64"))]
-            wide!(
-                "Immich Folder Watch braucht die Microsoft Visual C++ v14-Laufzeit (x64). Die Downloadseite von Microsoft im Browser aufrufen? Installieren Sie das x64-Paket und starten Sie Immich Folder Watch danach erneut."
-            ),
-            MB_OKCANCEL | MB_ICONINFORMATION | MB_DEFBUTTON2,
-        );
-        if answer == IDOK {
-            let opened = unsafe {
-                ShellExecuteW(
-                    null_mut(),
-                    wide!("open").as_ptr(),
-                    DOWNLOAD.as_ptr(),
-                    null(),
-                    null(),
-                    1,
-                )
-            };
-            if opened <= 32 {
-                message(
-                    wide!(
-                        "Open this address in your browser:\nhttps://learn.microsoft.com/cpp/windows/latest-supported-vc-redist"
-                    ),
-                    wide!(
-                        "Rufen Sie diese Adresse im Browser auf:\nhttps://learn.microsoft.com/cpp/windows/latest-supported-vc-redist"
-                    ),
-                    MB_ICONERROR,
-                );
-            }
-        }
-        2
+        unsafe { MessageBoxW(null_mut(), text.as_ptr(), TITLE.as_ptr(), MB_ICONERROR) };
     }
 
     fn incomplete() -> u32 {
-        message(
+        error(
             wide!(
                 "Extract the complete ZIP into one folder. The starter needs immich-folder-watch.exe and immich-folder-watch-worker.exe beside it."
             ),
             wide!(
                 "Entpacken Sie das komplette ZIP in einen Ordner. Neben dem Starter werden immich-folder-watch.exe und immich-folder-watch-worker.exe gebraucht."
             ),
-            MB_ICONERROR,
         );
         1
     }
@@ -208,39 +165,12 @@ mod win {
         let path = unsafe { &mut *(&raw mut PROGRAM) };
         let len =
             unsafe { GetModuleFileNameW(null_mut(), path.as_mut_ptr(), CAPACITY as u32) } as usize;
-        if len == 0 || len >= CAPACITY {
+        if !select_editor(path, len, |file| {
+            let attributes = unsafe { GetFileAttributesW(file.as_ptr()) };
+            attributes != u32::MAX && attributes & 0x10 == 0
+        }) {
             return incomplete();
         }
-        let Some(separator) = path[..len]
-            .iter()
-            .rposition(|&c| c == b'\\' as u16 || c == b'/' as u16)
-        else {
-            return incomplete();
-        };
-        for file in [
-            wide!("immich-folder-watch-worker.exe").as_slice(),
-            wide!("immich-folder-watch.exe").as_slice(),
-        ] {
-            if !sibling(path, separator + 1, file) {
-                return incomplete();
-            }
-            let attributes = unsafe { GetFileAttributesW(path.as_ptr()) };
-            if attributes == u32::MAX || attributes & 0x10 != 0 {
-                return incomplete();
-            }
-        }
-        // A system-installed runtime must also be available on a later login, without this launcher or a test PATH.
-        let runtime = unsafe {
-            LoadLibraryExW(
-                wide!("VCRUNTIME140.dll").as_ptr(),
-                null_mut(),
-                LOAD_LIBRARY_SEARCH_SYSTEM32,
-            )
-        };
-        if runtime.is_null() {
-            return missing_runtime();
-        }
-        unsafe { FreeLibrary(runtime) };
 
         let mut startup: StartupInfo = unsafe { core::mem::zeroed() };
         startup.size = size_of::<StartupInfo>() as u32;
@@ -265,10 +195,9 @@ mod win {
                 )
             } == 0
         {
-            message(
+            error(
                 wide!("Windows could not start the Immich Folder Watch editor."),
                 wide!("Windows konnte den Editor von Immich Folder Watch nicht starten."),
-                MB_ICONERROR,
             );
             return 1;
         }
@@ -309,5 +238,50 @@ mod tests {
         assert!(!sibling(&mut path, 5, wide!("no")));
         assert!(!sibling(&mut path, 9, wide!("b")));
         assert_eq!(path, before);
+    }
+
+    #[test]
+    fn checks_both_siblings_and_selects_the_editor_only_in_the_launcher_directory() {
+        let directory = r"\\?\C:\家 📸\";
+        let original: Vec<u16> = format!("{directory}Start.exe").encode_utf16().collect();
+        let mut path = [0; 128];
+        for missing in [Some(0), Some(1), None] {
+            path[..original.len()].copy_from_slice(&original);
+            let mut observed = Vec::new();
+            let selected = select_editor(&mut path, original.len(), |file| {
+                assert_eq!(file.last(), Some(&0));
+                observed.push(String::from_utf16(&file[..file.len() - 1]).unwrap());
+                missing != Some(observed.len() - 1)
+            });
+            assert_eq!(selected, missing.is_none());
+            assert_eq!(
+                observed[0],
+                format!("{directory}immich-folder-watch-worker.exe")
+            );
+            if missing == Some(0) {
+                assert_eq!(observed.len(), 1);
+            } else {
+                assert_eq!(observed[1], format!("{directory}immich-folder-watch.exe"));
+            }
+            if selected {
+                let end = path.iter().position(|&c| c == 0).unwrap();
+                assert_eq!(String::from_utf16(&path[..end]).unwrap(), observed[1]);
+            }
+        }
+    }
+
+    #[test]
+    fn rejects_missing_or_truncated_paths_before_checking_files() {
+        let mut path = [0; 128];
+        path[..9].copy_from_slice(&[b'a' as u16; 9]);
+        path[9] = b'/' as u16;
+        for len in [0, 9, 128, 129] {
+            assert!(!select_editor(&mut path, len, |_| panic!(
+                "unexpected lookup"
+            )));
+        }
+        assert!(!select_editor(&mut path[..16], 11, |_| panic!(
+            "unexpected lookup"
+        )));
     }
 }

@@ -694,7 +694,17 @@ network and volume cleanup in `cleanup.json` and the guest shutdown in
 ### Updating the portable directory with login startup enabled
 
 Use the previous and current Windows ZIPs and their matching double-build
-receipts. The standard account enables login startup in the old editor.
+receipts. To exercise the switch to LLVM-MinGW, take
+`immich-folder-watch-windows-x64.zip` and `windows-package.json` from the
+`windows-payload-x64-0caf81653c615fa148419f7e68d19b46aa8a39ba` artifact as
+the previous version. The pinned redistributable supports that MSVC
+predecessor. Expect System32 VCRUNTIME140 in the original editor and
+watchers, then System32 UCRT in each relocated editor and watcher during
+update, login and restart. Run the separate [fresh desktop
+trial](#portable-start-on-a-fresh-windows-desktop) to prove startup in
+the absence of that installation. Both LLVM-MinGW trials await local execution.
+
+The standard account enables login startup in the old editor.
 Check the native Startup shortcut's target, arguments and working directory
 after opening the update, then compare the running processes and watched
 photos with the original profile.
@@ -918,6 +928,36 @@ quits the same editor with its original watcher. Both observations are saved
 under `windowsLogin.launchAliases` in the native report.
 
 ### Portable start on a fresh Windows desktop
+
+Run this LLVM-MinGW acceptance test locally. Windows execution is pending.
+Use a fresh German Windows Server 2025 x64 Desktop Experience guest with
+the verified ISO, embedded Python, repeated x64 ZIP and matching
+`windows-package.json` from the same revision. Reserve 51 GiB for encrypted
+local storage. Use a new evidence directory, the isolated standard account
+and synthetic PNGs. Leave the VC redistributable and previous ZIP out of
+this trial.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
+  --trial three-folders --storage encrypted-local --system-ucrt
+```
+
+[Load the observer and connect the private Immich peer](#three-folder-modes)
+as soon as the desktop is ready. Python keeps its own DLLs outside the
+product PATH. The packaged starter must open the editor twice, first
+with an explicit profile and then using the saved default. Expect both
+exits to be zero without a prerequisite dialog or installation. In
+`result.json`, compare `runtimePrerequisite.before` and
+`runtimePrerequisite.after`. Both must show identical launcher and system
+UCRT hashes, no installed VC runtime and empty registry views.
+Each editor and watcher in `sessions[].runtimeImages` must load
+`C:\Windows\System32\ucrtbase.dll`. Check the six Immich observations,
+normal Quit, shutdown and cleanup as in the three-folder trial.
+
+#### Archived MSVC starter
+
+Use the following comparison only with a historical MSVC candidate.
 
 Use the Microsoft x64 v14 Redistributable whose SHA-256 is
 `9c02c9ed120f671b900e6b9471d890e3b2414117a7e53f4ae2e855466fa2b7c9`.

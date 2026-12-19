@@ -23,7 +23,7 @@ SUPPLEMENT = 'qa-only-zbus-lockstep-0.5.2-acknowledgement.txt'
 
 def compiler_roles(units, triple, keys):
     """Keep the two programs and every host and target unit distinct, including build scripts."""
-    ext = '.exe' if triple.endswith('-windows-msvc') else ''
+    ext = '.exe' if triple.endswith(('-windows-msvc', '-windows-gnullvm')) else ''
     programs = {'immich-folder-watch' + ext: 'desktop', 'immich-folder-watch-worker' + ext: 'worker'}
     require(units.keys() == programs.keys(), 'Expected desktop and worker compiler receipts')
     result = {}
@@ -86,7 +86,7 @@ def collect(verified, worksheet, revision=REVISION, worksheet_sha256=WORKSHEET):
         pe, windows_notes = cargo.windows(archive, revision, arch, machine)
         for target, triple, units, data in (
                 ('linux-' + arch, machine + '-unknown-linux-gnu', elf, linux_notes),
-                ('windows-' + arch, machine + '-pc-windows-msvc', pe, windows_notes)):
+                ('windows-' + arch, pe['immich-folder-watch.exe']['target'], pe, windows_notes)):
             expected = report['targets'][target]
             records[target], keys = check_target(data, target, expected, revision, required, texts)
             roles[target] = compiler_roles(units, triple, keys)

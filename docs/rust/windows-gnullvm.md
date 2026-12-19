@@ -1,11 +1,32 @@
 # Replace Visual C++ startup code in the Windows programs
 
-**A Linux cross-build can replace the observed startup objects.**
-The private trial uses Rust's `x86_64-pc-windows-gnullvm` and
-`aarch64-pc-windows-gnullvm` targets with the UCRT edition of LLVM-MinGW.
-Keep the [0caf8165 binaries and two MSIs](candidate-0caf8165.md)
-unchanged for acceptance. No Windows program ran in Cloud. These are
-separate experimental links. No installer was made from them.
+## Regular private packages
+
+The [candidate workflow](../../.github/workflows/rust-candidate-windows.yaml)
+builds the editor and worker on Linux x64 for both Windows targets.
+The [driver](../../tools/rust-qa/prototype/gnullvm.py) verifies the
+[toolchain and link inputs](../../tools/rust-qa/prototype/gnullvm-inputs.json)
+and replays each final link. On x64 also rebuild both images from
+the [offline kit](../../tools/rust-qa/prototype/offline/windows/README.md).
+Use Python 3.13 for the pinned COFF path checks. The host vendor
+receipt covers source preparation. The actual Cargo units, features
+and native directives describe the target build. The only approved
+target change from the original application graphs is the corresponding
+windows-rs import crate where used. Both locks stay fixed.
+
+The [starter](../../tools/rust-qa/prototype/msi/rebuild-imports.md#starter-for-llvm-mingw-packages),
+event resource and process guard retain their native Windows targets.
+The MSI receipt separates these from `applicationTarget`. Check the
+[installed notices](../../tools/rust-qa/prototype/msi/inventory.md)
+including the [MinGW terms](mingw-rights.md) on both architectures.
+For local x64 acceptance use the [system UCRT control](../../tools/rust-qa/windows-local/desktop-connection/README.md#portable-start-on-a-fresh-windows-desktop).
+Do not execute the product on hosted Windows.
+
+## Historical feasibility trial
+
+The following data cover the original comparison against
+[0caf8165](candidate-0caf8165.md). Neither the original binaries nor
+the old companions are rewritten. No installer was made from the trial.
 
 ## Scope of the result
 

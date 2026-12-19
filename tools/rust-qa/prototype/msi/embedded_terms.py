@@ -82,12 +82,13 @@ def font_tables(data, base):
     return tables
 
 
-def fonts(image, arch, packages):
+def fonts(image, arch, packages, *, positions=None):
     result = {}
     for name, (size, offsets) in FONTS.items():
         package, = [p for p in packages if p['name'] == name and p['SPDXID'].startswith('SPDXRef-Font-')]
         expected, = [c['checksumValue'] for c in package['checksums'] if c['algorithm'] == 'SHA256']
-        data, row = component(image, offsets[arch], size, expected)
+        offset = offsets[arch] if positions is None else positions[name]
+        data, row = component(image, offset, size, expected)
         names = font_names(SimpleNamespace(name=name, read_bytes=lambda: data))
         require(package['licenseDeclared'] == package['licenseConcluded'] == 'OFL-1.1'
                 and names['0'] == [package['copyrightText']] and names['5'] == [package['versionInfo']]
@@ -100,11 +101,11 @@ def fonts(image, arch, packages):
     return result
 
 
-def dictionary(image, arch, packages):
+def dictionary(image, arch, packages, *, position=None):
     package, = [p for p in packages if p['name'] == 'brotli-decompressor']
     require(package['versionInfo'] == '6.4.2' and package['sourceInfo'].endswith(
         'RFC 7932 dictionary, SHA-256 ' + DICTIONARY), 'Different dictionary evidence')
-    _, row = component(image, OFFSETS[arch], 122784, DICTIONARY)
+    _, row = component(image, OFFSETS[arch] if position is None else position, 122784, DICTIONARY)
     row.update(portableId=package['SPDXID'])
     return {'RFC 7932 dictionary': row}
 

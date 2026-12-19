@@ -1,9 +1,10 @@
-"""Observe the unmodified portable programs and the launcher before installing the x64 VC runtime."""
+"""Observe the system UCRT on a clean desktop or the prerequisite dialog of older MSVC packages."""
 import ctypes
 import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
+import re
 import subprocess
 import time
 
@@ -12,6 +13,7 @@ START = 'Start-Immich-Folder-Watch.exe'
 PAIR = ('immich-folder-watch.exe', 'immich-folder-watch-worker.exe')
 QA = Path(r'C:\ifw-runtime')
 AREA = Path(r'C:\ifw-ui')
+UCRT = PureWindowsPath(r'C:\Windows\System32\ucrtbase.dll')
 
 
 def sha(path):
@@ -30,6 +32,32 @@ def registry_runtime():
         except FileNotFoundError:
             result[name] = None
     return result
+
+
+def observe_ucrt(editor, spec):
+    launcher = sha(editor.with_name(START))
+    assert launcher == spec['runtimeControl']['launcherSha256']
+    assert {name: sha(editor.with_name(name)) for name in PAIR} == spec['packageExecutables']
+    paths = [Path(p) for p in os.environ['PATH'].split(os.pathsep) if p]
+    assert all(p.is_absolute() and not p.is_relative_to(QA) for p in paths), paths
+    system = Path(os.environ['SystemRoot'])/'System32'
+    assert not any((p/'vcruntime140.dll').exists() for p in [*paths, system, Path.cwd(), editor.parent])
+    assert not list(editor.parent.glob('*.dll'))
+    assert not any(p.exists() for p in (QA/'VC_redist.x64.exe', QA/'vc-runtime.json', AREA/'install-vc-runtime.request'))
+    registry = registry_runtime()
+    assert registry == {'32': None, '64': None}
+    dll = system/'ucrtbase.dll'
+    return dict(systemDll=str(dll), dllSha256=sha(dll), launcherSha256=launcher, registry=registry, vcInstalled=False)
+
+
+def verify_images(session, editor, dll=UCRT):
+    editor = PureWindowsPath(editor)
+    expected = [(session['editorPid'], editor)]
+    expected.extend((pid, editor.with_name(PAIR[1])) for pid in session['workerPids'])
+    assert len(expected) >= 2
+    for image, (pid, exe) in zip(session['runtimeImages'], expected, strict=True):
+        assert image['pid'] == pid and PureWindowsPath(image['exe']) == exe
+        assert PureWindowsPath(image['runtime']) == dll
 
 
 def before_install(editor, spec):
@@ -119,6 +147,21 @@ def install(control):
 def verify(inputs, result):
     control = inputs['runtimeControl']
     observation = result['runtimePrerequisite']
+    assert all(s['portableLaunch']['exit'] == 0 and s['portableLaunch']['pid'] != s['editorPid']
+               and s['portableLaunch']['editor'].lower().endswith('\\immich-folder-watch.exe') for s in result['sessions'])
+    assert [s['portableLaunch']['explicitProfile'] for s in result['sessions']] == [True, False]
+    if control.get('systemUcrt'):
+        before = observation['before']
+        assert observation == dict(before=before, after=before) and before['vcInstalled'] is False
+        assert before['launcherSha256'] == control['launcherSha256']
+        assert before['registry'] == {'32': None, '64': None}
+        assert PureWindowsPath(before['systemDll']) == UCRT
+        assert re.fullmatch('[0-9a-f]{64}', before['dllSha256'])
+        editor = PureWindowsPath(r'C:\ifw-ui\Portable application')/PAIR[0]
+        for session in result['sessions']:
+            assert PureWindowsPath(session['portableLaunch']['editor']) == editor
+            verify_images(session, editor)
+        return
     missing = observation['missing']
     assert missing['control'] == control and missing['controlExit'] == {n:'0xc0000135' for n in PAIR}
     assert missing['systemDllBefore'] is False and not any(missing['registryBefore'].values())
@@ -134,8 +177,5 @@ def verify(inputs, result):
     installed = observation['installer']
     assert installed['signature'] == 'Valid' and installed['sha256'] == control['redistributableSha256']
     assert installed['actorSid'] == 'S-1-5-18' and installed['exitCode'] == 0 and any(observation['registryAfter'].values())
-    assert all(s['portableLaunch']['exit'] == 0 and s['portableLaunch']['pid'] != s['editorPid']
-               and s['portableLaunch']['editor'].lower().endswith('\\immich-folder-watch.exe') for s in result['sessions'])
-    assert [s['portableLaunch']['explicitProfile'] for s in result['sessions']] == [True, False]
     images = [image for s in result['sessions'] for image in s['runtimeImages']]
     assert len(images) == 5 and all(image['runtime'].lower() == installed['systemDll'].lower() for image in images)

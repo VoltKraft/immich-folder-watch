@@ -319,7 +319,8 @@ class PrivateReplay(unittest.TestCase):
         self.receipt = self.root / 'build.json'
         self.revision = test_candidate.REVISION
 
-        test_candidate.inputs(self.root, 'x64')
+        test_candidate.synthetic_programs(self, 'x64')
+        test_candidate.inputs(self.root, 'x64', gnu=True)
         guard = private.process_guard
         image = test_process_guard.image(0x8664)
         sha = hashlib.sha256(image).hexdigest()

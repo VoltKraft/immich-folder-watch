@@ -61,14 +61,17 @@ same profile. The package uses its own product family. In the verified
 `build.json` against the enclosed `SHA256SUMS` before following the
 [MSI test instructions](../../tools/rust-qa/prototype/msi/README.md).
 
-On a fresh Windows system the starter checks for the x64 Microsoft Visual
-C++ v14 runtime. If it is missing, choose **OK** to open Microsoft's
-download page or **Cancel** to quit. Install the x64 Redistributable,
-then open the starter again. Windows may ask an administrator to approve
-the Microsoft installation. Once the runtime is present, the starter
-opens the editor under your account.
-Older ZIPs with only `immich-folder-watch.exe` and the worker require the
-same runtime. [Microsoft's x64 download and installation information](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/).
+The Windows editor and worker use the Universal CRT supplied by Windows.
+The starter checks that both files are present and opens the editor under
+your account. You do not need to install the Visual C++ Redistributable
+for this build. If either file is missing, verify the archive and extract
+the entire package again. Keep the LLVM and MinGW-w64 notices in
+`third-party-notices.zip` with the programs.
+
+Older Windows builds, including `0caf8165`, still need the matching
+[Microsoft Visual C++ v14 runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/).
+Follow the guide packaged with the older build when testing an upgrade.
+Never mix files from the two builds.
 
 On first launch the desktop offers to import settings and sync history if it finds
 the installed .NET application’s profile. A fresh account opens a separate

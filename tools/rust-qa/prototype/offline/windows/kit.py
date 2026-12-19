@@ -18,7 +18,8 @@ sys.path.insert(0, str(HERE.parents[2]))
 from prototype.offline.kit import archive, git_objects, verify_projection
 from input_set import ROOT, git_blob, stage
 import zbus_removal
-from replay import TARGET, digest, read
+from package import application_target
+from replay import GNULLVM, HOST, TARGET, digest, read
 
 HISTORICAL = 'cb1668f976fc7ac9593d7769a20c7487e1959be0'
 REPRODUCIBLE = '6dc70469977e364a35faf196b97430897ff9f048'
@@ -100,7 +101,10 @@ def reference(directory, package, desktop, worker):
     return copy_receipts(directory, revision, package, desktop, worker)
 
 
-def copy_receipts(directory, revision, package, desktop, worker):
+def copy_receipts(directory, revision, package, desktop, worker, *, target=TARGET):
+    """Match the selected image recipe to each packaged binary and its own compiler receipt."""
+    if target != application_target('windows-x64', revision):
+        raise ValueError('Unexpected Windows x64 compiler target')
     directory.mkdir()
     with zipfile.ZipFile(package) as portable, zipfile.ZipFile(desktop) as gui, zipfile.ZipFile(worker) as core:
         for name, origin, receipt in [('desktop', gui, 'compiler.json'), ('worker', core, 'build.json'),
@@ -110,13 +114,22 @@ def copy_receipts(directory, revision, package, desktop, worker):
             recorded = origin.read(receipt)
             facts = json.loads(recorded)
             prefix = 'immich-folder-watch-windows-x64/'
-            if (facts['revision'] != revision or facts['target'] != TARGET or
+            expected = TARGET if name == 'starter' else target
+            if (facts['revision'] != revision or facts['target'] != expected or
                     hashlib.sha256(data).hexdigest() != facts.get('executableSha256', facts.get('sha256')) or
                     data != portable.read(prefix + exe) or
                     recorded != portable.read(prefix + exe.removesuffix('.exe') + '-compiler.json')):
                 raise ValueError(f'{name} does not match the binary and receipt in the tested ZIP')
+            if expected == GNULLVM:
+                from prototype import gnullvm
+                if facts['compilerUnits']['binary'] != exe:
+                    raise ValueError(f'Unexpected compiler binary for {name}')
+                gnullvm.validate(facts, expected, data)
             (directory / (name + '.json')).write_bytes(recorded)
-        (directory / 'worker-sources.json').write_bytes(core.read('sources.json'))
+        sources = core.read('sources.json')
+        if target == GNULLVM and json.loads(sources)['target'] != HOST:
+            raise ValueError('Expected the Linux workspace source projection')
+        (directory / 'worker-sources.json').write_bytes(sources)
         (directory / 'third-party-notices.zip').write_bytes(portable.read(prefix + 'third-party-notices.zip'))
     return revision
 
@@ -190,7 +203,7 @@ def create(output, package, desktop, worker, package_receipt=None, candidate_rev
             head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
             if head != candidate_revision or head in ARCHIVES or package_receipt:
                 raise ValueError('Use the current candidate checkout or the separate historical archive recipe')
-            revision = copy_receipts(kit / 'reference', head, package, desktop, worker)
+            revision = copy_receipts(kit / 'reference', head, package, desktop, worker, target=GNULLVM)
             archives = dict(package=digest(package), desktop=digest(desktop), worker=digest(worker))
             if repeat_package:
                 record = candidate_receipt(package, repeat_package, revision, archives, kit / 'reference')
@@ -221,7 +234,7 @@ def create(output, package, desktop, worker, package_receipt=None, candidate_rev
              worker_tar)
         ]:
             if digest(evidence) != expected:
-                raise ValueError(f'The prepared {name} vendor manifest differs from the native receipt')
+                raise ValueError(f'The prepared {name} vendor manifest differs from the compiler receipt')
             shutil.copyfile(evidence, kit / 'reference' / (name + '-vendor.json'))
             packed = kit / (name + '-vendor.tar')
             archive(directory, packed)
@@ -235,6 +248,8 @@ def create(output, package, desktop, worker, package_receipt=None, candidate_rev
                 shutil.copyfile(HERE / name, kit / name)
         files = {path.relative_to(kit).as_posix(): digest(path) for path in sorted(kit.rglob('*')) if path.is_file()}
         manifest = dict(revision=revision, target=TARGET, compilerArchives=archives, inputs=inputs, files=files)
+        if candidate_revision:
+            manifest.update(target=GNULLVM, starterTarget=TARGET)
         verify_projection(manifest)
         (kit / 'kit.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n', encoding='utf-8', newline='\n')
         finished = work / 'kit.tar'

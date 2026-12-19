@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
-# Private Linux cross-link trial only. No installation, target execution or packaging.
+# Compile the Windows applications on Linux. Only host tools run here.
 set -euo pipefail
 umask 077
-cd "$(git rev-parse --show-toplevel)"
+cd "$(dirname "$0")/../../../../.."
 root=$PWD
-revision=0caf81653c615fa148419f7e68d19b46aa8a39ba
-git diff --exit-code "$revision" -- rust tools/rust-qa/gui tools/rust-qa/yaml
+case "${3:-both}" in
+    x64) arches=(x86_64) ;;
+    arm64) arches=(aarch64) ;;
+    both) arches=(x86_64 aarch64) ;;
+    *) exit 2 ;;
+esac
+export PATH="$root/artifacts/rust/toolchain/bin:$PATH"
+host=$(dirname "$(command -v cargo)")
 inputs=$(realpath "${1:?Supply the checked input directory}")
 work=$(realpath "${2:?Supply an empty private work directory}")
 if [[ "$work" =~ [[:space:],] || -n "$(ls -A "$work")" ]]; then
@@ -13,21 +19,24 @@ if [[ "$work" =~ [[:space:],] || -n "$(ls -A "$work")" ]]; then
     exit 1
 fi
 cd "$inputs"
-sha256sum --strict -c - <<'SUMS'
-7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be  llvm.tar.xz
-5e63b95c73bd783864b4350792c27292d67aab8e3033bf49381d0e55ef4384cf  x86_64.tar.xz
-eec5ef64f34ff96f286349a7dc0add7c946a4a69cb02a960dd6016996c600d5f  aarch64.tar.xz
-SUMS
+echo '7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be  llvm.tar.xz' | sha256sum --strict -c -
+for arch in "${arches[@]}"; do
+    case "$arch" in
+        x86_64) pin=5e63b95c73bd783864b4350792c27292d67aab8e3033bf49381d0e55ef4384cf ;;
+        aarch64) pin=eec5ef64f34ff96f286349a7dc0add7c946a4a69cb02a960dd6016996c600d5f ;;
+    esac
+    echo "$pin  $arch.tar.xz" | sha256sum --strict -c -
+done
 mkdir "$work"/{home,llvm,sysroot}
 tar -xJf llvm.tar.xz --strip-components=1 -C "$work/llvm"
-for arch in x86_64 aarch64; do
+for arch in "${arches[@]}"; do
     tar -xJf "$arch.tar.xz" --strip-components=2 -C "$work/sysroot" --wildcards '*/rust-std-*/lib/rustlib/*'
 done
-export PATH="$root/artifacts/rust/toolchain/bin:/usr/bin:/bin:$work/llvm/bin"
+export PATH="$host:/usr/bin:/bin:$work/llvm/bin"
 export HOME="$work/home" CARGO_HOME="$work/home/cargo" CARGO_TARGET_DIR="$work/target"
 export CARGO_BUILD_JOBS=4 CARGO_NET_OFFLINE=true
 registry="$root/artifacts/rust/gui-registry/5beb13199662f9f654c636124bbb149feac3a723ef7c0e2d035f479f2e55de02/registry/src/reviewed"
-for arch in x86_64 aarch64; do
+for arch in "${arches[@]}"; do
     target=$arch-pc-windows-gnullvm
     key=${target//-/_}
     cc="$work/llvm/bin/$arch-w64-mingw32-clang"

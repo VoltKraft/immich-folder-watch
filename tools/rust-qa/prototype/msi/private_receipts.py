@@ -40,8 +40,10 @@ def hosted_build(host, record):
         require(record['native'][arch]['versions'] == versions, 'Review the native SDK and VC tools')
 
 
-def check_starter(arch, record, imports):
+def check_starter(arch, record, imports, *, legacy=True):
     expected = {**STARTER_LIBS[arch], 'kernel32.lib': process_guard.LIBRARIES[arch]['kernel32.lib']}
+    if not legacy:
+        del expected['shell32.lib']
     require(record['windowsSdk'] == process_guard.SDK and record['sdkImportLibrarySha256'] == expected
             and record['imports'] == imports, 'Review the starter import libraries')
     return expected
@@ -117,6 +119,10 @@ def check_product(directory, reference, arch, revision):
                                               sourceSha256=sdk.WIX_SOURCE, creator=sdk.binding.CREATOR)
             and facts['sha256'] == facts['repeatedSha256'] == candidate.build.digest(linked / 'prototype.msi')
             and facts['sha256'] != reference['binding']['targets'][arch]['sha256'], 'Different product receipt')
+    gnu = 'applicationTarget' in facts
+    require(facts['target'] == candidate.TARGETS[arch]
+            and (not gnu or facts['applicationTarget'] == candidate.APPLICATION_TARGETS[arch]),
+            'Different product targets')
     process_guard.verify_guard(payload / 'process-guard' / process_guard.BINARY, arch, guard)
     prefix = 'immich-folder-watch-windows-' + arch
     portable = payload / (prefix + '.zip')
@@ -141,12 +147,16 @@ def check_product(directory, reference, arch, revision):
                     'Different native compiler output for ' + name)
             program_record = json.loads(raw)
             target = candidate.TARGETS[arch]
-            require(sha(raw) == facts['files'][receipt_name] and program_record['target'] == target
-                    and program_record['revision'] == revision
-                    and program_record['codegen']['windowsSdk'] == process_guard.SDK
-                    and program_record['codegen']['vcToolsVersion'] == VC, 'Different native toolchain')
+            candidate.check_program(program, program_record, arch, gnu=gnu)
+            field = 'executableSha256' if stem == 'immich-folder-watch' else 'sha256'
+            require(sha(raw) == facts['files'][receipt_name] and program_record['revision'] == revision
+                    and program_record[field] == sha(data), 'Different program receipt')
+            if not gnu or name == starter.BINARY:
+                require(program_record['codegen']['windowsSdk'] == process_guard.SDK
+                        and program_record['codegen']['vcToolsVersion'] == VC, 'Different native toolchain')
             if name == starter.BINARY:
-                libraries = check_starter(arch, program_record, starter.inspect_image(program, target))
+                imports_seen = starter.inspect_image(program, target, legacy=not gnu)
+                libraries = check_starter(arch, program_record, imports_seen, legacy=not gnu)
             else:
                 directives[name] = program_record['compilerUnits']['nativeBuildDirectives']
             machine = candidate.windows_codegen.MACHINES[target]

@@ -111,35 +111,85 @@ license. This conclusion covers neither the files they identify nor a
 list containing added text. A stale guide, a modified license, a different
 commit or a missing checksum prevents companion creation.
 
-The [supplemental 0caf8165 review](../../../../docs/rust/msi-license-0caf8165.md)
-uses the exact original companions and [independent starter and guard links](rebuild-imports.md).
-Keep its three open files and package conclusion separate from the
-original inventory checks below.
+### LLVM-MinGW application records
 
-In the original companions the three programs, their three compiler receipts, the notice archive
-and the installer package retain `NOASSERTION`. Check the external
-portable SPDX document for individual dependencies and fonts. Complete
-the native object and redistribution review before concluding the program
-licenses. Review compiler output inside each receipt and the separate
-grants inside the notice archive before assigning a license to either.
+For a new private candidate, `build.json` must identify the editor and
+worker by `applicationTarget` (`x86_64-pc-windows-gnullvm` or
+`aarch64-pc-windows-gnullvm`). The native starter, guard and event DLL
+retain the corresponding `*-pc-windows-msvc` in `target`. The
+[candidate builder](candidate.py) verifies the two application receipts,
+their PE import tables, replay hashes and [pinned link inputs](../gnullvm-inputs.json).
+The starter must match the [independent build](rebuild-imports.md) using
+only generated Kernel32 and User32 imports. No Visual C++ prompt or
+Shell32 import belongs to that starter.
+
+After checking the actual cabinet, [application_licenses.py](application_licenses.py)
+records seven installed digests under `projectLicenseEvidence.applications`.
+It rechecks the Git starter source, the Rust MIT attribution and permission,
+the format of the three generated compiler records and the native notices
+against the portable SPDX. The starter receives `AGPL-3.0-only`. The
+three compiler records receive `NONE` as generated facts, each associated
+with its executable by `DOCUMENTATION_OF`. The installer declares
+`AGPL-3.0-only` for the project. Its overall conclusion and complete list
+of licenses found in files remain `NOASSERTION`.
+
+The other three file conclusions remain open on both architectures.
+
+| Installed file | Evidence and remaining work |
+|---|---|
+| `immich-folder-watch.exe` | Locate, hash and read all five original Noto fonts at their actual offsets. The observed `OFL-1.1` covers the font notices. Finish the linked Rust and native contribution review, including the selected MinGW runtime objects. |
+| `immich-folder-watch-worker.exe` | Verify the complete RFC 7932 dictionary by digest and record its current offset. Words in the dictionary grant no permission. Review the native contributions and linked Rust components separately. |
+| `third-party-notices.zip` | Check all manifest member hashes, the MinGW, LLVM and windows-rs originals and selected FSF, ISC, blessing and Granit text matches. Resolve the individual rights for third-party excerpts, including IETF text and data, before a conclusion for the whole archive. |
+
+Run these checks at the exact candidate revision on Linux, using the
+private payload and linked directories downloaded from the same run.
+The commands reconstruct each companion and compare the complete ZIP
+before checking its open records. Set `artifacts` to the parent of the
+extracted artifact directories. Keep ARM64 experimental. These are
+pending checks until the corresponding new MSI pair exists.
+
+```sh
+set -eu
+: "${artifacts:?set artifacts to the extracted run directory}"
+work=$(mktemp -d)
+for arch in x64 arm64; do
+  suffix=$arch
+  if [ "$arch" = arm64 ]; then suffix=arm64-experimental; fi
+  payload="$artifacts/windows-payload-$arch"
+  linked="$artifacts/private-rust-msi-$suffix"
+  python3 -B tools/rust-qa/prototype/msi/inventory.py \
+    "$linked/prototype.msi" "$linked/build.json" \
+    "$payload/immich-folder-watch-windows-$arch.zip" "$work/$arch.zip" \
+    --event-compiler "$payload/message-resource/compiler.json" --process-guard
+  cmp "$work/$arch.zip" "$linked/companion.zip"
+  unzip -p "$work/$arch.zip" installer.spdx.json | jq -e '
+    (.files | length) == 17 and
+    ([.files[] | select(.licenseConcluded == "NOASSERTION")] | length) == 3 and
+    .packages[0].licenseDeclared == "AGPL-3.0-only" and
+    .packages[0].licenseConcluded == "NOASSERTION"'
+done
+```
 
 Run the [four-target notice comparison](../offline/notice-inventory.md)
-on the authenticated package set. Expect seven open file records and
-one open installer package per MSI. For historical packages such as
-`56a25007`, expect eleven open file records. The verifier chooses the
-review by the SHA-256 of [inventory.py](inventory.py) at the package commit. Review changes
-to that script before updating the accepted SHA-256 values in
-[notice_inventory.py](../offline/notice_inventory.py).
+on the authenticated package set. The verifier chooses the review by
+the SHA-256 of [inventory.py](inventory.py) at the package commit.
+Review changes before updating [notice_inventory.py](../offline/notice_inventory.py).
 
 ```sh
 python3 -B -m unittest discover -s tools/rust-qa/prototype/msi
 python3 -B -m unittest discover -s tools/rust-qa/prototype/offline -p test_notice_inventory.py
 ```
 
-Use the original revision's inventory script to reproduce an archived
-companion. New evidence changes the companion, its checksums and the outer
-Actions archive. The MSI, build receipt and portable ZIP stay unchanged.
-The historical WiX Util comparison below retains its original conclusions.
+### Earlier MSVC installers
+
+Use the original revision's candidate builder and inventory script to
+reproduce an archived companion. At `0caf8165` the original companions
+report seven open files and one open installer package. The separate
+[supplemental review](../../../../docs/rust/msi-license-0caf8165.md)
+reduces the open files to three using the original binaries. Neither
+review transfers a grant to a replacement binary. Older packages such
+as the excluded `56a25007` have eleven open file records. The historical
+WiX Util comparison below retains its original conclusions.
 
 ### WiX as a build input
 

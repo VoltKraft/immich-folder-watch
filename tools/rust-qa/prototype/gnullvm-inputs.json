@@ -1,0 +1,77 @@
+{
+  "excludedX64Objects": {
+    "0b0231f361094677b2f8c09a87ed2689e5b271216c768e1638d39fc59fb1904f": "guard_xfg_dispatch.obj",
+    "0ffdafecc5e54dce2b287c3a0c1e135098719cec9d2c5cf0bfbb602ca8f8a46f": "ucrt_stubs.obj",
+    "156a5c968498a74c650314d0aba43a9cca2158f099b964e571fa1d77b6d3ea4f": "initsect.obj",
+    "271c2681b81bf2c2ed9fa05a4ef58c8231d06fd8066b3ea742ef76ae06673024": "dyn_tls_init.obj",
+    "357b235b6999f28ce258cd74d24eb25474f2160b7e6ccd2f9360d4e2a0f6875a": "loadcfg.obj",
+    "36abb6d5373fe497b7902c3f343feae25f40ad07990a804086f4c5747eb7764b": "gs_report.obj",
+    "3c62391024b1d05dafa1c93ad805236c657710ed5bb6b24a631dd7714749d64d": "tncleanup.obj",
+    "3d3df344b6a475232f867f278b92107698198e8110009ec993fe893e7bb544b0": "argv_mode.obj",
+    "4d12770525f6fedd79c6ea28558963e196545c762d6261f216e949a7d937b026": "delete_scalar_size.obj",
+    "5148c18a1310725186237c2ba8b2e1b5f18c846591fc6b245ee4c29b3a8b1422": "cpu_disp.obj",
+    "64aa89c164f30807ab7c37bb1fc2349eccc4945ebb729e6e6a4c76ea28cae7b3": "default_local_stdio_options.obj",
+    "7fafa7012df3d02c4390b3a94e44060de54426bb7ccf993eac7e61fdf6b02071": "exe_main.obj",
+    "86f68be0ea6c672f79eb41ba0238da6d46c6f9be9f917ef2c1128c4c9afc50f1": "gs_support.obj",
+    "93bed24ec63335a5fdcf4bdfc1965810878e3aacc205f35348a4a00de546adb3": "processor_features.obj",
+    "9609b39222b0d429682aecdc8fff33b9916848da83a6b52599b769023768be99": "guard_support.obj",
+    "98425dc2a8c3af7cb53afc605242ac5ece72fb719aec1514acee7214c39b5da4": "dyn_tls_dtor.obj",
+    "9b2a2bae4e673af21b84e64721b5866b0ac8e922cecb8931dbc5cfdfb8f67338": "delete_scalar.obj",
+    "a2011e9993a6091cb2a84967779e07fd27763ee2f7deae807b54d9a69e71c15e": "tlssup.obj",
+    "a376e3de4c49833fa59e89fbe1d48c63a784719f727777e7c4d690aed89345b8": "gs_cookie.obj",
+    "a4ee044a32a2eeda685944a1094885637054707fdc62fc39fa71e7510659cc20": "amdsecgs.obj",
+    "aaf42b0f1e39c0d017f689022106513fbd2d58b12ea7b3a19d7352f6a57d3e28": "fltused.obj",
+    "b3cf3499bb200291d26d92bfc10d2234f8b636f705f660fb8e1b72e9f1d52a01": "initializers.obj",
+    "b7f748f5edc20eae0a41fb4cdce60a186ed8b2ef5ce3e5b55b4dcc2c3c86fa3c": "utility_desktop.obj",
+    "cf8c3dac6eaa2f0704eb1fa4dee889d36b29ea931f09ec48dca3870d2fbe8fec": "softmemtag.obj",
+    "d75d6ada056e15d98a24d5349a292588cd2b90423dedb04f13bda21d8ef8d6d4": "utility.obj",
+    "d7c81ef7a59f0230d1784daf9eb05965d5b0c51c8c2989da35c6726b34889b67": "env_mode.obj",
+    "de250e9c8fea3d0a927d62861994ae74c6ee9aeef44084881d802b17a3f1bdff": "chkstk.obj",
+    "e2262bc387ee4824ee189f346d8b97ac65cbf28380fc986b118e45405ae5d2c8": "file_mode.obj",
+    "e29db1b92044f2d45ff3068815d579e5311d23dca7324059f45ae32f830e697d": "guard_dispatch.obj",
+    "e58f8936599b9dcb56539e20f299f534248eaaa4b51260bacb4bf8209c512fae": "matherr.obj",
+    "ec35fed91da5bbeb07d3e1614e8553579ec8db7ac51e3e715039bcbe95f91f4f": "matherr_detection.obj",
+    "f09dd61288c449a86c64361f3fe3ad63e0031e6933c557de447d83241c8ad808": "ucrt_detection.obj",
+    "fdddad698c5de046d538d98ad3284208044de94ebbd7b7b96ea99d0fa1b67992": "std_type_info_static.obj",
+    "fe0ec5b9f23ab6edff36cfe891d3a74abc85d5c5f8f7700b2e254f8c663238d6": "gshandler.obj"
+  },
+  "llvm": "7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be",
+  "std": {
+    "aarch64": "eec5ef64f34ff96f286349a7dc0add7c946a4a69cb02a960dd6016996c600d5f",
+    "x86_64": "5e63b95c73bd783864b4350792c27292d67aab8e3033bf49381d0e55ef4384cf"
+  },
+  "targets": {
+    "aarch64-desktop": {
+      "archives": "0ef08b701cccc20d56103c3375cbbcfb47f3a0558cb3737dce05b909e7347e48",
+      "bundled": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "directives": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "root": "immich-folder-watch-desktop v0.0.0",
+      "staticObjects": "2232e86f066e8ef4c1e217ef8d82ae4e16492d0ff6056b7051aff4a381964196",
+      "units": "31984f320d68f955e682c3a39486916d87fa030f063f66b4767ee4c666a927cb"
+    },
+    "aarch64-worker": {
+      "archives": "179538c6641d811820f58b364620e3b2b9b1c87b2a48853576501db3a9eaef51",
+      "bundled": "7af647a31a67be3765163fb91e6f02df44b78aac6935be40716def9942a4d416",
+      "directives": "9072db3fdfe6fbb7f7a588f2f9321ea26aaa6c29cd79b9f9be450dbffacd0af2",
+      "root": "immich-folder-watch v0.0.0",
+      "staticObjects": "818ce523dfae087b1be30cd9e7323a0ee042d6af02bfb359cd01a6dae339c520",
+      "units": "ebad225ed571d9cfae6f7f61cdd81d244fa98f8941104dc612ad822ef374e624"
+    },
+    "x86_64-desktop": {
+      "archives": "81a77ca72ded1a1fcdc5d7dd6c35d70e5062e1ea28fb3fa799dc61b2f15f343a",
+      "bundled": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "directives": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "root": "immich-folder-watch-desktop v0.0.0",
+      "staticObjects": "5960264185c1a54d9a71e704b1e38567d96dc9dfd865d2e9bf025e8c903a1a49",
+      "units": "b630ace3f91f387a0a1bea3d2d9b6c7d440f15664c8696189da0c7a7312aa77d"
+    },
+    "x86_64-worker": {
+      "archives": "a93f853d8eadece953feff3a3cc382d5dc9bd846771760f368c172eb5f1b60d8",
+      "bundled": "da04fca1f8b87bc62b0c8252ed76b496f6de4852726d4e188b99ebba7a0521ca",
+      "directives": "9072db3fdfe6fbb7f7a588f2f9321ea26aaa6c29cd79b9f9be450dbffacd0af2",
+      "root": "immich-folder-watch v0.0.0",
+      "staticObjects": "001e379abe3bfadd37a4e33da707192812eaa0d3178f2a9b6ea58a609ed26422",
+      "units": "9d0eaf64832ded5e0d39bf07b5d40ce32077d1f8e6f7d99bb55e9dca5cf137fe"
+    }
+  }
+}

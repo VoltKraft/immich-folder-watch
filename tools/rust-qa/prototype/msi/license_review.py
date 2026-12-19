@@ -39,7 +39,7 @@ def receipt(exe):
     return exe.removesuffix('.exe') + '-compiler.json'
 
 
-def notice_matches(notices, spdx, permission):
+def find_grants(notices, spdx, permission):
     """Compare selected full grant texts. Their presence does not license a whole member."""
     def norm(text):
         return ' '.join(text.split())
@@ -77,6 +77,11 @@ def notice_matches(notices, spdx, permission):
             found.append(ref)
         if found:
             matches[name] = dict(sha256=digest(data), observed=found)
+    return manifest, matches, ref
+
+
+def notice_matches(notices, spdx, permission):
+    manifest, matches, ref = find_grants(notices, spdx, permission)
     counts = Counter(grant for row in matches.values() for grant in row['observed'])
     require(counts == {'LicenseRef-FSF-Verbatim': 4, 'ISC': 43, 'blessing': 138, ref: 1},
             'Review changed notice text matches')

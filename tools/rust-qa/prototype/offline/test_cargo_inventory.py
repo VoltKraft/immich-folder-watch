@@ -27,7 +27,7 @@ class InventoryTests(unittest.TestCase):
 
     def test_boost_scope(self):
         for role in ('worker', 'desktop'):
-            for target in ('x86_64-pc-windows-msvc', 'aarch64-unknown-linux-gnu'):
+            for target in ('x86_64-pc-windows-msvc', 'aarch64-pc-windows-gnullvm', 'aarch64-unknown-linux-gnu'):
                 allowed = tomllib.loads(audit.policy_for(role, target))['licenses']['allow']
                 self.assertEqual('BSL-1.0' in allowed, role == 'desktop' and 'windows' in target)
 

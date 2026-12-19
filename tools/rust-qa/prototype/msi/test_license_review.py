@@ -33,6 +33,18 @@ class LicenseReview(unittest.TestCase):
         review.revise(document, self.portable, self.inventory, self.files)
         return document
 
+    def test_historical_counts_still_require_the_exact_granit_notice(self):
+        ref = 'LicenseRef-GranitParserNotice-' + 'e' * 64
+        matches = {}
+        for grant, count in (('LicenseRef-FSF-Verbatim', 4), ('ISC', 43), ('blessing', 138), (ref, 1)):
+            for _ in range(count):
+                matches[len(matches)] = dict(observed=[grant])
+        with patch.object(review, 'find_grants', return_value=({}, matches, ref)):
+            self.assertEqual(review.notice_matches(None, None, None), ({}, matches))
+            matches[len(matches)-1]['observed'] = ['different']
+            with self.assertRaisesRegex(ValueError, 'notice text matches'):
+                review.notice_matches(None, None, None)
+
     def test_scope_and_repeatable_distinct_namespace(self):
         document = self.revise()
         self.assertEqual(document, self.revise())

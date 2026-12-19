@@ -12,8 +12,13 @@ $portableLaunch=$null
 
 function Record-Runtime([Diagnostics.Process]$process) {
     if (-not $env:IFW_PORTABLE_LAUNCHER) {return}
-    $image=@($process.Modules | Where-Object ModuleName -ieq 'vcruntime140.dll')
-    if ($image.Count -ne 1 -or $image[0].FileName -ine (Join-Path $env:SystemRoot 'System32\VCRUNTIME140.dll')) {
+    $dll=if ($env:IFW_SYSTEM_UCRT -eq '1') {'ucrtbase.dll'} else {'vcruntime140.dll'}
+    $image=@($process.Modules | Where-Object ModuleName -ieq $dll)
+    if ($env:IFW_SYSTEM_UCRT -eq '1' -and -not $env:IFW_PORTABLE_UPDATE -and
+        ($process.Modules | Where-Object ModuleName -like 'vcruntime*.dll')) {
+        throw "Unexpected Visual C++ runtime for process $($process.Id)"
+    }
+    if ($image.Count -ne 1 -or $image[0].FileName -ine (Join-Path $env:SystemRoot ('System32\' + $dll))) {
         throw "Unexpected runtime for process $($process.Id): $($image.FileName)"
     }
     $runtimeImages.Add(@{pid=$process.Id;exe=$process.Path;runtime=$image[0].FileName})

@@ -130,8 +130,10 @@ def trial(work, server, spec, editor, worker, disc):
     sessions_to_run = [('configure', (*phases, 'live')), ('restart', ('restart',))]
     if relocation:
         sessions_to_run = [('configure', phases), ('update', ()), ('login', ('live',)), ('restart', ('restart',))]
+    runtime = spec.get('portableUpdate', spec.get('runtimeControl', {}))
     for session, steps in sessions_to_run:
         app = old/editor.name if relocation and session == 'configure' else editor
+        env['IFW_SYSTEM_UCRT'] = '1' if app == editor and runtime.get('systemUcrt') else '0'
         if relocation:
             env.update(IFW_EDITOR_EXE=str(app), IFW_PORTABLE_LAUNCHER=str(app.with_name('Start-Immich-Folder-Watch.exe')))
         reads = len(inventories)
@@ -238,7 +240,11 @@ def main():
     assert spec['mode'] == 'three-folders' and spec['sourceRevision'] == revision and spec['packageExecutables'] == digests
     prereq = None
     if 'runtimeControl' in spec:
-        prereq = runpy.run_path(str(HERE/'portable_runtime.py'))['install_after_cancel'](editor, spec)
+        runtime = runpy.run_path(str(HERE/'portable_runtime.py'))
+        if spec['runtimeControl'].get('systemUcrt'):
+            prereq = dict(before=runtime['observe_ucrt'](editor, spec))
+        else:
+            prereq = runtime['install_after_cancel'](editor, spec)
     if 'portableUpdate' in spec:
         prereq = runpy.run_path(str(HERE/'portable_runtime.py'))['install'](spec['portableUpdate'])
     with GUEST['bridge'](fresh=True) as server:
@@ -266,6 +272,8 @@ def main():
                 report['jobNotebook'] = dict(passed=True, report=consumer['run'](pair/editor.name))
         except Exception as error:
             report['jobNotebook'] = dict(passed=False, error=str(error))
+    if spec.get('runtimeControl', {}).get('systemUcrt'):
+        prereq['after'] = runtime['observe_ucrt'](editor, spec)
     if prereq is not None:
         report['runtimePrerequisite'] = prereq
     report.update(sourceRevision=revision, packageSha256=spec['packageSha256'], sha256=digests,

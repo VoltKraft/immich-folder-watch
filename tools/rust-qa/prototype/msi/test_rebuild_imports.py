@@ -1,6 +1,8 @@
 """Portable controls for the SDK-independent starter and process guard comparison."""
 import io
 from pathlib import Path
+import struct
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -8,8 +10,47 @@ from unittest.mock import patch
 
 import rebuild_imports as review
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import build_windows_launcher as starter
+
 
 class ImportReplay(unittest.TestCase):
+    def test_new_starter_imports_match_the_independent_definitions_and_historical_hints(self):
+        for arch in review.TARGETS:
+            legacy = review.imports(arch, review.STARTER)
+            actual = review.imports(arch, review.STARTER, current=True)
+            self.assertEqual({dll.lower(): sorted(table) for dll, table in actual.items()}, starter.IMPORTS)
+            self.assertEqual({dll.lower(): sorted(table) for dll, table in legacy.items()}, starter.LEGACY_IMPORTS)
+            self.assertEqual(set(actual), {'KERNEL32.dll', 'USER32.dll'})
+            self.assertFalse({'LoadLibraryExW', 'FreeLibrary'} & actual['KERNEL32.dll'].keys())
+            for dll, table in actual.items():
+                self.assertEqual({name: legacy[dll][name] for name in table}, table)
+        self.assertEqual(starter.sha(starter.ROOT / starter.SOURCE), starter.SOURCE_SHA256)
+
+    def test_reject_legacy_starter_extra_symbols_and_delay_imports(self):
+        data = bytearray(512)
+        struct.pack_into('<I', data, 60, 128)
+        struct.pack_into('<I', data, 128 + 24 + 16, 1)
+        struct.pack_into('<H', data, 128 + 24 + 68, 2)
+        with tempfile.TemporaryDirectory() as work:
+            image = Path(work) / starter.BINARY
+            image.write_bytes(data)
+            with patch.object(starter, 'pe_imports', return_value=starter.LEGACY_IMPORTS):
+                self.assertEqual(starter.inspect_image(image, legacy=True), starter.LEGACY_IMPORTS)
+                with self.assertRaisesRegex(ValueError, 'imports'):
+                    starter.inspect_image(image)
+            for extra in ('LoadLibraryExW', 'CreateProcessW'):
+                tables = dict(starter.IMPORTS)
+                tables['kernel32.dll'] = [*tables['kernel32.dll'], extra]
+                with patch.object(starter, 'pe_imports', return_value=tables), self.assertRaisesRegex(ValueError, 'imports'):
+                    starter.inspect_image(image)
+            with patch.object(starter, 'pe_imports', return_value=starter.IMPORTS):
+                self.assertEqual(starter.inspect_image(image), starter.IMPORTS)
+                data[128 + 24 + 112 + 8 * 13] = 1
+                image.write_bytes(data)
+                with self.assertRaisesRegex(ValueError, 'imports'):
+                    starter.inspect_image(image)
+
     def test_hash_before_use(self):
         with tempfile.TemporaryDirectory() as work:
             package = Path(work) / 'archive'

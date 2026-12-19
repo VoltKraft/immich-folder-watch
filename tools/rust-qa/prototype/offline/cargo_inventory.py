@@ -106,7 +106,7 @@ def reports(data):
 
 def policy_for(role, target):
     template = POLICY.read_text()
-    if role == 'desktop' and target.endswith('-pc-windows-msvc'):
+    if role == 'desktop' and target.endswith(('-pc-windows-msvc', '-pc-windows-gnullvm')):
         return template.replace('# Windows editor only', '"BSL-1.0",')
     return template
 
@@ -176,15 +176,19 @@ def windows(archive, revision, arch, machine):
     prefix = 'immich-folder-watch-windows-' + arch
     with ZipFile(archive('windows-payload-' + arch)) as source:
         packed = source.read(prefix + '.zip')
-    with ZipFile(io.BytesIO(packed)) as payload:
-        raw = payload.read(prefix + '/' + fonts.NOTICE)
+    target = fonts.application_target('windows-' + arch, revision)
     units = {}
-    with ZipFile(archive('windows-compiler-' + arch)) as source:
-        for path in ('prototype-desktop/compiler.json', 'prototype-worker/build.json'):
-            compiler = json.loads(source.read(path))
-            require(compiler['revision'] == revision and compiler['target'] == machine + '-pc-windows-msvc',
-                    'Different Windows build')
+    with ZipFile(io.BytesIO(packed)) as payload, ZipFile(archive('windows-compiler-' + arch)) as source:
+        raw = payload.read(prefix + '/' + fonts.NOTICE)
+        for path, stem in [('prototype-desktop/compiler.json', 'immich-folder-watch'),
+                           ('prototype-worker/build.json', 'immich-folder-watch-worker')]:
+            receipt = source.read(path)
+            compiler = json.loads(receipt)
             record = compiler['compilerUnits']
+            require(compiler['revision'] == revision and compiler['target'] == record['target'] == target
+                    and target.startswith(machine + '-') and record['binary'] == stem + '.exe'
+                    and payload.read(prefix + '/' + stem + '-compiler.json') == receipt,
+                    'Different Windows build')
             units[record['binary']] = record
     return units, raw
 
@@ -199,10 +203,9 @@ def verify(verified, revision, program, output):
     for arch, machine in (('x64', 'x86_64'), ('arm64', 'aarch64')):
         registries, elf, linux_notes = linux(archive, revision, arch, machine)
         pe, windows_notes = windows(archive, revision, arch, machine)
-        for platform, triple, ext, units, raw in (
-                ('linux-', '-unknown-linux-gnu', '', elf, linux_notes),
-                ('windows-', '-pc-windows-msvc', '.exe', pe, windows_notes)):
-            target = machine + triple
+        for platform, target, ext, units, raw in (
+                ('linux-', machine + '-unknown-linux-gnu', '', elf, linux_notes),
+                ('windows-', pe['immich-folder-watch.exe']['target'], '.exe', pe, windows_notes)):
             packages = inventory(raw, revision, platform + arch)
             record = targets[target] = {}
             covered = set()

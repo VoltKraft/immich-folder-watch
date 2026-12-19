@@ -20,7 +20,7 @@ import source_notices
 import unix_adapter
 from gui.startup import vendor
 import workspace_http
-from package import TARGETS
+from package import LAUNCHER_TARGETS, TARGETS, application_target
 
 CACHE = ROOT / "artifacts/rust"
 COMBINED = CACHE / "combined-profile"
@@ -297,18 +297,34 @@ def historical_review(platform, baseline):
     sbom.require(sbom.sha(raw) == INVENTORY_SHA, "Unreviewed source and attribution inventory")
     with ZipFile(baseline) as archive:
         previous = json.loads(archive.read("manifest.json"))
-        sbom.require(previous["target"] == TARGETS[platform] and previous["format"] == 2, "Unreviewed native notice target")
+        sbom.require(previous["target"] == LAUNCHER_TARGETS.get(platform, TARGETS[platform]) and previous["format"] == 2, "Unreviewed native notice target")
     return json.loads(raw), previous["packages"].keys(), previous["fonts"]
 
 
 def assemble(platform, revision, components, baseline):
-    target = TARGETS[platform]
+    target = application_target(platform, revision)
+    # The reviewed four-platform graph includes the matching MSVC import
+    # description. The actual GNU target's units are pinned in gnullvm.py.
+    baseline_target = target.replace("-gnullvm", "-msvc")
     current = baseline.name == "inventory.json"
     if current:
-        inventory, reviewed, assets = current_review(revision, target, baseline)
+        inventory, reviewed, assets = current_review(revision, baseline_target, baseline)
     else:
         inventory, reviewed, assets = historical_review(platform, baseline)
     external = {r["name"] + " v" + r["version"]: r for r in inventory["packages"]}
+    if target != baseline_target:
+        import gnullvm, gnullvm_notices
+        arch = target.split("-")[0]
+        prior = f"windows_{arch}_msvc v0.52.6"
+        replacement = f"windows_{arch}_gnullvm v0.52.6"
+        sbom.require(current and prior in reviewed and prior not in components and replacement in components,
+                     "Expected reviewed GNU Windows import descriptions")
+        row = gnullvm_notices.row(target, external.pop(prior))
+        name = f"{row['name']}-{row['version']}.crate"
+        cache = CACHE / "gui-registry" / gnullvm.GUI / "registry/cache/reviewed"
+        gnullvm_notices.verify_source(target, (cache / name).read_bytes())
+        external[replacement] = row
+        reviewed = (set(reviewed) - {prior}) | {replacement}
     local, locked = source_manifests(revision)
     decoder_rows = decoder_inventory(revision, components & locked.keys() & BROTLI_PACKAGES, inventory)
     sbom.require(not decoder_rows.keys() & external.keys(), "Duplicate reviewed decoder source")
@@ -318,6 +334,8 @@ def assemble(platform, revision, components, baseline):
     sbom.require(not unknown, "Unreviewed portable Cargo packages: " + ", ".join(sorted(unknown)))
     caches = [*source_notices.caches(), COMBINED / "ordinary-ubuntu-supply-01/registry/cache/reviewed",
               *(CACHE / "cargo-home/registry/cache").glob("*")]
+    if target != baseline_target:
+        caches.insert(0, cache)
     reuse = source_notices.protocol_license_texts(inventory, external)
     text_review = json.loads(sbom.blob(revision, "rust/audit/gui-text-inputs.json"))
     for key in sorted(components):
@@ -337,7 +355,9 @@ def assemble(platform, revision, components, baseline):
             sbom.require(locked[key] == (row["source"], row["archiveSha256"]), "Changed Cargo source: " + key)
         sbom.require(key in reviewed or key in decoder_rows
                      or target in row.get("compressionSourceByTarget", {}), "Package not reviewed for this platform: " + key)
-        content, packages[key] = source_record(key, row, inventory, revision, target, caches, reuse, text_review)
+        # The reviewed ring recipe selects by Windows OS and CPU. Both
+        # ABIs use the same NASM inputs on x64 and win64 sources on ARM64.
+        content, packages[key] = source_record(key, row, inventory, revision, baseline_target, caches, reuse, text_review)
         for path, data in content.items():
             sbom.require(members.setdefault(path, data) == data, "Conflicting notice source: " + path)
     fonts = (font_notices(revision, assets, inventory, text_review, members)

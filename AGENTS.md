@@ -124,8 +124,12 @@ reproduce both starters and guards from generated imports. Compare the
 supplemental SPDX records separately from the original companions.
 Trace [embedded program texts](docs/rust/msi-embedded-terms.md) and
 [installed notices](docs/rust/msi-notice-terms.md) to the same MSI before
-adding observations. Keep the [GNU LLVM comparison](docs/rust/windows-gnullvm.md)
-separate from candidate evidence and never execute its images in Cloud.
+adding observations. For [LLVM-MinGW packages](docs/rust/windows-gnullvm.md)
+replay the actual editor and worker links on Linux for both targets.
+Check the native [starter](tools/rust-qa/prototype/msi/rebuild-imports.md#starter-for-llvm-mingw-packages)
+separately. Never run these images in Cloud. Use the actual installed
+file hashes and [companion](tools/rust-qa/prototype/msi/inventory.md)
+for each license review. Keep trial and earlier MSVC evidence separate.
 Keep [prior operator use](docs/rust/wix-operator-history.md) separate.
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check
@@ -433,8 +437,9 @@ before and after relaunch. On a fresh guest, use the
 [disposable Windows desktop and private API peer](tools/rust-qa/windows-local/desktop-connection/README.md#first-launch-with-a-private-immich-server)
 and verify the standard user's result and normal guest shutdown.
 For changes to the [portable Windows starter](tools/rust-qa/windows-local/desktop-connection/README.md#portable-start-on-a-fresh-windows-desktop),
-open the ZIP in the fresh guest before installing the Microsoft x64 runtime.
-Check the dialog, then the ordinary editor, transfers and restart after installation.
+use a clean guest without the Visual C++ redistributable and check
+the editor, transfers and restart with the system UCRT. Use the old
+dialog and installation control only with an archived MSVC pair.
 For [source exclusions](tools/rust-qa/prototype/README.md#filename-and-directory-exclusions-from-a-net-profile),
 compare the signed .NET filter with the uploaded bytes and saved rows on both x64 platforms.
 For changes to filter entry in the editor, type comma- and semicolon-separated

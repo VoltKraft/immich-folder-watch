@@ -14,6 +14,8 @@ search = sys.path[:]
 try:
     sys.path[:0] = [str(QA / path) for path in ('prototype/msi', 'prototype/flatpak',
                                                 'combined-profile/ordinary/windows')]
+    sys.path.insert(0, str(QA/'prototype'))
+    from package import application_target
     import inventory as msi
     import verify_inventory as flatpak
     from verify_inventory import members, require, sha
@@ -137,6 +139,7 @@ def inspect(platform, files, revision, inputs):
     apps = [p for p in rows if p['primaryPackagePurpose'] == 'APPLICATION']
     require(len(apps) == len(programs) and {p['name'] for p in apps} == manifest['programs'].keys() == set(programs),
             'Wrong program set')
+    target = application_target(platform, revision)
     for app in apps:
         name = app['name']
         program = manifest['programs'][name]
@@ -148,7 +151,8 @@ def inspect(platform, files, revision, inputs):
             digest = compiler['executables'][name]['sha256']
         edge = dict(spdxElementId='SPDXRef-PortablePackage', relationshipType='CONTAINS',
                     relatedSpdxElement=app['SPDXID'])
-        require(compiler['target'] == (TARGET if platform == WINDOWS else flatpak.TARGET)
+        expected = TARGET if platform == WINDOWS and name == programs[2] else target
+        require(compiler['target'] == expected
                 and compiler['revision'] == revision == app['versionInfo'] and app['packageFileName'] == name
                 and program['compilerReceipt'] == receipt and program['compilerReceiptSha256'] == sha(files[receipt])
                 and digest == sha(files[name]) == program['sha256'] and app['checksums'] == [checksum(digest)]
@@ -183,6 +187,7 @@ def windows(original, revision, inputs):
     package = json.loads(payload['windows-package.json'])
     image = installer['prototype.msi']
     require(facts['architecture'] == 'x64' and facts['target'] == TARGET and facts['experimental'] is False
+            and facts.get('applicationTarget', TARGET) == application_target(WINDOWS, revision)
             and facts['revision'] == package['revision'] == revision
             and facts['sha256'] == facts['repeatedSha256'] == sha(image)
             and facts['archiveSha256'] == package['packageSha256'] == package['repeatSha256'] == sha(portable),

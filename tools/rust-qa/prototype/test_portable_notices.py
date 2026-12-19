@@ -9,6 +9,7 @@ import tomllib
 import unittest
 from unittest.mock import patch
 
+import gnullvm_notices as native
 import portable_notices as portable
 import portable_sbom
 
@@ -17,7 +18,50 @@ ROOT = portable.ROOT
 BASELINES = portable.COMBINED / "qualified-notices-7517e3b/first"
 HEAD = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
 CURRENT = Path(os.environ.get("IFW_CURRENT_INVENTORY", portable.COMBINED / "runs/candidate/inventory.json"))
+PREVIOUS_WINDOWS_REVISION = "0caf81653c615fa148419f7e68d19b46aa8a39ba"
 PREVIOUS_CONNECTOR_REVISION = "3b70decdd2cb701c06cb5feae087ee677c643c9d"
+
+
+def import_archive(platform):
+    target = portable.application_target(platform, HEAD)
+    return {native.crate_name(target) + " v0.52.6"} if target.endswith("-gnullvm") else set()
+
+
+class WindowsComponents(unittest.TestCase):
+    def test_import_descriptions_are_distinct_from_statically_linked_runtimes(self):
+        for target in native.PINS:
+            with self.subTest(target=target):
+                crate = native.crate_name(target)
+                key = crate + " v0.52.6"
+                prefix = "crates/" + crate + "-0.52.6/"
+                licenses = {p: p.encode() for p in native.LICENSES}
+                editor, worker = (stem + ".exe" for stem in portable_sbom.NAMES)
+                cargo = {key: ["host", target]}
+                arm = target.startswith("aarch64-")
+                programs = {editor: dict(cargo=cargo), worker: dict(cargo=cargo if arm else {})}
+
+                def assemble():
+                    members = {prefix + path: data for path, data in licenses.items()}
+                    packages, edges = [], []
+                    with patch.dict(native.LICENSES, {p: native.sha(raw) for p, raw in licenses.items()}), \
+                            patch.object(portable.sbom, "blob", side_effect=lambda _, p: (ROOT/p).read_bytes()):
+                        records, guide = portable_sbom.windows_components(
+                            target, HEAD, programs, members, packages, lambda *edge: edges.append(edge))
+                    self.assertIn("MinGW-w64", guide)
+                    self.assertEqual({row["name"]: row["licenseConcluded"] for row in packages},
+                                     {k: v["licenseConcluded"] for k, v in records.items()})
+                    return edges
+
+                edges = assemble()
+                ident = portable.sbom.ident
+                expected = [(ident("Executable", exe), "STATIC_LINK", ident("Native", lib))
+                            for lib in ("libunwind", "mingw-w64") for exe in (editor, worker)]
+                expected += [(ident("Native", "windows-rs"), "BUILD_DEPENDENCY_OF", ident("Executable", exe),
+                              "Import descriptions from " + key) for exe in ((editor, worker) if arm else (editor,))]
+                self.assertCountEqual(edges, expected)
+                programs[worker]["cargo"] = {} if arm else cargo
+                with self.assertRaisesRegex(ValueError, "import archive"):
+                    assemble()
 
 
 class PortableSourceIdentity(unittest.TestCase):
@@ -50,8 +94,9 @@ class RegeneratedSourceNotices(unittest.TestCase):
                  "egui v0.37.0", "libsqlite3-sys v0.40.0", *portable.BROTLI_PACKAGES}
         for platform in portable.TARGETS:
             with self.subTest(platform=platform):
-                members, records, fonts = portable.assemble(platform, HEAD, names, CURRENT)
-                self.assertEqual(records.keys(), names)
+                selected = names | import_archive(platform)
+                members, records, fonts = portable.assemble(platform, HEAD, selected, CURRENT)
+                self.assertEqual(records.keys(), selected)
                 self.assertEqual(len(fonts), 5)
                 self.assertTrue(all(f["notice"] in members for f in fonts.values()))
                 native = records["ring v0.17.14"]["ringTargetSelection"]["archSourceCandidates"]
@@ -65,7 +110,7 @@ class RegeneratedSourceNotices(unittest.TestCase):
                      "egui-wgpu v0.37.0", "read-fonts v0.41.0", "pxfm v0.1.30", "vello_common v0.2.0"}
             if platform.startswith("linux"):
                 names.update({"quick-xml v0.41.0", "x11rb v0.13.2", "xkeysym v0.2.1"})
-            files, records, _ = portable.assemble(platform, HEAD, names, CURRENT)
+            files, records, _ = portable.assemble(platform, HEAD, names | import_archive(platform), CURRENT)
             self.assertEqual(files["repository/" + pin], portable.sbom.blob(HEAD, pin))
             self.assertIn("repository/rust/audit/notices/reduced-sources.md", files)
             for filename in ("x11rb-credits.txt", "xkeysym-credits.txt", "samples-8.md",
@@ -77,7 +122,8 @@ class RegeneratedSourceNotices(unittest.TestCase):
                     self.assertEqual(files["repository/" + path], portable.sbom.blob(HEAD, path))
             self.assertNotIn("source-notices/e64ed232132ff9d7ceaa43d9d24c6367b567108875ebd4948c7c5e66da1ab931.txt",
                              files)
-            for key, record in records.items():
+            for key in names:
+                record = records[key]
                 crate = key.replace(" v", "-")
                 self.assertEqual(record["archiveSha256"], review["upstream"][crate])
                 self.assertEqual(record["sourceProjection"]["archiveSha256"], review["archives"][crate])
@@ -102,7 +148,7 @@ class RegeneratedSourceNotices(unittest.TestCase):
                 path = "tools/rust-qa/gui/flatpak-accessibility/" + name
                 self.assertEqual(files["repository/" + path], portable.sbom.blob(HEAD, path))
             with self.assertRaisesRegex(ValueError, "not reviewed for this platform"):
-                portable.assemble("windows-" + arch, HEAD, {key}, CURRENT)
+                portable.assemble("windows-" + arch, HEAD, {key} | import_archive("windows-" + arch), CURRENT)
             for retired in ("zbus-lockstep v0.5.2", "zbus-lockstep-macros v0.5.2", "zbus_xml v5.2.1"):
                 with self.assertRaisesRegex(ValueError, "Unreviewed portable"):
                     portable.assemble("linux-" + arch, HEAD, {retired}, CURRENT)
@@ -113,7 +159,7 @@ class RegeneratedSourceNotices(unittest.TestCase):
         grant, = (g for g in packages[key]["protocolGrants"].values() if g["license"] == "LGPL-2.1-or-later")
         self.assertIn(b"GNU LESSER GENERAL PUBLIC LICENSE", members[grant["text"]])
         with self.assertRaisesRegex(ValueError, "not reviewed for this platform"):
-            portable.assemble("windows-arm64", HEAD, {key}, CURRENT)
+            portable.assemble("windows-arm64", HEAD, {key} | import_archive("windows-arm64"), CURRENT)
 
     def test_regenerated_inventory_and_target_graph_have_independent_pins(self):
         with tempfile.TemporaryDirectory() as work:
@@ -134,7 +180,8 @@ class RegeneratedSourceNotices(unittest.TestCase):
 class ReviewedSourceNotices(unittest.TestCase):
     def test_brotli_original_and_supplemental_grants_on_both_portable_targets(self):
         for target in portable.BASELINES:
-            files, records, _ = portable.assemble(target, HEAD, portable.BROTLI_PACKAGES, BASELINES / (target + ".zip"))
+            revision = PREVIOUS_WINDOWS_REVISION if target.startswith("windows-") else HEAD
+            files, records, _ = portable.assemble(target, revision, portable.BROTLI_PACKAGES, BASELINES / (target + ".zip"))
             self.assertEqual(records.keys(), portable.BROTLI_PACKAGES)
             brotli = records["brotli-decompressor v6.4.2"]
             self.assertEqual(brotli["licenseDeclared"], "BSD-3-Clause OR MIT")
@@ -210,7 +257,8 @@ class ReviewedSourceNotices(unittest.TestCase):
         keys = {"hyper-util v0.1.21", "egui v0.37.0", "epaint v0.37.0", "unicode-bidi v0.3.18",
                 "immich-folder-watch-desktop v0.0.0", "granit-parser v2.2.0",
                 "ring v0.17.14", "libsqlite3-sys v0.40.0"}
-        members, packages, fonts = portable.assemble("windows-x64", HEAD, keys, BASELINES / "windows-x64.zip")
+        members, packages, fonts = portable.assemble("windows-x64", PREVIOUS_WINDOWS_REVISION, keys,
+                                                  BASELINES / "windows-x64.zip")
         self.assertEqual(packages.keys(), keys)
         self.assertNotIn("md-5 v0.11.0", packages)
         for key in ["hyper-util v0.1.21", "egui v0.37.0", "epaint v0.37.0", "unicode-bidi v0.3.18"]:
@@ -240,7 +288,7 @@ class ReviewedSourceNotices(unittest.TestCase):
         for key, message in [("md-5 v0.11.0", "not reviewed for this platform"),
                              ("ifw-combined-assessment v0.0.0", "Unreviewed portable Cargo packages")]:
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, message):
-                portable.assemble("windows-x64", HEAD, {key}, baseline)
+                portable.assemble("windows-x64", PREVIOUS_WINDOWS_REVISION, {key}, baseline)
 
 
 class SourceCredits(unittest.TestCase):

@@ -3,6 +3,7 @@ import argparse
 import gzip
 import hashlib
 import json
+import os
 import posixpath
 import re
 import shutil
@@ -19,6 +20,10 @@ WINDOWS_LAUNCHER_SOURCE = "rust/apps/windows-portable-start/main.rs"
 TARGETS = {
     "linux-x64": "x86_64-unknown-linux-gnu",
     "linux-arm64": "aarch64-unknown-linux-gnu",
+    "windows-x64": "x86_64-pc-windows-gnullvm",
+    "windows-arm64": "aarch64-pc-windows-gnullvm",
+}
+LAUNCHER_TARGETS = {
     "windows-x64": "x86_64-pc-windows-msvc",
     "windows-arm64": "aarch64-pc-windows-msvc",
 }
@@ -28,6 +33,19 @@ NOTICES = {
     "linux-x64": "9bc581c723cee10b8b09b5ff2a12b08d8797cd183f54a816e4602ab4c9d25024",
     "windows-x64": "f22e570504e3cfc892779afe05c08fa247e4cc0c35bbaccd5f359ac56de76a4c",
 }
+
+
+def application_target(platform, revision):
+    """Select the editor and worker ABI from the source commit, never from an unverified receipt."""
+    if platform in LAUNCHER_TARGETS:
+        if not re.fullmatch("[a-f0-9]{40}", revision):
+            raise ValueError("Expected the complete Windows compiler source revision")
+        marker = "tools/rust-qa/prototype/gnullvm_notices.py"
+        if not subprocess.check_output(
+                ["git", "--no-replace-objects", "ls-tree", "--name-only", revision, "--", marker], cwd=ROOT,
+                env=dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL=""), timeout=30):
+            return LAUNCHER_TARGETS[platform]
+    return TARGETS[platform]
 
 
 def linux_image(header, platform):
@@ -75,7 +93,7 @@ def windows_image(folder, archive, name, receipt_name, field, target):
     return receipt["revision"]
 
 
-def add_windows_launcher(stage, worker_archive, revision, target=TARGETS["windows-x64"]):
+def add_windows_launcher(stage, worker_archive, revision, target=LAUNCHER_TARGETS["windows-x64"]):
     # Historical worker archives predate the launcher. Use the source revision
     # to distinguish them from an incomplete current compiler artifact.
     tracked = subprocess.check_output(
@@ -89,6 +107,19 @@ def add_windows_launcher(stage, worker_archive, revision, target=TARGETS["window
     source = subprocess.check_output(["git", "show", revision + ":" + WINDOWS_LAUNCHER_SOURCE], cwd=ROOT)
     if manifest["sourceSha256"] != sha(source):
         raise ValueError("The launcher compiler receipt does not identify its source")
+
+
+def windows_programs(stage, platform, desktop_archive, worker_archive):
+    """Require one revision and the matching target for each of the three Windows programs."""
+    with zipfile.ZipFile(desktop_archive) as archive:
+        revision = json.loads(archive.read("compiler.json"))["revision"]
+    target = application_target(platform, revision)
+    desktop = windows_image(stage, desktop_archive, NAMES[0] + ".exe", "compiler.json", "executableSha256", target)
+    worker = windows_image(stage, worker_archive, NAMES[1] + ".exe", "build.json", "sha256", target)
+    if desktop != worker or desktop != revision:
+        raise ValueError("Worker and desktop have different source revisions")
+    add_windows_launcher(stage, worker_archive, revision, LAUNCHER_TARGETS[platform])
+    return revision
 
 
 def write_windows_zip(stage, out):
@@ -125,11 +156,7 @@ def main():
         stage = Path(tmp) / f"immich-folder-watch-{args.platform}"
         stage.mkdir()
         if win:
-            desktop = windows_image(stage, args.desktop, NAMES[0] + ".exe", "compiler.json", "executableSha256", target)
-            worker = windows_image(stage, args.worker, NAMES[1] + ".exe", "build.json", "sha256", target)
-            if desktop != worker:
-                raise ValueError("Worker and desktop have different source revisions")
-            add_windows_launcher(stage, args.worker, worker, target)
+            desktop = windows_programs(stage, args.platform, args.desktop, args.worker)
             (stage / "REVISION.txt").write_bytes((desktop + "\n").encode("ascii"))
         else:
             for source, name in zip((args.desktop, args.worker), NAMES, strict=True):

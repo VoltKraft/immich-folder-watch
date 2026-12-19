@@ -25,6 +25,8 @@ try:
     # product_directory uses the experimental upgrade family from the current MSI driver.
     sys.path.insert(0, str(fonts.QA/'prototype/msi'))
     import candidate
+    sys.path.insert(0, str(fonts.QA/'prototype'))
+    import gnullvm_notices as native
     sys.path.insert(0, str(fonts.QA))
     import kit_sources as kit_source
     from native_provenance import NINE_CREDITS, NINE_INVENTORY
@@ -524,7 +526,8 @@ def check_ring(files, row, notices, doc, revision, target):
     """Reconstruct the target selection and verify original and supplemental attributions separately."""
     rule = fiat.provenance.source_notices
     inputs = {path: sha(data) for path, data in files.items() if Path(path).suffix.lower() in rule.RING_INPUT_SUFFIXES}
-    selection = rule.ring_targets(files['build.rs'], inputs)[target]
+    # ring's reviewed assembly recipe is selected by OS and CPU for both Windows ABIs.
+    selection = rule.ring_targets(files['build.rs'], inputs)[target.replace('-gnullvm', '-msvc')]
     require(row['ringSourceInputs'] == inputs and row['ringTargetSelection'] == selection,
             'Wrong target-specific ring inputs for ' + target)
     metadata = fiat.metadata(fiat.RING, files, row, doc)
@@ -536,6 +539,38 @@ def check_ring(files, row, notices, doc, revision, target):
                 crateAuthors=[p for p in sorted(files) if 'authors' in p.lower()],
                 authorsSha256=sha(notices[AUTHORS]), authorsBytes=len(notices[AUTHORS]),
                 generatedInputs=len(selection['generatedFrom']), attributedFiles=evidence['attributedFiles'])
+
+
+def check_native(manifest, notices, doc, target, revision):
+    """Match the Windows runtime texts to Git, and the static and import edges to the programs."""
+    rows = [p for p in doc['packages'] if p['SPDXID'].startswith('SPDXRef-Native-')]
+    if not target.endswith('-gnullvm'):
+        require(not rows and 'nativeComponents' not in manifest, 'Unexpected Windows runtime inventory')
+        return
+    prefix = 'crates/' + native.crate_name(target) + '-0.52.6/'
+    originals = {prefix + name: notices[prefix + name] for name in native.LICENSES}
+    expected = native.add(originals, target, lambda p: fiat.provenance.git('cat-file', 'blob', revision + ':' + p))
+    require(manifest.get('nativeComponents') == expected and len(rows) == len(expected)
+            and all(notices.get(p) == data for p, data in originals.items()), 'Different Windows runtime notices')
+    ident = fonts.elf_fonts.sbom.ident
+    desktop, worker, _ = fonts.PROGRAMS[fonts.WINDOWS]
+    edges = Counter()
+    for name, info in expected.items():
+        ref = ident('Native', name)
+        row, = [p for p in rows if p['SPDXID'] == ref]
+        require(row['name'] == name and row['licenseConcluded'] == info['licenseConcluded']
+                and row['versionInfo'] == info['version'] and row['sourceInfo'] == info['source'],
+                'Different native source or terms for ' + name)
+        for exe in (desktop, worker):
+            image = ident('Executable', exe)
+            if name != 'windows-rs':
+                edges[image, 'STATIC_LINK', ref] += 1
+            elif exe == desktop or target.startswith('aarch64-'):
+                edges[ref, 'BUILD_DEPENDENCY_OF', image] += 1
+    actual = Counter((e['spdxElementId'], e['relationshipType'], e['relatedSpdxElement'])
+                     for e in doc['relationships'] if e['spdxElementId'].startswith('SPDXRef-Native-')
+                     or e['relatedSpdxElement'].startswith('SPDXRef-Native-'))
+    require(edges == actual, 'Different Windows runtime relationships')
 
 
 def check_texts(key, row, notices):
@@ -650,6 +685,7 @@ def inspect(raw, platform, revision, target, files, credits, excerpts, zbus):
             and namespace == f'https://github.com/VoltKraft/immich-folder-watch/spdx/{name}-{sha(body)}',
             'Unexpected portable SPDX identity')
     fonts.elf_fonts.sbom.validate_references(doc)
+    check_native(manifest, notices, doc, target, revision)
     review = projection_review(revision)
     rows = cargo_rows(manifest, doc['packages'], review=review)
     check_projections(manifest['packages'], notices, platform, revision, review)
@@ -726,6 +762,7 @@ def linux(archive, revision, arch, files, credits, excerpts, zbus):
                 experimental=facts['experimental'], commit=facts['commit']), common
 
 
+LLVM_MSI = '67f388ccdcbe3bd40b0c704c69f02ff137fc0590190f9bafee9bbd51157056f2'
 PRE_DOCUMENT_REVIEW = 'ddebb1f8a463b4f15ee1e1e5607a3b80d85ac676a954e92f5cc4febfa2ec6ba2'
 # The second revision shares the upgrade table checker with the fixture binder.
 # The third verifies the compiler identity and creator for the private SDK.
@@ -741,9 +778,9 @@ def installer_licenses(installer, installed, revision, arch, evidence):
     """Choose the expected decisions from the candidate's generator, independently of its report."""
     path = 'tools/rust-qa/prototype/msi/inventory.py'
     recipe = sha(fiat.provenance.git('cat-file', 'blob', revision + ':' + path))
-    require(recipe == PRE_DOCUMENT_REVIEW or recipe in DOCUMENT_REVIEWS, 'Review changed MSI license inventory')
+    require(recipe in {PRE_DOCUMENT_REVIEW, LLVM_MSI, *DOCUMENT_REVIEWS}, 'Review changed MSI license inventory')
     expected = dict.fromkeys(msi.build.FILES, UNKNOWN)
-    if recipe in DOCUMENT_REVIEWS:
+    if recipe != PRE_DOCUMENT_REVIEW:
         documents = msi.portable_documents(revision, arch, installed)
         require(all(evidence.get(k) == v for k, v in documents.items()), 'Different MSI document evidence')
         expected.update({'LICENSE': 'LicenseRef-FSF-Verbatim', 'README.md': 'AGPL-3.0-only',
@@ -754,6 +791,17 @@ def installer_licenses(installer, installed, revision, arch, evidence):
                 and grants[0]['licenseId'] == expected['LICENSE']
                 and grants[0]['extractedText'] == evidence['documentGrant'] == '\n'.join(text.decode().splitlines()[4:6]),
                 'Different FSF copying permission')
+    if recipe == LLVM_MSI:
+        proof = evidence.get('applications', {})
+        package, = installer['packages']
+        programs = {stem + '.exe' for stem in msi.build.EXES}
+        records = {stem + '-compiler.json' for stem in msi.build.EXES}
+        require(proof.get('target') == candidate.APPLICATION_TARGETS[arch]
+                and proof.get('sha256') == {n: installed[n]['sha256'] for n in programs | records | {NOTICE}}
+                and package.get('licenseDeclared') == 'AGPL-3.0-only'
+                and package.get('licenseInfoFromFiles') == [UNKNOWN], 'Different MSI application evidence')
+        expected.update(dict.fromkeys(records, 'NONE'))
+        expected['Start-Immich-Folder-Watch.exe'] = 'AGPL-3.0-only'
     expected[msi.MESSAGE] = 'AGPL-3.0-only'
     rows = {r['fileName']: r for r in installer['files']}
     require(len(rows) == len(installer['files']) and expected.keys() == installed.keys(),
@@ -782,7 +830,9 @@ def windows(archive, revision, arch, files, credits, excerpts, zbus):
     with ZipFile(original) as source:
         facts = json.loads(source.read('build.json'))
         companion = members(source.read('companion.zip'))
+    target = fonts.application_target(platform, revision)
     require(facts['revision'] == revision and facts['architecture'] == arch and facts['experimental'] is (arch != 'x64')
+            and facts.get('applicationTarget', facts['target']) == target
             and facts['target'] == candidate.TARGETS[arch] and facts['archiveSha256'] == sha(packed)
             and facts['sha256'] == facts['repeatedSha256'] == digest(image), 'Different MSI receipt')
     hashes, spdx = msi.portable_members(io.BytesIO(packed), facts)
@@ -794,7 +844,7 @@ def windows(archive, revision, arch, files, credits, excerpts, zbus):
     require(inventory['revision'] == revision and inventory['installed'] == installed
             and inventory['msiSha256'] == facts['sha256'] and inventory['portableSha256'] == sha(packed),
             'Different MSI inventory')
-    summary, common = inspect(raw, platform, revision, facts['target'], files, credits, excerpts, zbus)
+    summary, common = inspect(raw, platform, revision, target, files, credits, excerpts, zbus)
     installer = json.loads(companion['installer.spdx.json'])
     fonts.check_companion(installer, summary, installed)
     opened = installer_licenses(installer, installed, revision, arch, inventory['projectLicenseEvidence'])

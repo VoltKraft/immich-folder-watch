@@ -3,15 +3,18 @@ import io
 import json
 from pathlib import Path
 import struct
+import sys
+from types import SimpleNamespace
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import uuid
 import xml.etree.ElementTree as ET
 import zipfile
 
 import build
 import candidate
+import build_windows_launcher as starter
 import inventory
 
 
@@ -36,7 +39,17 @@ def pe(machine, *, messages=False):
     return bytes(data)
 
 
-def inputs(folder, arch, *, wrong_executable=False):
+def synthetic_programs(test, arch):
+    """The PE fixtures lack imports and real object maps. Exercise the ABI checks around both readers."""
+    image = pe(candidate.windows_codegen.MACHINES[candidate.TARGETS[arch]])
+    test.enterContext(patch.dict(starter.IMAGE_SHA256, {arch: inventory.sha(image)}))
+    test.enterContext(patch.object(starter, 'inspect_image', return_value=starter.IMPORTS))
+    validate = Mock()
+    test.enterContext(patch.dict(sys.modules, gnullvm=SimpleNamespace(validate=validate)))
+    return validate
+
+
+def inputs(folder, arch, *, wrong_executable=False, gnu=False):
     target = candidate.TARGETS[arch]
     codegen = candidate.windows_codegen
     machine = codegen.MACHINES[target]
@@ -49,12 +62,19 @@ def inputs(folder, arch, *, wrong_executable=False):
         executable_machine = 0x8664 if wrong_executable and stem == build.EXES[-1] else machine
         files[executable] = pe(executable_machine)
         record = dict(revision=REVISION, target=target, codegen=dict(linkerSha256=linker))
+        if gnu and executable != starter.BINARY:
+            record = dict(revision=REVISION, target=candidate.APPLICATION_TARGETS[arch], gnullvm={},
+                          compilerUnits=dict(binary=executable))
+        if gnu and executable == starter.BINARY:
+            record.update(sourceSha256=starter.SOURCE_SHA256, entryPoint='ifw_start', imports=starter.IMPORTS)
         record['executableSha256' if stem == 'immich-folder-watch' else 'sha256'] = inventory.sha(files[executable])
         compiler = files[stem + '-compiler.json'] = json.dumps(record).encode()
         programs[executable] = dict(sha256=inventory.sha(files[executable]), compilerReceiptSha256=inventory.sha(compiler))
     notices = io.BytesIO()
     with zipfile.ZipFile(notices, 'w') as archive:
         manifest = dict(platform='windows-' + arch, revision=REVISION, programs=programs)
+        if gnu:
+            manifest['nativeComponents'] = dict.fromkeys(('mingw-w64', 'libunwind', 'windows-rs'))
         archive.writestr('manifest.json', json.dumps(manifest))
         archive.writestr('portable.spdx.json', json.dumps(dict(name=prefix + '-' + REVISION)))
     files['third-party-notices.zip'] = notices.getvalue()
@@ -64,7 +84,7 @@ def inputs(folder, arch, *, wrong_executable=False):
         for name, data in files.items():
             archive.writestr(prefix + '/' + name, data)
     event = folder / 'message-resource'
-    event.mkdir()
+    event.mkdir(exist_ok=True)
     data = pe(machine, messages=True)
     (event / build.EVENT_DLL).write_bytes(data)
     dll = dict(name=build.EVENT_DLL, **candidate.MESSAGE['describe'](data), **candidate.MESSAGE['inspect'](data, target))
@@ -92,12 +112,28 @@ class PrivateInstaller(unittest.TestCase):
                     with patch.object(candidate.subprocess, 'check_output', side_effect=[REVISION, 'false', '100']):
                         return inventory.windows_recipe(Path(work), arch, REVISION, receipt, private=private)
 
-                old, new = recipe(False, guard), recipe(True, guard)
+                old = recipe(False, guard)
+                with self.assertRaisesRegex(ValueError, 'starter'):
+                    recipe(True, guard)
+                validate = synthetic_programs(self, arch)
+                inputs(Path(work), arch, gnu=True)
+                new = recipe(True, guard)
+                self.assertEqual(new['applicationTarget'], candidate.APPLICATION_TARGETS[arch])
+                self.assertEqual([call.args[1] for call in validate.call_args_list],
+                                 [candidate.APPLICATION_TARGETS[arch]] * 2)
+                with self.assertRaisesRegex(ValueError, 'native compiler'):
+                    recipe(False, guard)
+                worker = Path(work) / 'immich-folder-watch-worker.exe'
+                worker.write_bytes(pe(candidate.windows_codegen.MACHINES[candidate.TARGETS[arch]]))
+                for wrong in (dict(target=candidate.TARGETS[arch]),
+                              dict(target=new['applicationTarget'], compilerUnits=dict(binary='wrong.exe'))):
+                    with self.assertRaisesRegex(ValueError, 'LLVM-MinGW'):
+                        candidate.check_program(worker, wrong, arch, gnu=True)
                 self.assertEqual(new['sdkSha256'], candidate.PRIVATE_SDK)
                 self.assertEqual(old['sdkSha256'], build.WIX)
                 self.assertEqual(new['sourceBinder']['host'], 'x64')
                 self.assertNotEqual(new['packageCode'], old['packageCode'])
-                for field in ('productCode', 'upgradeCode', 'processGuard', 'files', 'templateSha256'):
+                for field in ('productCode', 'upgradeCode', 'processGuard', 'templateSha256'):
                     self.assertEqual(new[field], old[field])
                 with self.assertRaisesRegex(ValueError, 'native guard'):
                     recipe(True, None)

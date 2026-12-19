@@ -10,7 +10,7 @@ import tarfile
 import unittest
 import zipfile
 
-from replay import TARGET, check_kit, check_toolset, digest, unpack
+from replay import GNULLVM, HOST, TARGET, check_kit, check_toolset, compare_cross, cross, digest, unpack
 
 
 class WindowsSourceKitTests(unittest.TestCase):
@@ -210,6 +210,79 @@ class WindowsSourceKitTests(unittest.TestCase):
             (root / 'unexpected.crate').touch()
             with self.assertRaisesRegex(ValueError, 'differs'):
                 check_kit(root)
+
+    def test_mixed_kit_requires_two_cross_compiled_images_the_native_starter_and_host_projection(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            records = root / 'reference'
+            records.mkdir()
+            revision = 'a' * 40
+            recipe = dict(target=GNULLVM, starterTarget=TARGET, revision=revision)
+            original = {role: dict(target=target, revision=revision) for role, target in [
+                ('desktop', GNULLVM), ('worker', GNULLVM), ('starter', TARGET), ('worker-sources', HOST)]}
+
+            def restore(manifest, rows):
+                for name, row in rows.items():
+                    (records / (name + '.json')).write_text(json.dumps(row))
+                files = {'reference/' + path.name: digest(path) for path in records.iterdir()}
+                (root / 'kit.json').write_text(json.dumps(dict(manifest, files=files)))
+                return check_kit(root)
+
+            self.assertEqual(restore(recipe, original)['target'], GNULLVM)
+            for role, override in [('starter', dict(target=GNULLVM)), ('desktop', dict(target=TARGET)),
+                                   ('worker', dict(target=TARGET)), ('worker', dict(revision='b' * 40)),
+                                   ('worker-sources', dict(target=GNULLVM))]:
+                with self.subTest(role=role, override=override), self.assertRaises(ValueError):
+                    restore(recipe, {**original, role: {**original[role], **override}})
+            for manifest in [dict(recipe, starterTarget=GNULLVM), dict(target=TARGET, revision=revision)]:
+                with self.subTest(manifest=manifest), self.assertRaises(ValueError):
+                    restore(manifest, original)
+            with self.assertRaisesRegex(ValueError, 'Linux x64'):
+                cross(root, root, dict(target=TARGET), root)
+
+    def test_cross_build_accepts_path_dependent_rust_digests_but_checks_the_link_and_full_images(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            def prepare(program, filename, image, key):
+                output = root / ('prototype-' + program)
+                output.mkdir()
+                executable = output / image
+                executable.write_bytes(program.encode())
+                sha = digest(executable)
+                link = dict(replaySha256=sha, inputs={'libring.rlib': sha, 'libmsvcrt.a': sha, 'crt2.o': sha},
+                            objects=[dict(library='libring.rlib', object='native.o', objectSha256=sha, mappedBytes=20),
+                                     dict(library=None, object='crt2.o', objectSha256=sha, mappedBytes=22)],
+                            imports={'kernel32.dll': ['ExitProcess']})
+                row = dict(target=GNULLVM, compilerUnits=[program], gnullvm=link, **{key: sha})
+                (root / (program + '.json')).write_text(json.dumps(row))
+                current = output / filename
+                current.write_text(json.dumps(row))
+                return row, current, executable
+
+            prepare('desktop', 'compiler.json', 'immich-folder-watch.exe', 'executableSha256')
+            row, current, executable = prepare('worker', 'build.json', 'immich-folder-watch-worker.exe', 'sha256')
+            link = row['gnullvm']
+            link['inputs']['libring.rlib'] = '1' * 64
+            link['objects'][0]['objectSha256'] = '2' * 64
+            link['objects'].reverse()
+            current.write_text(json.dumps(row))
+            comparison = compare_cross(root, root)
+            self.assertTrue(comparison['desktop']['identicalReceipt'])
+            self.assertFalse(comparison['worker']['identicalReceipt'])
+            self.assertTrue(comparison['worker']['identical'])
+            for item, field, changed in [(row, 'compilerUnits', []), (link, 'replaySha256', '3' * 64),
+                                         (link['objects'][0], 'mappedBytes', 21), (link, 'imports', {}),
+                                         (link['objects'][0], 'objectSha256', '5' * 64),
+                                         (link['inputs'], 'libmsvcrt.a', '4' * 64)]:
+                previous, item[field] = item[field], changed
+                current.write_text(json.dumps(row))
+                with self.subTest(field=field), self.assertRaisesRegex(ValueError, 'worker'):
+                    compare_cross(root, root)
+                item[field] = previous
+            current.write_text(json.dumps(row))
+            executable.write_bytes(b'different')
+            with self.assertRaisesRegex(ValueError, 'worker differs'):
+                compare_cross(root, root)
 
     def test_vendor_extract_rejects_links_and_parent_paths(self):
         with tempfile.TemporaryDirectory() as temp:

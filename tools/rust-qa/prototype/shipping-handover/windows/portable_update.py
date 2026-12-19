@@ -3,6 +3,7 @@ from contextlib import closing
 import json
 import re
 from pathlib import Path, PureWindowsPath
+import runpy
 import sqlite3
 import sys
 
@@ -105,8 +106,16 @@ def verify(inputs, result, *, require_disabled_check=False):
         r['assetId'] for r in result['observations']['live']['rows'].values()}
     installer = result['runtimePrerequisite']
     assert installer['signature'] == 'Valid' and installer['sha256'] == donor['redistributableSha256'] and installer['exitCode'] == 0
-    assert all(image['runtime'].lower() == installer['systemDll'].lower() for session in result['sessions']
-               for image in session['runtimeImages'])
+    if donor.get('systemUcrt'):
+        verify_images = runpy.run_path(str(Path(__file__).with_name('portable_runtime.py')))['verify_images']
+        vc = PureWindowsPath(installer['systemDll'])
+        assert vc == PureWindowsPath(r'C:\Windows\System32\vcruntime140.dll')
+        verify_images(configured, old['target'], vc)
+        for session in (opened, login, restarted):
+            verify_images(session, newer)
+    else:
+        assert all(image['runtime'].lower() == installer['systemDll'].lower() for session in result['sessions']
+                   for image in session['runtimeImages'])
     signin = result['windowsLogin']
     assert all(re.fullmatch(r'S-1-5-5-\d+-\d+', signin[key]) for key in ('previousLogon', 'currentLogon'))
     assert signin['previousLogon'] != signin['currentLogon']

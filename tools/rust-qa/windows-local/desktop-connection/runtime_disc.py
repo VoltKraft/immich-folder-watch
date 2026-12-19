@@ -1,7 +1,8 @@
-"""Stage whole portable archives and the pinned Microsoft installer for the clean-guest trial."""
+"""Stage the portable archives and include the Microsoft installer only for legacy trials."""
 import hashlib
 import json
 from pathlib import Path
+import runpy
 import shutil
 import zipfile
 
@@ -9,6 +10,7 @@ import zipfile
 OLD_REVISION = '232be0d66636c77c5d8ce756a8c21a63bbc0bd8b'
 OLD_ZIP = 'c938d7a057c181399c029331218758768685f7d3cb42443260909367a35d2c42'
 UPDATE_CONTROLS = {
+    '0caf81653c615fa148419f7e68d19b46aa8a39ba': '018fc3ae3b3668e01b55553a065157d7dc416f565f2c3716f7a932fe328a1348',
     '170eb55a178f121aa570d42730b572cfc4bf9093': 'b8fa6dcfc16b6400d06d31f4da1ab8de7a82872d492c2953077ff629b9643db8',
     '589014bd62d2fed1c67958b826e7429aeced0bf1': '2aae8a7b1de30c0b4a03389c8b4e2bb9022b8045b4a3af4c66dec699aae08bab',
     '6db0f777fa643773e802dbdd75d512fbf24802b5': '53fa0808f207b2d5c1ebc031c69f288641c7d3649094e9e0b2f504eb1de4b9be',
@@ -27,6 +29,7 @@ UPDATE_CONTROLS = {
     '6a25a83f9afa36127fb3617b2d3a152b0f38ed8a': '18f7ad016d02e13ff88fff5bde1c79b683ee5991fa530a4a3e16be6040316dbd',
 }
 UPDATE_RECEIPTS = {
+    '0caf81653c615fa148419f7e68d19b46aa8a39ba': 'af1fa446c99d2934f54801645f4b52442b0ccf45f729f0adcb827ab708d6b588',
     '170eb55a178f121aa570d42730b572cfc4bf9093': '4f3164164d952f8c597d7bdb4e6c13c4adc195fe4d463f1989144a515a59e18d',
     '589014bd62d2fed1c67958b826e7429aeced0bf1': '844f61cf10935643b015247f5f705a44665268c18537da030edfa76270eb7008',
     '6db0f777fa643773e802dbdd75d512fbf24802b5': 'f550e9460f2e8dc3db64a8821a858c282c63ff0efa4131b73cdbb1004a90cc1b',
@@ -74,7 +77,36 @@ def unpack(package, receipt, dest, files, *, launcher):
             files[dest.name + '/' + name] = digest
 
 
-def stage_packages(job, control, package, receipt, files, *, update=False):
+def uses_system_ucrt(app, receipt, imports):
+    metadata = {name: json.loads((app/(Path(name).stem + '-compiler.json')).read_bytes())
+                for name in (*PAIR, START)}
+    targets = {metadata[name]['target'] for name in PAIR}
+    if targets == {'x86_64-pc-windows-msvc'}:
+        return False
+    if (targets != {'x86_64-pc-windows-gnullvm'} or metadata[START]['target'] != 'x86_64-pc-windows-msvc'
+            or set(metadata[START]['imports']) != {'kernel32.dll', 'user32.dll'}):
+        raise ValueError('Expected the LLVM-MinGW pair and a starter without the VC download prompt.')
+    for name, info in metadata.items():
+        field = 'executableSha256' if name == PAIR[0] else 'sha256'
+        if info['revision'] != receipt['revision'] or info[field] != receipt['entries'][name]:
+            raise ValueError(f'Compiler receipt does not identify this package member: {name}')
+    probe = runpy.run_path(str(Path(__file__).resolve().parents[2]/'prototype/gnullvm.py'))['probe']
+    allowed = {dll + '.dll' for dll in probe.SYSTEM}
+    for name in PAIR:
+        dlls = {dll.lower() for dll in imports[name]}
+        if 'api-ms-win-crt-runtime-l1-1-0.dll' not in dlls or not dlls <= allowed:
+            raise ValueError(f'Unexpected runtime imports for {name}.')
+    return True
+
+
+def stage_ucrt(job, package, receipt, files, imports):
+    unpack(package, receipt, job/'app', files, launcher=True)
+    if not uses_system_ucrt(job/'app', receipt, imports):
+        raise ValueError('Use --runtime-control for an archived MSVC candidate.')
+    return dict(systemUcrt=True, launcherSha256=receipt['entries'][START])
+
+
+def stage_packages(job, control, package, receipt, files, imports, *, update=False):
     previous, receipt_file, _ = control
     old = json.loads(receipt_file.read_bytes())
     revision = old['revision']
@@ -87,6 +119,12 @@ def stage_packages(job, control, package, receipt, files, *, update=False):
         raise ValueError('Expected a pinned control archive with its double-build receipt and a newer candidate.')
     unpack(previous, old, job/'runtime-control', files, launcher=update)
     unpack(package, receipt, job/'app', files, launcher=True)
-    return dict(controlRevision=revision, controlPackageSha256=digest,
-                controlExecutables={n: old['entries'][n] for n in PAIR},
-                launcherSha256=receipt['entries'][START], redistributableSha256=REDIST)
+    system_ucrt = uses_system_ucrt(job/'app', receipt, imports)
+    if system_ucrt and not update:
+        raise ValueError('Use --system-ucrt for an LLVM-MinGW candidate on a fresh desktop.')
+    result = dict(controlRevision=revision, controlPackageSha256=digest,
+                  controlExecutables={n: old['entries'][n] for n in PAIR},
+                  launcherSha256=receipt['entries'][START], redistributableSha256=REDIST)
+    if system_ucrt:
+        result['systemUcrt'] = True
+    return result
