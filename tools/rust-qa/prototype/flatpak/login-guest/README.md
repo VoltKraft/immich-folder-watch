@@ -278,3 +278,13 @@ Preserve `prepared.json`, `inputs.sha256`, `events.jsonl` and the final
    peer returns the same ID as a duplicate for a replay of the exact first
    original. Record the rows after the 55-second wait and Quit. A missing
    checkpoint or an additional POST still fails validation.
+
+The `saved` event records both uploadNew journal slots after logout and
+before the third login. Compare the highest valid generation with the
+slots after Quit. For each synthetic name the observer compares the root
+identity and the file stamp, including Linux change time. A name match
+alone cannot identify a replacement. The diagnostic checks the slot
+format, sequence and checksum. The worker owns source and account checks.
+On timeout, distinguish a missing first mapping from a missing arrival
+and compare the worker state before Quit, answered pings, probes and
+refusals. Keep the 55-second limit and the original transfer assertions.

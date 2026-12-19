@@ -2,8 +2,10 @@
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import select
+import struct
 import time
 
 
@@ -15,6 +17,38 @@ def originals(folder, fixture):
         assert path.is_file() and not path.is_symlink() and path.read_bytes() == body
         result[name] = dict(inode=path.stat().st_ino, sha256=hashlib.sha256(body).hexdigest())
     return result
+
+
+def pending_state(profile, folder, fixture):
+    """Observe the two uploadNew slots only after the watcher has exited."""
+    def identity(info):
+        return struct.pack(">II", os.major(info.st_dev), os.minor(info.st_dev)) + info.st_ino.to_bytes(16, "big")
+
+    root = identity(folder.stat())
+    expected = {}
+    for name in fixture.FILES:
+        info = (folder/name).stat()
+        change = struct.pack(">qq", *divmod(info.st_ctime_ns, 1_000_000_000))
+        expected[hashlib.sha256(name.encode()).digest()] = (
+            name, hashlib.sha256(root + identity(info) + change).digest())
+    slots = []
+    for path in sorted(profile.glob("upload-new-*.pending")):
+        assert len(slots) < 2 and not path.is_symlink() and path.is_file()
+        assert path.stat().st_nlink == 1 and path.stat().st_size <= 80 + 120 * len(expected)
+        data = path.read_bytes()
+        generation = int.from_bytes(data[40:48], "big")
+        if (len(data) < 80 or (len(data)-80) % 120 or data[:8] != b"IFWNEW01"
+                or not generation or path.name != f"upload-new-{data[8:40].hex()}-{generation % 2}.pending"
+                or hashlib.sha256(data[:-32]).digest() != data[-32:]):
+            slots.append(dict(valid=False))
+            continue
+        rows = []
+        for offset in range(48, len(data)-32, 120):
+            row = data[offset:offset+120]
+            name, stamp = expected.get(row[56:88], ("unknown", None))
+            rows.append(dict(name=name, root=row[32:56] == root, stamp=row[88:] == stamp))
+        slots.append(dict(valid=True, generation=generation, rows=rows))
+    return slots
 
 
 def snapshot(profile, folder, fixture):
@@ -52,7 +86,7 @@ def observe(name, value, app):
     import editor_disconnect as fixture
     profile, folder, trial = app.PROFILE, app.PHOTO.parent, app.trial
     if name == "snapshot":
-        return snapshot(profile, folder, fixture)
+        return dict(snapshot(profile, folder, fixture), pending=pending_state(profile, folder, fixture))
     import login_profiles as login
     from session import wait_for
     shell = app.running_shell()
@@ -95,12 +129,15 @@ def observe(name, value, app):
     try:
         wait_for(lambda: len(login.rows(profile)) == 2, 55, "Second mapping did not complete")
     except TimeoutError:
+        worker = process_sample(owner["worker"])
         login.send(owner["name"], "quit")
         login.wait_quit(owner)
-        return dict(incomplete=snapshot(profile, folder, fixture))
+        return dict(incomplete=snapshot(profile, folder, fixture), workerBeforeQuit=worker,
+                    pending=pending_state(profile, folder, fixture))
     login.send(owner["name"], "quit")
     login.wait_quit(owner)
     result["firstRestart"] = snapshot(profile, folder, fixture)
+    result["pending"] = pending_state(profile, folder, fixture)
     report = trial.installed_worker("scan")
     result["scan"] = {k: report[k] for k in ("uploaded", "downloaded", "failed", "pending")}
     result["secondRestart"] = snapshot(profile, folder, fixture)
@@ -251,14 +288,18 @@ def run(boot, first, shell, install):
         release_after_logout(peer, boot, second, owner, fixture)
         departed(boot, second, owner)
         state = boot.user("snapshot")
-        boot.marker("saved", posts=peer.posts.copy(), mappings=len(state["rows"]), reply=peer.write)
+        boot.marker("saved", posts=peer.posts.copy(), mappings=len(state["rows"]), reply=peer.write,
+                    pending=state.get("pending"))
+        pings, probes = len(peer.answered), len(peer.probes)
         assert peer.posts == [fixture.FIRST]
         third = boot.next_graphical(second["Id"])
         boot.marker("third-session", session=third["Id"])
         restarted = boot.user("verify", session=third)
         if len(state["rows"]) != 1 or "incomplete" in restarted:
-            boot.marker("failed", error="MissingCheckpoint", posts=peer.posts.copy(),
-                        afterExit=state, reopened=restarted)
+            boot.marker("failed", error="MissingCheckpoint" if len(state["rows"]) != 1 else "MissingArrival",
+                        posts=peer.posts.copy(), afterExit=state, reopened=restarted,
+                        newPings=len(peer.answered)-pings, newProbes=len(peer.probes)-probes,
+                        refusals=len(peer.refusals))
             raise AssertionError("Missing mapping at session boundary")
         assert peer.posts == [fixture.FIRST, fixture.LATE]
         outcome = dict(first=first, second=second, third=third, gnome=shell, installed=install, enabled=enabled,

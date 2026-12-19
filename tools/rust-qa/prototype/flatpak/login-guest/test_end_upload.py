@@ -1,10 +1,12 @@
 """Offline-only checks using temporary files, in-memory events and local pipes."""
 from contextlib import nullcontext
 from email.message import Message
+from hashlib import sha256
 import io
 import json
 import os
 from pathlib import Path
+import struct
 import sys
 import tempfile
 import threading
@@ -242,6 +244,41 @@ class PermissionRequests(unittest.TestCase):
 
 
 class Supervisor(unittest.TestCase):
+    def test_pending_slots_distinguish_unrecorded_and_replaced_arrivals(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = Path(tmp)
+            folder = profile/"photos"
+            folder.mkdir()
+            late = folder/"late.png"
+            late.write_bytes(b"synthetic")
+            fixture = SimpleNamespace(FILES={"late.png": late.read_bytes()})
+
+            def read():
+                return end_guest.pending_state(profile, folder, fixture)
+
+            def identity(info):
+                volume = (os.major(info.st_dev) << 32) | os.minor(info.st_dev)
+                return volume.to_bytes(8, "big") + info.st_ino.to_bytes(16, "big")
+
+            self.assertEqual(read(), [])
+            root = identity(folder.stat())
+            info = late.stat()
+            changed = struct.pack(">qq", *divmod(info.st_ctime_ns, 10**9))
+            stamp = sha256(root + identity(info) + changed).digest()
+            row = bytes(32) + root + sha256(b"late.png").digest() + stamp
+            for generation, entries in ((2, b""), (3, row)):
+                payload = b"IFWNEW01" + bytes(32) + generation.to_bytes(8, "big") + entries
+                path = profile/f"upload-new-{'00'*32}-{generation%2}.pending"
+                path.write_bytes(payload + sha256(payload).digest())
+            self.assertEqual(read(), [dict(valid=True, generation=2, rows=[]),
+                                      dict(valid=True, generation=3,
+                                           rows=[dict(name="late.png", root=True, stamp=True)])])
+            late.rename(folder/"old.png")
+            late.write_bytes(fixture.FILES[late.name])
+            self.assertFalse(read()[1]["rows"][0]["stamp"])
+            path.write_bytes(payload + bytes(32))
+            self.assertEqual(read()[1], dict(valid=False))
+
     def test_dead_process_is_not_a_live_worker_even_when_proc_still_exists(self):
         stat = "12 (worker (name)) Z " + "0 " * 48 + "15\n"
         with patch.object(Path, "read_text", return_value=stat):

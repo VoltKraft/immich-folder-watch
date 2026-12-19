@@ -52,6 +52,10 @@ selects the current package revision. Its three host tests passed.
 
 [Both offline Windows rebuilds](#offline-windows-zip-and-msi-at-56a25007) reproduced the original ZIP and MSI. The packaged guide needs the linked correction.
 
+[Six WPF snapshot cases and Linux recovery](#wpf-imports-and-linux-recovery-at-56a25007) passed. Two Linux .NET readers checked six exports each. Both power-loss sequences passed.
+
+**[The GNOME logout trial](#gnome-logout-with-a-late-arrival-at-56a25007) failed.** The third login missed the late upload. The ordinary login trial with Immich passed.
+
 ### Package controls at 6db1b8ec
 
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958277)
@@ -24756,6 +24760,78 @@ These archived packages retain the original text.
 | `win-offline-review-01/controls.json` | `795a9eb3238d2531cfa60b5a06bcda11a9a5af8bb4cfd6ceb03edd795631b80f` |
 | `license-msi-review-01/evidence.sha256` | `4f61edc397c00775d6f5aaa04deeba8841219f5bebd47c626da4466871525e8a` |
 | `license-msi-review-01/out-01.json` | `d36c140b55f5fe8123e168e1741c19bbbc97e3f8f7fff8e4291e4db94f0561ad` |
+
+### WPF imports and Linux recovery at 56a25007
+
+Two clean WPF installations supplied four and two encrypted snapshot
+restores on Windows x64. All six passed the native verifier and replay
+with zero retries. The first group covered desktop and checkpoint return,
+rollback journal recovery, batching and contrast. The second compared
+512 and 513 album directories and 100,000 and 100,001 sync entries with
+earlier workers. Each second profile import retained 23 prior files and
+four asset IDs. Cancellation, confirmation, the stale login and reopening
+sent no photos. Each new arrival uploaded once. Both bases and all six
+children recorded clean removal and key destruction.
+
+On Linux the two 235-file input sets used separate .NET Core libraries.
+Each reader checked six exports with 28 operations. Eight recovery
+controls, both overlapping mounts and four divergent YAML and WAL
+histories passed. Detaching and reattaching the test ext4 volume gave
+mount IDs 218 and 409 with the same filesystem and original identities.
+
+The signed Noble base passed signature, direct and buffered reads and
+image checks. Each of the two power-loss sequences reused its own pair
+of writable volumes across three boots. Both first cuts followed import.
+The second cuts followed either the saved upload or acceptance while the
+response was withheld. Recovery kept both mappings. Each last scan found
+two unchanged files and no transfers. The full manifests and independent
+readbacks were checked before the scratch copies were removed. The three
+retained directories occupy 648 KiB in total.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-guided-regular-01/verified.json` | `e78af6608e70de1017867bcb7c46375f08cea56fcd3fc25755c7dee7d1d293dc` |
+| `win-guided-repeat-01/verified.json` | `aba6fd9b90017f06f71da5318440cb3e07acdf0b6b30e9a034816cbaa4579064` |
+| `checkpoint-prep-01/trial-01/verified.json` | `3106927de45467081157af0ae73daa652cd39bbd59bb691577b3741d14c74c4e` |
+| `checkpoint-prep-01/trial-01/evidence.sha256` | `d5fec65bfc0c8466dc177267648394666dcd7eae76a38eaa762a3fcc3798450f` |
+| `ext4-guest-01-retained.sha256` | `a4911744e3ac9d407a4b24f54fa6b000d09be0ad6ef760467278bb68f7cf6102` |
+| `powercut-ack-01-retained.sha256` | `13f8ab83532de1f99f39d623321606fab1b7ce3ea4d6b6e3fa89043168bddeca` |
+| `powercut-lost-01-retained.sha256` | `74104163bf481291a70d10d790eab370146dbed30031b65ed08aa32099328ecd` |
+
+### GNOME logout with a late arrival at 56a25007
+
+The two-login Fedora 45 Live test passed with the installed Flatpak,
+one 378-byte upload and two original readbacks. The control used the
+private Immich relay and removed its temporary services. The ordinary
+verification digest is `01cfee27de2fdd60d9b329b503ccec27dbe462b7772ba0e183f8bbd0417a969e`.
+
+In a separate three-login run the pending ping closed after 172 ms.
+The upload socket was still open and the worker was alive. The private
+peer sent its response and the database retained the first row for
+`held.png`. On automatic startup after logout, `late.png` did not reach
+the upload parser within 55 seconds. The one mapping, account time,
+database inode and three original identities and digests remained the
+same through Quit. The original `MissingCheckpoint` diagnostic covered
+both failure points. The missing second arrival blocks qualification.
+
+The [guest observer](../tools/rust-qa/prototype/flatpak/login-guest/README.md#end-the-session-during-an-upload)
+now records the journal generations, name and stamp matches after exit,
+plus process and request counts on timeout. Fifty offline tests passed,
+including checks for a same-byte replacement and a bad checksum.
+Repeat on the original package with the same time and transfer limits.
+
+The separate guide generated from `0ca47a98` passed inspection of 25
+links. The original Windows guide reproduced exactly from `56a25007`.
+The two later Flatpak test helper changes under `rust/` prevent a
+combined guide and binary repack with the existing ancestry check.
+The archived downloads remain unchanged.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-guests-qa-01/ordinary-run-01.sha256` | `0a2bbb61e1f1e40e6e245db1b8b980aac3cbc35eb2b4345767a79907a07576e7` |
+| `gnome-guests-qa-01/logout-preflight-01.sha256` | `709ac10ae619ef5034e84e35f2c878427e716ec60580186e273d0dec9566bc71` |
+| `gnome-guests-qa-01/logout-run-01-failed.sha256` | `8d3a5d962c9557dfe6cff7a60ae3760f8b0f7cc118cbd02566c0a6ff369d0d82` |
+| `guide-0ca47a98.md` | `f4454015284cbc93fceca83d3ed8074e21c8864b0cfc537afec2d56f6c8e0855` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

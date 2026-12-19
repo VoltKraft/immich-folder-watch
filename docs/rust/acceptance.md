@@ -61,6 +61,10 @@ results are controls. Use the verified packages for native testing.
 
 [Both offline Windows rebuilds](../status.md#offline-windows-zip-and-msi-at-56a25007) reproduced the original ZIP and MSI. The packaged guide needs the linked correction.
 
+[Six WPF snapshot cases and Linux recovery](../status.md#wpf-imports-and-linux-recovery-at-56a25007) passed. Two Linux .NET readers checked six exports each. Both power-loss sequences passed.
+
+**[The GNOME logout trial](../status.md#gnome-logout-with-a-late-arrival-at-56a25007) failed.** The third login missed the late upload. The ordinary login trial with Immich passed.
+
 ### Package controls at 6db1b8ec
 
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958277)
