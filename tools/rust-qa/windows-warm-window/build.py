@@ -22,6 +22,7 @@ ORIGINALS = {
 }
 sys.path.insert(0, str(QA))
 from gui import source_profile
+from gui.startup import vendor
 from windows_observer import isolated_windows_vm
 import eframe_source
 from compiler_units import VARIANT_INPUTS, compiled_library, language_build, language_profile
@@ -102,17 +103,17 @@ def stage(project, *, canonical=None):
     shutil.copytree(canonical / "artifacts/text", gui / "artifacts/text")
     build = language_build(sha(canonical / "Cargo.lock"), sha(canonical / "Cargo.toml"))
     if build is not None:
-        from gui.startup import vendor
         yaml = canonical.parent / "yaml"
         copied = gui.parent / "yaml"
         shutil.copytree(yaml / "src", copied / "src")
         for name in ("Cargo.toml", "Cargo.lock"):
             shutil.copyfile(yaml / name, copied / name)
-        registry = ROOT / "artifacts/rust/assessment-cache/registry"
-        reviewed_directory = vendor.compiler_directory(registry, canonical, stock=not build.get("windowsYaml", False))
-        config = project / ".cargo"
-        config.mkdir()
-        vendor.configure_cargo_home(config, reviewed_directory)
+    registry = ROOT / "artifacts/rust/assessment-cache/registry"
+    stock = build is None or not build.get("windowsYaml", False)
+    reviewed_directory = vendor.compiler_directory(registry, canonical, stock=stock)
+    config = project / ".cargo"
+    config.mkdir()
+    vendor.configure_cargo_home(config, reviewed_directory)
     lifecycle = project / "rust/crates/desktop-lifecycle"
     shutil.copytree(canonical.parents[2] / "rust/crates/desktop-lifecycle", lifecycle)
     shutil.copyfile(canonical.parents[2] / "rust/Cargo.toml", project / "rust/Cargo.toml")
@@ -149,6 +150,15 @@ def feature_rows(manifest, target, env):
         name, version, *_ = package.split()
         rows.add((name, version.removeprefix("v"), tuple(sorted(filter(None, features.split(","))))))
     return sorted(rows)
+
+
+def canonical_feature_rows(staged_gui, target, env):
+    # The canonical manifest sits outside the staged project's .cargo ancestry.
+    # Select the same verified directory for both sides of the comparison.
+    config = staged_gui.parents[2] / ".cargo"
+    if not (config / "config.toml").is_file():
+        raise ValueError("Missing staged Cargo directory source for the ordinary GUI")
+    return feature_rows(GUI / "Cargo.toml", target, {**env, "CARGO_HOME": str(config)})
 
 
 def compiler_graph(messages, gui, selected, *, extra_local=None):
@@ -236,7 +246,7 @@ def main(target, *, isolated_vm=False, compile_only=False):
     if lock != policy["lockSha256"] or graph != policy["targetReportSha256"][target]:
         raise ValueError("The ordinary GUI compiler graph differs from the reviewed target")
     selected = feature_rows(gui / "Cargo.toml", target, env)
-    if (lock != ordinary["lockSha256"] or graph != ordinary["graphSha256"] or selected != feature_rows(GUI / "Cargo.toml", target, env)
+    if (lock != ordinary["lockSha256"] or graph != ordinary["graphSha256"] or selected != canonical_feature_rows(gui, target, env)
             or any(source_profile.tree_info(gui / "artifacts/text" / name) != info for name, info in approved["trees"].items())):
         raise ValueError("Unexpected package, feature or text engine change in the retained Windows graph")
     if not compile_only:

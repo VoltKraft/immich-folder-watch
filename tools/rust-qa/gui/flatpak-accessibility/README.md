@@ -109,7 +109,13 @@ SHA-256 `ea3d9c955078b75c4a9b05b35407eb8ab10b2373c61525a1fc2a1e4214954f9b`.
 The original and corrected directories use separate receipt-keyed locations.
 [Directory builder](../startup/vendor.py) · [Combined source preparation](../../combined-profile/sources.py).
 
-| Local source comparison | Result |
+Since `70c7c471`, both AccessKit selections also use the
+[reviewed AT-SPI backport](../../../../docs/rust/zbus-lockstep-resolution.md#reviewed-compiler-inputs).
+The corrected 382-crate GUI receipt is
+`6180fb196854c578a398941baffb13c57983db14814a7fc34d4a87c7d0fab2ac`.
+The historical comparison below used the original AT-SPI sources.
+
+| Historical local source comparison | Result |
 | --- | --- |
 | Registry compiler-tree digest for 28 files | `38ba18df2c350eee1ad11b89bad7f79f281a50e93bc3d30f19f14d62057662c8` |
 | Corrected 385-package GUI receipt file | `6a169a3b2c15a259d24ee23f10fc4625876808ae121e2edd15469ab1e96d0478` |
@@ -126,8 +132,9 @@ is `artifacts/rust/combined-profile/accesskit-source-registry-01/comparison.json
 SHA-256 `3de85efeb78c21a08bf11b83468c650f8a1c47ac7cfd2aa0f4e4d5c7bef1d2ca`.
 
 For the historical control, `compiler_directory(registry, gui, stock=True)`
-selects the original adapter. The standalone startup vendor CLI retains its
-historical default and accepts `--corrected` for the normal source selection.
+selects the original adapter. The standalone startup vendor CLI defaults to
+the stock adapter on the current lock. Use `--corrected` for normal compiler
+inputs or `--historical-startup` for the earlier 385-crate startup control.
 The [registry check](test_registry.py) accepts the original `.crate` as
 its sole argument. It compares both Cargo trees and rejects each swapped
 profile. A third modified file also failed verification after the test

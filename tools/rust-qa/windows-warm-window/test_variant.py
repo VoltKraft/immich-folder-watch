@@ -170,6 +170,13 @@ class WarmTests(unittest.TestCase):
             relative = "rust/apps/immich-folder-watch/src/linux_legacy.rs"
             self.assertEqual(builder.formatter_sources(gui), {relative: (builder.ROOT / relative).read_bytes()})
             builder.eframe_source.verify_lock(gui, builder.eframe_source.pins_for(builder.GUI))
+            env = dict(os.environ, PATH=str(builder.ROOT / "artifacts/rust/toolchain/bin") + os.pathsep + os.environ["PATH"],
+                       CARGO_HOME=str(Path(temp) / "empty-cargo-home"), CARGO_TARGET_DIR=str(Path(temp) / "target"))
+            for target in builder.TARGETS:
+                with self.subTest(target=target):
+                    ordinary = builder.canonical_feature_rows(gui, target, env)
+                    self.assertEqual(ordinary, builder.feature_rows(gui / "Cargo.toml", target, env))
+                    self.assertFalse(any(name.startswith("zbus-lockstep") for name, _, _ in ordinary))
             for name in ("src/windows_worker.rs", "src/windows_control_input.rs", "src/windows_tray.rs",
                          "src/windows_tray_state.rs", "src/windows_tray_shell.rs", "src/windows_tray_menu.rs",
                          "src/fonts.rs", "src/linux.rs", "src/tray-icon.argb"):
@@ -341,8 +348,13 @@ class WarmTests(unittest.TestCase):
                 'features=["Win32_UI_WindowsAndMessaging"]\n', encoding="utf-8")
             toolchain = builder.ROOT / "artifacts/rust/toolchain/bin"
             cargo = str(toolchain / ("cargo.exe" if os.name == "nt" else "cargo"))
+            from gui.startup import vendor
+            home = work / "cargo-home"
+            home.mkdir()
+            registry = builder.ROOT / "artifacts/rust/assessment-cache/registry"
+            vendor.configure_cargo_home(home, vendor.compiler_directory(registry))
             env = dict(os.environ, PATH=str(toolchain) + os.pathsep + os.environ["PATH"],
-                       CARGO_HOME=str(builder.ROOT / "artifacts/rust/assessment-cache"), CARGO_TARGET_DIR=str(work / "target"))
+                       CARGO_HOME=str(home), CARGO_TARGET_DIR=str(work / "target"))
             subprocess.run([cargo, "generate-lockfile", "--offline"], cwd=work, env=env, check=True)
             selected = tomllib.loads((work / "Cargo.lock").read_text(encoding="utf-8"))["package"]
             registry = {(p["name"], p["version"]): (p["source"], p["checksum"]) for p in packages if "source" in p}
