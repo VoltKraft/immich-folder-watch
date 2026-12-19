@@ -44,6 +44,122 @@ normalization. A direct download also counts as access under the
   Before distributing any such kit, supply the matching WiX sources,
   MS-RL and notices, and clear the other bundled build tools separately.
 
+## Resolving the operator question
+
+The shortest route for the current toolchain is to determine the basis
+for the actual use. Section 1 has **no monetary threshold**. It refers
+to generating revenue by the software. Section 2 does not state a
+specific price. Assess the entity behind the hosted downloads and each
+other party accessing the precompiled SDK, including private rebuilds.
+A future switch cannot settle an earlier download.
+
+| Fact established by the operator | Action |
+| --- | --- |
+| The use generates no revenue | Keep the reason, scope and applicable dates with the section 1 exemption. |
+| The user already pays separate support or maintenance fees to the maintainers | Verify the coverage period and relevant user under the other section 1 exemption. |
+| Revenue-generating use without that exemption | Establish the applicable terms and payment with the project under section 2. |
+| Uncertain coverage, including indirect revenue | Seek written clarification from the maintainers before relying on an exemption. |
+
+Keep contracts, receipts and financial details outside Git. A non-sensitive
+outcome can identify the tool version, covered use and decision. The
+checks below cannot establish anyone's financial or contractual status.
+No operator decision, payment or contact with maintainers occurred here.
+
+## Independent compilation for future builds
+
+Section 4 explicitly permits independent compilation. There is a concrete
+path for both targets. The [publish project](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/publish_t.proj#L9-L25)
+builds the .NET Framework 4.7.2 CLI for `win-x64` and `win-arm64` at
+the paths the Rust builder expects. The [pack project](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/pack_t.proj)
+includes the SDK. The following Windows trial is **not run**.
+
+1. Use a disposable Windows VM and a clean profile. The [WiX scripts](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/wix.cmd#L56-L73)
+   delete caches under the user profile. Follow the [6.0.2 prerequisites](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/README.md#prerequisites),
+   including VS 2022, v143 x64 and ARM64, .NET 6, .NET Framework targeting
+   packs and NuGet. Use the upstream Git history at the exact revision.
+   The [version initializer](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/internal/SetBuildNumber/SomeVerInit.verproj)
+   uses SomeVer 0.1.1 with a `v` tag prefix and an explicit restore source.
+   A source TAR alone lacks the Git history.
+2. Keep the [local build feed](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/nuget.config)
+   and the [build order](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/build_all.cmd).
+   Allow only reviewed external inputs. Reject downloads of WiX release
+   binaries during bootstrap. Check the restore logs, generated version
+   files and package hashes. Include DTF, API and Burn in the review.
+   A local repack of the vendor SDK would still use vendor binaries.
+3. In the VS developer command prompt, from that disposable WiX tree,
+   run the following after checking the feed configuration. Require
+   the exact Git revision, passing tests, a locally built SDK and both
+   CLI paths. Keep the NuGet archive and executable hashes.
+
+```bat
+git rev-parse HEAD
+git status --porcelain
+devbuild.cmd release
+dir build\artifacts\WixToolset.Sdk.*.nupkg
+certutil -hashfile build\wix\Release\publish\WixToolset.Sdk\tools\net472\x64\wix.exe SHA256
+certutil -hashfile build\wix\Release\publish\WixToolset.Sdk\tools\net472\arm64\wix.exe SHA256
+```
+
+4. Verify provenance from the build logs. Even local builds use the
+   [SDK template](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/WixToolset.Sdk/WixToolset.Sdk.nuspec)
+   naming the binary agreement. The [build defaults](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/Directory.Build.props#L36-L49)
+   distinguish development builds. A filename or EULA member alone
+   cannot establish who compiled the tool.
+5. For a qualified replacement, change the acquisition step and add a
+   separately pinned SDK identity for new receipts. Retain the original
+   pin for historical replay. The SDK digest contributes to the
+   [MSI package UUID](../../tools/rust-qa/prototype/msi/candidate.py).
+   Repeat both independent builds per target, MSI inventory and upgrade
+   pair checks, plus Windows x64 native acceptance. No tool was
+   substituted in the existing workflow.
+
+### Prebuilt files in the upstream tree
+
+Both [merge DLLs](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/Directory.Build.targets#L6-L16)
+and the two [validation databases](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/WixToolset.Core.Native/WixToolset.Core.Native.csproj#L13-L17)
+already exist in the source TAR. Each contains a Microsoft copyright
+notice. Each target's SDK directory has the corresponding `mergemod.dll`,
+`cubes/darice.cub` and `cubes/mergemod.cub` byte for byte. Treat their
+redistribution terms separately. Self-compiling WiX does not rebuild
+these files. The same issue applies to passing the full source TAR to
+others. For the product keep the SDK and offline tool media separate.
+Before any distribution, check that recipients can obtain the required
+build tools and complete application sources under the applicable terms.
+
+## Offline SDK and source check
+
+Use Python 3.11+, Bash and GNU coreutils with the two original private
+MSI ZIPs from the [candidate inputs](candidate-07e3a7ef-parity.md#prepare-the-private-inputs)
+and a local copy of the [pinned source TAR](https://codeload.github.com/wixtoolset/wix/tar.gz/b3f340393117094a75ea8ced77f2357e4aa095e7).
+Set `sources` to that file. Source SHA-256 must be
+`9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30`.
+The [checker](../../tools/rust-qa/prototype/msi/wix_license.py) uses the
+original archive list, reads the embedded receipts and compares license
+texts without downloading or executing WiX. For the optional full check
+set `sdk` to an already available, authorized local SDK copy.
+
+```bash
+set -euo pipefail
+area=artifacts/rust/prototype/07e3a7efc245916cccf2236985b6cb91d56fd93c/cloud-1219
+qa=tools/rust-qa/prototype/msi
+python3 -IB -m unittest discover -s "$qa" -p test_wix_license.py
+python3 -IB "$qa/wix_license.py" "$area/archives" "$sources" | sha256sum
+if [[ -n ${sdk:-} ]]; then
+  python3 -IB "$qa/wix_license.py" "$area/archives" "$sources" --sdk "$sdk" | sha256sum
+fi
+```
+
+Both comparisons passed on Linux, along with all six regression tests.
+The source and receipt report had SHA-256
+`765c741cfa8673b18dce1abaf2268fea77267ec117eabbcfe3cb2c54d093a743`.
+The full report had SHA-256
+`40c75045a5ef92eb9f2214893bcf94ea8c099bc29e23bffe26fb08b70234f8d3`.
+Both report `operatorStatus` as `unverified`. The full check compared
+187 SDK members, including 42 per selected CLI directory, with all
+twelve installed file digests and the guard in each MSI companion.
+No whole-file digest matched. This comparison does not address embedded
+fragments or replace the [installer extraction](#repeat-the-readback).
+
 ## Readback of both installers
 
 The only non-table streams were `prototype.cab`, `Binary.IfwProcessGuard`

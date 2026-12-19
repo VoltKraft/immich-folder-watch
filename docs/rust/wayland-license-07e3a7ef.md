@@ -30,8 +30,9 @@ In the first and third rows the Rust manifests and the XML terms both
 indicate MIT. For all other rows track the additional terms
 per file. The six aggregate Cargo entries still read `NOASSERTION`.
 The [decision reader](../../tools/rust-qa/prototype/offline/cargo_license_decisions.py)
-requires separate handling of protocol grants. Keep the six rows outside
-its count until that check binds the mixed terms and notices.
+requires separate handling of protocol grants. The [additional verifier](wayland-source-decisions.md)
+now binds the mixed grants and supplies six decisions to the combined
+report. These remain outside the original 177-source report.
 
 - All 101 XML checksums, license assignments, grant destinations and
   parent `CONTAINS` relationships matched the two portable SPDX documents.
