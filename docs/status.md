@@ -83,22 +83,38 @@ No genuine installed report was available for the new pair.
 
 ### License checks for 07e3a7ef
 
-The [package comparison](rust/cargo-notice-review-07e3a7ef.md) matched
-167 source decisions. Two runs reproduced the worksheet, decisions,
-ledger, source ranges, both tree reports and link summary byte for byte. The new [attribution supplement](rust/candidate-07e3a7ef-notices.md)
-provides additional upstream notices missing from the archives.
-Review the other 104 source keys, the separate program, runtime,
-installer and WiX terms and integrate required credits before any
-distribution decision. RI-AC09 remains open.
+**RI-AC09 remains open. Keep the packages private.** The
+[package comparison](rust/cargo-notice-review-07e3a7ef.md) matched 177
+of 271 source decisions after [ten more archive reviews](rust/cargo-license-decisions.md#sixth-review-of-ten-archives).
+Two source replays and two comparisons against the authenticated package
+worksheet produced identical respective reports. The original SPDX
+records remain unchanged. Resolve the [other 94 keys](rust/cargo-license-decisions.md#evidence-still-needed-for-94-source-decisions)
+and the executable, runtime and installer terms separately.
 
-The combined profile regenerated successfully. The prototype suite
-passed 96 of 104 tests. One needs Windows file locks and seven need the
-historical reviewed notice cache. All 23 combined-profile tests passed. The offline suite passed 218 of 224 tests including
-109 Cargo checks. The two namespace tests passed separately with the
-private assembly generator. Four checks still lacked historical inputs
-for `7dd1ec5`, `6a25a83` and `9b4e8e5`. Unrestricted module discovery also
-attempted to load two unrelated relink scripts under the same module
-name. The test-only pattern `*test*.py` selects both test naming forms.
+The [Linux inspection](rust/wayland-license-07e3a7ef.md) found the two
+KWin blur interfaces in both editors. Both workers had no matching
+descriptors. The [installer inspection](rust/wix-license-07e3a7ef.md)
+confirmed both project guards and identified three factual compiler
+receipts per MSI. Confirm the precompiled SDK agreement for the actual
+build operator, including the hosted builds.
+
+The [notice replay](rust/cargo-notice-review-07e3a7ef.md#replay-the-notice-generator)
+reproduced all four notice ZIPs byte for byte. A simulation added the
+[pinned source credits](../rust/audit/notices/portable-source-credits.md)
+for 40 Linux and 31 Windows inputs per architecture and a prominent
+LGPL reference on Linux. Keep these credits with the original
+[supplement](rust/candidate-07e3a7ef-notices.md). No new package build,
+installed notice verification or recipient relink was performed for
+these changes.
+
+The prototype suite passed 102 of 110 tests, including the private replay.
+One needs Windows file locks and seven need the historical reviewed notice
+cache. All 23 combined-profile and 70 MSI tests passed. The offline suite
+passed 221 of 227 tests including 112 Cargo checks. Both live namespace
+tests passed separately with the Debian 13 runtime and writable UID
+mapping. Four checks still lacked historical inputs for `7dd1ec5`,
+`6a25a83` and `9b4e8e5`. Use the test-only pattern `*test*.py` to
+select both test naming forms without importing unrelated relink scripts.
 
 The private transfer archive has SHA-256
 `47040c37106313f51f04d855dd49b61ae4e5ae8d0508a65778258b0650ab3874`.

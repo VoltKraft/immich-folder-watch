@@ -26,6 +26,15 @@ include an inventory of their executable hashes, compiled dependencies and
 embedded fonts in `third-party-notices.zip/portable.spdx.json`. For an existing installation,
 see [updating the portable app in a new directory](#update-a-portable-installation).
 
+Open `NOTICE.txt` inside `third-party-notices.zip` for additional source
+credits. The Linux editor uses Wayland bindings generated from KDE Plasma
+protocol definitions, including KWin blur (© 2015 Martin Gräßlin and Marco
+Martin). The protocol and its use here are covered by the GNU Lesser
+General Public License, version 2.1 or later. See
+`crates/wayland-protocols-plasma-0.3.12/plasma-wayland-protocols/LICENSES/LGPL-2.1-or-later.txt`
+inside the notice archive. The Linux source kit includes
+[relinking instructions](../../tools/rust-qa/prototype/offline/README.md#relink-the-desktop-with-changed-library-sources).
+
 The local GNOME x64 Flatpak uses the same application ID as the shipping
 .NET Flatpak and runs the Rust editor and worker inside the sandbox. Use
 a fresh GNOME test account or VM with Freedesktop Platform 26.08 for this

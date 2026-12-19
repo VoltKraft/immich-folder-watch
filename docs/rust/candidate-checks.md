@@ -6,6 +6,13 @@ The [current private handover](candidate-07e3a7ef-parity.md) selects
 separately from local Windows x64 and GNOME acceptance. Both native
 runs are **pending**. Prior results below are historical controls only.
 
+For RI-AC09 [repeat the notice checks](cargo-notice-review-07e3a7ef.md#replay-the-notice-generator)
+with the authenticated inputs. The supplemental document and Linux
+notice were tested in a separate simulation only. Check both installed
+copies after a fresh package build. Keep the [WiX operator evidence](wix-license-07e3a7ef.md)
+private and test [source access and relinking](wayland-license-07e3a7ef.md)
+from the recipient's materials. These checks remain open.
+
 ### Excluded package at 56a25007
 
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548905)

@@ -4,10 +4,12 @@ import json
 from pathlib import Path
 import subprocess
 import tempfile
+import tomllib
 import unittest
 from unittest.mock import patch
 
 import portable_notices as portable
+import portable_sbom
 
 
 ROOT = portable.ROOT
@@ -188,6 +190,79 @@ class ReviewedSourceNotices(unittest.TestCase):
                              ("ifw-combined-assessment v0.0.0", "Unreviewed portable Cargo packages")]:
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, message):
                 portable.assemble("windows-x64", HEAD, {key}, baseline)
+
+
+class SourceCredits(unittest.TestCase):
+    def setUp(self):
+        self.data = (portable_sbom.ROOT / portable_sbom.CREDIT_FILE).read_bytes()
+        self.crates = {}
+        for path in ('rust/Cargo.lock', 'rust/desktop/Cargo.lock'):
+            for row in tomllib.loads((portable_sbom.ROOT / path).read_text())['package']:
+                if 'checksum' in row:
+                    key = row['name'] + ' v' + row['version']
+                    self.crates[key] = dict(archiveSha256=row['checksum'])
+        self.windows = {k: v for k, v in self.crates.items() if k not in portable_sbom.LINUX_CREDITS}
+
+    def render(self, platform, members, crates):
+        def read(revision, filename):
+            self.assertEqual(revision, 'selected')
+            self.assertIn(filename, (portable_sbom.CREDIT_FILE, portable_sbom.FORMAT_SOURCE))
+            return (portable_sbom.ROOT / filename).read_bytes()
+        with patch.object(portable_sbom, 'uses_package_inventory', return_value=True), \
+                patch.object(portable_sbom.sbom, 'blob', side_effect=read):
+            return portable_sbom.additional_notices(platform, 'selected', members, crates)
+
+    def test_locked_sources(self):
+        sections = portable_sbom.credit_index(self.data, self.crates)
+        self.assertEqual(len(sections), 40)
+        self.assertEqual(sections['hyper-rustls v0.27.10'], 'hyper-tls stream wrapper')
+        self.assertIn(b'Copyright (c) 2017 Sean McArthur', self.data)
+        self.assertTrue(portable_sbom.LINUX_CREDITS <= sections.keys())
+
+    def test_changed_text_or_archive(self):
+        with self.assertRaisesRegex(ValueError, 'Changed source credits'):
+            portable_sbom.credit_index(self.data + b' ', self.crates)
+        self.crates['hyper-rustls v0.27.10']['archiveSha256'] = '0' * 64
+        with self.assertRaisesRegex(ValueError, 'Different credited Cargo source'):
+            portable_sbom.credit_index(self.data, self.crates)
+
+    def test_windows_guide_and_selection(self):
+        members = {}
+        sections, guide = self.render('windows-x64', members, self.windows)
+        self.assertEqual(members, {portable_sbom.CREDIT_PATH: self.data})
+        self.assertEqual(len(sections), 31)
+        self.assertIn(portable_sbom.CREDIT_PATH, guide)
+        self.assertNotIn(portable_sbom.LGPL, guide)
+        with self.assertRaisesRegex(ValueError, 'Conflicting'):
+            self.render('windows-x64', members, self.windows)
+        self.windows.pop('itoa v1.0.19')
+        with self.assertRaisesRegex(ValueError, 'coverage'):
+            self.render('windows-arm64', {}, self.windows)
+
+    def test_linux_requires_actual_blur_and_license(self):
+        grant = dict(license=portable_sbom.LGPL, text=portable_sbom.LGPL_PATH)
+        grants = {f'{i}.xml': grant for i in range(17)}
+        self.crates['wayland-protocols-plasma v0.3.12']['protocolGrants'] = grants
+        members = {portable_sbom.BLUR: b'xml', portable_sbom.LGPL_PATH: b'license'}
+        with patch.multiple(portable_sbom, BLUR_SHA=portable_sbom.sbom.sha(b'xml'),
+                            LGPL_SHA=portable_sbom.sbom.sha(b'license')):
+            grants['other.xml'] = grant
+            with self.assertRaisesRegex(ValueError, 'Wayland'):
+                self.render('linux-x64', members, self.crates)
+            grants[portable_sbom.BLUR] = grants.pop('other.xml')
+            for path in members:
+                with self.subTest(path=path), self.assertRaisesRegex(ValueError, 'Wayland'):
+                    self.render('linux-x64', {**members, path: b'changed'}, self.crates)
+            sections, guide = self.render('linux-arm64', members, self.crates)
+        self.assertEqual(len(sections), 40)
+        self.assertIn('KWin blur', guide)
+        self.assertIn(portable_sbom.LGPL_PATH, guide)
+
+    def test_historical_package_uses_no_current_credits(self):
+        with patch.object(portable_sbom, 'uses_package_inventory', return_value=True), \
+                patch.object(portable_sbom.sbom, 'blob', return_value=b'older format') as blob:
+            self.assertEqual(portable_sbom.additional_notices('linux-x64', 'old', {}, {}), ({}, ''))
+            blob.assert_called_once_with('old', portable_sbom.FORMAT_SOURCE)
 
 
 if __name__ == "__main__":

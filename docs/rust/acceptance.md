@@ -42,7 +42,7 @@ runs are **pending**. Prior results below are historical controls only.
 | SQLite and profile return | Two 320,000-row Rust copy probes, signed-worker snapshots and [nine independent C# reads](../status.md#packaged-worker-and-c-readback) passed. | Installed WPF and Flatpak transitions, NTFS and native recovery on both x64 platforms |
 | Desktop | Private portal tests and both hosted GNOME smoke tests passed. | Two timed Open logs trials, chooser and tray, accessibility, graphics and paired exchange |
 | Package verification | All [four packages and 20 archives](candidate-artifacts.md#upload-stop-at-07e3a7ef) passed. The two MSI upgrade inputs matched. | Both real MSI upgrades, repairs and removal, native offline rebuilds and signed Flatpak return |
-| RI-AC09 | [167 source decisions](cargo-notice-review-07e3a7ef.md), notices, five fonts, both MSI inventories and eight compiler package lists matched. | [Outstanding source decisions](cargo-license-decisions.md), [additional credits](candidate-07e3a7ef-notices.md), installer conclusions and WiX terms |
+| RI-AC09 | [177 source decisions](cargo-notice-review-07e3a7ef.md), notices, five fonts, both MSI inventories and eight compiler package lists matched. | [94 source decisions](cargo-license-decisions.md#evidence-still-needed-for-94-source-decisions), installed credits, [Linux relink materials](wayland-license-07e3a7ef.md), executable and runtime terms, [MSI conclusions and WiX operator terms](wix-license-07e3a7ef.md) |
 
 ### Excluded package at 56a25007
 

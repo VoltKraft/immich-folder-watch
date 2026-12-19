@@ -96,6 +96,9 @@ Replay the [Cargo source decisions](docs/rust/cargo-license-decisions.md)
 against the locked originals and the new package worksheet. Verify the
 [MSI document conclusions](tools/rust-qa/prototype/msi/inventory.md#portable-documents-in-the-guarded-installer)
 against the candidate's actual guide, license text, revision and digests.
+[Replay the supplemental credits](docs/rust/cargo-notice-review-07e3a7ef.md#replay-the-notice-generator)
+against the four original notice archives. Check the installed notice
+and Linux relink materials separately before distribution.
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check
 the SQLite and ring sources against their packaged notices.

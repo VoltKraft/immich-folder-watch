@@ -2,16 +2,16 @@
 
 The [four private packages](candidate-artifacts.md#upload-stop-at-07e3a7ef)
 use the same 271 distinct open Cargo keys across 916 target entries.
-The [source decisions](cargo-license-decisions.md) now cover 167 of
+The [source decisions](cargo-license-decisions.md) now cover 177 of
 those keys. The matching package comparison passed. The original SPDX
 still reports `NOASSERTION` for all 271. RI-AC09 remains open.
 
 | Target | Open Cargo entries | Source decisions matched | Open runtime entries | Open executables |
 | --- | ---: | ---: | ---: | ---: |
-| Linux x64 | 266 | 162 | 4 | 2 |
-| Linux ARM64 | 265 | 161 | 4 | 2 |
-| Windows x64 | 193 | 118 | 34 | 3 |
-| Windows ARM64 | 192 | 117 | 34 | 3 |
+| Linux x64 | 266 | 172 | 4 | 2 |
+| Linux ARM64 | 265 | 171 | 4 | 2 |
+| Windows x64 | 193 | 125 | 34 | 3 |
+| Windows ARM64 | 192 | 124 | 34 | 3 |
 
 Each portable package also has one open package entry. Both MSI files
 have seven open file records and one open installer record each. The
@@ -21,6 +21,68 @@ require confirmation. Both Flatpak reimports and both MSI extractions
 matched the corresponding notice and SPDX files. Five embedded font
 faces matched their expected sources. The separately regenerated combined
 profile inventory matched the original x64 Linux inventory byte for byte.
+
+## Findings that affect distribution
+
+- The [sixth archive review](cargo-license-decisions.md#sixth-review-of-ten-archives)
+  adds ten decisions. Each application build has fewer inputs than the
+  shared source set. Keep the 94 outstanding decisions separate from
+  notice coverage and the subset of inputs with retained code.
+- The [original notices](candidate-07e3a7ef-notices.md) omit specific
+  credits, including Sean McArthur's 2017 MIT line for the hyper-tls
+  adaptation in hyper-rustls. A missing line alone cannot establish
+  which source fragments reached a binary. Keep the
+  [additional source credits](../../rust/audit/notices/portable-source-credits.md)
+  with the private inputs. Some cover only documentation and fixtures.
+- Both [Linux editors](wayland-license-07e3a7ef.md) contain KWin blur
+  descriptors. The original XML and LGPL text are present. The initial
+  guide lacks a prominent notice. Check installed visibility, source
+  access and recipient relinking before any distribution.
+- Neither [MSI](wix-license-07e3a7ef.md) embeds the former WiX Util
+  action. The build operator must still establish how the precompiled
+  SDK terms apply. Three compiler receipts per installer support a
+  separate factual-file assessment. It does not cover the executables
+  or nested notice archive.
+
+## Replay the notice generator
+
+On Linux x64 use Python 3.11+, Git, GNU readelf, the
+[authenticated inputs](candidate-07e3a7ef-parity.md#prepare-the-private-inputs)
+and the [reviewed Cargo caches](codex-cloud.md#run-checks). Use the
+current observer checkout with the same lockfiles. The private test
+also needs the [combined inventory](../../.github/workflows/rust-candidate-linux.yaml)
+and font assets. Use a fresh output directory when regenerating them.
+Keep the original workflow archives read-only.
+
+```bash
+set -euo pipefail
+revision=07e3a7efc245916cccf2236985b6cb91d56fd93c
+area=artifacts/rust/prototype/$revision/cloud-1219
+review=artifacts/rust/combined-profile/runs/candidate
+if [[ ! -f $review/inventory.json ]]; then
+  python3 -B tools/rust-qa/combined-profile/run.py --output "$review"
+fi
+python3 -IB -m unittest discover -s tools/rust-qa/prototype -p test_portable_notices.py -k SourceCredits
+IFW_CREDIT_REPLAY="$area" python3 -IB -m unittest discover -s tools/rust-qa/prototype -p test_credit_replay.py -v
+```
+
+All five selection tests and the [four-target replay](../../tools/rust-qa/prototype/test_credit_replay.py)
+passed. Require a completed replay without skips. The historical path
+regenerated all four original notice ZIPs byte for byte. The simulation
+then substituted only the current notice generator source and credit
+document for the notice step in a temporary directory. The generator
+checked 40 archive identities on each Linux target and 31 on each Windows
+target. The shared document covers the union. The manifest maps selected
+inputs to sections. The SPDX comments and namespace changed. Original
+notices, program records, relationships and license conclusions matched.
+
+**No new installers or portable packages were built for this comparison.**
+For the next candidate, inspect the installed notice archive on both x64
+systems. Verify its digest against the portable copy, follow the guide
+to the credit sections and on Linux to the complete LGPL text. Repeat
+the per-target file review with the new digests and check the actual
+[relink materials](wayland-license-07e3a7ef.md). An old private package
+cannot establish that these changes reached the installed product.
 
 ## Compiler and link observations
 
@@ -91,7 +153,7 @@ sha256sum "$out"/*.json "$out/links/summary.json" "$out/ledger/ledger.json"
 
 | Report | Observed SHA-256 |
 | --- | --- |
-| decisions.json | `b2e681e590d4fcb456f5b9d0af7a7e1dbe28faaa37e421e8bf485c935427f2c2` |
+| decisions.json | `a8a0e2dde753d68a5dff00f9105dc61b2320a931c69ef77c3693ff2fe92f7e9b` |
 | ledger/ledger.json | `98d1b836796568ba5a26b1a7bf0910b0c610edb1e60801bc261927049885d946` |
 | single.json | `eec567565951d03d2cec8c09ef3d3eb951b8d52c926ce3ed54aaaec4ccea225d` |
 | remaining.json | `3161892f5bd4db71b16e092a175fcdfda596d872ac7edd43340dd76c12f57463` |
@@ -104,10 +166,10 @@ sha256sum "$out"/*.json "$out/links/summary.json" "$out/ledger/ledger.json"
 
 ## Before any distribution decision
 
-Resolve the [104 remaining sources](cargo-license-decisions.md#evidence-still-needed-for-104-source-decisions),
+Resolve the [94 remaining sources](cargo-license-decisions.md#evidence-still-needed-for-94-source-decisions),
 including the UAX #44 terms and inherited data. Check each additional
 credit in the [supplement](candidate-07e3a7ef-notices.md) against the
-corresponding distributed source and binary material. Integrate required
-credits in generated notices and review the executable, runtime and
+corresponding distributed source and binary material. Verify the resulting
+credits in installed notices and review the executable, runtime and
 installer licenses. New packages need their own checks. No supplement
 or source comparison changes the original archives or authorizes release.

@@ -19,6 +19,64 @@ LICENSE = 'AGPL-3.0-only'
 ROOT_ID = 'SPDXRef-PortablePackage'
 FORMAT_SOURCE = 'tools/rust-qa/prototype/portable_sbom.py'
 ROOT_PACKAGES = {NAMES[0]: 'immich-folder-watch-desktop', NAMES[1]: 'immich-folder-watch'}
+CREDIT_FILE = 'rust/audit/notices/portable-source-credits.md'
+CREDIT_PATH = 'repository/' + CREDIT_FILE
+CREDIT_SHA = '8ed259823c6ef0667d47c19a8596db4997ac58ebc5d9f318da7e07cdc9ce1ea6'
+LGPL = 'LGPL-2.1-or-later'
+PLASMA = 'crates/wayland-protocols-plasma-0.3.12/plasma-wayland-protocols/'
+BLUR = PLASMA + 'src/protocols/blur.xml'
+BLUR_SHA = 'a8a8aaf9f9284d55960b0ca628469cd7c06646a5d69c5362a03a525f0ea773b7'
+LGPL_PATH = PLASMA + 'LICENSES/' + LGPL + '.txt'
+LGPL_SHA = '1ccf09bf2f598308df4bed9cd8e9657dc5cd0973d2800318f2e241486e2edf3f'
+LINUX_CREDITS = {'async-broadcast v0.7.2', 'async-signal v0.2.14', 'crossbeam-utils v0.8.23',
+                 'fixedbitset v0.5.9', 'memmap2 v0.9.12', 'polling v3.11.0', 'thiserror v1.0.69',
+                 'toml_edit v0.25.19+spec-1.1.0', 'wayland-scanner v0.31.11'}
+
+
+def credit_index(data, crates):
+    """Match the reviewed document to exact Cargo inputs, including host and test source credits."""
+    sbom.require(sbom.sha(data) == CREDIT_SHA, 'Changed source credits require review')
+    text = data.decode()
+    headings = set(re.findall(r'^#{2,3} (.+)$', text, re.M))
+    rows = re.findall(r'^\| `([^|]+)` \| `([a-f0-9]{64})` \| ([^|]+) \|$', text, re.M)
+    sbom.require(len(rows) == len({row[0] for row in rows}) == 40, 'Different source credit table')
+    result = {}
+    for key, digest, section in rows:
+        sbom.require(section in headings, 'Missing credit section for ' + key)
+        if key in crates:
+            sbom.require(crates[key]['archiveSha256'] == digest, 'Different credited Cargo source: ' + key)
+            result[key] = section
+    return result
+
+
+def additional_notices(platform, revision, members, crates):
+    """Use only the binary revision's documentation. Preserve older archives byte for byte."""
+    if not uses_package_inventory(revision) or CREDIT_FILE.encode() not in sbom.blob(revision, FORMAT_SOURCE):
+        return {}, ''
+    data = sbom.blob(revision, CREDIT_FILE)
+    sections = credit_index(data, crates)
+    linux = platform.startswith('linux-')
+    expected = 40 if linux else 40 - len(LINUX_CREDITS)
+    sbom.require(len(sections) == expected and (linux or LINUX_CREDITS.isdisjoint(sections)),
+                 'Review changed source credit coverage for ' + platform)
+    sbom.require(CREDIT_PATH not in members, 'Conflicting portable credit inputs')
+    guide = f'Additional source credits and license terms are in {CREDIT_PATH}.\n'
+    grants = {path: grant['text'] for record in crates.values()
+              for path, grant in record.get('protocolGrants', {}).items() if grant['license'] == LGPL}
+    if linux:
+        sbom.require(len(grants) == 18 and grants.get(BLUR) == LGPL_PATH
+                     and sbom.sha(members.get(BLUR, b'')) == BLUR_SHA
+                     and set(grants.values()) == {LGPL_PATH} and sbom.sha(members.get(LGPL_PATH, b'')) == LGPL_SHA,
+                     'Review the Wayland LGPL notice for this platform')
+        guide += ('\nThe Linux editor uses Wayland bindings generated from KDE Plasma protocol definitions, '
+                  'including KWin blur (© 2015 Martin Gräßlin and Marco Martin). The protocol and its use here '
+                  'are covered by the GNU Lesser General Public '
+                  'License, version 2.1 or later (LGPL-2.1-or-later). See the license in this archive at\n'
+                  + LGPL_PATH + '\n')
+    else:
+        sbom.require(not grants, 'Unexpected Wayland LGPL input')
+    members[CREDIT_PATH] = data
+    return sections, guide
 
 
 def encoded(obj):
@@ -100,6 +158,7 @@ def create(stage, platform, revision, baseline, destination):
     members, crates, fonts = assemble(platform, revision, keys, baseline)
     if crates.keys() != keys:
         raise ValueError('The notice inventory differs from the observed Cargo packages')
+    credits, guide = additional_notices(platform, revision, members, crates)
     name = 'immich-folder-watch-' + platform
     packages = [sbom.package(ROOT_ID, name, 'ARCHIVE', LICENSE)]
     packages[0]['versionInfo'] = revision
@@ -123,6 +182,8 @@ def create(stage, platform, revision, baseline, destination):
                              info['licenseConcluded'], sbom.UNKNOWN if transformed else origin,
                              None if transformed else checksum)
         entry.update(versionInfo=version, sourceInfo=info['sourceInfo'])
+        if key in credits:
+            entry['licenseComments'] = f'Additional source credits in {CREDIT_PATH}, section {credits[key]}'
         packages.append(entry)
         for ref, grant in info.get('extractedLicenses', {}).items():
             if grants.setdefault(ref, grant) != grant:
@@ -195,10 +256,12 @@ def create(stage, platform, revision, baseline, destination):
     sbom.validate_references(document)
     manifest = dict(platform=platform, revision=revision, programs=programs, packages=crates, fonts=fonts,
                     notices={path: sbom.sha(data) for path, data in sorted(members.items())})
+    if credits:
+        manifest['additionalSourceCredits'] = dict(path=CREDIT_PATH, sections=credits)
     if members.keys() & {'manifest.json', 'portable.spdx.json', 'NOTICE.txt'}:
         raise ValueError('Original notice collides with package metadata')
     members.update({'portable.spdx.json': encoded(document), 'manifest.json': encoded(manifest),
-                    'NOTICE.txt': (name + ' at ' + revision + '\n\n'
+                    'NOTICE.txt': (name + ' at ' + revision + '\n\n' + (guide + '\n' if guide else '') +
                         'portable.spdx.json describes the programs in this package. The manifest lists their '
                         'SHA-256 digests, Cargo compiler inputs, OS imports, embedded fonts and original notices. '
                         'Build inputs include tools used only by the compiler host. Platform libraries are '
