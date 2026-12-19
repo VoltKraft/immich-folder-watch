@@ -49,6 +49,13 @@ their archives. Seven file conclusions and the installer remain open
 per MSI, as do WiX operator terms and actual candidate comparisons.
 RI-AC09 remains open.
 
+The private candidate jobs now check the packaged x64 Linux worker
+with both blocked writes and verify the four MSI document conclusions.
+The workflow suite passed 25 checks and skipped four PowerShell cases.
+The release workflow still requires `main`. Build both x64 targets and
+both experimental ARM64 packages at the same commit, then review their
+receipts before selecting native inputs. Never qualify `56a25007`.
+
 ## Cloud handoff after the upload stop fix
 
 Use the [Cloud instructions](rust/codex-cloud.md) on `rewrite/rust` and

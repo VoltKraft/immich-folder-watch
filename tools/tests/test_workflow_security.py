@@ -422,6 +422,12 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         self.assertIn('--ro-bind "$dir" /package --ro-bind tools/rust-qa/prototype /qa', disconnect[0])
         self.assertIn('> "$OUT/editor-disconnect.json"', disconnect[1])
         self.assertIn('artifacts/rust/candidate/editor-disconnect.json', disconnect[1])
+        boundary = disconnect[1].split("/qa/editor_stop_boundary.py /package/immich-folder-watch-worker", 1)
+        self.assertEqual(len(boundary), 2)
+        self.assertIn('bwrap --unshare-all --clearenv --die-with-parent --new-session', boundary[0])
+        self.assertIn('--ro-bind "$dir" /package --ro-bind tools/rust-qa/prototype /qa', boundary[0])
+        self.assertIn('> "$OUT/editor-stop-boundary.json"', boundary[1])
+        self.assertIn('artifacts/rust/candidate/editor-stop-boundary.json', boundary[1])
         self.assertIn('immich_server.py "$dir/immich-folder-watch-worker"', trial)
 
     def test_gnome_trials_use_only_same_run_x64_packages_and_retain_only_results(self):
