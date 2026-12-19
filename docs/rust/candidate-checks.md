@@ -1433,8 +1433,10 @@ the portable pair. Check physical removal and installed grants separately.
 
 #### Signed update at af03720d
 
-**Blocked pending a separate host helper.** The helper in the product
-source accepts successors through `07e3a7ef`. Reproduce the
+**Qualified host compilation and signed trial pending.** Use a separate
+helper checkout containing the reviewed change after `e3037f40`.
+The original package checkout accepts successors through `07e3a7ef`.
+At the observer root reproduce the
 [review proposal](../../tools/rust-qa/prototype/flatpak/README.md#authorize-an-installed-x64-successor)
 using the verified `inventory.json` (`$inventory`), its adjacent target
 graph, the offline crate and font caches and a full Git checkout.
@@ -1442,17 +1444,25 @@ graph, the offline crate and font caches and a full Git checkout.
 ```bash
 python3 -B "$fp/helper_pins.py" --revision "$revision" --receipt-sha256 "$receipt" \
   --archive "$archive" --bundle "$bundle" --notices "$inventory" --output "$results/update.patch"
-git apply --check "$results/update.patch"
+git apply --reverse --check "$results/update.patch"
+python3 tools/codex-cloud/ifw.py worker --bin immich-folder-watch-flatpak-upgrade
+helper_revision=$(git log -1 --format=%H -- rust/apps/immich-folder-watch/src/flatpak_upgrade/linux.rs)
+test -n "$helper_revision"
 sha256sum "$results/update.patch"
 ```
 
 The Cloud reimport matched OSTree commit
 `bed94374e30a3d6f2e53f377af2d7b76ea0d03339c3aa6a4b081db79ad4d9336`.
-The proposal passed `git apply --check` with SHA-256
+The patch passed `git apply --check` before application and
+`git apply --reverse --check` afterwards. Its SHA-256 is
 `da46b4ad0a31ba5db81122b2872f48270c3ce0850291dc466315989309bf9cd2`.
-It has not been applied. Review both Rust changes and run their tests
-before committing the helper on `rewrite/rust`. Set `helper_revision`
-to that separate reviewed commit.
+All 69 helper tests passed, including the initial selection and
+`07e3a7ef` to `af03720d` transition. Use the reviewed helper commit
+from this handover and confirm the printed patch hash. Stop if the
+checkout has later changes to the helper. The qualified Ubuntu build
+requires the original `ubuntu-base-24.04.5-amd64.tar.gz` and 108 compiler
+packages under `artifacts/rust/gui-noble-native`. Those inputs were
+absent in Cloud. Neither helper was built with those inputs here.
 Use the [qualified Ubuntu host compiler](../../tools/rust-qa/prototype/README.md)
 and [signed .NET 3.0.4 test origin](../../tools/rust-qa/prototype/shipping-handover/README.md#update-the-installed-rust-profile-a-second-time).
 Use the original [07e3a7ef x64 worker and Flatpak](candidate-artifacts.md#upload-stop-at-07e3a7ef)

@@ -37,6 +37,11 @@ failure. The experimental ARM64 scope ends at successful package builds.
   The OverlayFS control first stopped on download with less than 1 GiB
   free. With 1.6 GiB free, all three rollback refusals retained the late
   edits through two restarts without repeating a transfer.
+- The [separate upgrade helper](rust/candidate-checks.md#signed-update-at-af03720d)
+  now recognizes the authenticated x64 Flatpak as a first install or a
+  successor to `07e3a7ef`. All 69 Rust helper tests passed. The private
+  signed trial still needs the pinned Ubuntu compiler inputs and a local
+  GNOME session.
 - The Cloud Rust suite passed 782 tests at the package revision.
   Six required separate fixtures. The four TLS cases and private D-Bus
   log portal passed separately. The Job Notebook bind mount failed at
