@@ -2,16 +2,16 @@
 
 The [four private packages](candidate-artifacts.md#upload-stop-at-07e3a7ef)
 use the same 271 distinct open Cargo keys across 916 target entries.
-The [combined decisions](#review-of-the-last-41-keys) now cover 246 of
+The [combined decisions](#review-of-the-last-25-keys) now cover 254 of
 those keys. The matching package comparison passed. The original SPDX
 still reports `NOASSERTION` for all 271. RI-AC09 remains open.
 
 | Target | Open Cargo entries | Source decisions matched | Open runtime entries | Open executables |
 | --- | ---: | ---: | ---: | ---: |
-| Linux x64 | 266 | 241 | 4 | 2 |
-| Linux ARM64 | 265 | 240 | 4 | 2 |
-| Windows x64 | 193 | 173 | 34 | 3 |
-| Windows ARM64 | 192 | 172 | 34 | 3 |
+| Linux x64 | 266 | 249 | 4 | 2 |
+| Linux ARM64 | 265 | 248 | 4 | 2 |
+| Windows x64 | 193 | 181 | 34 | 3 |
+| Windows ARM64 | 192 | 180 | 34 | 3 |
 
 Each portable package also has one open package entry. Both MSI files
 have seven open file records and one open installer record each. The
@@ -22,11 +22,49 @@ matched the corresponding notice and SPDX files. Five embedded font
 faces matched their expected sources. The separately regenerated combined
 profile inventory matched the original x64 Linux inventory byte for byte.
 
+## Review of the last 25 keys
+
+Eight technical selections extend the previous 246. Review the
+following evidence before deciding which material can be shipped.
+
+| Evidence | Reviewed | Selected | Open |
+| --- | ---: | ---: | ---: |
+| [libc and the kernel contribution](cargo-libc-resolution.md) | 1 | 1 | 0 |
+| [ring and libm](cargo-math-resolution.md) | 2 | 1 | 1 |
+| [kurbo, naga and other data inputs](cargo-data-resolution.md) | 12 | 2 | 10 |
+| [arboard, eframe, rustls, serde-saphyr and five other adaptations](cargo-ports-resolution.md) | 9 | 4 | 5 |
+| [Archived lockstep source](zbus-lockstep-resolution.md) | 1 | 0 | 1 |
+| Total | 25 | 8 | 17 |
+
+1. [Upstream issue 5682](https://github.com/rust-lang/libc/issues/5682)
+   covers the exact 1,412 bytes found in four versions of libc. Select
+   MIT for the crate as maintained. The discussion does not explicitly
+   authorize downstream sublicensing of the adapted kernel source.
+   Keep the QNX binding in the original kit under separate review.
+2. The [source trial](source-kit-trial.md) exercises replacing those
+   helpers and omitting QNX, the five Intel comment lines in libm
+   and the optional [quick-xml table](quick-xml-resolution.md).
+   The historical quick-xml decision remains unchanged and is outside
+   the 25-key count. Reproducing the HTML table gives no new grant.
+3. Preserve the separate ShareAlike terms for the arboard X11 and
+   eframe macOS adaptations. Confirm compatibility, modification and
+   redistribution rights for each affected source and binary.
+4. The upstream zbus-xml-match default revision still matched
+   `a9503a385078a533e74b6940fd8f2825b32b91c3`. A repeat search of
+   both upstream issue trackers found no explicit historical grant.
+   The production graph already excludes this source. Keep all old
+   kits private.
+
+The [regular Linux check](license-build-dc7930a9.md) uses the original
+crate inputs and updated notices. The [WiX alternatives](wix-alternatives.md)
+leave earlier operator obligations open. No technical selection changes
+the package SPDX or clears RI-AC09.
+
 ## Review of the last 41 keys
 
-Two runs matched byte for byte. Of the 41 keys left by the
+Two runs with `--review-41` matched byte for byte. Of the 41 keys left by the
 [previous review](#review-of-the-last-94-keys), 16 now have a source
-selection. Each row covers a distinct group. The JSON report lists the
+selection. Each row covers a distinct group. That earlier report lists the
 25 remaining name and version pairs in `remainingSources`.
 
 | Evidence | Reviewed | Selected | Open |
@@ -45,14 +83,14 @@ or comments. The replay checks ten compiler library records across
 the four targets. None selected the optional `rdrand` backend. Check
 again after feature changes. This does not establish link retention.
 
-Prioritize [libc 0.2.191](cargo-native-followup.md#libc-02191).
+This earlier review flagged [libc 0.2.191](cargo-native-followup.md#libc-02191).
 Five comments and four checks match a Linux kernel Rust file marked
 GPL-2.0 without the syscall exception. Verify permission or replace
 the affected input before distribution. Also review the historical
 WHATWG grant for quick-xml. It does not expressly cover distribution.
 A source selection alone cannot clear even a source kit for sharing.
 
-The [new Linux x64 build](license-build-d382227f.md) includes 24 of
+The [earlier Linux x64 build](license-build-d382227f.md) includes 24 of
 these 25 open sources. Keep the four original reports unchanged.
 
 ## Review of the last 94 keys
@@ -87,7 +125,7 @@ preparing any future SPDX document.
 
 - The [sixth archive review](cargo-license-decisions.md#sixth-review-of-ten-archives)
   adds ten decisions. Each application build has fewer inputs than the
-  shared source set. Keep the 25 outstanding decisions separate from
+  shared source set. Keep the 17 outstanding decisions separate from
   notice coverage and the subset of inputs with retained code.
 - The [original notices](candidate-07e3a7ef-notices.md) omit specific
   credits, including Sean McArthur's 2017 MIT line for the hyper-tls
@@ -134,7 +172,7 @@ python3 -IB -m unittest discover -s tools/rust-qa/prototype -p test_portable_not
 IFW_CREDIT_REPLAY="$area" python3 -IB -m unittest discover -s tools/rust-qa/prototype -p test_credit_replay.py -v
 ```
 
-All eight selection tests and the [four-target replay](../../tools/rust-qa/prototype/test_credit_replay.py)
+All ten selection tests and the [four-target replay](../../tools/rust-qa/prototype/test_credit_replay.py)
 passed. Require a completed replay without skips. The historical path
 regenerated all four original notice ZIPs byte for byte. The simulation
 then substituted only the current generator and notice inputs for
@@ -145,7 +183,7 @@ target. The shared document covers the union. All targets also received
 [port](../../rust/audit/notices/ports-supplement.md),
 [data](../../rust/audit/notices/data-supplement.md) and
 [native](../../rust/audit/notices/native-supplement.md) notices,
-the four additional `*-followup.md` files in the same directory and
+the four `*-followup.md` and four `*-resolution.md` files in the same directory and
 the [GPL version 3 text](../../tools/rust-qa/storage-faults/windows-image/COPYING.dosfstools). The manifest maps selected
 inputs to sections. The SPDX comments and namespace changed. Original
 notices, program records, relationships and license conclusions matched.
@@ -170,7 +208,7 @@ The test uses temporary user directories and never installs the bundle.
 The Cloud replay passed in a networkless, unprivileged container with
 a read-only checkout and private temporary filesystems. The latest replay used
 the default icon validator sandbox. The separate [Linux x64 build
-and import](license-build-d382227f.md) passed with the same setting.
+and import](license-build-dc7930a9.md) passed with the same setting.
 No new MSI was built.
 
 For the next candidate, inspect the installed notice archive on both x64
@@ -246,12 +284,12 @@ python3 -IB "$qa/cargo_link_evidence.py" --revision "$revision" \
   "$area/verified.json" "$out/links"
 python3 -IB "$qa/wayland_decisions.py" --revision "$revision" --worksheet "$sheet" --sha256 "$digest" "$area/verified.json" > "$out/wayland.json"
 python3 -IB "$qa/cargo_followup.py" --worksheet "$sheet" --previous "$out/decisions.json" \
-  --wayland "$out/wayland.json" --rebuilt "$out/rebuilt.json" --verified "$area/verified.json" --review-41 > "$out/summary.json"
+  --wayland "$out/wayland.json" --rebuilt "$out/rebuilt.json" --verified "$area/verified.json" --review-25 > "$out/summary.json"
 python3 -IB - "$out/summary.json" <<'PYTHON'
 import json, sys
 with open(sys.argv[1]) as source:
     report = json.load(source)
-assert report['total'] == 246 and len(report['remainingSources']) == 25
+assert report['total'] == 254 and len(report['remainingSources']) == 17
 print(*report['remainingSources'], sep='\n')
 PYTHON
 sha256sum "$out"/*.json "$out/links/summary.json" "$out/ledger/ledger.json"
@@ -259,8 +297,9 @@ sha256sum "$out"/*.json "$out/links/summary.json" "$out/ledger/ledger.json"
 
 | Report | Observed SHA-256 |
 | --- | --- |
-| summary.json | `09fdb122aac10ea0fef2fe714b06d212d0c3990985e4fdc2f39426f79fa96cc4` |
-| Previous 230 decisions (omit `--review-41`) | `f510eb83cc692f7f3a221704166a718c7928372662278c3fb37888fa88dd8e0d` |
+| summary.json | `89645853428002f53fd1b9c5ff97eaf078ed1cc3db207e2a4f0b3aaa961d8e74` |
+| Previous 246 decisions (use `--review-41`) | `09fdb122aac10ea0fef2fe714b06d212d0c3990985e4fdc2f39426f79fa96cc4` |
+| Previous 230 decisions (omit both review flags) | `f510eb83cc692f7f3a221704166a718c7928372662278c3fb37888fa88dd8e0d` |
 | wayland.json | `e1cb774a04500a689d55df259e90788e62cf78dd3faae0df5290e39c12c49d6c` |
 | decisions.json | `a8a0e2dde753d68a5dff00f9105dc61b2320a931c69ef77c3693ff2fe92f7e9b` |
 | ledger/ledger.json | `98d1b836796568ba5a26b1a7bf0910b0c610edb1e60801bc261927049885d946` |
@@ -275,7 +314,7 @@ sha256sum "$out"/*.json "$out/links/summary.json" "$out/ledger/ledger.json"
 
 ## Before any distribution decision
 
-Resolve the [25 remaining sources](#review-of-the-last-41-keys).
+Resolve the [17 remaining sources](#review-of-the-last-25-keys).
 The [ICU4X decision](cargo-data-review.md#icu4x-software-and-data)
 covers the publisher's embedded comments only. It grants no general
 permission to copy the standalone Unicode reports. Check each additional

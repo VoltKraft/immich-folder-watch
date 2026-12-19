@@ -166,6 +166,9 @@ Keep both upstream notices for source and binary delivery regardless.
 
 ## Three source decisions still open
 
+This section records the earlier findings. See the later [libc](cargo-libc-resolution.md)
+and [ring and libm](cargo-math-resolution.md) reviews for the current decisions.
+
 The supplemental credits below cover known inputs only. They leave the
 following issues unresolved.
 

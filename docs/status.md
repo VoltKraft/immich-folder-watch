@@ -83,44 +83,48 @@ No genuine installed report was available for the new pair.
 
 ### License checks for 07e3a7ef
 
-**RI-AC09 remains open. Keep the packages private.** Two runs of the
-[41-source review](rust/cargo-notice-review-07e3a7ef.md#review-of-the-last-41-keys)
-matched. The 16 new selections bring the historical total to **246 of
-271**. Of the 25 remaining sources, prioritize the [libc kernel
-import](rust/cargo-native-followup.md#libc-02191). The three getrandom
-versions have MIT selections and ten checked compiler library records.
-All 271 original SPDX conclusions remain at `NOASSERTION`. Check
-source redistribution rights, including the [quick-xml data](rust/cargo-dictionary-followup.md),
-separately from executable, runtime and installer terms.
+**RI-AC09 remains open. Keep the packages private.** Starting at
+`ceb60330`, the [25-key review](rust/cargo-notice-review-07e3a7ef.md#review-of-the-last-25-keys)
+added eight source selections. Two runs matched **254 of 271** and
+listed the same 17 outstanding sources. Replaying the previous 246
+reproduced its original digest. The historical SPDX entries remain
+at `NOASSERTION`. Check the [ShareAlike adaptations](rust/cargo-ports-resolution.md),
+source redistribution rights and executable, runtime and installer
+terms separately.
 
-- The [AT-SPI backport](rust/zbus-lockstep-resolution.md) keeps
-  accessibility enabled and removes both lockstep crates and zbus_xml
-  from all four production locks and both new offline kits. The old
-  kits still contain the original sources. Their grant remains open.
-- The [WiX source probe](rust/wix-license-07e3a7ef.md#managed-source-build-on-linux)
-  built ten managed libraries and the CLI. Both installer templates
-  passed preprocessing. Compilation stopped at Windows path handling.
-  Native Windows compilation and the operator decision remain pending.
-- The [notice replay](rust/cargo-notice-review-07e3a7ef.md#replay-the-notice-generator)
-  reproduced four original ZIPs, tested eight supplemental documents
-  and passed the temporary Flatpak import with normal icon sandboxing.
-  The separate [Linux x64 build](rust/license-build-d382227f.md) passed
-  both imports with 16 matching files. It contains 24 of the 25 open
-  historical sources. No fresh Windows or ARM64 packages were built.
-  Check the [Wayland credits and relink](rust/wayland-source-decisions.md)
-  and installed notices on a new private pair before any distribution.
+- [libc 0.2.191](rust/cargo-libc-resolution.md) has a technical MIT
+  selection after verifying the upstream authors' discussion and
+  identical bytes across four versions. The scope of downstream rights
+  and QNX source delivery still need review.
+- The [private trial](rust/source-kit-trial.md) replaced the Linux
+  helpers, omitted QNX and removed the optional [quick-xml HTML data](rust/quick-xml-resolution.md)
+  and Intel quotation from libm. The Linux x64 build and synthetic
+  tests passed. The trial remains outside the original source kits.
+- For [WiX](rust/wix-alternatives.md), the 6.0.2 managed source probe
+  matched the earlier digest. The 5.0.2 comparison matched 109 symbols
+  per architecture in a modified fixture. The 7.0.1 managed source
+  build stopped at consent on both architectures. No consent was given.
+  No native SDK, MSI or operator qualification ran.
+- The [four-target replay](rust/cargo-notice-review-07e3a7ef.md#replay-the-notice-generator)
+  reproduced the original notice ZIPs and tested twelve supplemental
+  documents and the GPL text. The [Linux x64 build at dc7930a9](rust/license-build-dc7930a9.md)
+  matched 248 of 264 open Cargo keys. Both Flatpak imports matched
+  16 files with normal icon sandboxing. The [AT-SPI change](rust/zbus-lockstep-resolution.md)
+  keeps lockstep out of the new build. No new Windows or ARM64
+  packages were built. Verify installed credits, [Wayland recipient
+  relinking](rust/wayland-source-decisions.md) and native x64 acceptance
+  on a fresh pair.
 
-The seven Python suites reported 704 tests and 23 skips including two
-Windows subcases. The respective test and skip counts were prototype
-135/8, offline 251/6, MSI 80/0, combined profile 24/0, Flatpak 81/4,
-offline Windows 116/5 and ordinary profile 17/0. Two skipped assembly
-tests passed separately in the isolated Debian 13 run. Remaining skips
-need the historical caches, archived packages or guest records, Windows
-file locking, DVD tooling or PowerShell. The Cloud check and 778 selected
-Rust tests passed. Four deferred socket tests, the Job Notebook mount
-test and four portal tests passed separately. The portable and 320,000
-entry history tests passed. GUI and startup checks passed. The warm
-window suite passed 39 of 41 with two Windows-only skips.
+The Cloud check, 778 selected Rust tests, four deferred legacy socket
+cases, the Job Notebook mount test and six synthetic worker checks
+passed on the ordinary inputs. Portable tests passed 5, 6 and 9 cases
+plus the 320,000-row history comparison. The seven Python suites
+reported 721 tests and 23 skips including two Windows subcases.
+Test and skip counts were prototype 137/8, offline 261/6, MSI 85/0,
+combined profile 24/0, Flatpak 81/4, offline Windows 116/5 and
+ordinary profile 17/0. Two skipped assembly tests passed separately
+in isolation. Other skips require historical caches, archived packages,
+guest records, Windows file locking, DVD tooling or PowerShell.
 
 The private transfer archive has SHA-256
 `47040c37106313f51f04d855dd49b61ae4e5ae8d0508a65778258b0650ab3874`.

@@ -26,6 +26,10 @@ TABLES = ('reconstructed', 'ports', 'data', 'native')
 DECISIONS_SHA = '766fb5192b160a981b664c3f11bf8ed789670ff49175b8b8c4caecda9f58d9e4'
 FOLLOWUP = ('data', 'dictionary', 'native', 'ports')
 FOLLOWUP_SHA = 'e08c5846ee304e68635e590259d10a005db3a89b963b158e37993d888a203683'
+RESOLUTIONS = ('data', 'libc', 'math', 'ports')
+RESOLUTION_SHA = 'f4ad4bac884a181f76f6042f1561b43a6b2063d0072c5531e80d23b282f92e43'
+RING = 'ring v0.17.14'
+RING_GRANT = 'b3d734001a94efff3579978d953391aa7115f877657d25eb54037a43875d078a'
 WEBPKI = 'rustls-webpki v0.103.17'
 WEBPKI_GRANT = '5b698ca13897be3afdb7174256fa1574f8c6892b8bea1a66dd6469d3fe27885a'
 
@@ -52,11 +56,21 @@ def followup_decisions():
     return decisions(tables, FOLLOWUP_SHA)
 
 
+def resolution_decisions():
+    tables = {name + '-resolution': (earlier.ROOT / f'docs/rust/cargo-{name}-resolution.md').read_text(encoding='utf-8')
+              for name in RESOLUTIONS}
+    return decisions(tables, RESOLUTION_SHA)
+
+
 def primary_license(key, selected, digest, choice):
     # The literal plural disclaimer differs from the SPDX ISC template.
     if key == WEBPKI:
         require(selected == 'ISC' and digest == WEBPKI_GRANT, 'Different webpki grant')
         selected = 'LicenseRef-webpki-plural'
+    if key == RING:
+        require(selected == 'Apache-2.0 AND ISC' and digest == RING_GRANT, 'Different ring license index')
+        require({'Apache-2.0', 'ISC'} <= set(choice.split(' AND ')), 'Incomplete ring selection')
+        return
     require(selected in choice.split(' AND '), 'Primary grant absent from source decision for ' + key)
 
 
@@ -112,7 +126,7 @@ def inspect(key, raw, row, declared, decision, rebuilt):
                 ranges=sum(len(f['ranges']) for f in row['files'].values()), notices=len(row['notices']))
 
 
-def inventory(worksheet, previous, rebuilt, wayland, additions, verified=None, followup=None):
+def inventory(worksheet, previous, rebuilt, wayland, additions, verified=None, followup=None, resolution=None):
     review = worksheet['fileReview']
     remaining = set(previous['candidate']['remainingSources'])
     protocols = {k for k, r in review.items() if r['grants']}
@@ -122,7 +136,12 @@ def inventory(worksheet, previous, rebuilt, wayland, additions, verified=None, f
     if followup is not None:
         pending = remaining - protocols - additions.keys()
         require(len(pending) == 41 and followup.keys() <= pending, 'Different 41-key queue or overlapping decision')
-    reviewed = additions | (followup or {})
+    if resolution is not None:
+        require(followup is not None, 'Missing 41-key review')
+        unresolved = pending - followup.keys()
+        require(len(unresolved) == 25 and resolution.keys() <= unresolved,
+                'Different 25-key queue or overlapping decision')
+    reviewed = additions | (followup or {}) | (resolution or {})
     require(rebuilt['compilerTrees'].keys() == trees.GUI | trees.PATCHED, 'Different reconstruction set')
     locks = earlier.historical_locks(REVISION)
     cache = earlier.ROOT / 'artifacts/rust'
@@ -144,6 +163,8 @@ def inventory(worksheet, previous, rebuilt, wayland, additions, verified=None, f
     groups = {'previous': previous['records'], 'wayland': wayland['records'], 'additional': additions}
     if followup is not None:
         groups['followup'] = followup
+    if resolution is not None:
+        groups['resolution'] = resolution
     selected = {k: dict(group=v.get('group', group), sourceLicense=v['sourceLicense'],
                         archiveSha256=v['archiveSha256']) for group, rows in groups.items() for k, v in rows.items()}
     matched = Counter(target for k in selected for target in review[k]['targets'])
@@ -164,10 +185,12 @@ if __name__ == '__main__':
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--verified', type=Path, help='Read retired dependencies from the original verified kit')
     parser.add_argument('--review-41', action='store_true', help='Include verified decisions after the 230-source review')
+    parser.add_argument('--review-25', action='store_true', help='Include the 41-key and subsequent 25-key reviews')
     args = parser.parse_args()
     tables = {name: (earlier.ROOT / f'docs/rust/cargo-{name}-review.md').read_text(encoding='utf-8')
               for name in TABLES}
     data = {name: load(getattr(args, name), name) for name in PINS}
     report = inventory(**data, additions=decisions(tables), verified=args.verified,
-                       followup=followup_decisions() if args.review_41 else None)
+                       followup=followup_decisions() if args.review_41 or args.review_25 else None,
+                       resolution=resolution_decisions() if args.review_25 else None)
     print(json.dumps(report, indent=2, sort_keys=True))

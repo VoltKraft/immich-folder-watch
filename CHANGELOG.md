@@ -81,6 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Private Rust packages include the additional source credits for libc, ring, graphics libraries and adapted code, including the applicable ShareAlike terms.
 - Private Rust packages retain additional third-party credits and both FreeType grant editions. The desktop build keeps AT-SPI accessibility and leaves its XML validators out of production builds and offline source kits.
 - The Rust Flatpak installs the notice guide and full GPL and LGPL texts next to the third-party archive.
 - Private Rust packages include additional source credits and identify the LGPL terms for the Linux editor's KWin blur bindings.

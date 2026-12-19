@@ -33,6 +33,32 @@ class FollowupTests(unittest.TestCase):
                 review.inventory(dict(fileReview=files), previous, {}, dict(records=protocols), additions,
                                  followup={key: {}})
 
+    def test_review_25_requires_unresolved_keys_and_preserves_earlier_selections(self):
+        new = review.resolution_decisions()
+        self.assertTrue(new.keys().isdisjoint(review.followup_decisions()))
+        self.assertEqual(new['libc v0.2.191']['sourceLicense'], 'MIT')
+        self.assertNotIn('zbus-lockstep v0.5.2', new)
+        self.assertNotIn('quick-xml v0.41.0', new)
+        files = {str(i): {'grants': i < 6} for i in range(94)}
+        previous = dict(candidate=dict(remainingSources=list(files)), records={})
+        protocols = {k: {} for k, r in files.items() if r['grants']}
+        additions = {str(i): {} for i in range(6, 53)}
+        followup = {str(i): {} for i in range(53, 69)}
+        for key in ('0', '6', '53', 'outside'):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, '25-key queue'):
+                review.inventory(dict(fileReview=files), previous, {}, dict(records=protocols), additions,
+                                 followup=followup, resolution={key: {}})
+        with self.assertRaisesRegex(ValueError, 'Missing 41-key'):
+            review.inventory(dict(fileReview=files), previous, {}, dict(records=protocols), additions, resolution={})
+
+    def test_ring_requires_both_primary_terms_and_the_original_index(self):
+        choice = review.resolution_decisions()[review.RING]['sourceLicense']
+        terms = 'Apache-2.0 AND ISC'
+        review.primary_license(review.RING, terms, review.RING_GRANT, choice)
+        for digest, text in [('0' * 64, choice), (review.RING_GRANT, 'Apache-2.0'), (review.RING_GRANT, 'ISC')]:
+            with self.assertRaises(ValueError):
+                review.primary_license(review.RING, terms, digest, text)
+
     def test_literal_webpki_grant_is_bound_to_the_exact_archive_license(self):
         chosen = review.followup_decisions()[review.WEBPKI]['sourceLicense']
         review.primary_license(review.WEBPKI, 'ISC', review.WEBPKI_GRANT, chosen)

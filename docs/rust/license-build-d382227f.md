@@ -12,7 +12,7 @@ as independent evidence. This build has no matching Windows installer.
 | Flatpak | `f9dd21660e3fd693fe9b3ac28f67c60d9b07b5325d59aa90a1dc30c03749c0b2` |
 
 The 343 Cargo packages and five fonts matched the compiler and asset
-records. The ZIP has 1,908 members and the SPDX document has 457
+records. The ZIP has 1,908 indexed notices plus three metadata files and the SPDX document has 457
 package records. Of 264 Cargo keys with `NOASSERTION`, 240 match
 [historical source selections](cargo-notice-review-07e3a7ef.md#review-of-the-last-41-keys).
 The other 24 are the historical open list excluding zbus-lockstep.

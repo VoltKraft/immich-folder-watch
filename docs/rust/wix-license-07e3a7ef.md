@@ -7,6 +7,8 @@ custom action. The WiX binary agreement concerns the party obtaining
 or using the precompiled tool. It gives no basis for charging the users
 of these installers merely for installing Immich Folder Watch.
 
+For prospective SDK choices see the [comparison of WiX 5, 6 and 7](wix-alternatives.md).
+
 ## Which terms apply
 
 The [build workflow](../../.github/workflows/rust-candidate-windows.yaml)
