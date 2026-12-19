@@ -66,6 +66,26 @@ revision for both native handovers. The separate device recovery build
 now selects the same editor. All three source instrumentation tests
 passed. Do not mix the diagnostic executable into a package.
 
+### Additional source decisions and integrated tests
+
+Review of 24 more archives brings the source total to 114 of 271.
+The [decision table](rust/cargo-license-decisions.md) records the grants,
+retained notices and outstanding evidence for the other 157. The 100
+Cargo checks passed. Independent runs on the same locks produced SHA-256
+`56d6159cf0251a3b8501d34324de43f64f77817a7ee53e313131d6db828c9b0e`.
+These are source decisions. The package comparisons remain separate.
+
+The final debug build for the product sources in `07e3a7ef` passed the
+offline check, formatting, Clippy, 776 selected Rust tests, four separate
+HTTP cases and six loopback comparisons. The private namespace run passed
+the four deferred socket tests and one mount test. The additional portal
+test used a private bus. All 12 Stop observations in three runs reached
+the expected recovery state, including both blocked writes. Each first
+restart uploaded the late file once and the next uploaded nothing.
+The two large import probes repeated with the same reports after adding
+the blank-identity guards. These were isolated tests without a live user
+profile. The log comparison used a private journal receiver.
+
 ## Cloud handoff after the upload stop fix
 
 Use the [Cloud instructions](rust/codex-cloud.md) on `rewrite/rust` and

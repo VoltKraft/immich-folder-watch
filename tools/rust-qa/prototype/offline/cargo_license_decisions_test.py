@@ -16,10 +16,10 @@ class Decisions(unittest.TestCase):
     def test_decisions_are_pinned_to_the_reviewed_archives(self):
         table = audit.TABLE.read_text(encoding='utf-8')
         records = audit.decisions(table)
-        self.assertEqual(len(records), 90)
+        self.assertEqual(len(records), 114)
         self.assertEqual(records['self_cell v1.3.0']['sourceLicense'], 'Apache-2.0')
         self.assertEqual(records['cfg_aliases v0.2.2']['sourceLicense'], 'MIT')
-        self.assertNotIn('bytemuck v1.25.2', records)
+        self.assertEqual(records['bytemuck v1.25.2']['sourceLicense'], 'MIT')
         self.assertNotIn('zbus-lockstep v0.5.2', records)
         for changed in (table.replace('Apache | Apache-2.0', 'Apache | GPL-2.0-only'),
                         table.replace('anstyle v1.0.14', 'anstyle v1.0.15')):
@@ -35,6 +35,15 @@ class Decisions(unittest.TestCase):
         for changed in (terms.replace(b'shall be included', b'may be included'), terms[:-30]):
             with self.assertRaisesRegex(ValueError, 'Different MIT terms'):
                 audit.verify_grant('sample', decision, {'LICENSE-MIT': changed})
+
+    def test_optional_phrase_is_limited_to_the_reviewed_variant(self):
+        terms = b' '.join((audit.ROOT/'rust/audit/notices/accesskit-MIT').read_bytes().split())
+        changed = terms.replace(b'permission notice shall',
+                                b'permission notice (including the next paragraph) shall')
+        decision = dict(sourceLicense='MIT', grant='LICENSE-MIT')
+        audit.verify_grant('bytemuck v1.25.2', decision, {'LICENSE-MIT': changed})
+        with self.assertRaisesRegex(ValueError, 'Different MIT terms'):
+            audit.verify_grant('sample', decision, {'LICENSE-MIT': changed})
 
     def test_candidate_rejects_changed_coverage_and_source_evidence(self):
         key = 'sample v1.2.3'

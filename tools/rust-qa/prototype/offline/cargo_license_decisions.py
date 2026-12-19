@@ -19,9 +19,9 @@ finally:
 
 ROOT = native.QA.parents[1]
 TABLE = ROOT / 'docs/rust/cargo-license-decisions.md'
-TABLE_SHA = '42ae6a9955dd3d83b34839b746e08b03af486ce41a786d7208ddc24cc4695b7c'
-RECORDS_SHA = 'b383f6a65cc4bfda578f8682b1af6b9e20c7aff41f4364788f551ef5ae4586ff'
-TARGETS_SHA = '5fcc8941669ad0b54b1177a2ad16ae0bd70ae7fba71be701e2b6f4cbe9cb0ebf'
+TABLE_SHA = '3d18e740030a0a520de5c9e3386d462dc684d3d597352b9d07af158728380409'
+RECORDS_SHA = '427463ec383532f63b6bcad636d60fb7170c3b71f26efcebcde7b149429ba91e'
+TARGETS_SHA = '04b5a9b84c7e62fc51225af2792e79ed62efb6a67222c7a1474dbdb6c6c8e8ae'
 OPEN_KEYS_SHA = '9b5ff82caf14a811103454c42df252819827552e840378102d03e7b5ec1b8da2'
 
 
@@ -42,10 +42,27 @@ def verify_grant(key, decision, files):
     def normalized(data):
         return b' '.join(data.split())
 
-    actual = normalized(files[decision['grant']])
-    if decision['sourceLicense'] == 'MIT':
+    grant = decision['grant']
+    if grant.startswith('rust/audit/notices/'):
+        require(grant in licenses.supplements(key.split(' v')[0]), 'Unrelated supplement for '+key)
+        actual = normalized((ROOT/grant).read_bytes())
+    else:
+        actual = normalized(files[grant])
+    choice = decision['sourceLicense'].split(' AND ')[0]
+    if choice == 'MIT':
         reference = normalized((ROOT / 'rust/audit/notices/accesskit-MIT').read_bytes())
+        if key == 'bytemuck v1.25.2':
+            # SPDX MIT explicitly permits this insertion. Preserve it in the actual notice.
+            reference = reference.replace(b'permission notice shall',
+                                          b'permission notice (including the next paragraph) shall')
         require(actual.endswith(reference), 'Different MIT terms for '+key)
+        if key == 'uuid v1.29.3':
+            require(reference in normalized(files['src/rng.rs']), 'Missing getrandom grant')
+    elif choice == 'Unicode-3.0':
+        reference = (ROOT / 'tools/rust-qa/legacy/licenses/Unicode-LICENSE.txt').read_bytes()
+        terms = normalized(reference).partition(b'NOTICE TO USER:')[2]
+        require(terms and terms in actual and b'SPDX-License-Identifier: Unicode-3.0' in actual,
+                'Different Unicode terms for '+key)
     else:
         reference = normalized((ROOT / 'rust/audit/notices/egui-Apache-2.0').read_bytes())
         require(decision['sourceLicense'] == 'Apache-2.0' and actual == reference,
@@ -64,7 +81,7 @@ def inspect(key, decision, files, credits):
             and 'license-file' not in manifest and 'license-file' not in original,
             'Changed Cargo declaration for '+key)
     declared = declared.replace('/', ' OR ')
-    require(decision['sourceLicense'] in declared.split(' OR '), 'Unavailable license choice for '+key)
+    require(decision['sourceLicense'].split(' AND ')[0] in declared.split(' OR '), 'Unavailable license choice for '+key)
     if 'grant' in decision:
         verify_grant(key, decision, files)
 
@@ -92,6 +109,13 @@ def inspect(key, decision, files, credits):
         notices['repository/'+path] = sha((ROOT/path).read_bytes())
     for path, digest in licenses.upstream_notices(row, hashes).items():
         notices['repository/'+path] = digest
+    # A source decision can include additional terms beyond the top-level Cargo choice.
+    if decision['sourceLicense'] == 'MIT AND BSD-3-Clause':
+        require('repository/rust/audit/notices/accesskit-Chromium-BSD' in notices
+                and any(b'LICENSE.chromium' in files[p] for p in attribution), 'Missing Chromium terms')
+    if decision['sourceLicense'] == 'MIT AND CC0-1.0':
+        require(any(b'creativecommons.org/publicdomain/zero/1.0/' in files[p] for p in attribution),
+                'Missing test dedication')
     return dict(**decision, declared=declared, compilerTree=tree, notices=notices, files=attribution)
 
 
@@ -128,7 +152,8 @@ def compare(records, report):
         files = {path: dict(sha256=record['sha256'], ranges=record['ranges'])
                  for path, record in row['files'].items()}
         require(row['archiveSha256'] == item['archiveSha256'] and row['compilerTree'] == item['compilerTree']
-                and row['selected'] == item['sourceLicense'] and package['declared'] == item['declared']
+                and row['selected'] == item['sourceLicense'].split(' AND ')[0]
+                and package['declared'] == item['declared']
                 and not row['grants'] and row['notices'] == item['notices'] and files == item['files'],
                 'Changed candidate evidence for '+key)
         counts.update(row['targets'].keys())
