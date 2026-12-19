@@ -107,5 +107,7 @@ tools/rust-qa/prototype/msi/*.py text eol=lf
 tools/rust-qa/prototype/msi/*.rs text eol=lf
 tools/rust-qa/prototype/msi/*.wxs text eol=lf
 tools/rust-qa/kit_sources.py text eol=lf
+tools/rust-qa/kit-keysym.rs text eol=lf
+tools/rust-qa/kit_samples.py text eol=lf
 tools/rust-qa/kit-sources.json text eol=lf
 tools/rust-qa/prototype/offline/libc_ioctl_trial.rs text eol=lf

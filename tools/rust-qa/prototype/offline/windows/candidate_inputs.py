@@ -27,6 +27,7 @@ COMPILER = 'windows-compiler-x64'
 TAR = 'windows-x64-sources.tar'
 PACKAGE = 'immich-folder-watch-windows-x64.zip'
 MESSAGES = ('message-resource/ImmichFolderWatchMessages.dll', 'message-resource/compiler.json')
+GUARD = ('process-guard/process-guard.dll', 'process-guard/compiler.json')
 COMPILER_FILES = {
     'desktop': ('compiler.json', 'immich-folder-watch.exe'),
     'worker': ('build.json', 'immich-folder-watch-worker.exe', 'launcher-compiler.json',
@@ -64,7 +65,11 @@ def unpack_zip(directory, tag, record, target):
             raise ValueError('Actions ZIP digest differs for ' + tag)
         stream.seek(0)
         with zipfile.ZipFile(stream) as archive:
-            if sorted(archive.namelist()) != sorted(expected):
+            # Earlier installers built the guard at link time. Accept only the two exact layouts.
+            names = sorted(archive.namelist())
+            if tag in (PAYLOAD, COMPILER) and names == sorted(expected + GUARD):
+                expected += GUARD
+            elif names != sorted(expected):
                 raise ValueError('Unexpected Actions ZIP members for ' + tag)
             for name in expected:
                 path = target / name
@@ -74,7 +79,10 @@ def unpack_zip(directory, tag, record, target):
 
 
 def check_compiler(compiler, isolated, payload):
-    """Compare the original compiler output with the source kit ZIPs and event resource."""
+    """Compare the original compiler output with the source kit ZIPs and native payload files."""
+    guarded = (payload / GUARD[0]).is_file()
+    if guarded != (compiler / GUARD[0]).is_file():
+        raise ValueError('Different process guard layouts in the compiler and payload archives')
     for role, names in COMPILER_FILES.items():
         with zipfile.ZipFile(isolated / (role + '.zip')) as archive:
             if sorted(archive.namelist()) != sorted(names):
@@ -84,7 +92,7 @@ def check_compiler(compiler, isolated, payload):
                 with archive.open(name) as source:
                     if hashlib.file_digest(source, 'sha256').hexdigest() != digest(path):
                         raise ValueError('Different compiler file: ' + name)
-    for name in MESSAGES:
+    for name in MESSAGES + (GUARD if guarded else ()):
         if digest(compiler / name) != digest(payload / name):
             raise ValueError('Different compiler file: ' + name)
 

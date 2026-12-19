@@ -110,7 +110,11 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         self.check_rust_workflow(name, {"actions/checkout", "actions/setup-dotnet", "actions/upload-artifact"})
         source = (WORKFLOWS / name).read_text()
         self.assertIn("runs-on: windows-2025", source)
-        self.assertEqual(re.findall(r"^ +path: (.+)$", source, re.M), ["sdk.json"])
+        self.assertIn("layout: [full, fixture]", source)
+        self.assertEqual(re.findall(r"^ +path: (.+)$", source, re.M), ["|"])
+        self.assertIn("path: |\n            sdk.json\n            host.json\n          if-no-files-found: error", source)
+        self.assertNotIn("--save-private", source)
+        self.assertIn("if ('${{ matrix.layout }}' -eq 'fixture') { $options += '--bind-fixtures' }", source)
         self.assertNotRegex(source, r"(?i)wix(native)?\.exe|\.nupkg|msiexec|acceptEula|dotnet (restore|push)")
         self.assertEqual(re.findall(r"https://\S+", source), [
             "https://codeload.github.com/wixtoolset/wix/tar.gz/b3f340393117094a75ea8ced77f2357e4aa095e7'"])
@@ -417,6 +421,8 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
     def test_private_candidates_are_isolated_and_keep_windows_execution_local(self):
         for name in (WINDOWS_CANDIDATE, "rust-candidate-linux.yaml"):
             actions = {"actions/checkout", "actions/upload-artifact", "actions/download-artifact"}
+            if name == WINDOWS_CANDIDATE:
+                actions.add("actions/setup-dotnet")
             self.check_rust_workflow(name, actions)
             source = (WORKFLOWS / name).read_text()
             trigger, jobs = source.split("\njobs:\n", 1)
@@ -428,17 +434,37 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         windows = (WORKFLOWS / WINDOWS_CANDIDATE).read_text().split("\njobs:\n", 1)[1]
         jobs = dict(re.findall(r"^  ([a-z]+):\n(.*?)(?=^  [a-z]+:\n|\Z)", windows, re.M | re.S))
         self.assertEqual(set(jobs), {"compile", "payload", "link", "inventory"})
-        for name in ("compile", "link"):
-            self.assertIn("runs-on: ${{ matrix.runner }}", jobs[name])
-            self.assertEqual(re.findall(r"arch: (\w+), runner: ([\w-]+)", jobs[name]),
-                             [("x64", "windows-2025"), ("arm64", "windows-11-arm")])
-            self.assertNotRegex(jobs[name], r"(?i)msiexec|cargo test|start-process|\.exe\b|unittest")
+        compile_job, link = jobs["compile"], jobs["link"]
+        self.assertIn("runs-on: ${{ matrix.runner }}", compile_job)
+        self.assertEqual(re.findall(r"arch: (\w+), runner: ([\w-]+)", compile_job),
+                         [("x64", "windows-2025"), ("arm64", "windows-11-arm")])
+        self.assertIn("runs-on: windows-2025", link)
+        self.assertIn("arch: [x64, arm64]", link)
+        for job in (compile_job, link):
+            self.assertNotRegex(job, r"(?i)msiexec|cargo test|start-process|unittest|accepteula|dotnet (restore|push)")
+        self.assertNotRegex(compile_job, r"(?i)\.exe\b")
+        self.assertEqual(re.findall(r"[\w.-]+\.exe\b", link, re.I), ["vswhere.exe", "dotnet.exe"])
+        self.assertEqual(re.findall(r"https://\S+", link), [
+            "https://codeload.github.com/wixtoolset/wix/tar.gz/b3f340393117094a75ea8ced77f2357e4aa095e7'"])
+        self.assertIn("$sdk = Join-Path $env:RUNNER_TEMP 'private.nupkg'", link)
+        self.assertEqual(link.count(".nupkg"), 1)
+        self.assertNotIn("wixtoolset.sdk", windows.lower())
+        digest = "9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30"
+        build = link.index('python -IB "$qa/wix_sdk_build.py"')
+        self.assertLess(link.index(digest), build)
+        self.assertIn("--bind-fixtures --save-private $sdk > sdk.json", link)
+        self.assertLess(build, link.index('python -B "$qa/candidate.py" $env:ARCH $env:GITHUB_SHA'))
+        self.assertIn("$sdk artifacts/linked --private --guard-inputs artifacts/payload/process-guard", link)
+        self.assertEqual(re.findall(r"^ +path: (.+)$", link, re.M), ["artifacts/payload", "artifacts/linked/"])
+        self.assertIn("Move-Item sdk.json,host.json artifacts/linked/", link)
         for name in ("payload", "inventory"):
             self.assertIn("runs-on: ubuntu-24.04", jobs[name])
-        self.assertIn("tools/rust-qa/prototype/msi/candidate.py $env:ARCH $env:GITHUB_SHA", jobs["link"])
         self.assertIn("tools/rust-qa/prototype/msi/inventory.py", jobs["inventory"])
-        self.assertIn("tools/rust-qa/install-toolchain.sh", jobs["link"])
-        self.assertIn("enter-windows-build.ps1 -Architecture $env:ARCH", jobs["link"])
+        self.assertIn("tools/rust-qa/install-toolchain.sh", compile_job)
+        self.assertIn("enter-windows-build.ps1 -Architecture $env:ARCH", compile_job)
+        self.assertIn("process_guard.py $env:ARCH $env:GITHUB_SHA $guard", compile_job)
+        self.assertIn(".binding.compilerFiles == 34", jobs["inventory"])
+        self.assertIn(".package.sha256 == $product[0].sdkSha256", jobs["inventory"])
         self.assertIn("--process-guard", jobs["inventory"])
         self.assertNotIn("wixtoolset.util", windows.lower())
 

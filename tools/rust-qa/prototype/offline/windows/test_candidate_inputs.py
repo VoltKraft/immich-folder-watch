@@ -32,7 +32,7 @@ class CandidateInputs(unittest.TestCase):
         for key, contents in files.items():
             path = self.archives / self.rows[key]['archive']
             with zipfile.ZipFile(path, 'w') as archive:
-                for name in candidate.MEMBERS[key]:
+                for name in dict.fromkeys((*candidate.MEMBERS[key], *contents)):
                     archive.writestr(name, contents.get(name, b'test data'))
                 if extra and key == candidate.PAYLOAD:
                     archive.writestr('../unexpected', b'other')
@@ -51,7 +51,7 @@ class CandidateInputs(unittest.TestCase):
                 candidate.restore(self.verified, REVISION, self.output, verify_compiler=True)
         self.assertFalse(self.output.exists())
 
-    def test_all_nine_compiler_files_must_match_before_accepting_the_kit(self):
+    def compiler_inputs(self):
         compiler = {name: name.encode() for name in candidate.MEMBERS[candidate.COMPILER]}
         self.assertEqual(len(compiler), 9)
         payload = {name: compiler[name] for name in candidate.MESSAGES}
@@ -62,6 +62,10 @@ class CandidateInputs(unittest.TestCase):
                 for name in names:
                     archive.writestr(name, compiler[f'prototype-{role}/{name}'])
             sources[role + '.zip'] = buf.getvalue()
+        return sources, payload, compiler
+
+    def test_all_nine_compiler_files_must_match_before_accepting_the_kit(self):
+        sources, payload, compiler = self.compiler_inputs()
         for name in compiler:
             self.write_archives(sources, payload, compiler={**compiler, name: b'changed'})
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'Different compiler file'):
@@ -74,6 +78,32 @@ class CandidateInputs(unittest.TestCase):
         self.assertEqual(report['archives'], self.rows)
         self.assertFalse(report['nativeBuilt'])
         self.assertFalse((self.output / 'compiler').exists())
+
+    def test_native_guard_is_an_exact_pair_in_both_archives(self):
+        sources, payload, compiler = self.compiler_inputs()
+        guard = {'process-guard/process-guard.dll': b'guard', 'process-guard/compiler.json': b'receipt'}
+        for name in guard:
+            for side in (payload, compiler):
+                with self.subTest(name=name, side='payload' if side is payload else 'compiler'), \
+                        patch.dict(side, {name: guard[name]}), self.assertRaisesRegex(ValueError, 'ZIP members'):
+                    self.write_archives(sources, payload, compiler=compiler)
+                    candidate.restore(self.verified, REVISION, self.output, verify_compiler=True)
+            self.write_archives(sources, {**payload, **guard}, compiler={**compiler, **guard, name: b'changed'})
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'Different compiler file'):
+                candidate.restore(self.verified, REVISION, self.output, verify_compiler=True)
+        for side in (payload, compiler):
+            with patch.dict(side, guard), self.assertRaisesRegex(ValueError, 'guard'):
+                self.write_archives(sources, payload, compiler=compiler)
+                candidate.restore(self.verified, REVISION, self.output, verify_compiler=True)
+        self.assertEqual(list(self.output.iterdir()), [])
+        self.write_archives(sources, {**payload, **guard}, compiler={**compiler, **guard})
+        for verify in (True, False):
+            output = self.output / str(verify)
+            with patch.object(candidate, 'check_package', return_value={}):
+                candidate.restore(self.verified, REVISION, output, verify_compiler=verify)
+            for name, data in guard.items():
+                self.assertEqual((output / 'payload' / name).read_bytes(), data)
+                self.assertFalse((output / 'isolated' / name).exists())
 
     def test_artifacts_require_one_run_distinct_ids_and_an_exact_revision(self):
         for changed in (dict(id=1), dict(run=28), dict(archive='windows-payload-x64-wrong.zip')):

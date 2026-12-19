@@ -43,6 +43,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check offline worker receipt input bytes
+        run: /usr/bin/python3 -IB tools/rust-qa/test_receipt_checkout.py
+
       - name: Install native build tools
         run: |
           sudo apt-get update

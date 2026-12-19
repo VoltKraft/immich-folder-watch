@@ -31,6 +31,10 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
+      - name: Check native worker receipt input bytes
+        shell: pwsh
+        run: python -IB tools/rust-qa/test_receipt_checkout.py
+
       - name: Install the pinned native compiler
         shell: bash
         run: bash tools/rust-qa/install-toolchain.sh "$NATIVE_TARGET"

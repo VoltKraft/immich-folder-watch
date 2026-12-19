@@ -179,6 +179,22 @@ class ProcessGuardInventory(unittest.TestCase):
                            + ['--event-compiler', str(self.compiler), '--process-guard'])
             recipe.assert_called_once_with(self.portable.parent, 'x64', self.recipe['revision'], self.guard, private=False)
 
+    def test_product_requires_the_source_compiler_creator(self):
+        from wix_sdk_bind import CREATOR
+        self.recipe['sourceBinder'] = {'creator': CREATOR}
+        summary = self.external(['msiinfo', 'suminfo'])
+        with patch.object(inventory, 'windows_recipe', return_value=self.recipe) as recipe, \
+                patch.object(inventory, 'table', side_effect=self.table), \
+                patch.object(inventory.subprocess, 'check_output') as read:
+            args = (self.msi, self.recipe, self.portable, self.compiler)
+            for other in ('', 'WiX Toolset (6.0.2.0)'):
+                read.return_value = summary + '\nApplication: ' + other
+                with self.assertRaisesRegex(ValueError, 'creator'):
+                    inventory.verify_candidate(*args)
+            read.side_effect = [summary + '\nApplication: ' + CREATOR, self.external(['msiinfo', 'tables'])]
+            inventory.verify_candidate(*args)
+            recipe.assert_called_with(self.portable.parent, 'x64', self.recipe['revision'], self.guard, private=True)
+
     def test_guard_dll_receipt_and_source_inventory(self):
         self.run_inventory()
         with zipfile.ZipFile(self.output) as companion:
