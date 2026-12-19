@@ -41,13 +41,13 @@
     }
   },
   "eguiWgpuArchiveSha256": "0309cbe1febed48af5b974e4bcc424b35e9664863a4d402697147b57a488c864",
-  "lockSha256": "9bc7aad8b6a56a2be9746e7a95bfb8e347204f98439497581c762034b572c804",
+  "lockSha256": "da5e70d05c709bdd4842c9ea281d06c71c49d0ef794d8d07ddda2a47d37559a8",
   "manifestSha256": "df5beabdb01b1eedb2db989c4693df4f4baba0d506933d511472c1e155631c71",
   "referenceCommit": "483f0534ffdddb0f677b62fcd3b5b48cc2b0fa98",
   "referenceOriginalSha256": "2338eba8784f413b77493bc2d9499d2d2127b5895a748115aaf46ef20407a16b",
   "referenceSourceSha256": "8e38c8838ce3f98dc9494eb428f90a5fe8806599d27a35ae1de7c4cf7d2c951f",
   "resolutionSha256": "19a722dd7220aa65124d226d5ba632e8e407152b20ceed7c3f4fc6cf9c1a2016",
-  "retainedSourceSha256": "ddbaab283411432742f812412af34cbe80dca1350957a8f96c083e05cf5c32e3",
+  "retainedSourceSha256": "2e14749ae4e2e19c76a5540163a02087950e3ff734e08f66c8bdddfbae7fee15",
   "synFeatureSets": [
     [
       "clone-impls",

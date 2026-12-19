@@ -90,6 +90,20 @@
         "Cargo.lock": "d0a6ed6e98864fa2ee69df9396f911454508d2232112ebd1018014816b88d587",
         "manifests/native-gui-assessment/Cargo.toml": "fdd0f965f51431808a06e6a790217e27a43436f8a7379cab2305a56b33c7b222"
       }
+    },
+    {
+      "editors": ["windowsStartupLanguage", "windowsLaunchArguments"],
+      "windowsYaml": true,
+      "retained": {
+        "canonicalLockSha256": "d90aa5e24fd74d56f69a05bac0137f66741d3fabea4c19035e4fd1f971a1f7dc",
+        "canonicalManifestSha256": "1aa374e9c69411aeffabb1889f8856897914b6e65db9d353076a586ea7b0eb59",
+        "retainedLockSha256": "c8b8c5e6c0728cf0796ac2e2cad4c39dd0abdf47f6be914689cc88d3eb098ca8",
+        "retainedManifestSha256": "678af50ca9c60cda22ca16d2dcfbdbcbc371913e11d50b1123aad3f292ef004a"
+      },
+      "frameCompilerFiles": {
+        "Cargo.lock": "40ef426a8c6285339cd7e47999f1903a0f0f06a3a0f018535766a94ca1428717",
+        "manifests/native-gui-assessment/Cargo.toml": "fdd0f965f51431808a06e6a790217e27a43436f8a7379cab2305a56b33c7b222"
+      }
     }
   ]
 }
