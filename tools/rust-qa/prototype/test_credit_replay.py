@@ -39,7 +39,7 @@ class ReplayCredits(unittest.TestCase):
                 blob = portable.sbom.blob
 
                 def overlay(revision, filename):
-                    if filename in (portable.FORMAT_SOURCE, portable.CREDIT_FILE, *portable.SUPPLEMENTS, *portable.FOLLOWUP_CREDITS):
+                    if filename in (portable.FORMAT_SOURCE, portable.CREDIT_FILE, *portable.SUPPLEMENTS, *portable.FOLLOWUP_CREDITS, *portable.RESOLUTION_CREDITS):
                         return (portable.ROOT / filename).read_bytes()
                     return blob(revision, filename)
 
@@ -107,7 +107,7 @@ class ReplayCredits(unittest.TestCase):
         self.assertEqual(portable.LGPL_PATH.encode() in guide, linux)
         self.assertNotIn(b'KWin blur', old.pop('NOTICE.txt'))
         manifest = json.loads(new.pop('manifest.json'))
-        for path, digest in (portable.SUPPLEMENTS | portable.FOLLOWUP_CREDITS).items():
+        for path, digest in (portable.SUPPLEMENTS | portable.FOLLOWUP_CREDITS | portable.RESOLUTION_CREDITS).items():
             name = 'repository/' + path
             self.assertIn(name.encode(), guide)
             self.assertEqual(portable.sbom.sha(new.pop(name)), digest)

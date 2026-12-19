@@ -50,6 +50,16 @@ FOLLOWUP_CREDITS = {
     'rust/audit/notices/ports-followup.md':
         'a77781a70c5f56ad52279591f7fd56fb1e8029bdf527dfba681883ec26378d71',
 }
+RESOLUTION_CREDITS = {
+    'rust/audit/notices/data-resolution.md':
+        'e54fad12b1abbe542415d9590273972871436611d66da77233248f936c94a7e8',
+    'rust/audit/notices/libc-resolution.md':
+        '3805891ebce08390b73219fa42261d6e729e7b30c9ae6bd5c3f778bcbeebb3d2',
+    'rust/audit/notices/math-resolution.md':
+        'e9335e1add1072d3885bf26bde85653ecbd4774314678568e22107be4f021c80',
+    'rust/audit/notices/ports-resolution.md':
+        'e8ea65b894fea6bc820a965addf16a2c92e48935a3d7a43249993d7efecd690c',
+}
 LINUX_CREDITS = {'async-broadcast v0.7.2', 'async-signal v0.2.14', 'crossbeam-utils v0.8.23',
                  'fixedbitset v0.5.9', 'memmap2 v0.9.12', 'polling v3.11.0', 'thiserror v1.0.69',
                  'toml_edit v0.25.19+spec-1.1.0', 'wayland-scanner v0.31.11'}
@@ -111,6 +121,8 @@ def additional_notices(platform, revision, members, crates):
         selected = SUPPLEMENTS
         if b'rust/audit/notices/native-followup.md' in generator:
             selected = SUPPLEMENTS | FOLLOWUP_CREDITS
+            if b'rust/audit/notices/libc-resolution.md' in generator:
+                selected |= RESOLUTION_CREDITS
             # This private checkpoint predates the second FreeType text.
             if revision == '648cb682ddeca7a7d6772ebc0419dec150ad1383':
                 selected['rust/audit/notices/data-followup.md'] = (
