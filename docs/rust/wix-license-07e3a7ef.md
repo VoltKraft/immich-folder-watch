@@ -7,7 +7,9 @@ custom action. The WiX binary agreement concerns the party obtaining
 or using the precompiled tool. It gives no basis for charging the users
 of these installers merely for installing Immich Folder Watch.
 
-For prospective SDK choices see the [comparison of WiX 5, 6 and 7](wix-alternatives.md).
+The [Framework probe](wix-framework-probe.md) compiled the 6.0.2
+x64 and ARM64 managed executables from source. Windows native work
+remains pending. For other SDK choices see the [comparison of WiX 5, 6 and 7](wix-alternatives.md).
 
 ## Which terms apply
 
@@ -77,7 +79,7 @@ includes the SDK. The following Windows trial is **not run**.
 
 1. Use a disposable Windows VM and a clean profile. The [WiX scripts](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/wix.cmd#L56-L73)
    delete caches under the user profile. Follow the [6.0.2 prerequisites](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/README.md#prerequisites),
-   including VS 2022, v143 x64 and ARM64, .NET 6, .NET Framework targeting
+   including VS 2022, v143 x86, x64 and ARM64, .NET 6, .NET Framework targeting
    packs and NuGet. Use the upstream Git history at the exact revision.
    The [version initializer](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/internal/SetBuildNumber/SomeVerInit.verproj)
    uses SomeVer 0.1.1 with a `v` tag prefix and an explicit restore source.
@@ -102,7 +104,8 @@ certutil -hashfile build\wix\Release\publish\WixToolset.Sdk\tools\net472\x64\wix
 certutil -hashfile build\wix\Release\publish\WixToolset.Sdk\tools\net472\arm64\wix.exe SHA256
 ```
 
-4. Verify provenance from the build logs. Even local builds use the
+4. [Compare locally packaged bytes](wix-framework-probe.md#pending-native-build-and-readback)
+   and verify provenance from the build logs. Even local builds use the
    [SDK template](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/WixToolset.Sdk/WixToolset.Sdk.nuspec)
    naming the binary agreement. The [build defaults](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/Directory.Build.props#L36-L49)
    distinguish development builds. A filename or EULA member alone
