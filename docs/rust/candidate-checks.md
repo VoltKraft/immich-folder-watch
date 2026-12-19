@@ -8,7 +8,9 @@ supplies the predecessor and historical comparisons only.
 
 For RI-AC09 repeat the [four-target comparison](candidate-0caf8165.md#check-the-product-without-installing-it)
 and the [installed notice checks](cargo-regular-2.md#remaining-local-checks).
-Confirm both credits and the [Linux relink materials](wayland-source-decisions.md).
+Repeat the [MSI license review](msi-license-0caf8165.md#repeat-the-supplemental-review)
+separately. Keep the historical seven open file records in each original
+companion. Confirm both credits and the [Linux relink materials](wayland-source-decisions.md).
 The [independent SDK](wix-sdk-build.md#full-and-reduced-sdk-checks)
 has separate compilation and binding records. Keep fixtures out of
 installation tests. Resolve [past vendor use](wix-operator-history.md)

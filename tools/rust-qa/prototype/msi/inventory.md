@@ -111,7 +111,12 @@ license. This conclusion covers neither the files they identify nor a
 list containing added text. A stale guide, a modified license, a different
 commit or a missing checksum prevents companion creation.
 
-The three programs, their three compiler receipts, the notice archive
+The [supplemental 0caf8165 review](../../../../docs/rust/msi-license-0caf8165.md)
+uses the exact original companions and [independent starter and guard links](rebuild-imports.md).
+Keep its three open files and package conclusion separate from the
+original inventory checks below.
+
+In the original companions the three programs, their three compiler receipts, the notice archive
 and the installer package retain `NOASSERTION`. Check the external
 portable SPDX document for individual dependencies and fonts. Complete
 the native object and redistribution review before concluding the program

@@ -135,6 +135,8 @@ Expect byte-identical companions, all three native executable and receipt
 pairs per target, two reconstructed sets of twelve installed files and
 the two embedded guards. The last JSON must report `recipeMatched=true`
 and `rebuilt=false`. Compare the four digests with the [package record](candidate-artifacts.md#source-built-installer-at-0caf8165).
+Run the [supplemental MSI license comparison](msi-license-0caf8165.md#repeat-the-supplemental-review)
+after verifying both original companions. Keep both versions.
 Check the [Microsoft review](wix-host-rights.md#separate-the-installed-programs-from-the-build-tools)
 and [operator history](wix-operator-history.md) separately. Neither a
 matching archive nor the private trial authorizes redistribution.
@@ -232,7 +234,7 @@ python3 -B "$vm/prototype_msi_disc.py" "$msi_evidence"
   Set `new_evidence="$results/portable-login"` and
   `consumer_evidence="$results/consumer"` for the portable commands.
   Verify the [native compiler replay](../../tools/rust-qa/prototype/offline/windows/README.md)
-  and [retained library inputs](../../tools/rust-qa/prototype/offline/windows/coff-inputs.md#capture-in-the-native-build).
+  and [retained library inputs](wix-host-rights.md#local-link-check-for-0caf8165).
   Report differing files and digests before considering a rebuild a match.
 
 Use the [historical peer from `ebfbe9f5`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49699946393/artifacts/16956025900) under `extra` and clock control from

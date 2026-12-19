@@ -135,14 +135,17 @@ For `170eb55a`, the retained Windows compiler artifacts are `16475405426`
 
 The [private reference link workflow](../../../../../.github/workflows/rust-windows-x64-reference-link.yaml)
 compiles the editor and worker separately on Windows Server 2025.
-Changing that workflow on `rewrite/rust` selects `07e3a7ef`. Manual
-dispatch also offers the historical controls `56a25007`, `6db1b8ec`,
+Changing that workflow on `rewrite/rust` selects `0caf8165`. Manual
+dispatch also offers the historical controls `07e3a7ef`, `56a25007`, `6db1b8ec`,
 `bcb582c1`, `d0e8d92e` and `589014bd`. Keep `56a25007` out of acceptance
 because of the upload worker shutdown defect. The observer verifies its
 own inputs before switching to the selected compiler checkout. It never
 launches the product.
 
-For `07e3a7ef`, compare each `comparison.json` with its `index.json`
+For `0caf8165`, compare both [native section reports](coff-inputs.md#compare-the-hosted-compiler-with-the-local-windows-guest)
+with the [original archives](../../../../../docs/rust/candidate-0caf8165.sha256).
+Preserve the [local comparison](../../../../../docs/rust/wix-host-rights.md#local-link-check-for-0caf8165)
+separately. For `07e3a7ef`, compare each `comparison.json` with its `index.json`
 and the original [compiler and payload archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928554).
 The executable bytes must match. Compare complete compiler JSON content
 including array order. The observer separately reports differences in

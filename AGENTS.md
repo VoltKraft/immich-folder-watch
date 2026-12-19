@@ -119,6 +119,9 @@ and [host versions](docs/rust/wix-host-rights.md) separately. Use only
 the pinned reduced SDK with `--private` for new installer builds.
 Verify the native guard, both [product receipts](tools/rust-qa/prototype/msi/private_receipts.py)
 and the [offline x64 recipe](tools/rust-qa/prototype/msi/offline-msi.md#offline-check-with-the-source-built-sdk).
+For the [0caf8165 MSI license review](docs/rust/msi-license-0caf8165.md)
+reproduce both starters and guards from generated imports. Compare the
+supplemental SPDX records separately from the original companions.
 Keep [prior operator use](docs/rust/wix-operator-history.md) separate.
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check

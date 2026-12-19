@@ -51,20 +51,44 @@ requirement. Exclude `56a25007`. The x64 MSI upgrade predecessor is
 The separate [Windows ARM64 assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50535361716/job/155933187121)
 reported failure without step data. The log request returned HTTP 404.
 The cause is unknown. The [ordinary ARM64 compile](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50535361249)
-and the required ARM64 MSI passed. The two broader native matrices were
-unfinished at handoff. No ARM64 runtime result is claimed.
+and the required ARM64 MSI passed. The separate feasibility workflow passed. Two Linux assessment jobs
+were still pending at the last check. No ARM64 runtime result is claimed.
 
 **RI-AC09 remains open.** The [regular worksheet](rust/cargo-regular-2.md)
 has zero pending source decisions. The [four-target readback](rust/candidate-0caf8165.md#reconcile-the-modified-archives)
 matched all 38 occurrences of eleven modified archives. Keep the 269
 distinct Cargo `NOASSERTION` records separate from that worksheet.
-Each MSI retains seven unresolved file conclusions and one unresolved
-package. The [Microsoft comparison](rust/wix-host-rights.md#observed-in-the-paired-build)
-identified the Enterprise host and direct runtime dependencies.
-The [operator history](rust/wix-operator-history.md) covers 77 recorded
-earlier runs. Actual agreement coverage, revenue and earlier use need
-private operator evidence. No terms were accepted and no payment or
-external contact occurred.
+
+### Supplemental review of both MSI packages
+
+The [supplemental SPDX review](rust/msi-license-0caf8165.md) resolved
+four of seven file conclusions per original MSI. The three generated
+compiler receipts have no separate license. The starter is
+`AGPL-3.0-only`. Both [starters and guards](../tools/rust-qa/prototype/msi/rebuild-imports.md)
+reproduced byte for byte with generated imports and no SDK libraries.
+Both revised documents record the project declaration separately.
+The editor, worker, mixed notice archive and package conclusion remain
+open on each target. Both original companions reproduced unchanged.
+The two supplemental SPDX documents passed schema validation. The
+notice archives matched 1,636 and 1,633 manifest digests respectively
+and had the same 186 selected license text matches.
+
+The [Microsoft comparison](rust/wix-host-rights.md#crt-evidence-for-the-two-msis)
+separates direct runtime imports, SDK terms and static VC contributions.
+The [WiX operator history](rust/wix-operator-history.md#historical-workflow-inventory)
+now covers 81 previous vendor SDK runs, including four gaps in the Git
+record. All 162 Windows link logs matched. The next three runs used
+the independent SDK build. Actual agreement coverage, revenue and
+earlier use need private operator evidence. No terms were accepted
+and no payment or external contact occurred.
+
+The offline Cloud check passed. A first test run correctly refused
+downloads on the nearly full workspace. Repeating with a private
+`TMPDIR` on `/dev/shm` passed 782 Rust tests including all four legacy
+socket tests, with six ignored. The TLS and six worker trials passed.
+All 160 MSI tests, 28 notice inventory tests, 23 reference link tests,
+seven COFF input tests and 31 workflow tests passed, including the
+PowerShell cases.
 
 **Not run.** Native offline Windows compilation and MSI relink, ICE,
 signing, installation, live refusal, repair, upgrade, rollback,

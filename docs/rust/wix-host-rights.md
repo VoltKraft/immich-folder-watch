@@ -151,7 +151,7 @@ actual product if the file or edition differs.
   The list does not settle the [static VC inputs](wix-microsoft.md#windows-sdk-and-visual-studio-rights)
   of the private WiX helper and Burn.
 - **Application.** Compare the MSI, embedded streams and portable payload
-  to the exact compiler receipts. Use [private link captures](../../tools/rust-qa/prototype/offline/windows/coff-inputs.md#capture-in-the-native-build)
+  to the exact compiler receipts. Use [private link captures](../../tools/rust-qa/prototype/offline/windows/coff-inputs.md#compare-the-hosted-compiler-with-the-local-windows-guest)
   for retained VC or SDK contributions in the editor and worker. Keep the
   raw libraries and captures on the licensed machine. For each contribution
   document the Microsoft grant, downstream protections and compatibility
@@ -175,7 +175,7 @@ following as distinct decisions for the operator.
 | [Starter](../../tools/rust-qa/prototype/build_windows_launcher.py) | Single Rust object, no default libraries, `kernel32.lib`, `shell32.lib` and `user32.lib`, exact import names | Apply the SDK linked-output conditions to the applicable SDK contribution. No VC++ runtime installer is included. |
 | [Process guard](../../tools/rust-qa/prototype/msi/process_guard.py) | Single Rust object, no default libraries, the same platform's `kernel32.lib` and `msi.lib`, five Kernel32 imports and MSI ordinal 145 | Review the linked result inside the MSI. The guard runs as an immediate action and is absent from the installed application directory. |
 | [Message resource](../../tools/rust-qa/platform-logs/build_message_dll.py) | The resource-only link uses `/noentry`, `/nodefaultlib` and `Messages.res`. Verify its source, tools, image and event registration. | Preserve the project message text and check the actual SDK tool terms. Do not copy the SDK tools to the installed directory. |
-| Editor and worker | Collect the [COFF evidence](../../tools/rust-qa/prototype/offline/windows/coff-inputs.md#capture-in-the-native-build) in a licensed x64 rebuild, including the actual object members and retained contributions. | Check static contributions independently of runtime imports. Distinguish the Windows UCRT from the VC runtime. Reassess the exact selected files against the matching terms before distribution. |
+| Editor and worker | Collect the [COFF evidence](#local-link-check-for-0caf8165) in a licensed x64 rebuild, including the actual object members and retained contributions. | Check static contributions independently of runtime imports. Distinguish the Windows UCRT from the VC runtime. Reassess the exact selected files against the matching terms before distribution. |
 
 For a recipient build, keep the compiler installation and raw import
 libraries separate from the application source. Give the recipient
@@ -215,6 +215,229 @@ The experimental ARM64 guard was
 The two platform-specific compiler archives and the two payloads agree
 on both resources and their receipts. This verifies file identity
 without installing or licensing a runtime.
+
+### Application compiler images
+
+The setup logs of the [x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50535361290/job/155930898760)
+and [ARM64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50535361290/job/155930898849)
+compiler jobs identify two different images. The first uses the
+Windows Server image above. The second uses `windows-11-vs2026-arm64`
+`20261213.244.1`. Its [Included Software manifest](https://github.com/actions/runner-images/blob/win11-vs2026-arm64/20261213.244/images/windows/Windows11-VS2026-Arm64-Readme.md)
+has SHA-256 `bff3d05b977828c66daa3778cc6fb3da3817e89e12c00cfae2afe3b6cb5ca6e5`.
+Both manifests list Enterprise 2026 `18.13.12503.80`, Windows Software
+Development Kit `10.1.26100.9457` and SDK directory `10.0.26100.0`.
+Both logs show Developer PowerShell `18.13.0` and native tools for the
+intended architecture. All four application compiler receipts report
+VC `14.52.37025` and SDK `10.0.26100.0`. Microsoft's
+[release notes](https://learn.microsoft.com/en-us/windows/apps/windows-sdk/release-notes)
+list SDK build `10.0.26100.9457` as released in September 2026. Preserve
+both the package version and the build version. They cannot establish
+the origin of every library byte or the user's rights.
+
+### CRT evidence for the two MSIs
+
+The [compiler archives](candidate-0caf8165.sha256) for `0caf8165`
+and [historical controls](candidate-07e3a7ef.sha256) for `07e3a7ef`
+passed SHA-256 comparison. For each program and architecture the entire
+direct DLL-to-symbol list matched across these two revisions. All eight
+PE delay-import directory entries were zero. The counts include named
+and ordinal imports. The VC column counts symbols in `VCRUNTIME140.dll`.
+
+| Program | Direct imports | VC | UCRT API sets | UCRT imports |
+| --- | ---: | ---: | ---: | ---: |
+| x64 editor | 380 | 9 | 6 | 80 |
+| x64 worker | 267 | 12 | 8 | 39 |
+| ARM64 editor | 366 | 9 | 6 | 70 |
+| ARM64 worker | 260 | 12 | 8 | 38 |
+
+All four current images import `_initterm`, `_initterm_e` and
+`_initialize_narrow_environment`. [Microsoft's CRT table](https://learn.microsoft.com/en-us/cpp/c-runtime-library/crt-library-features?view=msvc-170)
+identifies `msvcrt.lib` as a **static** native startup library even with
+dynamic UCRT and VC runtime dependencies. The [historical x64 link records](cargo-notice-review-07e3a7ef.md#offline-replay)
+matched the original `07e3a7ef` image digests. Both links read the two VC
+archives from `VC/Tools/MSVC/14.52.37025/lib/x64`.
+The SDK archive came from `Windows Kits/10/lib/10.0.26100.0/ucrt/x64`.
+
+| Historical x64 input | SHA-256 in both links | Distinct member names observed by LLD |
+| --- | --- | --- |
+| `msvcrt.lib` | `e61d5927b64d5448675b403b3cb43c33ae737237408cc18a8944da3d27b8acdb` | 35 editor, 38 worker, including `exe_main.obj` and `initializers.obj` in both |
+| `vcruntime.lib` | `54707f836c459a6bab635ca0f91f46f25bab88559b40c6d69ed36c7a1563481b` | `VCRUNTIME140.dll` and `softmemtag.obj` in both |
+| `ucrt.lib` | `7ef4eac926bf597d2f243f16cdfed7e0db22cb3ca34a1d7e088a84c994a03d66` | Six editor and eight worker API set names |
+
+The historical x64 archives include matching import records by DLL and
+symbol for all 89 editor and 51 worker VC and UCRT imports at both
+revisions. Member reads can include discarded sections. Equal imports do not
+establish identical static code across revisions or architectures.
+For a separate [starter and guard comparison](../../tools/rust-qa/prototype/msi/rebuild-imports.md)
+use the single-object links. Neither one needs CRT startup.
+
+For the rights decision, keep these three cases separate.
+
+1. For an SDK archive in the listed `ucrt` directory, verify the
+   unmodified input and the conditional SDK linked-result grant above.
+2. For any retained VC startup, helper or data contribution, identify
+   the actual toolset agreement. The [2026 Visual C++ Runtime Files list](https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution#visual-c-runtime-files)
+   covers the specified `VC\redist` tree subject to exclusions and
+   separately names an MFC DLL under `VC\Tools`. No entry identified
+   here names either VC archive or its directory. Microsoft's technical
+   description of static linking establishes no separate grant. Obtain
+   an applicable basis for **linked output**, including downstream
+   conditions, before relying on these inputs. The omission alone
+   cannot establish a prohibition.
+3. For the separately installed runtime, the V14 installation right
+   and a Visual Studio user's redistribution right are different.
+   No stand-alone DLL or runtime setup redistribution is required by
+   this packaging design. This leaves the linked-output question intact.
+
+Under [AGPL section 1](../../LICENSE), record which major OS component
+or compiler was used, whether its normal package includes the item
+as a separate component and whether it serves solely to enable
+use with that component or implements a Standard Interface with a
+publicly available source implementation. Apply this individually
+to the SDK, VC startup and runtime items. A DLL name or installation
+alongside a compiler is insufficient. In particular the recorded
+linker is Rust's LLD. Finding VC on a host does not establish that
+a given program used the VC compiler or that Rust ships VC startup
+code. Check for actual compiler use when considering a compiler-based
+exception, including any native C objects in the worker.
+
+### Compare the import evidence
+
+Use Python 3.13 from the observer root. Set `current` and `previous`
+to the authenticated private transfer ZIPs for `0caf8165` and
+`07e3a7ef` respectively. The historical transfer must include both
+[reference archives](cargo-notice-review-07e3a7ef.md#offline-replay).
+Expect equal import digests by architecture and role across revisions.
+Compare the historical member names and hashes with the table.
+
+```bash
+python3 -IB - "$current" "$previous" <<'PY'
+import hashlib, io, json, struct, sys, tempfile, zipfile
+from pathlib import Path
+sys.path.insert(0, "tools/rust-qa/windows-imports")
+from formats import pe_imports
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+current = {}
+with tempfile.TemporaryDirectory() as work:
+    for rev, transfer in zip(("0caf8165", "07e3a7ef"), sys.argv[1:], strict=True):
+        lines = Path(f"docs/rust/candidate-{rev}.sha256").read_text().splitlines()
+        with zipfile.ZipFile(transfer) as outer:
+            for arch, machine in [("x64", 0x8664), ("arm64", 0xaa64)]:
+                (pin, name), = (s.split() for s in lines if f"windows-compiler-{arch}-" in s)
+                data = outer.read("archives/" + name)
+                assert digest(data) == pin
+                pkg = zipfile.ZipFile(io.BytesIO(data))
+                for role, exe in [("desktop", "immich-folder-watch.exe"),
+                                  ("worker", "immich-folder-watch-worker.exe")]:
+                    image = Path(work) / exe
+                    raw = pkg.read(f"prototype-{role}/{exe}")
+                    image.write_bytes(raw)
+                    pe, = struct.unpack_from("<I", raw, 60)
+                    assert struct.unpack_from("<Q", raw, pe + 24 + 112 + 13*8) == (0,)
+                    imports = pe_imports(image, machine)
+                    if rev == "0caf8165":
+                        current[arch, role] = imports
+                    else:
+                        assert imports == current[arch, role]
+                    assert {"_initterm", "_initterm_e", "_initialize_narrow_environment"} <= set(
+                        imports["api-ms-win-crt-runtime-l1-1-0.dll"])
+                    ucrt = [v for k, v in imports.items() if k.startswith("api-ms-win-crt-")]
+                    keys = json.dumps(imports, sort_keys=True, separators=(",", ":"))
+                    print(rev, arch, role, sum(map(len, imports.values())),
+                          len(imports["VCRUNTIME140.dll"]), len(ucrt), sum(map(len, ucrt)),
+                          digest(keys.encode()))
+                    if rev == "07e3a7ef" and arch == "x64":
+                        payload = outer.read(f"checks/{role}.zip")
+                        source = Path("docs/rust/cargo-notice-review-07e3a7ef.md").read_text()
+                        assert any(line.startswith(f"| {role}.zip |") and digest(payload) in line
+                                   for line in source.splitlines())
+                        index = json.loads(zipfile.ZipFile(io.BytesIO(payload)).read("index.json"))
+                        assert index["imageSha256"] == digest(raw)
+                        for path, row in index["files"].items():
+                            if Path(path).name.lower() in {"msvcrt.lib", "vcruntime.lib", "ucrt.lib"}:
+                                names = row["observedMemberNames"]
+                                print(path, row["sha256"], len(names), sorted(names))
+                                for dll in names:
+                                    if dll.lower().endswith(".dll"):
+                                        available = {m.get("importSymbol") for m in row["members"]
+                                                     if m["name"] == dll}
+                                        assert set(imports[dll]) <= available
+PY
+```
+
+### Local link check for 0caf8165
+
+**Not run on the local Windows x64 VM.** Use a disposable standard
+account on a licensed host with the VC tools and SDK above. This
+[reference build](../../tools/rust-qa/prototype/offline/windows/coff-inputs.md#compare-the-hosted-compiler-with-the-local-windows-guest)
+fetches source archives. Keep the [disconnected rebuild](../../tools/rust-qa/prototype/msi/offline-msi.md#disconnected-windows-x64-comparison)
+separate. The historical `capture_replay.py` accepts only `6dc70469`.
+
+Prepare a new clean checkout at `0caf8165` under `C:\q\project`.
+Use Git Bash with `python3` and run
+`bash tools/rust-qa/install-toolchain.sh x86_64-pc-windows-msvc`
+there. Use native x64 Python 3.13 as `python.exe`. Start PowerShell 7
+in a **separate observer checkout** of `rewrite/rust` containing
+`0edf2835` or later. Record both revisions. Use a fresh
+`C:\q\review` path.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$revision = '0caf81653c615fa148419f7e68d19b46aa8a39ba'
+$observer = (Resolve-Path .\tools\rust-qa\prototype\offline\windows\reference_link.py).Path
+$python = (Get-Command python.exe -CommandType Application | Select-Object -First 1).Source
+$env:GITHUB_WORKSPACE = (Resolve-Path C:\q\project).Path
+Set-Location $env:GITHUB_WORKSPACE
+if ((git rev-parse HEAD) -ne $revision) { throw 'Wrong package revision' }
+. .\tools\rust-qa\enter-windows-build.ps1 -Architecture x64
+foreach ($role in 'desktop','worker') {
+    $out = "C:\q\review\$role"
+    & $python -B $observer $role $out --revision $revision --index-python $python
+    if ($LASTEXITCODE) { throw "Link or comparison failed for $role" }
+    $r = Get-Content -Raw "$out\comparison.json" | ConvertFrom-Json -AsHashtable
+    $idx = Get-Content -Raw "$out\index.json" | ConvertFrom-Json -AsHashtable
+    if (!$r.matchesOriginal -or !$r.nativeContributions.Count -or
+        $r.role -ne $role -or $r.revision -ne $revision -or
+        $idx.imageSha256 -ne $r.expectedImage -or $idx.mapSha256 -notmatch '^[a-f0-9]{64}$' -or
+        $r.indexSha256 -ne (Get-FileHash "$out\index.json" -Algorithm SHA256).Hash) {
+        throw "Unmatched link for $role"
+    }
+    $idx.mapSha256
+    foreach ($entry in $r.nativeContributions.GetEnumerator()) {
+        $row = $entry.Value
+        if (!$row.archive) {
+            Write-Warning "No unique archive for $($entry.Key)"
+            continue
+        }
+        $lib = $idx.files[$row.archive]
+        $members = @($lib.members | Where-Object {
+            ($_.name -split '[/\\]')[-1] -eq $entry.Key
+        })
+        if ($row.candidates -ne 1 -or $members.Count -ne 1 -or
+            $members[0].sha256 -ne $row.memberSha256) {
+            throw "Check member $($entry.Key) in $($row.archive)"
+        }
+    }
+    $r.nativeContributions | ConvertTo-Json -Depth 6
+}
+```
+
+Expect two matching images and matching compiler receipt content.
+Retain both JSON pairs locally. The observer checks `mapSha256`
+against the temporary map before recording `nativeContributions`.
+The command above checks `indexSha256` and the archive member
+references. It prints each map digest for the private record. The
+raw map expires with the temporary link directory. Absolute paths can
+differ between machines, so compare mapped sections and member
+digests across hosts. Report any difference in receipt bytes.
+A failed match is a different sample. For each nonempty native section
+record the archive, member, digest, byte count and applicable terms.
+Keep unmatched and ambiguous rows unresolved. Check VC startup and
+helper objects separately from SDK imports. Never extrapolate this
+x64 evidence to ARM64. ARM64 acceptance remains build-only.
 
 ### Before any external transfer
 

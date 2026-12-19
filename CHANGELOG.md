@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The private Rust MSI license review reproduces both starters and process guards without Windows SDK libraries and records the reviewed file licenses separately from the original packages.
 - Before preparing a return copy for .NET, the Rust editor explains which files the final scan covers and which edits to back up separately.
 - The private Rust MSI checks for a running editor or worker with a Rust installer action before repair, upgrade and removal.
 - Build test MSIs and Flatpaks for x64 and experimental ARM64 from the same Rust revision, with compiler records and third-party notices.

@@ -10,9 +10,10 @@ not incur a WiX fee.
 
 ## Which records to reconcile
 
-This review used local history through `2ca494d9` on `rewrite/rust`.
-Dates describe the recorded changes or trials. Verify the actual access
-dates from retained records. No new vendor package was requested.
+The original Git survey used `2ca494d9` on `rewrite/rust`. The follow-up
+compared GitHub Actions through [run 84](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50535361290)
+with the source at each revision. Commit dates alone cannot establish
+access dates. No new vendor package was requested.
 
 ### Shipping .NET installer
 
@@ -66,6 +67,27 @@ retries and reruns. The [earlier embedded
 code](../../tools/rust-qa/prototype/msi/inventory.md#earlier-installers-with-the-wix-util-extension)
 has its own source and notice obligations.
 
+### Why the Util retrievals count
+
+The [NuGet metadata for WixToolset.Util.wixext 6.0.2](https://api.nuget.org/v3-flatcontainer/wixtoolset.util.wixext/6.0.2/wixtoolset.util.wixext.nuspec)
+also requires acceptance and names `OSMFEULA.txt`. Its source commit
+matches the SDK. The raw metadata had SHA-256
+`4de79b6c851a89cacd381741bc9f51f90ec689c00a13645d95f1af94a8c60746`.
+The [published license](https://www.nuget.org/packages/WixToolset.Util.wixext/6.0.2/License)
+matched the source agreement exactly after decoding the license block's
+HTML entities and normalizing CRLF to LF, including the final newline.
+The 3,362 UTF-8 bytes had SHA-256
+`a992056365937ddea181a39c8204dfdc0ae664be356a00a0746df79d7b64283e`.
+The [Util README](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/ext/Util/README.md#L8-L12)
+confirms the maintenance terms. This check read text only.
+
+Include access to the precompiled extension in the same operator review,
+including jobs that only extract and inspect it. Check whether the same
+operator and period cover both packages. There is no basis here to
+multiply an organization's fee by extension, job or machine. Keep the
+[MS-RL duties for the embedded custom action](../../tools/rust-qa/prototype/msi/inventory.md#earlier-installers-with-the-wix-util-extension)
+separate from that assessment.
+
 ### Local copies and analysis
 
 The [disc
@@ -79,7 +101,7 @@ duties](wix-license-07e3a7ef.md#which-terms-apply) before any transfer.
 
 ## Historical workflow inventory
 
-The [candidate catalog](candidate-artifacts.md) identifies 73 distinct
+The [historical catalog](https://github.com/VoltKraft/immich-folder-watch/blob/2ca494d9690ead87f2a7639e922d987f0d394b7f/docs/rust/candidate-artifacts.md) identifies 73 distinct
 Windows workflow runs with linked and final archive hashes for x64 and
 ARM64. This includes the [incomplete control](candidate-artifacts.md#four-upstream-credits-at-2f93e483)
 whose missing archive concerned Linux. Four earlier records document
@@ -89,25 +111,48 @@ both Windows targets separately at [4137b47b](../status.md#native-build-results-
 and [cf96c667](../status.md#private-x64-candidate-at-cf96c667).
 The first of those four failed inventory after both links.
 
-All **77 recorded runs** refer to revisions that required the vendor
-SDK digest for the link step. Eleven also required Util. The other
-66 used the Rust guard. For 43 of those revisions the [offline record](../../tools/rust-qa/prototype/msi/offline-msi.md#archived-inputs)
+The **77 records from Git** miss four successful runs. Matching
+push and manual runs of [workflow 451194455](https://github.com/VoltKraft/immich-folder-watch/actions/workflows/rust-candidate-windows.yaml)
+by revision and sequence number filled all four gaps.
+
+| Run | Revision | Trigger | Action |
+| --- | --- | --- | --- |
+| [3](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48990237985) | `2c57fe62` | Push | Util |
+| [6](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49000529875) | `5d0ff8ae` | Push | Util |
+| [42](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49162116675) | `9ada7480` | Manual | Rust guard |
+| [68](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49689138936) | `003986ba` | Manual | Rust guard |
+
+**Runs 1–81 used the vendor SDK.** Both Windows link jobs succeeded in
+every run, including the first failed workflow. Runs 1–13 used Util and
+14–81 used the Rust guard. For 43 of those revisions the [offline record](../../tools/rust-qa/prototype/msi/offline-msi.md#archived-inputs)
 also lists media or preparation. This historical count includes
 `56a25007`, which remains excluded from acceptance.
 
-These counts identify records for follow-up. They cannot establish
-download totals, unique users, billable periods or fees. This check
-did not retrieve all historical logs or installers. It cannot cover
-unrecorded attempts. The number of trigger commits alone would also
-miss builds of other changes.
+All 26 Linux inventory jobs for the Util builds also reached the
+extension. In run 1 the [x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48986273868/job/150674776464)
+and [ARM64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48986273868/job/150674776499)
+logs both report a recipe mismatch. The [comparison of the embedded
+action with Util](https://github.com/VoltKraft/immich-folder-watch/blob/4137b47b97a04eaf24254fc44ae43c8b206c3e7e/tools/rust-qa/prototype/msi/inventory.py#L241-L263)
+had already passed before that check. The other 24 jobs succeeded.
+
+**Runs [82](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50533273268),
+[83](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50533957964)
+and [84](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50535361290)**
+use the [independently compiled SDK](wix-sdk-build.md#product-binding).
+All three ARM64 link steps and the final x64 step succeeded. The two
+earlier x64 jobs stopped before source acquisition. Count these builds
+separately under section 4.
+
+This check covers the first 84 workflow runs. Local copies and other
+workflows require separate records. A successful job does not identify
+a billable user, number of requests or fee.
 
 ### Repeat from Git
 
 Use Bash, Python 3.11+, GNU coreutils and a full local checkout with the
 reviewed revision. Run at the repository root. No restore is required.
 The columns give the recorded run ID, revision, action and an optional
-offline entry. Expect 77 rows and SHA-256
-`e7b1e7cead7926b95271fe5e59164f1a027d496eabdfbdfcdd1c9ffe07830cd1`.
+offline entry. Expect 81 rows and the [ledger digest](#check-runs-and-attempts).
 
 ```bash
 set -euo pipefail
@@ -148,12 +193,19 @@ for short, run in [('4137b47b','48986273868'), ('37792dcd','48988315615'),
     assert '/actions/runs/' + run + ')' in reports
     runs[git('rev-parse', short).strip()] = run
 assert len(set(runs.values())) == len(runs) == 77
+extra = {3: ('2c57fe62', '48990237985'), 6: ('5d0ff8ae', '49000529875'),
+         42: ('9ada7480', '49162116675'), 68: ('003986ba', '49689138936')}
+for short, run in extra.values():
+    runs[git('rev-parse', short).strip()] = run
+assert len(set(runs.values())) == len(runs) == 81
 offline = read(msi+'offline-msi.md')
 prep = set(re.findall(r'^\| `([0-9a-f]{40})` \| 0\.2\.', offline, re.M))
 prep.update(git('rev-parse', r).strip() for r in re.findall(r'^### Preparation at ([0-9a-f]{8})', offline, re.M))
 assert len(prep) == 43 and prep <= runs.keys()
 counts = Counter()
-for rev, run in sorted(runs.items(), key=lambda row: row[1]):
+for number, (rev, run) in enumerate(sorted(runs.items(), key=lambda row: int(row[1])), 1):
+    if number in extra:
+        assert (rev[:8], run) == extra[number]
     git('merge-base', '--is-ancestor', rev, tip)
     wf = read('.github/workflows/rust-candidate-windows.yaml', rev)
     code = read(msi+'candidate.py', rev)
@@ -164,6 +216,7 @@ for rev, run in sorted(runs.items(), key=lambda row: row[1]):
     assert "tools / 'wix.exe'" in code and 'if results[0] != results[1]' in code
     util = 'build.digest(util) != build.UTIL' in code
     assert util == ('wixtoolset.util.wixext' in wf) == ('artifacts/util.nupkg' in wf)
+    assert util == (number <= 13)
     if util:
         assert "UTIL = '19166934d5bcb47857869e943bc55822955d95a0cac17c9dd9956a4705335b3b'" in base
         assert rev not in prep and "'-ext'" in code
@@ -172,11 +225,70 @@ for rev, run in sorted(runs.items(), key=lambda row: row[1]):
     action = 'Util' if util else 'guard'
     counts[action] += 1
     print(run, rev, action, 'disc' if rev in prep else '-')
-assert counts == {'Util': 11, 'guard': 66}
+assert counts == {'Util': 13, 'guard': 68}
 PY
 wc -l "$report"
 sha256sum "$report"
 ```
+
+### Check runs and attempts
+
+The [workflow API](https://api.github.com/repos/VoltKraft/immich-folder-watch/actions/workflows/451194455/runs?branch=rewrite%2Frust&per_page=100)
+reported `run_attempt = 1` for all 84 runs at review. Of the 81 vendor
+runs, 24 came from pushes and 57 from manual dispatches. Later reruns
+can change that result. Check the original actor's authority and the
+entity represented for both triggers. Do not equate the GitHub account
+with the responsible client or organization.
+
+All 162 Windows link logs showed the versioned download command, the
+candidate builder, the matching payload and linked archive names, and
+a SHA-256 for the upload. The first and last command lines appear at
+[December 12 14:48:54](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48986273868/job/150674508701)
+and [December 19 13:21:03](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928554/job/155796103479)
+UTC in 2026. Use these times to locate the relevant agreements. A
+logged command time is only an approximation of the request time.
+All 146 upload digests in the 73 historical checksum lists matched.
+For the other 16, the GitHub artifact metadata matched the upload
+digests, branch and revision. This check did not retrieve the binaries.
+
+To repeat the attempt check, use `curl` and `jq` after the Git check
+above in the same shell. The public endpoint returns up to 100 runs per
+page. If earlier runs have moved to later pages, collect all pages before
+filtering. Investigate changed attempts or missing records privately.
+
+```bash
+url='https://api.github.com/repos/VoltKraft/immich-folder-watch/actions/workflows/451194455/runs?branch=rewrite%2Frust&per_page=100'
+attempts=$(mktemp)
+curl -fsSL "$url" | jq -er '
+  [.workflow_runs[] | select(.run_number <= 84)] | sort_by(.run_number)
+  | if map(.run_number) == [range(1;85)] and
+       all(.[]; .run_attempt == 1 and .head_branch == "rewrite/rust"
+         and .workflow_id == 451194455 and .path == ".github/workflows/rust-candidate-windows.yaml")
+    then .[] | [.run_number,.id,.head_sha,.run_attempt,.event,.run_started_at,.conclusion]
+         | map(tostring) | join(" ")
+    else error("Review run coverage and attempts") end' > "$attempts"
+cmp <(head -81 "$attempts" | cut -d' ' -f2-3) <(cut -d' ' -f1-2 "$report")
+sha256sum "$attempts"
+```
+
+The private review includes four space-separated text files. Check
+their SHA-256 values with `sha256sum`. The Git check reproduces `ledger`.
+The command above reproduces `attempts`. For `jobs`, use the latest
+[workflow jobs](https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run)
+in run number order. Keep the run number, ID, revision and conclusion,
+then each job ID and conclusion joined with `/` for link x64, link ARM64,
+inventory x64 and inventory ARM64. For `links` use the Windows job logs
+in run order, ARM64 before x64. Keep the run number, ID, revision,
+architecture, job ID, UTC time through seconds from the first NuGet
+`Invoke-WebRequest` line and the lowercase upload digest. The historical
+logs and artifacts expire separately.
+
+| File | Rows | SHA-256 |
+| --- | ---: | --- |
+| `ledger` | 81 | `14fb1282d0d38735f7819ce8e0597e1a35f17dbbacf34ebc9c0fce98dd0a025d` |
+| `attempts` | 84 | `4b6c00ee7c6cd92eecf4d29d785ccfe2dcd3fd32a57794caefdfab274030cbba` |
+| `jobs` | 84 | `68daaf280bee30263d83e9480b70a0d38ac4e1bc18dd219a89e2e951a1dd8971` |
+| `links` | 162 | `022c9fbf3c2d52ac72bb9d5fa47eb57f956ee73bb6b4b99b2bcd5931dc4690a0` |
 
 ### Compare retained receipts
 
