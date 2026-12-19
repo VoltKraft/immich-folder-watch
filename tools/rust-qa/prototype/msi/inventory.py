@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import posixpath
 import re
 import subprocess
 import tarfile
@@ -28,6 +29,10 @@ GUARD_RECEIPT = 'project/process-guard.json'
 PROJECT_LICENSE = 'AGPL-3.0-only'
 DECLARATION = 'This repository is licensed under **AGPL-3.0-only**. See [LICENSE](./LICENSE).'
 LICENSE_SHA256 = '8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef'
+GUIDE_SOURCE = 'docs/rust/prototype.md'
+VERBATIM = 'LicenseRef-FSF-Verbatim'
+DOCUMENT_LICENSES = {'README.md': PROJECT_LICENSE, 'LICENSE': VERBATIM,
+                     'REVISION.txt': 'NONE', 'SHA256SUMS': 'NONE'}
 MESSAGE = 'ImmichFolderWatchMessages.dll'
 MESSAGE_SOURCE = 'tools/rust-qa/platform-logs/Messages.mc'
 # Resource-only images and their single message source in the b97c7ae0 payloads.
@@ -134,6 +139,27 @@ def portable_members(portable, facts):
     return portable_files, portable_spdx
 
 
+def portable_documents(revision, arch, files):
+    """Reconstruct the four text files from the product commit and the actual cabinet."""
+    require(files.keys() == build.FILES | {MESSAGE}, 'Review changed portable file set')
+    source = subprocess.check_output(['git', 'show', revision+':'+GUIDE_SOURCE], cwd=ROOT)
+
+    def absolute_link(match):
+        path = posixpath.normpath(posixpath.join('docs/rust', match.group(1)))
+        return f'](https://github.com/VoltKraft/immich-folder-watch/blob/{revision}/{path})'
+
+    guide = re.sub(r'\]\((\.\./[^)]+)\)', absolute_link, source.decode()).encode()
+    if arch == 'arm64':
+        guide += (b'\n## Experimental ARM64 build\n\nOnly package creation is required on ARM64. '
+                  b'Native runtime behavior remains unqualified.\n')
+    sums = ''.join(f"{files[name]['sha256']}  {name}\n" for name in sorted(build.FILES - {'SHA256SUMS'}))
+    expected = {'README.md': sha(guide), 'LICENSE': LICENSE_SHA256,
+                'REVISION.txt': sha((revision+'\n').encode()), 'SHA256SUMS': sha(sums.encode())}
+    for name, digest in expected.items():
+        require(files[name]['sha256'] == digest, f'Unexpected installed document {name}')
+    return dict(guideSource=GUIDE_SOURCE, guideSourceSha256=sha(source), documentSha256=expected)
+
+
 def project_evidence(facts, files, compilation):
     """Bind the repository declaration to the actual Git revision and installed license text."""
     revision = facts['revision']
@@ -150,8 +176,13 @@ def project_evidence(facts, files, compilation):
     # and imports, and the original source hash. Never extend the conclusion by name.
     source = compilation['source']['sha256']
     image = files[MESSAGE]['sha256']
+    # The license document grants permission to copy its own text separately
+    # from the terms it defines for the application.
+    copyright_line, permission = license_text.decode().split('\n\n')[1].strip().split('\n', 1)
     return dict(revision=revision, license=PROJECT_LICENSE, declaration=DECLARATION,
                 declarationPath='README.md', readmeSha256=sha(readme), licenseSha256=LICENSE_SHA256,
+                documentCopyright=copyright_line, documentGrant=permission,
+                **portable_documents(revision, facts['architecture'], files),
                 messageSource=MESSAGE_SOURCE, messageSourceSha256=source, messageDllSha256=image,
                 reviewedSource=source == MESSAGE_SOURCE_SHA256,
                 reviewedResource=source == MESSAGE_SOURCE_SHA256 and image == MESSAGE_IMAGES[facts['architecture']])
@@ -162,7 +193,8 @@ def spdx_document(facts, files, action, portable_spdx, message_source=None, guar
     if evidence is not None:
         require(evidence['revision'] == facts['revision'] and message_source is not None
                 and evidence['messageSourceSha256'] == sha(message_source)
-                and evidence['messageDllSha256'] == files[MESSAGE]['sha256'],
+                and evidence['messageDllSha256'] == files[MESSAGE]['sha256']
+                and evidence['documentSha256'] == {n: files[n]['sha256'] for n in DOCUMENT_LICENSES},
                 'Project license evidence does not describe the selected files')
     portable_doc = json.loads(portable_spdx)
     digest = facts['sha256']
@@ -185,9 +217,21 @@ def spdx_document(facts, files, action, portable_spdx, message_source=None, guar
             kind = 'BINARY'
         elif filename.endswith('.zip'):
             kind = 'ARCHIVE'
-        resource = filename == MESSAGE and evidence and evidence['reviewedResource']
+        conclusion = 'NOASSERTION'
+        if evidence:
+            if filename == MESSAGE and evidence['reviewedResource']:
+                conclusion = PROJECT_LICENSE
+            elif filename in DOCUMENT_LICENSES:
+                conclusion = DOCUMENT_LICENSES[filename]
         identifier = add_file(row['directory']+'/'+filename, row['sha256'], row['sha1'], kind,
-                              'Windows Installer File '+row['cabinetId'], PROJECT_LICENSE if resource else 'NOASSERTION')
+                              'Windows Installer File '+row['cabinetId'], conclusion)
+        if conclusion == VERBATIM:
+            spdx_files[-1].update(copyrightText=evidence['documentCopyright'],
+                                  licenseInfoInFiles=[VERBATIM, PROJECT_LICENSE],
+                                  licenseComments='The FSF copying permission covers the license document itself.')
+        elif conclusion == 'NONE':
+            spdx_files[-1].update(copyrightText='NONE', licenseInfoInFiles=['NONE'],
+                                  licenseComments='Only generated identifiers and digests. No separate license applies.')
         if filename == MESSAGE:
             require(message_source is not None, 'Missing message source')
             spdx_files.append(dict(SPDXID='SPDXRef-MessageSource', fileName='./project/Messages.mc',
@@ -230,13 +274,15 @@ def spdx_document(facts, files, action, portable_spdx, message_source=None, guar
                creationInfo=dict(created=portable_doc['creationInfo']['created'], creators=['Tool: IFW MSI inventory']),
                documentDescribes=[root], packages=[dict(name=name, SPDXID=root, versionInfo=facts['version'],
                downloadLocation='NOASSERTION', filesAnalyzed=True, licenseConcluded='NOASSERTION',
-               licenseInfoFromFiles=[PROJECT_LICENSE if guard_material is not None else 'NOASSERTION'],
+               licenseInfoFromFiles=[PROJECT_LICENSE, VERBATIM] if evidence else ['NOASSERTION'],
                packageVerificationCode=dict(packageVerificationCodeValue=spdx_sha1(''.join(file_hashes).encode())),
                licenseDeclared='NOASSERTION', copyrightText='NOASSERTION', checksums=checksums(digest)), *sources],
                externalDocumentRefs=[dict(externalDocumentId='DocumentRef-Portable',
                spdxDocument=portable_doc['documentNamespace'], checksum=checksums(sha(portable_spdx))[0])],
                files=spdx_files, relationships=relates)
     if evidence:
+        document['hasExtractedLicensingInfos'] = [dict(licenseId=VERBATIM,
+                name='FSF permission to copy the license document verbatim', extractedText=evidence['documentGrant'])]
         # A revised inventory for an unchanged MSI needs a separate SPDX namespace.
         document['documentNamespace'] += '-' + sha(json.dumps(document, sort_keys=True).encode())
     return document

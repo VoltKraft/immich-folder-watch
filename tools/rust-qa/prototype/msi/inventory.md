@@ -89,15 +89,86 @@ provide these SHA-256 values.
 
 With these inputs the two message files and the four guard entries have
 `AGPL-3.0-only` conclusions. A different resource image cannot inherit the
-source conclusion. The installer package and all 11 portable files retain
-`NOASSERTION`. The external portable SPDX document describes the individual
-dependencies and fonts. Native object provenance and redistribution review
-remain separate.
+source conclusion.
+
+### Portable documents in the guarded installer
+
+The verifier reconstructs four additional files for each architecture.
+Compare `projectLicenseEvidence.documentSha256` with the cabinet hashes in
+`inventory.json` and the file records in `installer.spdx.json`. These
+[SPDX 2.3 file conclusions](https://spdx.github.io/spdx-spec/v2.3.1/file-information/#85-concluded-license-field)
+require the exact bytes below.
+
+| File | Conclusion | Evidence |
+|---|---|---|
+| `README.md` | `AGPL-3.0-only` | The [project guide](../../../../docs/rust/prototype.md) at the compiler revision, with repository links resolved to that same commit and the experimental paragraph only on ARM64. The repository declaration covers this project-authored guide. |
+| `LICENSE` | `LicenseRef-FSF-Verbatim` | The FSF permits verbatim copies of the [license document](../../../../LICENSE#L4-L6) and disallows changes to it. The exact permission appears in `hasExtractedLicensingInfos`. The AGPL terms in the document govern the application. |
+| `REVISION.txt` | `NONE` | The complete Git object ID and a line feed. |
+| `SHA256SUMS` | `NONE` | The ten other portable file names in sorted order, their actual SHA-256 digests and line feeds. The separate message DLL and embedded guard are outside the portable ZIP. |
+
+The two machine-generated lists contain only facts with no separate
+license. This conclusion covers neither the files they identify nor a
+list containing added text. A stale guide, a modified license, a different
+commit or a missing checksum prevents companion creation.
+
+The three programs, their three compiler receipts, the notice archive
+and the installer package retain `NOASSERTION`. Check the external
+portable SPDX document for individual dependencies and fonts. Complete
+the native object and redistribution review before concluding the program
+licenses. Review compiler output inside each receipt and the separate
+grants inside the notice archive before assigning a license to either.
+
+Run the [four-target notice comparison](../offline/notice-inventory.md)
+on the authenticated package set. Expect seven open file records and
+one open installer package per MSI. For historical packages such as
+`56a25007`, expect eleven open file records. The verifier chooses the
+review by the SHA-256 of [inventory.py](inventory.py) at the package commit. Review changes
+to that script before updating the accepted SHA-256 values in
+[notice_inventory.py](../offline/notice_inventory.py).
+
+```sh
+python3 -B -m unittest discover -s tools/rust-qa/prototype/msi
+python3 -B -m unittest discover -s tools/rust-qa/prototype/offline -p test_notice_inventory.py
+```
 
 Use the original revision's inventory script to reproduce an archived
 companion. New evidence changes the companion, its checksums and the outer
 Actions archive. The MSI, build receipt and portable ZIP stay unchanged.
 The historical WiX Util comparison below retains its original conclusions.
+
+### WiX as a build input
+
+The [Windows workflow](../../../../.github/workflows/rust-candidate-windows.yaml)
+uses the precompiled [WiX SDK 6.0.2](https://api.nuget.org/v3-flatcontainer/wixtoolset.sdk/6.0.2/wixtoolset.sdk.6.0.2.nupkg).
+The following readback used the SDK pinned by [build.py](build.py) at
+`e9e9e457`. To repeat with a local copy, set `wix` to that NuGet archive.
+
+```bash
+set -euo pipefail
+sha256sum "$wix"
+unzip -p "$wix" WixToolset.Sdk.nuspec | sha256sum
+unzip -p "$wix" OSMFEULA.txt | sha256sum
+```
+
+| Input | SHA-256 |
+|---|---|
+| SDK archive | `bbb8627d4914333b6b4b91e6d1fc94eea96e28349968550248d8da95cfe80ca0` |
+| NuGet metadata | `7e20e5d50f2bab8443c92c11429c247ea7e935d8c216d3d1def6c32f9f52cbaf` |
+| Binary agreement | `d7383eccaa4f11f856ce5767864315265f164f85f03e50a5be8cf1e7da302996` |
+
+The metadata requires license acceptance. The packaged agreement matches
+[the upstream agreement](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/OSMFEULA.txt)
+at the declared source commit after conversion to CRLF. Sections 1–2 exempt
+non-revenue-generating use and users paying separate support or maintenance
+fees to the maintainers. The archive cannot establish the operator's fee
+status. Sections 3–4 retain the [MS-RL terms](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/LICENSE.TXT)
+for WiX code. Under section 3 of MS-RL, distributing files containing
+WiX code requires their sources, the license and preservation of notices.
+
+The guarded MSI embeds the Rust action and excludes the WiX Util DLL.
+The [offline build medium](offline-msi.md#prepare-on-linux) contains the SDK
+itself. Keep it private. Do not infer permission to redistribute that medium
+or the older Util installers from the current product inventory.
 
 ### Private pair at 77569b9f
 

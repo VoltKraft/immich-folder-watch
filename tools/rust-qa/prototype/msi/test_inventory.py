@@ -80,6 +80,7 @@ class ProcessGuardInventory(unittest.TestCase):
                         'Messages.mc': (inventory.ROOT / inventory.MESSAGE_SOURCE).read_bytes(),
                         'process_guard.py': Path(process_guard.__file__).read_bytes(),
                         'README.md': (inventory.ROOT / 'README.md').read_bytes(),
+                        'prototype.md': b'See [project](../project.md).\n',
                         'LICENSE': (inventory.ROOT / 'LICENSE').read_bytes()}
         digest = inventory.sha(self.image)
         self.guard = process_guard.receipt_for('x64', revision, digest, digest, codegen(process_guard.TARGETS['x64']),
@@ -88,9 +89,13 @@ class ProcessGuardInventory(unittest.TestCase):
         source = dict(sha256=inventory.sha(self.sources['Messages.mc']), path=inventory.MESSAGE_SOURCE)
         self.compiler.write_text(json.dumps(dict(revision=revision, target=self.guard['target'], source=source,
                                                  dll=dict(sha256=message))))
-        self.installed = {inventory.MESSAGE: b'message resource', 'LICENSE': self.sources['LICENSE'],
-                          'immich-folder-watch.exe': b'synthetic editor', 'README.md': b'packaged user guide',
-                          'third-party-notices.zip': b'notices'}
+        self.installed = {name: name.encode() for name in inventory.build.FILES}
+        self.installed['LICENSE'] = self.sources['LICENSE']
+        self.installed['README.md'] = (f'See [project](https://github.com/VoltKraft/immich-folder-watch/blob/'
+                                      f'{revision}/docs/project.md).\n').encode()
+        self.installed['REVISION.txt'] = (revision+'\n').encode()
+        self.installed[inventory.MESSAGE] = b'message resource'
+        self.installed['SHA256SUMS'] = self.checksums(self.installed)
         self.recipe = dict(revision=revision, architecture='x64', target=self.guard['target'], version='0.2.2000',
                            processGuard=self.guard, archiveSha256=inventory.build.digest(self.portable),
                            productCode='{5B6E62DE-02B0-4805-A943-18C13821C33F}', upgradeCode=str(inventory.build.FAMILY),
@@ -128,6 +133,10 @@ class ProcessGuardInventory(unittest.TestCase):
                            dict(Property='ProductLanguage', Value='1033'),
                            dict(Property='MSIRESTARTMANAGERCONTROL', Value='DisableShutdown')]
 
+    def checksums(self, files):
+        return ''.join(f'{inventory.sha(files[name])}  {name}\n' for name in
+                       sorted(inventory.build.FILES - {'SHA256SUMS'})).encode()
+
     def table(self, msi, name, cwd=None):
         if name == 'Binary':
             directory = Path(cwd)/'Binary'
@@ -144,7 +153,7 @@ class ProcessGuardInventory(unittest.TestCase):
         if args[:2] == ['git', 'show']:
             revision, path = args[2].split(':', 1)
             self.assertEqual(revision, self.recipe['revision'])
-            self.assertIn(path, ('README.md', 'LICENSE', inventory.MESSAGE_SOURCE,
+            self.assertIn(path, ('README.md', 'LICENSE', inventory.MESSAGE_SOURCE, inventory.GUIDE_SOURCE,
                                  'tools/rust-qa/prototype/msi/process_guard.rs',
                                  'tools/rust-qa/prototype/msi/process_guard.py'))
             return self.sources[Path(path).name]
@@ -191,7 +200,7 @@ class ProcessGuardInventory(unittest.TestCase):
         self.assertEqual(doc['packages'][0]['packageVerificationCode']['packageVerificationCodeValue'],
                          inventory.spdx_sha1(''.join(hashes).encode()))
 
-    def test_project_declaration_covers_only_the_reviewed_resource_and_source_beside_guard(self):
+    def test_project_license_is_distinct_from_the_license_documents_copying_permission(self):
         with patch.dict(inventory.MESSAGE_IMAGES, x64=inventory.sha(self.installed[inventory.MESSAGE])):
             self.run_inventory()
         with zipfile.ZipFile(self.output) as companion:
@@ -205,14 +214,35 @@ class ProcessGuardInventory(unittest.TestCase):
         self.assertIs(evidence['reviewedResource'], True)
         self.assertEqual(doc['packages'][0]['licenseConcluded'], 'NOASSERTION')
         self.assertEqual(doc['packages'][0]['licenseDeclared'], 'NOASSERTION')
+        self.assertEqual(evidence['guideSourceSha256'], inventory.sha(self.sources['prototype.md']))
+        self.assertEqual(evidence['documentSha256'], {n: inventory.sha(self.installed[n])
+                                                      for n in ('LICENSE', 'README.md', 'REVISION.txt', 'SHA256SUMS')})
+        grant, = doc['hasExtractedLicensingInfos']
+        self.assertEqual(grant['licenseId'], 'LicenseRef-FSF-Verbatim')
+        self.assertEqual(grant['extractedText'], '\n'.join(self.sources['LICENSE'].decode().splitlines()[4:6]))
+        self.assertEqual(sum(f['licenseConcluded'] == 'NOASSERTION' for f in doc['files']), 7)
         for item in doc['files']:
             name = Path(item['fileName']).name
-            if name in (inventory.MESSAGE, 'Messages.mc') or 'guard' in name.lower():
+            if name in (inventory.MESSAGE, 'Messages.mc', 'README.md') or 'guard' in name.lower():
                 self.assertEqual(item['licenseConcluded'], 'AGPL-3.0-only')
                 self.assertIn(self.recipe['revision'], item['licenseComments'])
+            elif name == 'LICENSE':
+                self.assertEqual(item['licenseConcluded'], grant['licenseId'])
+                self.assertIn('2007 Free Software Foundation', item['copyrightText'])
+            elif name in ('REVISION.txt', 'SHA256SUMS'):
+                self.assertEqual(item['licenseConcluded'], 'NONE')
             else:
                 self.assertEqual(item['licenseConcluded'], 'NOASSERTION', name)
         self.assertRegex(doc['documentNamespace'], r'-[a-f0-9]{64}-[a-f0-9]{64}$')
+
+    def test_document_names_and_matching_archive_digests_are_insufficient(self):
+        for name in ('README.md', 'REVISION.txt', 'SHA256SUMS'):
+            with self.subTest(name=name), patch.dict(self.installed, {name: self.installed[name] + b'new text'}):
+                if name != 'SHA256SUMS':
+                    self.installed['SHA256SUMS'] = self.checksums(self.installed)
+                with self.assertRaisesRegex(ValueError, 'Unexpected installed document '+name):
+                    self.run_inventory()
+        self.assertFalse(self.output.exists())
 
     def test_unreviewed_dll_does_not_inherit_the_message_source_license(self):
         self.run_inventory()
@@ -239,9 +269,17 @@ class ProcessGuardInventory(unittest.TestCase):
                 facts = dict(self.recipe, architecture=arch, target=process_guard.TARGETS[arch])
                 compiler = json.loads(self.compiler.read_bytes())
                 compiler['target'] = facts['target']
+                payload = self.installed.copy()
+                if arch == 'arm64':
+                    payload['README.md'] += (b'\n## Experimental ARM64 build\n\nOnly package creation is required on ARM64. '
+                                             b'Native runtime behavior remains unqualified.\n')
+                    payload['SHA256SUMS'] = self.checksums(payload)
+                files = {name: dict(sha256=inventory.sha(data)) for name, data in payload.items()}
+                with self.assertRaisesRegex(ValueError, 'Unexpected installed document README.md'):
+                    inventory.portable_documents(facts['revision'], 'x64' if arch == 'arm64' else 'arm64', files)
                 for other, digest in inventory.MESSAGE_IMAGES.items():
                     compiler['dll']['sha256'] = digest
-                    files = {'LICENSE': dict(sha256=inventory.LICENSE_SHA256), inventory.MESSAGE: dict(sha256=digest)}
+                    files[inventory.MESSAGE]['sha256'] = digest
                     evidence = inventory.project_evidence(facts, files, compiler)
                     self.assertEqual(evidence['reviewedResource'], arch == other)
                     with patch.dict(compiler['source'], sha256='0'*64):

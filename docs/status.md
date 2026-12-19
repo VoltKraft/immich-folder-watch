@@ -39,6 +39,16 @@ connection until a matching portal response, dismissal or timeout. All
 passed. The cause of the earlier intermittent failure remains unknown.
 Repeat both timed GNOME trials with the actual installed app.
 
+The [Cargo source review](rust/cargo-license-decisions.md) added 72
+decisions to the earlier 18. The first replay at this checkpoint
+produced SHA-256 `693ab39342e4fa5f58bac804cbd6e6c651270ab7731392bd4b6a99259ca3b992`.
+Three regression tests passed. The [installer companion](../tools/rust-qa/prototype/msi/inventory.md#portable-documents-in-the-guarded-installer)
+now checks the guide, license text, revision and checksums independently.
+69 MSI tests and 168 offline tests passed. Four historical tests lacked
+their archives. Seven file conclusions and the installer remain open
+per MSI, as do WiX operator terms and actual candidate comparisons.
+RI-AC09 remains open.
+
 ## Cloud handoff after the upload stop fix
 
 Use the [Cloud instructions](rust/codex-cloud.md) on `rewrite/rust` and

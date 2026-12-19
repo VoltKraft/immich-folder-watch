@@ -503,6 +503,43 @@ def linux(archive, revision, arch, files, credits, excerpts, zbus):
                 experimental=facts['experimental'], commit=facts['commit']), common
 
 
+PRE_DOCUMENT_REVIEW = 'ddebb1f8a463b4f15ee1e1e5607a3b80d85ac676a954e92f5cc4febfa2ec6ba2'
+DOCUMENT_REVIEW = '870a78e191a687392539b8c5bedb1a19b1bf776bd1d223e9c1eda08bfb375ed7'
+
+
+def installer_licenses(installer, installed, revision, arch, evidence):
+    """Choose the expected decisions from the candidate's generator, independently of its report."""
+    path = 'tools/rust-qa/prototype/msi/inventory.py'
+    recipe = sha(fiat.provenance.git('cat-file', 'blob', revision + ':' + path))
+    require(recipe in {PRE_DOCUMENT_REVIEW, DOCUMENT_REVIEW}, 'Review changed MSI license inventory')
+    expected = dict.fromkeys(msi.build.FILES, UNKNOWN)
+    if recipe == DOCUMENT_REVIEW:
+        documents = msi.portable_documents(revision, arch, installed)
+        require(all(evidence.get(k) == v for k, v in documents.items()), 'Different MSI document evidence')
+        expected.update({'LICENSE': 'LicenseRef-FSF-Verbatim', 'README.md': 'AGPL-3.0-only',
+                         'REVISION.txt': 'NONE', 'SHA256SUMS': 'NONE'})
+        text = fiat.provenance.git('cat-file', 'blob', revision + ':LICENSE')
+        grants = installer.get('hasExtractedLicensingInfos', [])
+        require(sha(text) == installed['LICENSE']['sha256'] and len(grants) == 1
+                and grants[0]['licenseId'] == expected['LICENSE']
+                and grants[0]['extractedText'] == evidence['documentGrant'] == '\n'.join(text.decode().splitlines()[4:6]),
+                'Different FSF copying permission')
+    expected[msi.MESSAGE] = 'AGPL-3.0-only'
+    rows = {r['fileName']: r for r in installer['files']}
+    require(len(rows) == len(installer['files']) and expected.keys() == installed.keys(),
+            'Unexpected MSI file inventory')
+    for name, decision in expected.items():
+        file = installed[name]
+        path = './' + file['directory'] + '/' + name
+        require(path in rows and rows[path]['licenseConcluded'] == decision
+                and rows[path]['checksums'] == msi.checksums(file['sha256'], file['sha1']),
+                'Different MSI file conclusion or digest for ' + name)
+    opened = sum(row['licenseConcluded'] == UNKNOWN for row in rows.values())
+    require(opened == list(expected.values()).count(UNKNOWN) and len(installer['packages']) == 1
+            and installer['packages'][0]['licenseConcluded'] == UNKNOWN, 'Review changed MSI license conclusions')
+    return opened
+
+
 def windows(archive, revision, arch, files, credits, excerpts, zbus):
     suffix = arch if arch == 'x64' else arch + '-experimental'
     platform = 'windows-' + arch
@@ -530,12 +567,10 @@ def windows(archive, revision, arch, files, credits, excerpts, zbus):
     summary, common = inspect(raw, platform, revision, facts['target'], files, credits, excerpts, zbus)
     installer = json.loads(companion['installer.spdx.json'])
     fonts.check_companion(installer, summary, installed)
-    opened = {p['fileName'] for p in installer['files'] if p['licenseConcluded'] == UNKNOWN}
-    require(opened == {'./' + installed[k]['directory'] + '/' + k for k in hashes},
-            'Review changed installer file conclusions')
+    opened = installer_licenses(installer, installed, revision, arch, inventory['projectLicenseEvidence'])
     return dict(summary, portableSha256=sha(packed), msiSha256=facts['sha256'], experimental=facts['experimental'],
                 installerSpdxSha256=sha(companion['installer.spdx.json']), installerFiles=len(installer['files']),
-                openInstallerFiles=len(opened), openInstallerPackages=sum(
+                openInstallerFiles=opened, openInstallerPackages=sum(
                     p['licenseConcluded'] == UNKNOWN for p in installer['packages'])), common
 
 

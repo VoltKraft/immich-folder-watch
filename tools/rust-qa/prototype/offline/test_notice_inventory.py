@@ -12,6 +12,56 @@ import notice_inventory as audit
 
 
 class NoticeTests(unittest.TestCase):
+    def test_installer_documents_follow_the_candidate_recipe_even_with_the_same_open_count(self):
+        revision = 'e'*40
+        recipe = Path(audit.msi.__file__).read_bytes()
+        license_text = (audit.fonts.ROOT/'LICENSE').read_bytes()
+        grant = '\n'.join(license_text.decode().splitlines()[4:6])
+        payload = {name: name.encode() for name in audit.msi.build.FILES}
+        payload.update({'LICENSE': license_text, 'README.md': b'Guide', 'REVISION.txt': (revision + '\n').encode()})
+        payload['SHA256SUMS'] = ''.join(f'{audit.sha(payload[n])}  {n}\n'
+                                       for n in sorted(payload.keys()-{'SHA256SUMS'})).encode()
+        payload[audit.msi.MESSAGE] = b'resource'
+        installed = {name: dict(sha256=audit.sha(data), sha1=audit.msi.spdx_sha1(data), directory='bin')
+                     for name, data in payload.items()}
+        rows = {name: dict(fileName='./bin/'+name, checksums=audit.msi.checksums(row['sha256'], row['sha1']),
+                           licenseConcluded=audit.UNKNOWN) for name, row in installed.items()}
+        rows[audit.msi.MESSAGE]['licenseConcluded'] = 'AGPL-3.0-only'
+        document = dict(files=list(rows.values()), packages=[dict(licenseConcluded=audit.UNKNOWN)])
+        evidence = {}
+
+        def verify():
+            return audit.installer_licenses(document, installed, revision, 'x64', evidence)
+
+        with patch.object(audit.fiat.provenance, 'git', return_value=b'older recipe'), \
+                patch.object(audit, 'PRE_DOCUMENT_REVIEW', audit.sha(b'older recipe')):
+            self.assertEqual(verify(), 11)
+            with patch.dict(rows['LICENSE'], licenseConcluded='AGPL-3.0-only'), self.assertRaises(ValueError):
+                verify()
+        with patch.object(audit.fiat.provenance, 'git', return_value=b'unknown recipe'), \
+                self.assertRaisesRegex(ValueError, 'changed MSI license inventory'):
+            verify()
+        with patch.object(audit.fiat.provenance, 'git', side_effect=lambda *a:
+                          license_text if a[-1].endswith(':LICENSE') else recipe), \
+                patch.object(audit.msi.subprocess, 'check_output', return_value=b'Guide'):
+            with self.assertRaisesRegex(ValueError, 'document evidence'):
+                verify()
+            evidence.update(audit.msi.portable_documents(revision, 'x64', installed), documentGrant=grant)
+            for name, decision in audit.msi.DOCUMENT_LICENSES.items():
+                rows[name]['licenseConcluded'] = decision
+            ref = dict(licenseId='LicenseRef-FSF-Verbatim', extractedText=grant)
+            document['hasExtractedLicensingInfos'] = [ref]
+            self.assertEqual(verify(), 7)
+            with patch.dict(ref, extractedText='other terms'), self.assertRaisesRegex(ValueError, 'FSF'):
+                verify()
+            with patch.dict(rows['README.md'], licenseConcluded=audit.UNKNOWN), \
+                    patch.dict(rows['immich-folder-watch.exe'], licenseConcluded='AGPL-3.0-only'), \
+                    self.assertRaisesRegex(ValueError, 'file conclusion'):
+                verify()
+            with patch.dict(rows['SHA256SUMS'], checksums=rows['LICENSE']['checksums']), \
+                    self.assertRaisesRegex(ValueError, 'digest'):
+                verify()
+
     def test_zbus_profile_is_selected_by_commit_and_unknown_inventory_is_refused(self):
         revision = 'a' * 40
         folder = (audit.fonts.ROOT/audit.CREDITS).parent

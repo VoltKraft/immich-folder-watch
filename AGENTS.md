@@ -92,6 +92,10 @@ Windows and keep the historical grant separate from the byte comparison.
 Check the [six upstream files](docs/rust/rw02-combined-notices.md#upstream-notices-for-four-rust-ports-and-adaptations)
 and the [Tectonic header](docs/rust/rw02-combined-notices.md#tectonic-credit-in-cfg_aliases)
 against the original citations and the notices for each target that includes the crate.
+Replay the [Cargo source decisions](docs/rust/cargo-license-decisions.md)
+against the locked originals and the new package worksheet. Verify the
+[MSI document conclusions](tools/rust-qa/prototype/msi/inventory.md#portable-documents-in-the-guarded-installer)
+against the candidate's actual guide, license text, revision and digests.
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check
 the SQLite and ring sources against their packaged notices.
@@ -636,7 +640,7 @@ open window, with the original watcher and an unsaved edit. Compare the
 file manager's directory URI with the saved relative path. On Windows,
 also exercise the internal viewer, Event Viewer and Explorer on the local VM.
 For intermittent Flatpak failures compare [immediate and delayed Open logs](tools/rust-qa/prototype/flatpak/installed-logs/README.md#compare-immediate-and-delayed-open-logs)
-in fresh GNOME sessions. Check the measured wait and the actual directory.
+in fresh GNOME sessions. Check the measured wait, portal response and actual directory.
 For changes to [live history](tools/rust-qa/prototype/live_log.py), read
 across a UTC day boundary and a partial UTF-8 write, temporarily replace
 the active directory and verify both the restored history and masked live errors.
