@@ -12,6 +12,7 @@ case "${3:-both}" in
 esac
 export PATH="$root/artifacts/rust/toolchain/bin:$PATH"
 host=$(dirname "$(command -v cargo)")
+root=${4:-$root}
 inputs=$(realpath "${1:?Supply the checked input directory}")
 work=$(realpath "${2:?Supply an empty private work directory}")
 if [[ "$work" =~ [[:space:],] || -n "$(ls -A "$work")" ]]; then

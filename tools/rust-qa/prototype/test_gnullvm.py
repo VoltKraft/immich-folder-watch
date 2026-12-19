@@ -1,5 +1,7 @@
 """Regression cases for the Windows application link gate. No executable runs."""
 from copy import deepcopy
+from pathlib import Path
+import tempfile
 import json
 import unittest
 from unittest.mock import patch
@@ -61,3 +63,30 @@ class CompilerEvidence(unittest.TestCase):
         self.assertEqual(len(build.PINS['excludedX64Objects']), 34)
         self.assertEqual(set(build.PINS['targets']), {a + '-' + role for a in build.ARCHES.values()
                                                       for role in build.BINARY})
+
+
+class StableRoot(unittest.TestCase):
+    def test_build_paths_and_source_files_do_not_depend_on_checkout(self):
+        with tempfile.TemporaryDirectory() as work:
+            parent = Path(work)
+            paths = []
+            for name in ['host', 'restored']:
+                with patch.object(build, 'ROOT', parent / name), patch.object(build.shutil, 'copytree') as cp:
+                    with build.source_root('x64', 'e' * 40, parent) as root:
+                        self.assertEqual(root.stat().st_mode & 0o777, 0o700)
+                        paths.append([call.args[1] for call in cp.call_args_list])
+                        with self.assertRaises(FileExistsError), build.source_root('x64', 'e' * 40, parent):
+                            self.fail('Concurrent build must not reuse the source tree')
+                        self.assertTrue(root.exists())
+                    self.assertFalse(root.exists())
+            self.assertEqual(paths[0], paths[1])
+            self.assertEqual(len(paths[0]), 6)
+
+    def test_collision_never_removes_someone_elses_tree(self):
+        with tempfile.TemporaryDirectory() as work:
+            parent = Path(work)
+            link = parent / ('ifw-' + 'e' * 40 + '-x64')
+            link.symlink_to(parent, target_is_directory=True)
+            with self.assertRaises(FileExistsError), build.source_root('x64', 'e' * 40, parent):
+                self.fail('Must not follow an existing symlink')
+            self.assertTrue(link.is_symlink())

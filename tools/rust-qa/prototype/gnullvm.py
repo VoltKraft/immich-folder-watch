@@ -1,5 +1,6 @@
 """Cross-compile a private Windows pair and verify each final link on Linux."""
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -130,6 +131,28 @@ def record(label, revision, work, output):
         print(target, name, info['sha256'])
 
 
+@contextmanager
+def source_root(label, revision, parent=Path('/tmp')):
+    """Cargo hashes absolute paths for dependencies outside each workspace.
+
+    Mirror only the reviewed inputs at a predictable path in both builds.
+    Refuse an occupied path, including any symlink left by another process.
+    """
+    if label not in ARCHES or not re.fullmatch('[a-f0-9]{40}', revision):
+        raise ValueError('Expected a reviewed architecture and full commit')
+    stage = parent / f'ifw-{revision}-{label}'
+    stage.mkdir(mode=0o700)
+    try:
+        for directory in ('rust', 'tools/rust-qa/gui', 'tools/rust-qa/yaml',
+                          'artifacts/rust/realtime-sources/hyper-util',
+                          'artifacts/rust/gui-registry/' + GUI + '/registry/src/reviewed',
+                          'artifacts/rust/workspace-sources/8b43400a9b4ff6882ab8ffdc9fc49aacc357d1c34d4f7023f4e285199a7e9937/vendor'):
+            shutil.copytree(ROOT / directory, stage / directory)
+        yield stage
+    finally:
+        shutil.rmtree(stage)
+
+
 def build(label, revision, inputs, work, output):
     if not re.fullmatch('[a-f0-9]{40}', revision) or subprocess.check_output(
             ['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip() != revision:
@@ -142,7 +165,9 @@ def build(label, revision, inputs, work, output):
     if 'host: x86_64-unknown-linux-gnu' not in version or 'commit-hash: ' + json.loads(
             (ROOT/'rust/toolchain-inputs.json').read_bytes())['commit'] not in version:
         raise ValueError('Expected the pinned Linux x64 host compiler')
-    subprocess.run(['bash', WIN/'gnullvm_build.sh', inputs, work, label], env=env, cwd=ROOT, check=True)
+    with source_root(label, revision) as root:
+        subprocess.run(['bash', WIN/'gnullvm_build.sh', inputs, work, label, root],
+                       env=env, cwd=ROOT, check=True)
     record(label, revision, work, output)
 
 

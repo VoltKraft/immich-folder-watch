@@ -22,6 +22,21 @@ including the [MinGW terms](mingw-rights.md) on both architectures.
 For local x64 acceptance use the [system UCRT control](../../tools/rust-qa/windows-local/desktop-connection/README.md#portable-start-on-a-fresh-windows-desktop).
 Do not execute the product on hosted Windows.
 
+### Stable source paths
+
+The x64 [failed comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50546429242/job/155968644056)
+at `e21ffcf5` isolated Cargo path dependencies outside the workspace.
+For example, the worker used `libhyper_util-26a2c157e017f47e.rlib`
+under the original path. Moving the root changed the crate suffix,
+codegen units and PE bytes despite remapped source strings. Restoring
+the checkout path reproduced the worker. The driver now creates
+`/tmp/ifw-<full revision>-<arch>` with private access, copies the
+reviewed input trees at that path for each build and removes its own
+copy on exit. Allow 1 GiB for these sources in addition to the build
+directory. An existing entry stops the build. Use separate disposable
+hosts or run matching builds sequentially. The independent re-link
+and the full offline x64 rebuild both require exact PE bytes.
+
 ## Historical feasibility trial
 
 The following data cover the original comparison against

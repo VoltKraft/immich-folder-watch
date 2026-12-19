@@ -5,8 +5,11 @@
 The [Windows recipe](rust/windows-gnullvm.md) now uses the system UCRT
 and a starter without a Visual C++ prerequisite. Four isolated links
 reproduced on Linux. Both staged payloads passed static application
-and notice checks with synthetic starter receipts. The paired hosted
-build and both local x64 runs still need separate evidence. Keep the
+and notice checks with synthetic starter receipts. At `e21ffcf5` both native starters, Linux packages and hosted GNOME
+checks passed. The x64 offline rebuild caught changed executable bytes
+when Cargo hashed external path dependencies under a different checkout.
+Exclude this incomplete pair. The new build stages both input trees
+under the same private path. Keep the final image check strict. Keep the
 preceding MSI for the upgrade. Do not mix the Windows compiler records.
 
 ## Private source-built MSI and four packages at 0caf8165
