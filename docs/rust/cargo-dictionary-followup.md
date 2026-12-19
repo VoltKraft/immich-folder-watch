@@ -48,6 +48,9 @@ does not assign a Creative Commons license to the Rust implementation.
 
 ## quick-xml and the historical HTML names
 
+See the [XML-only trial and independent table comparison](quick-xml-resolution.md)
+for a prospective source kit.
+
 | Cargo key | Combined source decision | Primary grant | Original archive SHA-256 |
 | --- | --- | --- | --- |
 | `quick-xml v0.41.0` | MIT AND LicenseRef-WHATWG-HTML-2009 | `LICENSE-MIT.md` | `e660451e55124f798a69a5af3f49ccfbefbd41910eefd25caf2393e1f3473ec1` |
