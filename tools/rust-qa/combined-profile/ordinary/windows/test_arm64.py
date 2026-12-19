@@ -16,8 +16,18 @@ from test_compiler import artifact, BUILD, PROJECT
 
 
 class ArchitectureTests(unittest.TestCase):
+    def test_both_windows_selections_match_the_reviewed_ordinary_profile(self):
+        targets = json.loads((HERE.parent / "profile.json").read_bytes())["targets"]
+        for target in (TARGET, ARM64):
+            with self.subTest(target=target):
+                selection = load_index(target)["selection"]
+                self.assertEqual(selection["Cargo.lock"], targets[target]["lockSha256"])
+                self.assertEqual(selection["Cargo.toml"], targets[target]["manifestSha256"])
+                self.assertEqual(selection["additional-notices.zip"], targets[target]["additionalNoticesSha256"])
+
     def test_source_selections_are_disjoint_at_the_renderer(self):
         x64, arm = load_index(), load_index(ARM64)
+        self.assertEqual(arm["selectionSource"], x64["selectionSource"])
         self.assertEqual(arm["selectionReceiptSha256"], x64["selectionReceiptSha256"])
         self.assertEqual(set(arm["selection"]) - set(x64["selection"]), {"arm64-source.zip", ARM64 + ".json"})
         self.assertEqual(set(x64["selection"]) - set(arm["selection"]), {"cpu-source.zip", TARGET + ".json"})
