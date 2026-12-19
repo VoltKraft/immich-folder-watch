@@ -56,6 +56,16 @@ The release workflow still requires `main`. Build both x64 targets and
 both experimental ARM64 packages at the same commit, then review their
 receipts before selecting native inputs. Never qualify `56a25007`.
 
+### Private builds for 07e3a7ef
+
+[Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928469),
+[Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928554)
+and the [x64 VM inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50489928481)
+started on `07e3a7efc245916cccf2236985b6cb91d56fd93c`. Keep that product
+revision for both native handovers. The separate device recovery build
+now selects the same editor. All three source instrumentation tests
+passed. Do not mix the diagnostic executable into a package.
+
 ## Cloud handoff after the upload stop fix
 
 Use the [Cloud instructions](rust/codex-cloud.md) on `rewrite/rust` and

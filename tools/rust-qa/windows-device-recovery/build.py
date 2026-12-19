@@ -12,7 +12,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-REVISION = '56a250079d0ebbe4f2751c9714648ad801ea706e'
+REVISION = '07e3a7efc245916cccf2236985b6cb91d56fd93c'
 TARGET = 'x86_64-pc-windows-msvc'
 GUI = Path('tools/rust-qa/gui')
 OUTPUT = ROOT / 'artifacts/rust/local-vm-inputs/windows-device-recovery'
