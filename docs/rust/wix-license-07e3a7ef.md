@@ -9,7 +9,9 @@ of these installers merely for installing Immich Folder Watch.
 
 The [Framework probe](wix-framework-probe.md) compiled the 6.0.2
 x64 and ARM64 managed executables from source. Both [C++ helpers](wix-framework-probe.md#observed-helper-builds)
-also compiled twice. SDK assembly and MSI qualification remain pending. For other SDK choices see the [comparison of WiX 5, 6 and 7](wix-alternatives.md).
+also compiled twice. The separate [private SDK build](wix-sdk-build.md#windows-compilation-record)
+packed and inspected both host layouts. MSI qualification remains pending.
+See the [comparison of WiX 5, 6 and 7](wix-alternatives.md) for other choices.
 
 ## Which terms apply
 
@@ -69,13 +71,54 @@ outcome can identify the tool version, covered use and decision. The
 checks below cannot establish anyone's financial or contractual status.
 No operator decision, payment or contact with maintainers occurred here.
 
+### Version-specific guidance and build history
+
+FireGiant's [version table](https://docs.firegiant.com/wix/osmf/#available-eula-ids)
+links WiX 6 to [OSMF v1.0](https://github.com/wixtoolset/wix/blob/v6.0.0/OSMFEULA.txt).
+That file and the one in the pinned 6.0.2 source TAR have identical
+SHA-256 `a992056365937ddea181a39c8204dfdc0ae664be356a00a0746df79d7b64283e`.
+The US$10,000 annual threshold and `-acceptEula wix7` belong to WiX 7.
+WiX 6 has no EULA ID. Absence of an acceptance prompt says nothing about
+the access provision in the agreement.
+
+The [operator FAQ](https://docs.firegiant.com/wix/osmf/faq/#we-use-wix-only-for-internal-tools-do-we-pay)
+includes evaluation, free products supporting paid services and internal
+tools supporting revenue. Apply section 1 to the actual activities.
+For [client projects](https://docs.firegiant.com/wix/osmf/faq/#we-build-installers-for-a-client-who-pays)
+check the client's coverage. [One organization](https://docs.firegiant.com/wix/osmf/faq/#do-we-pay-for-each-developer-build-machine-or-product)
+can cover its developers, contractors on its projects, products and build
+machines. [Installing a resulting MSI](https://docs.firegiant.com/wix/osmf/faq/#do-our-customers-pay-when-they-install-software-we-built-with-wix)
+incurs no WiX fee.
+
+If applicable, check [existing coverage](https://docs.firegiant.com/wix/osmf/#check-whether-your-organization-is-covered)
+privately for the relevant periods, including WiX Developer Direct or
+GitHub sponsorship. The [published rates](https://docs.firegiant.com/wix/osmf/faq/#how-much-is-the-fee)
+use total employee count. At review, the three tiers (under 20, 20–100,
+over 100) were US$10/40/60 per month through GitHub Sponsors or
+US$120/480/720 per year through FireGiant. Verify the actual terms for
+each period. The FAQ describes covering gaps **after** a first paid period.
+It provides no general assurance that starting now covers all past access.
+
+| Code or record | Scope to check |
+| --- | --- |
+| [Windows setup project](../../packaging/windows/ImmichFolderWatch.Setup.wixproj) | `0cfa0718` added SDK 6.0.2 and `f3522b4b` added Util 6.0.2 on 2026-03-07. The [CI](../../.github/workflows/ci.yaml) and [release](../../.github/workflows/release.yaml) definitions call [the build script](../../packaging/windows/build-msi.ps1). Check actual runs and local restores separately. |
+| [Rust prototype](../../tools/rust-qa/prototype/msi/build.py) | `eae0fd1a` pinned the SDK digest on 2026-12-07. The earlier [Util action](../../tools/rust-qa/prototype/msi/linked-inputs.md) also raises distribution questions for the old MSI. |
+| [Rust candidate](../../tools/rust-qa/prototype/msi/candidate.py) | `df5179f4` switched the private installer action to Rust on 2026-12-13. Both `07e3a7ef` receipts still identify the vendor SDK. Review the hosted SDK downloads and any local copies, including the dedicated offline MSI medium. |
+
+These commit dates identify changes in build instructions. Only the
+receipts establish the SDK digest for the two reviewed builds. Neither
+Git history nor those receipts identify a payer, prove prior coverage
+or establish the first or last use. No account or payment lookup was made.
+
 ## Independent compilation for future builds
 
 Section 4 explicitly permits independent compilation. There is a concrete
 path for both targets. The [publish project](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/publish_t.proj#L9-L25)
 builds the .NET Framework 4.7.2 CLI for `win-x64` and `win-arm64` at
 the paths the Rust builder expects. The [pack project](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/pack_t.proj)
-includes the SDK. The following Windows trial is **not run**.
+includes the SDK. The following upstream bootstrap trial is **not run**.
+The [successful direct compilation](wix-sdk-build.md) instead used
+the source TAR and local compilers, bypassing upstream bootstrap.
 
 1. Use a disposable Windows VM and a clean profile. The [WiX scripts](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/wix.cmd#L56-L73)
    delete caches under the user profile. Follow the [6.0.2 prerequisites](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/README.md#prerequisites),
@@ -192,6 +235,68 @@ these files. The same issue applies to passing the full source TAR to
 others. For the product keep the SDK and offline tool media separate.
 Before any distribution, check that recipients can obtain the required
 build tools and complete application sources under the applicable terms.
+
+### Full upstream SDK build inputs
+
+The [upstream publish project](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/publish_t.proj)
+lists seven publish operations. These cover the .NET Framework CLI for
+x86, x64 and ARM64, two .NET 6 CLI outputs and the
+[MSBuild tasks](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/WixToolset.BuildTasks/WixToolset.BuildTasks.csproj)
+for both frameworks. The tasks use `WixInternal.BaseBuildTasks.Sources`,
+`WixToolset.Dtf.WindowsInstaller` and `Microsoft.Build.Tasks.Core`
+(14.3.0 for .NET Framework, 15.7.179 otherwise). The
+[SDK project](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/WixToolset.Sdk/WixToolset.Sdk.csproj)
+adds seven MSBuild files and writes five version fields to `wix.props`.
+The Win32 merge DLL expands the set of prebuilt Microsoft inputs to
+five distinct files. The [Visual Studio 2022 redistribution list](https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution)
+does not identify these DLLs or databases by name. No separate grant
+for passing them on was established here.
+
+The [source mapping](https://learn.microsoft.com/en-us/nuget/consume-packages/package-source-mapping#package-source-mapping-rules)
+prefers the local `WixToolset.*` and `WixInternal.*` patterns over the
+public wildcard. The bare ID `wix` misses both prefixes and cached
+packages can bypass mapping entirely. Start with empty isolated caches,
+including `NUGET_PACKAGES` and `NUGET_HTTP_CACHE_PATH`. Block the public
+WiX inputs before restore. Review the explicit SomeVer restore, effective
+NuGet settings, generated versions, logs and transitive dependencies.
+A clean cache alone cannot establish independent compilation.
+
+The [offline checker](../../tools/rust-qa/prototype/msi/wix_operator.py)
+reads the pinned TAR and reports build declarations and five file digests.
+It has no network or restore step. From the repository root on Linux,
+use Bash, Python 3.11+, GNU coreutils and `sources` as defined below.
+
+```bash
+set -euo pipefail
+qa=tools/rust-qa/prototype/msi
+python3 -IB -m unittest discover -s "$qa" -p test_wix_operator.py
+python3 -IB "$qa/wix_operator.py" "$sources" | sha256sum
+```
+
+Eight synthetic tests passed. The source report produced SHA-256
+`c90d88f8105f858230827c8108b6914376084dac260c077a0b581fd7710ee692`.
+The source and installer receipt check below also reproduced its digest
+without opening the vendor SDK.
+
+**Not run on a full Windows build.** After the isolated upstream build
+and a consumer restore of the locally built `WixToolset.Sdk` on the same
+host, use Python 3.11+ in that developer command prompt. Set `IFW` to the
+repository root and `WIX_SOURCE_TAR` to the pinned TAR. Run from the
+WiX source root while the original flat local feed and isolated NuGet
+cache still exist.
+
+```bat
+python -IB "%IFW%\tools\rust-qa\prototype\msi\wix_operator.py" "%WIX_SOURCE_TAR%" --compare "%CD%\build\artifacts" "%NUGET_PACKAGES%"
+```
+
+Expect `matchingRestores` to include the SDK. For `wix`, `WixToolset.*`
+and `WixInternal.*` each cached package must record the absolute local
+feed in `.nupkg.metadata` and match its output bytes. The known upstream
+SDK digest fails even if copied to that feed. This check covers retained
+archives in the standard global packages layout. It cannot detect all
+repacks, altered extracted files or erased downloads. It does not verify
+a separate private SDK with a different package ID, qualify an MSI,
+establish license rights or settle the operator question.
 
 ## Offline SDK and source check
 

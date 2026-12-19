@@ -187,6 +187,10 @@ PYTHON
 
 ## Pending native build and readback
 
+The [independent SDK](wix-sdk-build.md) now includes the three native
+targets. The following upstream build and installer readback remain
+separate and unexecuted.
+
 The [native project](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/wixnative/wixnative.vcxproj#L41-L68)
 has six C++ sources and requires Windows SDK headers, crypt32, cabinet,
 msi, wintrust and the [DUtil library](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/libs/dutil/WixToolset.DUtil/dutil.vcxproj).

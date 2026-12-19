@@ -1,0 +1,187 @@
+# Independent WiX 6.0.2 SDK compilation
+
+This private experiment tests whether a future build can avoid the
+vendor WiX binaries. It leaves the [existing operator question](wix-license-07e3a7ef.md#resolving-the-operator-question)
+open for every earlier access. [Sections 3 and 4](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/OSMFEULA.txt#L32-L49)
+describe the independent compilation route under the
+[source license](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/LICENSE.TXT).
+No agreement was accepted, no vendor WiX package was requested and no
+candidate, installer or offline kit changed.
+
+## What the diagnostic builds
+
+The [builder](../../tools/rust-qa/prototype/msi/wix_sdk_build.py) selects
+files from the [upstream source](https://github.com/wixtoolset/wix/tree/b3f340393117094a75ea8ced77f2357e4aa095e7)
+after checking the complete TAR. It follows the two host layouts in
+[publish_t.proj](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/publish_t.proj).
+It uses Roslyn, MSVC and the Windows SDK directly. This avoids executing
+the upstream [bootstrap projects](wix-license-07e3a7ef.md#full-upstream-sdk-build-inputs).
+
+| Output | Evidence |
+| --- | --- |
+| 26 managed compilation results | Four .NET Standard 2.0 assemblies including DTF and the Data reference for Core.Native, ten .NET 6 assemblies, twelve .NET Framework 4.7.2 assemblies including the three CLI architectures. Both host families include BuildTasks and compile the two BaseBuildTasks source files. |
+| Three native helpers | [DUtil and wixnative](../../tools/rust-qa/prototype/msi/wix_native_probe.py) use 68 and six C++ units per architecture. The x86 PE32 check uses the 32-bit CLR directory offset. |
+| Three Burn stubs | [Burn](../../tools/rust-qa/prototype/msi/wix_burn.py) uses 42 engine and three stub units, message resources, manifest and icon. The inspector checks the architecture, native GUI subsystem, empty `.wixburn` data and private version resources. |
+| Private NuGet package | `Ifw.Private.WixSdk` version `6.0.2-ifw-test` uses type `MSBuildSdk`. The builder reads all payload members back, compares the complete name and SHA-256 map with the staging tree, then removes both copies. Only a JSON receipt can leave the build job. |
+
+The SDK props use all five upstream version fields. Private changes include
+version constants, assembly attributes, Burn resources, runtime metadata,
+package identity, matching build target filename and diagnostic notes.
+The original MS-RL, vendor agreement, vendor README and original nuspec
+template remain under `upstream/` for comparison. The private manifest
+does not represent the vendor package. It makes no blanket license claim.
+
+The [six pinned support archives](../../tools/rust-qa/prototype/msi/wix_framework_probe.py)
+supply reference and support assemblies. The remaining managed references
+come from the two Microsoft SDKs and local Visual Studio. The Windows
+Roslyn and .NET Framework support digests were checked separately against
+the [Windows SDK ZIP](https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.401/dotnet-sdk-10.0.401-win-x64.zip).
+These inputs differ from the upstream package graph. The source archive
+also supplies three Microsoft `mergemod.dll` files and two validation
+cubes. Their rights require [separate review](wix-license-07e3a7ef.md#full-upstream-sdk-build-inputs).
+The diagnostic preserves the [SimpleJson](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/api/wix/WixToolset.Data/Json/SimpleJson.cs)
+Outercurve notice and MIT grant, .NET notices, individual NuGet metadata
+and available package license texts. This inventory does not establish
+redistribution rights. Keep all tools private.
+
+## Managed assembly checks
+
+The [PE metadata reader](../../tools/rust-qa/prototype/msi/wix_sdk_refs.cs)
+uses `PEReader` without loading WiX. For each of five directories the
+builder compares local assembly names, public key tokens and versions.
+It fails on a missing dependency outside the framework or MSBuild, a token
+mismatch or a request for a newer local assembly than the one present.
+Framework and MSBuild names are checked against the target reference
+inventories. Dynamic loads and native entry points need separate testing.
+
+The initial support set lacked Pipelines and selected an Immutable
+assembly older than the NuGet libraries requested. The revised set uses
+the SDK's Pipelines, Immutable and Reflection.Metadata together. It adds
+seven binding redirects per Framework CLI while preserving the original
+runtime switches. System.ValueTuple comes from .NET Framework. The
+[4.6.1 package](https://api.nuget.org/v3-flatcontainer/system.valuetuple/4.6.1/system.valuetuple.4.6.1.nupkg)
+explicitly removes that redirect on Framework 4.7.1 and later in
+`build/net471/System.ValueTuple.targets`. The package was inspected
+separately and has no role in the build. The .NET 6 layout adds the
+Windows SDK's Pkcs and ProtectedData assemblies for the NuGet libraries.
+
+On Linux x64, direct compilation succeeded for all 26 managed outputs.
+The static comparison covered 24 assemblies for .NET 6, two shared
+Framework assemblies and 32 assemblies per Framework CLI. All 173 files
+in the temporary managed-only package matched after `dotnet pack --no-build`.
+This separate Linux run used the .NET 6.0.428 Linux references, Pkcs and
+ProtectedData from the [Windows .NET 6 SDK ZIP](https://builds.dotnet.microsoft.com/dotnet/Sdk/6.0.428/dotnet-sdk-6.0.428-win-x64.zip)
+and `lib/net472` from Microsoft.Build.Framework and
+Microsoft.Build.Utilities.Core 17.3.2 in place of Visual Studio. It
+excluded the native helpers and Burn stubs. The Windows run added
+18 files, six helper locations and twelve Burn locations.
+
+## Windows compilation record
+
+The [first Windows build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50525137686)
+at `5606584a` reached the end of all three native builds. It failed before
+packaging because the Python loop variable for the six support archives
+hid the package function. The [fix](https://github.com/VoltKraft/immich-folder-watch/commit/64a865c5)
+separates those names and adds a regression test. The failed run
+provides no SDK package evidence.
+
+The [Windows x64 run at 64a865c5](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50525799355)
+succeeded. The temporary package contained all 191 expected payload files.
+The downloaded receipt confirmed 26 managed outputs, five assembly checks,
+three matching pairs of native helpers and Burn stubs and the required
+installer files for all three architectures. The SDK was never executed.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| Actions ZIP 17324902024 | `18f68874fb062ff4cb6f304a31c227ce3d6998a7893c7028598fe1316bd175c3` |
+| sdk.json | `90bde8826232d2240f7e10164ae86b43d03fad1aed74f1100ef61699109ad43a` |
+| Temporary package, reported before deletion | `c44eef5ee036ff810b11a02e0d8b75a03930a20ba9b390d03acbf1d51e130361` |
+
+These hashes document one build. The package digest is unsuitable as a
+replacement for the vendor pin without separate qualification.
+
+## Repeat the compilation
+
+Use a fresh disposable Windows x64 VM with Python 3.11 or newer,
+PowerShell 7, both .NET SDKs 6.0.428 and 10.0.401 in the same x64
+installation, Visual Studio with MSBuild and MSVC x64 host tools for
+x86, x64 and ARM64, and the Windows SDK including MC and RC. The older SDK
+provides .NET 6 references. Run only the compiler and package checks.
+Allow the pinned source TAR and the six NuGet support downloads.
+The [private workflow](../../.github/workflows/rust-wix-sdk-source.yaml)
+uses the same checks from `rewrite/rust`.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+$env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = '1'
+$env:DOTNET_NOLOGO = '1'
+$qa = 'tools/rust-qa/prototype/msi'
+python -IB -m unittest discover -s $qa -p 'wix_*test.py'
+if ($LASTEXITCODE) { throw 'WiX diagnostic controls failed' }
+$finder = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+$vs = & $finder -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+if (-not $vs) { throw 'Visual Studio missing' }
+$dotnet = Split-Path (Get-Command dotnet.exe).Source
+$tar = Join-Path $env:TEMP 'wix-b3f34039.tar.gz'
+Invoke-WebRequest 'https://codeload.github.com/wixtoolset/wix/tar.gz/b3f340393117094a75ea8ced77f2357e4aa095e7' -OutFile $tar
+if ((Get-FileHash $tar).Hash -ne '9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30') { throw 'Source mismatch' }
+$receipt = Join-Path $env:TEMP 'ifw-sdk.json'
+python -IB "$qa/wix_sdk_build.py" $tar $dotnet $vs > $receipt
+if ($LASTEXITCODE) { throw 'SDK build failed' }
+$r = Get-Content $receipt -Raw | ConvertFrom-Json -AsHashtable
+if ($r.managed.assemblies.Count -ne 26 -or $r.native.Count -ne 3 -or
+    $r.managed.bindings.Count -ne 5 -or $r.package.files.Count -ne 191 -or
+    $r.package.id -ne 'Ifw.Private.WixSdk' -or $r.sdkExecuted -or
+    $r.msiBuilt -or $r.signed) { throw 'Unexpected result' }
+foreach ($arch in 'x86','x64','arm64') {
+    if ($r.package.files["tools/net472/$arch/wixnative.exe"] -ne $r.native[$arch].helper.sha256 -or
+        $r.package.files["tools/net6.0/$arch/burn.exe"] -ne $r.native[$arch].burnSha256) {
+        throw "Unexpected native payload for $arch"
+    }
+}
+```
+
+## Installer inputs
+
+The [guarded candidate builder](../../tools/rust-qa/prototype/msi/candidate.py)
+extracts only `tools/net472/<arch>/`. The two relevant host folders
+contain `wix.exe`, `wix.exe.config`, the managed CLI libraries,
+`wixnative.exe`, `mergemod.dll` and both validation cubes as specified by
+[the native asset targets](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/Directory.Build.targets).
+For AccessControl and CodePages, the selected `lib/net461` files match
+their `runtimes/win/lib/net461` counterparts byte for byte. The current
+template supplies its own process guard and event message DLL. It
+requires neither the historical WiX Util extension nor any Burn bundle.
+
+To verify those SDK inputs in the receipt without running a WiX binary,
+continue in the same PowerShell session.
+
+```powershell
+foreach ($arch in 'x64','arm64') {
+    $base = "tools/net472/$arch"
+    foreach ($item in 'wix.exe','wix.exe.config','WixToolset.Core.WindowsInstaller.dll',
+             'WixToolset.Core.Native.dll','mergemod.dll','cubes/darice.cub','cubes/mergemod.cub') {
+        if ($r.package.files["$base/$item"] -notmatch '^[0-9a-f]{64}$') { throw "Missing $base/$item" }
+    }
+    if ($r.package.files["$base/wix.exe"] -ne $r.managed.assemblies["net472/$arch/wix.exe"].sha256) {
+        throw "Different managed CLI for $arch"
+    }
+}
+```
+
+[The currently pinned digest](../../tools/rust-qa/prototype/msi/build.py)
+deliberately rejects a private SDK. A future transition would need a
+separate reviewed identity in the compiler, inventory and offline paths.
+The SDK digest participates in the package UUID. A self-built SDK cannot
+be substituted while retaining the historical receipts.
+
+## Remaining qualification
+
+**Not run** on this SDK are task loading, CLI or Burn execution, independent
+package reproducibility, MSI binding, installation, upgrade and removal.
+A future switch needs a separately reviewed toolchain and a new SDK pin.
+Preserve the vendor digest on historical receipts. Follow the
+[separate qualification steps](wix-license-07e3a7ef.md#independent-compilation-for-future-builds)
+before a new pair of candidate builds and the
+[local Windows x64 checks](candidate-checks.md#repeat-the-private-msi-upgrade). ARM64 remains experimental.
