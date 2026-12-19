@@ -16,6 +16,32 @@ class FollowupTests(unittest.TestCase):
         self.tables = {g: (review.earlier.ROOT / f'docs/rust/cargo-{g}-review.md').read_text(encoding='utf-8')
                        for g in review.TABLES}
 
+    def test_review_41_uses_separate_keys_and_requires_all_three_getrandom_rows(self):
+        new = review.followup_decisions()
+        self.assertEqual(len(new), 16)
+        self.assertTrue(new.keys().isdisjoint(review.decisions(self.tables)))
+        self.assertEqual({k: r['sourceLicense'] for k, r in new.items() if k.startswith('getrandom ')},
+                         {'getrandom v' + version: 'MIT' for version in ('0.2.17', '0.3.4', '0.4.3')})
+
+    def test_cannot_reclassify_an_existing_source(self):
+        files = {str(i): {'grants': i < 6} for i in range(94)}
+        previous = dict(candidate=dict(remainingSources=list(files)), records={})
+        protocols = {k: {} for k, r in files.items() if r['grants']}
+        additions = {str(i): {} for i in range(6, 53)}
+        for key in ('0', '6', 'outside'):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, '41-key queue'):
+                review.inventory(dict(fileReview=files), previous, {}, dict(records=protocols), additions,
+                                 followup={key: {}})
+
+    def test_literal_webpki_grant_is_bound_to_the_exact_archive_license(self):
+        chosen = review.followup_decisions()[review.WEBPKI]['sourceLicense']
+        review.primary_license(review.WEBPKI, 'ISC', review.WEBPKI_GRANT, chosen)
+        for key, digest, license_text in [(review.WEBPKI, '0' * 64, chosen),
+                                         (review.WEBPKI, review.WEBPKI_GRANT, 'ISC'),
+                                         ('other v1.2.3', review.WEBPKI_GRANT, chosen)]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                review.primary_license(key, 'ISC', digest, license_text)
+
     def test_explicit_decisions_only(self):
         rows = review.decisions(self.tables)
         self.assertEqual(len(rows), 47)

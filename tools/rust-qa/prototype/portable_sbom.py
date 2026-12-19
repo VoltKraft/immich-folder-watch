@@ -40,6 +40,16 @@ SUPPLEMENTS = {
     'tools/rust-qa/storage-faults/windows-image/COPYING.dosfstools':
         '8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903',
 }
+FOLLOWUP_CREDITS = {
+    'rust/audit/notices/data-followup.md':
+        '8080302a8b1430474564ee59b337e1de1e216305389694a2c74fe382c77f0098',
+    'rust/audit/notices/dictionary-followup.md':
+        'cd29bdbb6d2cd5930c61864cd40cfab5df24795edd818724496bd67df8cd3eb4',
+    'rust/audit/notices/native-followup.md':
+        '6664bed012b751c19e5d7134b3c1b67886c195ba9e04ca21b714b35357a0d017',
+    'rust/audit/notices/ports-followup.md':
+        'a77781a70c5f56ad52279591f7fd56fb1e8029bdf527dfba681883ec26378d71',
+}
 LINUX_CREDITS = {'async-broadcast v0.7.2', 'async-signal v0.2.14', 'crossbeam-utils v0.8.23',
                  'fixedbitset v0.5.9', 'memmap2 v0.9.12', 'polling v3.11.0', 'thiserror v1.0.69',
                  'toml_edit v0.25.19+spec-1.1.0', 'wayland-scanner v0.31.11'}
@@ -98,7 +108,10 @@ def additional_notices(platform, revision, members, crates):
         guide += ('\nFurther source credits, including documentation, examples and tests across targets, '
                   'and the GPL version 3 text are in the following files. The GPL terms concern specific '
                   'adaptations identified in ports-supplement.md.\n')
-        for path, digest in SUPPLEMENTS.items():
+        selected = SUPPLEMENTS
+        if b'rust/audit/notices/native-followup.md' in generator:
+            selected = SUPPLEMENTS | FOLLOWUP_CREDITS
+        for path, digest in selected.items():
             name = 'repository/' + path
             content = sbom.blob(revision, path)
             sbom.require(name not in members and sbom.sha(content) == digest,

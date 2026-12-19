@@ -24,9 +24,13 @@ PINS = {
 }
 TABLES = ('reconstructed', 'ports', 'data', 'native')
 DECISIONS_SHA = '766fb5192b160a981b664c3f11bf8ed789670ff49175b8b8c4caecda9f58d9e4'
+FOLLOWUP = ('data', 'dictionary', 'native', 'ports')
+FOLLOWUP_SHA = 'e08c5846ee304e68635e590259d10a005db3a89b963b158e37993d888a203683'
+WEBPKI = 'rustls-webpki v0.103.17'
+WEBPKI_GRANT = '5b698ca13897be3afdb7174256fa1574f8c6892b8bea1a66dd6469d3fe27885a'
 
 
-def decisions(tables):
+def decisions(tables, expected=DECISIONS_SHA):
     """Only explicit reviewed rows may select terms. A manifest is never a decision."""
     result = {}
     pattern = r'\| `([^|]+ v[^|]+)` \| ([^|]+) \| `([^|]+)` \| `([0-9a-f]{64})` \|'
@@ -38,8 +42,22 @@ def decisions(tables):
             key, expression, grant, digest = match.groups()
             require(key not in result, 'Duplicate follow-up key ' + key)
             result[key] = dict(group=group, sourceLicense=expression, grant=grant, archiveSha256=digest)
-    require(sha(canonical(result)) == DECISIONS_SHA, 'Changed follow-up decision table')
+    require(sha(canonical(result)) == expected, 'Changed follow-up decision table')
     return result
+
+
+def followup_decisions():
+    tables = {name + '-followup': (earlier.ROOT / f'docs/rust/cargo-{name}-followup.md').read_text(encoding='utf-8')
+              for name in FOLLOWUP}
+    return decisions(tables, FOLLOWUP_SHA)
+
+
+def primary_license(key, selected, digest, choice):
+    # The literal plural disclaimer differs from the SPDX ISC template.
+    if key == WEBPKI:
+        require(selected == 'ISC' and digest == WEBPKI_GRANT, 'Different webpki grant')
+        selected = 'LicenseRef-webpki-plural'
+    require(selected in choice.split(' AND '), 'Primary grant absent from source decision for ' + key)
 
 
 def notices(key, files, row, decision):
@@ -89,19 +107,22 @@ def inspect(key, raw, row, declared, decision, rebuilt):
     grant = notices(key, files, row, decision)
     if decision:
         require(decision['archiveSha256'] == digest, 'Different reviewed archive for ' + key)
-        require(row['selected'] in decision['sourceLicense'].split(' AND '),
-                'Primary grant absent from source decision for ' + key)
+        primary_license(key, row['selected'], grant, decision['sourceLicense'])
     return dict(archiveSha256=digest, compilerTree=kind, primaryGrantSha256=grant, files=len(files),
                 ranges=sum(len(f['ranges']) for f in row['files'].values()), notices=len(row['notices']))
 
 
-def inventory(worksheet, previous, rebuilt, wayland, additions, verified=None):
+def inventory(worksheet, previous, rebuilt, wayland, additions, verified=None, followup=None):
     review = worksheet['fileReview']
     remaining = set(previous['candidate']['remainingSources'])
     protocols = {k for k, r in review.items() if r['grants']}
     require(remaining == review.keys() - previous['records'].keys() and len(remaining) == 94
             and protocols == wayland['records'].keys() and protocols <= remaining
             and additions.keys() <= remaining - protocols, 'Overlapping or changed source groups')
+    if followup is not None:
+        pending = remaining - protocols - additions.keys()
+        require(len(pending) == 41 and followup.keys() <= pending, 'Different 41-key queue or overlapping decision')
+    reviewed = additions | (followup or {})
     require(rebuilt['compilerTrees'].keys() == trees.GUI | trees.PATCHED, 'Different reconstruction set')
     locks = earlier.historical_locks(REVISION)
     cache = earlier.ROOT / 'artifacts/rust'
@@ -115,12 +136,14 @@ def inventory(worksheet, previous, rebuilt, wayland, additions, verified=None):
         require(roles, 'Missing lock entry for ' + key)
         trees.check_locks(key, row['archiveSha256'], {'locked': dict(programs=roles)}, locks)
         raw = earlier.original(paths, key, row['archiveSha256'], verified, REVISION)
-        checks[key] = inspect(key, raw, row, worksheet['openCargo'][key]['declared'], additions.get(key),
+        checks[key] = inspect(key, raw, row, worksheet['openCargo'][key]['declared'], reviewed.get(key),
                               rebuilt['compilerTrees'])
     for key, entry in wayland['records'].items():
         require(entry['archiveSha256'] == review[key]['archiveSha256']
                 and entry['compilerTree'] == review[key]['compilerTree'], 'Different Wayland source ' + key)
     groups = {'previous': previous['records'], 'wayland': wayland['records'], 'additional': additions}
+    if followup is not None:
+        groups['followup'] = followup
     selected = {k: dict(group=v.get('group', group), sourceLicense=v['sourceLicense'],
                         archiveSha256=v['archiveSha256']) for group, rows in groups.items() for k, v in rows.items()}
     matched = Counter(target for k in selected for target in review[k]['targets'])
@@ -140,8 +163,11 @@ if __name__ == '__main__':
     for name in PINS:
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--verified', type=Path, help='Read retired dependencies from the original verified kit')
+    parser.add_argument('--review-41', action='store_true', help='Include verified decisions after the 230-source review')
     args = parser.parse_args()
     tables = {name: (earlier.ROOT / f'docs/rust/cargo-{name}-review.md').read_text(encoding='utf-8')
               for name in TABLES}
     data = {name: load(getattr(args, name), name) for name in PINS}
-    print(json.dumps(inventory(**data, additions=decisions(tables), verified=args.verified), indent=2, sort_keys=True))
+    report = inventory(**data, additions=decisions(tables), verified=args.verified,
+                       followup=followup_decisions() if args.review_41 else None)
+    print(json.dumps(report, indent=2, sort_keys=True))

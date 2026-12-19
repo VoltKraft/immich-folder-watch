@@ -11,7 +11,8 @@ from unittest.mock import patch
 import portable_sbom as portable
 
 REVISION = '07e3a7efc245916cccf2236985b6cb91d56fd93c'
-INVENTORY = portable.ROOT / 'artifacts/rust/combined-profile/runs/candidate/inventory.json'
+INVENTORY = Path(os.environ.get('IFW_CREDIT_INVENTORY',
+                 portable.ROOT / 'artifacts/rust/combined-profile/runs/candidate/inventory.json'))
 
 
 @unittest.skipUnless(os.environ.get('IFW_CREDIT_REPLAY'), 'Requires authenticated 07e3a7ef packages')
@@ -25,6 +26,7 @@ class ReplayCredits(unittest.TestCase):
         for platform in sorted(portable.TARGETS):
             with self.subTest(platform=platform), tempfile.TemporaryDirectory() as work:
                 _, files = links.portable(archive, platform, REVISION)
+                self.check_getrandom_units(platform, files)
                 original = files.pop(inventory.NOTICE)
                 stage = Path(work)
                 for name, data in files.items():
@@ -37,7 +39,7 @@ class ReplayCredits(unittest.TestCase):
                 blob = portable.sbom.blob
 
                 def overlay(revision, filename):
-                    if filename in (portable.FORMAT_SOURCE, portable.CREDIT_FILE, *portable.SUPPLEMENTS):
+                    if filename in (portable.FORMAT_SOURCE, portable.CREDIT_FILE, *portable.SUPPLEMENTS, *portable.FOLLOWUP_CREDITS):
                         return (portable.ROOT / filename).read_bytes()
                     return blob(revision, filename)
 
@@ -53,6 +55,28 @@ class ReplayCredits(unittest.TestCase):
                                     XDG_DATA_HOME=str(stage / 'data'), FLATPAK_USER_DIR=str(stage / 'flatpak'))
                     with patch.dict(os.environ, isolated):
                         self.check_flatpak(stage, {**files, inventory.NOTICE: simulated.read_bytes()})
+
+    def check_getrandom_units(self, platform, files):
+        """Check the ten library records independently of the source license selection."""
+        target = portable.TARGETS[platform]
+        windows = platform.startswith('windows')
+        for role in ('desktop', 'worker'):
+            stem = 'immich-folder-watch' + ('-worker' if role == 'worker' else '')
+            name = stem + '-compiler.json' if windows else 'compiler.json'
+            receipt = json.loads(files[name])
+            units = receipt['compilerUnits']
+            if not windows:
+                units = units[stem]
+            self.assertEqual((receipt['revision'], receipt['target'], units['target'], units['binary']),
+                             (REVISION, target, target, stem + ('.exe' if windows else '')))
+            libraries = [(r['package'], r['features'], r['compiledFor']) for r in units['units']
+                         if r['package'].startswith('getrandom ') and r['kinds'] == ['lib']]
+            if role == 'worker':
+                expected = [('getrandom v0.2.17', [], [target]),
+                            ('getrandom v0.4.3', ['std', 'sys_rng'], [target])]
+            else:
+                expected = [] if windows else [('getrandom v0.3.4', [], [target])]
+            self.assertCountEqual(libraries, expected)
 
     def check_flatpak(self, stage, files):
         from flatpak import build, verify_inventory as audit
@@ -83,7 +107,7 @@ class ReplayCredits(unittest.TestCase):
         self.assertEqual(portable.LGPL_PATH.encode() in guide, linux)
         self.assertNotIn(b'KWin blur', old.pop('NOTICE.txt'))
         manifest = json.loads(new.pop('manifest.json'))
-        for path, digest in portable.SUPPLEMENTS.items():
+        for path, digest in (portable.SUPPLEMENTS | portable.FOLLOWUP_CREDITS).items():
             name = 'repository/' + path
             self.assertIn(name.encode(), guide)
             self.assertEqual(portable.sbom.sha(new.pop(name)), digest)

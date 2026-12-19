@@ -227,7 +227,7 @@ class SourceCredits(unittest.TestCase):
     def render(self, platform, members, crates):
         def read(revision, filename):
             self.assertEqual(revision, 'selected')
-            self.assertIn(filename, (portable_sbom.CREDIT_FILE, portable_sbom.FORMAT_SOURCE, *portable_sbom.SUPPLEMENTS))
+            self.assertIn(filename, (portable_sbom.CREDIT_FILE, portable_sbom.FORMAT_SOURCE, *portable_sbom.SUPPLEMENTS, *portable_sbom.FOLLOWUP_CREDITS))
             return (portable_sbom.ROOT / filename).read_bytes()
         with patch.object(portable_sbom, 'uses_package_inventory', return_value=True), \
                 patch.object(portable_sbom.sbom, 'blob', side_effect=read):
@@ -251,7 +251,7 @@ class SourceCredits(unittest.TestCase):
         members = {}
         sections, guide = self.render('windows-x64', members, self.windows)
         self.assertEqual(members[portable_sbom.CREDIT_PATH], self.data)
-        for path in portable_sbom.SUPPLEMENTS:
+        for path in portable_sbom.SUPPLEMENTS | portable_sbom.FOLLOWUP_CREDITS:
             self.assertIn('repository/' + path, guide)
             self.assertEqual(members['repository/' + path], (ROOT / path).read_bytes())
         self.assertEqual(len(sections), 31)
@@ -287,6 +287,20 @@ class SourceCredits(unittest.TestCase):
         with patch.dict(portable_sbom.SUPPLEMENTS, {path: '0' * 64}):
             with self.assertRaisesRegex(ValueError, 'notice supplement'):
                 self.render('windows-x64', {}, self.windows)
+
+    def test_previous_supplements_are_frozen_at_the_generator_revision(self):
+        generator = (ROOT / portable_sbom.FORMAT_SOURCE).read_bytes().replace(b'native-followup.md', b'')
+        def read(revision, path):
+            if path == portable_sbom.FORMAT_SOURCE:
+                return generator
+            self.assertNotIn(path, portable_sbom.FOLLOWUP_CREDITS)
+            return (ROOT / path).read_bytes()
+
+        with patch.object(portable_sbom, 'uses_package_inventory', return_value=True), \
+                patch.object(portable_sbom.sbom, 'blob', side_effect=read):
+            members = {}
+            portable_sbom.additional_notices('windows-x64', 'old', members, self.windows)
+        self.assertEqual(set(members), {portable_sbom.CREDIT_PATH, *('repository/' + p for p in portable_sbom.SUPPLEMENTS)})
 
     def test_first_credit_format_has_no_later_supplements(self):
         with patch.object(portable_sbom, 'uses_package_inventory', return_value=True), \
