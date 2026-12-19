@@ -1,5 +1,37 @@
 # Project Status
 
+## Cloud validation after the full pipe fix
+
+The clean Cloud checkout, remote `rewrite/rust` and open draft #46 agreed
+at `e9e9e457`, one test commit after `d4daaf76`. The offline check passed.
+The runner passed 771 selected Rust tests, four separate HTTP cases and
+six loopback comparisons. The private namespace command passed the other
+four Unix socket tests and one Job Notebook mount test outside the
+read-only UID mapping sandbox. All inputs were isolated and synthetic.
+
+The three original [Stop comparisons](../tools/rust-qa/prototype/editor-disconnect.md#linux-x64-stop-after-a-committed-upload)
+passed. With **zero** bytes free instead of 18, the transfer-end callback
+blocked before SQLite recorded the upload. A separate SIGTERM observation
+found no clock or row and only `held.png` pending. The two starts posted
+`held.png` again and never sent `late.png`. The extended observer correctly
+reported `target-missed` on this worker because it requires the commit
+before termination. With the patch the four Stop and four disconnect
+trials passed. Stop now postpones transfer-end as well as the final report
+until the inventory is saved. This covers Stop observed before the
+callback. It cannot retroactively unblock an earlier write.
+
+New import copies also check the original repair account and the two
+stored path keys against a consistent shipping casing rule per row.
+They refuse blank identities in mappings, account clocks and albums.
+The old importer admitted an unrelated account and inconsistent keys
+in a WAL. Eight focused tests passed after correction, including the
+insensitive orphan repair. Two private SQLite copy probes preserved
+320,000 historical mappings each, row 320001, committed WAL data, clock
+and both donors. The retired history matched the independent digest
+`1ad2c3b6b64321da9172faa2ec22b06ac5203bb5eff0f97384a4050240e77110`.
+This checks new copies only. Existing profiles and receipted stages are
+unchanged. Native handover, restart and return to .NET remain open.
+
 ## Cloud handoff after the upload stop fix
 
 Use the [Cloud instructions](rust/codex-cloud.md) on `rewrite/rust` and

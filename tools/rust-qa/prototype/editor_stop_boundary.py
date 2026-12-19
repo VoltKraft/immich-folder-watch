@@ -29,7 +29,8 @@ END = b'{"transfer":null}\n'
 BASELINE = dict(uploaded=0, downloaded=0, failed=0, pending=0, unchanged=1)
 ROWS = [[i, name, editor.IDS[name], len(editor.FILES[name]), 0, 0]
         for i, name in enumerate((editor.FIRST, editor.LATE), 1)]
-CASES = ('normal', 'drain', 'term')
+CASES = ('normal', 'drain', 'term', 'full')
+TERMINATED = ('term', 'full')
 
 
 class Missed(Exception):
@@ -126,12 +127,12 @@ def hold_upload(proc, stream, profile, media, peer, record):
     record['stopBeforeReply'] = peer.closure
 
 
-def fill_pipe(stream, writer, record):
+def fill_pipe(stream, writer, record, *, full=False):
     if queued(stream):
         raise Missed('Unexpected output before the held reply')
     capacity = fcntl.fcntl(writer, fcntl.F_SETPIPE_SZ, os.sysconf('SC_PAGESIZE'))
     assert capacity == os.sysconf('SC_PAGESIZE') and capacity > len(END)
-    padding = b' ' * (capacity - len(END))
+    padding = b' ' * (capacity if full else capacity - len(END))
     assert writer.write(padding) == len(padding) and queued(stream) == len(padding)
     record.update(pipeCapacity=capacity, observerPadding=len(padding))
     return padding
@@ -149,29 +150,30 @@ def watch(argv, env, profile, media, peer, case, record):
             record.update(pid=proc.pid, signalSent=False)
             hold_upload(proc, stream, profile, media, peer, record)
             if case != 'normal':
-                padding = fill_pipe(stream, writer, record)
+                padding = fill_pipe(stream, writer, record, full=case == 'full')
             writer.close()
             start = time.monotonic_ns()
             peer.release.set()
             if case != 'normal':
                 wait_blocked(proc, stream, profile, peer, record, start)
-                if case == 'term':
+                if case in TERMINATED:
                     # Target only our pinned child. Keep stdout full until its signal exit.
                     signal.pidfd_send_signal(pidfd, signal.SIGTERM)
                     record['signalSent'] = True
                     if proc.wait(timeout=5) != -signal.SIGTERM:
                         raise Missed('The worker did not exit on SIGTERM')
-                if stream.read(record['pipeCapacity']) != padding + END:
-                    raise Missed('Unexpected event before the summary')
-                record['exactTransferEnd'] = True
+                expected = padding if case == 'full' else padding + END
+                if stream.read(record['pipeCapacity']) != expected:
+                    raise Missed('Unexpected bytes before the blocked write')
+                record['exactTransferEnd'] = case != 'full'
             record['watchExit'] = proc.wait(timeout=25)
             tail, errors = stream.read(), proc.stderr.read()
             assert editor.KEY.encode() not in tail and editor.KEY.encode() not in errors
             record['stderrBytes'] = len(errors)
             summaries = [json.loads(line) for line in tail.splitlines()]
             record['summaryObserved'] = any(msg.get('uploaded') == 1 and not msg['failed'] for msg in summaries)
-            if case == 'term' and tail:
-                raise Missed('Unexpected output beyond the transfer end')
+            if case in TERMINATED and tail:
+                raise Missed('Unexpected output after termination')
         finally:
             peer.release.set()
             if proc.poll() is None:
@@ -230,8 +232,8 @@ def validate(case, record):
     """Classify a completed case. A missed barrier or invalid control cannot prove omission."""
     assert case in CASES and record['scratchRemoved'] and record['pid'] > 0
     assert record['baseline'] == BASELINE and record['stopBeforeReply'] in ('EOF', 'TCP reset')
-    assert record['watchExit'] == (-signal.SIGTERM if case == 'term' else 0)
-    assert record['signalSent'] == (case == 'term') and record['summaryObserved'] == (case != 'term')
+    assert record['watchExit'] == (-signal.SIGTERM if case in TERMINATED else 0)
+    assert record['signalSent'] == (case in TERMINATED) and record['summaryObserved'] == (case not in TERMINATED)
     original = record['originals']
     assert len({value['inode'] for value in original.values()}) == 3
     assert {k: v['sha256'] for k, v in original.items()} == {
@@ -239,8 +241,9 @@ def validate(case, record):
     before, after, repeat = (record[k] for k in ('afterExit', 'firstRestart', 'secondRestart'))
     if case != 'normal':
         assert record['witness'] in ('pipe_write', 'write-fd-1', 'writev-fd-1') and record['blockedNs'] > 0
-        assert record['pipeBytes'] == record['pipeCapacity'] == record['observerPadding'] + len(END)
-        assert record['exactTransferEnd'] is True
+        free = 0 if case == 'full' else len(END)
+        assert record['pipeBytes'] == record['pipeCapacity'] == record['observerPadding'] + free
+        assert record['exactTransferEnd'] is (case != 'full')
         assert record['committed'] == {key: before[key] for key in ('rows', 'clocks', 'posts')}
     for state in (before, after, repeat):
         assert state['originals'] == original and state['lateCtimeNs'] == record['lateCtimeNs']
@@ -256,7 +259,7 @@ def validate(case, record):
     assert before['rows'][0] == after['rows'][0] and record['restartUploads'] == [1, 0]
     assert datetime.fromisoformat(before['clocks'][0]) < datetime.fromisoformat(after['clocks'][0])
     assert current(before) == [editor.LATE] and not current(after)
-    if case != 'term':
+    if case not in TERMINATED:
         assert editor.verdict(record)
     return 'recovered'
 
@@ -268,9 +271,11 @@ def run(worker, result):
             observe(worker, Path(name).resolve(), peer, case, record)
         record['scratchRemoved'] = not Path(name).exists()
         record['outcome'] = validate(case, record)
-    assert len({record['pid'] for record in result['cases'].values()}) == len(CASES)
+        if record['outcome'] == 'late-unmapped':
+            break
+    assert len({item['pid'] for item in result['cases'].values()}) == len(result['cases'])
     assert digest(worker) == result['workerSha256']
-    return result['cases']['term']['outcome']
+    return record['outcome']
 
 
 def main():

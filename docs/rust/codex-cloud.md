@@ -27,7 +27,7 @@ use the [handoff procedure](#continue-work-and-return-native-checks).
 
 ## Portable regression tests
 
-Use the [current handoff](../status.md#cloud-handoff-after-the-upload-stop-fix)
+Use the [current handoff](../status.md#cloud-validation-after-the-full-pipe-fix)
 and verify the full branch commit against draft PR #46. A saved environment
 can still point to an older checkout. Run these checks from the repository
 root with Python 3.11 or newer. They use synthetic inputs and need no desktop,
@@ -45,7 +45,8 @@ python3 -IB "$qa/flatpak/installed-logs/test_installed_logs.py"
 After the full test command builds the debug worker, follow the
 [blocked report procedure](../../tools/rust-qa/prototype/editor-disconnect.md#linux-x64-stop-after-a-committed-upload).
 Use a private Linux x64 environment with loopback. Keep the revision,
-worker digest, exit code and JSON for each attempt. A sandbox that prevents
+worker digest, exit code and JSON for each attempt. Check all four cases,
+including the fully blocked transfer-end event. A sandbox that prevents
 observing the blocked write leaves this case pending on native Linux.
 
 The [history reconstruction](../../tools/rust-qa/prototype/shipping-handover/large-populated.md#independent-history-check)

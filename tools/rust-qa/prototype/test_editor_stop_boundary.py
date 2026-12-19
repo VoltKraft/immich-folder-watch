@@ -27,9 +27,10 @@ def receipt(case, omit=False):
     after = deepcopy(before) if omit else state(2, True)
     uploads = [int(not omit), 0]
     return dict(scratchRemoved=True, pid=123, originals=originals, stopBeforeReply='EOF',
-                baseline=probe.BASELINE.copy(), signalSent=case == 'term', summaryObserved=case != 'term',
-                watchExit=-15 if case == 'term' else 0, witness='pipe_write', blockedNs=12,
-                pipeCapacity=4096, pipeBytes=4096, observerPadding=4096-18, exactTransferEnd=True,
+                baseline=probe.BASELINE.copy(), signalSent=case in probe.TERMINATED, summaryObserved=case not in probe.TERMINATED,
+                watchExit=-15 if case in probe.TERMINATED else 0, witness='pipe_write', blockedNs=12,
+                pipeCapacity=4096, pipeBytes=4096, observerPadding=4096 if case == 'full' else 4096-18,
+                exactTransferEnd=case != 'full',
                 lateCtimeNs=42, afterExit=before, firstRestart=after, secondRestart=deepcopy(after),
                 committed=deepcopy({k: before[k] for k in ('rows', 'clocks', 'posts')}), restartUploads=uploads,
                 reports=[dict(uploaded=i, failed=0, pending=0, downloaded=0) for i in uploads],
@@ -83,6 +84,18 @@ class StopBoundaryTests(unittest.TestCase):
             writer.write(probe.END)
             self.assertEqual(probe.queued(stream), record['pipeCapacity'])
             self.assertEqual(stream.read(record['pipeCapacity']), padding + b'{"transfer":null}\n')
+
+    def test_full_pipe_blocks_before_transfer_end_and_requires_a_durable_mapping(self):
+        read, write = os.pipe()
+        with os.fdopen(read, 'rb', buffering=0) as stream, os.fdopen(write, 'wb', buffering=0) as writer:
+            record = {}
+            padding = probe.fill_pipe(stream, writer, record, full=True)
+            self.assertEqual(len(padding), os.sysconf('SC_PAGESIZE'))
+            self.assertEqual(probe.queued(stream), len(padding))
+        for field, value in (('observerPadding', 4096-18), ('exactTransferEnd', True),
+                             ('committed', dict(rows=[], clocks=[], posts=[FIRST]))):
+            with self.subTest(field=field), self.assertRaises(AssertionError):
+                probe.validate('full', dict(receipt('full'), **{field: value}))
 
     def test_revision_requires_a_full_commit_and_preserves_package_metadata(self):
         with tempfile.TemporaryDirectory() as name:

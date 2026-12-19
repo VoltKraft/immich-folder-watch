@@ -33,6 +33,7 @@ use std::{
     ffi::OsString,
     io::{self, BufRead, Write},
     path::{Path, PathBuf},
+    sync::atomic::{AtomicBool, Ordering},
     time::{Duration, SystemTime},
 };
 
@@ -519,7 +520,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
                     break;
                 }
             }
-            stop_requested.store(true, std::sync::atomic::Ordering::Release);
+            stop_requested.store(true, Ordering::Release);
             let _ = stop_monitor.send(());
             let _ = stop.send(());
         });
@@ -577,8 +578,12 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         let mut last_upload_errors = std::collections::BTreeSet::new();
         let ready_timeout = Duration::from_secs(settings.watch.file_ready_timeout_seconds as u64);
         let mut deadline = None;
+        let transfer_visible = AtomicBool::new(false);
         let progress = |active: Option<ActiveTransfer<'_>>| {
-            if options.progress {
+            // The transfer-end callback runs before the mapping commit. Once
+            // Stop is known, even this small write can block the final inventory.
+            if options.progress && !stop_requested.load(Ordering::Acquire) {
+                transfer_visible.store(active.is_some(), Ordering::Relaxed);
                 report_transfer(active, settings.immich.expose_api_key());
             }
         };
@@ -696,7 +701,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
                 }
                 // A slow reader can block this write after the transfer has committed.
                 // Finish the local inventory first when Stop arrived during the scan.
-                if verb == "watch" && stop_requested.load(std::sync::atomic::Ordering::Acquire) {
+                if verb == "watch" && stop_requested.load(Ordering::Acquire) {
                     final_summary = Some(summary);
                     break;
                 }
@@ -784,6 +789,9 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
                     );
                     detail
                 })?;
+        }
+        if transfer_visible.load(Ordering::Relaxed) {
+            report_transfer(None, settings.immich.expose_api_key());
         }
         if let Some(summary) = final_summary
             && let Err(error) = emit(summary)

@@ -7,6 +7,7 @@ use crate::{
     config_yaml::{
         DecodedConfig, LegacyTextProfile, MAX_FILE_BYTES, RuntimeConfig, decode_with_profile,
     },
+    mapping::UPPERCASE,
     pre_migration::{create_fresh_database, inspect_existing},
     repair_identity::{MAX_IDENTITY_BYTES, MAX_REPAIR_BYTES},
     repair_json::decode_repair,
@@ -419,6 +420,37 @@ fn compare_wal_index(original: &[u8; 96], rebuilt: &[u8; 96]) -> Result<()> {
     Ok(())
 }
 
+fn nonblank(value: &str, field: &'static str) -> std::result::Result<(), SnapshotError> {
+    if value.trim().is_empty() {
+        return Err(SnapshotError::InvalidValue(field));
+    }
+    Ok(())
+}
+
+// The shipping writer stores both normalized display paths and derives both
+// keys under one casing rule. A donor can span multiple writer versions.
+// Check each pair without rewriting labels or resolving them on this host.
+fn validate_path_keys(
+    source: &str,
+    relative: &str,
+    source_key: &str,
+    relative_key: &str,
+) -> std::result::Result<(), SnapshotError> {
+    nonblank(source, "source_path")?;
+    nonblank(relative, "relative_path")?;
+    if (source == source_key && relative == relative_key)
+        || UPPERCASE.iter().any(|map| {
+            map.uppercase(source) == source_key && map.uppercase(relative) == relative_key
+        })
+    {
+        Ok(())
+    } else {
+        Err(SnapshotError::InvalidValue(
+            "source_key or relative_path_key",
+        ))
+    }
+}
+
 fn validate_rows(
     snapshot: &Snapshot,
     layout: crate::pre_migration::ExistingLayout,
@@ -456,13 +488,38 @@ fn validate_rows(
         OR octet_length(repair_json) > ?2)", [MAX_IDENTITY_BYTES as i64, MAX_REPAIR_BYTES as i64], |r| r.get::<_, bool>(0))? {
         return Err("A .NET repair record exceeds the worker's supported size.".into());
     }
-    snapshot.visit_entries::<SnapshotError>(|_| Ok(()))?;
-    snapshot.visit_account_status::<SnapshotError>(|_| Ok(()))?;
+    snapshot.visit_entries::<SnapshotError>(|row| {
+        nonblank(&row.account_scope, "sync_entries.account_scope")?;
+        validate_path_keys(
+            &row.source_path,
+            &row.relative_path,
+            &row.source_key,
+            &row.relative_path_key,
+        )
+    })?;
+    snapshot.visit_account_status::<SnapshotError>(|row| {
+        nonblank(&row.account_scope, "sync_account_status.account_scope")
+    })?;
     let tables = snapshot.album_and_repair_tables()?;
-    tables.visit_owned_albums::<SnapshotError>(|_| Ok(()))?;
+    tables.visit_owned_albums::<SnapshotError>(|row| {
+        nonblank(&row.account_scope, "owned_albums.account_scope")?;
+        nonblank(&row.source_key, "owned_albums.source_key")?;
+        nonblank(&row.directory_key, "owned_albums.directory_key")?;
+        nonblank(&row.album_id, "owned_albums.album_id")
+    })?;
     tables.visit_timestamp_repairs::<Box<dyn Error>>(|row| {
         let raw = decode_repair(&row.repair_json, |_| None)?;
-        ValidatedRepair::from_raw(raw, old_path)?;
+        let repair = ValidatedRepair::from_raw(raw, old_path)?;
+        let entry = repair.original_entry();
+        if entry.account_scope() != row.account_scope {
+            return Err(SnapshotError::InvalidValue("sync_timestamp_repairs.account_scope").into());
+        }
+        validate_path_keys(
+            entry.source_path(),
+            entry.relative_path(),
+            &row.source_key,
+            &row.relative_path_key,
+        )?;
         Ok(())
     })
 }
@@ -479,6 +536,12 @@ mod tests {
     const SQL: &str = include_str!("../../../tests/fixtures/legacy/linux/sqlite/sensitive.sql");
     #[cfg(windows)]
     const SQL: &str = include_str!("../../../tests/fixtures/legacy/windows/sqlite/sensitive.sql");
+    #[cfg(unix)]
+    const INSENSITIVE: &str =
+        include_str!("../../../tests/fixtures/legacy/linux/sqlite/insensitive.sql");
+    #[cfg(windows)]
+    const INSENSITIVE: &str =
+        include_str!("../../../tests/fixtures/legacy/windows/sqlite/insensitive.sql");
     const TEXT: LegacyTextProfile = LegacyTextProfile::IcuUnicode15_1;
 
     struct Fixture(PathBuf);
@@ -649,6 +712,69 @@ mod tests {
         let before = f.file_state();
         assert!(f.copy().is_err());
         assert_eq!(f.file_state(), before);
+    }
+
+    #[test]
+    fn refuses_misfiled_mappings_and_repairs_even_if_only_in_the_wal() {
+        for edit in [
+            "UPDATE sync_entries SET account_scope=' ' WHERE rowid=1",
+            "UPDATE sync_entries SET source_path='',source_key='' WHERE rowid=1",
+            "UPDATE sync_entries SET relative_path=' ',relative_path_key=' ' WHERE rowid=1",
+            "UPDATE sync_account_status SET account_scope=' ' WHERE rowid=1",
+            "UPDATE owned_albums SET account_scope='' WHERE rowid=1",
+            "UPDATE owned_albums SET source_key=' ' WHERE rowid=1",
+            "UPDATE owned_albums SET directory_key='' WHERE rowid=1",
+            "UPDATE owned_albums SET album_id=' ' WHERE rowid=1",
+            "UPDATE sync_entries SET source_key='another-source' WHERE rowid=1",
+            "UPDATE sync_entries SET relative_path_key='another.jpg' WHERE rowid=1",
+            "UPDATE sync_timestamp_repairs SET account_scope='another-account'",
+            "UPDATE sync_timestamp_repairs SET source_key='another-source'",
+            "UPDATE sync_timestamp_repairs SET relative_path_key='another.jpg'",
+            // Both labels are possible individually, but no writer used
+            // insensitive source keys and sensitive relative keys together.
+            "UPDATE sync_timestamp_repairs SET source_key=upper(replace(source_key,'é','É'))",
+        ] {
+            let f = Fixture::new();
+            let db = f.seed_db();
+            db.set_db_config(
+                rusqlite::config::DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE,
+                true,
+            )
+            .unwrap();
+            db.execute_batch("PRAGMA journal_mode=WAL").unwrap();
+            assert_eq!(db.execute(edit, []).unwrap(), 1);
+            db.close().unwrap();
+            let before = f.file_state();
+            let error = f.copy().unwrap_err();
+            assert!(
+                matches!(
+                    error.downcast_ref::<SnapshotError>(),
+                    Some(SnapshotError::InvalidValue(_))
+                ),
+                "{edit}: {error}"
+            );
+            assert_eq!(f.file_state(), before);
+        }
+    }
+
+    #[test]
+    fn preserves_an_insensitive_repair_after_removal_of_the_original_mapping() {
+        let f = Fixture::new();
+        let db = Connection::open(f.source().join(DATABASE)).unwrap();
+        db.execute_batch(INSENSITIVE).unwrap();
+        assert_eq!(
+            db.execute("DELETE FROM sync_entries WHERE asset_id='asset-upload'", [])
+                .unwrap(),
+            1
+        );
+        db.close().unwrap();
+        let before = f.file_state();
+        f.copy().unwrap();
+        assert_eq!(f.file_state(), before);
+        assert_eq!(
+            fs::read(f.active().join(DATABASE)).unwrap(),
+            fs::read(f.source().join(DATABASE)).unwrap()
+        );
     }
 
     #[test]

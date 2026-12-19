@@ -74,7 +74,7 @@ session with an observer that survives the session change.
 between committing the first mapping and delivering the final scan report.
 Run it with Python 3.11 or newer, assertions enabled, local loopback, Linux
 pidfds and access to the child process's `/proc` entries. The observer uses
-three fresh private profiles and the same three generated PNGs as the
+four fresh private profiles and the same three generated PNGs as the
 disconnect trial. It reads the journal slots with the
 [logout observer](flatpak/login-guest/end_guest.py).
 
@@ -104,7 +104,7 @@ Record the exit code and JSON, including the worker and script digests.
 `revisionSource=argument` identifies an operator-supplied commit for a
 development build. A conflicting package revision is rejected.
 
-1. In all three cases, close stdin and verify that the ping closes while
+1. In all four cases, close stdin and verify that the ping closes while
    `held.png` is still awaiting a reply. The worker must be alive with no
    saved mapping or account clock at that point.
 2. In `normal`, allow the summary to pass. In `drain` and `term`, leave
@@ -112,13 +112,16 @@ development build. A conflicting package revision is rejected.
    request. Require the exact transfer-end line, a blocked write and the
    committed first mapping and clock. Drain the pipe for `drain`. For
    `term`, send SIGTERM through the worker child's pidfd and wait for its
-   signal exit before reading the pipe.
+   signal exit before reading the pipe. Repeat in `full` with no space for
+   the transfer-end event. The entire pipe must contain observer padding.
+   Verify the committed mapping and clock while the worker is still
+   blocked, then terminate it by pidfd as in `term`.
 3. Check that the newest valid journal slot contains `late.png` with its
    original directory and file stamp. On two fresh starts expect uploads
    `[1, 0]`, a stable first row and exactly one clock advance. Confirm that
    the final slot is empty and all originals are unchanged.
 
-Exit 0 (`recovered`) requires all three cases. Exit 1 (`late-unmapped`)
+Exit 0 (`recovered`) requires all four cases. Exit 1 (`late-unmapped`)
 requires successful controls and an empty journal with the late arrival
 still absent after both restarts in `term`. Exit 2 with `target-missed`
 means that the observer could not establish the interruption point.
