@@ -1,5 +1,37 @@
 # Project Status
 
+## Regular sources at 3d674467 and private MSI qualification
+
+**The [regular source worksheet](rust/cargo-regular-2.md) has no open
+keys. RI-AC09 remains open. Keep all packages private.** This applies
+to the eleven modified inputs and 461 original registry archives.
+The [historical review](rust/cargo-notice-review-07e3a7ef.md) remains
+at 261 of 271. No SPDX conclusions changed.
+
+- [pxfm](rust/pxfm-review.md) now uses Rust operations for seven
+  rounding functions. Sampled results matched down to NaN payloads
+  on Linux x64. [Vello](rust/vello-projection.md) replaces the disputed
+  subdivision code. Three CPU paths matched on curve segments and
+  raster images. Both kits and their compiler inputs carry the changes.
+- Both four-target reviews matched. The Windows source rehearsal on
+  Linux used synthetic compiler records and verified the vendor TARs.
+  Cloud checks passed 778 selected Rust tests, six debug worker trials,
+  the private TLS checks, isolated socket, mount and portal tests, and
+  four Stop cases after a committed upload.
+- [Two Windows builds](rust/wix-sdk-build.md#synthetic-msi-qualification)
+  produced identical inert MSIs per target on x64 and experimental
+  ARM64. The x64 compiler uses 34 source-built and support files.
+  MergeMod and ICE assets are excluded. [Microsoft inputs](rust/wix-microsoft.md)
+  matched 30 SDK support DLLs and both versioned notice sets in the
+  second build. Prior WiX use, actual tool licenses and redistribution
+  rights remain separate operator decisions.
+
+No new Windows product installer was built. Preserve the earlier
+`07e3a7ef` pair and exclude `56a25007`. Follow the
+[remaining local checks](rust/cargo-regular-2.md#remaining-local-checks)
+for real package qualification, the two x64 desktops, installed notices
+and recipient relinking. ARM64 remains experimental.
+
 ## Regular sources and independent WiX SDK at 1ec515d9 and 64a865c5
 
 **RI-AC09 remains open. Keep all artifacts private.** The

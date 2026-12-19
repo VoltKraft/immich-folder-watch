@@ -60,13 +60,13 @@ For a paired bundle append `--flatpak "$bundle" "$bundle_sha256"`.
 The input inventory must have its reviewed x86_64 target JSON alongside
 it. The kit retains the authenticated inventory and target features for
 both offline packaging steps. Expect 472 registry archives across the four
-locks. Kits using the [source review](../../kit-sources.json) contain 463
-originals and [nine modified archives](../../../../docs/rust/cargo-regular-8.md).
-The four Cargo locks still identify upstream releases. Compare the nine
+locks. Kits using the [source review](../../kit-sources.json) contain 461
+originals and [eleven modified archives](../../../../docs/rust/cargo-regular-2.md).
+The four Cargo locks still identify upstream releases. Compare the eleven
 `inputs.projectedArchives` digests in `kit.json` to `archives` in the
 review, adding `.crate` to the review keys. The assembler and the offline
 rebuild must reject mixed sources or renamed originals. Earlier kits use
-three modified archives or only original archives. Expect the 57-file AT-SPI compiler tree from the
+nine, three or no modified archives. Expect the 57-file AT-SPI compiler tree from the
 original AT-SPI crate. The test-only validator archives and their XML
 dependency must be absent. For historical Ubuntu kits before the AT-SPI
 backport omit `--notices` and retain the original qualified notice ZIPs

@@ -6,17 +6,17 @@ the workflow assembles `windows-x64-sources.tar` with
 compiler directories archived separately with flat member names and the
 portable ZIP. It checks the three binaries and compiler receipts against
 the ZIP. The four locks retain the registry checksums. Of 472 registry
-archives the kit carries 463 originals and nine modified archives under
+archives the kit carries 461 originals and eleven modified archives under
 their existing filenames. `kit.json` records their actual SHA-256 digests
 in `inputs.projectedArchives`. The [source review](../../../kit-sources.json)
-pins the [modified inputs](../../../../../docs/rust/cargo-regular-8.md).
-Both assembly and replay reject an extra copy of any of these nine
+pins the [modified inputs](../../../../../docs/rust/cargo-regular-2.md).
+Both assembly and replay reject an extra copy of any of these eleven
 original archives, including under another filename.
 
 | Current compiler input | Receipt SHA-256 | Vendor TAR SHA-256 |
 | --- | --- | --- |
-| Desktop, 382 entries | `c9b17556796236566b043b54b511ff0137e7101a63eaf64d2a8465cee1205372` | `b124419c0288501c5b668fd8b98767c2697bacfd70ec3cb3762aef1357cbc531` |
-| Worker | `19f42d8b0f437de19a2964557a8b59db0f5e9a7288c16d3424e315e594b2d11d` | `76b4a17cc9891187e8462f7868a554c20d6c64ddd8f0d0924f1b78c0b2ef6e6b` |
+| Desktop, 382 entries | `5beb13199662f9f654c636124bbb149feac3a723ef7c0e2d035f479f2e55de02` | `7996c09f24301a02d6724595e0f59a6f30fe8287f1bc03193c9b9458ba073b59` |
+| Worker | `8b43400a9b4ff6882ab8ffdc9fc49aacc357d1c34d4f7023f4e285199a7e9937` | `e7f21ed6164a0a1d59cfa78f251ce838ed14a858a36bfbb92726ba850c270c43` |
 
 The earlier AT-SPI backport has the same locks and 472 originals.
 Its desktop TAR SHA-256 is
@@ -115,8 +115,8 @@ The check restores the private Git checkout, checks the two vendor trees against
 the compiler receipts, prepares the embedded fonts and reviewed text renderer,
 regenerates the worker's Windows source receipt, and resolves the desktop lock
 with frozen Cargo. It writes `sources.json` to the new directory. Expect
-`originals` to be 463 and the nine `projectedArchives` digests to match
-`kit.json`. Earlier kits carry three modified archives or only originals. This step
+`originals` to be 461 and the eleven `projectedArchives` digests to match
+`kit.json`. Earlier kits carry nine, three or no modified archives. This step
 also runs on Linux x64 with the same Rust/Cargo release and the Windows target
 requested for dependency selection.
 

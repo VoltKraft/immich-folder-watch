@@ -49,10 +49,13 @@ have separate evidence. Both [WiX helpers](wix-framework-probe.md#observed-helpe
 compiled and linked twice with identical digests per architecture.
 The [hosted Linux x64 rebuild and Wayland relink](license-build-01bab378.md#offline-package-and-link-comparisons)
 passed with all 290 editor compiler units matched. The separate
-recipient rebuild is pending. [Two of the eight questions](cargo-regular-8.md)
-remain in the revised sources. The [private Windows SDK](wix-sdk-build.md)
-compiled and packed successfully. Execution, MSI comparison and both
-native x64 acceptance runs are **unexecuted** for these changes.
+recipient rebuild is pending. The [current source decisions](cargo-regular-2.md)
+cover the final two modified crates at `3d674467`. The historical ten
+remain open for their original inputs. Two [synthetic Windows builds](wix-sdk-build.md#synthetic-msi-qualification)
+matched on each architecture. [Microsoft redistribution](wix-microsoft.md),
+operator obligations and installed notices remain open. Real payload
+qualification and both local x64 acceptance runs are **unexecuted**
+for these changes.
 Keep the Linux-only builds separate from the paired inputs above.
 
 ### Excluded package at 56a25007

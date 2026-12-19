@@ -1,7 +1,7 @@
 # Reviewed sources for the regular Rust kits
 
-This page records the first three reductions. For the current nine
-archives, checks and decisions use the [regular kit review](cargo-regular-8.md).
+This page records the first three reductions. For the current eleven
+archives, checks and decisions use the [regular kit review](cargo-regular-2.md).
 Run the original comparisons below on the specified historical revision.
 
 The [ordinary Linux and Windows inputs](license-build-01bab378.md)

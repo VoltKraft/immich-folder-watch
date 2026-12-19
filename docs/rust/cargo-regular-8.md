@@ -1,6 +1,7 @@
 # Eight remaining source decisions for the regular kits
 
-**Two remain open. Keep the packages private.** This review covers the
+**Two remained open at 1ec515d9.** See the [subsequent decisions](cargo-regular-2.md)
+for the current kits. Keep the packages private. This review covers the
 sources delivered to a recipient. It does not change the
 [historical worksheet](cargo-notice-review-07e3a7ef.md#review-of-the-last-17-keys)
 or any SPDX conclusion. That worksheet still covers 261 of 271 original
@@ -53,7 +54,7 @@ remain separate. RI-AC09 stays open.
 
 Use a private Linux x64 profile on Debian 13 with Python 3.13, Bash,
 GNU coreutils, Rust 1.100.0 and the [verified Cloud inputs](codex-cloud.md#run-checks).
-Use the current review checkout on `rewrite/rust`. Set `summary` to the
+For this historical reproduction use the `3c19b21c` checkout of `rewrite/rust`. Set `summary` to the
 unchanged [historical summary.json](cargo-notice-review-07e3a7ef.md#offline-replay)
 and `inputs` to the extracted `rust-linux-inputs-x86_64` directory from
 [the Linux build at 1ec515d9](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50526151046).

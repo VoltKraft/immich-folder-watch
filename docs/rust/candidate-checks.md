@@ -14,11 +14,11 @@ compare both installed x64 copies to their portable archives. On GNOME
 also check the [unpacked texts and recipient relink](wayland-source-decisions.md).
 Confirm the [WiX operator terms](wix-license-07e3a7ef.md#resolving-the-operator-question)
 privately. The [AT-SPI backport](zbus-lockstep-resolution.md) is in
-the production graph. The [ordinary kits](source-kit-trial.md) now use the three
-reduced archives. Follow the [new package checks](license-build-01bab378.md)
-for this generation. Do not combine it with an older MSI or extrapolate
-older test results. The [WiX Framework probe](wix-framework-probe.md)
-still requires native SDK qualification. All installed checks remain pending.
+the production graph. The [ordinary kits](cargo-regular-2.md) at `3d674467` now
+include eleven modified archives. Keep this generation separate from
+the older MSI. Follow the [synthetic MSI checks](wix-sdk-build.md#synthetic-msi-qualification)
+and [Microsoft review](wix-microsoft.md) before considering a toolchain
+switch. Never install a fixture. All installed checks remain pending.
 
 ### Excluded package at 56a25007
 

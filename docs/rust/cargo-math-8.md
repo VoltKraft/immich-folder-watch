@@ -1,6 +1,9 @@
 # Source evidence and alternatives for pxfm and vello_common
 
-**Both source decisions remain open.** This continues the
+See the [subsequent decisions](cargo-regular-2.md) for the modified
+archives. The alternatives below are historical controls.
+
+**This earlier review left both sources open.** This continues the
 [earlier comparison](cargo-data-17.md). The [comparison supplement](cargo-math-8-sources.md)
 records the matched files and upstream terms. No experiment changed
 a regular kit, Cargo lockfile, distribution notice or package decision.
