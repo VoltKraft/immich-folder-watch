@@ -110,7 +110,15 @@ def check_program(path, record, arch, *, gnu):
     else:
         if record['target'] != target or record['codegen']['linkerSha256'] != windows_codegen.LINKERS[target]:
             raise ValueError('Different native compiler record for ' + path.name)
-        if gnu and (record['sha256'] != starter.IMAGE_SHA256[arch] or record['sourceSha256'] != starter.SOURCE_SHA256
+        expected = starter.IMAGE_SHA256
+        if gnu:
+            if 'sdkImportLibrarySha256' in record:
+                expected = starter.SDK_IMAGE_SHA256
+            else:
+                starter.verify_named(record, arch)
+                from process_guard import verify_codegen
+                verify_codegen(record['codegen'], target, named=True)
+        if gnu and (record['sha256'] != expected[arch] or record['sourceSha256'] != starter.SOURCE_SHA256
                     or record['entryPoint'] != 'ifw_start' or record['imports'] != starter.inspect_image(path, target)):
             raise ValueError('Different starter for LLVM-MinGW applications')
 
@@ -163,6 +171,8 @@ def prepare(inputs, work, arch, revision, guard=None, *, private=False):
     data = dll.read_bytes()
     if (event['revision'] != revision or event['target'] != target
             or event['source']['sha256'] != MESSAGE['SOURCE_SHA256']
+            or event.get('resource') != MESSAGE['RESOURCE'] or event.get('commands') != [MESSAGE['command'](target)]
+            or set(event['tools']) != {'rust-lld.exe'} or {'windowsSdkVersion', 'vcToolsVersion'} & event.keys()
             or event['tools']['rust-lld.exe']['sha256'] != windows_codegen.LINKERS[target]
             or event['dll'] != dict(name=dll.name, **MESSAGE['describe'](data), **MESSAGE['inspect'](data, target))):
         raise ValueError('Message resource differs from its native compiler receipt')
@@ -220,6 +230,8 @@ def compile_msi(inputs, sdk, destination, arch, revision, *, private=False, guar
             guard = json.loads((guard_inputs / 'compiler.json').read_bytes())
             shutil.copyfile(guard_inputs / binary.name, binary)
         process_guard.verify_guard(binary, arch, guard)
+        if private and 'generatedImportSha256' not in guard:
+            raise ValueError('New private builds require the named guard')
         if private:
             tools = 'binder'
             selected = private_tools(sdk, area / tools)

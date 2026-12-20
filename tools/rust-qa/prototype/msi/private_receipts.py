@@ -41,6 +41,10 @@ def hosted_build(host, record):
 
 
 def check_starter(arch, record, imports, *, legacy=True):
+    if not legacy and 'generatedImportSha256' in record:
+        starter.verify_named(record, arch)
+        require(record['imports'] == imports, 'Different starter imports')
+        return record['generatedImportSha256']
     expected = {**STARTER_LIBS[arch], 'kernel32.lib': process_guard.LIBRARIES[arch]['kernel32.lib']}
     if not legacy:
         del expected['shell32.lib']
@@ -160,7 +164,7 @@ def check_product(directory, reference, arch, revision):
             field = 'executableSha256' if stem == 'immich-folder-watch' else 'sha256'
             require(sha(raw) == facts['files'][receipt_name] and program_record['revision'] == revision
                     and program_record[field] == sha(data), 'Different program receipt')
-            if not gnu or name == starter.BINARY:
+            if not gnu or (name == starter.BINARY and 'generatedImportSha256' not in program_record):
                 require(program_record['codegen']['windowsSdk'] == process_guard.SDK
                         and program_record['codegen']['vcToolsVersion'] == VC, 'Different native toolchain')
             if name == starter.BINARY:
@@ -171,6 +175,11 @@ def check_product(directory, reference, arch, revision):
             machine = candidate.windows_codegen.MACHINES[target]
             imports[name] = sorted(process_guard.pe_imports(program, machine))
     require(libraries and not sources, 'Incomplete native program comparison')
+    if 'generatedImportSha256' in guard:
+        require(libraries == starter.named_imports.hashes(starter.IMPORTS), 'Expected both named support links')
+        return dict(starterDefinitions=libraries, guardDefinitions=guard['generatedImportSha256'],
+                    msi=facts['sha256'], guard=guard['sha256'], portable=facts['archiveSha256'],
+                    programImports=imports, nativeBuildDirectives=directives)
     return dict(starterLibraries=libraries, msi=facts['sha256'], guard=guard['sha256'], portable=facts['archiveSha256'],
                 importLibraries=guard['sdkImportLibrarySha256'], programImports=imports,
                 nativeBuildDirectives=directives)

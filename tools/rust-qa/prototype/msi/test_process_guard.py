@@ -95,6 +95,25 @@ class ProcessGuard(unittest.TestCase):
             with self.subTest(fields=fields), self.assertRaises(ValueError):
                 guard.verify_guard(self.path, 'x64', receipt)
 
+    def test_named_receipt_rejects_replaced_definition_and_ordinal(self):
+        for arch, target in guard.TARGETS.items():
+            raw = image(guard.windows_codegen.MACHINES[target])
+            struct.pack_into('<Q', raw, 1024 + 304, 0x22a0)
+            struct.pack_into('<H30s', raw, 1024 + 672, 0, b'MsiSetPropertyW')
+            self.path.write_bytes(raw)
+            digest = guard.sha(self.path)
+            compiler = codegen(target)
+            del compiler['windowsSdk'], compiler['vcToolsVersion']
+            receipt = guard.named_receipt(arch, 'a'*40, digest, compiler)
+            with patch.dict(guard.named_imports.IMAGES[guard.BINARY], {arch: digest}):
+                guard.verify_guard(self.path, arch, receipt)
+                for key in ('generatedImportSha256', 'importBuilderSha256', 'sdkImportLibrarySha256', 'imports'):
+                    with self.assertRaises(ValueError):
+                        guard.verify_guard(self.path, arch, {**receipt, key: {}})
+                self.path.write_bytes(image(guard.windows_codegen.MACHINES[target]))
+                with self.assertRaisesRegex(ValueError, 'imports'):
+                    guard.inspect_image(self.path, target, named=True)
+
     def test_only_one_correctly_typed_msi_ordinal_import_is_accepted(self):
         for machine in (0x8664, 0xaa64):
             header = b'msi.dll/'.ljust(48) + b'44        `\n'

@@ -67,9 +67,10 @@ def check_guest():
 
 
 def rebuild_messages(inputs, work, facts):
-    """Match the Windows compiler receipt, allowing just the three resolved paths to change."""
+    """Relocate just the tool paths used by the package checkout's message builder."""
     expected = json.loads((inputs / offline.COMPILER).read_bytes())
-    require(set(expected['tools']) == set(offline.MESSAGE_TOOLS), 'Unexpected message tools')
+    tools = {'rust-lld.exe'} if 'RESOURCE' in candidate.MESSAGE else set(offline.MESSAGE_TOOLS)
+    require(set(expected['tools']) == tools, 'Unexpected message tools')
     rust = candidate.ROOT / 'artifacts/rust/toolchain'
     require(Path(shutil.which('rustc.exe') or '').resolve() == (rust / 'bin/rustc.exe').resolve(),
             'Use the pinned checkout compiler')

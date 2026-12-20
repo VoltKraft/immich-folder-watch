@@ -14,6 +14,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE.parents[1] / 'windows-imports'))
 import windows_codegen
+sys.path.insert(0, str(HERE))
+import named_imports
 from formats import pe_imports
 from windows_codegen import ROOT, sha
 
@@ -31,6 +33,10 @@ LIBRARIES = {
 }
 IMPORTS = {'kernel32.dll': ['CloseHandle', 'CreateToolhelp32Snapshot', 'GetLastError',
                             'Process32FirstW', 'Process32NextW'], 'msi.dll': ['#145']}
+
+
+NAMED = {**IMPORTS, 'msi.dll': ['MsiSetPropertyW']}
+SDK_BUILDER = '572be7712a3695912884bd517a1264d3bd512bda5f8260170ccb184cd25c48e9'
 
 
 def verify_msi_library(path, machine):
@@ -62,7 +68,7 @@ def verify_libraries(arch, hashes):
         raise ValueError('Unexpected SDK import library receipt')
 
 
-def inspect_image(path, target):
+def inspect_image(path, target, *, named=False):
     """Check the direct export, absent loader callbacks and exact OS import set."""
     image = path.read_bytes()
     windows_codegen.inspect_pe(image, target)
@@ -102,11 +108,11 @@ def inspect_image(path, target):
             or (PROPERTY + '\0').encode('utf-16le') not in image):
         raise ValueError('Unexpected guard export or MSI property')
     imports = pe_imports(path, windows_codegen.MACHINES[target])
-    if {name.lower(): sorted(entries) for name, entries in imports.items()} != IMPORTS:
+    if {name.lower(): sorted(entries) for name, entries in imports.items()} != (NAMED if named else IMPORTS):
         raise ValueError('Unexpected process guard imports')
 
 
-def verify_codegen(record, target):
+def verify_codegen(record, target, *, named=False):
     pin = json.loads((ROOT / 'rust/toolchain-inputs.json').read_bytes())
     version = [f"rustc {pin['version']} ({pin['commit'][:9]} 2026-11-09)", 'binary: rustc',
                'commit-hash: ' + pin['commit'], 'commit-date: 2026-11-09', 'host: ' + target,
@@ -116,6 +122,11 @@ def verify_codegen(record, target):
                     linkerFlavor='lld-link', linkFlags=windows_codegen.LINK_FLAGS,
                     debugInfo=0, remappedSourceRoots=['/ifw/source'], windowsSdk=SDK,
                     coffTimestamp=0, debugDirectoryBytes=0)
+    if named:
+        del expected['windowsSdk']
+        if record != dict(expected, rustc=version):
+            raise ValueError('Unexpected named support compiler receipt')
+        return
     if (not re.fullmatch(r'\d+\.\d+\.\d+', record['vcToolsVersion'])
             or record != dict(expected, rustc=version, vcToolsVersion=record['vcToolsVersion'])):
         raise ValueError('Unexpected native guard compiler receipt')
@@ -124,8 +135,16 @@ def verify_codegen(record, target):
 def receipt_for(arch, revision, digest, repeated, codegen, hashes):
     return dict(name=BINARY, architecture=arch, revision=revision, target=TARGETS[arch],
                 sha256=digest, repeatedSha256=repeated, sourceSha256=sha(SOURCE),
-                builderSha256=sha(Path(__file__)), codegen=codegen,
+                builderSha256=SDK_BUILDER, codegen=codegen,
                 sdkImportLibrarySha256=hashes, imports=IMPORTS, export=EXPORT, property=PROPERTY)
+
+
+def named_receipt(arch, revision, digest, codegen):
+    return dict(name=BINARY, architecture=arch, revision=revision, target=TARGETS[arch],
+                sha256=digest, repeatedSha256=digest, sourceSha256=sha(SOURCE),
+                builderSha256=sha(Path(__file__)), codegen=codegen,
+                importBuilderSha256=sha(Path(named_imports.__file__)),
+                generatedImportSha256=named_imports.hashes(NAMED), imports=NAMED, export=EXPORT, property=PROPERTY)
 
 
 def verify_guard(path, arch, receipt):
@@ -134,19 +153,25 @@ def verify_guard(path, arch, receipt):
         target = TARGETS[arch]
         revision = receipt['revision']
         codegen = receipt['codegen']
-        hashes = receipt['sdkImportLibrarySha256']
         digest = sha(path)
-        if (not re.fullmatch('[0-9a-f]{40}', revision)
-                or receipt != receipt_for(arch, revision, digest, digest, codegen, hashes)):
+        named = 'generatedImportSha256' in receipt
+        if named:
+            if digest != named_imports.IMAGES[BINARY][arch]:
+                raise ValueError('Unexpected named guard digest')
+            expected = named_receipt(arch, revision, digest, codegen)
+        else:
+            hashes = receipt['sdkImportLibrarySha256']
+            verify_libraries(arch, hashes)
+            expected = receipt_for(arch, revision, digest, digest, codegen, hashes)
+        if not re.fullmatch('[0-9a-f]{40}', revision) or receipt != expected:
             raise ValueError('Process guard differs from the compiler receipt or current sources')
-        verify_codegen(codegen, target)
-        verify_libraries(arch, hashes)
-        inspect_image(path, target)
+        verify_codegen(codegen, target, named=named)
+        inspect_image(path, target, named=named)
     except (AttributeError, IndexError, KeyError, TypeError, struct.error) as error:
         raise ValueError('Malformed process guard image or receipt') from error
 
 
-def build_once(work, arch, env, linker, libraries, roots):
+def build_once(work, arch, env, linker, roots):
     target = TARGETS[arch]
     image, obj = work / BINARY, work / 'guard.obj'
     rustc = shutil.which('rustc.exe', path=env['PATH'])
@@ -154,32 +179,22 @@ def build_once(work, arch, env, linker, libraries, roots):
                     '--target', target, '--emit=obj', '-Cpanic=abort', '-Copt-level=2',
                     *windows_codegen.arguments(ROOT)[0], '-o', str(obj), str(SOURCE)],
                    cwd=ROOT, env=env, check=True)
-    subprocess.run([str(linker), '-flavor', 'link', '/nologo', '/dll', '/noentry', '/nodefaultlib',
-                    '/export:' + EXPORT, '/machine:' + arch, '/dynamicbase', '/highentropyva',
-                    '/nxcompat', '/opt:ref', '/incremental:no', *windows_codegen.LINK_FLAGS,
-                    '/out:' + str(image), str(obj), *map(str, libraries)], cwd=work, env=env, check=True)
+    named_imports.link(linker, arch, obj, image, SOURCE, NAMED, env)
     metadata = windows_codegen.verify_image(image, [*roots, str(work)], target)
-    inspect_image(image, target)
+    inspect_image(image, target, named=True)
     return image, metadata
 
 
 def compile_guard(destination, arch, revision):
     """Publish a new process-guard.dll only after identical, isolated native builds."""
     target = TARGETS[arch]
-    env, codegen, roots, linker = windows_codegen.release(os.environ, target=target)
-    if codegen['windowsSdk'] != SDK:
-        raise ValueError('Unexpected Windows SDK version')
-    sdk = Path(env['WINDOWSSDKDIR']) / 'Lib' / SDK / 'um' / arch
-    libraries = [sdk / name for name in ('kernel32.lib', 'msi.lib')]
-    hashes = {path.name: sha(path) for path in libraries}
-    verify_libraries(arch, hashes)
-    verify_msi_library(sdk / 'msi.lib', windows_codegen.MACHINES[target])
+    env, codegen, roots, linker = windows_codegen.release(os.environ, target=target, support=True)
     with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
-        image, metadata = build_once(Path(first), arch, env, linker, libraries, roots)
-        repeat, metadata2 = build_once(Path(second), arch, env, linker, libraries, roots)
+        image, metadata = build_once(Path(first), arch, env, linker, roots)
+        repeat, metadata2 = build_once(Path(second), arch, env, linker, roots)
         if metadata != metadata2 or image.read_bytes() != repeat.read_bytes():
             raise ValueError('Independent guard builds differ')
-        receipt = receipt_for(arch, revision, sha(image), sha(repeat), {**codegen, **metadata}, hashes)
+        receipt = named_receipt(arch, revision, sha(image), {**codegen, **metadata})
         verify_guard(image, arch, receipt)
         destination.mkdir(parents=True, exist_ok=True)
         with (destination / BINARY).open('xb') as out:

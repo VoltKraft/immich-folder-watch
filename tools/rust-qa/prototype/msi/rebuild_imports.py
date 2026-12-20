@@ -197,7 +197,7 @@ def rebuild(work, toolchain, arch, program, original, *, current=False):
         binary = folder / 'observed' / program
         starter.windows_codegen.verify_image(binary, [str(work)], TARGETS[arch])
         starter.inspect_image(binary, TARGETS[arch])
-        if digest(rebuilt) != starter.IMAGE_SHA256[arch]:
+        if digest(rebuilt) != starter.SDK_IMAGE_SHA256[arch]:
             raise ValueError('Rebuilt starter differs from the reviewed image')
         check_control(rebuilt, control, libraries)
     else:

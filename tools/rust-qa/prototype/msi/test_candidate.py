@@ -66,7 +66,12 @@ def inputs(folder, arch, *, wrong_executable=False, gnu=False):
             record = dict(revision=REVISION, target=candidate.APPLICATION_TARGETS[arch], gnullvm={},
                           compilerUnits=dict(binary=executable))
         if gnu and executable == starter.BINARY:
-            record.update(sourceSha256=starter.SOURCE_SHA256, entryPoint='ifw_start', imports=starter.IMPORTS)
+            from test_process_guard import codegen as compiler
+            metadata = compiler(target)
+            del metadata['windowsSdk'], metadata['vcToolsVersion']
+            record.update(sourceSha256=starter.SOURCE_SHA256, entryPoint='ifw_start', imports=starter.IMPORTS,
+                          codegen=metadata, generatedImportSha256=starter.named_imports.hashes(starter.IMPORTS),
+                          importBuilderSha256=starter.sha(Path(starter.named_imports.__file__)))
         record['executableSha256' if stem == 'immich-folder-watch' else 'sha256'] = inventory.sha(files[executable])
         compiler = files[stem + '-compiler.json'] = json.dumps(record).encode()
         programs[executable] = dict(sha256=inventory.sha(files[executable]), compilerReceiptSha256=inventory.sha(compiler))
@@ -89,6 +94,7 @@ def inputs(folder, arch, *, wrong_executable=False, gnu=False):
     (event / build.EVENT_DLL).write_bytes(data)
     dll = dict(name=build.EVENT_DLL, **candidate.MESSAGE['describe'](data), **candidate.MESSAGE['inspect'](data, target))
     record = dict(revision=REVISION, target=target, dll=dll, tools={'rust-lld.exe': dict(sha256=linker)},
+                  resource=candidate.MESSAGE['RESOURCE'], commands=[candidate.MESSAGE['command'](target)],
                   source=dict(sha256=candidate.MESSAGE['SOURCE_SHA256']))
     (event / 'compiler.json').write_text(json.dumps(record))
     return package

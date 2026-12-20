@@ -30,6 +30,10 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+[Named Windows support imports](msi-operator-obligations.md#regular-packaging)
+change the starter and guard images. Keep the prior product evidence
+separate. New products need independent build and x64 acceptance records.
+
 The [paired private builds](candidate-artifacts.md#wix-database-at-6860e960)
 use `6860e960` for every target. [Local x64 acceptance](candidate-6860e960.md)
 is **not run**. Exclude `c8d37c87`, `56a25007`, `e21ffcf5` and `df6299b1`. Retain `35097ab0` for

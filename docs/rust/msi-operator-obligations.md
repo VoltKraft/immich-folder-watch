@@ -141,3 +141,35 @@ products. ARM64 stays experimental with package builds only.
   Record unresolved use privately for clarification. No account,
   payment, exemption, contractual approval or distribution clearance
   was verified.
+
+## Regular packaging
+
+The paired candidate workflow now uses [named imports](../../tools/rust-qa/prototype/msi/named_imports.py)
+for the starter and action. The expected images are the four in the
+table above. Each build validates the Rust extern declarations, creates
+two temporary import libraries with the pinned Rust linker and checks
+the entire result. Receipts bind the helper source and both generated
+definitions. Preserve the helper in the full source kit. The guard
+imports MsiSetPropertyW by name. Its old ordinal and SDK library hashes
+remain historical evidence only.
+
+The [message builder](../../tools/rust-qa/platform-logs/build_message_dll.py)
+now writes the reviewed 100-byte resource directly from the pinned
+Messages.mc and links the same two DLLs without mc.exe or rc.exe.
+The separate desktop fixture and WiX compiler still need their own
+toolchain and license review. No rights are inferred for prior use.
+
+Use the Linux tools and `ruststd` from the comparison above and run
+
+```bash
+m=tools/rust-qa/prototype/msi
+python3.13 -IB "$m/test_named_imports.py" --cross-link "$ruststd"
+python3.13 -IB -m unittest discover -s "$m" -p 'test_*.py'
+python3.13 -IB -m unittest discover -s tools/rust-qa/prototype/offline/windows -p test_replay.py
+```
+
+Expect eight matching PE hashes, two per table row, and passing
+receipt and replay tests. Check the original Windows support archives
+against these values on both architectures. Execute only the local x64
+procedures above using isolated profiles and synthetic media. Keep the
+new Windows products private until the outstanding reviews are complete.

@@ -180,6 +180,13 @@ def check_toolset(reference, observed, libraries):
     # The two PE fields are measured after linking by the original build.
     expected = {key: value for key, value in reference['codegen'].items()
                 if key not in ('coffTimestamp', 'debugDirectoryBytes')}
+    if 'generatedImportSha256' in reference:
+        from prototype import build_windows_launcher as starter
+        starter.verify_named(reference, 'x64')
+        if (observed != expected or observed['linkerSha256'] != reference['linkerSha256']
+                or observed['rustc'] != reference['rustc']):
+            raise ValueError('Different named starter compiler')
+        return
     if (observed != expected or observed['linkerSha256'] != reference['linkerSha256']
             or observed['windowsSdk'] != reference['windowsSdk'] or observed['rustc'] != reference['rustc']):
         raise ValueError('Native Windows compiler, SDK or linker differs from the original build')
@@ -195,8 +202,9 @@ def native(root, work, env, gui_env, sources):
 
     records = KIT / 'reference'
     reference = read(records / 'starter.json')
-    _, observed, _, _ = windows_codegen.release(env)
-    libraries = Path(os.environ['WindowsSdkDir']) / 'Lib' / observed['windowsSdk'] / 'um/x64'
+    named = 'generatedImportSha256' in reference
+    _, observed, _, _ = windows_codegen.release(env, support=True) if named else windows_codegen.release(env)
+    libraries = None if named else Path(os.environ['WindowsSdkDir']) / 'Lib' / observed['windowsSdk'] / 'um/x64'
     check_toolset(reference, observed, libraries)
     qa = root / 'tools/rust-qa'
     output = work / 'programs'

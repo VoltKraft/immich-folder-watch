@@ -1,5 +1,9 @@
 # Private x64 candidate checks
 
+For builds with [named support imports](msi-operator-obligations.md#regular-packaging)
+verify the new compiler receipts and run the [native export check](msi-operator-obligations.md#native-checks-still-outstanding)
+before the installer tests. Keep each product with its own revision.
+
 Use [6860e960](candidate-6860e960.md) for private Windows x64 and
 GNOME x64 acceptance. Both local runs are **pending**. Verify the
 [original files](candidate-artifacts.md#wix-database-at-6860e960)

@@ -93,6 +93,7 @@ class ProcessGuardInventory(unittest.TestCase):
                         'prototype.md': b'See [project](../project.md).\n',
                         'LICENSE': (inventory.ROOT / 'LICENSE').read_bytes()}
         digest = inventory.sha(self.image)
+        self.enterContext(patch.object(process_guard, 'SDK_BUILDER', inventory.sha(self.sources['process_guard.py'])))
         self.guard = process_guard.receipt_for('x64', revision, digest, digest, codegen(process_guard.TARGETS['x64']),
                                                process_guard.LIBRARIES['x64'])
         message = inventory.sha(b'message resource')

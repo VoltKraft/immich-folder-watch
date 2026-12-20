@@ -1,5 +1,15 @@
 # Project Status
 
+## Named Windows support imports
+
+The [regular support build](rust/msi-operator-obligations.md#regular-packaging)
+now uses the reviewed source declarations and event resource. Both
+Linux cross-links per program and architecture reproduced the expected
+images. The MSI suite passed 478 tests on Python 3.12 and 3.13.
+New paired products require their own cabinet, companion and native
+checks. Retain the original [6860e960 evidence](rust/candidate-6860e960.md).
+RI-AC09 and operator verification remain open.
+
 ## MSI copying decisions at 6860e960
 
 The [new review](rust/msi-obligations-6860e960.md) verifies 1,168

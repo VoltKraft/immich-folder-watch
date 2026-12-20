@@ -5,7 +5,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import shutil
 import struct
 import subprocess
 import tempfile
@@ -71,14 +70,41 @@ def inspect(image, target=TARGET):
             "languageId": 0x409, "messageId": low, "template": template}
 
 
+RESOURCE = {"size": 100, "sha256": "4c9356f19b52c4997535fce2692dc689711856f24ba3ca73b8bab986b67b70f2"}
+IMAGES = {"x64": "1570b4fb61b2e627c206789240e999ca5ec71793af364b0447265e36aae0eb54",
+          "arm64": "6e9ef97d7e2f595d319e0e607472ef5a3d805e401c6a3dd5523f1e10b349f82e"}
+
+
+def resource(source):
+    """Serialize this project's one pinned message, not a general .mc grammar."""
+    if describe(source)["sha256"] != SOURCE_SHA256:
+        raise ValueError("Unexpected original message source")
+
+    def record(kind, name, language, data):
+        # 32-byte resource header with ordinal type and name.
+        return struct.pack("<IIHHHHIHHII", len(data), 32, 0xffff, kind, 0xffff, name,
+                           0, 0, language, 0, 0) + data
+
+    # RT_MESSAGETABLE, one block for event 1 followed by an aligned Unicode entry.
+    text = (source.decode("ascii").splitlines()[-2] + "\r\n\0\0").encode("utf-16-le")
+    table = struct.pack("<4I2H", 1, 1, 1, 16, 4 + len(text), 1) + text
+    data = record(0, 0, 0, b"") + record(11, 1, 0x409, table)
+    if describe(data) != RESOURCE:
+        raise ValueError("Unexpected message resource")
+    return data
+
+
+def command(target):
+    return ["rust-lld.exe", "-flavor", "link", "/nologo", "/dll", "/noentry", "/nodefaultlib",
+            "/machine:" + TARGETS[target][0], "/timestamp:0", "/manifest:no", "/out:" + DLL, "Messages.res"]
+
+
 def build(revision, output, target=TARGET):
-    arch = TARGETS[target][0]
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     if os.name != "nt" or revision != head:
         raise ValueError("Expected the requested Git revision on native Windows")
     source = subprocess.check_output(["git", "show", f"{head}:{SOURCE}"], cwd=ROOT)
-    if describe(source)["sha256"] != SOURCE_SHA256:
-        raise ValueError("Unexpected original message source")
+    data = resource(source)
     output.mkdir(parents=True, exist_ok=False)
     sysroot = ROOT / "artifacts/rust/toolchain"
     pin = json.loads((ROOT / "rust/toolchain-inputs.json").read_bytes())
@@ -86,33 +112,20 @@ def build(revision, output, target=TARGET):
     if "commit-hash: " + pin["commit"] not in rustc or "host: " + target not in rustc:
         raise ValueError("Expected the pinned native Rust distribution")
     linker = sysroot / "lib/rustlib" / target / "bin/rust-lld.exe"
-    commands = [
-        ["mc.exe", "-a", "-h", ".", "-r", ".", "Messages.mc"],
-        ["rc.exe", "/nologo", "/fo", "Messages.res", "Messages.rc"],
-        ["rust-lld.exe", "-flavor", "link", "/nologo", "/dll", "/noentry", "/nodefaultlib", "/machine:" + arch,
-         "/timestamp:0", "/manifest:no", "/out:" + DLL, "Messages.res"],
-    ]
-    tools = {}
+    linker = linker.resolve(strict=True)
+    invocation = command(target)
     with tempfile.TemporaryDirectory() as work:
         stage = Path(work)
-        original = source.replace(b"\n", b"\r\n")
-        (stage / "Messages.mc").write_bytes(original)
-        for name, *arguments in commands:
-            if name == linker.name:
-                path = linker.resolve(strict=True)
-            else:
-                path = Path(shutil.which(name) or "").resolve(strict=True)
-                if path.parent.name.lower() != arch:
-                    raise ValueError(f"Expected the {arch} Windows SDK tool for {name}")
-            tools[name] = {"path": str(path), **describe(path.read_bytes())}
-            subprocess.run([str(path), *arguments], cwd=stage, check=True)
+        (stage / "Messages.res").write_bytes(data)
+        subprocess.run([str(linker), *invocation[1:]], cwd=stage, check=True)
         binary = (stage / DLL).read_bytes()
+        if describe(binary)["sha256"] != IMAGES[TARGETS[target][0]]:
+            raise ValueError("Different message DLL")
         report = {"revision": revision, "target": target,
-                  "source": {"path": SOURCE, **describe(source), "compilerInput": describe(original)},
-                  "tools": tools, "commands": commands, "rustc": rustc,
+                  "source": {"path": SOURCE, **describe(source)}, "resource": describe(data),
+                  "tools": {"rust-lld.exe": {"path": str(linker), **describe(linker.read_bytes())}},
+                  "commands": [invocation], "rustc": rustc,
                   "rustDistributionSha256": pin["targets"][target]["rust"]["sha256"],
-                  "windowsSdkVersion": os.environ["WindowsSDKVersion"].strip("\\"),
-                  "vcToolsVersion": os.environ["VCToolsVersion"],
                   "dll": {"name": DLL, **describe(binary), **inspect(binary, target)}}
     (output / DLL).write_bytes(binary)
     (output / "compiler.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

@@ -168,6 +168,9 @@ Keep [prior operator use](docs/rust/wix-operator-history.md) separate.
 For the [copying decisions](docs/rust/msi-obligations-6860e960.md)
 verify both portable application links, use the matching range reader
 mode and preserve the original installer and transfer hashes.
+For [named support links](docs/rust/msi-operator-obligations.md#regular-packaging)
+verify generated definitions, the Rust-only message build and the named
+MSI export separately from historical SDK and ordinal receipts.
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check
 the SQLite and ring sources against their packaged notices.

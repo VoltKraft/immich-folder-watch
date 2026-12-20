@@ -81,7 +81,7 @@ class ApplicationLicenses(unittest.TestCase):
         files = {n: dict(sha256=h) for n, h in self.digests.items()}
         facts = dict(architecture='x64', revision='a'*40, applicationTarget=self.target)
         with tempfile.TemporaryDirectory() as work, patch.object(review.subprocess, 'check_output') as source, \
-                patch.dict(review.starter.IMAGE_SHA256, {'x64': self.digests[review.STARTER]}):
+                patch.dict(review.starter.SDK_IMAGE_SHA256, {'x64': self.digests[review.STARTER]}):
             portable = Path(work) / 'payload.zip'
             with ZipFile(portable, 'w') as archive:
                 for name in self.names:

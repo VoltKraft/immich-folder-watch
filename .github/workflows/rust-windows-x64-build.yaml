@@ -14,6 +14,7 @@ on:
       - 'tools/rust-qa/prototype/worker_flow.py'
       - 'tools/rust-qa/prototype/sync_flow.py'
       - 'tools/rust-qa/prototype/build_windows_launcher.py'
+      - 'tools/rust-qa/prototype/msi/named_imports.py'
       - 'tools/rust-qa/prototype/gnullvm.py'
       - 'tools/rust-qa/prototype/windows_codegen.py'
       - 'tools/rust-qa/platform-logs/build_message_dll.py'
@@ -100,7 +101,6 @@ jobs:
       - name: Compile the Windows Installer Event Log message resource
         shell: pwsh
         run: |
-          . ./tools/rust-qa/enter-windows-build.ps1 -Architecture x64
           python -B tools/rust-qa/platform-logs/build_message_dll.py --revision $env:GITHUB_SHA --output artifacts/rust/local-vm-inputs/message-resource
           exit $LASTEXITCODE
 

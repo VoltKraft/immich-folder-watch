@@ -1,5 +1,5 @@
 name: Private Rust Flatpak candidates
-run-name: Private Linux x64 and experimental ARM64 packages paired with Windows with reviewed WiX inventory at ${{ github.sha }}
+run-name: Private Linux x64 and experimental ARM64 packages paired with Windows with named Windows support imports at ${{ github.sha }}
 
 on:
   push:

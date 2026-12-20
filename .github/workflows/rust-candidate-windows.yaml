@@ -1,5 +1,5 @@
 name: Build private Rust MSI candidates
-run-name: Private Windows portable and MSI builds for x64 and experimental ARM64 with reviewed WiX inventory at ${{ github.sha }}
+run-name: Private Windows portable and MSI builds for x64 and experimental ARM64 with named support imports at ${{ github.sha }}
 
 on:
   push:
@@ -39,21 +39,24 @@ jobs:
         shell: bash
         run: bash tools/rust-qa/install-toolchain.sh "$NATIVE_TARGET"
 
-      - name: Compile the independent x64 fixture and native event messages
+      - name: Compile the independent x64 fixture
+        if: matrix.arch == 'x64'
         shell: pwsh
         run: |
           . ./tools/rust-qa/enter-windows-build.ps1 -Architecture $env:ARCH
-          if ($env:ARCH -eq 'x64') {
-            python -B tools/rust-qa/gui/prototype_build.py --target $env:NATIVE_TARGET --consumer-only
-            if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          }
+          python -B tools/rust-qa/gui/prototype_build.py --target $env:NATIVE_TARGET --consumer-only
+          exit $LASTEXITCODE
+
+      - name: Build the event DLL with the Rust linker
+        shell: pwsh
+        run: |
           python -B tools/rust-qa/platform-logs/build_message_dll.py --revision $env:GITHUB_SHA --target $env:NATIVE_TARGET --output artifacts/rust/local-vm-inputs/message-resource
           exit $LASTEXITCODE
 
       - name: Compile the native process guard twice for the target
         shell: pwsh
         run: |
-          . ./tools/rust-qa/enter-windows-build.ps1 -Architecture $env:ARCH
+          $env:PATH = "$env:GITHUB_WORKSPACE\artifacts\rust\toolchain\bin;$env:PATH"
           $guard = 'artifacts/rust/local-vm-inputs/process-guard'
           python -B tools/rust-qa/prototype/msi/process_guard.py $env:ARCH $env:GITHUB_SHA $guard
           if ($LASTEXITCODE) { throw 'Guard compilation failed' }
@@ -61,7 +64,7 @@ jobs:
       - name: Compile the CRT-free starter
         shell: pwsh
         run: |
-          . ./tools/rust-qa/enter-windows-build.ps1 -Architecture $env:ARCH
+          $env:PATH = "$env:GITHUB_WORKSPACE\artifacts\rust\toolchain\bin;$env:PATH"
           $out = New-Item -ItemType Directory -Path artifacts/rust/local-vm-inputs/prototype-worker
           python -B tools/rust-qa/prototype/build_windows_launcher.py $out.FullName --target $env:NATIVE_TARGET
           exit $LASTEXITCODE
@@ -317,6 +320,8 @@ jobs:
           python3 -B -m unittest discover -s tools/rust-qa/prototype/msi -p test_inventory.py
           python3 -B -m unittest discover -s tools/rust-qa/prototype/msi -p test_validation_readback.py
           python3 -B -m unittest discover -s tools/rust-qa/prototype/msi -p test_process_guard.py
+          python3 -IB tools/rust-qa/prototype/msi/test_named_imports.py
+          python3 -IB -m unittest discover -s tools/rust-qa/prototype/msi -p test_message_resource.py
           python3 -B -m unittest discover -s tools/rust-qa/prototype/offline -p test_notice_inventory.py
           jq -e --arg revision "$GITHUB_SHA" --arg arch "$ARCH" \
             '.revision == $revision and .architecture == $arch
@@ -324,7 +329,9 @@ jobs:
              and .processGuard.target == .target
              and .applicationTarget == (.target | sub("msvc$";"gnullvm"))
              and .processGuard.name == "process-guard.dll"
-             and .processGuard.imports == {"kernel32.dll":["CloseHandle","CreateToolhelp32Snapshot","GetLastError","Process32FirstW","Process32NextW"],"msi.dll":["#145"]}
+             and .processGuard.imports == {"kernel32.dll":["CloseHandle","CreateToolhelp32Snapshot","GetLastError","Process32FirstW","Process32NextW"],"msi.dll":["MsiSetPropertyW"]}
+             and (.processGuard.generatedImportSha256 | keys) == ["kernel32.dll","msi.dll"]
+             and (.processGuard | has("sdkImportLibrarySha256") | not)
              and .processGuard.sha256 == .processGuard.repeatedSha256
              and .processGuard.codegen.coffTimestamp == 0
              and .processGuard.codegen.debugDirectoryBytes == 0

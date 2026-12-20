@@ -41,7 +41,7 @@ def arguments(root, target_dir=None, gui_vendor=None):
     return flags, roots, [target for _, target in mappings]
 
 
-def release(env, *, target=TARGET, target_dir=None, gui_vendor=None):
+def release(env, *, target=TARGET, target_dir=None, gui_vendor=None, support=False):
     # os.environ is case-insensitive on Windows, but the GUI passes a modified plain dictionary.
     env = {key.upper(): value for key, value in env.items()}
     pin = json.loads((ROOT / 'rust/toolchain-inputs.json').read_bytes())
@@ -65,8 +65,9 @@ def release(env, *, target=TARGET, target_dir=None, gui_vendor=None):
                    'CARGO_ENCODED_RUSTFLAGS': '\x1f'.join(flags)}
     receipts = {'rustc': version, 'rustDistributionSha256': pin['targets'][target]['rust']['sha256'],
                 'linker': linker.name, 'linkerSha256': LINKERS[target], 'linkerFlavor': 'lld-link',
-                'linkFlags': LINK_FLAGS, 'debugInfo': 0, 'remappedSourceRoots': mapped,
-                'windowsSdk': env['WINDOWSSDKVERSION'].strip('\\/'), 'vcToolsVersion': env['VCTOOLSVERSION']}
+                'linkFlags': LINK_FLAGS, 'debugInfo': 0, 'remappedSourceRoots': mapped}
+    if not support:
+        receipts.update(windowsSdk=env['WINDOWSSDKVERSION'].strip('\\/'), vcToolsVersion=env['VCTOOLSVERSION'])
     return environment, receipts, roots, linker
 
 

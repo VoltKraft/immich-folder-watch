@@ -286,11 +286,40 @@ class MessageRebuild(unittest.TestCase):
             (output / 'compiler.json').write_text(json.dumps(self.receipt))
             (output / self.dll.name).write_bytes(self.dll.read_bytes())
 
-        self.enterContext(patch.dict(private.candidate.MESSAGE, build=compile_messages))
+        # Earlier package checkouts expose the original three-tool builder.
+        self.enterContext(patch.object(private.candidate, 'MESSAGE', {'build': compile_messages}))
         private.rebuild_messages(self.payload, self.work, facts)
         (self.sdk / 'mc.exe').write_bytes(b'changed')
         with self.assertRaisesRegex(ValueError, 'mc.exe'):
             private.rebuild_messages(self.payload, self.work, facts)
+
+    def test_serialized_message_rebuild_checks_only_the_pinned_linker(self):
+        import offline_msi_private as private
+
+        self.toolchain.parent.mkdir(parents=True)
+        (self.tools / 'rust').rename(self.toolchain)
+        self.enterContext(patch.object(private.candidate, 'ROOT', self.project))
+        linker = self.toolchain / self.linker
+        receipt = dict(revision=self.control.revision, target=offline.TARGET,
+                       tools={linker.name: self.receipt['tools'][linker.name]},
+                       commands=[private.candidate.MESSAGE['command'](offline.TARGET)],
+                       resource=private.candidate.MESSAGE['RESOURCE'])
+        (self.payload / offline.COMPILER).write_text(json.dumps(receipt))
+
+        def compile_messages(revision, output):
+            self.assertEqual(revision, self.control.revision)
+            output.mkdir()
+            receipt['tools'][linker.name]['path'] = str(linker.resolve(strict=True))
+            (output / 'compiler.json').write_text(json.dumps(receipt))
+            (output / self.dll.name).write_bytes(self.dll.read_bytes())
+
+        self.enterContext(patch.dict(private.candidate.MESSAGE, build=compile_messages))
+        with patch.object(private.shutil, 'which', return_value=str(self.toolchain / 'bin/rustc.exe')) as locate:
+            private.rebuild_messages(self.payload, self.work, self.receipt)
+            locate.assert_called_once_with('rustc.exe')
+            linker.write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError, 'rust-lld.exe'):
+                private.rebuild_messages(self.payload, self.work, self.receipt)
 
     def test_failed_network_check_stops_before_the_private_link(self):
         import offline_msi_private as private

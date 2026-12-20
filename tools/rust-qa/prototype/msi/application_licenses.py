@@ -36,9 +36,18 @@ def compiler_facts(exe, raw, target):
     """Only the generated build records checked by candidate.prepare qualify as facts."""
     data = json.loads(raw)
     expected = json.dumps(data, indent=2, sort_keys=exe != STARTER) + '\n'
+    fields = FIELDS[exe]
+    named = exe == STARTER and 'generatedImportSha256' in data
+    if named:
+        fields = fields - {'windowsSdk', 'sdkImportLibrarySha256'} | {'generatedImportSha256', 'importBuilderSha256'}
     require(raw.replace(b'\r\n', b'\n') == expected.encode()
-            and data.keys() == FIELDS[exe] | {'revision', 'target'}, 'Unexpected compiler record ' + exe)
-    if exe == STARTER:
+            and data.keys() == fields | {'revision', 'target'}, 'Unexpected compiler record ' + exe)
+    if named:
+        process_guard.verify_codegen(data['codegen'], data['target'], named=True)
+        starter.verify_named(data, starter.windows_codegen.ARCHITECTURES[data['target']])
+        require(all(data[key] == data['codegen'][key] for key in ('rustc', 'linkerSha256')),
+                'Different named starter compiler')
+    elif exe == STARTER:
         process_guard.verify_codegen(data['codegen'], data['target'])
         require(all(data[key] == data['codegen'][key] for key in ('rustc', 'linkerSha256', 'windowsSdk'))
                 and data['sdkImportLibrarySha256'].keys() == {'kernel32.lib', 'user32.lib'}
@@ -94,8 +103,9 @@ def inspect(portable, facts, files, grant):
     revision = facts['revision']
     target = facts['applicationTarget']
     source = subprocess.check_output(['git', 'show', revision + ':' + starter.SOURCE.as_posix()], cwd=ROOT)
+    pins = starter.IMAGE_SHA256 if 'generatedImportSha256' in facts.get('processGuard', {}) else starter.SDK_IMAGE_SHA256
     require(candidate.APPLICATION_TARGETS[arch] == target and digest(source) == starter.SOURCE_SHA256
-            and files[STARTER]['sha256'] == starter.IMAGE_SHA256[arch], 'Different starter source or image')
+            and files[STARTER]['sha256'] == pins[arch], 'Different starter source or image')
     prefix = 'immich-folder-watch-windows-' + arch + '/'
     names = {NOTICES, *COMPILERS, *map(receipt, COMPILERS)}
     with archive(portable.read_bytes()) as package:

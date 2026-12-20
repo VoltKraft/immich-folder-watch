@@ -241,7 +241,8 @@ def program_inputs(stage, platform, revision):
         starter_target = LAUNCHER_TARGETS[platform]
         digest = sbom.sha(image.read_bytes())
         if target.endswith('-gnullvm'):
-            from build_windows_launcher import IMAGE_SHA256, SOURCE_SHA256, inspect_image
+            from build_windows_launcher import IMAGE_SHA256, SOURCE_SHA256, inspect_image, verify_named
+            verify_named(receipt, platform.removeprefix('windows-'))
             imports = inspect_image(image, starter_target)
             if receipt['sourceSha256'] != SOURCE_SHA256 or digest != IMAGE_SHA256[platform.removeprefix('windows-')]:
                 raise ValueError('Starter differs from the independent generated-import build')
