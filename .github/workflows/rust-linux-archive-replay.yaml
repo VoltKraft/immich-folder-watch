@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      REVISION: 01bab378f0563e482845d32a30f8e477a985aa09
+      REVISION: e2845a6cfe4b4f342c2170cfa41317ab2933a243
       NATIVE_TARGET: x86_64-unknown-linux-gnu
       CARGO_HOME: ${{ github.workspace }}/artifacts/rust/cargo-home
       REVIEW: artifacts/rust/combined-profile/runs/candidate
@@ -25,13 +25,13 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Fetch only the original x64 input archive from run 50518384010
+      - name: Fetch only the original x64 input archive from run 50667456778
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd "$RUNNER_TEMP"
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17322371460/zip" > inputs.zip
-          echo '50bed68cf1f4e21e64da43ad476d0aff656e1b674ea691340e89e4eab4ea2128  inputs.zip' | sha256sum --strict --check
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17382729170/zip" > inputs.zip
+          echo 'fe4bdb4ef1df4b534fafa38f502ac096e3231ebaeda6a87cf8018693dba9c6d4  inputs.zip' | sha256sum --strict --check
 
       - name: Restore one Git commit and the original crate and font caches
         run: |
@@ -209,23 +209,18 @@ jobs:
           kit="$RUNNER_TEMP/inputs/candidate"
           cd "$output"
           sha256sum --strict --check - <<'SUMS'
-          325951dddf12df7771a7f0b97644643901bb2a71c48f8326dfa207ddd7861180  portable/immich-folder-watch-linux-x64.tar.gz
-          d29315b03f68388290bd91ef55ddfcc10a7fe63fd1ae9c155db13a504ecea268  flatpak/build.json
-          3b3eb9daec70ab7b4c2b8a507af42e57a17da60fabcd592b2fffc1c22851f6f0  flatpak/immich-folder-watch.flatpak
+          3dbf1289448fd81513c9a674582526973a0a8cace5555c10b3078ecc4952dd08  portable/immich-folder-watch-linux-x64.tar.gz
+          33452c892a73844b012d4e565f8b6dace97222bf3f5dec8f62c200431a7b4bb8  flatpak/build.json
+          307239585e618e20ad6657d302e8837bb1495e55fcb9dd705c0526fb10346713  flatpak/immich-folder-watch.flatpak
           SUMS
 
           cp "$kit"/{project.pack,originals.tar,native-packages.txt,SHA256SUMS} .
           sha256sum --strict --check SHA256SUMS
+          # Only report whether host packages matched. Keep the lists and relink data on the runner.
           dpkg-query -W > replay-packages.txt
-          sha256sum SHA256SUMS replay-packages.txt
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: linux-x64-archive-comparison-${{ github.sha }}
-          path: |
-            artifacts/rust/candidate/SHA256SUMS
-            artifacts/rust/candidate/native-packages.txt
-            artifacts/rust/candidate/replay-packages.txt
-            artifacts/rust/candidate/relink.json
-          if-no-files-found: error
-          retention-days: 14
+          if cmp -s native-packages.txt replay-packages.txt; then
+            echo "Native package lists match"
+          else
+            echo "Native package lists differ"
+          fi
+          echo "Verified original Linux x64 package, Flatpak, receipt and modified Wayland relink"

@@ -67,11 +67,13 @@ class ArchivedLinuxBuildTests(unittest.TestCase):
         self.assertEqual(SOURCE.count("sha256sum --strict --check - <<'SUMS'"), 1)
         self.assertIn(textwrap.indent(checksum_block(ARCHIVED), '          ')+'\n', SOURCE)
         self.assertIn('sha256sum --strict --check SHA256SUMS', SOURCE)
-        self.assertIn('retention-days: 14', SOURCE)
+        self.assertNotIn('upload-artifact', SOURCE)
+        self.assertNotIn('uses:', SOURCE)
+        self.assertIn('cmp -s native-packages.txt replay-packages.txt', SOURCE)
 
     def test_relink_writes_only_to_a_disposable_target_and_keeps_a_receipt(self):
         baseline, remainder = SOURCE.split('\n          OFFLINE\n')
-        sandbox, upload = remainder.split('      - uses: actions/upload-artifact@')
+        sandbox = remainder
         self.assertIn('flatpak/build.py', baseline)
         self.assertIn('cp -a --reflink=auto "$targets" "$scratch/desktop"', sandbox)
         self.assertIn('bwrap --unshare-all --clearenv', sandbox)
@@ -80,8 +82,8 @@ class ArchivedLinuxBuildTests(unittest.TestCase):
         self.assertIn('--setenv CARGO_NET_OFFLINE true', sandbox)
         self.assertIn('rm -rf -- "$scratch"', sandbox)
         self.assertIn('sha256sum --strict --check SHA256SUMS', sandbox.split('\n          RELINK\n')[1])
-        self.assertEqual(re.findall(r'^ +artifacts/rust/candidate/(.+)$', upload, re.M),
-                         ['SHA256SUMS', 'native-packages.txt', 'replay-packages.txt', 'relink.json'])
+        self.assertIn('sha256sum "$OUT/relink.json"', sandbox)
+        self.assertNotIn('cat "$OUT/relink.json"', sandbox)
 
     def test_relink_checks_the_patched_source_and_both_original_binaries(self):
         block = textwrap.dedent(SOURCE.split("<<'RELINK'\n", 1)[1].split('\n          RELINK', 1)[0])

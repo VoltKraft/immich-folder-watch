@@ -4,7 +4,8 @@ from typing import NamedTuple
 
 CONTROL = 'cf96c667483b4b6d4bffa360eac7872e8fbd4976'
 CANDIDATE = '182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d'
-ARCHIVED = '01bab378f0563e482845d32a30f8e477a985aa09'
+ARCHIVED = 'e2845a6cfe4b4f342c2170cfa41317ab2933a243'
+LINKED = '01bab378f0563e482845d32a30f8e477a985aa09'
 ARCHIVE = 'portable/immich-folder-watch-linux-x64.tar.gz'
 RECEIPT = 'flatpak/build.json'
 BUNDLE = 'flatpak/immich-folder-watch.flatpak'

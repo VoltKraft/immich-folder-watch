@@ -8,9 +8,9 @@ import textwrap
 import unittest
 
 if __package__:
-    from .linux_replay_pins import ARCHIVED, INPUTS, checksum_block
+    from .linux_replay_pins import LINKED, INPUTS, checksum_block
 else:
-    from linux_replay_pins import ARCHIVED, INPUTS, checksum_block
+    from linux_replay_pins import LINKED, INPUTS, checksum_block
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -29,12 +29,12 @@ class HostedLinkReplayTests(unittest.TestCase):
         self.assertNotRegex(SOURCE, r': write|actions/(checkout|cache)|gh (release|workflow)|secrets\.')
         self.assertEqual(jobs.count('github.token'), 2)
         self.assertEqual(jobs.count('gh api '), 2)
-        pin = INPUTS[ARCHIVED]
-        self.assertIn(f'REVISION: {ARCHIVED}\n', jobs)
+        pin = INPUTS[LINKED]
+        self.assertIn(f'REVISION: {LINKED}\n', jobs)
         self.assertIn(f'/actions/artifacts/{pin.artifact}/zip" > inputs.zip\n', jobs)
         self.assertIn(f"echo '{pin.sha256}  inputs.zip' | sha256sum --strict --check", jobs)
         self.assertLess(jobs.index(pin.sha256), jobs.index('unzip '))
-        self.assertIn(textwrap.indent(checksum_block(ARCHIVED), '          ')+'\n', jobs)
+        self.assertIn(textwrap.indent(checksum_block(LINKED), '          ')+'\n', jobs)
         self.assertIn('sha256sum --strict --check SHA256SUMS', jobs)
 
     def test_observers_are_mounted_separately_and_match_all_pins(self):

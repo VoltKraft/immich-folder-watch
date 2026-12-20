@@ -152,8 +152,8 @@ and byte-for-byte reconstruction, see the [offline kit](../offline/README.md).
 ### Rebuild x64 from the archived candidate inputs
 
 The [archive replay](../../../../.github/workflows/rust-linux-archive-replay.yaml)
-starts in an empty workspace. It checks the [original source ZIP](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49039754185/artifacts/16644803273)
-for `a531bdfd` before restoring one Git commit and the archived inputs.
+starts in an empty workspace. It checks the [original source ZIP](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456778/artifacts/17382729170)
+for `e2845a6c` before restoring one Git commit and the archived inputs.
 For the [earlier comparison](../../../../docs/rust/candidate-artifacts.md#linux-x64-archive-reconstruction)
 use the workflow and input archive recorded at `97ef83ce`.
 It ignores the previously generated dependency review. The only other
@@ -163,7 +163,7 @@ and notices before compiling, packaging and reimporting the Flatpak.
 
 Compare the portable archive, Flatpak and receipt with the three
 independently recorded digests and the full original manifest. The
-workflow retains that manifest and both native package lists. Identical
+workflow reports the comparison and discards the build directory without uploading artifacts. Identical
 outputs alone do not prove that the two host package lists match. After
 Actions retention expires, use the saved ZIP and the extraction commands
 above. Keep the checkout and temporary paths identical for comparison.
