@@ -906,13 +906,15 @@ jobs:
           (github.event.repository.visibility != 'private' || steps.receipt_zip.outcome == 'success')
         shell: bash
         env:
+          PRIVATE_UPLOAD: ${{ github.event.repository.visibility == 'private' }}
           UPLOADED_SHA256: ${{ steps.receipt_zip.outputs.artifact-digest }}
         run: |
           input="artifacts/rust/combined-profile/receipts/rust-native-input-$NATIVE_TARGET-$GITHUB_SHA.zip"
           output="artifacts/rust/combined-profile/notices/rust-notices-$NATIVE_TARGET-$GITHUB_SHA.zip"
-          digest="${UPLOADED_SHA256#sha256:}"
-          # Public runs exercise the same notice checks without transferring the receipt.
-          if [[ -z "$digest" ]]; then
+          if [[ "$PRIVATE_UPLOAD" == true ]]; then
+            digest="${UPLOADED_SHA256#sha256:}"
+            [[ $digest =~ ^[a-f0-9]{64}$ ]]
+          else
             read -r digest _ < <(sha256sum "$input")
           fi
           python3 -B tools/rust-qa/combined-profile/notices.py "$NATIVE_TARGET" \

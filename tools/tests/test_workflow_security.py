@@ -418,11 +418,14 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         self.assertIn("        arch: [arm64]\n        primary: [Rust, WPF]", activation)
         self.assertIn("arch: arm64-private-input, sdkArch: arm64, primary: WPF", activation)
 
-    def test_candidate_and_vm_transfers_require_private_visibility_in_every_job(self):
+    def transfer_workflows(self):
         transfers = {WINDOWS_CANDIDATE, "rust-candidate-linux.yaml", "rust-linux-candidate-replay.yaml",
                      "rust-windows-device-recovery.yaml", "rust-windows-x64-build.yaml"}
         transfers.update(path.name for path in WORKFLOWS.glob("rust-windows-x64-*-build.yaml"))
-        for name in sorted(transfers):
+        return transfers
+
+    def test_candidate_and_vm_transfers_require_private_visibility_in_every_job(self):
+        for name in sorted(self.transfer_workflows()):
             jobs = (WORKFLOWS / name).read_text().split("\njobs:\n", 1)[1]
             blocks = re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:\n|\Z)", jobs, re.M | re.S)
             self.assertTrue(blocks)
@@ -433,8 +436,29 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
                     self.assertIn(conditions, ([guard], [guard + " && !cancelled()"]))
 
     def test_routine_rust_assessments_run_without_public_artifact_uploads(self):
-        for name in ("rust-feasibility.yaml", "rust-desktop-assessment.yaml"):
-            source = (WORKFLOWS / name).read_text()
+        # Only the existing report paths may be uploaded without the private guard.
+        reports = {
+            "rust-codeql.yaml": ["${{ runner.temp }}/ifw-codeql/results/"],
+            "rust-wix-sdk-source.yaml": ["sdk.json", "host.json"],
+            "rust-wix-native-source.yaml": ["native.json"],
+            "rust-linux-import-replay.yaml": ["receipt.json", "updated.json"],
+            "rust-linux-link-replay.yaml": ["artifacts/rust/candidate/" + name for name in (
+                "SHA256SUMS", "link/SHA256SUMS", "link/result.json", "link/object-index.json", "link/linked-objects.json")],
+            WINDOWS_REFERENCE_LINK: ["artifacts/rust/reference-link/${{ matrix.role }}/" + name
+                                     for name in ("comparison.json", "index.json")],
+        }
+        for path in sorted(WORKFLOWS.glob("rust-*.y*ml")):
+            name = path.name
+            source = path.read_text()
+            if "uses: actions/upload-artifact@" not in source or name in self.transfer_workflows():
+                continue
+            if name in reports:
+                with self.subTest(workflow=name):
+                    self.assertEqual(source.count("uses: actions/upload-artifact@"), 1)
+                    upload = source.split("uses: actions/upload-artifact@", 1)[1].split("\n      - ", 1)[0]
+                    paths, = re.findall(r"^          path: (.*(?:\n            .*)*)$", upload, re.M)
+                    self.assertEqual([p.strip() for p in paths.splitlines() if p != "|"], reports[name])
+                continue
             steps = source.split("\n      - ")
             guarded = 0
             for step in steps:
@@ -456,17 +480,29 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         source = (WORKFLOWS / "rust-desktop-assessment.yaml").read_text()
         assembly = source.split("        id: notices\n", 1)[1].split("      - name:", 1)[0]
         self.assertIn("github.event.repository.visibility != 'private' || steps.receipt_zip.outcome == 'success'", assembly)
-        script = assembly[assembly.index('          digest="'):].split("          python3", 1)[0]
+        arm = (WORKFLOWS / "rust-linux-arm64-combined.yaml").read_text()
+        self.assertIn("RECEIPT_DIGEST: ${{ steps.receipt.outputs.artifact-digest }}", arm)
         with tempfile.TemporaryDirectory() as work:
             receipt = Path(work) / "native input.zip"
             receipt.write_bytes(b"synthetic compiler receipt")
             local = hashlib.sha256(receipt.read_bytes()).hexdigest()
-            for supplied, expected in (("", local), ("sha256:" + "a" * 64, "a" * 64)):
-                digest = subprocess.check_output(
-                    ["bash", "-euc", 'input=$1\n' + script + 'printf %s "$digest"', "bash", str(receipt)],
-                    env={**os.environ, "UPLOADED_SHA256": supplied}, text=True,
-                )
-                self.assertEqual(digest, expected)
+            uploaded = "a" * 64
+            for source, variable in ((assembly, "UPLOADED_SHA256"), (arm, "RECEIPT_DIGEST")):
+                self.assertIn("PRIVATE_UPLOAD: ${{ github.event.repository.visibility == 'private' }}", source)
+                start = source.index('          if [[ "$PRIVATE_UPLOAD"')
+                script = source[start:source.index('          fi\n', start) + len('          fi\n')]
+                for private, supplied, expected in (("false", "", local), ("false", uploaded, local),
+                                                    ("true", "sha256:" + uploaded, uploaded),
+                                                    ("true", uploaded, uploaded), ("true", "", None),
+                                                    ("true", "short", None)):
+                    with self.subTest(variable=variable, private=private, supplied=supplied):
+                        result = subprocess.run(
+                            ["bash", "-euc", 'input=$1\n' + script + 'printf %s "$digest"', "bash", str(receipt)],
+                            env={**os.environ, "PRIVATE_UPLOAD": private, variable: supplied},
+                            capture_output=True, text=True,
+                        )
+                        self.assertEqual(result.returncode == 0, expected is not None)
+                        self.assertEqual(result.stdout, expected or "")
 
     def test_private_candidates_are_isolated_and_keep_windows_execution_local(self):
         for name in (WINDOWS_CANDIDATE, "rust-candidate-linux.yaml"):

@@ -70,7 +70,7 @@ jobs:
         run: python -I -B tools/rust-qa/instance/cross-session/hosted-arm64/replay.py artifacts/rust/arm64-standard-writer --check cleanup
 
       - name: Retain the native archive and redacted test observations
-        if: ${{ !cancelled() }}
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-standard-writer-arm64-${{ github.sha }}

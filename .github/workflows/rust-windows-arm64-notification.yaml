@@ -127,7 +127,7 @@ jobs:
           exit $LASTEXITCODE
 
       - name: Retain native sender and console evidence
-        if: ${{ !cancelled() && (steps.services.outcome == 'success' || steps.services.outcome == 'failure') }}
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() && (steps.services.outcome == 'success' || steps.services.outcome == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.artifact }}-${{ github.sha }}

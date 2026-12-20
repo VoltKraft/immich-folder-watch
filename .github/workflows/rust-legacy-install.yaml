@@ -103,7 +103,7 @@ jobs:
         run: bash tools/rust-qa/hosted-linux-namespace.sh cleanup
 
       - name: Retain original profile bytes and native package observations
-        if: ${{ !cancelled() }}
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: shipping-3.0.4-install-${{ matrix.target }}-${{ github.sha }}
@@ -112,7 +112,7 @@ jobs:
           retention-days: 14
 
       - name: Retain the original Linux desktop observations and source archive
-        if: ${{ !cancelled() && (steps.launch.outcome == 'success' || steps.launch.outcome == 'failure') }}
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() && (steps.launch.outcome == 'success' || steps.launch.outcome == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: shipping-3.0.4-launch-${{ matrix.target }}-${{ github.sha }}

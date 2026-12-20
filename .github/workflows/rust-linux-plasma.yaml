@@ -184,7 +184,7 @@ jobs:
             --hosted-runtime "$PLATFORM_DEPLOYMENT" --tray-menu --screen-reader ordinary
 
       - name: Retain the original executables, compiler receipts and desktop observations
-        if: ${{ !cancelled() }}
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-plasma-${{ matrix.target }}-${{ github.sha }}

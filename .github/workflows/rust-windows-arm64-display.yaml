@@ -178,7 +178,7 @@ jobs:
           exit $LASTEXITCODE
 
       - name: Retain both measurements and the original compiler outputs
-        if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() && steps.inputs.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-source-display-arm64-${{ github.sha }}

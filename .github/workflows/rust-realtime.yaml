@@ -86,7 +86,7 @@ jobs:
           exit $LASTEXITCODE
 
       - name: Retain the native test results
-        if: ${{ !cancelled() && hashFiles('artifacts/rust/realtime-native/*/result.json') != '' }}
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() && hashFiles('artifacts/rust/realtime-native/*/result.json') != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-realtime-${{ matrix.target }}-${{ github.sha }}

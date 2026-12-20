@@ -74,7 +74,7 @@ jobs:
         run: bash tools/rust-qa/performance/hosted_budget.sh candidate artifacts/rust/performance/subjects/budget-native "$SUBJECT_REVISION"
 
       - name: Retain both original reports, measured subjects and compiler receipts
-        if: ${{ !cancelled() }}
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-linux-worker-budget-${{ matrix.target }}-${{ github.sha }}

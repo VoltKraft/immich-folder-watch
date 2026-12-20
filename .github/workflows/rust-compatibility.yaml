@@ -134,7 +134,7 @@ jobs:
           cp "$RUNNER_TEMP/worker-deletion-readback.json" artifacts/rust/test-results/
 
       - name: Upload synthetic reference evidence
-        if: always()
+        if: ${{ github.event.repository.visibility == 'private' && always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-reference-${{ matrix.platform }}-${{ matrix.arch }}-${{ github.sha }}

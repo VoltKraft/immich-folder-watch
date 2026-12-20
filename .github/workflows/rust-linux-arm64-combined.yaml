@@ -68,6 +68,7 @@ jobs:
 
       - name: Retain the exact native compiler ZIP
         id: receipt
+        if: ${{ github.event.repository.visibility == 'private' && success() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           archive: false
@@ -76,6 +77,7 @@ jobs:
           retention-days: 14
 
       - name: Retain the independent native build and relink
+        if: ${{ github.event.repository.visibility == 'private' && success() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           archive: false
@@ -83,13 +85,19 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Reproduce the SPDX and source notices using the Actions digest
+      - name: Reproduce the SPDX and source notices from the verified compiler receipt
         env:
+          PRIVATE_UPLOAD: ${{ github.event.repository.visibility == 'private' }}
           RECEIPT_DIGEST: ${{ steps.receipt.outputs.artifact-digest }}
         run: |
           input="$AREA/receipts/rust-native-input-$NATIVE_TARGET-$GITHUB_SHA.zip"
           notices="$AREA/notices/rust-notices-$NATIVE_TARGET-$GITHUB_SHA.zip"
-          digest="${RECEIPT_DIGEST#sha256:}"
+          if [[ "$PRIVATE_UPLOAD" == true ]]; then
+            digest="${RECEIPT_DIGEST#sha256:}"
+            [[ $digest =~ ^[a-f0-9]{64}$ ]]
+          else
+            read -r digest _ < <(sha256sum "$input")
+          fi
           args=(--revision "$GITHUB_SHA" --input "$input" --archive-sha256 "$digest")
           /usr/bin/python3 -B "$COMBINED/sbom.py" "$NATIVE_TARGET" "${args[@]}" --output "$RUNNER_TEMP/replayed.spdx.json"
           cmp "$AREA/sboms/$NATIVE_TARGET.spdx.json" "$RUNNER_TEMP/replayed.spdx.json"
@@ -101,6 +109,7 @@ jobs:
           cmp "$notices" "$RUNNER_TEMP/replayed-notices.zip"
 
       - name: Retain the original notice archive
+        if: ${{ github.event.repository.visibility == 'private' && success() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           archive: false
@@ -109,6 +118,7 @@ jobs:
           retention-days: 14
 
       - name: Retain target-specific SPDX
+        if: ${{ github.event.repository.visibility == 'private' && success() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           archive: false
@@ -121,7 +131,7 @@ jobs:
         run: bash tools/rust-qa/hosted-linux-namespace.sh cleanup
 
       - name: Retain diagnostics from incomplete native checks
-        if: failure()
+        if: ${{ github.event.repository.visibility == 'private' && failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-combined-linux-arm64-diagnostics-${{ github.sha }}

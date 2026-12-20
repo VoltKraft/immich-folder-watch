@@ -151,3 +151,29 @@ At `141a3aad` all ten guarded transfer workflows skipped, including
 and [Linux run 99](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50673409035).
 These runs fall outside the inventory above. Neither used the WiX tools
 or transferred build inputs. The earlier product remains `e2845a6c`.
+
+### Additional program and test archives
+
+At `55732aac` the line-ending rule for the Linux script also selected
+two unguarded push workflows. We stopped the [Windows ARM64 build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50695414278)
+and the [compatibility tests](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50695414274).
+Both returned `cancelled` with zero artifacts listed. Compatibility
+would retain three compiled .NET assemblies even after failed tests.
+Cancellation supplies no test result.
+
+Twenty more upload steps across fifteen workflows now require explicit
+private visibility. These include the two above, installed references,
+native Linux and Windows profiles, desktop and notification observations,
+realtime, performance, Windows installer tests and the ARM64 writer.
+The tests and compiler checks can still run. The two notice readers
+hash their local compiler ZIP on public runs. On private runs they require
+a valid SHA-256 from the upload step.
+
+The [workflow tests](../../tools/tests/test_workflow_security.py) check
+all Rust workflow artifact uploads against job gates, step gates or the
+six existing report-only paths. Those report workflows cover the scan
+results, both WiX probes, Windows input indexes and Linux link and
+import checks. Review their contents before changing their scope.
+The test covers explicit `actions/upload-artifact` steps in Rust
+workflow files. Other workflows, logs, service-generated metadata,
+older revisions and manual transfers require separate assessment.

@@ -127,7 +127,7 @@ jobs:
           exit $LASTEXITCODE
 
       - name: Retain package verification, activation and cleanup observations
-        if: ${{ !cancelled() && (steps.rust_primary.outcome != 'skipped' || steps.wpf_primary.outcome != 'skipped') }}
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() && (steps.rust_primary.outcome != 'skipped' || steps.wpf_primary.outcome != 'skipped') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-windows-msi-activation-${{ matrix.arch }}-${{ matrix.primary }}-primary-${{ github.sha }}
