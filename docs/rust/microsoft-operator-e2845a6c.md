@@ -116,6 +116,18 @@ input for future builds. No matching maps, downstream agreement,
 installation entitlement or distribution clearance for these fixtures
 was verified.
 
+### Replacement check for Job Notebook
+
+The [separate Windows Notebook trial](windows-notebook-e2845a6c.md)
+cross-compiled the same source with LLVM-MinGW. The result has zero
+direct VC runtime imports and 95 UCRT imports. All 39 retained native
+objects match those of the product editor by name, origin and digest.
+This supplies an alternative for one of the 51 programs in future
+trials. It leaves the original test ZIP and its rights unchanged.
+Qualify the new compiler receipt, notices and native behavior before
+changing the VM procedure. Keep the remaining 50 test executables
+under their existing checks. No alternative runtime DLL is supplied.
+
 ## Hosted use and local reproduction
 
 Both link receipts identify GitHub-hosted `win25-vs2026` image
