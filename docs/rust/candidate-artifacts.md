@@ -98,6 +98,15 @@ refer to the unchanged pair. Use the repository for linked instructions.
 echo "bf05d911a4e44f66cb148aa2ba2f37810605187529cd63740cfc1558a7541c0b  $bundle" | sha256sum --strict --check -
 ```
 
+### Copying decisions at 6860e960
+
+Keep `IFW-6860e960-msi-obligations.zip` with the earlier private
+reviews. Verify SHA-256
+`188ec22f4407774f275aac595a68565994b95e525e39a8361e72118d4912860d`
+before extraction. [Reproduce the review](msi-obligations-6860e960.md#reproduce-the-review)
+to compare the five reports and both SPDX documents. This supplement
+does not replace any input or grant distribution permission.
+
 ## Division credits at 35097ab0
 
 Use the [local test instructions](candidate-35097ab0.md) and

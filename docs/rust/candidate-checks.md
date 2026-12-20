@@ -15,7 +15,10 @@ Repeat the [individual rights comparison](msi-rights-6860e960.md#repeat-the-pair
 and [additional file and package checks](msi-coverage-6860e960.md#repeat-the-checks)
 on both Windows targets. [Recreate the separate SPDX documents](msi-spdx-6860e960.md#reproduce-the-review)
 and compare both digests. Repeat the [SPDX range check](msi-snippets-6860e960.md#reproduce-the-ranges)
-using the actual cabinets. Preserve the original MSI bytes. Record
+using the actual cabinets. Preserve the original MSI bytes. Repeat the
+[additional range and application checks](msi-obligations-6860e960.md#reproduce-the-review)
+with `--obligations`. Check [visible notices](msi-notice-obligations.md#operator-checks)
+and separate [future support links from prior operator use](msi-operator-obligations.md). Record
 [program copyright evidence](wix-host-rights.md#copyright-evidence-in-the-delivered-images)
 after x64 installation and repair if relying on the SDK linked-output grant.
 The earlier Cloud failure of the [notebook mount check](candidate-6860e960.md#gnome-x64)

@@ -1,5 +1,38 @@
 # Project Status
 
+## MSI copying decisions at 6860e960
+
+The [new review](rust/msi-obligations-6860e960.md) verifies 1,168
+x64 and 1,167 experimental ARM64 license conclusions against both
+original cabinets. It adds 890 and 889 source excerpt decisions,
+respectively, plus 40 other notice members per product. The
+[213 mixed passages](rust/msi-notice-obligations.md) include 39
+short credits now tied to full terms. Keep all notices.
+
+The [editor review](rust/msi-editor-obligations.md) narrows the
+indirect inputs to pxfm for additional identifiers. The
+[worker review](rust/msi-worker-obligations.md) retains the ARM64
+Crypto++ notice. The remaining 29 and 32 conditional inputs add no
+new identifiers. [Named support imports](rust/msi-operator-obligations.md)
+preserved the executable sections on both architectures. The trial
+does not alter the candidate or establish historical rights.
+
+The observer based on `dc42720a` passed 467 MSI tests under each
+of Python 3.12 and 3.13, both SPDX readers, both historic credit
+replay tests, Cloud Rust and portable checks. Seven optional notice
+checks lacked the `7517e3b` offline cache. The four socket tests,
+mount and portal checks passed separately. All four synthetic
+[Stop cases](../tools/rust-qa/prototype/editor-disconnect.md#linux-x64-stop-after-a-committed-upload)
+exited successfully in the observer run at `dc42720a`.
+Worker SHA-256 `53d8645a471896d8782418073273a37d5f397e6f16d057b5b6a28de5a0a7c441`,
+result SHA-256 `3cab727363b7d2035070c54e4bd0109f115937cbd597c961cf1604928557624e`.
+
+RI-AC09 stays open. Reconcile all retained grants per complete
+program, settle the composite notice rights and reassess the aggregate
+for both products. Nine of twelve installed file decisions stand.
+[Native x64 acceptance, recipient builds and operator evidence](rust/msi-obligations-6860e960.md#still-required-locally)
+remain pending. No distribution approval.
+
 ## Individual MSI license decisions at 6860e960
 
 The [range review](rust/msi-snippets-6860e960.md) read 678 x64 and

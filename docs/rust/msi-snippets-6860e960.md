@@ -7,6 +7,11 @@ the actual cabinet. All 678 x64 and 676 experimental ARM64 ranges
 passed. Each product remains at `6860e9607a6d1a4e52ca5ead4f8699ad35b927c0`.
 Keep the original installers and companions unchanged.
 
+The [subsequent copying review](msi-obligations-6860e960.md)
+reuses these decisions, checks the effect of the indirect inputs
+and links both application records. Keep these earlier reader
+commands and hashes for the original supplement.
+
 | Installed file | Concluded ranges per target | Bytes in those ranges | Scope |
 | --- | ---: | ---: | --- |
 | Editor | 19 | 18,595,896 | Five complete fonts, four category tables, six identifier and width arrays, OpenType languages and three CRC and deflate arrays |

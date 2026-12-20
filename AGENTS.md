@@ -165,6 +165,9 @@ the document hashes as well as the one-based inclusive SPDX ranges
 against each cabinet. Check [database selection](docs/rust/msi-schema-scope.md)
 and [operator inputs](docs/rust/wix-operator-scope.md) separately.
 Keep [prior operator use](docs/rust/wix-operator-history.md) separate.
+For the [copying decisions](docs/rust/msi-obligations-6860e960.md)
+verify both portable application links, use the matching range reader
+mode and preserve the original installer and transfer hashes.
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check
 the SQLite and ring sources against their packaged notices.

@@ -21,11 +21,15 @@ DOCUMENTS = {
     'x64': 'bc66e5ec5b861fcf3309b1380d5454636b486ca2fe27219b7ac7f16431f658bf',
     'arm64': '2d55d6c6da5829cc111400fb4197cfeab0861eefa420479e664053a22f1f3ff5',
 }
+OBLIGATIONS = {
+    'x64': '471c398007c5a1244cb0b8a710eb5c4c49f16eb0ac065084203d794cafac6710',
+    'arm64': '1a176d20a535eb46eb4863fc85af9c4d97c58bd6703fb356183e655a9623d05b',
+}
 
 
-def reviewed_input(path, arch):
+def reviewed_input(path, arch, *, obligations=False):
     # Byte ranges alone do not authenticate the decisions or attribution.
-    return json.loads(checked(path, DOCUMENTS[arch]))
+    return json.loads(checked(path, (OBLIGATIONS if obligations else DOCUMENTS)[arch]))
 
 
 def readback(doc, contents):
@@ -50,7 +54,7 @@ def readback(doc, contents):
     return counts, coverage
 
 
-def verify(archives, directory, schema):
+def verify(archives, directory, schema, *, obligations=False):
     import jsonschema
     from spdx_tools.spdx.parser.parse_anything import parse_file
     from spdx_tools.spdx.validation.document_validator import validate_full_spdx_document
@@ -59,7 +63,11 @@ def verify(archives, directory, schema):
     pins = {k: v for v, k in (s.split() for s in (ROOT / 'docs/rust/candidate-6860e960.sha256').read_text().splitlines())}
     for arch, label, detected in [('x64', 'x64', 445), ('arm64', 'arm64-experimental', 443)]:
         path = directory / (arch + '.spdx.json')
-        data = reviewed_input(path, arch)
+        data = reviewed_input(path, arch, obligations=obligations)
+        notice_count, notice_size = 191, 123906
+        if obligations:
+            detected += 4
+            notice_count, notice_size = (1126, 1699891) if arch == 'x64' else (1125, 1699641)
         jsonschema.validate(data, schema, format_checker=jsonschema.FormatChecker())
         doc = parse_file(str(path))
         errors = validate_full_spdx_document(doc)
@@ -86,8 +94,8 @@ def verify(archives, directory, schema):
                             and host['licenseConcluded'] == UNKNOWN, 'Different file or decision')
                     contents[name] = content
             counts, sizes = readback(doc, contents)
-        require(counts == {EDITOR: 19, WORKER: 23, NOTICES: 191, 'detectedOnly': detected}
-                and sizes == {EDITOR: 18595896, WORKER: 246957, NOTICES: 123906}, 'Different scope')
+        require(counts == {EDITOR: 19, WORKER: 23, NOTICES: notice_count, 'detectedOnly': detected}
+                and sizes == {EDITOR: 18595896, WORKER: 246957, NOTICES: notice_size}, 'Different scope')
         print(arch, 'verified cabinet slices', sum(counts.values()), 'concluded', sum(counts.values())-detected)
 
 
@@ -95,5 +103,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('archives', 'directory', 'schema'):
         parser.add_argument(name, type=Path)
+    parser.add_argument('--obligations', action='store_true', help='Check the separate obligations supplement')
     args = parser.parse_args()
-    verify(args.archives, args.directory, args.schema)
+    verify(args.archives, args.directory, args.schema, obligations=args.obligations)
