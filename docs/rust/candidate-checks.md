@@ -19,6 +19,11 @@ before transferring anything. Review [source duties](source-duties-e2845a6c.md),
 separately. Repeat the [Linux reconstruction and relink](linux-recipient-e2845a6c.md)
 and [Windows source trial](windows-recipient-e2845a6c.md) on independent
 hosts. Preserve the difference between original and filtered inputs.
+Use the [joint source preparation](source-duties-e2845a6c.md#stage-the-filtered-inputs-together)
+for [filtered Windows](windows-filtered-e2845a6c.md) and
+[filtered Linux](linux-recipient-e2845a6c.md#filtered-ubuntu-check).
+The [single-commit recipe](windows-recipient-e2845a6c.md#single-commit-x64-installer-recipe)
+avoids a transfer of Git history for the x64 installer comparison.
 
 For RI-AC09 repeat the [four-target comparison](candidate-e2845a6c.md#check-the-product-without-installing-it)
 and the [installed notice checks](cargo-regular-2.md#remaining-local-checks).
@@ -1201,9 +1206,9 @@ normal Quit and complete guest cleanup.
    with immediate and delayed move, a surviving link and cancellation of
    a pending deletion. Only a confirmed final unlink may trash the asset.
 
-Download the [x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456696/artifacts/17383157024)
+Use the [x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456696/artifacts/17383157024)
 and [original upload peer](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49699946393/artifacts/16956025900)
-to `$area/extra`. Place the [8fb49b5 clock control](candidate-07e3a7ef-parity.md#windows-x64)
+in `$area/extra` from the [verified transfer](candidate-e2845a6c.md#verify-the-transfer). Place the [8fb49b5 clock control](candidate-07e3a7ef-parity.md#windows-x64)
 under `$controls/8fb49b5/windows-x64`.
 
 ```bash
@@ -1229,8 +1234,9 @@ mappings and independent Job Notebook settings. Run the [18 additional
 offline and Immich cases](../../tools/rust-qa/windows-local/desktop-connection/README.md#additional-offline-and-immich-tests-from-a-cold-snapshot)
 with `windows_package="$product_zip"`, `windows_receipt="$package_receipt"`
 and `new_evidence="$results/mixed"`. Require replay to verify saved transfer
-history, private peer cleanup and guest shutdown. Device loss needs a
-matching diagnostic compiler build and remains outside these 22 cases.
+history, private peer cleanup and guest shutdown. Run [device loss](device-recovery-e2845a6c.md) separately from these 22
+cases. If the earlier clock control is missing, [split the four
+cases](candidate-e2845a6c.md#windows-x64) and report the gap.
 
 ### Repeat the private MSI upgrade
 

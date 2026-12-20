@@ -1,5 +1,69 @@
 # Project Status
 
+## Filtered recipient inputs and Windows VM preparation for e2845a6c
+
+**Review previous access promptly.** The [VM inventory at 1268fba8](rust/vm-access-e2845a6c.md)
+adds 2,258 listed archives from 1,759 runs to the earlier 1,843 listings.
+GitHub reported the first expiry on **2026-12-21 at 00:18:41 UTC**.
+It listed 424 VM archive expiries that day. Check the original retention
+and source arrangements, actual users and entitlements. Metadata establishes
+neither third-party downloads nor historical visibility. The private
+snapshot passed all 1,769 checksum checks. No previous artifact was removed.
+
+- [Ubuntu 24.04 at 754b656f](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50693099875)
+  matched the original portable TAR, Flatpak, build receipt and modified
+  Wayland link record without the base64 promotion. The native package
+  lists differed. No artifacts were uploaded.
+- [Filtered preparation at 7096bbc8](rust/source-duties-e2845a6c.md#stage-the-filtered-inputs-together)
+  produced the same ten verified entries on Python 3.12 and 3.13.
+  [Five Windows images](rust/windows-filtered-e2845a6c.md) matched the
+  original x64 files. The two compiler receipts matched the unfiltered
+  Linux replay. Differences from the hosted compiler records persist.
+  The [single-commit recipe](rust/windows-recipient-e2845a6c.md#single-commit-x64-installer-recipe)
+  matched using the original payload and authenticated build number.
+  The installer has not been rebuilt by a recipient.
+- [WiX at f9e58225](rust/wix-recipient-e2845a6c.md) reproduced the
+  32 managed files with the Windows support inputs, excluded the DTF
+  errors and Burn icon and restored the configuration copyright. Check
+  the native helper, changed configuration and binding on Windows.
+- [Windows host checks at 687fef31](../tools/rust-qa/windows-local/desktop-connection/README.md#job-notebook-on-a-separate-cold-desktop)
+  fixed the incorrect Job Notebook and NTFS staging directory. Both
+  Python versions verified the original inputs, all 44 NTFS files,
+  GNOME login candidate and menu receipt. The [graphics diagnostic](rust/device-recovery-e2845a6c.md)
+  compiled and linked identically twice. Only its 16-entry staging
+  check ran. Keep the diagnostic separate from every product.
+  The original `8fb49b5` clock ZIP is unavailable in Cloud. Use the
+  [split local procedure](rust/candidate-e2845a6c.md#windows-x64).
+
+The Cloud suite passed 788 Rust tests, TLS and six worker scenarios.
+The four portal tests, four deferred legacy socket tests and the mount
+check passed separately. Both Python versions passed 521 MSI tests,
+34 workflow checks with PowerShell and 19 Linux replay checks. The
+offline suite ran 320 tests with six skips per interpreter. Two pxfm
+groups passed separately with the original archive and donor sources.
+The historical corpus, `6a25a83`, `7dd1ec5` and final `9b4e8e5` inputs
+remain unavailable. The namespace test required the separate Linux
+sandbox. The 25 available portable notice tests passed after selecting
+the verified inventory. Seven historical notice tests remain unavailable.
+The [full Windows suite](rust/windows-filtered-e2845a6c.md) requires
+Python 3.13. It reported four skips. Existing compiler warnings remain.
+At `141a3aad` feasibility passed and the desktop assessment was queued.
+
+The local metadata ZIP `IFW-e2845a6c-recipient-review.zip` has SHA-256
+`1e670edeac390f803316e52975c8b04c8e355f55ef4bbd9afe59205fb3bc0c11`.
+All twelve entries passed readback. Its nested source manifest describes
+the separate private staging directory. The ZIP contains no product,
+diagnostic executable, compiler or source kit. Temporary build copies
+were discarded.
+
+**Still open.** Use the [local checklist](rust/candidate-e2845a6c.md)
+for Windows x64 and GNOME x64, including installation, recovery and signed
+return. Both remain **not run** on these local systems. The independent
+recipient trial, source completeness and delivery, Microsoft agreements,
+earlier WiX use and [operator actions](rust/candidate-access-e2845a6c.md)
+remain open under RI-AC09. No release, tag, change to the original packages
+or merge. ARM64 remains experimental with build-only acceptance.
+
 ## Filtered source trial and download controls at 141a3aad
 
 The [Debian x64 trial](rust/base64-projection-e2845a6c.md#compile-package-and-relink-the-filtered-inputs)

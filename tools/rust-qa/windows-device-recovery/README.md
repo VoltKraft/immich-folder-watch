@@ -1,10 +1,14 @@
 # Windows x64 device recovery
 
+For the [current diagnostic at e2845a6c](../../../docs/rust/device-recovery-e2845a6c.md)
+use the offline Linux x64 build and the original LLVM-MinGW product.
+Keep all diagnostic files outside the portable and installer inputs.
+
+## Historical MSVC build
+
 The [compile workflow](../../../.github/workflows/rust-windows-device-recovery.yaml)
-builds a diagnostic editor for the local offline guest. Only changes to the
-workflow or its two compiler inputs on `rewrite/rust` trigger it. The runner
-never starts this program. Keep the executable outside all portable and
-installer inputs.
+requires private visibility on `rewrite/rust` and never starts the program.
+Its older diagnostic belongs only to the matching control package.
 
 The build extracts the [candidate at `07e3a7ef`](https://github.com/VoltKraft/immich-folder-watch/commit/07e3a7efc245916cccf2236985b6cb91d56fd93c)
 into a temporary directory.

@@ -26,6 +26,8 @@ CASES = ('ordinary', 'retry', 'limit', 'visible', 'hidden')
 FIRST, SECOND = 'mmmmmmmm', 'iiiiiiii'
 LOCK = '37f9211466c4f3b37e736b0c56a934e98013dc1e79809e4e2feb62cfe694fe21'
 REGISTRY = '6a169a3b2c15a259d24ee23f10fc4625876808ae121e2edd15469ab1e96d0478'
+FILTERED_REVISION = 'e2845a6cfe4b4f342c2170cfa41317ab2933a243'
+FILTERED_RECEIPT = 'f7f05007f210980ef8350d2488d547503907003e7a37515ebf440c451dff2ae6'
 
 
 def require(condition, reason):
@@ -47,7 +49,15 @@ def diagnostic(revision):
     pins = runpy.run_path(str(HERE/'candidate_pair.py'))
     qa = HERE.parents[1]/'windows-device-recovery'
     sources = {n: sha256((qa/n).read_text('utf-8').encode()).hexdigest() for n in ('build.py', 'device_qa.rs')}
-    if revision == pins['PREVIOUS']:
+    fixture, target = 'windows-device-recovery-v1', 'x86_64-pc-windows-msvc'
+    lock, registry = LOCK, REGISTRY
+    if revision == FILTERED_REVISION:
+        fixture, target = 'windows-device-recovery-gnullvm-v1', 'x86_64-pc-windows-gnullvm'
+        observer = FILTERED_REVISION
+        sources['filtered.py'] = digest(qa/'filtered.py')
+        lock = 'a64064e5eab61ad723b6e8c3cbca368b66778bf16bd898b1179a0e039030398f'
+        registry = '5beb13199662f9f654c636124bbb149feac3a723ef7c0e2d035f479f2e55de02'
+    elif revision == pins['PREVIOUS']:
         observer = '0cc5ec4dd63d1ddb0f2d3f93075d678e0f9bd41a'
         sources['build.py'] = '8d5f523e74f1aa5e13eda748292fedb287bff09a4b68af2ae16595ed4d20ff57'
     elif revision == pins['DISCONNECT']:
@@ -69,15 +79,23 @@ def diagnostic(revision):
     receipt, exe = folder/'compiler.json', folder/GUI
     require(not folder.is_symlink() and not receipt.is_symlink() and not exe.is_symlink()
             and receipt.is_file() and exe.is_file()
-            and receipt.stat().st_size + exe.stat().st_size <= SIZE
-            and digest(receipt) == os.environ['IFW_QA_DEVICE_COMPILER_SHA256'], 'Wrong diagnostic input.')
-    info = json.loads(receipt.read_bytes())
-    require(info['fixture'] == 'windows-device-recovery-v1' and info['target'] == 'x86_64-pc-windows-msvc'
+            and receipt.stat().st_size + exe.stat().st_size <= SIZE, 'Wrong diagnostic input.')
+    raw = receipt.read_bytes()
+    checksum = sha256(raw).hexdigest()
+    require(checksum == os.environ['IFW_QA_DEVICE_COMPILER_SHA256'], 'Wrong diagnostic input.')
+    if revision == FILTERED_REVISION:
+        require(checksum == FILTERED_RECEIPT, 'Different filtered diagnostic receipt.')
+    info = json.loads(raw)
+    require(info['fixture'] == fixture and info['target'] == target
             and info['revision'] == revision and info['observerRevision'] == observer
-            and info['lockSha256'] == LOCK and info['registryReceiptSha256'] == REGISTRY
+            and info['lockSha256'] == lock and info['registryReceiptSha256'] == registry
             and info['qaSha256'] == sources and digest(exe) == info['executableSha256']
             and all(info['executableSha256'] != pair[GUI] for _, pair in pins['PACKAGES'].values()),
             'Unexpected recovery compiler receipt.')
+    if revision == FILTERED_REVISION:
+        require(info['originalEditorSha256'] == pins['PACKAGES'][revision][1][GUI]
+                and info['gnullvm']['replaySha256'] == info['executableSha256'],
+                'Different original editor or diagnostic link.')
     return receipt, exe, info
 
 

@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 
 import candidate_pair
+import device_recovery
 import encrypted_disk
 import install
 
@@ -30,6 +31,7 @@ CONTROLS = {
 }
 PRESEAL = ('build-language', 'offline-connection')
 DEVICE_COMPILERS = {
+    device_recovery.FILTERED_REVISION: device_recovery.FILTERED_RECEIPT,
     '07e3a7efc245916cccf2236985b6cb91d56fd93c': '29046e1304a256d9eaba8261b22ae771ede7cb1d487de4da543063c6b7f090ce',
     'bc7b7918849bf5d16f182fd3b583315599b774b5': '26acdd3da7fb4739ffb49c422938b4f2c56764f21f7c5980e5612f19c4da09fc',
     'd0e8d92e854256ad7416fcade700aa41049c9293': '49a35fc05ef73e8338b7749af3a98b0deb0ea8c8a13265bf134f4b01fadbb088',

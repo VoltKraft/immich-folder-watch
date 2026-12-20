@@ -36,7 +36,7 @@ class SnapshotExtra(unittest.TestCase):
     def test_only_exact_package_pairs(self):
         self.assertEqual(set(batch.DEVICE_COMPILERS),
                          {current.PREVIOUS, current.DISCONNECT, current.SESSION_MONITOR, current.DIRECTORY_RECHECK,
-                          current.STOP_CONTROL, current.STOP_FIX})
+                          current.STOP_CONTROL, current.STOP_FIX, current.REVISION})
         for trial in batch.EXTRA_OBSERVERS:
             observer = install.product_observer(trial)
             check = observer['check_package']
@@ -109,13 +109,43 @@ class SnapshotExtra(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'comparison input'):
             replay.control(dict(inputs, clockControl=previous.CONTROL), self.root, PIN)
 
-    def test_new_package_cannot_use_an_older_device_fixture(self):
-        revision = current.REVISION
+    def test_unqualified_package_cannot_use_an_older_device_fixture(self):
+        revision = current.TEXT
         self.assertNotIn(revision, batch.DEVICE_COMPILERS)
         with self.assertRaisesRegex(ValueError, 'No matching device recovery compiler'):
             device.diagnostic(revision)
         with self.assertRaisesRegex(ValueError, 'No matching device recovery compiler'):
             replay.extra_inventory(dict(trial=device.MODE), {}, dict(revision=revision), HASHES, None, self.root)
+
+    def test_filtered_diagnostic_requires_verified_recipe_and_original_editor(self):
+        revision = device.FILTERED_REVISION
+        self.assertEqual(batch.DEVICE_COMPILERS[revision], device.FILTERED_RECEIPT)
+        receipt, image = self.root/'compiler.json', self.root/device.GUI
+        image.write_bytes(b'isolated cross build')
+        fixture = device.HERE.parents[1]/'windows-device-recovery'
+        qa = {name: device.digest(fixture/name) for name in ('build.py', 'device_qa.rs', 'filtered.py')}
+        facts = dict(fixture='windows-device-recovery-gnullvm-v1', revision=revision, observerRevision=revision,
+                     target='x86_64-pc-windows-gnullvm', qaSha256=qa, executableSha256=device.digest(image),
+                     originalEditorSha256=current.PACKAGES[revision][1][device.GUI],
+                     gnullvm=dict(replaySha256=device.digest(image)),
+                     lockSha256='a64064e5eab61ad723b6e8c3cbca368b66778bf16bd898b1179a0e039030398f',
+                     registryReceiptSha256='5beb13199662f9f654c636124bbb149feac3a723ef7c0e2d035f479f2e55de02')
+
+        def select(**changes):
+            receipt.write_text(json.dumps(dict(facts, **changes)))
+            return patch.dict(os.environ, IFW_QA_DEVICE_INPUT=str(self.root),
+                              IFW_QA_DEVICE_COMPILER_SHA256=device.digest(receipt))
+
+        with select(), self.assertRaisesRegex(ValueError, 'filtered diagnostic receipt'):
+            device.diagnostic(revision)
+        with select(), patch.object(device, 'FILTERED_RECEIPT', device.digest(receipt)):
+            self.assertEqual(device.diagnostic(revision), (receipt, image, facts))
+        for change in (dict(target='x86_64-pc-windows-msvc'), dict(lockSha256=device.LOCK),
+                       dict(qaSha256={}), dict(originalEditorSha256=current.TEXT_PAIR[device.GUI]),
+                       dict(gnullvm=dict(replaySha256='a'*64))):
+            with self.subTest(change=change), select(**change), \
+                    patch.object(device, 'FILTERED_RECEIPT', device.digest(receipt)), self.assertRaises(ValueError):
+                device.diagnostic(revision)
 
     def test_diagnostic_must_match_the_selected_observer_and_remain_available(self):
         self.enterContext(patch.dict(PIN, revision=current.STOP_FIX, packageSha256=current.STOP_FIX_PACKAGE))

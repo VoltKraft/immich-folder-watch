@@ -386,6 +386,18 @@ python3 -B "$vm/verify_snapshot_batch.py" "${inputs[@]}" "${cases[@]}" \
   --controls "$controls" --ram 3072
 ```
 
+**If the archived clock ZIP is unavailable**, the batch preflight cannot
+start all four cases. For the other three use
+`cases=(session-end album-names desktop-consumer)` in both commands.
+Record clock recovery as pending. Later run `cases=(clock-notifications)`
+with the original ZIP and a new output directory. Never substitute another
+worker. Before that trial verify the local archive.
+
+```bash
+clock="$controls/8fb49b5/windows-x64/immich-folder-watch-windows-x64.zip"
+echo "661688650e68b26be2d30aebe3ce58711df73f438f2b723ba2e2492c0a3dff02  $clock" | sha256sum --strict -c -
+```
+
 Only the confirmed final unlink may trash an asset. Include junctions,
 surviving hard links, case changes, pending deletion and replacement.
 Expect successful sign-out recovery, a single late upload, correct time
@@ -393,9 +405,8 @@ recovery and independent application settings. Run the separate
 [18 cold trials](../../tools/rust-qa/windows-local/desktop-connection/README.md#additional-offline-and-immich-tests-from-a-cold-snapshot)
 with `windows_package=$product_zip`, `windows_receipt=$package_receipt`
 and `new_evidence="$results/mixed"`, including both 320,000-row histories
-and all interrupted saves. For device loss the diagnostic from
-`2507487f` is limited to the old control. A matching new diagnostic
-is still required. Repeat [WPF return, retired service import, SMB,
+and all interrupted saves. Run the [new device loss diagnostic](device-recovery-e2845a6c.md)
+in a separate guest. The fixture at `2507487f` is limited to its old control. Repeat [WPF return, retired service import, SMB,
 IME and RDP](../../tools/rust-qa/windows-local/desktop-connection/README.md)
 and [writer exclusion](rw02-cross-session.md) in separate clean guests.
 

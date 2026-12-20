@@ -242,8 +242,9 @@ to `$controls/e2845a6cfe4b4f342c2170cfa41317ab2933a243/cloud-50667456778/desktop
 Keep the workspace ZIP under `extra` in the same transfer. Earlier instructions
 used the workspace run number for the directory. If you used that layout,
 repeat transfer verification in a fresh directory and preserve earlier evidence.
-The device-loss observer still needs a matching diagnostic. Use the
-four selected cases in the current procedure for this build.
+Use the four selected cases in the current procedure. Run
+[device recovery](../../../../docs/rust/device-recovery-e2845a6c.md)
+separately with its verified LLVM-MinGW diagnostic.
 
 To verify the portable ZIP, compiler receipt and Job Notebook before
 provisioning a guest, keep `controls`, `product_zip` and `package_receipt`
