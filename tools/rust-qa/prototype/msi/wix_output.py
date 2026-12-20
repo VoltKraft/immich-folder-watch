@@ -12,13 +12,12 @@ if __name__ == '__main__':
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 import wix_source_probe as front
 from license_review import encode
+from wix_sdk_text import GENERATOR, NOTICE, prepare, variant
 from wix_license import ARCHES, MS_RL, ROOT, WIX_REVISION, WIX_SOURCE, original, require, sha
 
 PRODUCT = '35097ab0763ca096a4f72f31693caed26507bf6c'
-GENERATOR = 'wix/WixToolset.Core.WindowsInstaller/Bind/GenerateDatabaseCommand.cs'
 DEFINITIONS = 'api/wix/WixToolset.Data/WindowsInstaller/WindowsInstallerTableDefinitions.cs'
 COMPILER = 'wix/WixToolset.Core/Compiler_Package.cs'
-NOTICE = 'Immich Folder Watch private setup'
 PROBE = Path(__file__).with_name('wix_validation.cs')
 
 
@@ -39,13 +38,6 @@ def compare(actual, generated, omit):
     for key, fields in actual.items():
         expected = fields[:-1] + [''] if omit else fields
         require(generated[key] == expected, 'Changed column definition ' + '.'.join(key))
-
-
-def variant(source):
-    """Change one assignment in a disposable copy. Keep the validation constraints intact."""
-    select = b'row[9] = columnDef.Description;'
-    require(source.count(select) == 1, 'Review changed WiX generator')
-    return source.replace(select, b'row[9] = null;')
 
 
 def export(msi, table):
@@ -109,7 +101,7 @@ def source_trial(work, sources, dotnet, actual, summaries, omit):
     front.stage(sources, work)
     generator = work / GENERATOR
     if omit:
-        generator.write_bytes(variant(generator.read_bytes()))
+        prepare(work)
     report = front.compile_managed(work, env)
     compile_probe(work, env)
     tables = sorted({key[0] for key in actual})

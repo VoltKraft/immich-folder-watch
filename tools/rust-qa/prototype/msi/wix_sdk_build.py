@@ -17,6 +17,7 @@ search = sys.path[:]
 try:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import wix_sdk_bind as binding
+    import wix_sdk_text as text
     import wix_microsoft as audit
     import wix_burn as burn
     import wix_framework_probe as framework
@@ -435,13 +436,16 @@ def package(layout, dotnet):
     return report
 
 
-def build(source, dotnet, vs, *, binder=False, save_private=None):
+def build(source, dotnet, vs, *, binder=False, save_private=None, measure=False):
+    require(not (measure and save_private is not None), 'Cannot export a measurement')
     require(save_private is None or binder, 'Cannot export the full SDK')
     require(sys.platform == 'win32', 'Requires Windows and Visual Studio')
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
         layout = root / 'layout'
         stage(source, root, layout, binder=binder)
+        if measure:
+            text.prepare(root)
         downloads = root / 'downloads'
         for dependency, digest in framework.PACKAGES.items():
             name, *version = dependency.rsplit('.', 3)
@@ -459,6 +463,10 @@ def build(source, dotnet, vs, *, binder=False, save_private=None):
                       package=package(layout, dotnet), sdkExecuted=False, msiBuilt=False, signed=False)
         files = report['package']['files']
         require(audit.notices(files)['matchedVersions'] == sorted(audit.NOTICES), 'Both SDK notice sets required')
+        if measure:
+            report.update(generatorSha256=text.MODIFIED, layoutSha256=binding.canonical(files),
+                          compilerSha256=binding.canonical(audit.host_files(files, 'x64')))
+            return report
         if binder:
             archive = root / f'{ID}.{VERSION}.nupkg'
             report['binding'] = binding.qualify(archive, report['package'], root)
@@ -498,8 +506,10 @@ if __name__ == '__main__':
     parser.add_argument('--bind-fixtures', action='store_true',
                         help='Omit merge and validation assets and bind two synthetic targets twice')
     parser.add_argument('--save-private', type=Path, help='Retain the verified reduced package locally for direct binding')
+    parser.add_argument('--measure', action='store_true', help='Compile the text variant without execution or export')
     args = parser.parse_args()
     receipt = build(args.source.resolve(), args.dotnet.resolve(), args.vs.resolve(),
-                    binder=args.bind_fixtures, save_private=args.save_private)
-    verify_layout(receipt, args.bind_fixtures)
+                    binder=args.bind_fixtures, save_private=args.save_private, measure=args.measure)
+    if not args.measure:
+        verify_layout(receipt, args.bind_fixtures)
     print(json.dumps(receipt, indent=2, sort_keys=True))

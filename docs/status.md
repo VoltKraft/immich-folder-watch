@@ -1,5 +1,11 @@
 # Project Status
 
+## Private WiX text variant
+
+First compile both SDK layouts with the [pre-bind change](rust/msi-rights-35097ab0.md#alternative-tested-before-database-creation)
+and retain only measurement JSON. Compare all input and output hashes before
+using a new compiler. Product packages remain at `35097ab0` pending qualification.
+
 ## Supplemental MSI rights review at 35097ab0
 
 Use the [unchanged private products](rust/candidate-artifacts.md#division-credits-at-35097ab0)

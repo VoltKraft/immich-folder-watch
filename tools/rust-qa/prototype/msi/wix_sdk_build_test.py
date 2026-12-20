@@ -60,6 +60,19 @@ class SdkTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Cannot export'):
             sdk.build(None, None, None, save_private=Path('never.nupkg'))
 
+    def test_measurement_never_exports_or_executes(self):
+        with self.assertRaisesRegex(ValueError, 'Cannot export a measurement'):
+            sdk.build(None, None, None, binder=True, measure=True, save_private=Path('never.nupkg'))
+
+    def test_reject_other_generator_with_matching_assignment(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            path = folder / sdk.text.GENERATOR
+            sdk.put(path, b'row[9] = columnDef.Description;')
+            with self.assertRaisesRegex(ValueError, 'generator source'):
+                sdk.text.prepare(folder)
+            self.assertEqual(path.read_bytes(), b'row[9] = columnDef.Description;')
+
     def test_require_the_original_archive_before_staging(self):
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work)
