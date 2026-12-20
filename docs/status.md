@@ -1,5 +1,34 @@
 # Project Status
 
+## Filtered source trial and download controls at 141a3aad
+
+The [Debian x64 trial](rust/base64-projection-e2845a6c.md#compile-package-and-relink-the-filtered-inputs)
+compiled the filtered input set without the original base64 crate,
+repackaged both programs, reimported the Flatpak and relinked an edited
+Wayland protocol with 290 matching compiler units. Against the Ubuntu
+product, both executables differ. The source and runtime records matched
+and 1,938 of 1,940 notice entries were identical. Only the manifest and
+SPDX build references changed. The filtered trial must not replace the
+[original product](rust/candidate-e2845a6c.md) for native acceptance.
+
+All ten [transfer workflows](rust/candidate-access-e2845a6c.md#limits-on-new-uploads)
+skipped on the public repository. No new package is claimed.
+[Feasibility](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50673408940)
+and [desktop assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50673408984)
+were still in progress or pending at the check. The API listed no
+artifacts for any of the twelve runs. The private evidence ZIP passed
+readback and replay. No original product or existing artifact was changed.
+
+The offline suite ran 307 tests on each of Python 3.12 and 3.13, reporting
+six skips. Separate invocations passed all eleven pxfm checks with the
+original archive and donor directory, and all eight assembly tests on
+the Debian 13 profile. Initial attempts used the wrong donor root and
+the default Fedora runtime. The historical corpus, portable packages
+at `6a25a83` and `7dd1ec5` and final link at `9b4e8e5` were unavailable.
+The original Ubuntu build with the filtered patch, independent receipt,
+native MSI build, modified editor execution and both local x64 acceptance
+runs remain **not run**. Follow the [operator priorities](rust/candidate-access-e2845a6c.md#priority-for-the-operator).
+
 ## Operator review and source recovery at e2845a6c
 
 Keep product `e2845a6c` and upgrade control `6860e960` unchanged.
@@ -27,8 +56,8 @@ The Cloud checks passed 788 Rust tests, TLS and six worker scenarios,
 plus the four portal and four legacy socket checks and the notebook mount
 trial. Existing compiler warnings remain. Both Python versions passed 34
 workflow checks, 18 Linux replay checks, 512 MSI checks and the new access,
-source and Windows replay tests. Both original QA products and signed
-installation checks remain subject to the [local x64 procedures](rust/candidate-e2845a6c.md).
+source and Windows replay tests. The two x64 products still require the
+[local procedures](rust/candidate-e2845a6c.md), including the signed GNOME update.
 **Not run** on independent recipient systems, Windows x64 or local GNOME.
 RI-AC09 remains open for [source duties](rust/source-duties-e2845a6c.md),
 access history, operator entitlements and independent reproduction.

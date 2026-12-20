@@ -101,6 +101,29 @@ snapshot differs, compare IDs and timestamps against the retained one.
 The reader checks run coverage and identities. The API cannot prove
 that a missing or deleted download never existed.
 
+### Private evidence archive
+
+The local `IFW-e2845a6c-operator-review.zip` contains the two indexes,
+191 per-run TSV files, the inventory and selected build and comparison
+records. It contains no executable, Git pack, SDK, license agreement or
+recipient details. Keep it with the restricted QA records. Use a new
+private directory and set `evidence` to the absolute archive path.
+
+```bash
+set -euo pipefail
+umask 077
+echo "258f0c52a86fb83d46990f5bbaff9c1e77dcea668aeda67ffab949c97e5055d2  $evidence" | sha256sum --strict -c -
+review=$(mktemp -d)
+unzip -q "$evidence" -d "$review"
+(cd "$review" && sha256sum --strict -c SHA256SUMS)
+python3 -IB tools/rust-qa/prototype/offline/recipient_access.py "$review/history" "$review/replay.json"
+cmp "$review/candidate-access.json" "$review/replay.json"
+```
+
+All 205 listed files passed readback. The inventory reproduced exactly.
+Use the archive as a historical snapshot. Verify current availability
+separately and record any subsequent changes.
+
 ## Limits on new uploads
 
 For Windows and Linux candidate builds, the earlier Linux candidate
@@ -119,3 +142,9 @@ Check access before any separate workflow, rerun or local transfer.
 Avoid provisioning a new repository, changing visibility or distributing
 test files as part of this check. Private visibility alone cannot establish
 the necessary agreements, user eligibility or copying rights.
+
+At `141a3aad` all ten guarded transfer workflows skipped, including
+[Windows run 94](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50673408945)
+and [Linux run 99](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50673409035).
+These runs fall outside the inventory above. Neither used the WiX tools
+or transferred build inputs. The earlier product remains `e2845a6c`.

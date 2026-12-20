@@ -94,8 +94,10 @@ settings, worker connection and quit. Preserve the untouched package.
 installation restored the correct commit with Rust 1.100.0 in an empty
 networkless Linux namespace. Both remaining shell scripts passed `bash -n`.
 
-**Not run.** The full standalone Ubuntu VM trial, executing the modified editor,
-the [filtered alternative inputs](base64-projection-e2845a6c.md) through
-final packaging and an actual independent recipient's access remain open.
+The [filtered Debian trial](base64-projection-e2845a6c.md#compile-package-and-relink-the-filtered-inputs)
+also completed compilation, packaging, import and relinking.
+
+**Not run.** The full standalone Ubuntu VM trial, executing the modified
+editor and an actual independent recipient's access remain open.
 This job tests the original archive. It cannot establish the adequacy of
 the [eventual source offer](source-duties-e2845a6c.md).

@@ -126,9 +126,9 @@ new execution context. Its digest differed as expected.
 
 The patch applies only in a disposable copy. The trial leaves the historical
 eleven-projection inventory unchanged. Keep the extra transformation record
-and patch alongside the new TAR. Integration in the regular kits, rebuilding
-the binaries and relinking the modified Wayland library **with this TAR**,
-Windows kit verification and external recipient confirmation remain open.
+and patch alongside the new TAR. The [separate compilation](#compile-package-and-relink-the-filtered-inputs)
+below tests this patch. Regular kit integration, Windows verification and
+external recipient confirmation remain open.
 No trial TAR was distributed. Review earlier access and the
 [remaining source obligations](source-duties-e2845a6c.md) separately.
 
@@ -174,3 +174,83 @@ Both matched after temporary staging. The staged compiler check and Job
 Notebook graph passed in the same networkless namespace after all four
 combined graph comparisons. Eight tests passed on each of Python 3.12
 and 3.13, including the refusal of an altered reader.
+
+## Compile, package and relink the filtered inputs
+
+**Passed in the disconnected Debian 13 x64 simulation.** The build used
+the three inputs above, no project checkout or host Cargo cache, and the
+verified Rust 1.100.0 toolchain. A second clean preparation supplied
+the identical inventory to the Flatpak packager. Reimport and the
+modified Wayland link succeeded. Preserve the following as separate
+measurements from the [original Ubuntu reconstruction](linux-recipient-e2845a6c.md).
+
+| Debian result | SHA-256 or OSTree commit |
+| --- | --- |
+| Portable TAR | `3b7cbe641b3fc880e99987a5f481565a91b4b495639b41b78e3733662e9fb38e` |
+| Compiler receipt | `790a51207d4570348a98c05354c5f622dd0eb927534a30eee56ae62cdd6079c6` |
+| Flatpak | `abff36f984d2bb7334070787830c32154dd57b9a2e8801d8b332712e77d53a5a` |
+| Reimported commit | `dc8954bdfbc02247ec186575fd05c132f9803c4e50b64a38111231a87ccd77ee` |
+| Editor | `ca19c06e91b99960fdc59b2d934e083b0e40c3ce214750d0a9dda6bd7a9415ca` |
+| Relinked editor | `b75afd8901ee81b2ac6ff3902233a67ee9150617ae62e862cdf0118ec0a008b3` |
+| Worker before and after relinking | `d8bbf9a637e7575e91a3f703d4996408caa58ae96b0ccfadbb98bac4f7a254fc` |
+| Relink receipt | `438b170ee921481bac71a689be34a1525bedf03576084a185dac110c63c31ac3` |
+
+The KWin blur marker appeared at zero-based offset 2,111,904 in the
+changed editor only. All 290 editor compiler units matched. Compared
+with the Ubuntu originals, both executables differ. Only `executables`
+changed in the compiler JSON. The locks, source identities, Git archive,
+compiler units, toolchain and runtime requirements matched. Of 1,940
+notice members, 1,938 matched byte for byte. The only JSON changes were
+the four program and compiler digest fields in `manifest.json` and
+the document namespace, two checksums and two compiler receipt references
+in `portable.spdx.json`. The guide, project license and revision matched.
+The host, paths and source inputs changed together. Repeat the filtered
+trial on the original Ubuntu host before attributing the binary differences.
+
+To repeat, use the same disconnected preparation at `/work` with only
+loopback and the [host prerequisites](linux-recipient-e2845a6c.md#repeat-without-actions).
+Mount the verified toolchain read-only at `/work/artifacts/rust/toolchain`
+and provide a fresh writable `/results`. Reserve space for two copies of
+the desktop target. Supply the verified workflow from `424a31d4` at
+`$recipe`. Only its Python relink check is used. Work in a disposable
+tree. Keep the two original targets until the comparison is complete.
+
+```bash
+set -euo pipefail
+cd /work
+revision=e2845a6cfe4b4f342c2170cfa41317ab2933a243
+export PATH="$PWD/artifacts/rust/toolchain/bin:/usr/bin:/bin"
+export CARGO_HOME="$PWD/artifacts/rust/cargo-home" CARGO_NET_OFFLINE=true
+proto=tools/rust-qa/prototype
+inventory=artifacts/rust/combined-profile/runs/candidate/inventory.json
+python3 -B "$proto/build_linux.py" "$revision" --arch x86_64 --jobs 4 --consumer \
+  --replay-stage ifw-prototype-build-e2845a6c --notices "$inventory" --output /results/portable
+archive=/results/portable/immich-folder-watch-linux-x64.tar.gz
+read -r digest _ < <(sha256sum "$archive")
+python3 -B "$proto/flatpak/build.py" --revision "$revision" --arch x86_64 \
+  --archive "$archive" --sha256 "$digest" --notices "$inventory" --output /results/flatpak
+python3 -IB - "$recipe" <<'PY'
+import hashlib, sys, textwrap
+from pathlib import Path
+recipe = Path(sys.argv[1]).read_bytes()
+assert hashlib.sha256(recipe).hexdigest() == "adffc3558d510e14ebe237774e2ec6404435b50b7af60a99e06d42df7d9d03f3"
+code = recipe.decode().split("<<'RELINK'\n", 1)[1].split("\n          RELINK", 1)[0]
+raw = textwrap.dedent(code).encode()
+assert hashlib.sha256(raw).hexdigest() == "a01127fb46864aaeef54c1be28e4e275d5c5497f5bd9d2500edbd592678eefb3"
+with Path("/results/relink.py").open("xb") as f:
+    f.write(raw)
+PY
+export CARGO_TARGET_DIR="$PWD/artifacts/rust/prototype-release-target/desktop"
+export IFW_BUILD_REVISION="$revision" CARGO_INCREMENTAL=0
+test ! -e "$CARGO_TARGET_DIR.original"
+mv "$CARGO_TARGET_DIR" "$CARGO_TARGET_DIR.original"
+cp -a --reflink=auto "$CARGO_TARGET_DIR.original" "$CARGO_TARGET_DIR"
+python3 -IB /results/relink.py "$revision" /results > /results/relink.json
+sha256sum "$archive" /results/flatpak/immich-folder-watch.flatpak /results/relink.json
+```
+
+The local repetition above combines the two steps on a host with both
+tool sets. The actual run used separate isolated roots for compilation
+and Flatpak tools. Keep these QA outputs private. Neither running a
+modified installed desktop nor delivery through an independent recipient
+channel was tested.
