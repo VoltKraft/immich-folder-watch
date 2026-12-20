@@ -1,5 +1,26 @@
 # Project Status
 
+## MSI copyright evidence and generator versions
+
+The [private SPDX review](rust/msi-spdx-6860e960.md) at `6860e960`
+records three distinct embedded font credits and four additional
+notice credits. Both supplemental documents passed schema validation
+and replay. Both original MSI companions and the four historical
+portable notice archives reproduced byte for byte. New generators
+include their revision. A fresh product build has not been run.
+
+The [operator review](rust/wix-host-rights.md#choose-the-agreement-for-the-hosted-jobs)
+distinguishes direct and Microsoft purchases. Contracts and previous
+WiX use still require operator evidence. RI-AC09 remains open for
+the three files and package per target. Keep the original private
+packages for the [pending x64 trials](rust/candidate-6860e960.md).
+
+All 415 MSI tests passed on Python 3.12 and 3.13. The portable suite
+passed with the reviewed inventory after rejecting a stale default
+cache. Seven optional historical cases lacked their baseline.
+The Cloud Rust suite passed 786 tests. Separate runs passed the
+portal, deferred socket and notebook mount checks.
+
 ## Further MSI rights checks at 6860e960
 
 Keep the original private packages. The [supplement](rust/msi-coverage-6860e960.md)

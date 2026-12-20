@@ -15,6 +15,15 @@ from test_process_guard import codegen, image
 
 
 class InstallerInventory(unittest.TestCase):
+    def test_spdx_creator_tracks_paired_generator_revision(self):
+        facts = dict(revision='a'*40)
+        tool = 'Tool: immich-folder-watch-portable-sbom'
+        self.assertEqual(inventory.spdx_creator(facts, dict(creators=[tool])), 'Tool: IFW MSI inventory')
+        current = dict(creators=[tool + '-' + facts['revision']])
+        self.assertEqual(inventory.spdx_creator(facts, current), 'Tool: IFW-MSI-inventory-' + facts['revision'])
+        with self.assertRaisesRegex(ValueError, 'Different portable SPDX tool revision'):
+            inventory.spdx_creator(dict(revision='b'*40), current)
+
     def test_new_standalone_resource_is_bound_to_its_family_version_and_recipe(self):
         import build_event_update as update
         facts = dict(archiveSha256=update.ARCHIVE, version=update.VERSION,
@@ -45,7 +54,8 @@ class InstallerInventory(unittest.TestCase):
         raw, action, source = b'message image', b'custom action', b'message source'
         row = dict(sha1=inventory.spdx_sha1(raw), sha256=inventory.sha(raw),
                    directory='[CommonFiles64Folder]/Immich Folder Watch', cabinetId='EventMessages')
-        portable = json.dumps(dict(creationInfo=dict(created='2000-01-01T00:00:00Z'),
+        portable = json.dumps(dict(creationInfo=dict(created='2000-01-01T00:00:00Z',
+                                                     creators=['Tool: immich-folder-watch-portable-sbom']),
                                    documentDescribes=['SPDXRef-PortablePackage'],
                                    documentNamespace='https://example.invalid/portable')).encode()
         doc = inventory.spdx_document(dict(version='0.1.3', sha256='0'*64), {inventory.MESSAGE: row},
@@ -164,7 +174,8 @@ class ProcessGuardInventory(unittest.TestCase):
     def run_inventory(self):
         digest = inventory.build.digest(self.msi)
         self.receipt.write_text(json.dumps(dict(self.recipe, sha256=digest, repeatedSha256=digest)))
-        portable = json.dumps(dict(creationInfo=dict(created='2000-01-01T00:00:00Z'),
+        portable = json.dumps(dict(creationInfo=dict(created='2000-01-01T00:00:00Z',
+                                                     creators=['Tool: immich-folder-watch-portable-sbom']),
                                    documentDescribes=['SPDXRef-PortablePackage'],
                                    documentNamespace='https://example.invalid/portable')).encode()
         files = {name: dict(sha1=inventory.spdx_sha1(data), sha256=inventory.sha(data),

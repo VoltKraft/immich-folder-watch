@@ -140,6 +140,9 @@ class ReplayCredits(unittest.TestCase):
         current = json.loads(new.pop('portable.spdx.json'))
         prior = json.loads(old.pop('portable.spdx.json'))
         self.assertNotEqual(current.pop('documentNamespace'), prior.pop('documentNamespace'))
+        tool = 'Tool: immich-folder-watch-portable-sbom'
+        self.assertEqual(current['creationInfo'].pop('creators'), [tool + '-' + REVISION])
+        self.assertEqual(prior['creationInfo'].pop('creators'), [tool])
         expected = {portable.sbom.ident('Cargo', key): section for key, section in sections['sections'].items()}
         for entry in current['packages']:
             if entry['SPDXID'] in expected:

@@ -13,7 +13,8 @@ For RI-AC09 repeat the [four-target comparison](candidate-6860e960.md#check-the-
 and the [installed notice checks](cargo-regular-2.md#remaining-local-checks).
 Repeat the [individual rights comparison](msi-rights-6860e960.md#repeat-the-paired-comparison)
 and [additional file and package checks](msi-coverage-6860e960.md#repeat-the-checks)
-on both Windows targets. Preserve the original MSI bytes. Record
+on both Windows targets. [Recreate the separate SPDX documents](msi-spdx-6860e960.md#reproduce-the-review)
+and compare both digests. Preserve the original MSI bytes. Record
 [program copyright evidence](wix-host-rights.md#copyright-evidence-in-the-delivered-images)
 after x64 installation and repair if relying on the SDK linked-output grant.
 The earlier Cloud failure of the [notebook mount check](candidate-6860e960.md#gnome-x64)

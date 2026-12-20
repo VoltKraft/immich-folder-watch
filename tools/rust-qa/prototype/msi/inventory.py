@@ -188,6 +188,17 @@ def project_evidence(facts, files, compilation):
                 reviewedResource=source == MESSAGE_SOURCE_SHA256 and image == MESSAGE_IMAGES[facts['architecture']])
 
 
+def spdx_creator(facts, creation):
+    # Both generators adopted revision identifiers together. Keep the
+    # original creator when verifying older byte-identical companions.
+    legacy = 'Tool: immich-folder-watch-portable-sbom'
+    if creation.get('creators') == [legacy]:
+        return 'Tool: IFW MSI inventory'
+    revision = facts['revision']
+    require(creation.get('creators') == [legacy + '-' + revision], 'Different portable SPDX tool revision')
+    return 'Tool: IFW-MSI-inventory-' + revision
+
+
 def spdx_document(facts, files, action, portable_spdx, message_source=None, guard_material=None, evidence=None):
     require((guard_material is None) == (evidence is None), 'Unexpected project license evidence')
     if evidence is not None:
@@ -271,7 +282,8 @@ def spdx_document(facts, files, action, portable_spdx, message_source=None, guar
     file_hashes = sorted([row['sha1'] for row in files.values()] + [spdx_sha1(action)])
     document = dict(spdxVersion='SPDX-2.3', dataLicense='CC0-1.0', SPDXID='SPDXRef-DOCUMENT', name=name,
                documentNamespace='https://github.com/VoltKraft/immich-folder-watch/spdx/'+name+'-'+digest,
-               creationInfo=dict(created=portable_doc['creationInfo']['created'], creators=['Tool: IFW MSI inventory']),
+               creationInfo=dict(created=portable_doc['creationInfo']['created'],
+                                 creators=[spdx_creator(facts, portable_doc['creationInfo'])]),
                documentDescribes=[root], packages=[dict(name=name, SPDXID=root, versionInfo=facts['version'],
                downloadLocation='NOASSERTION', filesAnalyzed=True, licenseConcluded='NOASSERTION',
                licenseInfoFromFiles=[PROJECT_LICENSE, VERBATIM] if evidence else ['NOASSERTION'],

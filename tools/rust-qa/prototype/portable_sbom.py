@@ -178,6 +178,14 @@ def uses_package_inventory(revision):
     return bool(subprocess.check_output(['git', 'ls-tree', '--name-only', revision, '--', FORMAT_SOURCE], cwd=ROOT))
 
 
+def spdx_creator(revision):
+    # Match the format of the selected source tree during historical replay.
+    tool = 'Tool: immich-folder-watch-portable-sbom'
+    if uses_package_inventory(revision) and b'def spdx_creator(' in sbom.blob(revision, FORMAT_SOURCE):
+        return tool + '-' + revision
+    return tool
+
+
 def program_inputs(stage, platform, revision):
     windows = platform.startswith('windows-')
     machine = ARM64 if platform == 'windows-arm64' else AMD64
@@ -389,7 +397,7 @@ def create(stage, platform, revision, baseline, destination):
     title = name + '-' + revision
     document = dict(spdxVersion='SPDX-2.3', dataLicense='CC0-1.0', SPDXID='SPDXRef-DOCUMENT', name=title,
                     creationInfo=dict(created=datetime.fromtimestamp(epoch, timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-                                      creators=['Tool: immich-folder-watch-portable-sbom']),
+                                      creators=[spdx_creator(revision)]),
                     documentDescribes=[ROOT_ID], packages=packages, relationships=edges)
     if grants:
         document['hasExtractedLicensingInfos'] = [grants[key] for key in sorted(grants)]

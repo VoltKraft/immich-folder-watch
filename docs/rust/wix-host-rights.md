@@ -386,6 +386,163 @@ grant, assigned roles, build purpose, dates and host evidence privately.
 No service agreement, seat assignment, activation or local VM license
 was supplied for this comparison.
 
+### Choose the agreement for the hosted jobs
+
+The public terms checked on 2026-12-20 identify different purchase
+routes. Start with the actual order and service period. The current
+runner labels, an Azure invoice and the repository license each leave
+this question open.
+
+1. For a direct GitHub corporate purchase, the [GitHub Customer
+   Terms](https://github.com/customer-terms) identify the General
+   Terms and the additional terms for Actions. For a purchase through
+   Microsoft, GitHub directs the customer to its Microsoft agreement.
+   For self-service or legacy terms retain the applicable account
+   agreement. Check the [Actions supplement](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features#actions)
+   for each route. It expressly includes Microsoft volume licensing
+   agreements among the possible main agreements.
+   The separate General Terms and Enterprise Cloud product pages could
+   not be retrieved for this check. Use the actual accepted copies.
+2. **Only for the Microsoft Customer Agreement route**, the [GitHub
+   Offerings entry](https://www.microsoft.com/licensing/terms/productoffering/GitHubEnterprise/MCA)
+   lists GitHub Enterprise as a prerequisite to purchasing GitHub
+   Actions. That entry and the [Online Services terms](https://www.microsoft.com/licensing/terms/product/ForOnlineServices/MCA)
+   require checking service entitlements, assignments and applicable
+   limits. Retrieve the terms from purchase or renewal and any terms
+   for newly introduced software. This prerequisite cannot be applied
+   to unrelated plans. “GitHub Enterprise” identifies the service.
+   A Visual Studio Enterprise assignment requires its own evidence
+   if relying on that separate license.
+3. The Online Services clause **Use of Software with the Online
+   Service** covers software the customer may need to install to
+   use the service. Rights there are tied to the service and its term.
+   This clause alone cannot establish the license for a Visual Studio
+   instance already provisioned by GitHub or for unrelated tools a
+   job chooses to install. **Technical Limitations** requires explicit
+   authorization to remove software or source copies from the service.
+   Keep the compiler installation and private SDK on the build host.
+   Check the specific [output grants](#what-may-leave-the-build-machine)
+   for transferred material.
+4. [GitHub's billing instructions](https://docs.github.com/en/billing/concepts/azure-subscriptions)
+   show that an existing volume customer can route metered charges to
+   Azure while existing license charges stay separate. Billing through
+   Azure cannot demonstrate that the build VM was hosted **for the
+   licensee** under Visual Studio II.6(c). Microsoft's [Visual Studio
+   licensing guidance](https://www.microsoft.com/licensing/guidance/Visual-Studio)
+   discusses shared and dedicated hosting in Build Tools examples 4–5.
+   Its “Using Visual Studio on the Build Server” example specifically
+   concerns Azure DevOps Server Build Services. It does not decide which
+   users need licenses for these GitHub Actions jobs.
+5. The same guidance under “Other Channels” identifies Visual Studio
+   Enterprise through participating hosted solution partners under
+   the [Services Provider License Agreement](https://www.microsoft.com/licensing/licensing-programs/spla-program).
+   If a provider cites this basis, retain confirmation of the covered
+   service, product, hosting arrangement and period under the applicable
+   Services Provider Use Rights. This is separate from the customer's
+   own Visual Studio subscription. No evidence here identifies GitHub's
+   licensing channel.
+
+For [run 91](#host-and-output-checks-at-6860e960), request private
+evidence of coverage for the following activities if relying on provider
+rights. Keep separate records for Windows support and x64 product links.
+In particular, record whether the provider covers non-interactive use
+of preinstalled Enterprise tools for this customer and user population.
+
+| Job activity at `6860e960` | Decision |
+| --- | --- |
+| [Windows support](https://github.com/VoltKraft/immich-folder-watch/blob/6860e9607a6d1a4e52ca5ead4f8699ad35b927c0/.github/workflows/rust-candidate-windows.yaml#L38-L67) on x64 and ARM64 | Verify rights to the Windows developer environment and SDK for the Rust starter, guard and event DLL. Include the separate x64 test consumer. The open-source C++ dependency exception alone cannot cover these jobs. |
+| [Link hosts](https://github.com/VoltKraft/immich-folder-watch/blob/6860e9607a6d1a4e52ca5ead4f8699ad35b927c0/.github/workflows/rust-candidate-windows.yaml#L230-L279) for both installers | The job selects an existing VC installation, separately requests two .NET SDKs and builds the private package. Include the [MSBuild references](https://github.com/VoltKraft/immich-folder-watch/blob/6860e9607a6d1a4e52ca5ead4f8699ad35b927c0/tools/rust-qa/prototype/msi/wix_sdk_build.py#L210-L213), [native helpers and Burn builds](https://github.com/VoltKraft/immich-folder-watch/blob/6860e9607a6d1a4e52ca5ead4f8699ad35b927c0/tools/rust-qa/prototype/msi/wix_sdk_build.py#L295-L315) and fixture tests. Omitting Burn from the final binding step does not remove its compilation from the review. |
+
+The receipts identify actual tool use. If neither provider evidence
+nor a qualifying [independent license](#selecting-the-actual-hosted-grant)
+is available, record the past use as unresolved. A future build on
+a separately licensed host needs a new package comparison.
+
+### End of support applies to a build input
+
+Microsoft's [release index](https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json)
+identifies SDK `6.0.428` and runtime `6.0.36` as the final .NET 6
+versions. [Support ended on November 12, 2024](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core).
+The [managed compiler](https://github.com/VoltKraft/immich-folder-watch/blob/6860e9607a6d1a4e52ca5ead4f8699ad35b927c0/tools/rust-qa/prototype/msi/wix_sdk_build.py#L164-L183)
+uses Roslyn from 10.0.401 but still reads the older reference pack
+and SDK files. This also affects a [local SDK rebuild](../../tools/rust-qa/prototype/msi/offline-msi.md#disconnected-windows-x64-comparison).
+The MCA Online Services **Microsoft Software License Terms**, where
+applicable, assign continued use after support ends to the customer's
+risk and disclaim liability for related performance problems. Check the
+support position under the actual agreement. End of support alone
+establishes neither license expiry nor a runtime requirement for MSI users.
+
+Both verified link archives contain only the MSI and three JSON records.
+The [eleven .NET 6 SDK support DLLs](wix-microsoft.md#windows-net-and-nuget)
+and all 170 external references recorded for the `net6.0` target have
+no whole-file hash match in the 34 files selected for the x64 Framework
+binder. The two shared top-level DLLs are WiX assemblies built for
+.NET Standard. These comparisons cannot detect fragments or identify
+every module loaded by the process. For a future build that avoids
+.NET 6, qualify a Framework-only builder separately, including the
+tool notices, fixtures, repeated product links and both MSI inventories.
+Removing an installed runtime from a test machine would leave the
+build dependency unchanged.
+
+<details>
+<summary>Repeat the support and binder check for both original products</summary>
+
+On Linux use Bash, curl and Python 3.13 after [transfer verification](candidate-6860e960.md#verify-the-transfer).
+Set `transfer` to the verified private QA ZIP. The only network request
+retrieves public lifecycle metadata.
+
+```bash
+set -euo pipefail
+umask 077
+area=$(mktemp -d)
+curl -fsSL https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json > "$area/index.json"
+python3.13 -IB - "$transfer" "$area/index.json" <<'PY'
+from hashlib import sha256
+from io import BytesIO
+import json, sys
+from pathlib import Path
+from zipfile import ZipFile
+
+channel, = [v for v in json.loads(Path(sys.argv[2]).read_bytes())['releases-index']
+            if v['channel-version'] == '6.0']
+assert [channel[k] for k in ('latest-sdk', 'latest-runtime', 'support-phase', 'eol-date')] == [
+    '6.0.428', '6.0.36', 'eol', '2024-11-12']
+revision = '6860e9607a6d1a4e52ca5ead4f8699ad35b927c0'
+pins = {k: v for v, k in (s.split() for s in Path('docs/rust/candidate-6860e960.sha256').read_text().splitlines())}
+with ZipFile(sys.argv[1]) as outer:
+    for arch in ('x64', 'arm64'):
+        name = f'windows-linked-{arch}-{revision}.zip'
+        raw = outer.read('archives/' + name)
+        assert sha256(raw).hexdigest() == pins[name]
+        with ZipFile(BytesIO(raw)) as z:
+            assert sorted(z.namelist()) == ['build.json', 'host.json', 'prototype.msi', 'sdk.json']
+            sdk = json.loads(z.read('sdk.json'))
+            build = json.loads(z.read('build.json'))
+            assert sha256(z.read('prototype.msi')).hexdigest() == build['sha256']
+        assert sdk['package']['sha256'] == build['sdkSha256'] and build['architecture'] == arch
+        files = sdk['package']['files']
+        def direct(prefix):
+            return {k[len(prefix):]: v for k, v in files.items() if k.startswith(prefix)
+                    and '/' not in k[len(prefix):]}
+        host = direct('tools/net472/x64/')
+        six = direct('tools/net6.0/')
+        refs = sdk['managed']['references']['net6.0']
+        crypto = {'System.Security.Cryptography.' + k + '.dll' for k in ('Pkcs', 'ProtectedData')}
+        first = {k for k in six if k.startswith('NuGet.')} | {'Newtonsoft.Json.dll'}
+        assert len(first) == 9 and all(refs[k] == six[k] for k in first)
+        assert len(files) == 179 and len(host) == sdk['binding']['compilerFiles'] == 34
+        assert len(refs) == 170 and not set(refs.values()).intersection(host.values())
+        assert not {six[k] for k in first | crypto}.intersection(host.values())
+        shared = {k for k, v in six.items() if v in host.values()}
+        assert shared == {'WixToolset.Core.Native.dll', 'WixToolset.Dtf.Resources.dll'}
+        print(arch, len(first | crypto), len(refs), len(host), sorted(shared))
+PY
+```
+
+Expect x64 and ARM64 rows with `11 170 34` and the same two WiX names.
+
+</details>
+
 ### Microsoft license downloads
 
 For comparison, these are the SHA-256 values of Microsoft's linked

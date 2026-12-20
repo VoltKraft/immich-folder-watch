@@ -7,6 +7,10 @@ and each package at `NOASSERTION`. Retain the declared project license
 `AGPL-3.0-only`. This private review supplements the original companion
 files without modifying them. RI-AC09 remains open.
 
+The [subsequent SPDX review](msi-spdx-6860e960.md) covers the blend
+and outline checks, indirect worker inputs, 34 MIT files, donor
+passages, ZIP ordering and physical table layout.
+
 ## File decisions
 
 - **[Editor](msi-editor-terms.md#inlined-rendering-at-6860e960).**

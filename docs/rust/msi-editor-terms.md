@@ -67,7 +67,7 @@ HASHES
 )
 ```
 
-Expect 38 passing tests and five matching digests. Both independent
+Expect 47 passing tests and five matching digests. Both independent
 link comparisons and the repeated controls passed. No Windows program
 was run.
 
@@ -111,10 +111,9 @@ six reference files. Keep HarfRust's MIT text, the
 [HarfBuzz grant and Unicode notice](../../rust/audit/notices/data-17.md#harfrust-0120)
 and the [other component obligations](cargo-data-17.md#harfrust).
 
-These observations support the listed portions. Remaining inlined
-implementations outside these ranges, including the other blend variants
-and font outline processing, still need attribution. Keep `NOASSERTION`
-for both complete editors.
+The [blend and outline checks](#blend-and-outline-checks-at-6860e960)
+extend these observations to all five high-precision blend sections
+and additional font processing.
 
 ### Repeat the rendering check
 
@@ -150,6 +149,155 @@ echo "7b937bbff59fbcde5ec0052b91945aba4ae5b0e3743fc66d2676b8c6dfb8bc7c  $out/1.j
 Expect nine tests and a matching digest. Both passes succeeded with
 the cached sources. The optional download was not repeated. No Windows
 code ran.
+
+## Blend and outline checks at 6860e960
+
+The [outline reader](../../tools/rust-qa/prototype/msi/editor_outline.py)
+checks the same installed editor and notices against each MSI receipt,
+the compiler records and the pinned
+[link comparison](#editor-checks-at-6860e960). Both editors retain the
+following portions. Apply these decisions alongside the earlier
+[rendering checks](#inlined-rendering-at-6860e960).
+
+### Saturation in all five blend sections
+
+Both RGB saturation paths in `vello_cpu` 0.2.0
+`src/fine/highp/blend.rs` lines 244–258 use the
+[tiny-skia adaptation](cargo-data-17.md#vello_cpu). Keep MIT and
+BSD-3-Clause, including the Google and Yevhenii Reizner credits. The
+complete bytes of each section match the earlier link evidence. The
+additional comparison covers both paths within each section.
+
+| Target and section | Observations relative to the beginning of that section |
+| --- | --- |
+| x64 SSE4.2 | Range comparisons at `0x34a` and `0x57c`, with three packed divisions and three inverted masks per path |
+| x64 AVX2 | Comparisons at `0x1d5` and `0x3a8`. Both paths use three packed divisions and inverted masks. |
+| x64 two fallback sections | Comparisons at `0x836` and `0xdc3` in each. Both use a nonzero predicate and direct masks. Each region has five packed divisions with lane rearrangement. |
+| ARM64 NEON | The extrema paths at `0x214` and `0x25c` converge at `0x290`. Both use the same three divisions and lane masks. |
+
+### Outline sources and the CharString evaluator
+
+Each editor has 478 defined COFF function names containing the Skrifa
+outline path at 462 distinct addresses. These include 111 names
+containing the CFF hint path, 88 with automatic hinting and 23 with
+TrueType hinting. A type parameter can supply part of a symbol name.
+The counts include aliases and do not assign an entire generic function
+to the type's author.
+
+The x64 editor retains 212 Rust location records at 203 distinct
+file, line and column combinations. ARM64 has 213 at 204 combinations.
+Both point into 24 source files whose FreeType references name 25 files.
+The check also covers the **complete 63-file outline source tree** in
+the original Skrifa 0.44.0 crate, including test material. The 39
+revision and path pairs name 33 files in the
+[reviewed headers](cargo-data-followup.md#skrifa), seven with Adobe
+patent language. Preserve MIT for Skrifa, FTL for the referenced FreeType
+ports, the binary credit, the change record and the applicable
+[Adobe provisions](../../rust/audit/notices/data-followup.md#freetype).
+A location record identifies the source position. It does not show
+that every reference from that file contributed code.
+
+The [CharString reader](../../tools/rust-qa/prototype/msi/editor_charstring.py)
+matches the projected read-fonts 0.41.0 `src/ps/cs.rs` to the original
+crate. Its 33 FreeType references include 29 to
+[Adobe's interpreter](https://github.com/freetype/freetype/blob/80a507a6b8e3d2906ad2c8ba69329bd2fb2a85ef/src/psaux/psintrp.c).
+The other four cite `psft.c`, `pshints.c`, `psobjs.c` and `cffgload.c`.
+The original copyright lines match the
+[installed credits](../../rust/audit/notices/samples-8.md#freetype).
+The three Adobe files `psintrp.c`, `psft.c` and `pshints.c` also match the
+full additional patent grant. It covers specified necessary claims and
+terminates for the covered work on filing the patent litigation
+described in those terms. Preserve the wording alongside MIT and FTL.
+
+Each image has 88 distinct evaluator method addresses. Twelve
+`evaluate_impl` instances call twelve operator implementations.
+Each operator calls the evaluator and both curve forms, line, flex,
+multiple-master blend and accented-character helpers. The report
+records caller, instruction and destination file offsets for 172 x64
+and 176 ARM64 direct calls. For these images LLVM 19 disassembly
+confirmed the instruction boundaries of all recorded calls. The
+portable check restricts relative branches to the named destinations
+and pins the reviewed traces.
+
+### CFF operand stack
+
+Both images also retain locations in `read-fonts/src/ps/cff/stack.rs`
+at lines 212, 316 and 365. The [stack comparison](../../tools/rust-qa/prototype/msi/editor_charstring.py)
+now checks the five additional references and the actual implementations
+of `div` and `apply_delta_prefix_sum` between successive symbols.
+We used LLVM 19 to inspect the two original code ranges per target.
+The tests compare those complete ranges including trailing alignment bytes.
+Offsets below are hexadecimal relative to the function entry.
+
+| Operation | x64 | ARM64 |
+| --- | --- | --- |
+| Division, 480 and 448 bytes | `0x8a–0x9f` shift by 16 and conditionally retain the fixed input. `0xd4–0x106` include the large integer check, second operand type and error index. | `0x80–0x98` select shifted or unshifted data. `0xd4–0x10c` check the range and the type flag and return the error index. |
+| Delta prefix sum, 224 and 116 bytes | `0x30–0x8a` accumulate two values per iteration and update both type flags. An odd tail follows. | `0x2c–0x50` convert, accumulate, store and mark one result per iteration. |
+
+The large Type 1 integer branch corresponds to
+[psintrp.c](https://github.com/freetype/freetype/blob/80a507a6b8e3d2906ad2c8ba69329bd2fb2a85ef/src/psaux/psintrp.c#L1594).
+Both implementations of the Rust range test use subtraction by 32,001
+and an unsigned comparison with the representation of −64,001.
+[psstack.c](https://github.com/freetype/freetype/blob/80a507a6b8e3d2906ad2c8ba69329bd2fb2a85ef/src/psaux/psstack.c#L138-L151)
+lines 143 and 145 describe an empty stack and an integer type check on
+pop. Line 193 returns zero for an out-of-range indexed read. Rust uses
+indexed getters with its own error handling. The type check and fixed
+conversion are visible in division. We make no separate finding of a
+copied C underflow branch. The prefix sum cites
+[cffparse.c](https://github.com/freetype/freetype/blob/57617782464411201ce7bbc93b086c1b4d7d84a5/src/cff/cffparse.c#L1431)
+at an earlier revision. Only the documentation at lines 8–9 and 240–241
+changed in the verified projection, replacing two quotations with project
+descriptions. All five references remain.
+
+Keep the read-fonts MIT and project change credits, the FTL obligations
+and the 2007–2013 Adobe notice with the additional patent terms for
+`psstack.c`. The 1996–2023 cffparse credit is present separately.
+The decisions apply to the identified adaptations under the
+[read-fonts review](cargo-samples-8.md#read-fonts). They leave the source
+terms intact for all stack code. They do not assign every optimized
+caller, including other glyph handling beyond the checked paths,
+to the same donor. Keep `NOASSERTION` for each complete image and
+AGPL-3.0-only for the combined program.
+
+### Repeat the blend and outline checks
+
+Use Python 3.13, Bash, curl, GNU coreutils, the reviewed GUI registry
+and the [original two ZIPs](candidate-artifacts.md#wix-database-at-6860e960)
+in `transfer`. Set `inputs` to the
+[Fontations download directory](#repeat-the-fontations-checks)
+containing `skrifa.crate` and `read-fonts.crate`. Copy the following
+seven original inputs into a private directory.
+
+```bash
+set -euo pipefail
+umask 077
+ft=$(mktemp -d)
+ref=80a507a6b8e3d2906ad2c8ba69329bd2fb2a85ef
+for file in psaux/{psintrp,pshints,psft,psobjs,psstack}.c cff/cffgload.c; do
+  curl -fsSL "https://raw.githubusercontent.com/freetype/freetype/$ref/src/$file" -o "$ft/${file##*/}"
+done
+ref=57617782464411201ce7bbc93b086c1b4d7d84a5
+curl -fsSL "https://raw.githubusercontent.com/freetype/freetype/$ref/src/cff/cffparse.c" -o "$ft/cffparse.c"
+```
+
+```bash
+set -euo pipefail
+umask 077
+m=tools/rust-qa/prototype/msi
+out=$(mktemp -d)
+python3.13 -IB -m unittest discover -s "$m" -p test_editor_outline.py
+for pass in 1 2; do
+  python3.13 -IB "$m/editor_outline.py" "$transfer/IFW-6860e960-private-qa.zip" \
+    "$transfer/IFW-6860e960-msi-review.zip" "$inputs/skrifa.crate" "$inputs/read-fonts.crate" "$ft" \
+    > "$out/$pass.json"
+done
+cmp "$out/1.json" "$out/2.json"
+echo "3ade8241c7908436c8c2f27ce9b4ec44f9219604780bef79b2d4c756b07b5d43  $out/1.json" | sha256sum --strict -c -
+```
+
+Expect ten tests and a matching digest. Both passes succeeded with
+the cached crates and the seven files from the two indicated revisions.
+No Windows binary ran.
 
 ## What survives in each image
 

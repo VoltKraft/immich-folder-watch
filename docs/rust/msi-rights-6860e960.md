@@ -10,7 +10,8 @@ corresponding program, credit and database observations.
 
 The [additional review](msi-coverage-6860e960.md) covers more optimized
 code, all notice paths, the remaining database strings and scheduled
-actions. Keep its reports alongside the original evidence.
+actions. Keep its reports alongside the original evidence and the
+[separate SPDX review](msi-spdx-6860e960.md).
 
 ## Decisions for both targets
 

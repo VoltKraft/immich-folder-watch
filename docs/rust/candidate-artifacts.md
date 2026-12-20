@@ -74,6 +74,18 @@ pair. Use the repository for the linked sources and instructions.
 echo "9af55667e0f1b88291da307ea02f42ea4f73a85109a032c29591d8acee03ab02  $addendum" | sha256sum --strict --check -
 ```
 
+### SPDX review at 6860e960
+
+Keep `IFW-6860e960-msi-spdx.zip` privately alongside the other
+evidence. It contains two supplemental SPDX documents, six reports
+and the decision notes. Set `bundle` to its path. Compare before
+extraction, then [repeat the review](msi-spdx-6860e960.md#reproduce-the-review).
+The linked sources and instructions are in the observer checkout.
+
+```bash
+echo "18de8ebb23a9e6b9eb107bd69d1f5333e0b47be88a9411544031d709d7dc8ea0  $bundle" | sha256sum --strict --check -
+```
+
 ## Division credits at 35097ab0
 
 Use the [local test instructions](candidate-35097ab0.md) and

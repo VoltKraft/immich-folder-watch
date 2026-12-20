@@ -1100,6 +1100,102 @@ echo "bb03d527873fa7eca6fe204b8dcada3e9b6517738128db7f443fb4bc0753caf7  $inputs/
 Expect six passing tests and two identical reports. A changed
 reference or document requires review before reusing this decision.
 
+### Separate credits for 34 MIT grants
+
+**Preserve all 34 original documents and their associated notices on
+each target.** The [source comparison](../../tools/rust-qa/prototype/msi/attribution_sources.py)
+finds no missing marked line in this scope. Five grants have separate
+source credits, eight have credits specific to other material or
+options and 21 have no separate named claim in the scanned input.
+Keep the permission and disclaimer even when the donor supplied no
+name. Do not insert a Cargo author, maintainer or repository owner.
+
+The check ties each installer to the previous standalone report and
+reopens its own installed notice bytes. The two sets of grants, package
+associations and 273 distinct supporting paths including the grants
+match. The four AccessKit associations share one MIT document.
+Across 37 source archives the observer reads 1,836 files. For ring
+the scope is its vendored `src/polyfill/once_cell/` directory.
+The architecture-specific selection of ring objects remains separate.
+
+Every line containing `copyright`, ©, a parenthesized C before a year
+or `Author:` must fall inside an exact installed copy or its recorded
+byte range under the same package. Repeated lines must match at each
+original location. Of 473 occurrences, 74 carry copyright attributions
+and two name contributors. The other 397 include conditions, references
+and blank fields. The 76 named occurrences reach 28 distinct installed
+members. The line classifications apply to these pinned revisions.
+
+| MIT document | Scope of the separate source credit |
+| --- | --- |
+| AccessKit family | Keep the 2021–2026 AccessKit Authors notices and the separate kurbo and Chromium headers. Retain the Chromium BSD conditions. |
+| color | Preserve the 2024 Color Authors credit in the source files, generator and generated code. |
+| half | The publisher's DEP5 explicitly identifies Kathryn Long and assigns the 2021 credit to `Files: *` under MIT OR Apache-2.0. |
+| linebender_resource_handle | Retain 2022 and 2024 Raw Resource Handle Authors headers. Its AUTHORS list names Google LLC and Chad Brokaw as significant contributors and explicitly allows omissions. |
+| rustc-hash 1.1.0 | Preserve the Rust Project Developers 2015 header. Do not extend that line to all of 2.1.3. |
+
+**Eight narrower credits.** Keep Jonas Schievink's 0BSD attribution for
+adler2 and both Crichton and Tokio lines in atomic-waker's third-party
+file. In image retain the JPEG attribution separately from Guillaume
+Gomez's MIT notice. In serde_json Alexander Huszagh is credited for
+the lexical adaptation. In serde-saphyr keep cho-minsung and bradleyd
+with their respective tests. For unicode-ident retain the Unicode data
+credit. The current Unicode and IBM notices in tinystr do not establish
+authorship of its earlier benchmarks. The Tokio and spin credits inside
+tracing-core do not establish authorship of the once_cell comparison.
+
+**Limits for the other 21.** The report lists each path under
+`no separate claim found`. Preserve the unchanged grants and all
+linked material, including the separate Victor Zverovich credit in
+zmij. Both the ring and once_cell publishers supply MIT files without
+a preceding attribution. Keep the [version limits for tracing-core and
+tinystr](rw02-combined-notices.md) and the separate notices for adapted
+code. These findings do not establish sole ownership or exclude
+unmarked credits outside the scanned files. Individual rightsholder
+identity remains unverified where the source is silent. The two
+collective ZIP conclusions stay at `NOASSERTION`.
+
+Use Linux, Python 3.13, Bash, curl and GNU coreutils. Start at the
+observer root. Set `archives` to the verified original 6860e960 private
+QA ZIP or its archives directory including the Windows x64 source kit.
+Set `rights` to the separate
+[MSI rights supplement](msi-coverage-6860e960.md) containing
+`reports/standalone.json`. The twelve upstream comparisons below
+check the exact sources or installed documents. Only half's DEP5
+required CRLF conversion for comparison.
+
+```bash
+set -euo pipefail
+umask 077
+inputs=$(mktemp -d)
+m=tools/rust-qa/prototype/msi
+while read -r name donor; do
+  curl -fsSL "https://raw.githubusercontent.com/$donor" -o "$inputs/$name"
+done <<'DONORS'
+half VoidStarKat/half-rs/8cc891f3e4aad956eca7fa79b1f42f87ecd141ae/.reuse/dep5
+color linebender/color/598fae3faca4d17bbde51ec12c0d051102ef4541/color/src/lib.rs
+linebender linebender/raw_resource_handle/bd8694ffca7550e8d569346c50de5fdcb5c51a7f/AUTHORS
+tinystr zbraniecki/tinystr/4e4eab55dd6bded7f29a18b41452c506c461716c/LICENSE-MIT
+accesskit AccessKit/accesskit/f3026222559c7f5f46d8f25cb7404de68eb149f0/LICENSE-MIT
+accesskit-header AccessKit/accesskit/f3026222559c7f5f46d8f25cb7404de68eb149f0/accesskit/src/lib.rs
+adler oyvindln/adler2/89a031a0f42eeff31c70dc598b398cbf31f1680f/LICENSE-0BSD
+once matklad/once_cell/80fe900b21f6d76c1a2ed74d3343e8a3a88c46d0/LICENSE-MIT
+json serde-rs/json/20572a6d066958542d79cdd6cf1a7cd9f0c8e1f8/src/lexical/mod.rs
+ring briansmith/ring/2723abbca9e83347d82b056d5b239c6604f786df/src/polyfill/once_cell/LICENSE-MIT
+image image-rs/image/76e57184f22772dad1138e96954e57945406b15e/src/lib.rs
+atomic smol-rs/atomic-waker/9969a29ccd1fe298e2df7346849c0095ba303a64/LICENSE-THIRD-PARTY
+DONORS
+python3.13 -IB -m unittest discover -s "$m" -p test_attribution_sources.py
+for pass in 1 2; do
+  python3.13 -IB "$m/attribution_sources.py" "$archives" "$rights" "$inputs" > "$inputs/$pass.json"
+done
+cmp "$inputs/1.json" "$inputs/2.json"
+echo "bd7c29b69fe5524db365ed847b2e4be7c1769ed199369b76f26770e35149d60d  $inputs/1.json" | sha256sum --strict -c -
+```
+
+Expect five passing tests and two identical reports. No Windows
+execution or changes to the archives are required.
+
 ### Reproduce the supplemental archive comparison
 
 Use Linux with Bash, Python 3.13, curl and GNU coreutils. Set `archives`

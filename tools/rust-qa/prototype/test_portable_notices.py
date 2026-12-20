@@ -22,6 +22,16 @@ PREVIOUS_WINDOWS_REVISION = "0caf81653c615fa148419f7e68d19b46aa8a39ba"
 PREVIOUS_CONNECTOR_REVISION = "3b70decdd2cb701c06cb5feae087ee677c643c9d"
 
 
+class CreatorTests(unittest.TestCase):
+    def test_selected_generator_controls_tool_revision(self):
+        old = 'Tool: immich-folder-watch-portable-sbom'
+        current = (ROOT / portable_sbom.FORMAT_SOURCE).read_bytes()
+        with patch.object(portable_sbom, 'uses_package_inventory', return_value=True), \
+                patch.object(portable_sbom.sbom, 'blob', side_effect=[b'legacy generator', current]):
+            self.assertEqual(portable_sbom.spdx_creator(HEAD), old)
+            self.assertEqual(portable_sbom.spdx_creator(HEAD), old + '-' + HEAD)
+
+
 def import_archive(platform):
     target = portable.application_target(platform, HEAD)
     return {native.crate_name(target) + " v0.52.6"} if target.endswith("-gnullvm") else set()

@@ -388,7 +388,7 @@ SUMS
 )
 ```
 
-Expect 38 passing tests and five matching hashes. The worker portion
+Expect 43 passing tests and five matching hashes. The worker portion
 command defaults to the historical pair if the revision is omitted.
 Both comparisons can use an independently verified archive list via
 `--manifest` before the new list is checked in.
@@ -512,3 +512,98 @@ echo "b15dff71a15a83379a161be2b54bb9ac23724ab3890b5e10d0ae9186e8ed38e3  $out/1.j
 All six portable tests passed and the reports matched byte for byte.
 Both targets retained the six scoped selections and the same eleven
 notice members. The report keeps `distributionApproved=false`.
+
+## Indirect worker inputs at 6860e960
+
+The [indirect input check](../../tools/rust-qa/prototype/msi/worker_indirect.py)
+partitions every linked Cargo archive by whether it supplied a nonempty
+Rust text section in the worker map. The compiler inputs, previous map
+comparison, packaged worker, credits and original MSI receipt must agree.
+For every archive in the second row, the check compares its selected
+source terms and input identity with the prior review, reads the rustc
+source files again and verifies the assigned notice bytes and original
+source excerpts. Preserve the upstream MIT and separate project
+AGPL-3.0-only terms for the reduced ARM64 memchr input.
+
+| Cargo evidence | x64 | Experimental ARM64 |
+| --- | ---: | ---: |
+| Direct text owners | 66 | 64 |
+| Linked archives without direct text | 60 | 63 |
+| **Total linked Cargo archives** | **126** | **127** |
+| Distinct notice paths for the second row | 227 | 261 |
+
+Among the 60 and 63 archives, 23 per target have crate names in Rust
+function symbols. Two further archives contributed the previously
+matched ICU data. The remaining 35 and 38 are listed individually
+under `withoutSymbolOrIcuMatch`. This is a list of linked inputs with
+neither indicator. All have source decisions. A type argument can
+survive in a symbol without contributing a method implementation.
+Conversely an inlined definition can leave no crate name. Keep the
+[separate source selections](#direct-rust-code-and-generated-data-at-35097ab0)
+for tests, examples and policy material. Do not copy their terms
+indiscriminately into a binary expression.
+
+**Further specializations.** The observer identified 23 additional
+function names at 21 distinct code addresses in each worker.
+
+- Six `poll_frame`, seven `size_hint` and seven `is_end_stream`
+  symbols identify http-body-util's `MapErr` implementations of
+  http-body's `Body` trait. Each method has six distinct addresses.
+  Apply MIT and preserve the Sean McArthur and Hyper Contributors
+  notices. These findings concern `src/combinators/map_err.rs`.
+  They leave the [separate projection history](cargo-source-history-1782c07f.md#projection-code-in-http-body-util)
+  for `src/either.rs` intact.
+- Two pin-project-lite `UnsafeDropInPlaceGuard` drop specializations
+  refer to futures-util types. Keep MIT for these guard portions.
+- The utf8_iter `Utf8CharsWithHandler` fallback for `DefaultHandler`
+  is instantiated in icu_collections. Use MIT with the Mozilla
+  Foundation credit for that helper. Preserve the ICU terms for the
+  surrounding library.
+
+**What remains uncertain.** The installed worker source and notice
+evidence supports the combined program under `AGPL-3.0-only`.
+It leaves the exact scope of independent code and data in the
+executable unresolved. In particular, three cases in the residual
+list affect the terms that could apply to those portions.
+
+- Across the 78 encoding_rs tables, all 348,944 distinct contiguous
+  32-byte sequences were compared at every byte alignment with
+  initialized read-only data. Only 46 sequences matched per target,
+  one all-zero and 45 containing one nonzero byte. Those collisions
+  cannot establish WHATWG authorship. Shorter or rearranged data
+  remains possible. Preserve the BSD-3-Clause index grant with the
+  MIT code and retain CC0 for the separate source tests.
+- None of the three reconstructed simdutf8 flag tables occurred as a
+  contiguous 16-byte sequence anywhere in either worker. This leaves
+  possible instruction-level use of the [ported validation logic](cargo-ports-review.md)
+  unresolved. Preserve MIT and the Apache-2.0 donor terms and credits.
+- For sync_wrapper the missing crate marker leaves open whether the
+  generic wrapper's implementation survived optimization. Preserve
+  the [Actyx AG credit and Apache-2.0 terms](cargo-notice-review-982ec3a9.md).
+
+The check supports retaining those grants with the packages. It does
+not establish which of the possible portions survived. Keep
+`NOASSERTION` for the two complete files. No Windows execution or
+recipient delivery test took place in this comparison.
+
+### Repeat the indirect input check
+
+Use the [same Linux prerequisites and original ZIPs](#reproduce-the-literal-checks).
+Keep `transfer` and `evidence` set to the two verified ZIP paths.
+The five portable tests require neither archive.
+
+```bash
+set -euo pipefail
+umask 077
+m=tools/rust-qa/prototype/msi
+python3.13 -IB -m unittest discover -s "$m" -p test_worker_indirect.py
+out=$(mktemp -d)
+for i in 1 2; do
+  python3.13 -IB "$m/worker_indirect.py" "$transfer" "$evidence" > "$out/$i.json"
+done
+cmp "$out/1.json" "$out/2.json"
+echo "5fbcf43efb0514cc1b91583abceb2da4e0602f772d321157aadd4c8ff098d1aa  $out/1.json" | sha256sum --strict -c -
+```
+
+All five tests passed and the reports matched byte for byte.
+The observer keeps `distributionApproved=false`.

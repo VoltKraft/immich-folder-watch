@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- New portable and installer SPDX documents identify the generating tool revision. Historical comparisons preserve the original document bytes.
+- The private MSI review now records verified font and notice credits for each installer and checks the physical layout of the notice archives and installer databases.
 - The private Windows checks now trace additional rendering and decoder code, reconcile every notice archive path and verify the origin of installer actions on x64 and ARM64.
 - Windows test installers now use a project summary comment and omit the WiX column descriptions. The build checks that all 106 validation rows retain their constraints on x64 and ARM64.
 - The private Windows review now checks retained color data, worker code, third-party excerpts and the database text that WiX adds to each installer.

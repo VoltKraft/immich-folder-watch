@@ -20,6 +20,9 @@ is `0.2.2511`. Keep the full prior transfer for the independent
 [license comparison](msi-rights-6860e960.md#repeat-the-paired-comparison).
 The four x64 inputs under `previous` suffice for the direct upgrade trials.
 
+Keep the [reviewed SPDX copies](msi-spdx-6860e960.md) separate from
+the original companions used for installation and upgrade evidence.
+
 ## Verify the transfer
 
 Use Bash, Git with full history, Python 3.13, GNU coreutils, tar, jq and

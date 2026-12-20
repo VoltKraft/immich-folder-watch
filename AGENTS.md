@@ -156,6 +156,10 @@ each new product's own application and notice hashes.
 Use the [supplemental rights checks](docs/rust/msi-coverage-6860e960.md)
 to count overlapping archive reviews once and to compare sequence
 choices with both the Windows Installer references and WiX source.
+Reproduce the [private SPDX supplements](docs/rust/msi-spdx-6860e960.md)
+separately. Keep partial copyright text distinct from file conclusions.
+For new portable and installer documents check the paired generator
+revision and preserve historical creator strings on replay.
 Keep [prior operator use](docs/rust/wix-operator-history.md) separate.
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check
