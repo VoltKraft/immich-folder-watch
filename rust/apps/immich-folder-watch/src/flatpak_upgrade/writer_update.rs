@@ -15,6 +15,7 @@ use super::super::QA_83B43F00_PROFILE_PACKAGE;
 use super::super::QA_448D53B9_PROFILE_PACKAGE;
 use super::super::QA_567C8472_PROFILE_PACKAGE;
 use super::super::QA_586C6C36_PROFILE_PACKAGE;
+use super::super::QA_6860E960_PROFILE_PACKAGE;
 use super::super::QA_35097AB0_PROFILE_PACKAGE;
 use super::super::QA_89770BE3_PROFILE_PACKAGE;
 use super::super::QA_08551812_PROFILE_PACKAGE;
@@ -108,6 +109,7 @@ const APPROVED: &[Package] = &[
     QA_AF03720D_PROFILE_PACKAGE,
     QA_C77A5A00_PROFILE_PACKAGE,
     QA_35097AB0_PROFILE_PACKAGE,
+    QA_6860E960_PROFILE_PACKAGE,
 ];
 
 fn grant(record: &Value, from: &Package, to: &Package, state: &str) -> Value {
@@ -513,6 +515,11 @@ fn update_once(origin: &Origin, policy: &str, donor: &Donor, index: usize) -> io
 mod tests {
     use super::*;
     const NEXT: Package = APPROVED[1];
+
+    #[test]
+    fn installed_update_from_35097ab0_to_6860e960() {
+        verify_installed_update(QA_35097AB0_PROFILE_PACKAGE, QA_6860E960_PROFILE_PACKAGE);
+    }
 
     #[test]
     fn installed_update_from_c77a5a00_to_35097ab0() {

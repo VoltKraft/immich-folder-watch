@@ -645,6 +645,23 @@ const QA_35097AB0_PROFILE_PACKAGE: Package = Package {
         ),
     ],
 };
+// Private x64 trial for 6860e9607a6d1a4e52ca5ead4f8699ad35b927c0.
+// build.json SHA-256 e890248b271bb0f85412253b2df3afc080d593c56d59819190e094f7db5795ab
+const QA_6860E960_PROFILE_PACKAGE: Package = Package {
+    commit: "3acf0ed84af66de63734c80fca007be3fd62a200550e62caab6dd791140ee67b",
+    bytes: 21_939_376,
+    sha256: "0933d83a812a5a1d583b2c9fe12780e06f951b34fe50c9345674f8a30e9b3f3c",
+    images: &[
+        (
+            "immich-folder-watch",
+            "b30291e5ad95c4a737f99881969ac6a25855dc0df10133d18db0cf818903a483",
+        ),
+        (
+            "immich-folder-watch-worker",
+            "e1fe35934accc14da9a20f5f8284e953fbb47939fc8f4dcb767ea7dc6933d2d2",
+        ),
+    ],
+};
 const SIGNED_INITIAL_UPDATES: &[Package] = &[
     D5D06CB0_PROFILE_PACKAGE,
     ALBUM_SELECTION_PROFILE_PACKAGE,
@@ -678,6 +695,7 @@ const SIGNED_INITIAL_UPDATES: &[Package] = &[
     QA_AF03720D_PROFILE_PACKAGE,
     QA_C77A5A00_PROFILE_PACKAGE,
     QA_35097AB0_PROFILE_PACKAGE,
+    QA_6860E960_PROFILE_PACKAGE,
 ];
 const PROFILE_METADATA: &str = "743c2647f9d9a66c3af32f8fc83a1cb3c2f3a5a4a7b01200224f52c9faf53365";
 
@@ -1064,6 +1082,18 @@ fn verify_successor(
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn signed_trial_6860e960_selects_only_the_authenticated_initial_commit() {
+        let expected = QA_6860E960_PROFILE_PACKAGE;
+        let selected = initial_profile_package(expected.commit).unwrap();
+        assert_eq!(selected.images, expected.images);
+        assert_eq!(selected.sha256, expected.sha256);
+        assert_eq!(selected.bytes, expected.bytes);
+        let mut changed = expected.commit.to_owned();
+        changed.replace_range(..1, if changed.starts_with('0') { "1" } else { "0" });
+        assert!(initial_profile_package(&changed).is_err());
+    }
 
     #[test]
     fn signed_trial_35097ab0_selects_only_the_authenticated_initial_commit() {

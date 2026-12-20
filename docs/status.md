@@ -1,5 +1,14 @@
 # Project Status
 
+## Separate Flatpak test helper for 6860e960
+
+The [signed update helper](rust/candidate-checks.md#signed-update-at-6860e960)
+admits the verified x64 Flatpak and the transition from `35097ab0`.
+The generated patch reversed cleanly. All 75 helper tests passed in
+a private worker cache, including both new cases. The signed update,
+rollback and native acceptance remain untested. Keep the four packages
+at `6860e960` and use the newer checkout only for the test tools.
+
 ## Private MSI 0.2.2518 and paired Linux builds
 
 Use [6860e960](rust/candidate-6860e960.md) for private acceptance on
