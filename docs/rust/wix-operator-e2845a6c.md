@@ -12,7 +12,8 @@ also incurs no maintenance fee. Neither finding resolves previous use.
 The [direct CLI source trial](wix-recipient-e2845a6c.md) now avoids the
 icon and DTF errors, restores the configuration notice and reproduces all
 32 managed files with the Windows support inputs. The modified CLI still
-needs the native helper and binding checks.
+needs the native helper and binding checks. The [one-commit rehearsal](wix-recipient-e2845a6c.md#restore-the-compiler-trial-without-an-observer-checkout)
+reproduced the managed results without a producer checkout.
 
 ## Two different source obligations
 

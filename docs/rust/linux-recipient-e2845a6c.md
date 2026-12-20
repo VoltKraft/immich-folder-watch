@@ -141,6 +141,8 @@ trees and the unpacked compiler. Avoid spaces in the build path.
 The operator first [stages the filtered files](source-duties-e2845a6c.md#stage-the-filtered-inputs-together).
 Set `sources` to that directory, `kit` to a new private absolute path
 and run the following in the review checkout. Keep this rehearsal private.
+Alternatively use `linux-x64` directly from the [checked split](source-duties-e2845a6c.md#separate-the-three-x64-trials)
+and skip this copy step.
 
 ```bash
 set -euo pipefail
@@ -179,5 +181,34 @@ of the extracted portable directory, replace just the editor and verify
 the original worker. Keep the unmodified package for the ordinary tests.
 The hosted [workflow](../../.github/workflows/rust-linux-archive-replay.yaml)
 runs this same script and checks the original six-file manifest separately.
-Hosted success does not establish independent access, native execution,
+**Passed on Ubuntu 24.04** in the [standalone run at 55732aac](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50695414250/job/156431951063).
+The six-entry reference manifest and all seven result checks matched,
+including the separate Notebook and its compiler record. The package
+lists differed again. Both files retained for the modified trial passed
+readback on the runner. No downloadable artifacts were produced.
+
+**Not run on GNOME.** From the same working directory on a disposable
+machine with the [GNOME prerequisites](candidate-e2845a6c.md#gnome-x64),
+set `observer` to the absolute review checkout. Run this additional
+check with a fresh account and synthetic profiles.
+
+```bash
+set -euo pipefail
+umask 077
+trial=$(mktemp -d)
+tar -xzf "$out/portable/immich-folder-watch-linux-x64.tar.gz" -C "$trial"
+app="$trial/immich-folder-watch-linux-x64"
+(cd "$app" && sha256sum --strict -c SHA256SUMS)
+install -m 700 "$out/modified/immich-folder-watch" "$app/immich-folder-watch"
+cmp "$out/portable/immich-folder-watch-worker" "$app/immich-folder-watch-worker"
+/usr/bin/python3 -B "$observer/tools/rust-qa/prototype/gnome_desktop.py" \
+  --exe "$app/immich-folder-watch" --output "$trial/modified-session" \
+  --check-chooser --check-tray
+```
+
+Verify chooser access, job handling, hide, reopen and quit. Preserve
+the modified session evidence apart from the baseline. The original
+manifest applies only before the substitution. Record the new hash
+against `relink.json` and repeat the [Notebook relink](notebook-recipient-e2845a6c.md#rebuild-and-relink)
+independently. Hosted success does not establish independent access, native execution,
 source completeness or permission to distribute the files.

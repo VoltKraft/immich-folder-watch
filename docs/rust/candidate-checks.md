@@ -20,8 +20,13 @@ separately. Repeat the [Linux reconstruction and relink](linux-recipient-e2845a6
 and [Windows source trial](windows-recipient-e2845a6c.md) on independent
 hosts. Preserve the difference between original and filtered inputs.
 Use the [joint source preparation](source-duties-e2845a6c.md#stage-the-filtered-inputs-together)
-for [filtered Windows](windows-filtered-e2845a6c.md) and
-[filtered Linux](linux-recipient-e2845a6c.md#filtered-ubuntu-check).
+and [three private trial folders](source-duties-e2845a6c.md#separate-the-three-x64-trials)
+for [Windows](windows-filtered-e2845a6c.md), [Linux](linux-recipient-e2845a6c.md#standalone-filtered-reconstruction)
+and [WiX](wix-recipient-e2845a6c.md#restore-the-compiler-trial-without-an-observer-checkout).
+Keep [Linux Notebook relinking](notebook-recipient-e2845a6c.md)
+and the [Windows Notebook alternative](windows-notebook-e2845a6c.md)
+separate from the original application checks. Review the
+[expanded archive inventory](assessment-access-e2845a6c.md) promptly.
 The [single-commit recipe](windows-recipient-e2845a6c.md#single-commit-x64-installer-recipe)
 avoids a transfer of Git history for the x64 installer comparison.
 

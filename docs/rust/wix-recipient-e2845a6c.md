@@ -94,6 +94,61 @@ checker now reads the complete pinned Framework 4.7.2 reference list.
 Roslyn still reported CS1701 for System.IO.Compression. Check runtime
 loading on the native host.
 
+## Restore the compiler trial without an observer checkout
+
+[Prepare the three trials](source-duties-e2845a6c.md#separate-the-three-x64-trials)
+on the producer. On the separate Linux host use Bash, Git, Python 3.13,
+the compiler prerequisites above, a fresh private directory and no
+network. Use only the copied `wix-x64` directory as `kit`. Set `dotnet`,
+`windows_support` and `downloads` to the provisioned absolute paths.
+Do not install the compiler under test. Authenticate the inputs before
+running any scripts.
+
+```bash
+set -euo pipefail
+umask 077
+(cd "$kit" && sha256sum --strict --check -) <<'SUMS'
+387916b2ef0f3353af63afe6c4e01b3bea7955cb122d045477e05376da5c3d40  recipient_msi.py
+8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  LICENSE
+ba3531aa2667283e1ab923db2fb95969f75455af4f710d77cf839d0575589608  wix_recipient.py
+c1982874f0ee19fdb19ccf48cd3d4228c163b4dade81c75642ebcf1d04862d1e  wix_sources.py
+c9362f7900073ea3c9831a36e040575d1704c58735600c3a1982d3ae09d594ca  project.pack
+e52099d7133a925ddc0265bb5a6331b2c5f8a57d08f1f7ae63d5373fb36fa4da  cli.zip
+SUMS
+work=$(mktemp -d)
+python3.13 -IB - "$kit" "$work/project" <<'PYTHON'
+from pathlib import Path
+import runpy, shutil, sys
+kit, project = map(Path, sys.argv[1:])
+msi = runpy.run_path(str(kit / 'recipient_msi.py'))
+msi['restore'](kit / 'project.pack', project)
+for name in ('wix_recipient.py', 'wix_sources.py', 'recipient_msi.py'):
+    dest = project / msi['BASE'] / name
+    assert not dest.exists()
+    shutil.copyfile(kit / name, dest)
+PYTHON
+cd "$work/project"
+git status --short
+export DOTNET_ROOT="$dotnet" DOTNET_CLI_HOME="$work" DOTNET_CLI_TELEMETRY_OPTOUT=1
+export DOTNET_NOLOGO=1 DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=1 DOTNET_PROCESSOR_COUNT=2
+m=tools/rust-qa/prototype/msi
+python3.13 -IB "$m/wix_recipient.py" trial "$kit/cli.zip" "$downloads" "$dotnet" \
+  --windows-support "$windows_support" > "$work/windows.json"
+echo "429bd99eba2b319bf736e468890859e2eaac71049c44f9acf3d9caeef23b39e3  $work/windows.json" | sha256sum --strict -c -
+git diff --exit-code HEAD
+```
+
+Expect three untracked Python files and a clean tracked tree. The
+original `installer_terms.py` predates the named-import revision
+constant. The source selector now reads that revision from the same
+`recipient_msi.py` that restores the project. No replacement of a tracked
+builder is required. In a disconnected Linux namespace the three scripts,
+authenticated pack and CLI ZIP reproduced the Windows support report
+with Python 3.12 and 3.13. The Linux-only comparison above also matched
+on 3.13. Only the tool directories and system prerequisites were
+available alongside those inputs. CS1701 persisted. Neither the host
+tools nor their license rights form part of the six-file selection.
+
 ## Local Windows x64 check still required
 
 **Not run.** On a disposable x64 Windows VM use the same verified ZIP,

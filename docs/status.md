@@ -1,5 +1,59 @@
 # Project Status
 
+## Separate source trials and assessment archive access at e2845a6c
+
+**Check previous access immediately.** The [expanded snapshot](rust/assessment-access-e2845a6c.md)
+recorded 21,984 different artifact IDs on `rewrite/rust`. It includes
+the earlier 4,101 candidate and VM IDs. Three desktop entries disappeared
+from the listing after expiry on December 20. The repository API count
+exceeded the returned rows by 19 before branch filtering. All 251
+private checksums passed. This is a lower bound on previous listings.
+Actual downloads, provider agreements and corrective steps remain
+[operator questions](rust/candidate-access-e2845a6c.md#priority-for-the-operator).
+
+- [Ubuntu 24.04 at 55732aac](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50695414250/job/156431951063)
+  rebuilt the portable archive, Flatpak and Notebook from the filtered
+  sources in an empty workspace. The compiler records, original manifest
+  and modified Wayland link matched. The changed editor and XML passed
+  readback. Native package lists differed. No artifacts were uploaded.
+- The [three x64 folders](rust/source-duties-e2845a6c.md#separate-the-three-x64-trials)
+  matched across both Python versions. The [WiX rehearsal](rust/wix-recipient-e2845a6c.md#restore-the-compiler-trial-without-an-observer-checkout)
+  needed no producer checkout. With the Windows support inputs all 32
+  managed files matched. CS1701 persisted. Native helper compilation,
+  binding and installation of that alternative remain untested.
+- [SQLite](rust/sqlite-recipient-e2845a6c.md) regenerated all three
+  files. Removing 38 helper files changes the source ID. Resolve their
+  terms before supplying the full tree. [ring](rust/ring-recipient-e2845a6c.md)
+  reproduced 51 assembly sources and accounted for 17 objects except
+  the recorded path and timestamp differences.
+- The [Linux Notebook](rust/notebook-recipient-e2845a6c.md) relinked
+  against changed KWin blur bindings. The Debian baseline differs from
+  Ubuntu. The [Windows alternative](rust/windows-notebook-e2845a6c.md)
+  built identically twice, matched on relink and has no direct VC
+  runtime imports. Neither result replaces the original QA files.
+- At `55732aac` the line-ending rule also triggered two workflows
+  retaining binaries. Both stopped with zero artifacts listed. At
+  `0164d1b9` [20 more upload steps](rust/candidate-access-e2845a6c.md#additional-program-and-test-archives)
+  require private visibility. The [Linux ARM64 notification job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50695833516)
+  passed. The [optional Windows ARM64 WPF test](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50695833476)
+  passed on the private input desktop. The ordinary desktop failed in
+  the WPF quit observer. Neither run listed artifacts. Other hosted
+  checks were running or queued at this review.
+
+Both Python versions passed 521 MSI tests, 34 workflow tests and
+20 Linux replay tests. The offline suite ran 348 tests with six skips
+per interpreter. All eleven pxfm checks passed separately with the
+archive and donor sources. The older missing evidence below remains
+unavailable. The Python 3.13 Windows host run initially skipped five
+cases. With PowerShell and xorriso 1.5.6 on PATH, 171 passed and three
+historical guest comparisons remained skipped. The portable regression
+commands passed. No product files changed. The earlier Rust suite was
+not repeated. [Local x64 acceptance](rust/candidate-e2845a6c.md),
+an independent recipient and [Microsoft](rust/microsoft-operator-e2845a6c.md)
+and [WiX](rust/wix-operator-e2845a6c.md) operator evidence remain open.
+Neither the products nor the source and test materials are cleared
+for external distribution.
+
 ## Filtered recipient inputs and Windows VM preparation for e2845a6c
 
 **Review previous access promptly.** The [VM inventory at 1268fba8](rust/vm-access-e2845a6c.md)

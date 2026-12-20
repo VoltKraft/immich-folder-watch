@@ -85,8 +85,9 @@ visibility at upload time, prior recipients, alternate offers or compliance.
   and [on GNOME](wayland-source-decisions.md#before-distribution).
 - Both `desktop-consumer` ZIPs contain only Job Notebook and its compiler
   record. The Linux executable contains four occurrences of
-  `org_kde_kwin_blur`. Review LGPL notice and relink duties for that
-  executable separately. The [Notebook](../../tools/rust-qa/desktop-consumer/Cargo.toml)
+  `org_kde_kwin_blur`. The [separate rebuild](notebook-recipient-e2845a6c.md)
+  proved a modified link and prepared a private notice draft. Check
+  actual notice delivery and runtime display separately. The [Notebook](../../tools/rust-qa/desktop-consumer/Cargo.toml)
   is AGPL-3.0-only. The Windows build targets MSVC. The separate x64
   workspace ZIP has 44 EXEs and four metadata files. None of these three
   ZIPs includes a standalone license file. The Windows source **ZIP** also
@@ -137,6 +138,40 @@ Corresponding Source offer. No program is run by this staging step.
 Keep the results private until the remaining scope, transfer, terms and
 recipient checks have been resolved.
 
+## Separate the three x64 trials
+
+After staging above, keep the same `stage` and `offline` values.
+Use an LF checkout, Python 3.12 or 3.13 and another 1 GiB of private
+space on Linux. The [splitter](../../tools/rust-qa/prototype/offline/recipient_trials.py)
+pins the input manifest, reads only the needed files, verifies each
+source and copy, and adds three checked scripts from the observer.
+The trial directories share no writable files.
+
+```bash
+set -euo pipefail
+umask 077
+python3 -IB -m unittest discover -s "$offline" -p test_recipient_trials.py
+python3 -IB "$offline/recipient_trials.py" "$stage/sources" "$stage/trials"
+(cd "$stage/trials" && echo '08ab7571b61395bd68625f978d987a250e90592e801723bdfd63eb9a5af68cda  SHA256SUMS' |
+  sha256sum --strict -c - && sha256sum --strict -c SHA256SUMS)
+```
+
+Both interpreters produced the same 14 entries and checksum list
+(868 MiB total). Use the matching directory for each private trial.
+
+| Directory | Contents | Next check |
+| --- | --- | --- |
+| `linux-x64` | License, project pack, filtered cache, patch, host list and standalone script | [Offline Ubuntu build](linux-recipient-e2845a6c.md#standalone-filtered-reconstruction) |
+| `windows-x64` | License and filtered source TAR | [Cross-build all five images](windows-filtered-e2845a6c.md#cross-build-offline) |
+| `wix-x64` | License, project pack, selected compiler sources and three Python scripts | [Rebuild the direct compiler](wix-recipient-e2845a6c.md#restore-the-compiler-trial-without-an-observer-checkout) |
+
+Record the checked manifest separately. None of the directories includes
+the complete QA transfer, Microsoft host installation, original MSI
+or independent review of the recipient's permissions. Keep the dated
+changes and provenance from the original staging record. Supplement
+these experiments with the instructions, source and terms below before
+considering any offer.
+
 ## What still needs to accompany the work
 
 **Preferred form and tools.** Under §1 include what a recipient needs
@@ -150,11 +185,21 @@ Check rights before supplying any tool binaries. Classify linked runtime
 code individually, including [Rust libraries](windows-rust-std.md)
 and [MinGW startup and unwind code](mingw-rights.md). Obtain matching
 preferred sources, build data and scripts for any required portions.
-For instance the supplied ring crate contains 17 prebuilt objects.
-Check the relevant generators against [linked inputs](msi-worker-decision.md).
-For SQLite verify whether the supplied [3.54.1 amalgamation](cargo-native-followup.md#sqlite-bindings-and-the-fossil-import)
-is sufficient or include the matching editable source and generators.
-A reproducing link alone cannot settle preferred form.
+
+- The [ring check](ring-recipient-e2845a6c.md) regenerated all 51
+  assembly sources and accounted for all 17 shipped objects. Retain the
+  full crate. The matching generators already accompany the worker inputs.
+- Keep the original [SQLite files](cargo-native-followup.md#sqlite-bindings-and-the-fossil-import)
+  and supplement them with [editable inputs and generators](sqlite-recipient-e2845a6c.md).
+  The full source regenerated all three files exactly. Resolve the
+  configuration helper terms before supplying it. The smaller trial
+  changes the runtime source ID and cannot replace the original
+  amalgamation for exact reproduction.
+- Check the separate [Linux Notebook](notebook-recipient-e2845a6c.md)
+  against its own dependency and notice record. Include relink materials
+  and the KWin blur notice with any authorized copy. Its historical ZIP
+  lacks the draft supplement. The desktop notice manifest still describes
+  the editor and worker.
 
 **Terms on copies.** Apply [AGPL §§4–6 and 10](../../LICENSE) to project
 copies. Preserve copyright, license and warranty notices, identify

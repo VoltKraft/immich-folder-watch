@@ -13,7 +13,7 @@ if __name__ == '__main__':
 import private_receipts
 import wix_sdk_build as sdk
 from archive_rights import original
-from installer_terms import NAMED_REVISION as REVISION
+from recipient_msi import REVISION
 from inventory import ROOT, require, sha, write
 from license_review import archive, encode
 from wix_license import ARCHES, MS_RL
