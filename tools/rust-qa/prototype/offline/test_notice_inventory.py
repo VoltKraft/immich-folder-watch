@@ -101,13 +101,14 @@ class NoticeTests(unittest.TestCase):
             package, = document['packages']
             package.update(licenseDeclared='AGPL-3.0-only', licenseInfoFromFiles=[audit.UNKNOWN])
             self.assertEqual(verify(), 3)
-            # Replay the predecessor through the same proof checks.
-            predecessor = '67f388ccdcbe3bd40b0c704c69f02ff137fc0590190f9bafee9bbd51157056f2'
+            # Replay both prior LLVM generators under the same evidence checks.
             digest = audit.sha
-            with patch.object(audit, 'sha', lambda raw: predecessor if raw == recipe else digest(raw)):
-                self.assertEqual(verify(), 3)
-                with patch.dict(evidence['applications'], target='msvc'), self.assertRaises(ValueError):
-                    verify()
+            for predecessor in ('67f388ccdcbe3bd40b0c704c69f02ff137fc0590190f9bafee9bbd51157056f2',
+                                '526f1a4bcc6fb4e7e3e01b9bc2166ba59afc479cb37aebc79cb2921d75008f90'):
+                with patch.object(audit, 'sha', lambda raw: predecessor if raw == recipe else digest(raw)):
+                    self.assertEqual(verify(), 3)
+                    with patch.dict(evidence['applications'], target='msvc'), self.assertRaises(ValueError):
+                        verify()
             with patch.dict(package, licenseDeclared=audit.UNKNOWN), self.assertRaises(ValueError):
                 verify()
             with patch.dict(evidence['applications'], target='msvc'), self.assertRaises(ValueError):

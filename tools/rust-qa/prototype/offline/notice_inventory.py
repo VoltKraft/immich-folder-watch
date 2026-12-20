@@ -766,6 +766,8 @@ def linux(archive, revision, arch, files, credits, excerpts, zbus):
 # The pre-bind WiX variant adds the database check to verify_candidate.
 # It retains the LLVM payload proofs and the nine reviewed file conclusions.
 LLVM_MSI = {
+    # Revision-qualified SPDX creators retain both LLVM application proofs.
+    '5025700af759edcb80c703f617054a3ca0d165d608ee66de684b2382bdcee97b',
     '526f1a4bcc6fb4e7e3e01b9bc2166ba59afc479cb37aebc79cb2921d75008f90',
     '67f388ccdcbe3bd40b0c704c69f02ff137fc0590190f9bafee9bbd51157056f2',
 }

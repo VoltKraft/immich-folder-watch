@@ -1,5 +1,5 @@
 name: Build private Rust MSI candidates
-run-name: Private Windows portable and MSI builds for x64 and experimental ARM64 with named support imports at ${{ github.sha }}
+run-name: Private Windows portable and MSI builds for x64 and experimental ARM64 with named imports and revised inventory at ${{ github.sha }}
 
 on:
   push:

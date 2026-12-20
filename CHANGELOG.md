@@ -94,6 +94,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The private Linux package checks now accept the reviewed revision-qualified MSI generator and still enforce the application evidence for both older LLVM generators.
 - The private package checks recognize the reviewed WiX database change and still reject unknown installer inventories. They now trace every remaining MSI string to its table fields and verify the full standalone Apache notices.
 - Private Rust packages include the additional source credits for libc, ring, graphics libraries and adapted code, including the applicable ShareAlike terms.
 - Private Rust packages retain additional third-party credits and both FreeType grant editions. The desktop build keeps AT-SPI accessibility and leaves its XML validators out of production builds and offline source kits.
