@@ -22,6 +22,19 @@ class Composition(unittest.TestCase):
         self.assertEqual(result['unchanged'], 1)
         self.assertEqual(result['changed'].keys(), {delta.NATIVE, *delta.GENERATED})
         self.assertEqual(result['added'].keys(), {delta.RUNTIME})
+        division = (review.ROOT / delta.DIVISION.removeprefix('repository/')).read_bytes()
+        extended = files | {delta.DIVISION: division}
+        with self.assertRaisesRegex(ValueError, 'path changes'):
+            review.equivalence(extended, old, current, before)
+        receipt = dict(path=delta.DIVISION, sha256=delta.DIVISION_SHA)
+        with patch.dict(current, documents=dict(divisionCredits=receipt)):
+            result = review.equivalence(extended, old, current, before)
+            self.assertEqual(result['added'].keys(), {delta.RUNTIME, delta.DIVISION})
+            for bad in [files, files | {delta.DIVISION: division[:-1]}]:
+                with self.assertRaisesRegex(ValueError, 'division'):
+                    review.equivalence(bad, old, current, before)
+            with patch.dict(receipt, path='other'), self.assertRaisesRegex(ValueError, 'division'):
+                review.equivalence(extended, old, current, before)
         for change in ({'static': b'other'}, {delta.RUNTIME: b'other'}, {'extra': b'hidden'},
                        {delta.NATIVE: originals[delta.NATIVE]}):
             with self.assertRaises(ValueError):
@@ -82,3 +95,70 @@ class Composition(unittest.TestCase):
                 review.file_decision(doc, source)
         with self.assertRaisesRegex(ValueError, 'installed'):
             review.file_decision(doc, b'other')
+
+    def test_owner_links_cannot_be_substituted_by_global_archive_members(self):
+        files = {'index': b'credits', 'terms': b'license'}
+        package = dict(reviewedTopLevelLicense='Apache-2.0 AND ISC', notices=list(files))
+
+        def compare():
+            return review.documents.related(files, {'owner': package}, 'owner', 'index', 'Apache-2.0 AND ISC',
+                                            ['terms'])
+
+        self.assertEqual(compare()['retain']['terms'], review.digest(files['terms']))
+        with patch.dict(package, notices=['index']), self.assertRaisesRegex(ValueError, 'Missing context'):
+            compare()
+        with patch.dict(package, reviewedTopLevelLicense='ISC'), self.assertRaisesRegex(ValueError, 'Missing context'):
+            compare()
+        del files['terms']
+        with self.assertRaisesRegex(ValueError, 'Missing context'):
+            compare()
+
+    def test_cc_dedication_controls_only_the_two_quoted_codes(self):
+        docs = review.documents
+        files = {docs.AUDIT + name: (review.ROOT / 'rust/audit/notices' / name).read_bytes()
+                 for name in ('data-17.md', 'data-resolution.md')}
+        by = docs.AUDIT + 'data-resolution.md'
+        rows = docs.legal_codes(files)
+        self.assertEqual(rows[by]['selection'], 'CC0-1.0')
+        self.assertEqual(rows[by]['publisherSha256'], docs.CC_BY)
+        self.assertNotEqual(rows[by]['sha256'], docs.CC_BY)
+        self.assertEqual(rows, docs.legal_codes(files | {by: files[by] + b'other material'}))
+        with self.assertRaisesRegex(ValueError, 'Creative Commons'):
+            docs.legal_codes(files | {by: files[by].replace(b'More_considerations', b'Additional guidance')})
+
+    def test_template_forms_keep_the_entire_disclaimer(self):
+        docs = review.documents
+        notices = review.ROOT / 'rust/audit/notices'
+        isc = b''.join((notices/'data-17.md').read_bytes().splitlines(keepends=True)[305:318])
+        docs.isc_template(isc)
+        with self.assertRaisesRegex(ValueError, 'ISC wording'):
+            docs.isc_template(isc.replace(b'THE AUTHOR ', b'THE AUTHORS '))
+        mit = (notices/'accesskit-MIT').read_bytes()
+        reference = ' '.join(mit.decode().split())
+        self.assertEqual(docs.mit_template(mit, reference), 'MIT')
+        self.assertEqual(docs.mit_template(mit.rstrip()[:-1], reference), 'MIT without final period')
+        with self.assertRaisesRegex(ValueError, 'Different MIT'):
+            docs.mit_template(mit.replace(b'NONINFRINGEMENT', b'CHANGED'), reference)
+
+    def test_font_notice_alone_does_not_replace_the_font_copyright(self):
+        copies = {n: (review.ROOT / 'rust/assets/fonts' / n).read_bytes()
+                  for n in ('OFL-1.1.txt', 'OFL-CJK-1.1.txt')}
+        fonts = {str(i): dict(license='OFL-1.1', copyright='synthetic', notice='OFL-1.1.txt') for i in range(5)}
+        fonts['0']['notice'] = 'OFL-CJK-1.1.txt'
+        self.assertEqual(review.documents.font_notices(copies, fonts)['OFL-CJK-1.1.txt'], {'0': 'synthetic'})
+        with patch.dict(fonts['0'], copyright=''), self.assertRaisesRegex(ValueError, 'font credit'):
+            review.documents.font_notices(copies, fonts)
+        copies['OFL-1.1.txt'] += b'Changed'
+        with self.assertRaisesRegex(ValueError, 'OFL'):
+            review.documents.font_notices(copies, fonts)
+
+    def test_new_cargo_text_requires_an_explicit_treatment(self):
+        path = 'crates/adler2-2.0.1/LICENSE-MIT'
+        files = {path: b'license', 'crates/package/novel': b'new'}
+        with self.assertRaisesRegex(ValueError, 'Unreviewed Cargo notice'):
+            review.documents.cargo(files, {}, {path: 'MIT'}, {}, {}, {})
+
+    def test_donor_review_rejects_reassigned_excerpts(self):
+        rows = {'source-notices/example.txt': dict(treatment='MIT-primary')}
+        with self.assertRaisesRegex(ValueError, 'Changed MIT-primary set'):
+            review.documents.donor_excerpts({}, rows)

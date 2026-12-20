@@ -22,7 +22,7 @@ including the [MinGW terms](mingw-rights.md) on both architectures.
 For local x64 acceptance use the [system UCRT control](../../tools/rust-qa/windows-local/desktop-connection/README.md#portable-start-on-a-fresh-windows-desktop).
 Do not execute the product on hosted Windows.
 
-For the [paired packages at c77a5a00](candidate-c77a5a00.md)
+For the [paired packages at 35097ab0](candidate-35097ab0.md)
 compare [the license observations](msi-llvm-review.md) with the
 actual compiler, installed and portable receipts.
 
@@ -43,6 +43,16 @@ Allow 1 GiB for these sources in addition to the build
 directory. An existing entry stops the build. Use separate disposable
 hosts or run matching builds sequentially. The independent re-link
 and the full offline x64 rebuild both require exact PE bytes.
+
+### Independent compiler comparison at 35097ab0
+
+The two editor images, the two worker images and all four compiler
+records matched the [new archives](candidate-35097ab0.md#verify-the-transfer)
+byte for byte. Repeat the [fixed path procedure](#independent-compiler-comparison-at-af03720d)
+for `35097ab0763ca096a4f72f31693caed26507bf6c`. Keep both work
+trees for the [worker checks](msi-worker-terms.md#reproduce-the-worker-checks)
+and [editor controls](msi-editor-terms.md#repeat-the-comparison).
+Do not execute the Windows images on the build host.
 
 ### Independent compiler comparison at c77a5a00
 

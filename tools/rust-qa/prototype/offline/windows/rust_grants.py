@@ -128,7 +128,7 @@ def choices(packages, texts):
     return grants, reference
 
 
-def accompanying(label, division, builtins):
+def accompanying(label, division, builtins, *, installed=None):
     require(sha(division) == DIVISION_SHA, 'Missing or changed accompanying BSD notice')
     if label == 'x64':
         builtins['additions']['UInt128 article and source'] = 'BSD-2-Clause'
@@ -137,6 +137,11 @@ def accompanying(label, division, builtins):
             zipSha256='c1869ed4cf5278725ccfca5bfcab6dae52ac8bc5a845be3bb27f5c1fa9c9f08d',
             member='UInt128/uint128_divmod.cpp',
             memberSha256='f85890983c6cf64f974f2610569d42b9b2d328acc2ed4b3e917ee5b62058f21e')
+    if installed is not None:
+        require(label == 'x64' and installed == division, 'Unexpected or different installed division notice')
+        return dict(name=Path(DIVISION_NOTICE).name, sha256=sha(division), separateFromInstaller=False,
+                    noticeArchivePath='repository/' + DIVISION_NOTICE, bsdClause2Applies=True,
+                    condition='Keep the installed notice archive with the programs')
     return dict(name=Path(DIVISION_NOTICE).name, sha256=sha(division), separateFromInstaller=True,
                 condition='Keep this material with the distribution', bsdClause2Applies=label == 'x64')
 
@@ -147,7 +152,7 @@ def delivery(coverage, expected):
         'Rust credits were not verified in the package')
 
 
-def _evaluate(std, label, role, record, runtime, native, division, *, overlay):
+def _evaluate(std, label, role, record, runtime, native, division, *, overlay, installed=None):
     target, pinned = TARGETS[label]
     observed = std['targets'][label]
     source = observed['programs'][role]
@@ -169,7 +174,7 @@ def _evaluate(std, label, role, record, runtime, native, division, *, overlay):
         package = std['packages'][name]
         row.update(archive=libraries[name], sha256=observed['librarySha256'][libraries[name]],
                    source=package['source'], version=package['version'], declared=package['declared'])
-    companion = accompanying(label, division, grants['compiler_builtins'])
+    companion = accompanying(label, division, grants['compiler_builtins'], installed=installed)
     return dict(revision=std['revision'], program=APPS[role], imageSha256=source['sha256'], target=target,
                 runtimeCreditsSha256=sha(runtime), nativeSupplementSha256=sha(native),
                 delivery='rehearsal' if overlay else 'paired package', libraries=grants,
@@ -177,9 +182,9 @@ def _evaluate(std, label, role, record, runtime, native, division, *, overlay):
                 accompanyingNotice=companion, openSourceComparisons=[], distributionApproved=False)
 
 
-def selection(std, label, role, record, runtime, *, native, division):
+def selection(std, label, role, record, runtime, *, native, division, installed=None):
     """The installer observer verifies the portable and installed programs and notice ZIP before this call."""
-    return _evaluate(std, label, role, record, runtime, native, division, overlay=False)
+    return _evaluate(std, label, role, record, runtime, native, division, overlay=False, installed=installed)
 
 
 def rehearsal(archive, report, revision):

@@ -60,7 +60,29 @@ class NoticeDelta(unittest.TestCase):
                 return delta.inventory(package, old, target, revision, synthetic=synthetic)
 
         with patch.object(delta.app.native, 'LICENSES', {}), patch.object(delta.app.native, 'HASHES', {}):
-            self.assertEqual(review(parts)[2], {delta.RUNTIME: delta.notice_collections.RUNTIME})
+            def embedded():
+                return guide.replace(revision, delta.DIVISION + '\n' + revision)
+            division = (folder/delta.DIVISION.removeprefix('repository/')).read_bytes()
+            with self.assertRaisesRegex(ValueError, 'member changes'):
+                review(parts)
+            revision = delta.SEPARATE
+            parts['NOTICE.txt'] = guide.replace('e'*40, revision)
+            runtime = {delta.RUNTIME: delta.notice_collections.RUNTIME}
+            self.assertEqual(review(parts)[2], runtime)
+            with self.assertRaisesRegex(ValueError, 'member changes'):
+                review(parts | {delta.DIVISION: division})
+            revision = 'e'*40
+            parts.update({'NOTICE.txt': embedded(), delta.DIVISION: division})
+            self.assertEqual(review(parts)[2], runtime | {delta.DIVISION: delta.DIVISION_SHA})
+            for bad in [guide, embedded().replace(delta.DIVISION, delta.DIVISION + '\n' + delta.DIVISION)]:
+                with self.assertRaisesRegex(ValueError, 'division credit index'):
+                    review(parts | {'NOTICE.txt': bad})
+            with self.assertRaisesRegex(ValueError, 'Different notice'):
+                review(parts | {delta.DIVISION: division[:-1]})
+            target = delta.app.candidate.APPLICATION_TARGETS['arm64']
+            with self.assertRaisesRegex(ValueError, 'member changes'):
+                review(parts)
+            target = delta.app.candidate.APPLICATION_TARGETS['x64']
             for changed in [{delta.NATIVE: b'original'}, {delta.RUNTIME: b'other'},
                             {'NOTICE.txt': guide.replace(delta.RUNTIME, 'missing')},
                             {delta.NATIVE: native.replace(b'RFC 7230', b'RFC 0000')},

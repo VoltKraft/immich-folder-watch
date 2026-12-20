@@ -133,11 +133,13 @@ with its executable by `DOCUMENTATION_OF`. The installer declares
 `AGPL-3.0-only` for the project. Its overall conclusion and complete list
 of licenses found in files remain `NOASSERTION`.
 
-For the [paired c77a5a00 review](../../../../docs/rust/msi-llvm-review.md)
+For the [paired 35097ab0 review](../../../../docs/rust/msi-llvm-review.md)
 keep the original three open file records. Recheck the cabinet before
-running the additional observers. Retain the separate
+running the additional observers. Check the indexed
 [division notice](../../../../docs/rust/windows-division-notice.txt)
-with the x64 applications and MSI.
+in both x64 copies. Keep the separate file with the older x64 pair.
+The [package check](installer_terms.py) verifies the twelve installed
+files, non-installed guard and four companion-only records separately.
 
 | Installed file | Evidence to retain |
 |---|---|
@@ -149,8 +151,9 @@ Run these checks at the exact candidate revision on Linux, using the
 private payload and linked directories downloaded from the same run.
 The commands reconstruct each companion and compare the complete ZIP
 before checking its open records. Set `artifacts` to the parent of the
-extracted artifact directories. Keep ARM64 experimental. These are
-pending checks until the corresponding new MSI pair exists.
+extracted artifact directories. Keep ARM64 experimental. See the
+[verified digests](../../../../docs/rust/candidate-artifacts.md#division-credits-at-35097ab0)
+for the current pair.
 
 ```sh
 set -eu

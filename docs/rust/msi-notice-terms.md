@@ -178,7 +178,9 @@ The replacement crate has independent archive, tree, import-library
 and notice [pins](../../tools/rust-qa/prototype/gnullvm_notices.py).
 For `af03720d` the guide adds only its reviewed Windows paragraph and
 new revision. A successor must also list the runtime credit file once,
-immediately after `ports-17.md`. The two changes travel together.
+immediately after `ports-17.md`. Starting at `35097ab0` the x64
+guide also lists the [division notice](windows-division-notice.txt)
+once, immediately after the runtime credits. ARM64 omits this notice.
 
 - [The native supplement](../../rust/audit/notices/native-supplement.md)
   replaces the voluntary Trust quotation with a reference and an original
@@ -189,6 +191,12 @@ immediately after `ports-17.md`. The two changes travel together.
   names. The source check matched all 94 entries in the authenticated
   Rust supplement plus the two compiler-rt files. Retain the notices for
   both date ranges and the full historical MIT grant.
+- The [35097ab0 readback](msi-llvm-review.md#division-credits-at-35097ab0)
+  verified both original cabinets, embedded guards and portable copies.
+  The two runs reproduced **1,649 x64 and 1,645 ARM64** entries.
+  Compared with `af03720d`, 1,643 and 1,640 members were unchanged.
+  The x64 comparison recorded one more file and four more spans
+  than the [previous pair](candidate-c77a5a00.md).
 - The [c77a5a00 readback](msi-llvm-review.md) confirmed **1,648 x64 and 1,645 ARM64**
   entries in the original paired installers.
   In-memory synthetic comparisons on both architectures reproduced
@@ -395,8 +403,16 @@ cmp "$out/1.json" "$out/2.json"
 jq -e --arg rev "$revision" '
   ($rev == "af03720db80a6bea63d3183c8def3a8851b4f468") as $old
   | .revision == $rev and .synthetic == false and .distributionApproved == false
+  and .targets.arm64.documents.divisionCredits == null
   and (if $old then .targets.x64.members == 1647 and .targets.arm64.members == 1644
-       else .targets.x64.members == 1648 and .targets.arm64.members == 1645 end)
+         and .targets.x64.documents.divisionCredits == null
+       elif $rev == "c77a5a00379ad3899d7860458a85ad81f07f77d2" then
+         .targets.x64.members == 1648 and .targets.arm64.members == 1645
+         and .targets.x64.documents.divisionCredits == null
+       else .targets.x64.members == 1649 and .targets.arm64.members == 1645
+         and .targets.x64.documents.divisionCredits.path == "repository/docs/rust/windows-division-notice.txt"
+         and .targets.x64.documents.divisionCredits.sha256 == "98f5cf62d06475ed574207a73c0abafd645e37dcec46eb810b25d6ad1c71465c"
+       end)
   and (.targets.x64.excerpts | length) == 1130 and (.targets.arm64.excerpts | length) == 1129
   and all(.targets[]; (.msiSha256 | length) == 64 and .licenseConcluded == "NOASSERTION"
     and (.documents.verbatimFSF | length) == 5 and (.documents.combinedCredits | length) == 20
@@ -439,7 +455,7 @@ code absent from the archive. The project declaration covers original
 project contributions. CC0-1.0 covers the SPDX data. Neither establishes
 the terms of all quoted material.
 
-**Member decisions.** The observer records 23 whole-member selections
+**Initial member decisions.** The earlier report recorded 23 whole-member selections
 on each architecture. These cover the project's guide (AGPL-3.0-only),
 the CONNECT patch (MIT AND AGPL-3.0-only), the SQLite header
 (`blessing`), ring's build script (ISC), five FSF license documents
@@ -498,21 +514,161 @@ provisions available for review. The references confer no permission
 to edit the quoted prose. The old profile omits the optional Trust
 quotation from the observer output and leaves its separate question open.
 
-**Remaining scope questions.** The 499-byte
-[ring license index](cargo-math-resolution.md#ring-grant-scope)
-identifies ISC for new code and separate terms for borrowed code.
-Cargo's `Apache-2.0 AND ISC` describes the package. The index does not
-specify which grant governs its own explanatory text. Retain the index
-and both grants. Confirm the scope for this documentation before choosing
-a narrower expression. For standalone texts such as the two OFL
-documents, [the OFL FAQ §1.10](https://openfontlicense.org/ofl-faq/)
-supports shipping the complete licenses with the fonts. That does not
-establish an independent grant to modify the license documents as
-font software. Distinguish copies required to accompany the product
-from rights to the wording itself. Record the applicable permissions
-for the remaining templates and composite documents by portion before
-forming an archive-wide expression. These are limits on the conclusion,
-not a finding that keeping a required notice is prohibited.
+### Complete documents in the LLVM-MinGW archives
+
+The [document comparison](../../tools/rust-qa/prototype/msi/notice_documents.py)
+accounts for every member alongside the earlier excerpt and generated
+file checks. It puts every complete Cargo and repository file into one
+retention group. The new report extends the earlier 23 selections to
+**40** on each architecture. A group describes the copy to retain.
+Only `selectedMembers` gives a whole-member license decision. Retain
+each donor grant even if another license was chosen for the containing
+package.
+
+| Further decisions per architecture | Selection and scope |
+| --- | --- |
+| 3 | AGPL-3.0-only for the project's account of the [libc changes](../../rust/audit/notices/libc-resolution.md), [reduced sources](../../rust/audit/notices/reduced-sources.md) and arrangement of the [kit records](../../tools/rust-qa/kit-sources.json). This does not claim copyright in individual checksums. |
+| 6 | MIT for the linebender_resource_handle AUTHORS, the [Tectonic header](cargo-notice-review-982ec3a9.md#two-additional-multi-range-checks) and cfg_aliases NOTICES, the earlier unicode-bidi AUTHORS and COPYRIGHT and the tracing-core once_cell credit. Keep both Tectonic and Katharos attributions and both tracing-core and once_cell grants. |
+| 3 | Apache-2.0 for winit's attribution document, the [Fiat authors](rw02-combined-notices.md#fiat-authors-for-ring-01714) and Finagle's NOTICE. Preserve the Thrift attribution. The winit grant covers the descriptive text. The linked CC BY-SA keyboard graphic is absent. |
+| 3 | FTL for the [FreeType overview, ftcalc header and FTL.TXT](cargo-notice-freetype.md#original-notices). Section 0 includes original documentation. Section 2 requires the license document unchanged, preservation of original copyright, recorded changes and the binary acknowledgement. The GPL alternative itself still has its verbatim-copy permission. |
+| 1 | BSD-3-Clause for the 2017 Chromium header with simd-adler32. Keep its Google LLC condition separate from AccessKit's Google Inc. condition. |
+| 1 | Unicode-3.0 for the UCD 16.0.0 readme accompanying the data files. Preserve the Unicode notice and marks. [Unicode License v3](https://www.unicode.org/license.txt) includes associated documentation. The [terms of use](https://www.unicode.org/copyright.html) treat standards and chart publications separately. |
+
+**Package context.** The 499-byte [ring index](cargo-math-resolution.md#ring-grant-scope)
+belongs to the [original Cargo package](https://static.crates.io/crates/ring/ring-0.17.14.crate).
+The publisher explicitly listed the index and its four referenced files
+in `package.include`. [Cargo's license field](https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields)
+describes the package. Keep the index unchanged with the Apache-2.0 AND
+ISC package and all four documents. The index distinguishes ISC for
+new code, file-specific terms for BoringSSL and two options for
+once_cell. It supplies no separate choice for adapting the index itself.
+For Granit retain the inherited and current notices, including both
+licenses for each earlier contributor and Bourumir Wyngs' credit.
+The observer checks both sets of four against the respective package's
+own notice list. An unrelated archive member with a similar grant fails.
+
+| Whole Cargo files by treatment | x64 | ARM64 |
+| --- | ---: | ---: |
+| Selected files outside the composites | 19 | 19 |
+| Composite documents including the Tectonic notice | 9 | 9 |
+| Apache bodies and separate header-only files | 173 + 3 | 172 + 3 |
+| MIT bodies | 200 | 199 |
+| Unicode bodies including 18 with additional IBM credit | 20 | 20 |
+| ISC templates and two distinct plural disclaimers | 4 + 2 | 4 + 2 |
+| BSD-3-Clause, BSD-2-Clause, 0BSD | 6 + 2 + 1 | 6 + 2 + 1 |
+| Zlib, Unlicense and Boost | 7 + 2 + 1 | 7 + 2 + 1 |
+| **Total** | **449** | **447** |
+
+**Template controls.** Preserve all source bytes. Comparisons normalize
+only the differences described here and the Apache comparison above.
+
+- Of the standalone MIT copies, 182 or 181 have the standard body,
+  15 omit the final period, two bytemuck copies explicitly retain the
+  next paragraph and one once_cell text uses singular AUTHOR. Preserve
+  every original credit, including separate authors for copies without
+  a leading copyright. Ten repository copies also match the standard
+  body, removing the C comment wrapper for RenderDoc.
+- [ISC grants permission to reuse the license wording](https://www.isc.org/licenses/).
+  The four matched bodies replace ISC as warranty subject with THE
+  AUTHOR. The observer compares the complete body after whitespace,
+  quotation and subject normalization. The publisher's permission is
+  external evidence. The software grants still require the copyright
+  and permission notices. Preserve the separate plural disclaimers
+  of webpki and untrusted in their original forms.
+- Both [Boost texts](https://www.boost.org/LICENSE_1_0.txt) match
+  byte for byte. Preserve them in full. The object-only exception
+  cannot excuse removing notices from documents. The two
+  [Unlicense copies](https://unlicense.org/UNLICENSE) match after
+  replacing HTTP with HTTPS. The 39 lines of Unicode terms agree
+  with the publisher's version after accounting for the copyright
+  periods. Keep the extra ICU and IBM credit at lines 41–46.
+- The [CC0 legal code](https://creativecommons.org/publicdomain/zero/1.0/legalcode.txt)
+  matches exactly. For [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode.txt)
+  only the introductions and trailing whitespace differ. Two tabs
+  correspond to four spaces each, an underscore in the considerations
+  heading corresponds to a space and the publisher adds a blank line.
+  The observer verifies both complete texts by digest. Apply CC0-1.0
+  to those two legal texts alone under the policy above.
+- The two [SIL OFL copies](https://openfontlicense.org/documents/OFL.txt)
+  match from the license title onwards after folding whitespace and
+  normalizing quotation marks. Keep each file with the copyright
+  records of its fonts in the manifest, including Adobe's CJK credit.
+  [OFL FAQ §§1.10 and 8.4](https://openfontlicense.org/ofl-faq/)
+  distinguish supplying the full OFL with a font from reusing SIL's
+  copyrighted wording in a different license.
+
+**Composite documents.** In addition to the 20 credit files, the
+observer records 50 consecutive spans in 12 documents. It records
+four more in the [embedded x64 division notice](windows-division-notice.txt)
+when present. The original `c77a5a00` and `af03720d` ZIPs have no
+such entry. Each span includes original whitespace and final line
+endings. Keep the project introduction with the 2018 Apache credit,
+the 2013 source BSD conditions and the 2014 article BSD conditions.
+
+- Preserve both atomic-waker grants, the Tectonic introduction and MIT
+  notice, and each of the three MIT and two Apache copies in type-map.
+  In libm retain the MIT grant, Apache contributor terms and remaining
+  notice. Lines 228–256 match dpi's libm lines 23–51 exactly. Retain
+  the musl, CORE-MATH and individual authors' credits.
+- Keep the two package indexes above. In ring's `LICENSE-BoringSSL`
+  retain the Apache body and both BSD-3-Clause texts. The
+  [original support appendix](https://github.com/google/boringssl/commit/72bc2328b104dde7a60d0b513c5ea95e73d5ca18)
+  survives unchanged in the [Apache-2.0 revision](https://github.com/google/boringssl/commit/33d1049b1f730d2725bb09b2256fd5fe4c46b17e)
+  and the entire latter file matches ring's copy. Apply the project's
+  Apache terms to the introductions at lines 205–211 and 241–245.
+  The references to tests and build infrastructure do not establish
+  inclusion of Go or Chromium software in a Windows executable.
+- Keep each LLVM exception with the full Apache text. Preserve the
+  third-party guidance and historical Illinois notices, plus libunwind's
+  alternative MIT text. The MinGW runtime file has 12 spans. Keep ZPL,
+  getopt, gdtoa, both Sun, musl and Wine conditions and the original
+  [runtime credits](mingw-rights.md). The
+  [packaging instructions](https://github.com/mingw-w64/mingw-w64/blob/6bbf64ca2c67b4571e8bd46024f6cdfe2f9c4875/COPYING.MinGW-w64/COPYING.MinGW-w64.txt#L4-L21)
+  explicitly allow copying the [complete file](https://github.com/mingw-w64/mingw-w64/blob/6bbf64ca2c67b4571e8bd46024f6cdfe2f9c4875/COPYING.MinGW-w64-runtime/COPYING.MinGW-w64-runtime.txt)
+  into a binary package. This covers keeping the commentary at lines
+  209–221 in that context. It grants no BSD permission for Cephes code.
+
+### Donor passages in the primary MIT set
+
+The `MIT-primary` treatment names the containing package's choice.
+The extended comparison fixes the set of 186 excerpt names and
+records three more specific decisions in `donorExcerpts` on each
+architecture. Preserve the original delta and apply these decisions
+to the identified passages. Offsets below count bytes from zero
+in the named donor source. Notice line numbers start at one.
+
+| Prefix | Comparison and treatment |
+| --- | --- |
+| `d71cf1f002d` | All 2,319 bytes of the trie explanation from read-fonts' `scripts/gen_agl.py` match FreeType's `glnames.py` starting at byte 93,220. Select FTL. Preserve the [original terms](https://github.com/freetype/freetype/blob/80a507a6b8e3d2906ad2c8ba69329bd2fb2a85ef/docs/FTL.TXT) in [samples-8.md](../../rust/audit/notices/samples-8.md#freetype) lines 248–416 and the copyright, change and binary credits at lines 133–147. |
+| `d45973124e8` | All 49 bytes of the input line in url's test data match web-platform-tests' `urltestdata.json` starting at byte 46,766. Retain the complete BSD-3-Clause grant at [portable-source-credits.md](../../rust/audit/notices/portable-source-credits.md#web-platform-tests) lines 260–270. |
+| `e8c837bd79b` | Lines 5 and 6 of the 446-byte comment in read-fonts' `src/ps/encoding.rs` reproduce two Adobe mappings after removal of indentation and the Rust comment prefix. The 21 and 15 bytes occur at offsets 50,161 and 64,833 in `glyphlist.txt`. Select MIT AND BSD-3-Clause for the comment and mappings together. Keep Adobe's terms in [samples-8.md](../../rust/audit/notices/samples-8.md) lines 97–130. |
+
+A fourth check **retains the MIT choice**. The entire 97-byte
+`ccbfba72d4c` line in [read-fonts](https://github.com/googlefonts/fontations/blob/cd4aaef57887dd1d8a5875e38c406843e66c9cab/read-fonts/src/tables/post.rs#L103)
+also appears in the [original 2022 table](https://github.com/googlefonts/fontations/blob/100dc09b0d1d5cc36bc838514058d0b42c092fa3/font-tables/src/tables/post.rs#L155)
+under the [original dual license](https://github.com/googlefonts/fontations/blob/100dc09b0d1d5cc36bc838514058d0b42c092fa3/font-tables/Cargo.toml#L5).
+[Apple's Format 1 table](https://developer.apple.com/fonts/TrueType-Reference-Manual/RM06/Chap6post.html)
+fixes the eight names at indices 137–144. The full sequence of 258 names
+agrees with both linked Fontations revisions. [OpenType](https://learn.microsoft.com/en-us/typography/opentype/spec/post#version-10)
+requires the same ordering. FreeType's `glnames.py` lines 93 and 96
+contain those names in different formatting. Standard order alone
+gives no reason to extend FreeType's license to the Rust line.
+Similarly a URL in a comment cannot by itself establish copying an
+answer from the linked page. These positive comparisons cannot establish
+sole authorship of the other 182 excerpts.
+
+**Boundary of the decision.** Several licenses require shipping their
+texts intact. Permission to modify a license template independently is
+not a prerequisite for doing so. The remaining question is which terms
+apply to all material in the installed ZIP, including donor excerpts
+and the combined documents. For example OFL §2 requires retaining the
+font notice, while SIL reserves rights in the license wording itself.
+A final SPDX expression may combine several grants. It must distinguish
+permissions covering the included texts from those governing software
+described by them. Preserve the required notices and `NOASSERTION`
+for the archive pending that mapping. A catch-all LicenseRef would
+obscure missing evidence. SPDX §10.2 requires the actual text or a
+short reference found in the material.
 
 ### Reproduce the composition review
 
@@ -536,10 +692,26 @@ done
 cmp "$out/1.json" "$out/2.json"
 jq -e '.distributionApproved == false and all(.targets[];
   .proposedFile.licenseConcluded == "NOASSERTION" and (.proposedFile.licenseComments | length) > 0
-  and (.furtherCargoTexts | length) == 41 and (.selectedMembers | length) == 23
+  and (.furtherCargoTexts | length) == 41 and (.selectedMembers | length) == 40
+  and (.accompanyingIndexes.ring.retain | length) == 5
+  and (.accompanyingIndexes.granit.retain | length) == 5
+  and (.legalCodes | length) == 2 and (.donorExcerpts | length) == 3
+  and ([.compositeParts[][]] | length) == (if .comparison.added["repository/docs/rust/windows-division-notice.txt"] then 54 else 50 end)
   and (.apacheIdenticalFiles | length) == 10)' "$out/1.json"
-jq '.targets[] | {comparison, apacheOccurrences, openIndex}' "$out/1.json"
+jq '.targets[] | {comparison, apacheOccurrences, accompanyingIndexes,
+  cargo: (.cargoDocuments | map_values(length)),
+  repository: (.repositoryDocuments | map_values(length)),
+  spans: ([.compositeParts[][]] | length)}' "$out/1.json"
 ```
+
+The extended report replaces the old `openIndex` field with
+`accompanyingIndexes` and adds the groups, source references and
+portions above. Its bytes differ from historical composition reports.
+Keep the earlier reports intact. Both runs against each historical
+pair reproduced the same new report using the original delta inputs.
+To reproduce the original `c77a5a00` aggregate report digest, supply
+the archived original `composition.json` or run the comparison from
+`1edbda7a`. Preserve the exact input revision and existing checksums.
 
 For `c77a5a00` both runs confirmed **1,643 x64 and 1,640 ARM64 identical
 uncompressed members** relative to `af03720d`, the three regenerated
@@ -548,3 +720,44 @@ The observer also requires identical excerpt decisions. Replaying
 `af03720d` itself must give zero changes and additions. The initial
 in-memory checks used synthetic successor files and authenticated
 historical evidence. They did not run the new installers.
+
+To verify the donor offsets independently, keep `out` from the last
+command. This additional check needs curl, network access to the three
+pinned public sources and GNU sha256sum. The files are read as bytes.
+Do not run the downloaded script. Expect three matching file hashes
+and four matching ranges shared by both architectures.
+
+```bash
+(
+  set -euo pipefail
+  cd "$out"
+  raw=https://raw.githubusercontent.com
+  curl -fsSL "$raw/freetype/freetype/80a507a6b8e3d2906ad2c8ba69329bd2fb2a85ef/src/tools/glnames.py" -o glnames.py
+  curl -fsSL "$raw/web-platform-tests/wpt/befe66343e5f21dc464c8c772c6d20695936714f/url/resources/urltestdata.json" -o urltestdata.json
+  curl -fsSL "$raw/adobe-type-tools/agl-aglfn/4036a9ca80a62f64f9de4f7321a9a045ad0ecfd6/glyphlist.txt" -o glyphlist.txt
+  sha256sum -c - <<'SUM'
+29a58c2e66b2b516789c238377b6a209311c9fa1ccdc7ed3186fa17f0c9a834e  glnames.py
+3f71e188f21f6cc0bbc25c7f6cc997fe2847de6893262c8bee539778e46117d2  urltestdata.json
+a3b2f61ced9f3644cc0d4ecde5c59df34ca286c689d9484a43a710a81c466789  glyphlist.txt
+SUM
+  python3.13 -IB - <<'PY'
+from hashlib import sha256
+import json
+from pathlib import Path
+targets = json.loads(Path('1.json').read_bytes())['targets']
+rows = targets['x64']['donorExcerpts']
+assert rows == targets['arm64']['donorExcerpts']
+assert {r['source'] for r in rows.values()} == {'glnames.py', 'urltestdata.json', 'glyphlist.txt'}
+count = 0
+for row in rows.values():
+    data = Path(row['source']).read_bytes()
+    for part in row['ranges']:
+        start = part['offset']
+        body = data[start:start + part['length']]
+        assert len(body) == part['length'] and sha256(body).hexdigest() == part['sha256']
+        count += 1
+assert count == 4
+print(count, 'donor ranges matched')
+PY
+)
+```

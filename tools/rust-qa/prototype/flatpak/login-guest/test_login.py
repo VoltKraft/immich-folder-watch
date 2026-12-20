@@ -491,6 +491,19 @@ class Login(unittest.TestCase):
             with self.assertRaises(ValueError):
                 sources.package_record(other, fresh, bundle.stat().st_size)
 
+    def test_division_candidate_against_its_own_receipt(self):
+        path, pin = sources.package(sources.DIVISION_REVISION)
+        self.assertEqual(path.parent.parent.name, "cloud-50623587776")
+        self.assertEqual(pin["commit"], "c0b60abe71e410e2433f87d92bdb0c9f811e955f10a5de2367b7e50222f9ccaa")
+        self.assertEqual(pin["images"], {
+            "immich-folder-watch": "48a565eb26bcd117da42f923893bb0b9c4ba551aeab95bda5526718a6be2a5d7",
+            "immich-folder-watch-worker": "09c7ad5313845671d0adf899dd82d874fa9e4d9f4b1cb79b5cd7f28f484d9007",
+        })
+        receipt = json.loads(path.with_name("build.json").read_bytes())
+        with self.assertRaises(ValueError):
+            sources.package_record(sources.RUNTIME_REVISION, receipt, path.stat().st_size)
+        self.reject_mixed_package(sources.DIVISION_REVISION, sources.RUNTIME_REVISION)
+
     def test_runtime_candidate_against_its_own_receipt(self):
         path, pin = sources.package(sources.RUNTIME_REVISION)
         self.assertEqual(path.parent.parent.name, "cloud-50553290308")

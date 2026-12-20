@@ -40,9 +40,9 @@ class WorkerRefusalTests(unittest.TestCase):
                 source = root/'input'
                 source.write_bytes(b'fixture')
                 old = dict(revision='07e3a7efc245916cccf2236985b6cb91d56fd93c', sdkSha256=disc.EXPECTED['wix.nupkg'])
-                new = (dict(revision=disc.CREDITS_REVISION, sdkSha256=disc.SOURCE_SDK, sourceBinder=disc.SOURCE_BINDER,
+                new = (dict(revision=disc.DIVISION_REVISION, sdkSha256=disc.SOURCE_SDK, sourceBinder=disc.SOURCE_BINDER,
                             applicationTarget='x86_64-pc-windows-gnullvm',
-                            processGuard={'revision': disc.CREDITS_REVISION}) if guarded else
+                            processGuard={'revision': disc.DIVISION_REVISION}) if guarded else
                        dict(revision='earlier', sdkSha256=disc.EXPECTED['wix.nupkg']))
                 pair = dict(verify_pair=Mock(return_value={'old': old, 'new': new}), verify_payload=Mock())
                 with patch.object(disc.runpy, 'run_path', return_value=pair), patch.object(disc, 'create_evidence_disk'):

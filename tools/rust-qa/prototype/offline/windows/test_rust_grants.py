@@ -42,6 +42,15 @@ class GrantTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Different math'):
             G['math_grants'](texts)
 
+    def test_only_exact_x64_delivery_counts_as_installed(self):
+        def observe(label, data):
+            return G['accompanying'](label, self.division, {'additions': {}}, installed=data)
+        self.assertTrue(observe('x64', None)['separateFromInstaller'])
+        self.assertFalse(observe('x64', self.division)['separateFromInstaller'])
+        for label, data in [('x64', self.division[:-1]), ('arm64', self.division)]:
+            with self.assertRaisesRegex(ValueError, 'installed division'):
+                observe(label, data)
+
     def test_distinct_division_paths_require_complete_accompanying_material(self):
         for label in ('x64', 'arm64'):
             builtins = {'additions': {}}

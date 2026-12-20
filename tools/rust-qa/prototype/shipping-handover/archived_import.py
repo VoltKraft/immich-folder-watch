@@ -13,6 +13,7 @@ import zipfile
 
 WORKER = Path('/candidate/immich-folder-watch-worker')
 WORKERS = {
+    '35097ab0763ca096a4f72f31693caed26507bf6c': '09c7ad5313845671d0adf899dd82d874fa9e4d9f4b1cb79b5cd7f28f484d9007',
     'c77a5a00379ad3899d7860458a85ad81f07f77d2': 'e0db9126197c80eab6e2ab64784827a6b18e3503c62d3d7d9e653cfe3194b5d2',
     'af03720db80a6bea63d3183c8def3a8851b4f468': 'dacdd617adbb78b939f6d0eaca11e28cd3499a864ee5f24fd5d24fc4aa95e955',
     '07e3a7efc245916cccf2236985b6cb91d56fd93c': 'eeb322300b685aff6f16ce06bb6df38fe0f451fc6093be9b0ed6659e1fed7dfb',

@@ -28,14 +28,16 @@ class InstalledCredits(unittest.TestCase):
             for n in range(10):
                 (installed / str(n)).write_bytes(b'fixture')
             notices = installed / 'third-party-notices.zip'
-            values = dict(revision=disc.CREDITS_REVISION, productCode='{27A4BE4E-E6FF-5C4D-AF6B-011A8750E4C7}',
-                          sdkSha256=disc.SOURCE_SDK, sourceBinder=disc.SOURCE_BINDER, version='0.2.2508',
+            values = dict(revision=disc.DIVISION_REVISION, productCode='{F1C88DA4-F61B-577C-8FC6-FE87C4E0C8BC}',
+                          sdkSha256=disc.SOURCE_SDK, sourceBinder=disc.SOURCE_BINDER, version='0.2.2511',
                           architecture='x64', applicationTarget='x86_64-pc-windows-gnullvm',
                           eventMessages=dict(name=dll.name, sha256=disc.sha(dll)))
             root_dir = disc.HERE.parents[3]
             extra = runpy.run_path(str(root_dir/'tools/rust-qa/prototype/gnullvm_notices.py'))['HASHES']
+            division = 'docs/rust/windows-division-notice.txt'
             for fault in ('none', 'missing', 'changed', 'ambiguous', 'missing-runtime', 'changed-llvm',
-                          'missing-rust', 'changed-tlp'):
+                          'missing-rust', 'changed-tlp', 'missing-division', 'changed-division',
+                          'ambiguous-division', 'renamed-division', 'missing-index', 'unlisted', 'duplicate-line'):
                 with self.subTest(fault=fault):
                     with zipfile.ZipFile(notices, 'w') as archive:
                         for path in (*extra, 'rust/audit/notices/rust-runtime-credits.txt',
@@ -51,6 +53,21 @@ class InstalledCredits(unittest.TestCase):
                             if fault == 'changed-llvm' and path.endswith('libunwind-LICENSE.TXT'):
                                 data += b'changed'
                             archive.writestr('repository/' + path, data)
+                        if fault != 'missing-index':
+                            line = 'repository/' + division + '\n'
+                            entries = 0 if fault == 'unlisted' else 2 if fault == 'duplicate-line' else 1
+                            archive.writestr('NOTICE.txt', 'Attributions\n' + line * entries)
+                        if fault != 'missing-division':
+                            name = 'repository/' + division
+                            data = (root_dir/division).read_bytes()
+                            if fault == 'changed-division':
+                                self.assertIn(b'Copyright (c) 2013, Jacob Wells', data)
+                                data = data.replace(b'2013, Jacob Wells', b'2013')
+                            if fault == 'renamed-division':
+                                name = name.upper()
+                            archive.writestr(name, data)
+                            if fault == 'ambiguous-division':
+                                archive.writestr(name.replace('/', '\\'), data)
                         for crate in ('pxfm', 'vello'):
                             path = f'rust/audit/notices/{crate}-credits.txt'
                             contents = (root_dir/path).read_bytes()

@@ -17,10 +17,16 @@ FIRST_MINGW_PACKAGE = '1bf61ddd60de03bd68c4dc9e51917e889dd453d37d91bb61611637847
 FIRST_MINGW_PAIR = {'immich-folder-watch.exe': '1e53f114ddd5cd4484321454d99328c1fd091a8b1fd952489b240efdb804d893',
                     'immich-folder-watch-worker.exe': '13cae3f99c26895c2604b1b0de7ccef5a9191471c255095b18190e348189922b'}
 
-REVISION = 'c77a5a00379ad3899d7860458a85ad81f07f77d2'
-PACKAGE = '93571566818f82bcd888545c485675085a607e3450ea3aebc7053ad8a8641fb6'
-PAIR = {'immich-folder-watch.exe': 'a317e5e7d9ece0b9a8ccc5148da70ddefd5b6ab0ecf74caa6ac999a8ebb239cd',
-        'immich-folder-watch-worker.exe': '527050a12ec65331b7b684056372801b890bd2238adb36f6e01ff26a176262ac'}
+# Last candidate with an external division notice.
+RUNTIME_CREDITS = 'c77a5a00379ad3899d7860458a85ad81f07f77d2'
+RUNTIME_CREDITS_PACKAGE = '93571566818f82bcd888545c485675085a607e3450ea3aebc7053ad8a8641fb6'
+RUNTIME_CREDITS_PAIR = {'immich-folder-watch.exe': 'a317e5e7d9ece0b9a8ccc5148da70ddefd5b6ab0ecf74caa6ac999a8ebb239cd',
+                        'immich-folder-watch-worker.exe': '527050a12ec65331b7b684056372801b890bd2238adb36f6e01ff26a176262ac'}
+
+REVISION = '35097ab0763ca096a4f72f31693caed26507bf6c'
+PACKAGE = 'bec73d5dcb9fbfe94b649ccc6e013b4f160e2572910a2240a35ef7db25eda13b'
+PAIR = {'immich-folder-watch.exe': '8d6b9d96a3addc3fa0ff36d74abf59380ff5ce0ad5d959e4f3ef126fcdaf6841',
+        'immich-folder-watch-worker.exe': '1f2fa46cab94fcae8b50fd3fde350c22e3d3a67e634da98cd40ab05dc4af9d25'}
 
 # The excluded worker is retained only for historical comparisons.
 STOP_CONTROL = '56a250079d0ebbe4f2751c9714648ad801ea706e'
@@ -49,6 +55,7 @@ PREVIOUS_PAIR = {'immich-folder-watch.exe': '29b1bd67475950f7b6495b785ac21261872
                  'immich-folder-watch-worker.exe': 'd0de8ff8b87da88940e57c08a8abc33734a01985e44b2032f3c18446724d4b19'}
 
 PACKAGES = {REVISION: (PACKAGE, PAIR),
+            RUNTIME_CREDITS: (RUNTIME_CREDITS_PACKAGE, RUNTIME_CREDITS_PAIR),
             FIRST_MINGW: (FIRST_MINGW_PACKAGE, FIRST_MINGW_PAIR),
             PREVIOUS_MSVC: (PREVIOUS_MSVC_PACKAGE, PREVIOUS_MSVC_PAIR),
             STOP_FIX: (STOP_FIX_PACKAGE, STOP_FIX_PAIR),

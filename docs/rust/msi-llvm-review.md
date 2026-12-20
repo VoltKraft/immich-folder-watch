@@ -1,5 +1,58 @@
 # LLVM-MinGW installer license review
 
+## Division credits at 35097ab0
+
+Use the [0.2.2511 packages](candidate-35097ab0.md) and
+[authenticated archive list](candidate-35097ab0.sha256).
+**No distribution approval.** Each original SPDX companion still has
+nine conclusions among twelve installed files. The [comparison](../../tools/rust-qa/prototype/msi/llvm_review.py)
+keeps the original documents intact and records scoped selections
+alongside the four remaining `NOASSERTION` fields per architecture.
+
+| Scope | New evidence at this revision | Remaining work |
+| --- | --- | --- |
+| [Editor](msi-editor-terms.md) | 54 arrays and 1,300 HLSL strings identified per PE. Two control passes distinguished three discarded contributions using eight entry points and 339 language rows. | Trace remaining optimized ports and font adaptations to retained code. Preserve the upstream grants for the source kits even where an input was discarded. |
+| [Worker](msi-worker-terms.md) | 126 x64 and 127 ARM64 linked Cargo libraries. Removing or emptying seven headers preserved all 34 compiled native objects. Twelve prebuilt x64 objects matched separately. | Reconcile remaining optimized Rust and generated code with the selected terms. Include build inputs, changes and Corresponding Source in the recipient test. |
+| [Notice ZIP](msi-notice-terms.md#complete-documents-in-the-llvm-mingw-archives) | 1,649 x64 and 1,645 ARM64 members. 40 whole-member selections, three donor-specific decisions and 54 or 50 spans in composite files. | Keep permissions for complete documents separate from permissions for quoted code. Map outstanding donor passages and conditions on the composite documents before proposing terms for the collection. |
+| [MSI](../../tools/rust-qa/prototype/msi/installer_terms.py) | Both original links, cabinet, template, builders, starter, message resource and embedded action checked against the companion and source evidence. | Carry the conditions on each work through the actual transfer. Revisit the aggregate after the three file decisions and [operator checks](#package-decision-and-operator-checks). |
+
+**Division routines.** The current x64 portable and cabinet copies
+contain the same notice archive. It includes exactly one indexed
+[division notice](windows-division-notice.txt) under
+`repository/docs/rust/`, 4,012 bytes, SHA-256
+`98f5cf62d06475ed574207a73c0abafd645e37dcec46eb810b25d6ad1c71465c`.
+Preserve the [two BSD texts and the 2018 Aaron Kutch attribution](windows-rust-std.md#accompanying-division-notice).
+Keep the separate reference for ARM64's Apache credit and for the
+previous x64 packages. The x64 member is absent on ARM64. Both
+architectures retain all 94 Rust texts or excerpts, ten dated lines,
+the IETF Trust reference and the grant for the ABNF.
+
+**Programs and package.** For each program we checked the project
+root's Cargo decision against the portable declaration, target and
+actual image digest. Apply `AGPL-3.0-only` to the combined program
+under [sections 5(c), 6 and 7](../../LICENSE), preserving the component
+conditions. The final paragraph of section 5 leaves independent works
+in an aggregate under their own licenses. The same project choice
+applies to the original packaging code and the first-party guard.
+
+The package verification code covers 13 `CONTAINS` members. They are
+the twelve installed files and `Binary.IfwProcessGuard`. The four
+remaining companion rows are sources and a receipt. The observer
+checks those separately against the companion bytes. Of the nine
+resolved installed files, five factual records use `NONE`, the AGPL
+document uses `LicenseRef-FSF-Verbatim`, and the starter, README and
+message library use the project license.
+
+[SPDX §7.13](https://spdx.github.io/spdx-spec/v2.3.1/package-information/#713-concluded-license-field)
+and [§8.5](https://spdx.github.io/spdx-spec/v2.3.1/file-information/#85-concluded-license-field)
+allow a reviewer to withhold a conclusion. The scoped decisions above
+do not establish all conditions on either complete executable, the
+notice collection or the entire installer. Use [AND](https://spdx.github.io/spdx-spec/v2.3.1/SPDX-license-expressions/#d43-conjunctive-and-operator)
+only for applicable simultaneous conditions. Preserve the actual text
+for each local reference under [§10.2](https://spdx.github.io/spdx-spec/v2.3.1/other-licensing-information-detected/#102-extracted-text-field).
+An incomplete list of licenses detected in source files would also
+include options and code absent from the shipped works.
+
 ## Runtime credits at c77a5a00
 
 Use [the four private packages](candidate-c77a5a00.md) from
@@ -41,8 +94,8 @@ with both programs and the MSI. The file accompanies the private transfer
 outside the MSI. It preserves the 2013 Jacob Wells source notice, the
 2014 article attribution, the two BSD conditions and the upstream
 Apache credit. See the [archived source comparison](windows-rust-std.md#accompanying-division-notice).
-A standalone copy of the MSI omits this material. Carry it into the
-next x64 packaging change and recheck delivery before external use.
+A standalone copy of the 0.2.2508 MSI omits this material.
+[The 0.2.2511 x64 pair](#division-credits-at-35097ab0) includes it.
 
 ### Decisions by program
 
@@ -203,7 +256,7 @@ Keep the declared license for project code. A decision for the package
 requires accounting for the unresolved materials in all three files,
 documenting the chosen rights and delivering the applicable notices and
 corresponding sources with reproducible build instructions. Confirm
-the [recipient and local checks](candidate-c77a5a00.md) on the exact
+the [recipient and local checks](candidate-35097ab0.md) on the exact
 version. Re-evaluate the package conclusion after those checks.
 `CC0-1.0` for SPDX metadata cannot cover the bundled third-party works.
 
@@ -217,13 +270,19 @@ from a successful build.
 
 ## Reproduce the comparison
 
-Use Linux x64 and Python 3.13. Complete the [transfer verification](candidate-c77a5a00.md#verify-the-transfer)
-and [cabinet readback](candidate-c77a5a00.md#check-the-product-without-installing-it)
+Use Linux x64 and Python 3.13. Complete the [transfer verification](candidate-35097ab0.md#verify-the-transfer)
+and [cabinet readback](candidate-35097ab0.md#check-the-product-without-installing-it)
 first. Use the current observer checkout, restored GUI and worker source
 caches, and the original package revision for both builds. Set `reports`
 to a new private directory and `archives` to the verified original Actions
 ZIP directory. Preserve the following evidence.
 
+- Retain both [generated import reports](../../tools/rust-qa/prototype/msi/rebuild-imports.md).
+  The earlier `imports.json` (SHA-256
+  `a669a8ec018df80286693495e934f51bdbc5892ec120a3e770eba2b8461c1bb9`)
+  supplies only the guard comparison here. Use `starter.json`
+  (`77170df439d08b5a4e7c2e754954b2bbb9c81c1a31587a14cdba42c34dfd7dff`)
+  for the two current launchers.
 - Produce `crt.json`, `unwind.json` and `worker-native.json` following
   the [object checks](mingw-rights.md#repeat-the-worker-object-comparison).
   Use the new compiler archives for the current products and the prior
@@ -237,13 +296,17 @@ ZIP directory. Preserve the following evidence.
   and [composition.json](msi-notice-terms.md#reproduce-the-composition-review).
   The previous delta and worker review are under `baseline-af03720d` in
   the private evidence. Keep these out of the current target reports.
-- Keep the two [independent build directories](windows-gnullvm.md#independent-compiler-comparison-at-c77a5a00)
+- Keep the two [independent build directories](windows-gnullvm.md#independent-compiler-comparison-at-35097ab0)
   available as `x64` and `arm64`, each containing `gnu-build` and
   `result`. Preserve the original `.d` files below the build roots.
+- Produce `worker-cargo-x64.json`, `worker-cargo-arm64.json` and
+  `worker-headers.json` with the [worker checks](msi-worker-terms.md#reproduce-the-worker-checks).
+  Keep these in `reports`. Use a separate private output directory
+  for `results`.
 
 ```bash
 m=tools/rust-qa/prototype/msi
-revision=c77a5a00379ad3899d7860458a85ad81f07f77d2
+revision=35097ab0763ca096a4f72f31693caed26507bf6c
 cp docs/rust/windows-division-notice.txt "$reports/"
 python3.13 -IB -m unittest discover -s "$m"
 python3.13 -IB "$m/windows_attributions.py" "$revision" "$archives" \
@@ -253,13 +316,21 @@ sha256sum "$results/review.json"
 jq -e '.distributionApproved == false and (.targets | length) == 2 and
   all(.targets[]; (.openFiles | length) == 3 and .licenseDeclared == "AGPL-3.0-only"
   and .licenseConcluded == "NOASSERTION"
+  and (.packageEvidence.installed | length) == 12
+  and (.packageEvidence.companionOnly | length) == 4
+  and .packageEvidence.installerOnly.licenseConcluded == "AGPL-3.0-only"
+  and all(.programs[]; .combinedWork.license == "AGPL-3.0-only")
   and (.attributionSearch | length) == 10 and all(.attributionSearch[]; length > 0)
   and all(.programs[]; (.rustRuntime.libraries | length) == 20
     and .rustRuntime.openSourceComparisons == []))' "$results/review.json"
 ```
 
-Expect the [recorded review hash](candidate-artifacts.md#runtime-credits-at-c77a5a00)
-and `true`. For the earlier `af03720d` pair use only its seven original
+Expect the [recorded review hash](candidate-artifacts.md#division-credits-at-35097ab0)
+and `true`. Use the resulting `review.json` in the
+[editor comparison and control links](msi-editor-terms.md#repeat-the-comparison).
+For `c77a5a00` preserve the archived composition report to reproduce
+the [earlier digest](candidate-artifacts.md#runtime-credits-at-c77a5a00).
+For the earlier `af03720d` pair use only its seven original
 reports and supplements with its own packages and full revision.
 Its comparison still returns SHA-256
 `593734e210b957937df9e1ecc7515093e64cf3425e8592b70293881cff1d8767`.

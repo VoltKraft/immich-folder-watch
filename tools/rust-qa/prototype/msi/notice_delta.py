@@ -31,6 +31,9 @@ LITERALS = {'c49f569c0e5': b'    Copyright,\n', 'fe2a9644580': b'    "COPYRIGHT"
 UNICODE = 'repository/tools/rust-qa/legacy/licenses/Unicode-LICENSE.txt'
 NATIVE = notice_portions.AUDIT + 'native-supplement.md'
 RUNTIME = notice_portions.AUDIT + 'rust-runtime-credits.txt'
+DIVISION = 'repository/docs/rust/windows-division-notice.txt'
+DIVISION_SHA = '98f5cf62d06475ed574207a73c0abafd645e37dcec46eb810b25d6ad1c71465c'
+SEPARATE = 'c77a5a00379ad3899d7860458a85ad81f07f77d2'
 PORTS = notice_portions.AUDIT + 'ports-followup.md'
 # Preserve the original reports only for the reviewed pair and pre-change fixtures.
 LEGACY_PRODUCT = 'af03720db80a6bea63d3183c8def3a8851b4f468'
@@ -67,6 +70,8 @@ def inventory(notices, old, target, revision, *, synthetic=False):
     historical = revision == LEGACY_PRODUCT or (synthetic and RUNTIME not in names)
     if not historical:
         originals[RUNTIME] = notice_collections.RUNTIME
+        if target == app.candidate.APPLICATION_TARGETS['x64'] and revision != SEPARATE:
+            originals[DIVISION] = DIVISION_SHA
         require(NATIVE in earlier, 'Missing original native supplement')
     removed = {new.replace('_gnullvm-', '_msvc-') + name for name in app.native.LICENSES}
     require(len(names) == len(hashes) and hashes.keys() - earlier.keys() == originals.keys()
@@ -82,6 +87,10 @@ def inventory(notices, old, target, revision, *, synthetic=False):
     if not historical:
         marker = notice_portions.AUDIT + 'ports-17.md\n'
         require(guide.count(RUNTIME) == 1 and marker + RUNTIME + '\n' in guide, 'Different runtime credit index')
+        if DIVISION in originals:
+            require(guide.count(DIVISION) == 1 and RUNTIME + '\n' + DIVISION + '\n' in guide,
+                    'Different division credit index')
+            guide = guide.replace(DIVISION + '\n', '')
         guide = guide.replace(RUNTIME + '\n', '')
     text = '\n' + app.native.GUIDE
     require(guide.count(text) == 1 and digest(guide.replace(text, '').replace(revision, REVISION, 1).encode())
@@ -223,6 +232,8 @@ def compare(raw, old, arch, revision, *, tlp=None, synthetic=False):
         components = app.runtimes(notices, manifest, spdx, target)
         entries = excerpts(notices, old, manifest)
         records = documents(notices, old, manifest, spdx)
+        if DIVISION in added:
+            records['divisionCredits'] = dict(path=DIVISION, sha256=hashes[DIVISION])
         if RUNTIME in added:
             records['runtimeCredits'] = dict(path=RUNTIME, **notice_collections.runtime(notices.read(RUNTIME)))
             records['updatedNotice'] = dict(path=NATIVE, originalSha256=old['members'][NATIVE]['sha256'],

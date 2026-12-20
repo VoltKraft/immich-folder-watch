@@ -1,11 +1,47 @@
 # Project Status
 
-## Windows x64 division notice
+## Division credits and installer review at 35097ab0
 
-The [package generator](../tools/rust-qa/prototype/portable_sbom.py)
-now selects the [division notice](rust/windows-rust-std.md#accompanying-division-notice)
-for Windows x64. The selection, conflict and historical generator checks
-passed. Keep the previous transfer intact pending the new package checks.
+Use [all four products](rust/candidate-artifacts.md#division-credits-at-35097ab0)
+at `35097ab0763ca096a4f72f31693caed26507bf6c` with the current
+`rewrite/rust` observers. Follow the [private test commands](rust/candidate-35097ab0.md).
+**Windows x64 and GNOME 51 x64 native acceptance are not run.** Use
+`c77a5a00` for both x64 upgrades. Exclude `56a25007`, `e21ffcf5` and
+`df6299b1`. Both experimental ARM64 package builds passed.
+
+- All 22 Actions archives and the separate Windows workspace matched.
+  The self-compiled WiX 6.0.2 SDK produced byte-identical MSI 0.2.2511
+  files on two links per target. Independent readback reproduced both
+  companions. The x64 offline recipe matched. The disconnected rebuild,
+  real installation and standalone 0.1.4 trial remain local. The system
+  UCRT upgrade from 0.2.2508 staged without a VC installer. PowerShell
+  on Linux checked twelve payload files, 13 notice hashes and the
+  single index entry. Keep the [division notice](rust/windows-division-notice.txt)
+  with the predecessor and the ARM64 attribution. The current x64
+  portable and cabinet copies both include it.
+- [RI-AC09](rust/msi-llvm-review.md) remains open. Both installers
+  declare AGPL-3.0-only. The review distinguishes the combined
+  programs and project packaging from conditions on incorporated
+  portions. Each installer retains three unresolved file conclusions
+  and one package conclusion. The [editor links](rust/msi-editor-terms.md),
+  [worker libraries and headers](rust/msi-worker-terms.md), 40 selections
+  per [notice archive](rust/msi-notice-terms.md#complete-documents-in-the-llvm-mingw-archives)
+  and all 17 companion rows per installer were checked. The comparison,
+  composition and editor reports repeated byte for byte. Preserve
+  [host agreements](rust/wix-host-rights.md) and [operator records](rust/wix-operator-history.md)
+  separately. No distribution approval.
+- Both hosted Linux builds and GNOME tests with Immich 3.4.2 passed.
+  The x64 Flatpak reimport, six packaged-worker trials, four Stop
+  and four disconnect cases passed. OverlayFS safely refused rollback
+  in all three modes. Repeat the [signed upgrade and return](rust/candidate-checks.md#signed-update-at-35097ab0)
+  with the separate helper on the acceptance host.
+- 786 Rust tests and 248 MSI tests passed. Four ignored TLS cases
+  and the private portal test passed separately. The sixth ignored
+  test could not bind-mount the Job Notebook fixture on direct retry.
+  Repeat on a [mount-capable host](rust/candidate-35097ab0.md#gnome-x64).
+  Of 317 Windows observer cases, 308 passed. Six older record checks,
+  two Btrfs/QEMU cases and one constrained tmpfs case were skipped.
+  These checks do not establish native installation or runtime behavior.
 
 ## Runtime credits and private MSI pair at c77a5a00
 

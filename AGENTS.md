@@ -140,6 +140,10 @@ in the portable and installed x64 notice ZIP. Supply them separately
 with the c77a5a00 predecessor. Verify their [source chain](docs/rust/windows-rust-std.md#accompanying-division-notice)
 and the [ZIP composition](docs/rust/msi-notice-terms.md#spdx-file-decision-for-the-installed-zip)
 separately. Keep conclusions tied to their specific files and builds.
+Follow the [editor controls](docs/rust/msi-editor-terms.md) and
+[worker checks](docs/rust/msi-worker-terms.md) before applying conclusions
+to optimized Windows builds. Verify [installer membership](tools/rust-qa/prototype/msi/installer_terms.py)
+including the embedded action separately from the companion sources.
 Keep [prior operator use](docs/rust/wix-operator-history.md) separate.
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check

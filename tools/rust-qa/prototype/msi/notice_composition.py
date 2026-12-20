@@ -9,6 +9,7 @@ import sys
 if __name__ == '__main__':
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 import notice_delta as delta
+import notice_documents as documents
 from inventory import spdx_sha1
 from license_review import NOTICES, PROJECT, UNKNOWN, archive, digest, encode, require
 from rebuild_imports import ROOT, checked
@@ -18,13 +19,13 @@ APACHE = 'crates/encoding_rs-0.8.44/LICENSE-APACHE'
 APACHE_SHA = 'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30'
 CORE = re.compile(r'Apache License Version 2\.0, January 2004 .*?END OF TERMS AND CONDITIONS')
 TRUST = 'https://trustee.ietf.org/wp-content/uploads/IETF-TLP-4.pdf'
-RING = 'crates/ring-0.17.14/LICENSE'
+RING = documents.RING
 COMMENT = (
     'Reviewed the archive as a collection. The project grant covers its own writing. The SPDX data '
     'license covers metadata. The archive also contains software, required license copies, limited RFC '
-    'quotations and explanatory texts. The ring index assigns terms to code without specifying '
-    'which grant covers the index. The extent of rights in the collected license texts themselves '
-    'has only been established for some texts. A complete governing expression is unresolved.')
+    'quotations and explanatory texts. Preserve the ring index with the package under both '
+    'declared conditions. Permissions to reproduce templates with their packages do not establish '
+    'a single grant on all wording in the combined credit documents.')
 # Each prefix addresses a complete SHA-256 in the authenticated original worksheet.
 # These subjects describe the enclosed texts. They do not license the ZIP.
 SUBJECTS = {
@@ -89,7 +90,13 @@ def equivalence(files, old, current, previous):
     earlier.update(previous['regenerated'])
     hashes = {k: digest(raw) for k, raw in files.items()}
     revised = delta.RUNTIME in hashes
-    require(len(earlier) == previous['members'] and set(hashes) == earlier.keys() | ({delta.RUNTIME} if revised else set()),
+    additions = {delta.RUNTIME} if revised else set()
+    division = current.get('documents', {}).get('divisionCredits')
+    if division is not None:
+        require(revised and division == dict(path=delta.DIVISION, sha256=delta.DIVISION_SHA)
+                and hashes.get(delta.DIVISION) == delta.DIVISION_SHA, 'Unreviewed division notice')
+        additions.add(delta.DIVISION)
+    require(len(earlier) == previous['members'] and set(hashes) == earlier.keys() | additions,
             'Unexpected archive path changes')
     changed = {k: dict(before=v, after=hashes[k]) for k, v in earlier.items() if hashes[k] != v}
     expected = delta.GENERATED | {delta.NATIVE} if revised else set()
@@ -143,7 +150,8 @@ def composition(raw, old, record, previous):
     """Record narrow decisions for members and distinguish candidate text matches from file conclusions."""
     with archive(raw) as notices:
         files = {path: notices.read(path) for path in notices.namelist()}
-    packages = json.loads(files['manifest.json'])['packages']
+    manifest = json.loads(files['manifest.json'])
+    packages = manifest['packages']
     docs = record['documents']
     comparison = equivalence(files, old, record, previous)
     additional = unmatched(files, old, packages)
@@ -155,13 +163,29 @@ def composition(raw, old, record, previous):
     for path, row in additional.items():
         if row.get('selection') == 'MIT':
             decisions[path] = 'MIT'
-    require(len(decisions) == 23 and RING not in decisions, 'Different scoped conclusions')
+    authored = documents.authored(files, packages)
+    decisions.update({row['path']: row['selection'] for row in authored})
+    decisions.update(documents.repository_selections(files, packages))
+    require(len(decisions) == 40 and RING not in decisions, 'Different scoped conclusions')
+    splits = documents.partitions(files, docs.get('divisionCredits', {}).get('path'))
+    cargo = documents.cargo(files, old, decisions, additional, sections, splits)
+    fonts = documents.font_notices(files, manifest['fonts'])
+    repository = documents.repository(files, decisions, docs, fonts, splits, sections)
+    paths = [path for entries in [*cargo.values(), *repository.values()] for path in entries]
+    require(len(paths) == len(set(paths))
+            and set(paths).isdisjoint(record['excerpts'])
+            and set(paths) | record['excerpts'].keys() | delta.GENERATED == files.keys(), 'Unaccounted member')
+    isc = dict(permission=documents.ISC_PERMISSION, url='https://www.isc.org/licenses/',
+               comment='Applies to the ISC template only. Retain the software notices.')
     return dict(comparison=comparison, selectedMembers=decisions, rfcPassages=passages(files),
-                extractedReferences=references(files, docs),
+                extractedReferences=references(files, docs), externalTemplatePermission=isc,
                 furtherCargoTexts=additional, subjects=Counter(v['subject'] for v in additional.values()),
                 apacheSections=sections, apacheOccurrences=Counter(v for rows in sections.values() for v in rows),
                 apacheIdenticalFiles=sorted(k for k, raw in files.items() if digest(raw) == APACHE_SHA),
-                openIndex=dict(path=RING, sha256=digest(files[RING])))
+                accompanyingIndexes=documents.indexes(files, packages), authoredCredits=authored,
+                cargoDocuments=cargo, compositeParts=splits, legalCodes=documents.legal_codes(files),
+                donorExcerpts=documents.donor_excerpts(files, record['excerpts']),
+                fontCredits=fonts, repositoryDocuments=repository)
 
 
 def file_decision(document, raw):

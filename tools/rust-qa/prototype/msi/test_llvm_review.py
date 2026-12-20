@@ -5,6 +5,26 @@ import llvm_review as review
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_aggregate_requires_actual_delivery_of_the_reviewed_x64_notice(self):
+        import io
+        from zipfile import ZipFile
+        path = review.notice_delta.DIVISION
+        original = (review.ROOT / path.removeprefix('repository/')).read_bytes()
+        record = dict(path=path, sha256=review.digest(original))
+        with ZipFile(io.BytesIO(), 'w') as texts:
+            texts.writestr('NOTICE.txt', (path + '\n').encode())
+            with self.assertRaisesRegex(ValueError, 'selection'):
+                review.division_delivery(texts, {'documents': {}}, 'x64', original)
+            texts.writestr(path, original)
+            result = dict(documents=dict(divisionCredits=record))
+            self.assertEqual(review.division_delivery(texts, result, 'x64', original), original)
+            with self.assertRaisesRegex(ValueError, 'selection'):
+                review.division_delivery(texts, result, 'arm64', original)
+            with self.assertRaisesRegex(ValueError, 'evidence'):
+                review.division_delivery(texts, result, 'x64', original[:-1])
+            with self.assertRaisesRegex(ValueError, 'evidence'):
+                review.division_delivery(texts, {'documents': {}}, 'x64', original)
+
     def test_build_scripts_do_not_hide_target_dependencies(self):
         packages = {name: dict(reviewedTopLevelLicense='MIT', licenseConcluded=review.UNKNOWN)
                     for name in ('shared', 'macro', 'lib')}

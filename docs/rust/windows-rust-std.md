@@ -323,7 +323,9 @@ both targets. The x64 specialization at lines 217–228 uses
 `asymmetric.rs`. Its lines 45–47 and the upstream crate's
 `src/asymmetric.rs` lines 116–118 identify the CodeProject adaptation.
 The ARM64 path at lines 143–165 uses a different implementation.
-Include the same file with both packages for consistent delivery.
+For ARM64 retain the Kutch attribution in the separate file supplied
+with the transfer. The Apache license is present in both runtime files.
+The source archive has no separate NOTICE file.
 Only x64 adds BSD-2-Clause for this adaptation.
 
 The [12 June 2014 article](https://web.archive.org/web/20140612184125id_/http://www.codeproject.com/Tips/785014/UInt-Division-Modulus)

@@ -1,13 +1,13 @@
 if (-not [Environment]::Is64BitProcess) { throw "Use 64-bit PowerShell." }
 $ErrorActionPreference = 'Stop'
 $record = Get-Content -LiteralPath .\build.json -Raw | ConvertFrom-Json
-if ($record.revision -ne 'c77a5a00379ad3899d7860458a85ad81f07f77d2' -or
-    $record.productCode -ne '{27A4BE4E-E6FF-5C4D-AF6B-011A8750E4C7}' -or
+if ($record.revision -ne '35097ab0763ca096a4f72f31693caed26507bf6c' -or
+    $record.productCode -ne '{F1C88DA4-F61B-577C-8FC6-FE87C4E0C8BC}' -or
     $record.sdkSha256 -ne 'e34cf0f5c7b5d8f9e48558d4e7145a3faf42698dc822e4dc392685cc82448938' -or
     $record.sourceBinder.host -ne 'x64' -or
     $record.applicationTarget -ne 'x86_64-pc-windows-gnullvm' -or
     $record.sourceBinder.compilerSha256 -ne 'bd135c4886493bde562374afea559c5d19fbe5fd5d7dcfccb1d9622926bfa903' -or
-    $record.version -ne '0.2.2508' -or $record.architecture -ne 'x64') {
+    $record.version -ne '0.2.2511' -or $record.architecture -ne 'x64') {
     throw 'Unexpected installer receipt'
 }
 $installed = Join-Path $env:ProgramFiles 'Immich Folder Watch Rust Prototype'
@@ -26,6 +26,7 @@ if ((Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash -ne $record.eventMes
 }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $credits = @{
+    'repository/docs/rust/windows-division-notice.txt' = '98f5cf62d06475ed574207a73c0abafd645e37dcec46eb810b25d6ad1c71465c'
     'repository/rust/audit/notices/rust-runtime-credits.txt' = '255666dd04fbb2f5549d820ce947ca808b3a89a0ce45910049b66bbb273735e3'
     'repository/rust/audit/notices/native-supplement.md' = '0b941eb4ca6a7058b557598a8aa4682bfbcf65c3f5dbbd775460daa15119c419'
     'repository/rust/audit/notices/mingw-w64-COPYING.MinGW-w64-runtime.txt' = '1db8da07b436c68833c0673ffee3d9fcb2526047f3820b81661865dfedc79a1f'
@@ -41,12 +42,24 @@ $credits = @{
 }
 $notices = [IO.Compression.ZipFile]::OpenRead((Join-Path $installed 'third-party-notices.zip'))
 try {
-    foreach ($name in $credits.Keys) {
-        $items = @($notices.Entries | Where-Object { $_.FullName -eq $name })
+    function Get-CreditEntry([string]$name) {
+        $items = @($notices.Entries | Where-Object { $_.FullName.Replace('\', '/') -eq $name })
         if ($items.Count -ne 1 -or $items[0].FullName -cne $name) {
             throw "Missing or ambiguous installed attribution for $name"
         }
-        $stream = $items[0].Open()
+        return $items[0]
+    }
+    $index = Get-CreditEntry 'NOTICE.txt'
+    $reader = [IO.StreamReader]::new($index.Open())
+    try {
+        $division = 'repository/docs/rust/windows-division-notice.txt'
+        $lines = @($reader.ReadToEnd() -split '\r?\n' | Where-Object { $_.Replace('\', '/') -eq $division })
+        if ($lines.Count -ne 1 -or $lines[0] -cne $division) {
+            throw 'Missing or ambiguous installed attribution in NOTICE.txt'
+        }
+    } finally { $reader.Dispose() }
+    foreach ($name in $credits.Keys) {
+        $stream = (Get-CreditEntry $name).Open()
         try {
             if ((Get-FileHash -InputStream $stream -Algorithm SHA256).Hash -ne $credits[$name]) {
                 throw "Changed installed attribution for $name"

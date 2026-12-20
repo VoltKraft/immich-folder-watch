@@ -25,6 +25,7 @@ UPDATE_STAGES = (*STAGES[:-1], 'repair-update', 'uninstall')
 GUARDED_STAGES = ('install', 'repair', 'blocked', 'blocked-worker', 'upgrade', 'repair-update', 'uninstall')
 EVENT_DLL = 'ImmichFolderWatchMessages.dll'
 INSTALLED_CHECK = 'prototype_msi_installed.ps1'
+DIVISION_REVISION = '35097ab0763ca096a4f72f31693caed26507bf6c'
 CREDITS_REVISION = 'c77a5a00379ad3899d7860458a85ad81f07f77d2'
 MINGW_REVISION = 'af03720db80a6bea63d3183c8def3a8851b4f468'
 SOURCE_REVISION = '0caf81653c615fa148419f7e68d19b46aa8a39ba'
@@ -40,7 +41,8 @@ INSTALLATION_CHECKS = {
     '07e3a7efc245916cccf2236985b6cb91d56fd93c': 'prototype_msi_installed_2436.ps1',
     SOURCE_REVISION: 'prototype_msi_installed_2495.ps1',
     MINGW_REVISION: 'prototype_msi_installed_2505.ps1',
-    CREDITS_REVISION: INSTALLED_CHECK,
+    CREDITS_REVISION: 'prototype_msi_installed_2508.ps1',
+    DIVISION_REVISION: INSTALLED_CHECK,
 }
 OLD_EVENT_INPUTS = {
     'old.msi': '09ec368137a3e4b04446d457c506ac0cab8acd03b89a49db05e2a3d088d2a88c',
@@ -230,12 +232,12 @@ def verify_event_provider(observed, build):
 
 def verify_sdk(build):
     """Match the SDK independently for each generation across the binder change."""
-    if build['revision'] in (MINGW_REVISION, CREDITS_REVISION):
+    if build['revision'] in (MINGW_REVISION, CREDITS_REVISION, DIVISION_REVISION):
         if build.get('applicationTarget') != 'x86_64-pc-windows-gnullvm':
             raise ValueError('Expected the x64 LLVM-MinGW editor and worker')
     elif 'applicationTarget' in build:
         raise ValueError('Unexpected LLVM-MinGW target in a historical MSI')
-    if build['revision'] in (SOURCE_REVISION, MINGW_REVISION, CREDITS_REVISION):
+    if build['revision'] in (SOURCE_REVISION, MINGW_REVISION, CREDITS_REVISION, DIVISION_REVISION):
         if (build['sdkSha256'] != SOURCE_SDK or build.get('sourceBinder') != SOURCE_BINDER
                 or not build.get('processGuard') or 'utilSha256' in build):
             raise ValueError('Expected the source-built x64 binder and native process guard')

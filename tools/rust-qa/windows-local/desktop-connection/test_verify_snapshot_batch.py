@@ -175,7 +175,7 @@ class ReplayTests(unittest.TestCase):
         batch = replay.batch
         self.assertEqual(set(batch.NOTEBOOKS), {batch.candidate_pair.REVISION, batch.candidate_pair.STOP_CONTROL,
                                                 batch.candidate_pair.STOP_FIX, batch.candidate_pair.DIRECTORY_RECHECK,
-                                                batch.candidate_pair.SESSION_MONITOR,
+                                                batch.candidate_pair.SESSION_MONITOR, batch.candidate_pair.RUNTIME_CREDITS,
                                                 batch.candidate_pair.FIRST_MINGW, batch.candidate_pair.PREVIOUS_MSVC,
                                                 batch.candidate_pair.DISCONNECT})
         with self.assertRaisesRegex(ValueError, 'pinned Windows Job Notebook'):
