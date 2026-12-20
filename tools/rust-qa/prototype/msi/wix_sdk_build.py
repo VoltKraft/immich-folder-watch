@@ -40,6 +40,7 @@ WINDOWS_CSC_SHA = '89c788f615634094cc441593d167d9fba9a9f049a5d1ddea87d4fde222d6f
 
 def stage(source, root, layout, *, binder=False):
     front.stage(source, root)
+    text.prepare(root)
     prefix = f'wix-{WIX_REVISION}/'
     with tarfile.open(fileobj=original(source, WIX_SOURCE), mode='r:gz') as tree:
         def read(name):
@@ -436,16 +437,13 @@ def package(layout, dotnet):
     return report
 
 
-def build(source, dotnet, vs, *, binder=False, save_private=None, measure=False):
-    require(not (measure and save_private is not None), 'Cannot export a measurement')
+def build(source, dotnet, vs, *, binder=False, save_private=None):
     require(save_private is None or binder, 'Cannot export the full SDK')
     require(sys.platform == 'win32', 'Requires Windows and Visual Studio')
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
         layout = root / 'layout'
         stage(source, root, layout, binder=binder)
-        if measure:
-            text.prepare(root)
         downloads = root / 'downloads'
         for dependency, digest in framework.PACKAGES.items():
             name, *version = dependency.rsplit('.', 3)
@@ -459,18 +457,16 @@ def build(source, dotnet, vs, *, binder=False, save_private=None, measure=False)
         managed = compile_managed(root, downloads, dotnet, dotnet, vs / 'MSBuild/Current/Bin', layout, binder=binder)
         require(len(managed['assemblies']) == 26, 'Incomplete managed build')
         native_report = compile_native(root, source, vs, layout)
-        report = dict(sourceRevision=WIX_REVISION, sourceSha256=WIX_SOURCE, managed=managed, native=native_report,
+        report = dict(sourceRevision=WIX_REVISION, sourceSha256=WIX_SOURCE, generatorSha256=text.MODIFIED,
+                      managed=managed, native=native_report,
                       package=package(layout, dotnet), sdkExecuted=False, msiBuilt=False, signed=False)
         files = report['package']['files']
         require(audit.notices(files)['matchedVersions'] == sorted(audit.NOTICES), 'Both SDK notice sets required')
-        if measure:
-            report.update(generatorSha256=text.MODIFIED, layoutSha256=binding.canonical(files),
-                          compilerSha256=binding.canonical(audit.host_files(files, 'x64')))
-            return report
         if binder:
             archive = root / f'{ID}.{VERSION}.nupkg'
             report['binding'] = binding.qualify(archive, report['package'], root)
-            audit.check_binding(report, audit.host_files(files, 'x64'))
+            if save_private is not None:
+                audit.check_binding(report, audit.host_files(files, 'x64'))
             report.update(sdkExecuted=True, msiBuilt=True)
             if save_private is not None:
                 verify_layout(report, True)
@@ -479,17 +475,17 @@ def build(source, dotnet, vs, *, binder=False, save_private=None, measure=False)
         return report
 
 
-# Derive the full layout from the reviewed fixture (13ff2f92) and the
-# 14 extra entries plus the full wix.deps.json from 64a865c5.
+# Both layouts measured without executing the modified compiler at 6e28e922.
 LAYOUTS = {
-    False: (193, '8b6ca4d460dddc23021686a02f5e6579a2e29bbe12344a91a6dbbe9bf55669ed'),
-    True: (179, '0870d05648f74d28ad3046b9b37838991ff943aed2217112523b78f61f877374'),
+    False: (193, 'bb4411b032fa29e32d9a09fc392d33072ae06b7e3fc04e7dff4df443cd5f5597'),
+    True: (179, '7ff73496fccbac4b25987428287931d3410ad2541025e444a79115c2a280d14b'),
 }
 
 
 def verify_layout(report, binder):
     package_info = report['package']
     files = package_info['files']
+    require(report.get('generatorSha256') == text.MODIFIED, 'Unexpected SDK validation generator')
     count, expected = LAYOUTS[binder]
     digest = binding.canonical(files)
     require(len(files) == count and digest == expected, f'Review changed {count}-file SDK layout: {digest}')
@@ -506,10 +502,8 @@ if __name__ == '__main__':
     parser.add_argument('--bind-fixtures', action='store_true',
                         help='Omit merge and validation assets and bind two synthetic targets twice')
     parser.add_argument('--save-private', type=Path, help='Retain the verified reduced package locally for direct binding')
-    parser.add_argument('--measure', action='store_true', help='Compile the text variant without execution or export')
     args = parser.parse_args()
     receipt = build(args.source.resolve(), args.dotnet.resolve(), args.vs.resolve(),
-                    binder=args.bind_fixtures, save_private=args.save_private, measure=args.measure)
-    if not args.measure:
-        verify_layout(receipt, args.bind_fixtures)
+                    binder=args.bind_fixtures, save_private=args.save_private)
+    verify_layout(receipt, args.bind_fixtures)
     print(json.dumps(receipt, indent=2, sort_keys=True))

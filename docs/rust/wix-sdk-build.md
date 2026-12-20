@@ -12,6 +12,30 @@ can provide the 34 files used to bind an MSI.
 The [synthetic MSI qualification](#synthetic-msi-qualification) extends
 the earlier compile-only diagnostic described below.
 
+## Private database generator
+
+The [source transformation](../../tools/rust-qa/prototype/msi/wix_sdk_text.py)
+preserves the original license header and changes one assignment in
+`GenerateDatabaseCommand.cs` before compiling the two host families.
+The upstream archive is unchanged. The [Linux control](msi-rights-35097ab0.md#alternative-tested-before-database-creation)
+and the Windows SDK use the same generator, SHA-256
+`53d3398cb0d43bb597f7cdb1630f43ae87f15d2263e743ba36c4642ac9a21e01`.
+The private template sets the project summary comment explicitly.
+Keep the upstream MS-RL license, notices, source and transformation.
+Do not distribute the SDK or install the fixtures.
+
+The [compile-only run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50639602786)
+measured both archives before allowing the changed compiler to run.
+Only the four copies of WixToolset.Core.WindowsInstaller.dll changed
+in each layout. All native helpers, Burn stubs and notices matched the
+original records. Earlier figures below apply to the unmodified generator.
+
+| Input | SHA-256 for the modified generator |
+| --- | --- |
+| Full SDK, 193 files | `6eba8d43887792533dc4bd3963e4dd4ccfe8c79baab3ce305318ef8ddb81ffb3` |
+| Reduced SDK, 179 files | `2e82a559aa68abc79d296e0640f0c284ca95f887e24b5356b80d9a4e451e9ce0` |
+| CLI inventory, 34 files | `a4f739ab7144cf1c420dcf3d2c377ea992fedfb72f0abb6b535bd537c5bb6b94` |
+
 ## What the diagnostic builds
 
 The [builder](../../tools/rust-qa/prototype/msi/wix_sdk_build.py) selects

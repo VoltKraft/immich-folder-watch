@@ -43,9 +43,11 @@ class SdkTests(unittest.TestCase):
     def test_full_build_is_compile_only_and_pins_every_member(self):
         files = {'sample': 'a' * 64}
         package = dict(files=files, sha256='x', repeatedSha256='x', rawPackSha256=['a', 'b'])
-        report = dict(package=package, sdkExecuted=False, msiBuilt=False, signed=False)
+        report = dict(package=package, generatorSha256=sdk.text.MODIFIED, sdkExecuted=False, msiBuilt=False, signed=False)
         with patch.dict(sdk.LAYOUTS, {False: (1, sdk.binding.canonical(files))}):
             sdk.verify_layout(report, False)
+            with self.assertRaisesRegex(ValueError, 'generator'):
+                sdk.verify_layout(dict(report, generatorSha256=sdk.text.ORIGINAL), False)
             for change in (dict(binding={}), dict(msiBuilt=True), dict(sdkExecuted=True), dict(signed=True)):
                 with self.assertRaisesRegex(ValueError, 'execution'):
                     sdk.verify_layout(dict(report, **change), False)
@@ -59,10 +61,6 @@ class SdkTests(unittest.TestCase):
     def test_full_sdk_cannot_be_exported(self):
         with self.assertRaisesRegex(ValueError, 'Cannot export'):
             sdk.build(None, None, None, save_private=Path('never.nupkg'))
-
-    def test_measurement_never_exports_or_executes(self):
-        with self.assertRaisesRegex(ValueError, 'Cannot export a measurement'):
-            sdk.build(None, None, None, binder=True, measure=True, save_private=Path('never.nupkg'))
 
     def test_reject_other_generator_with_matching_assignment(self):
         with tempfile.TemporaryDirectory() as work:

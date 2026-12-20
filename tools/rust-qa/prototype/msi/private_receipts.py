@@ -14,7 +14,7 @@ import build_windows_launcher as starter
 import wix_sdk_build as sdk
 from inventory import require, sha
 
-FULL = '115611b8934461bf42fafa78528f916ca054441ba25a202a7d2bda6764b910d4'
+FULL = '6eba8d43887792533dc4bd3963e4dd4ccfe8c79baab3ce305318ef8ddb81ffb3'
 DEPS = 'tools/net6.0/wix.deps.json'
 
 
@@ -124,7 +124,8 @@ def check_product(directory, reference, arch, revision):
     require(facts['revision'] == guard['revision'] == revision and facts['architecture'] == arch
             and facts['processGuard'] == guard and facts['sdkSha256'] == candidate.PRIVATE_SDK
             and facts['sourceBinder'] == dict(host='x64', compilerSha256=sdk.binding.BINDER,
-                                              sourceSha256=sdk.WIX_SOURCE, creator=sdk.binding.CREATOR)
+                                              sourceSha256=sdk.WIX_SOURCE, creator=sdk.binding.CREATOR,
+                                              generatorSha256=sdk.text.MODIFIED)
             and facts['sha256'] == facts['repeatedSha256'] == candidate.build.digest(linked / 'prototype.msi')
             and facts['sha256'] != reference['binding']['targets'][arch]['sha256'], 'Different product receipt')
     gnu = 'applicationTarget' in facts

@@ -69,7 +69,7 @@ jobs:
             6.0.428
             10.0.401
 
-      - name: Measure both SDK layouts without executing or exporting the modified compiler
+      - name: Check both SDK layouts and bind two inert fixtures without validation prose
         shell: pwsh
         run: |
           python -IB -m unittest discover -s tools/rust-qa/prototype/msi -p 'wix_*test.py'
@@ -78,7 +78,7 @@ jobs:
           $dotnet = Split-Path (Get-Command dotnet.exe).Source
           $options = @()
           if ('${{ matrix.layout }}' -eq 'fixture') { $options += '--bind-fixtures' }
-          python -IB tools/rust-qa/prototype/msi/wix_sdk_build.py $tar $dotnet $env:VSROOT --measure @options > sdk.json
+          python -IB tools/rust-qa/prototype/msi/wix_sdk_build.py $tar $dotnet $env:VSROOT @options > sdk.json
           if ($LASTEXITCODE) { throw 'Private SDK compilation failed' }
           Get-Content sdk.json -Raw | ConvertFrom-Json | Select-Object sourceRevision, sdkExecuted, msiBuilt, signed
 

@@ -61,7 +61,7 @@ $qa = 'tools/rust-qa/prototype/msi'
 $sdk = Join-Path $env:TEMP 'ifw-private.nupkg'
 python -IB "$qa/wix_sdk_build.py" $tar $dotnet $vs --bind-fixtures --save-private $sdk > "$env:TEMP\ifw-sdk.json"
 if ($LASTEXITCODE) { throw 'Private SDK compilation failed' }
-if ((Get-FileHash $sdk).Hash -ne 'e34cf0f5c7b5d8f9e48558d4e7145a3faf42698dc822e4dc392685cc82448938') {
+if ((Get-FileHash $sdk).Hash -ne '2e82a559aa68abc79d296e0640f0c284ca95f887e24b5356b80d9a4e451e9ce0') {
     throw 'Unexpected reduced SDK'
 }
 ```

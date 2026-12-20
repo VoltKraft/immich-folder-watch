@@ -133,7 +133,9 @@ class PrivateInstaller(unittest.TestCase):
                 self.assertEqual(old['sdkSha256'], build.WIX)
                 self.assertEqual(new['sourceBinder']['host'], 'x64')
                 self.assertNotEqual(new['packageCode'], old['packageCode'])
-                for field in ('productCode', 'upgradeCode', 'processGuard', 'templateSha256'):
+                self.assertEqual(new['sourceBinder']['generatorSha256'], candidate.wix_sdk_text.MODIFIED)
+                self.assertNotEqual(new['templateSha256'], old['templateSha256'])
+                for field in ('productCode', 'upgradeCode', 'processGuard'):
                     self.assertEqual(new[field], old[field])
                 with self.assertRaisesRegex(ValueError, 'native guard'):
                     recipe(True, None)

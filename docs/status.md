@@ -2,9 +2,13 @@
 
 ## Private WiX text variant
 
-First compile both SDK layouts with the [pre-bind change](rust/msi-rights-35097ab0.md#alternative-tested-before-database-creation)
-and retain only measurement JSON. Compare all input and output hashes before
-using a new compiler. Product packages remain at `35097ab0` pending qualification.
+[Measurement on Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50639602786)
+at `6e28e922` passed. In both 193- and 179-file layouts only the four
+copies of WixToolset.Core.WindowsInstaller.dll changed. The 34-file
+compiler digests match across layouts. Repeat the builds and qualify
+the [text variant](rust/wix-sdk-build.md#private-database-generator)
+on inert fixtures before admitting product links. The previous
+binding pin still blocks export of the new SDK.
 
 ## Supplemental MSI rights review at 35097ab0
 

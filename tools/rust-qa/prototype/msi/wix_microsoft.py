@@ -23,8 +23,8 @@ BINDING = '30ebca6211046c2e8319ac251d5b6fb6057ebb92ced48bd9e2e532ad2379baf3'
 TERMS = '7f6839a61ce892b79c6549e2dc5a81fdbd240a0b260f8881216b45b7fda8b45d'
 NOTICES = {'10.0.401': 'deb4427a295e1ed474b0d81c5a0d972c1b550b9a715cda939cdfa9236b1b418f',
            '6.0.428': 'd5db0ed54363e40717ae09e746dec99ad5b09223cc1273bb870703176dd226b7'}
-TEMPLATES = {'x64': 'c5b5ae7bb58da555a2c44d84a069e4d1f032df3f985298eff6b1e5b6ab500c35',
-             'arm64': '1e7e1a0d6c55a8bffe10b554233d0ca6cd42bb2a1bff810bd4a9858a0aee1a6a'}
+TEMPLATES = {'x64': 'b21caf436508443d7d6d2567d37206a32ebcacc61dda6242a7ff0d2fa86c1c90',
+             'arm64': '4ec917e25062e2af7ff088d368fc6501c5159560092ce922d9d2c2a79505d08b'}
 EXCLUDED = {'mergemod.dll', 'cubes/darice.cub', 'cubes/mergemod.cub',
             'x86/burn.exe', 'x64/burn.exe', 'arm64/burn.exe'}
 
@@ -163,7 +163,7 @@ def review(path, archives, win10=None, win6=None, expected=RECEIPT):
     hosts = {}
     for arch in TEMPLATES:
         with tempfile.TemporaryDirectory() as work:
-            data = candidate.source(Path(work), arch, guarded=True).read_bytes()
+            data = candidate.source(Path(work), arch, guarded=True, private=True).read_bytes()
             hosts[arch] = dict(templateSha256=check_template(data, arch), proposedFiles=host_files(files, arch))
     binder = check_binding(receipt, hosts['x64']['proposedFiles']) if 'binding' in receipt else None
     return dict(binderSha256=binder, receiptSha256=expected, mergeAndValidation=present, receiptNotices=notices(files),

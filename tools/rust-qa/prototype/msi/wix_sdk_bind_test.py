@@ -56,11 +56,18 @@ class BindingTests(unittest.TestCase):
 
     def test_branding_platform_and_package_are_required(self):
         facts = dict(architecture='arm64', package='code')
-        summary = {7: 'Arm64;1033', 9: 'code', 18: 'WiX Dev Build (6.0.2.0)'}
+        summary = {6: bind.wix_sdk_text.NOTICE, 7: 'Arm64;1033', 9: 'code', 18: 'WiX Dev Build (6.0.2.0)'}
         bind.check_summary(facts, summary)
-        for key, changed in [(7, 'x64;1033'), (9, 'other'), (18, '[AssemblyProduct] (6.0.2.0)')]:
+        for key, changed in [(6, 'old comment'), (7, 'x64;1033'), (9, 'other'), (18, '[AssemblyProduct] (6.0.2.0)')]:
             with self.subTest(key=key), self.assertRaises(ValueError):
                 bind.check_summary(facts, {**summary, key: changed})
+
+    def test_all_validation_keys_and_only_empty_descriptions(self):
+        rows = [dict(Table='File', Column=str(i), Description='') for i in range(106)]
+        bind.check_descriptions(rows)
+        for changed in (rows[:-1], rows[:-1] + rows[:1], rows[1:] + [dict(rows[0], Description='old')]):
+            with self.assertRaisesRegex(ValueError, 'validation rows'):
+                bind.check_descriptions(changed)
 
     def test_changed_compiler_is_never_invoked(self):
         with patch.object(bind, 'extract', return_value={}), patch.object(bind, 'compile_one') as compiler:

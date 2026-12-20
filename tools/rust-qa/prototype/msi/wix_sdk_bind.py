@@ -12,14 +12,15 @@ from zipfile import ZipFile
 
 import candidate
 import wix_microsoft
+import wix_sdk_text
 from inventory import check_upgrade_rows, guard_registration, guard_search, require, sha
 
 build = candidate.build
 HOST = 'tools/net472/x64/'
 VERSION = '0.2.1234'
 CREATOR = 'WiX Dev Build (6.0.2.0)'
-# Verified CLI subset from the first source build at 1b1ac79d.
-BINDER = 'bd135c4886493bde562374afea559c5d19fbe5fd5d7dcfccb1d9622926bfa903'
+# Isolated CLI measured in both layouts at 6e28e922.
+BINDER = 'a4f739ab7144cf1c420dcf3d2c377ea992fedfb72f0abb6b535bd537c5bb6b94'
 
 
 def canonical(data):
@@ -50,7 +51,7 @@ def fixture(work, arch, tools_hash):
     work.mkdir()
     payload = work / 'files'
     payload.mkdir()
-    template = candidate.source(work, arch, guarded=True)
+    template = candidate.source(work, arch, guarded=True, private=True)
     wix_microsoft.check_template(template.read_bytes(), arch)
     guard = work / 'process-guard.dll'
     files = [payload / name for name in sorted(build.FILES)] + [work / build.EVENT_DLL, guard]
@@ -114,8 +115,15 @@ def query(api, db, table, columns, binary=False):
 
 
 def check_summary(facts, summary):
+    require(summary[6] == wix_sdk_text.NOTICE, 'Unexpected MSI comment')
     require(summary[7].lower() == facts['architecture'] + ';1033' and summary[9] == facts['package']
             and summary[18] == CREATOR, f'Unexpected platform, package or creator: {summary}')
+
+
+def check_descriptions(columns):
+    keys = {(r['Table'], r['Column']) for r in columns}
+    require(len(keys) == len(columns) == 106 and all(r['Description'] == '' for r in columns),
+            'Unexpected WiX validation rows or descriptions')
 
 
 def readback(path, facts):
@@ -123,7 +131,7 @@ def readback(path, facts):
     with handle(api, api.MsiOpenDatabaseW, str(path), None) as db:
         with handle(api, api.MsiGetSummaryInformationW, db, None, 0) as info:
             summary = {}
-            for prop in (7, 9, 18):
+            for prop in (6, 7, 9, 18):
                 text = ctypes.create_unicode_buffer(256)
                 size = ctypes.c_uint(len(text))
                 kind = ctypes.c_uint()
@@ -135,6 +143,8 @@ def readback(path, facts):
         def rows(table, columns, binary=False):
             return query(api, db, table, columns, binary)
 
+        columns = rows('_Validation', 'Table Column Description')
+        check_descriptions(columns)
         properties = rows('Property', 'Property Value')
         values = {r['Property']: r['Value'] for r in properties}
         require(values['ProductCode'] == facts['product'] and values['ProductVersion'] == VERSION,
@@ -168,7 +178,8 @@ def readback(path, facts):
                        check=True, stdout=sys.stderr, timeout=30)
         require({p.name: build.digest(p) for p in dest.iterdir()} ==
                 {key: facts['inputs'][name] for key, name in names.items()}, 'Different cabinet files')
-        return dict(creator=summary[18], platform=summary[7], files=len(files), upgrades=len(upgrades),
+        return dict(creator=summary[18], comment=summary[6], validationRows=len(columns), descriptions=0,
+                    platform=summary[7], files=len(files), upgrades=len(upgrades),
                     cabinetSha256=sha(cabinet['Data']), transaction=order, guardSha256=sha(guard['Data']))
 
 

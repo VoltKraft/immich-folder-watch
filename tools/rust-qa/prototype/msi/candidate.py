@@ -14,14 +14,15 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 import build
+import wix_sdk_text
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(HERE.parent))
 import windows_codegen
 
-# Normalized reduced SDK at 13ff2f92. The full compile-only layout is never executable here.
-PRIVATE_SDK = 'e34cf0f5c7b5d8f9e48558d4e7145a3faf42698dc822e4dc392685cc82448938'
+# Normalized reduced SDK at 6e28e922. The full compile-only layout is never executable here.
+PRIVATE_SDK = '2e82a559aa68abc79d296e0640f0c284ca95f887e24b5356b80d9a4e451e9ce0'
 TARGETS = {arch: target for target, arch in windows_codegen.ARCHITECTURES.items()}
 APPLICATION_TARGETS = {arch: target.removesuffix('msvc') + 'gnullvm' for arch, target in TARGETS.items()}
 FAMILIES = {'x64': build.FAMILY, 'arm64': uuid.uuid5(build.FAMILY, 'experimental arm64')}
@@ -66,13 +67,17 @@ def use_process_guard(package):
     refuse.set('Condition', '(Installed OR WIX_UPGRADE_DETECTED) AND IfwPrototypeOpen')
 
 
-def source(work, arch, *, guarded=False):
+def source(work, arch, *, guarded=False, private=False):
     """Preserve the standalone upgrade checks and exclude the opposite architecture."""
     path = build.package_source(work, build.WXS, event_resource=True)
     tree = ET.parse(path)
     package = tree.find(NAMESPACE + 'Package')
     if guarded:
         use_process_guard(package)
+    if private:
+        if not guarded or package.find(NAMESPACE + 'SummaryInformation') is not None:
+            raise ValueError('Expected guarded package without summary overrides')
+        ET.SubElement(package, NAMESPACE + 'SummaryInformation', Comments=wix_sdk_text.NOTICE)
     package.set('UpgradeCode', str(FAMILIES[arch]).upper())
     other = 'x64' if arch == 'arm64' else 'arm64'
     upgrade = ET.SubElement(package, NAMESPACE + 'Upgrade', Id=str(FAMILIES[other]).upper())
@@ -171,7 +176,7 @@ def prepare(inputs, work, arch, revision, guard=None, *, private=False):
                 or guard['sha256'] != guard['repeatedSha256']):
             raise ValueError('Process guard differs from the native candidate')
         facts['processGuard'] = guard
-    template = source(work, arch, guarded=guard is not None)
+    template = source(work, arch, guarded=guard is not None, private=private)
     facts.update(archiveSha256=build.digest(archive), files=files, sdkSha256=build.WIX,
                  builderSha256=build.digest(Path(__file__)), baseBuilderSha256=build.digest(Path(build.__file__)),
                  templateSha256=build.digest(template),
@@ -181,7 +186,7 @@ def prepare(inputs, work, arch, revision, guard=None, *, private=False):
         binder.wix_microsoft.check_template(template.read_bytes(), arch)
         facts.update(sdkSha256=PRIVATE_SDK, sourceBinder=dict(
             host='x64', compilerSha256=binder.BINDER, sourceSha256=binder.wix_microsoft.WIX_SOURCE,
-            creator=binder.CREATOR))
+            creator=binder.CREATOR, generatorSha256=wix_sdk_text.MODIFIED))
     facts['packageCode'] = '{' + str(uuid.uuid5(FAMILIES[arch], json.dumps(facts, sort_keys=True))).upper() + '}'
     return facts, template
 
