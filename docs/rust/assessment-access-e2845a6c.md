@@ -1,0 +1,184 @@
+# Assessment archive access on rewrite/rust
+
+**The earliest listed expiries have already affected the inventory.**
+GitHub reported the repository as public on December 20, 2026.
+The [desktop assessment at `d97ff1e1`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47703107258)
+listed 17 artifacts. A second query at 23:41:20 UTC still listed three
+Linux ARM64 entries due to expire at 23:41:36, 23:41:39 and 23:41:42 UTC.
+At 23:41:50 UTC the same endpoint listed 14 entries and none of those
+three. At 23:42:26 UTC the 14 IDs matched the other original entries.
+We collected only metadata. This cannot establish who downloaded a file,
+whether it remained reachable elsewhere or when earlier access began.
+
+Follow the [operator priorities](candidate-access-e2845a6c.md#priority-for-the-operator)
+for each transfer. Include separate compiler and reference builds, tests,
+source listings and uploads from failed jobs. Check actual file contents,
+[Microsoft terms](microsoft-operator-e2845a6c.md), other third-party rights,
+notices and [source availability](source-duties-e2845a6c.md) per delivery.
+The upload restrictions in `141a3aad` and `0164d1b9` apply prospectively
+to their covered workflows. They do not address past access.
+
+## What the repository listing returned
+
+The December 20 snapshot used 224 pages, taken before the first expiry
+above. The API reported 22,357 artifacts across the repository. The
+pages returned 22,338 rows before filtering. The difference of **19**
+remains unexplained. A later request still returned a short final page
+and an empty next page. Pagination is not an atomic snapshot. We retained
+only the 21,984 rows for `rewrite/rust`. All had distinct artifact IDs
+and reported `expired=false`. They covered 3,579 runs and 1,032 commits.
+Scheduled expiries included 16 on December 20 and 2,109 on December 21 UTC.
+Treat this as a lower bound on past listings, never a count of recipients.
+
+| Group | Listed IDs | Earliest listed expiry in UTC |
+| --- | ---: | --- |
+| [Candidate pair](candidate-access-e2845a6c.md) | 1,843 | Dec 26 14:41:52 |
+| [Windows VM inputs](vm-access-e2845a6c.md) | 2,258 | Dec 21 00:18:41 |
+| Fifteen further assessments | 592 | Dec 21 00:26:30 |
+| Desktop assessment | 9,734 | Dec 20 23:41:36 |
+| Native feasibility | 3,732 | Dec 20 23:59:28 |
+| Outside these indexes | 3,825 | Dec 20 23:45:40 |
+
+The first two groups matched all earlier IDs, run IDs, revisions, names,
+sizes and API digests. The three following groups use workflow run IDs
+and complete revisions. The last group includes other workflows and
+requires separate review. No rights decision follows from an archive
+name, a job outcome or a matching revision alone.
+
+## Fifteen additional workflows
+
+The [new restrictions](https://github.com/VoltKraft/immich-folder-watch/commit/0164d1b92af1c94bf1c8760048496472abb16e17)
+cover the following historical paths. The review includes 1,143 runs
+through `55732aac`. Of these, 343 runs at 177 revisions had listings.
+The first nominal expiry was for the [Windows ARM64 build at `8c1996c2`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47720869950).
+GitHub listed 135 expiries for this group on December 21.
+
+| Workflow after `rust-` | Runs | Listed | From failed runs |
+| --- | ---: | ---: | ---: |
+| `compatibility` | 96 | 57 | 0 |
+| `legacy-install` | 46 | 60 | 0 |
+| `linux-arm64-combined` | 1 | 0 | 0 |
+| `linux-notification` | 11 | 3 | 0 |
+| `linux-ordinary-combined` | 159 | 98 | 10 |
+| `linux-plasma` | 150 | 87 | 33 |
+| `linux-worker-budget` | 1 | 0 | 0 |
+| `realtime` | 60 | 48 | 6 |
+| `ubuntu-arm64-editor` via `ci.yaml` | 1 | 0 | 0 |
+| `windows-arm64-display` | 74 | 10 | 10 |
+| `windows-arm64-notification` | 16 | 0 | 0 |
+| `windows-arm64-ordinary-combined` | 369 | 169 | 25 |
+| `windows-arm64-writer` | 6 | 0 | 0 |
+| `windows-installed-upload` | 71 | 6 | 6 |
+| `windows-msi-interop` | 82 | 54 | 54 |
+| **Total** | **1,143** | **592** | **144** |
+
+The Ubuntu editor is a reusable workflow. Its standalone endpoint
+returned HTTP 404. The [calling workflow](../../.github/workflows/ci.yaml)
+had one manual dispatch in the branch listing. [Run 427](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46127122015)
+confirmed the editor job. One duplicate Plasma index row during
+pagination matched exactly and was counted once. Empty listings may
+reflect expiry, deletion or a job without uploads. The counts include
+neither new guarded builds nor conclusions about their outcomes.
+
+## Replay the private snapshot
+
+Set `evidence` to the absolute path of `IFW-e2845a6c-assessment-access.zip`.
+Use Bash, Python 3.11+, Info-ZIP, GNU Coreutils and a private directory
+with 30 MiB free. The ZIP contains metadata, the two previous inventories,
+the new report, selected API observations and checksums. Keep it outside Git.
+
+```bash
+set -euo pipefail
+umask 077
+echo "496578ac315d82b1e3af079e4a81b641829cb95f60488a94267dd84929ffc914  $evidence" | sha256sum --strict -c -
+review=$(mktemp -d)
+unzip -q "$evidence" -d "$review"
+(cd "$review" && sha256sum --strict -c SHA256SUMS)
+qa=tools/rust-qa/prototype/offline
+python3 -IB "$qa/test_assessment_access.py"
+python3 -IB "$qa/assessment_access.py" "$review/index" "$review/replay.json"
+cmp "$review/assessment-access.json" "$review/replay.json"
+```
+
+All 251 recorded checksums matched. Python 3.12 and 3.13 passed six
+tests and produced `b2dae1ef6f100980407b6238ff9bfd7a302dd3ab5bd674f8264d96dea9236810`.
+The [offline reader](../../tools/rust-qa/prototype/offline/assessment_access.py)
+prints the report digest, branch count, additional assessment count,
+repository count difference and earliest unexpired timestamp in the
+listing. It refuses overlapping IDs, inconsistent run identities,
+changed prior reports or missing pages. It reports a short final page.
+Run conclusions reflect the index retrieval time. A blank conclusion
+means the outcome was still pending then.
+
+### Compare a later listing
+
+With GitHub CLI read access and the extracted snapshot, preserve the
+historical run indexes and refresh only the repository pages. Each
+numbered TSV starts with the reported total and returned page size
+before the branch filter. A changing total or duplicate ID requires a
+fresh read. Check the API budget first. The original listing used 224
+requests plus separate workflow queries. Reuse the prior indexes to
+limit requests. New run IDs will appear outside their scope. Compare
+`earlierMissing`, the ID lists and expiry times in private records.
+
+```bash
+set -euo pipefail
+umask 077
+repo=VoltKraft/immich-folder-watch
+area=$(mktemp -d)
+cp "$review/index/"*.yaml.tsv "$review/index/"*.json "$area/"
+gh api "repos/$repo" --jq '[.id,.full_name,.visibility,.private]|@tsv' > "$area/repository.tsv"
+limit=$(gh api "repos/$repo/actions/artifacts?per_page=1" --jq '.total_count')
+pages=$(((limit + 99) / 100))
+test "$(gh api rate_limit --jq '.resources.core.remaining')" -gt "$pages"
+for ((page=1; page<=pages; page++)); do
+  gh api "repos/$repo/actions/artifacts?per_page=100&page=$page" \
+    --jq '([.total_count,(.artifacts|length)]|@tsv), (.artifacts[]|select(.workflow_run.head_branch=="rewrite/rust")|[.id,.name,.size_in_bytes,.digest,.created_at,.expires_at,.expired,.workflow_run.head_sha,.workflow_run.id,.workflow_run.head_branch,.workflow_run.repository_id,.workflow_run.head_repository_id]|@tsv)' \
+    > "$area/$page.tsv"
+done
+python3 -IB tools/rust-qa/prototype/offline/assessment_access.py "$area" "$area/later.json"
+```
+
+The historical indexes used the [same workflow fields as the VM inventory](vm-access-e2845a6c.md#refresh-the-github-metadata)
+with each exact workflow filename, branch filter and the totals in the
+table. Native feasibility ended at run 871 and desktop assessment at
+870. For `ci.yaml` filter by `event=workflow_dispatch` and select 427.
+Keep the historical public visibility check separate if access changes.
+
+### Triage the other 3,825 listings
+
+Group the remaining rows of the **original** snapshot by name for
+follow-up. This comparison uses each ID once. It establishes neither
+file contents nor how a workflow handled a particular upload.
+
+```bash
+python3 -IB - "$review" <<'PYTHON'
+from collections import Counter
+import csv, json, pathlib, sys
+root = pathlib.Path(sys.argv[1])
+entries = json.loads((root / 'assessment-access.json').read_bytes())['entries']
+remaining = {key for key, row in entries.items() if row['group'] == 'other'}
+prefixes = ('flatpak-validation-', 'flatpak-candidate-', 'rust-codeql-', 'windows-x64-link-',
+            'linux-x64-archive-comparison-', 'linux-x64-linked-objects-', 'pages-validation-',
+            'rust-linux-replay-', 'rust-wix-', 'rust-linux-import-receipt-')
+counts = Counter()
+for page in (root / 'index').glob('[0-9]*.tsv'):
+    with page.open(encoding='utf-8') as stream:
+        for uid, name, *_ in list(csv.reader(stream, delimiter='\t', quoting=csv.QUOTE_NONE))[1:]:
+            if uid in remaining:
+                prefix, = [value for value in prefixes if name.startswith(value)]
+                counts[prefix] += 1
+                remaining.remove(uid)
+assert not remaining and sum(counts.values()) == 3825
+print(counts.most_common())
+PYTHON
+```
+
+The two [shipping Flatpak validation](../../.github/workflows/flatpak-validation.yaml)
+prefixes account for 1,903 validation listings and 1,032 candidates.
+Review separately from the Rust Flatpak. The remaining counts in the
+order above are 570, 107, 62, 55, 44, 31, 19 and 2. Check the 31 Linux
+replay entries and 19 WiX entries against their own input and output
+records. A WiX report name alone cannot establish vendor binary use.
+The current Rust upload gates leave the shipping .NET CI workflow
+unchanged.

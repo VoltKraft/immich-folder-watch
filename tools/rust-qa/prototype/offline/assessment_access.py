@@ -1,0 +1,131 @@
+"""Reconcile branch-filtered artifact listings, workflow indexes and earlier delivery reviews."""
+import argparse
+from collections import Counter, defaultdict
+import csv
+from datetime import datetime
+import hashlib
+import json
+from pathlib import Path
+import re
+
+
+# Last run numbers before the new upload guards. Ubuntu editor used ci.yaml dispatch 427.
+ASSESSMENTS = {'rust-compatibility': 96, 'rust-legacy-install': 46, 'rust-linux-arm64-combined': 1,
+               'rust-linux-notification': 11, 'rust-linux-ordinary-combined': 159, 'rust-linux-plasma': 150,
+               'rust-linux-worker-budget': 1, 'rust-realtime': 60, 'ci': 427,
+               'rust-windows-arm64-display': 74, 'rust-windows-arm64-notification': 16,
+               'rust-windows-arm64-ordinary-combined': 369, 'rust-windows-arm64-writer': 6,
+               'rust-windows-installed-upload': 71, 'rust-windows-msi-interop': 82}
+BROAD = {'rust-desktop-assessment': 870, 'rust-feasibility': 871}
+EARLIER = {'candidate': '421a22c0b2f191851dc931967d01101b86851ba5c223b00ff1e1a5f5368eceb2',
+           'vm': '06ea674f1873ca5f4bd002e180d22163124cecfbb6417bfa97acfbf2c3527ea8'}
+REPOSITORY = '1152889808'
+
+
+def rows(path):
+    with path.open(encoding='utf-8', newline='') as stream:
+        return list(csv.reader(stream, delimiter='\t', quoting=csv.QUOTE_NONE))
+
+
+def indexes(directory, limits):
+    """Match the exact run ID, branch and workflow path even when commits coincide."""
+    runs = {}
+    for key, limit in limits.items():
+        numbers = set()
+        for seq, run, attempt, head, result, branch, path, start in rows(directory / f'{key}.yaml.tsv'):
+            if (not re.fullmatch('[1-9][0-9]*', run) or run in runs or int(seq) in numbers
+                    or int(attempt) < 1 or not re.fullmatch('[0-9a-f]{40}', head)
+                    or branch != 'rewrite/rust' or path != f'.github/workflows/{key}.yaml'
+                    or key == 'ci' and run != '46127122015'):
+                raise ValueError(f'Unexpected run in {key}')
+            numbers.add(int(seq))
+            runs[run] = key, head, result
+        if numbers != ({427} if key == 'ci' else set(range(1, limit + 1))):
+            raise ValueError(f'Incomplete run sequence in {key}')
+    return runs
+
+
+def previous(directory, expected):
+    """Index earlier records by artifact ID without assuming that any are still available."""
+    known = {}
+    for key, digest in expected.items():
+        raw = (directory / f'{key}-access.json').read_bytes()
+        if hashlib.sha256(raw).hexdigest() != digest:
+            raise ValueError(f'Changed {key} baseline')
+        for run in json.loads(raw)['runs']:
+            for item in run['artifacts']:
+                uid = item['id']
+                if uid in known:
+                    raise ValueError('Overlapping baseline IDs')
+                known[uid] = key, run, item
+    return known
+
+
+def summarize(items):
+    return dict(listed=len(items), runs=len({a['run'] for a in items}),
+                commits=len({a['revision'] for a in items}),
+                earliest=min((a['expiry'] for a in items if not a['expired']), default=None),
+                expiries=Counter(a['expiry'][:10] for a in items if not a['expired']),
+                outcomes=Counter(a['outcome'] for a in items))
+
+
+def review(directory, limits=ASSESSMENTS | BROAD, expected=EARLIER):
+    """Return observed counts and the API shortfall. No missing records are imputed."""
+    if rows(directory / 'repository.tsv') != [[REPOSITORY, 'VoltKraft/immich-folder-watch', 'public', 'false']]:
+        raise ValueError('Different repository or visibility')
+    runs = indexes(directory, limits)
+    known = previous(directory, expected)
+    pages = {int(p.stem) for p in directory.glob('[0-9]*.tsv')}
+    groups = defaultdict(list)
+    items = {}
+    returned = 0
+    total = None
+    for page in range(1, len(pages) + 1):
+        (reported, count), *entries = rows(directory / f'{page}.tsv')
+        if total is None:
+            total = int(reported)
+        if (total != int(reported) or not len(entries) <= int(count) <= 100
+                or page < len(pages) and int(count) != 100):
+            raise ValueError(f'Inconsistent page {page}')
+        returned += int(count)
+        for uid, name, size, digest, start, end, expired, head, run, branch, repo, origin in entries:
+            if (uid in items or not re.fullmatch('[1-9][0-9]*', uid) or not name or int(size) < 1
+                    or not re.fullmatch('sha256:[0-9a-f]{64}', digest) or expired not in ('true', 'false')
+                    or not re.fullmatch('[1-9][0-9]*', run) or not re.fullmatch('[0-9a-f]{40}', head)
+                    or branch != 'rewrite/rust' or repo != REPOSITORY or origin != REPOSITORY
+                    or datetime.strptime(start, '%Y-%m-%dT%H:%M:%SZ') >= datetime.strptime(end, '%Y-%m-%dT%H:%M:%SZ')):
+                raise ValueError(f'Unexpected artifact on page {page}')
+            group, revision, outcome = runs.get(run, ('other', head, 'unknown'))
+            if uid in known:
+                group, old, item = known[uid]
+                if (run in runs or old['id'] != run or old['revision'] != head
+                        or item['digest'] != digest or item['bytes'] != int(size)
+                        or item['name'] + '-' + head != name):
+                    raise ValueError('Changed or overlapping earlier listing')
+                outcome = old['outcome']
+            if revision != head:
+                raise ValueError('Artifact run revision differs')
+            entry = dict(run=run, revision=head, group=group, outcome=outcome or 'pending',
+                         expiry=end, expired=expired == 'true')
+            items[uid] = entry
+            groups[group].append(entry)
+    if not total or len(pages) != (total + 99) // 100 or returned > total:
+        raise ValueError('Incomplete pagination')
+    return dict(reported=total, returned=returned, unaccounted=total - returned,
+                all=summarize(list(items.values())), assessments=summarize(
+                    [item for key in limits if key not in BROAD for item in groups[key]]),
+                groups={key: summarize(groups[key]) for key in (*limits, *expected, 'other')},
+                earlierMissing=sorted(known.keys() - items.keys()), entries=items)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('directory', type=Path, help='private directory with filtered TSVs and the two earlier inventories')
+    parser.add_argument('output', type=Path, help='new private JSON report')
+    args = parser.parse_args()
+    result = review(args.directory)
+    raw = (json.dumps(result, sort_keys=True, indent=2) + '\n').encode()
+    with args.output.open('xb') as stream:
+        stream.write(raw)
+    print(hashlib.sha256(raw).hexdigest(), result['all']['listed'], result['assessments']['listed'],
+          result['unaccounted'], result['all']['earliest'])

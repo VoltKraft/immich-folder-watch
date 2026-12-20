@@ -10,8 +10,10 @@ and remediation records outside Git.
 
 ## Priority for the operator
 
-The [seven VM workflows](vm-access-e2845a6c.md) have an earlier recorded
-expiry on 2026-12-21 at 00:18:41 UTC. Include those records immediately.
+The [broader inventory](assessment-access-e2845a6c.md) already lost
+three listings after 23:41:36 UTC on December 20. The [seven VM
+workflows](vm-access-e2845a6c.md) include an expiry on December 21 at
+00:18:41 UTC. Include both sets of records immediately.
 
 1. Preserve the private inventory now. Determine past and present access to
    the affected downloads and who controlled each service. Record any other
