@@ -2,10 +2,12 @@
 
 Use the [fresh Windows desktop recipe](README.md) and follow the
 [local storage checks](../README.md) before starting a guest. Keep the
-original Windows x64 double-build ZIP and JSON receipt. Download the
+original Windows x64 double-build ZIP and JSON receipt. Verify the
 `rust-workspace-windows-x64-<full revision>` artifact from the Windows
-compiler job on that same commit and record its Actions SHA-256. Keep
-the original artifact ZIP intact. Use a new evidence directory.
+compiler job on that same commit against its Actions SHA-256. The
+[verified transfer](../../../../docs/rust/candidate-e2845a6c.md#verify-the-transfer)
+already includes this ZIP under `extra`. Keep the original artifact ZIP
+intact. Use a new evidence directory.
 
 For `e2845a6c` use the [x64 workspace archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456696/artifacts/17383157024)
 from the same revision. Keep the [earlier `d0e8d92e` workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50066321060/artifacts/17122733622)
@@ -25,7 +27,7 @@ on a host with enough healthy local storage for the encrypted disposable disk.
 set -eu
 umask 077
 revision=e2845a6cfe4b4f342c2170cfa41317ab2933a243
-inputs=artifacts/rust/prototype/$revision/cloud-50667456696
+inputs=artifacts/rust/prototype/$revision/cloud-50667456778
 windows_package="$inputs/windows-payload-x64/immich-folder-watch-windows-x64.zip"
 windows_receipt="$inputs/windows-payload-x64/windows-package.json"
 workspace_zip="$inputs/extra/rust-workspace-windows-x64-$revision.zip"

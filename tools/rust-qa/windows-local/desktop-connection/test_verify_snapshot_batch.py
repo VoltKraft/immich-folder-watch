@@ -171,6 +171,26 @@ class ReplayTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'independent desktop input'):
             batch.consumer_build(self.root, self.pin, entries)
 
+    def test_notebook_preflight_uses_extracted_candidate_transfer(self):
+        batch = replay.batch
+        revision = 'e2845a6cfe4b4f342c2170cfa41317ab2933a243'
+        package, entries = batch.candidate_pair.PACKAGES[revision]
+        pin = dict(revision=revision, packageSha256=package)
+        folder = self.root/revision/'cloud-50667456778/desktop-consumer-windows-x64'
+        folder.mkdir(parents=True)
+        executable = folder/'job-notebook.exe'
+        executable.write_bytes(b'synthetic notebook')
+        notebook = replay.digest(executable)
+        compiler = folder/'compiler.json'
+        write(compiler, dict(revision=revision, target='x86_64-pc-windows-msvc',
+                             executableSha256=notebook, dependencies={'root': 'job-notebook'}))
+        collection = batch.NOTEBOOKS[revision][0]
+        with patch.dict(batch.NOTEBOOKS, {revision: (collection, notebook, replay.digest(compiler))}):
+            self.assertEqual(batch.consumer_build(self.root, pin, entries), notebook)
+            folder.parent.rename(self.root/revision/'cloud-50667456696')
+            with self.assertRaisesRegex(ValueError, 'independent desktop input'):
+                batch.consumer_build(self.root, pin, entries)
+
     def test_notebook_cannot_substitute_for_different_provisioning(self):
         batch = replay.batch
         self.assertEqual(set(batch.NOTEBOOKS), {batch.candidate_pair.REVISION, batch.candidate_pair.STOP_CONTROL,

@@ -234,12 +234,38 @@ shutdown and cleanup of every copy. Keep results for `bc7b7918` and
 
 ### Job Notebook on a separate cold desktop
 
-For `e2845a6c` use the [current procedure](../../../../docs/rust/candidate-checks.md#current-windows-procedure)
-and extract the [Windows Job Notebook archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456759/artifacts/17382527683)
+For `e2845a6c` follow the [transfer verification](../../../../docs/rust/candidate-e2845a6c.md#verify-the-transfer)
+and [current procedure](../../../../docs/rust/candidate-checks.md#current-windows-procedure).
+The transfer extracts the [Windows Job Notebook archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456759/artifacts/17382527683)
 (SHA-256 `5423cdd66b135aed05fdab17b71e83cfb2a38ae3e92855bee74541bd3cfa6862`)
-to `$controls/e2845a6cfe4b4f342c2170cfa41317ab2933a243/cloud-50667456696/desktop-consumer-windows-x64`.
+to `$controls/e2845a6cfe4b4f342c2170cfa41317ab2933a243/cloud-50667456778/desktop-consumer-windows-x64`.
+Keep the workspace ZIP under `extra` in the same transfer. Earlier instructions
+used the workspace run number for the directory. If you used that layout,
+repeat transfer verification in a fresh directory and preserve earlier evidence.
 The device-loss observer still needs a matching diagnostic. Use the
 four selected cases in the current procedure for this build.
+
+To verify the portable ZIP, compiler receipt and Job Notebook before
+provisioning a guest, keep `controls`, `product_zip` and `package_receipt`
+from the current procedure. Run from the repository root on Linux.
+
+```bash
+vm=tools/rust-qa/windows-local/desktop-connection
+python3.13 -IB - "$vm" "$controls" "$product_zip" "$package_receipt" <<'PY'
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import verify_snapshot_batch as replay
+pin, entries = replay.package(Path(sys.argv[3]), Path(sys.argv[4]))
+if pin["revision"] != replay.batch.candidate_pair.REVISION:
+    raise ValueError("Expected the current Windows candidate")
+print(pin["revision"], replay.batch.consumer_build(Path(sys.argv[2]), pin, entries))
+PY
+```
+
+Expect the full `e2845a6c` revision and the Job Notebook SHA-256
+`3290d66911c854baaeb355db29b06791b4e7ac07056546c50f149cf923f5b813`.
+The separate clock comparison still needs its original `8fb49b5` control.
 
 #### Earlier Job Notebook controls
 
@@ -289,7 +315,7 @@ set -euo pipefail
 umask 077
 vm=tools/rust-qa/windows-local/desktop-connection
 kit=artifacts/rust/prototype/3a7713c/checks/upload-new-in-place/windows-in-place-kit
-area=artifacts/rust/prototype/e2845a6cfe4b4f342c2170cfa41317ab2933a243/cloud-50667456696
+area=artifacts/rust/prototype/e2845a6cfe4b4f342c2170cfa41317ab2933a243/cloud-50667456778
 checks=$(mktemp -d "$area/checks/mixed-inputs-XXXXXXXX")
 python3 -IB tools/rust-qa/prototype/shipping-handover/windows/upload_new_ntfs.py \
   "$windows_package" --shipping "$kit" --observer "$kit" --check-inputs \
