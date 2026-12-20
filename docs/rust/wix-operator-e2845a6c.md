@@ -9,6 +9,11 @@ permit this without the binary agreement. Installing the [resulting
 application](https://docs.firegiant.com/wix/osmf/faq/#do-our-customers-pay-when-they-install-software-we-built-with-wix)
 also incurs no maintenance fee. Neither finding resolves previous use.
 
+The [direct CLI source trial](wix-recipient-e2845a6c.md) now avoids the
+icon and DTF errors, restores the configuration notice and reproduces all
+32 managed files with the Windows support inputs. The modified CLI still
+needs the native helper and binding checks.
+
 ## Two different source obligations
 
 - **Code from WiX.** Under [MS-RL §§2–3](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/LICENSE.TXT#L17-L28)
