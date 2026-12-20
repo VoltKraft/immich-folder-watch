@@ -18,15 +18,12 @@ jobs:
     timeout-minutes: 90
     env:
       REVISION: e2845a6cfe4b4f342c2170cfa41317ab2933a243
-      NATIVE_TARGET: x86_64-unknown-linux-gnu
-      CARGO_HOME: ${{ github.workspace }}/artifacts/rust/cargo-home
-      REVIEW: artifacts/rust/combined-profile/runs/candidate
       OUT: artifacts/rust/candidate
     defaults:
       run:
         shell: bash
     steps:
-      - name: Fetch the original x64 input archive from run 50667456778 and two reviewed filter files
+      - name: Fetch the original x64 input archive from run 50667456778 and reviewed preparation and rebuild files
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -38,7 +35,10 @@ jobs:
             gh api -H 'Accept: application/vnd.github.raw+json' \
               "repos/$GITHUB_REPOSITORY/contents/tools/rust-qa/prototype/offline/$name?ref=$observer" > "$name"
           done
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/tools/rust-qa/prototype/offline/rebuild_filtered.sh?ref=$GITHUB_SHA" > rebuild_filtered.sh
           sha256sum --strict --check - <<'FILTER'
+          f538479764da8e9c99d878bb60b1a044bd09df4bc53603833e974590b8dde436  rebuild_filtered.sh
           6baaf8565525760f607c9917fb75206192dc5334ee189a40d0387bb2f0d899cd  base64_projection.py
           f94e459327b1ad9375db34792a3a1cdeb6578f651a668cd2db325d1f9aab142b  base64-recipient.patch
           FILTER
@@ -50,6 +50,8 @@ jobs:
           kit="$RUNNER_TEMP/inputs/candidate"
           unzip -q "$RUNNER_TEMP/inputs.zip" 'candidate/*' combined-profile/runs/candidate/inventory.json -d "$RUNNER_TEMP/inputs"
           (cd "$kit" && sha256sum --strict --check --ignore-missing SHA256SUMS)
+          mkdir "$RUNNER_TEMP/producer"
+          cd "$RUNNER_TEMP/producer"
           git init --quiet --template=
           printf '%s\n' "$REVISION" > .git/shallow
           git index-pack --stdin < "$kit/project.pack"
@@ -66,17 +68,14 @@ jobs:
             "$RUNNER_TEMP/inputs/combined-profile/runs/candidate/inventory.json" "$RUNNER_TEMP/projected.tar" \
             > "$RUNNER_TEMP/projection.json"
           echo "ea33fe3cb60640bcd7306bb6c80e68868c318432c08007b9696402f51d90513e  $RUNNER_TEMP/projected.tar" | sha256sum --strict --check
-          git apply --check "$RUNNER_TEMP/base64-recipient.patch"
-          git apply "$RUNNER_TEMP/base64-recipient.patch"
-          tar -xf "$RUNNER_TEMP/projected.tar"
-          echo "2f882cd974de201e9015dfef84513ac3eb3c240c377b983fb08dee23352d9a2b  $CARGO_HOME/registry/cache/reviewed/base64-0.23.1.crate" | sha256sum --strict --check
-          test ! -e "$REVIEW"
-          test ! -e "$OUT"
-          mkdir tools/rust-qa/gui/artifacts
+          mkdir "$RUNNER_TEMP/recipient"
+          cp LICENSE "$kit/project.pack" "$RUNNER_TEMP"/{projected.tar,base64-recipient.patch} "$RUNNER_TEMP/recipient/"
+          cp "$kit/native-packages.txt" "$RUNNER_TEMP/recipient/native-x86_64.txt"
 
       - name: Install native build tools
         id: setup
         run: |
+          cd "$RUNNER_TEMP/producer"
           test "$RUNNER_ENVIRONMENT" = github-hosted
           # Replay uses only Ubuntu packages. Unrelated runner feeds can reject index requests.
           ubuntu_sources=/etc/apt/sources.list.d/ubuntu.sources
@@ -92,140 +91,18 @@ jobs:
           icon = 'packaging/flatpak/icons/scalable/apps/io.github.voltkraft.immich-folder-watch.svg'
           GdkPixbuf.Pixbuf.new_from_file(icon)
           PYTHON
-          bash tools/rust-qa/install-toolchain.sh "$NATIVE_TARGET"
-          echo "$GITHUB_WORKSPACE/artifacts/rust/toolchain/bin" >> "$GITHUB_PATH"
+          curl --fail --location --proto '=https' --proto-redir '=https' --retry 3 \
+            --output "$RUNNER_TEMP/rust.tar.xz" https://static.rust-lang.org/dist/2026-11-12/rust-1.100.0-x86_64-unknown-linux-gnu.tar.xz
           bash tools/rust-qa/hosted-linux-namespace.sh prepare
 
-      - name: Recreate the dependency graph and both packages in a networkless namespace
+      - name: Run the standalone rebuild with filtered inputs in an empty workspace
         run: |
-          test "$(git rev-parse HEAD)" = "$REVISION"
           test "$PWD" = "$GITHUB_WORKSPACE"
-          test ! -e artifacts/rust/prototype-release-target
-          # Both Cargo fingerprints and the source directory must match the ordinary build.
-          bwrap --unshare-all --clearenv --die-with-parent --new-session \
-            --ro-bind /usr /usr --ro-bind /etc /etc \
-            --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
-            --proc /proc --dev /dev --tmpfs /tmp --tmpfs /run --dir /var/tmp --dir /tmp/home \
-            --ro-bind "$PWD" "$PWD" --bind "$PWD/artifacts/rust" "$PWD/artifacts/rust" \
-            --bind "$PWD/tools/rust-qa/gui/artifacts" "$PWD/tools/rust-qa/gui/artifacts" \
-            --setenv HOME /tmp/home --setenv TMPDIR /tmp --setenv LANG C.UTF-8 \
-            --setenv PATH "$PWD/artifacts/rust/toolchain/bin:/usr/bin:/bin" \
-            --setenv CARGO_HOME "$CARGO_HOME" --setenv CARGO_NET_OFFLINE true \
-            --chdir "$PWD" -- /bin/bash -euo pipefail -s -- "$REVISION" "$REVIEW" "$OUT" <<'OFFLINE'
-          revision=$1 review=$2 out=$3
-          /usr/bin/python3 -B -c 'import socket; assert {name for _, name in socket.if_nameindex()} == {"lo"}'
-          /usr/bin/python3 -B tools/rust-qa/workspace_sources.py x86_64-unknown-linux-gnu > /dev/null
-          /usr/bin/python3 -B -c 'import runpy; runpy.run_path("tools/codeql-rust/stage.py")["prepare_gui"](False)'
-          /usr/bin/python3 -B tools/rust-qa/native-notice-input.py cache
-          /usr/bin/python3 -B tools/rust-qa/combined-profile/run.py --output "$review"
-          echo "f98e315e204ba42c76f2cec6d4e75c76f8c10fdb506bcf678549ff72263464d2  $review/inventory.json" | sha256sum --strict --check
-          proto=tools/rust-qa/prototype
-          /usr/bin/python3 -B "$proto/build_linux.py" "$revision" --arch x86_64 --consumer \
-            --replay-stage "ifw-prototype-build-${revision:0:8}" \
-            --notices "$review/inventory.json" --output "$out/portable"
-          archive="$out/portable/immich-folder-watch-linux-x64.tar.gz"
-          read -r digest _ < <(sha256sum "$archive")
-          /usr/bin/python3 -B "$proto/flatpak/build.py" --revision "$revision" --arch x86_64 \
-            --archive "$archive" --sha256 "$digest" --notices "$review/inventory.json" --output "$out/flatpak"
-          OFFLINE
-
-          # The ordinary archives are complete. Give the replacement build a private
-          # copy of the desktop target at the original path so Cargo can reuse it.
-          kit="$RUNNER_TEMP/inputs/candidate"
-          (cd "$OUT" && sha256sum --strict --check --ignore-missing "$kit/SHA256SUMS")
-          scratch=$(mktemp -d "$RUNNER_TEMP/relink.XXXXXXXX")
-          trap 'rm -rf -- "$scratch"' EXIT
-          targets="$PWD/artifacts/rust/prototype-release-target/desktop"
-          cp -a --reflink=auto "$targets" "$scratch/desktop"
-          bwrap --unshare-all --clearenv --die-with-parent --new-session \
-            --ro-bind /usr /usr --ro-bind /etc /etc \
-            --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
-            --proc /proc --dev /dev --tmpfs /tmp --tmpfs /run --dir /var/tmp --dir /tmp/home \
-            --ro-bind "$PWD" "$PWD" --bind "$scratch/desktop" "$targets" \
-            --setenv HOME /tmp/home --setenv TMPDIR /tmp --setenv LANG C.UTF-8 \
-            --setenv PATH "$PWD/artifacts/rust/toolchain/bin:/usr/bin:/bin" \
-            --setenv CARGO_NET_OFFLINE true --setenv CARGO_INCREMENTAL 0 \
-            --setenv CARGO_TARGET_DIR "$targets" --setenv IFW_BUILD_REVISION "$REVISION" \
-            --chdir "$PWD" -- /usr/bin/python3 -IB - "$REVISION" "$OUT" > "$OUT/relink.json" <<'RELINK'
-          import json, os, shutil, socket, subprocess, sys, tarfile
-          from pathlib import Path
-          qa = Path.cwd() / 'tools/rust-qa'
-          sys.path[:0] = [str(qa / 'prototype/offline'), str(qa / 'prototype'), str(qa)]
-          import build_linux, portable_units, relink
-          from gui.startup import vendor
-          from package import NAMES, linux_image
-          from rebuild import ARCHIVE, TARGET, digest
-
-          assert {name for _, name in socket.if_nameindex()} == {'lo'}
-          revision, output = sys.argv[1:]
-          base = Path(output).resolve() / 'portable'
-          archive = base / ARCHIVE
-          editor, worker = NAMES
-          with tarfile.open(archive, 'r:gz') as package:
-              for name in (editor, worker, 'compiler.json'):
-                  assert package.extractfile('immich-folder-watch-linux-x64/' + name).read() == (base / name).read_bytes()
-          receipt = json.loads((base / 'compiler.json').read_bytes())
-          assert receipt['revision'] == revision and receipt['target'] == TARGET
-          assert receipt['userspace']['name'] == 'native host'
-          original = {name: digest(base / name) for name in NAMES}
-          assert all(receipt['executables'][name]['sha256'] == original[name] for name in NAMES)
-          marker = relink.MARKER.encode()
-          assert all(marker not in (base / name).read_bytes() for name in NAMES)
-          registry = vendor.compiler_directory(build_linux.CACHE / 'assessment-cache/registry')
-          with build_linux.staging_directory('ifw-prototype-build-' + revision[:8]) as work:
-              source = work / 'source'
-              assert build_linux.stage_source(revision, source, work) == receipt['gitArchiveSha256']
-              manifest = source / 'rust/desktop/Cargo.toml'
-              lock = manifest.with_name('Cargo.lock')
-              assert digest(lock) == receipt['locks']['desktop/Cargo.lock']
-              expected = relink.lock(lock)
-              key, = [k for k in expected if k[0] == relink.PACKAGE]
-              crate = registry / '-'.join(key)
-              changed = shutil.copytree(crate, source / 'local-dependency')
-              xml = changed / relink.XML
-              before = digest(xml)
-              assert before == 'a8a8aaf9f9284d55960b0ca628469cd7c06646a5d69c5362a03a525f0ea773b7'
-              anchor = b'  </interface>'
-              request = b'      <request name="' + marker + b'"/>\n'
-              xml.write_bytes(xml.read_bytes().replace(anchor, request + anchor, 1))
-              after = digest(xml)
-              assert after == 'ebab98a2daa26c8932884887358e4d00c7f47f1e03069adb02d943ecc37e399c'
-              tree = relink.source_tree(changed)
-              checksum = expected[key].pop('checksum')
-              assert expected[key].pop('source') == 'registry+https://github.com/rust-lang/crates.io-index'
-              targets = Path(os.environ['CARGO_TARGET_DIR'])
-              roots = zip((source, registry, targets.parent), receipt['userspace']['remappedPaths'], strict=True)
-              env = dict(os.environ, CARGO_HOME=str(work / 'cargo'), CC='/usr/bin/cc', CXX='/usr/bin/c++',
-                         CARGO_ENCODED_RUSTFLAGS='\x1f'.join(f'--remap-path-prefix={p}={alias}' for p, alias in roots))
-              args = ['--manifest-path', str(manifest), '--config', 'source.crates-io.replace-with="reviewed-gui"',
-                      '--config', 'source.reviewed-gui.directory=' + json.dumps(str(registry)),
-                      '--config', f'patch.crates-io.{key[0]}.path=' + json.dumps(str(changed))]
-              subprocess.run(['cargo', 'metadata', '--offline', '--format-version', '1', *args],
-                             cwd=source, env=env, stdout=subprocess.DEVNULL, check=True)
-              assert relink.lock(lock) == expected
-              command = ['cargo', 'build', '--frozen', '--release', '--target', TARGET, '--jobs', '1', *args]
-              units = portable_units.build(command, TARGET, editor, cwd=source, env=env)
-              assert units == receipt['compilerUnits'][editor] and relink.source_tree(changed) == tree
-              plasma, = [unit for unit in units['units'] if unit['package'] == ' v'.join(key)]
-              assert plasma['compiledFor'] == [TARGET] and 'client' in plasma['features']
-              image = work / editor
-              subprocess.run(['strip', '--strip-all', '-o', image, targets / TARGET / 'release' / editor], check=True)
-              raw = image.read_bytes()
-              assert linux_image(raw, 'linux-x64') and marker in raw and digest(image) != original[editor]
-              assert digest(crate / relink.XML) == before and all(digest(base / n) == original[n] for n in NAMES)
-              print(json.dumps(dict(revision=revision, target=TARGET, archiveSha256=digest(archive),
-                    compilerSha256=digest(base / 'compiler.json'), originalDesktopSha256=original[editor],
-                    relinkedDesktopSha256=digest(image), workerSha256=original[worker], replacement=key,
-                    crateSha256=checksum, lockSha256=digest(lock), replacementSourceTree=tree,
-                    xml=str(relink.XML), originalXml=before, modifiedXml=after, marker=relink.MARKER,
-                    markerOffset=raw.index(marker), replacementUnit=plasma, matchedCompilerUnits=len(units['units'])), indent=2))
-          RELINK
-          /usr/bin/python3 -IB -m json.tool "$OUT/relink.json" > /dev/null
-          sha256sum "$OUT/relink.json"
+          bash "$RUNNER_TEMP/rebuild_filtered.sh" "$RUNNER_TEMP/recipient" "$RUNNER_TEMP/rust.tar.xz"
 
       - name: Remove the private namespace helper
         if: always() && steps.setup.outcome != 'skipped'
-        run: bash tools/rust-qa/hosted-linux-namespace.sh cleanup
+        run: bash "$RUNNER_TEMP/producer/tools/rust-qa/hosted-linux-namespace.sh" cleanup
 
       - name: Compare all three results with the original package and its archived manifest
         run: |
@@ -238,13 +115,8 @@ jobs:
           307239585e618e20ad6657d302e8837bb1495e55fcb9dd705c0526fb10346713  flatpak/immich-folder-watch.flatpak
           SUMS
 
-          cp "$kit"/{project.pack,originals.tar,native-packages.txt,SHA256SUMS} .
+          cd "$(mktemp -d)"
+          ln -s "$output"/{portable,flatpak} .
+          ln -s "$kit"/{project.pack,originals.tar,native-packages.txt,SHA256SUMS} .
           sha256sum --strict --check SHA256SUMS
-          # Only report whether host packages matched. Keep the lists and relink data on the runner.
-          dpkg-query -W > replay-packages.txt
-          if cmp -s native-packages.txt replay-packages.txt; then
-            echo "Native package lists match"
-          else
-            echo "Native package lists differ"
-          fi
           echo "Verified original Linux x64 package, Flatpak, receipt and modified Wayland relink"

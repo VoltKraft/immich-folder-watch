@@ -1,9 +1,12 @@
 """Constrain the private offline build to the original archive and measured outputs."""
 from pathlib import Path
 import hashlib
+import json
+import platform
 import re
 import shutil
 import subprocess
+import tempfile
 import textwrap
 import unittest
 
@@ -16,6 +19,8 @@ else:
 ROOT = Path(__file__).resolve().parents[2]
 FILE = '.github/workflows/rust-linux-archive-replay.yaml'
 SOURCE = (ROOT/FILE).read_text()
+SCRIPT = ROOT / 'tools/rust-qa/prototype/offline/rebuild_filtered.sh'
+BUILD = SCRIPT.read_text()
 
 
 class ArchivedLinuxBuildTests(unittest.TestCase):
@@ -49,40 +54,43 @@ class ArchivedLinuxBuildTests(unittest.TestCase):
         self.assertIn('permissions:\n  actions: read\n', trigger)
         self.assertNotRegex(SOURCE, r': write|actions/(checkout|cache)|gh (release|workflow)|--fetch')
         self.assertEqual(jobs.count('github.token'), 1)
-        self.assertEqual(jobs.count('gh api '), 2)
+        self.assertEqual(jobs.count('gh api '), 3)
         self.assertEqual(re.findall(r'^ +REVISION: (.+)$', jobs, re.M), [ARCHIVED])
         pin = INPUTS[ARCHIVED]
-        self.assertIn(f'Fetch the original x64 input archive from run {pin.run} and two reviewed filter files\n', jobs)
+        self.assertIn(f'Fetch the original x64 input archive from run {pin.run} and reviewed preparation and rebuild files\n', jobs)
         self.assertIn(f'gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/{pin.artifact}/zip" > inputs.zip\n'
                       f"          echo '{pin.sha256}  inputs.zip' | sha256sum --strict --check\n", jobs)
         self.assertLess(jobs.index(pin.sha256), jobs.index('unzip '))
-        self.assertLess(jobs.index('git index-pack'), jobs.index('bash tools/rust-qa/install-toolchain.sh'))
+        self.assertLess(jobs.index('git index-pack'), jobs.index('bash "$RUNNER_TEMP/rebuild_filtered.sh"'))
 
     def test_filter_and_reader_are_pinned_before_use_and_only_filtered_sources_enter_build(self):
         fetch, restore = SOURCE.split('      - name: Restore one Git commit')
         self.assertIn('observer=f6ce0b79d273bb1fb6c2184d42cec4617347fc8d', fetch)
         self.assertIn('offline/$name?ref=$observer', fetch)
         self.assertIn('for name in base64_projection.py base64-recipient.patch; do', fetch)
-        for name in ('base64_projection.py', 'base64-recipient.patch'):
+        self.assertIn('offline/rebuild_filtered.sh?ref=$GITHUB_SHA', fetch)
+        for name in ('base64_projection.py', 'base64-recipient.patch', SCRIPT.name):
             data = (ROOT / 'tools/rust-qa/prototype/offline' / name).read_bytes()
             self.assertIn(f'{hashlib.sha256(data).hexdigest()}  {name}\n', fetch)
         self.assertNotIn('github.token', restore)
         self.assertIn('cp tools/rust-qa/{kit_sources.py,kit-sources.json} "$helper/"', restore)
-        self.assertEqual(re.findall(r'tar -xf (.*)', restore), ['"$RUNNER_TEMP/projected.tar"'])
-        self.assertLess(restore.index('ea33fe3cb60640bcd7306bb6c80e68868c318432c08007b9696402f51d90513e'),
-                        restore.index('tar -xf'))
-        self.assertIn('git apply "$RUNNER_TEMP/base64-recipient.patch"', restore)
-        self.assertLess(restore.index('2f882cd974de201e9015dfef84513ac3eb3c240c377b983fb08dee23352d9a2b'),
-                        restore.index('bwrap --unshare-all'))
-        offline = restore.split("<<'OFFLINE'\n")[1].split('\n          OFFLINE')[0]
-        self.assertNotIn('RUNNER_TEMP', offline)
+        self.assertNotIn('tar -xf', restore)
+        self.assertIn('bash "$RUNNER_TEMP/rebuild_filtered.sh" "$RUNNER_TEMP/recipient" "$RUNNER_TEMP/rust.tar.xz"', restore)
+        self.assertNotRegex(BUILD, r'GITHUB|RUNNER_TEMP|originals\.tar|inputs\.zip|gh api|curl |wget ')
+        self.assertEqual(re.findall(r'tar -xf (.*)', BUILD), ['"$kit/projected.tar"'])
+        self.assertLess(BUILD.index('ea33fe3cb60640bcd7306bb6c80e68868c318432c08007b9696402f51d90513e'),
+                        BUILD.index('git index-pack'))
+        self.assertIn('git apply "$kit/base64-recipient.patch"', BUILD)
+        self.assertLess(BUILD.index('2f882cd974de201e9015dfef84513ac3eb3c240c377b983fb08dee23352d9a2b'),
+                        BUILD.index('bwrap --unshare-all'))
+        offline = BUILD.split("<<'OFFLINE'\n")[1].split('\nOFFLINE')[0]
         self.assertLess(offline.index('f98e315e204ba42c76f2cec6d4e75c76f8c10fdb506bcf678549ff72263464d2'),
                         offline.index('build_linux.py'))
 
     def test_rebuild_uses_the_archived_sources_and_independent_output_pins(self):
-        block = SOURCE.split("<<'OFFLINE'\n", 1)[1].split('\n          OFFLINE', 1)[0]
-        self.assertIn('bwrap --unshare-all --clearenv', SOURCE)
-        self.assertIn('CARGO_NET_OFFLINE true', SOURCE)
+        block = BUILD.split("<<'OFFLINE'\n", 1)[1].split('\nOFFLINE', 1)[0]
+        self.assertIn('bwrap --unshare-all --clearenv', BUILD)
+        self.assertIn('CARGO_NET_OFFLINE true', BUILD)
         for token in ('socket.if_nameindex()', 'workspace_sources.py', '"prepare_gui"](False)',
                       'native-notice-input.py cache', 'combined-profile/run.py', 'build_linux.py', 'flatpak/build.py'):
             self.assertIn(token, block)
@@ -91,24 +99,35 @@ class ArchivedLinuxBuildTests(unittest.TestCase):
         self.assertIn('sha256sum --strict --check SHA256SUMS', SOURCE)
         self.assertNotIn('upload-artifact', SOURCE)
         self.assertNotIn('uses:', SOURCE)
-        self.assertIn('cmp -s native-packages.txt replay-packages.txt', SOURCE)
+        self.assertIn('cmp -s "$kit/native-x86_64.txt" native-observed.txt', BUILD)
+        notebook = ('2424ccc7cbca2e97e16aad626c22692d3332252a89ae90c87a888192464d32f8  portable/job-notebook\n'
+                    'a4dad3b5de690db55522f2220e761a4d03f5fcc96188260cc2af5835c6e226d6  portable/consumer-compiler.json')
+        self.assertIn(checksum_block(ARCHIVED).replace('\nSUMS', '\n' + notebook + '\nSUMS'), BUILD)
+        self.assertIn('REVISION=' + ARCHIVED, BUILD)
+        rust = json.loads((ROOT / 'rust/toolchain-inputs.json').read_bytes())['targets']['x86_64-unknown-linux-gnu']['rust']
+        self.assertIn(rust['url'], SOURCE)
+        self.assertLess(BUILD.index(rust['sha256']), BUILD.index('git init'))
+        self.assertIn('cp "$rust" artifacts/rust/toolchain-inputs/' + rust['url'].split('/')[-1], BUILD)
 
     def test_relink_writes_only_to_a_disposable_target_and_keeps_a_receipt(self):
-        baseline, remainder = SOURCE.split('\n          OFFLINE\n')
+        baseline, remainder = BUILD.split('\nOFFLINE\n')
         sandbox = remainder
         self.assertIn('flatpak/build.py', baseline)
-        self.assertIn('cp -a --reflink=auto "$targets" "$scratch/desktop"', sandbox)
+        self.assertIn('cp -a --reflink=auto artifacts/rust/prototype-release-target/desktop "$scratch/desktop"', sandbox)
         self.assertIn('bwrap --unshare-all --clearenv', sandbox)
-        self.assertIn('--ro-bind "$PWD" "$PWD" --bind "$scratch/desktop" "$targets"', sandbox)
+        self.assertIn('--ro-bind "$PWD" "$workspace" --bind "$scratch/desktop" "$targets"', sandbox)
         self.assertEqual(sandbox.count('--bind '), 1)
         self.assertIn('--setenv CARGO_NET_OFFLINE true', sandbox)
         self.assertIn('rm -rf -- "$scratch"', sandbox)
-        self.assertIn('sha256sum --strict --check SHA256SUMS', sandbox.split('\n          RELINK\n')[1])
-        self.assertIn('sha256sum "$OUT/relink.json"', sandbox)
+        kept = sandbox.split('\nRELINK\n')[1]
+        self.assertIn('5421c93d3399ffe116ad2da2192cfff47cbb4079604f5e18aa0a6fadb1891298  relink.json', kept)
+        for token in ('relinkedDesktopSha256', 'modifiedXml', '== receipt[field]'):
+            self.assertIn(token, kept)
+        compile(kept.split("<<'VERIFY'\n")[1].split('\nVERIFY')[0], SCRIPT.name, 'exec')
         self.assertNotIn('cat "$OUT/relink.json"', sandbox)
 
     def test_relink_checks_the_patched_source_and_both_original_binaries(self):
-        block = textwrap.dedent(SOURCE.split("<<'RELINK'\n", 1)[1].split('\n          RELINK', 1)[0])
+        block = textwrap.dedent(BUILD.split("<<'RELINK'\n", 1)[1].split('\nRELINK', 1)[0])
         compile(block, FILE, 'exec')
         for token in ('socket.if_nameindex()', 'package.extractfile(', 'receipt[\'gitArchiveSha256\']',
                       'vendor.compiler_directory(', 'request name=', 'patch.crates-io.',
@@ -121,7 +140,28 @@ class ArchivedLinuxBuildTests(unittest.TestCase):
             self.assertIn(token, block)
 
     @unittest.skipUnless(shutil.which('bash'), 'requires Bash')
+    def test_stops_before_restore_on_wrong_inputs_or_nonempty_directory(self):
+        if (platform.system(), platform.machine()) != ('Linux', 'x86_64'):
+            self.skipTest('requires Linux x64')
+        if not shutil.which('sha256sum') or not shutil.which('realpath'):
+            self.skipTest('requires GNU coreutils')
+        with tempfile.TemporaryDirectory() as work:
+            kit = Path(work)
+            build = kit / 'build'
+            build.mkdir()
+            for name in ('project.pack', 'base64-recipient.patch', 'projected.tar', 'native-x86_64.txt', 'LICENSE', 'rust'):
+                (kit / name).write_bytes(b'invalid')
+            for entry in (None, '.hidden'):
+                if entry:
+                    (build / entry).touch()
+                result = subprocess.run(['bash', SCRIPT, kit, kit / 'rust'], cwd=build, capture_output=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(b'project.pack' in result.stdout, entry is None)
+                self.assertFalse((build / '.git').exists())
+
+    @unittest.skipUnless(shutil.which('bash'), 'requires Bash')
     def test_shell_blocks_parse(self):
+        subprocess.run(['bash', '-n', SCRIPT], check=True)
         steps = re.findall(r'^        run: \|\n((?:          .*\n|\n)+)', SOURCE, re.M)
         self.assertEqual(len(steps), 5)
         for step in steps:

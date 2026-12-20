@@ -104,7 +104,7 @@ the [eventual source offer](source-duties-e2845a6c.md).
 
 ## Filtered Ubuntu check
 
-The [current replay](../../.github/workflows/rust-linux-archive-replay.yaml)
+The [first filtered replay](https://github.com/VoltKraft/immich-folder-watch/blob/754b656f14eecbafc307d56432c3186ae7a5c5a9/.github/workflows/rust-linux-archive-replay.yaml)
 tests the [filtered inputs](base64-projection-e2845a6c.md) on Ubuntu 24.04.
 It downloads the same original archive and two digest-pinned review files
 from observer `f6ce0b79`. Only the preparation uses the unfiltered TAR
@@ -127,3 +127,57 @@ change on the original Ubuntu image family. It does not explain the
 different [Debian executables](base64-projection-e2845a6c.md#compile-package-and-relink-the-filtered-inputs).
 To repeat the original unfiltered
 comparison, use the recipe pinned in [the VM procedure](#repeat-without-actions).
+
+## Standalone filtered reconstruction
+
+Use the VM prerequisites [above](#repeat-without-actions). Start with a
+fresh unprivileged user, default Git settings and an empty VM home.
+Use an administrator-approved Bubblewrap installation that permits the
+caller to create a network namespace. The hosted provisioning script
+is specific to disposable GitHub runners. Disconnect the VM before the
+trial. Use a private volume with enough space for two desktop target
+trees and the unpacked compiler. Avoid spaces in the build path.
+
+The operator first [stages the filtered files](source-duties-e2845a6c.md#stage-the-filtered-inputs-together).
+Set `sources` to that directory, `kit` to a new private absolute path
+and run the following in the review checkout. Keep this rehearsal private.
+
+```bash
+set -euo pipefail
+umask 077
+mkdir "$kit"
+cp "$sources"/{project.pack,projected.tar,base64-recipient.patch,native-x86_64.txt,LICENSE} "$kit/"
+cp tools/rust-qa/prototype/offline/rebuild_filtered.sh "$kit/"
+```
+
+On the second VM use only those six files and the separately provisioned
+Rust TAR.XZ. Set `kit` and `rust` to their absolute locations on that VM.
+Obtain the expected script digest independently. Run from a new directory.
+
+```bash
+set -euo pipefail
+umask 077
+echo "f538479764da8e9c99d878bb60b1a044bd09df4bc53603833e974590b8dde436  $kit/rebuild_filtered.sh" | sha256sum --strict -c -
+mkdir "$HOME/trial"
+cd "$HOME/trial"
+bash "$kit/rebuild_filtered.sh" "$kit" "$rust"
+out=artifacts/rust/candidate
+sha256sum "$out"/{relink.json,modified/*}
+```
+
+The [script](../../tools/rust-qa/prototype/offline/rebuild_filtered.sh)
+checks five inputs and the compiler before restoring Git. Inside the
+build namespace it uses the original path independently of the VM home.
+Require the inventory, portable archive, Flatpak, build record, separate
+Job Notebook, Notebook compiler record and relink receipt to match.
+Compare `native-observed.txt` privately when package lists differ.
+Stop and preserve a failed trial if any required digest differs.
+
+The separate `modified` directory contains the modified XML and stripped
+editor. For the [GNOME checks](candidate-e2845a6c.md#gnome-x64), use a copy
+of the extracted portable directory, replace just the editor and verify
+the original worker. Keep the unmodified package for the ordinary tests.
+The hosted [workflow](../../.github/workflows/rust-linux-archive-replay.yaml)
+runs this same script and checks the original six-file manifest separately.
+Hosted success does not establish independent access, native execution,
+source completeness or permission to distribute the files.
