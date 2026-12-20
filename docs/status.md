@@ -1,5 +1,18 @@
 # Project Status
 
+## Separate Flatpak test helper for e2845a6c
+
+Keep the [qualified product files](rust/candidate-e2845a6c.md) and
+`6fec45cb` assessment intact. The separate [signed trial helper](rust/candidate-checks.md#signed-update-at-e2845a6c)
+accepts the verified x64 Flatpak and covers both initial selection
+and upgrade from `6860e960`. Its patch reproduced after an independent
+OSTree reimport. Both new Rust tests passed. The Cloud suite passed
+788 Rust tests plus the application TLS checks and six synthetic worker
+trials. Four portal checks, four legacy socket checks and the notebook
+mount test passed separately. The dependencies hyper-util and egui
+still emit compiler warnings. The local signed installation and both
+native x64 acceptance runs are **not run**.
+
 ## Private products and MSI conclusions at e2845a6c
 
 Use the [four packages](rust/candidate-artifacts.md#named-imports-at-e2845a6c)
