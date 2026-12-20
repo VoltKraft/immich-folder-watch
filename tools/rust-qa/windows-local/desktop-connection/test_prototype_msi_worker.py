@@ -8,7 +8,7 @@ import runpy
 import sys
 import tempfile
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 import prototype_msi_disc as disc
 import prototype_msi_user as user
@@ -36,7 +36,8 @@ class WorkerRefusalTests(unittest.TestCase):
         self.assertEqual(disc.trial_stages({'old.msi': 'hash'}), disc.UPDATE_STAGES)
         for revision, sdk, binder in (('earlier', disc.EXPECTED['wix.nupkg'], None),
                                       (disc.DIVISION_REVISION, disc.SOURCE_SDK, disc.SOURCE_BINDER),
-                                      (disc.TEXT_REVISION, disc.TEXT_SDK, disc.TEXT_BINDER)):
+                                      (disc.TEXT_REVISION, disc.TEXT_SDK, disc.TEXT_BINDER),
+                                      (disc.NAMED_REVISION, disc.TEXT_SDK, disc.TEXT_BINDER)):
             guarded = binder is not None
             with self.subTest(revision=revision), tempfile.TemporaryDirectory() as work:
                 root = Path(work)
@@ -47,8 +48,13 @@ class WorkerRefusalTests(unittest.TestCase):
                 if guarded:
                     new.update(sourceBinder=binder, applicationTarget='x86_64-pc-windows-gnullvm',
                                processGuard={'revision': revision})
-                    if revision == disc.TEXT_REVISION:
+                    if revision in (disc.TEXT_REVISION, disc.NAMED_REVISION):
                         new['templateSha256'] = disc.TEXT_TEMPLATE
+                    if revision == disc.NAMED_REVISION:
+                        new['processGuard'].update(sha256=disc.NAMED_GUARD, repeatedSha256=disc.NAMED_GUARD,
+                                                   importBuilderSha256=disc.IMPORT_BUILDER,
+                                                   generatedImportSha256=disc.NAMED_IMPORTS,
+                                                   imports={'msi.dll': ['MsiSetPropertyW']})
                 pair = dict(verify_pair=Mock(return_value={'old': old, 'new': new}), verify_payload=Mock())
                 with patch.object(disc.runpy, 'run_path', return_value=pair), patch.object(disc, 'create_evidence_disk'):
                     media = disc.stage_candidate(root, root, {}, source, source, source, source)
@@ -135,6 +141,31 @@ class WorkerRefusalTests(unittest.TestCase):
                 with self.assertRaises(AssertionError):
                     disc.verify_system_ucrt(root)
                 path.write_text(json.dumps(stage))
+
+    def test_named_guard_resolves_the_historical_export_without_calling_it(self):
+        env = dict(ProgramFiles='C:/Program Files', ProgramData='C:/ProgramData', SystemRoot='C:/Windows')
+        with patch.dict(os.environ, env), patch.dict(sys.modules, {'winreg': Mock()}):
+            check = runpy.run_path(str(disc.HERE/'prototype_msi_system.py'))['installed_check']
+
+        def version(code, name, buffer, size):
+            buffer.value = '0.2.2526'
+            return 0
+
+        library = MagicMock(MsiSetPropertyW=1234)
+        library.MsiGetProductInfoW.side_effect = version
+        build = dict(productCode='current', version='0.2.2526')
+        with patch('ctypes.WinDLL', return_value=library, create=True), patch('subprocess.run') as shell:
+            shell.return_value = Mock(returncode=0, stdout=b'All twelve installed files match the verified build receipt.')
+            self.assertNotIn('msiExportMatched', check(build))
+            library.__getitem__.assert_not_called()
+            build['processGuard'] = dict(generatedImportSha256=disc.NAMED_IMPORTS)
+            library.__getitem__.return_value = 1234
+            self.assertIs(check(build)['msiExportMatched'], True)
+            library.__getitem__.assert_called_once_with(145)
+            for address in (0, 1235):
+                library.MsiSetPropertyW = address
+                with self.assertRaisesRegex(ValueError, 'MsiSetPropertyW'):
+                    check(build)
 
     def test_system_rejects_an_editor_starter_or_extra_worker_in_any_session(self):
         env = dict(ProgramFiles='C:/Program Files', ProgramData='C:/ProgramData', SystemRoot='C:/Windows')

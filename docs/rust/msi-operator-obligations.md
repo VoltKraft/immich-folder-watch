@@ -82,7 +82,7 @@ All 19 Python and three Rust tests passed. No Windows program ran.
 
 ## Native checks still outstanding
 
-Before adopting the named guard, use a standard account in the isolated
+Before accepting the named guard, use a standard account in the isolated
 Windows x64 VM. Set `$python` to its verified 64-bit embedded Python
 3.13 executable. In PowerShell compare the two system export addresses
 without calling the function.
@@ -103,9 +103,9 @@ if ($LASTEXITCODE -ne 0) { throw "MSI export check failed" }
 ```
 
 Expect `MSI export matched`. Missing or different exports prevent
-adoption. A matching address still requires a new private package with
-new pins and receipts, explicit validation of the named import and the
-[Windows x64 trials](candidate-6860e960.md#windows-x64) on that build.
+acceptance. Use the [new private x64 package](candidate-e2845a6c.md#windows-x64)
+with its own receipts and named import check. Require
+`installedCheck.msiExportMatched` during upgrade and repair.
 Check clean startup, refusal with editor or worker open, successful
 upgrade after Quit, repair and removal with isolated profiles and
 synthetic media. Keep the existing ordinal check for the original

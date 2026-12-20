@@ -171,6 +171,11 @@ mode and preserve the original installer and transfer hashes.
 For [named support links](docs/rust/msi-operator-obligations.md#regular-packaging)
 verify generated definitions, the Rust-only message build and the named
 MSI export separately from historical SDK and ordinal receipts.
+For the [paired MSI decisions](docs/rust/msi-decisions-e2845a6c.md), keep
+the original companions, pin the correct review and verify the separate
+SPDX files against each cabinet with `--decisions` and its product revision.
+Recheck both program links, repeated byte ranges and the notice manifest
+before transferring a selection. Operator rights require separate records.
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check
 the SQLite and ring sources against their packaged notices.

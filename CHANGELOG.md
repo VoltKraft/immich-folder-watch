@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Both private MSI packages have separate SPDX assessments for the editor, worker, notice archive and intact installer. The checks verify each selection against the matching cabinet and embedded installer action.
 - Windows packaging generates import libraries for the starter and installer process check from their Rust declarations. The event message DLL now uses the project resource and Rust linker directly.
 - The private MSI review now links the installed programs to their source records, checks additional notice excerpts and compares starter and installer action code built without SDK import libraries.
 - The private MSI review now identifies licensed portions of the editor, worker and notice archive by byte range and checks them against each installer cabinet.

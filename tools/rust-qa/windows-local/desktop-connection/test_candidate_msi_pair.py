@@ -27,6 +27,10 @@ class CandidateInputs(unittest.TestCase):
         media = {disc.INSTALLED_CHECK: digest}
         result = dict(scriptSha256=digest, productCode='current', versionString='synthetic',
                       message='All twelve installed files match the verified build receipt.')
+        if revision == disc.NAMED_REVISION:
+            with self.assertRaises(AssertionError):
+                disc.verify_installed_check(dict(stage='upgrade', installedCheck=result), build, media)
+            result['msiExportMatched'] = True
         for stage in ('upgrade', 'repair-update'):
             disc.verify_installed_check(dict(stage=stage, installedCheck=result), build, media)
             for other in set(disc.INSTALLATION_CHECKS.values()) - {script}:
@@ -46,6 +50,8 @@ class CandidateInputs(unittest.TestCase):
     def test_current_installed_check_is_for_the_portable_candidate_only(self):
         self.assertEqual(disc.INSTALLATION_CHECKS[portable.REVISION], disc.INSTALLED_CHECK)
         self.assertNotEqual(disc.INSTALLATION_CHECKS[portable.STOP_CONTROL], disc.INSTALLED_CHECK)
+        self.assertEqual(pair.UPDATE_2526['old.msi'], pair.UPDATE_2518['new.msi'])
+        self.assertEqual(pair.UPDATE_2526['old-build.json'], pair.UPDATE_2518['new-build.json'])
         self.assertEqual(pair.UPDATE_2518['old.msi'], pair.UPDATE_2511['new.msi'])
         self.assertEqual(pair.UPDATE_2518['old-build.json'], pair.UPDATE_2511['new-build.json'])
         self.assertEqual(pair.UPDATE_2511['old.msi'], pair.UPDATE_2508['new.msi'])
@@ -78,6 +84,17 @@ class CandidateInputs(unittest.TestCase):
         successor = dict(current, revision=disc.TEXT_REVISION, processGuard={'revision': disc.TEXT_REVISION},
                          sdkSha256=disc.TEXT_SDK, sourceBinder=disc.TEXT_BINDER, templateSha256=disc.TEXT_TEMPLATE)
         disc.verify_sdk(successor)
+        self.assertEqual(disc.INSTALLATION_CHECKS[disc.TEXT_REVISION], 'prototype_msi_installed_2518.ps1')
+        guard = dict(revision=disc.NAMED_REVISION, sha256=disc.NAMED_GUARD, repeatedSha256=disc.NAMED_GUARD,
+                     importBuilderSha256=disc.IMPORT_BUILDER, generatedImportSha256=disc.NAMED_IMPORTS,
+                     imports={'msi.dll': ['MsiSetPropertyW']})
+        named = dict(successor, revision=disc.NAMED_REVISION, processGuard=guard)
+        disc.verify_sdk(named)
+        for change in (dict(sha256='other'), dict(repeatedSha256='other'), dict(importBuilderSha256='other'),
+                       dict(generatedImportSha256={}), dict(sdkImportLibrarySha256={}),
+                       dict(imports={'msi.dll': ['#145']}), dict(imports=None)):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, 'named x64 guard'):
+                disc.verify_sdk(dict(named, processGuard={**guard, **change}))
         with self.assertRaisesRegex(ValueError, 'project summary comment'):
             disc.verify_sdk(dict(successor, templateSha256='0' * 64))
         for build, other in ((current, successor), (successor, current)):
@@ -88,7 +105,7 @@ class CandidateInputs(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 disc.verify_sdk(dict(successor, sourceBinder={**disc.TEXT_BINDER, key: 'other'}))
         for target in ('aarch64-pc-windows-gnullvm', 'x86_64-pc-windows-msvc', None):
-            for build in (current, successor):
+            for build in (current, successor, named):
                 with self.subTest(target=target, revision=build['revision']), self.assertRaisesRegex(ValueError, 'LLVM-MinGW'):
                     disc.verify_sdk(dict(build, applicationTarget=target))
         with self.assertRaisesRegex(ValueError, 'historical MSI'):
@@ -110,8 +127,9 @@ class CandidateInputs(unittest.TestCase):
         checklist = (install.REPO/'docs/rust/candidate-checks.md').read_text().split(
             '### Verify the Windows installation\n')[1].split('```powershell\n')[1].split('```')[0]
         self.assertIn("Join-Path $env:CommonProgramFiles 'Immich Folder Watch'", script)
-        for pin in (disc.TEXT_SDK, disc.TEXT_TEMPLATE, *disc.TEXT_BINDER.values(), '0.2.2518',
-                    '{91359850-DF57-5C17-BF42-18E7717444E2}'):
+        for pin in (disc.TEXT_SDK, disc.TEXT_TEMPLATE, *disc.TEXT_BINDER.values(), '0.2.2526',
+                    '{A47BC22C-DF79-5202-9C06-FBFCF36AE8DD}', disc.NAMED_GUARD, disc.IMPORT_BUILDER,
+                    *disc.NAMED_IMPORTS.values(), 'MsiSetPropertyW'):
             self.assertIn(pin, script)
         for revision, name in disc.INSTALLATION_CHECKS.items():
             self.assertIn(revision, (disc.HERE/name).read_text())
@@ -238,7 +256,7 @@ class CandidateInputs(unittest.TestCase):
                        ('bb98cf11', '37a79e77'), ('37a79e77', '2d37d918'), ('2d37d918', '58d54666'), ('58d54666', 'f6ca516c'), ('f6ca516c', '83b43f00'), ('83b43f00', 'ebfbe9f5'), ('ebfbe9f5', '9bd98eb0'), ('9bd98eb0', '3c272064'), ('3c272064', 'eb9e9adb'), ('eb9e9adb', '89770be3'), ('89770be3', '586c6c36'), ('586c6c36', 'bc7b7918'),
                        ('bc7b7918', 'd0e8d92e'), ('d0e8d92e', 'bcb582c1'), ('bcb582c1', '6db1b8ec'), ('6db1b8ec', '56a25007'),
                        ('56a25007', '07e3a7ef'), ('07e3a7ef', '0caf8165'), ('0caf8165', 'af03720d'), ('af03720d', 'c77a5a00'),
-                       ('c77a5a00', '35097ab0'), ('35097ab0', '6860e960')]
+                       ('c77a5a00', '35097ab0'), ('35097ab0', '6860e960'), ('6860e960', 'e2845a6c')]
         permitted = set(transitions) | {('standalone', new) for _, new in transitions}
         with ExitStack() as stack:
             stack.enter_context(patch.dict(pair.STANDALONE, pins('old', 'standalone')))

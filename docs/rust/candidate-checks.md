@@ -4,17 +4,19 @@ For builds with [named support imports](msi-operator-obligations.md#regular-pack
 verify the new compiler receipts and run the [native export check](msi-operator-obligations.md#native-checks-still-outstanding)
 before the installer tests. Keep each product with its own revision.
 
-Use [6860e960](candidate-6860e960.md) for private Windows x64 and
+Use [e2845a6c](candidate-e2845a6c.md) for private Windows x64 and
 GNOME x64 acceptance. Both local runs are **pending**. Verify the
-[original files](candidate-artifacts.md#wix-database-at-6860e960)
-and record the observer checkout separately. Use [35097ab0](candidate-35097ab0.md)
+[original files](candidate-artifacts.md#named-imports-at-e2845a6c)
+and record the observer checkout separately. Use [6860e960](candidate-6860e960.md)
 for both x64 upgrades. Keep [0caf8165](candidate-0caf8165.md) for the
-older MSVC control. Exclude `c8d37c87`, `56a25007`, `e21ffcf5` and `df6299b1`.
+older MSVC control. Exclude `162a2286`, `c8d37c87`, `56a25007`, `e21ffcf5` and `df6299b1`.
 Verify the [division notice](windows-division-notice.txt) in both x64
 generations and in the current x64 notice archive after repair.
 
-For RI-AC09 repeat the [four-target comparison](candidate-6860e960.md#check-the-product-without-installing-it)
+For RI-AC09 repeat the [four-target comparison](candidate-e2845a6c.md#check-the-product-without-installing-it)
 and the [installed notice checks](cargo-regular-2.md#remaining-local-checks).
+Verify the [new file and package decisions](msi-decisions-e2845a6c.md)
+for both builds. Keep the following evidence chain for the predecessor.
 Repeat the [individual rights comparison](msi-rights-6860e960.md#repeat-the-paired-comparison)
 and [additional file and package checks](msi-coverage-6860e960.md#repeat-the-checks)
 on both Windows targets. [Recreate the separate SPDX documents](msi-spdx-6860e960.md#reproduce-the-review)
@@ -977,8 +979,8 @@ database contents and raw desktop recordings out of issue reports.
 
 ## Windows x64
 
-**Local Windows trials pending.** Start with the [6860e960 handover](candidate-6860e960.md)
-and [verified downloads](candidate-artifacts.md#wix-database-at-6860e960).
+**Local Windows trials pending.** Start with the [e2845a6c handover](candidate-e2845a6c.md)
+and [verified downloads](candidate-artifacts.md#named-imports-at-e2845a6c).
 Use this revision's x64 ZIP and repeated build receipt for the
 [current procedure](#current-windows-procedure). Record the observer
 commit separately. Each [installed upgrade](#repeat-the-private-msi-upgrade)
@@ -1082,7 +1084,7 @@ disk. In both cases use the successor's own ZIP and receipt. The x64
 For the original 0.2.1877 check, use revision
 `182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d` and ProductCode
 `{2DFF1320-AE0D-5E5D-AA59-61CC789818F2}`. The PowerShell example
-below checks 0.2.2518.
+below checks 0.2.2526.
 
 ### Current Windows procedure
 
@@ -1092,7 +1094,7 @@ with recorded Btrfs errors. Use a standard account for desktop operation.
 Keep MSI administration in the disposable VM.
 
 Extract the [x64 payload, compiler, sources and final MSI](../../tools/rust-qa/prototype/msi/README.md#compile-a-current-x64-and-experimental-arm64-pair)
-from the [Windows run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50641816130)
+from the [Windows run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456759)
 following the handover. Keep `windows-package.json` with the ZIP and use
 the separate `desktop-consumer-windows-x64` build for Job Notebook.
 
@@ -1107,9 +1109,9 @@ fresh LLVM-MinGW launch and MSI upgrade tests.
 ```bash
 set -euo pipefail
 umask 077
-revision=6860e9607a6d1a4e52ca5ead4f8699ad35b927c0
+revision=e2845a6cfe4b4f342c2170cfa41317ab2933a243
 controls="$PWD/artifacts/rust/prototype"
-area="$controls/$revision/cloud-50641816357"
+area="$controls/$revision/cloud-50667456778"
 vm=tools/rust-qa/windows-local/desktop-connection
 driver="$vm/install.py"
 product_zip="$area/windows-payload-x64/immich-folder-watch-windows-x64.zip"
@@ -1192,7 +1194,7 @@ normal Quit and complete guest cleanup.
    with immediate and delayed move, a surviving link and cancellation of
    a pending deletion. Only a confirmed final unlink may trash the asset.
 
-Download the [x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50641816154/artifacts/17373120455)
+Download the [x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456696/artifacts/17383157024)
 and [original upload peer](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49699946393/artifacts/16956025900)
 to `$area/extra`. Place the [8fb49b5 clock control](candidate-07e3a7ef-parity.md#windows-x64)
 under `$controls/8fb49b5/windows-x64`.
@@ -1203,7 +1205,7 @@ echo "e813cfb20badcaa613a648345aeb04ec06522108f440238712ac90e0ace821c1  $peer" |
 export IFW_NTFS_PEER_CONTROL="$results/peer"
 unzip -q "$peer" -d "$IFW_NTFS_PEER_CONTROL"
 workspace_zip="$area/extra/rust-workspace-windows-x64-$revision.zip"
-actions_sha256=3c7399e19ef3f7ae7b606bd50dd96cae2f23167103b6172ce4118f14c70216de
+actions_sha256=e7441f8353ba73304181d120527e9f609fc2b20c7f548d3fa11e91cb20aec01e
 python3 -B "$driver" "$windows_iso" "$python_zip" "$product_zip" "$package_receipt" \
   "$results/ntfs" --storage encrypted-local --guest-ram-mib 4096 \
   --trial ntfs-unlink --unlink-workspace "$workspace_zip" "$actions_sha256"
@@ -1226,10 +1228,10 @@ matching diagnostic compiler build and remains outside these 22 cases.
 ### Repeat the private MSI upgrade
 
 Run this additional check on a fresh VM. Keep the 0.1.4 compatibility
-trial above separate. Extract the [0.2.2511 predecessor](candidate-artifacts.md#division-credits-at-35097ab0)
-and [0.2.2518 candidate](candidate-artifacts.md#wix-database-at-6860e960)
+trial above separate. Extract the [0.2.2518 predecessor](candidate-artifacts.md#wix-database-at-6860e960)
+and [0.2.2526 candidate](candidate-artifacts.md#named-imports-at-e2845a6c)
 into separate directories. Verify both archive and package digests.
-Set `old` and `new` to those directories. Use the 0.2.2518 portable
+Set `old` and `new` to those directories. Use the 0.2.2526 portable
 ZIP and `windows-package.json` for both runs. The previous
 [0.2.2264](candidate-artifacts.md#flatpak-login-and-notifications-at-37a79e77)
 to [0.2.2269](candidate-artifacts.md#additional-source-credits-at-2d37d918)
@@ -1240,7 +1242,7 @@ Follow the [VM observer procedure](../../tools/rust-qa/windows-local/desktop-con
 during installation. When `desktop-ready.json` appears, run
 `touch "$scratch/load-observer"` in the second terminal using the new
 scratch path. Run the verifier after shutdown. Leave the VC++ installer out
-of the 0.2.2511 to 0.2.2518 trial. Require `vcInstalled` false and both
+of the 0.2.2518 to 0.2.2526 trial. Require `vcInstalled` false and both
 registry views empty in `installer/runtime.json`. The system
 `ucrtbase.dll` SHA-256 must match `systemUcrtSha256` in each of the
 seven stage receipts.
@@ -1284,7 +1286,7 @@ read-only comparison in 64-bit PowerShell from the directory containing
 the verified x64 MSI and `build.json`. Check the version and product code
 in Windows Installer separately. Match the template, modified WiX generator,
 SDK and compiler to the verified successor receipt. For a separate
-check of the installed predecessor, use its [original helper](../../tools/rust-qa/windows-local/desktop-connection/prototype_msi_installed_2511.ps1).
+check of the installed predecessor, use its [original helper](../../tools/rust-qa/windows-local/desktop-connection/prototype_msi_installed_2518.ps1).
 The check also opens the installed notice archive read-only. Require one exact copy of each pxfm, Vello,
 MinGW-w64 and LLVM attribution, the LGPL reference, the Rust runtime
 credits, the ABNF grant with its IETF Trust Legal Provisions reference,
@@ -1296,15 +1298,18 @@ The [guest observer](../../tools/rust-qa/windows-local/desktop-connection/protot
 runs the comparison for this revision from the protected new MSI directory.
 The [installer supervisor](../../tools/rust-qa/windows-local/desktop-connection/prototype_msi_system.py)
 also queries Windows Installer for the version registered under the product code.
-Check `installedCheck` in both `upgrade.json` and `repair-update.json`.
+Require `installedCheck.msiExportMatched` in both `upgrade.json` and
+`repair-update.json`. On the isolated x64 guest the named export
+`MsiSetPropertyW` must resolve to the same address as ordinal 145
+in the system MSI library.
 The [WiX declaration](../../tools/rust-qa/prototype/msi/NativeEventLog.wxs)
 places the event resource in the shared 64-bit Common Files folder.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
 $record = Get-Content -LiteralPath .\build.json -Raw | ConvertFrom-Json
-if ($record.revision -ne '6860e9607a6d1a4e52ca5ead4f8699ad35b927c0' -or
-    $record.productCode -ne '{91359850-DF57-5C17-BF42-18E7717444E2}' -or
+if ($record.revision -ne 'e2845a6cfe4b4f342c2170cfa41317ab2933a243' -or
+    $record.productCode -ne '{A47BC22C-DF79-5202-9C06-FBFCF36AE8DD}' -or
     $record.sdkSha256 -ne '2e82a559aa68abc79d296e0640f0c284ca95f887e24b5356b80d9a4e451e9ce0' -or
     $record.sourceBinder.host -ne 'x64' -or
     $record.PSObject.Properties.Name -contains 'utilSha256' -or
@@ -1313,10 +1318,18 @@ if ($record.revision -ne '6860e9607a6d1a4e52ca5ead4f8699ad35b927c0' -or
     $record.sourceBinder.sourceSha256 -ne '9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30' -or
     $record.sourceBinder.generatorSha256 -ne '53d3398cb0d43bb597f7cdb1630f43ae87f15d2263e743ba36c4642ac9a21e01' -or
     $record.processGuard.revision -ne $record.revision -or
+    $record.processGuard.sha256 -ne '89c249c0f7ae67db9c6d8d1ad84c306a115d2d69895a46e29a4b82e0f3483657' -or
+    $record.processGuard.repeatedSha256 -ne $record.processGuard.sha256 -or
+    $record.processGuard.importBuilderSha256 -ne '793e2a744bf8b89dfdb07452c9f5915554cfd346835d4951b2b3ec138badac8d' -or
+    $record.processGuard.PSObject.Properties.Name -contains 'sdkImportLibrarySha256' -or
+    @($record.processGuard.generatedImportSha256.PSObject.Properties).Count -ne 2 -or
+    $record.processGuard.generatedImportSha256.'kernel32.dll' -ne 'c1d8938bd0d25552b90fc6658fa7f62ee4526ceb868617828b3f46ef9555011b' -or
+    $record.processGuard.generatedImportSha256.'msi.dll' -ne '0604b3c73a69239a1e69189653edf28c4d3b3ccbf6af850587b0ddb415a7917f' -or
+    (@($record.processGuard.imports.'msi.dll') -join ',') -cne 'MsiSetPropertyW' -or
     $record.templateSha256 -ne '9d7e9556451fb2d85b1f70559f46e5a073a7f0eea12332a46d62dc80903e8a53' -or
     $record.applicationTarget -ne 'x86_64-pc-windows-gnullvm' -or
     $record.sourceBinder.compilerSha256 -ne 'a4f739ab7144cf1c420dcf3d2c377ea992fedfb72f0abb6b535bd537c5bb6b94' -or
-    $record.version -ne '0.2.2518' -or $record.architecture -ne 'x64') {
+    $record.version -ne '0.2.2526' -or $record.architecture -ne 'x64') {
     throw 'Unexpected installer receipt'
 }
 $installed = Join-Path $env:ProgramFiles 'Immich Folder Watch Rust Prototype'
@@ -1380,6 +1393,56 @@ try {
 ```
 
 ## Linux x64 with GNOME
+
+### GNOME at e2845a6c
+
+**Local trials pending.** Use only the original x64 files from
+[Linux run 50667456778](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456778).
+Confirm the [original archive digests](candidate-artifacts.md#named-imports-at-e2845a6c).
+Run the observers from the updated `rewrite/rust` checkout. Record its
+commit separately. Follow the [transfer verification](candidate-e2845a6c.md#verify-the-transfer)
+to extract the portable, Flatpak and Linux input archives below `$area`.
+Keep the predecessor ZIPs under `previous` for the [signed trial](#signed-update-at-e2845a6c).
+Use a disposable account, synthetic photos and a fresh output path for each run.
+
+```bash
+set -eu
+umask 077
+revision=e2845a6cfe4b4f342c2170cfa41317ab2933a243
+area="$PWD/artifacts/rust/prototype/$revision/cloud-50667456778"
+qa=tools/rust-qa/prototype
+login_case=test_named_candidate
+fp=$qa/flatpak
+results=$(mktemp -d "$area/checks.XXXXXXXX")
+git rev-parse HEAD > "$results/observer-revision"
+archive="$area/rust-portable-x86_64/immich-folder-watch-linux-x64.tar.gz"
+bundle="$area/rust-flatpak-x86_64/immich-folder-watch.flatpak"
+receipt=33452c892a73844b012d4e565f8b6dace97222bf3f5dec8f62c200431a7b4bb8
+printf '%s  %s\n' "$receipt" "${bundle%/*}/build.json" \
+  307239585e618e20ad6657d302e8837bb1495e55fcb9dd705c0526fb10346713 "$bundle" \
+  3dbf1289448fd81513c9a674582526973a0a8cace5555c10b3078ecc4952dd08 "$archive" | sha256sum --strict --check -
+tar -xzf "$archive" -C "$results"
+bin="$results/immich-folder-watch-linux-x64"
+(cd "$bin" && sha256sum --strict --check SHA256SUMS)
+test "$(cat "$bin/REVISION.txt")" = "$revision"
+exe="$bin/immich-folder-watch"
+worker="$bin/immich-folder-watch-worker"
+```
+
+Compare the shared native supplement, including the IETF Trust
+reference and code grant, to the package source. Confirm that the
+Windows x64 division notice is absent from the Linux archive.
+
+```bash
+native=rust/audit/notices/native-supplement.md
+unzip -p "$bin/third-party-notices.zip" "repository/$native" > "$results/native.md"
+git show "$revision:$native" | cmp - "$results/native.md"
+unzip -Z1 "$bin/third-party-notices.zip" > "$results/members"
+if grep -Fxq 'repository/docs/rust/windows-division-notice.txt' "$results/members"; then exit 1; fi
+```
+
+Continue directly with the [desktop trials](#native-and-installed-gnome-checks)
+using these variables. Skip the historical setup below.
 
 ### GNOME at 6860e960
 
@@ -1651,6 +1714,85 @@ Check two distinct mount IDs and a missing-folder diagnostic. Native
 and granted paths must preserve the first row and transfer the late
 arrival once. Stock error 38 must leave zero mappings. These trials use
 the portable pair. Check physical removal and installed grants separately.
+
+#### Signed update at e2845a6c
+
+**Local compilation and signed trial pending.** The product's helper
+accepts the previous `6860e960` package. Use a separate reviewed helper
+commit for the new target. Repeat the
+[proposal check](../../tools/rust-qa/prototype/flatpak/README.md#authorize-an-installed-x64-successor)
+with `inventory` pointing to the verified combined-profile
+`inventory.json` beside its target graph. Use the reviewed crate and font
+caches, Flatpak, OSTree, `desktop-file-validate` and PyGObject for the system Python.
+
+```bash
+inventory="$area/rust-linux-inputs-x86_64/combined-profile/runs/candidate/inventory.json"
+/usr/bin/python3 -B "$fp/helper_pins.py" --revision "$revision" --receipt-sha256 "$receipt" \
+  --archive "$archive" --bundle "$bundle" --notices "$inventory" --output "$results/update.patch"
+printf '%s  %s\n' e73b18f4016c25dd8a6012ac7bfeedb8cac5342d8cdecf03372cebb1256d13f2 "$results/update.patch" | sha256sum --strict --check -
+```
+
+The Cloud reimport matched OSTree commit
+`36d76b91576309fd4e709c0d754842abf15066a47c7577555ac3d181da532525`. The proposal
+passed `git apply --check` against the product sources. In a separate
+copy the reverse check and formatting passed. Use the reviewed helper
+checkout for the signed trial. Verify the patch there and require the
+initial package and `6860e960` upgrade tests to pass.
+
+```bash
+git apply --reverse --check "$results/update.patch"
+python3 tools/codex-cloud/ifw.py worker --bin immich-folder-watch-flatpak-upgrade
+helper_revision=$(git log -1 --format=%H -- rust/apps/immich-folder-watch/src/flatpak_upgrade/linux.rs)
+git merge-base --is-ancestor "$revision" "$helper_revision"
+git diff --exit-code "$helper_revision" -- rust/apps/immich-folder-watch/src/flatpak_upgrade
+```
+
+Use the [qualified Ubuntu host compiler](../../tools/rust-qa/prototype/README.md)
+and [signed .NET 3.0.4 test origin](../../tools/rust-qa/prototype/shipping-handover/README.md#update-the-installed-rust-profile-a-second-time).
+The original Ubuntu 24.04.5 x64 base archive and 108 compiler packages
+under `artifacts/rust/gui-noble-native` were unavailable in Cloud.
+Place the two [6860e960 Linux x64 archives](candidate-artifacts.md#wix-database-at-6860e960)
+from the transfer's `previous/` directory in `$area/previous`. Keep each
+Flatpak with its own `build.json`.
+
+```bash
+prior=6860e9607a6d1a4e52ca5ead4f8699ad35b927c0
+prev="$area/previous"
+first="$results/predecessor"
+mkdir "$first"
+printf '%s  %s\n' \
+  57e806dd88b00548aeec71e75d08bccf5272f013687572a0c65adc3f7d06ac3e "$prev/rust-flatpak-x86_64-$prior.zip" \
+  c2b2d30d3ab21a17fe9a9c61c54f11b2a5e11f759a2d531d88bd9d9b9723e558 "$prev/rust-portable-x86_64-$prior.zip" | sha256sum --strict --check -
+unzip -q "$prev/rust-flatpak-x86_64-$prior.zip" build.json immich-folder-watch.flatpak -d "$first"
+unzip -p "$prev/rust-portable-x86_64-$prior.zip" immich-folder-watch-linux-x64.tar.gz | tar -xz -C "$first"
+first_bundle="$first/immich-folder-watch.flatpak"
+first_worker="$first/immich-folder-watch-linux-x64/immich-folder-watch-worker"
+(cd "${first_worker%/*}" && sha256sum --strict --check SHA256SUMS)
+test "$(cat "${first_worker%/*}/REVISION.txt")" = "$prior"
+```
+
+With the reviewed December 2 Platform and GL pair append
+`--local-runtime-update` to each `linux.py` command.
+
+```bash
+handover=$qa/shipping-handover
+python3 -B "$qa/build_linux.py" 502e6057fc67d4fb94c0b2039b33dd76f6da858b \
+  --ubuntu --host-only --output "$results/first-helper"
+python3 -B "$qa/build_linux.py" "$helper_revision" --ubuntu --host-only --output "$results/helper"
+first_host="$results/first-helper/immich-folder-watch-flatpak-upgrade"
+next_host="$results/helper/immich-folder-watch-flatpak-upgrade"
+python3 -B "$handover/linux.py" "$worker" --installed-flatpak "$bundle" \
+  --guarded-flatpak-updater "$next_host" --signed-origin-update --installed-profile-copy --output "$results/direct"
+python3 -B "$handover/installed_receipt.py" --revision "$revision" "$results/direct"
+python3 -B "$handover/linux.py" "$first_worker" --installed-flatpak "$first_bundle" \
+  --guarded-flatpak-updater "$first_host" --signed-origin-update --installed-profile-copy \
+  --installed-profile-successor "$bundle" --profile-successor-updater "$next_host" --output "$results/installed"
+python3 -B "$handover/installed_receipt.py" --revision "$revision" --upgrade "$results/installed"
+```
+
+Require refusal while a watcher holds the profile, recovery of the
+interrupted adjacent update, stable row IDs and three distinct uploads
+on direct import or four on upgrade, including the final .NET transfer.
 
 #### Signed update at 6860e960
 
@@ -2079,7 +2221,7 @@ witness before and after accepting a new destination.
 Use the [signed 3.0.4 fixture and reviewed runtime](../../tools/rust-qa/prototype/shipping-handover/README.md#import-into-a-writable-gnome-profile-and-return-to-net)
 in a disposable account. Keep the matching extracted portable pair in
 `bin` and its matching `bundle` beside the original `build.json`. If
-returning from historical controls, repeat the [current setup](#gnome-at-6860e960).
+returning from historical controls, repeat the [current setup](#gnome-at-e2845a6c).
 These
 commands run separate private installations against a loopback peer.
 On systems with the [reviewed December 2 Platform and GL pair](../../tools/rust-qa/prototype/shipping-handover/README.md#update-the-installed-rust-profile-a-second-time),

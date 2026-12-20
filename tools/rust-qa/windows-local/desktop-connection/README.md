@@ -109,6 +109,22 @@ With the optional variables unset, the same discovery command runs
 the available host checks. No run of this suite qualifies a Windows
 installation or an interactive desktop trial.
 
+The low-space test can also run alone on Linux x64 with Python 3.13
+under `/usr`, Bubblewrap and permission to create user namespaces.
+From the repository root use a temporary private 12 MiB volume.
+
+```bash
+vm=tools/rust-qa/windows-local/desktop-connection
+bwrap --unshare-all --die-with-parent --ro-bind /usr /usr --ro-bind /lib /lib --ro-bind /lib64 /lib64 \
+  --ro-bind "$PWD" "$PWD" --proc /proc --dev /dev --tmpfs /tmp --size 12582912 --tmpfs /reserve \
+  --chdir "$PWD" --setenv IFW_RESERVE_TEST_TMPFS /reserve /usr/bin/python3.13 -IB -m unittest discover \
+  -s "$vm" -p test_encrypted_guard.py -k test_disk_reserve_crosses_after_confirmation
+```
+
+Expect one pass. The independent watcher must stop the synthetic sleep
+process after the free space drops below its reserve. This test starts
+no VM and leaves the Btrfs snapshot checks outstanding.
+
 ## Offline desktop tests from one cold snapshot
 
 For the installed 3.0.4 WPF handovers use the [two dedicated pre-login
@@ -218,14 +234,18 @@ shutdown and cleanup of every copy. Keep results for `bc7b7918` and
 
 ### Job Notebook on a separate cold desktop
 
-For `6860e960` use the [current procedure](../../../../docs/rust/candidate-checks.md#current-windows-procedure)
-and extract the [Windows Job Notebook archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50641816130/artifacts/17372547914)
-(SHA-256 `e4efb60d551063185ccb405f61e720b532a7672caf877b0c1474226daab1cbc1`)
-to `$controls/6860e9607a6d1a4e52ca5ead4f8699ad35b927c0/cloud-50641816357/desktop-consumer-windows-x64`.
+For `e2845a6c` use the [current procedure](../../../../docs/rust/candidate-checks.md#current-windows-procedure)
+and extract the [Windows Job Notebook archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456759/artifacts/17382527683)
+(SHA-256 `5423cdd66b135aed05fdab17b71e83cfb2a38ae3e92855bee74541bd3cfa6862`)
+to `$controls/e2845a6cfe4b4f342c2170cfa41317ab2933a243/cloud-50667456696/desktop-consumer-windows-x64`.
 The device-loss observer still needs a matching diagnostic. Use the
 four selected cases in the current procedure for this build.
 
 #### Earlier Job Notebook controls
+
+For `6860e960` keep its own [archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50641816130/artifacts/17372547914)
+(SHA-256 `e4efb60d551063185ccb405f61e720b532a7672caf877b0c1474226daab1cbc1`)
+in `$controls/6860e9607a6d1a4e52ca5ead4f8699ad35b927c0/cloud-50641816357/desktop-consumer-windows-x64`.
 
 Append `desktop-consumer` to the preceding `cases` array before starting
 the batch. Use the same order during replay. The child can also run alone
@@ -269,7 +289,7 @@ set -euo pipefail
 umask 077
 vm=tools/rust-qa/windows-local/desktop-connection
 kit=artifacts/rust/prototype/3a7713c/checks/upload-new-in-place/windows-in-place-kit
-area=artifacts/rust/prototype/6860e9607a6d1a4e52ca5ead4f8699ad35b927c0/cloud-50641816357
+area=artifacts/rust/prototype/e2845a6cfe4b4f342c2170cfa41317ab2933a243/cloud-50667456696
 checks=$(mktemp -d "$area/checks/mixed-inputs-XXXXXXXX")
 python3 -IB tools/rust-qa/prototype/shipping-handover/windows/upload_new_ntfs.py \
   "$windows_package" --shipping "$kit" --observer "$kit" --check-inputs \
@@ -1553,13 +1573,17 @@ IDs and the account time survive the final repair and uninstall.
 ### Test the two private x64 candidate installers
 
 Use the [candidate checklist](../../../../docs/rust/candidate-checks.md#repeat-the-private-msi-upgrade)
-to obtain the 0.2.2511 and 0.2.2518 installers and receipts. Use
-0.2.2511 as the predecessor. The successor and its matching portable
-ZIP must both be from `6860e960`. After upgrade and repair, verify
-the new SDK, compiler, template and modified WiX generator digests against the
-successor receipt. Verify all thirteen installed attribution entries, including
+to obtain the 0.2.2518 and 0.2.2526 installers and receipts. Use
+`6860e960` as the predecessor. The successor and its matching portable
+ZIP must both be from `e2845a6c`. Both retain the same source-built WiX
+SDK, compiler, template and modified generator digests. The successor
+requires the named guard import and matching definition hashes.
+After upgrade and repair, require `installedCheck.msiExportMatched` to be
+true in both exported results. The guest compares the address of
+`MsiSetPropertyW` with ordinal 145 in the same system `msi.dll` without
+calling the function. Verify all thirteen installed attribution entries, including
 the Rust runtime credits, IETF Trust reference and [division notice](../../../../docs/rust/windows-division-notice.txt).
-The 0.2.2511 predecessor and the successor must each
+The 0.2.2518 predecessor and the successor must each
 contain exactly one matching `repository/docs/rust/windows-division-notice.txt`
 inside its installed `third-party-notices.zip`. Require a single exact entry
 for that path in `NOTICE.txt` as well.
@@ -1611,7 +1635,7 @@ receipt](../../../../docs/status.md#private-windows-x64-installer) in the
 two predecessor positions. Set `standalone` to the directory containing
 both files. Use the second checklist command with `--prototype-candidate-inputs`
 and the pinned VC++ runtime installer for the old MSVC binaries. Run it on
-a fresh VM with the same 0.2.2518 successor and portable ZIP. The old
+a fresh VM with the same 0.2.2526 successor and portable ZIP. The old
 receipt predates the target field. Both predecessor files must match
 their specific pair of pinned hashes before staging or verification.
 To check the [replacement build](../../../../docs/rust/candidate-artifacts.md#replacement-build-at-a531bdfd),

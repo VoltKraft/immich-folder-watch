@@ -281,7 +281,8 @@ def review(directory, revision, reports):
     require(std['packages']['windows-link']['sourceGrant']['selected'] == 'MIT', 'Check Rust REUSE evidence')
     historical = revision == LEGACY
     current = revision not in (LEGACY, notice_delta.SEPARATE)
-    if current:
+    starter = imports = None
+    if current and revision != installer_terms.NAMED_REVISION:
         starter = read('starter.json')
         imports = read('imports.json')
     if not historical:

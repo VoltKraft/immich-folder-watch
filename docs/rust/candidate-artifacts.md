@@ -1,5 +1,53 @@
 # Private Rust candidate artifacts
 
+## Named imports at e2845a6c
+
+Use the [local test instructions](candidate-e2845a6c.md) and
+[22 original archive digests](candidate-e2845a6c.sha256) for
+`e2845a6cfe4b4f342c2170cfa41317ab2933a243`. The [Linux run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456778)
+and [Windows run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456759)
+passed. Retain the [x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456696/artifacts/17383157024)
+and the [four predecessor inputs](#wix-database-at-6860e960) privately.
+Use the archive list for the downloaded ZIPs. The table identifies the
+files inside them. Both ARM64 targets are experimental.
+
+| Delivered file | SHA-256 |
+| --- | --- |
+| [Windows x64 portable ZIP](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456759/artifacts/17382778345) | `5e8649671de9553024eddd94b863b32f36c6787746be18af805ac26f9544cd72` |
+| [Windows x64 MSI 0.2.2526](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456759/artifacts/17383916296) | `ea46cf2f49b6ba6db53ab561aaaa81f4d3d0571d4f0177fcb2d274a463755eff` |
+| [Windows ARM64 MSI 0.2.2526](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456759/artifacts/17382824138) | `f6532d5bd863ea691d76dabb5a9a4016f84edd46b1908a7b844e675213c16c7c` |
+| [Linux x64 portable TAR](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456778/artifacts/17382912534) | `3dbf1289448fd81513c9a674582526973a0a8cace5555c10b3078ecc4952dd08` |
+| [Linux x64 Flatpak](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456778/artifacts/17382583397) | `307239585e618e20ad6657d302e8837bb1495e55fcb9dd705c0526fb10346713` |
+| [Linux ARM64 Flatpak](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456778/artifacts/17382578806) | `2334937cb761818184886a90bc56e020cbaeb326e087221bb03d0f52a680aec7` |
+
+Both final MSIs matched the independent link job originals and repeated
+bindings. Each cabinet reproduced its companion. The [new assessments](msi-decisions-e2845a6c.md)
+retain both original SPDX documents. Respective SHA-256 values follow.
+Check each outer ZIP, extract in a new private directory and verify
+`sha256sum --strict --check SHA256SUMS` there. Keep all files private.
+
+| Transfer or check | SHA-256 |
+| --- | --- |
+| `IFW-e2845a6c-private-qa.zip` | `30439a05c06c14941f9eb3b329af3eb25344e02a55a3e286b74d4d3b589c3983` |
+| `IFW-e2845a6c-msi-decisions.zip` | `d061e31e801e996e17839865935b28979987acc88db36ae40a474496d6c92ee0` |
+| `verified.json` | `b59d3d6fee8210a8ff173421a82721d8e1e2cfcd83e9d51ee0f69acb68df609c` |
+| `independent.json` | `32570b4d2011473f21a0bbd12c343530295a922f949fe28251da3fbe0c6c8929` |
+| `products.json` | `521e588ceaccda4aab86b8af38296a28057931493eed0917e70a497ea9ac9229` |
+| `tree.json` | `c1c40e0d9fef1d302ec2de72d8e69f8314a1355624b444e6e94857443d0f066d` |
+| `notices.json` | `cec2056ae84533b9b9a36b14b3d48f794fe2e9da67db29ab36e30536d8ad3cab` |
+| `validation.json` | `bb8c5412adf1ad8325a3113d33e93df95661393be8501bd4a2e646e4184ba218` |
+| `strings.json` | `057698d1c7bc3c64b5aa15f2bdd839a32ab39eff948efebd03a618f5747b76c5` |
+| `worker-native.json` | `13424758d77016ebafe3c31a0e31e0309b7e4764ece763af1a968997c01cb416` |
+| `worker-cargo-x64.json` | `607900e442286c25294906a1a3185af0027515f714dff2d625d77e8a8af5d886` |
+| `worker-cargo-arm64.json` | `69914f0fa7c96bcebde999279ef8150190cf8a6f237c8fa397eac862dc68ff66` |
+| `worker-headers.json` | `abb2983343ef13757f75c5be640c23115606da88329219ccb71c561c591ca442` |
+| `review.json` | `76fd5b29e6e43870ea961a92f6e031aee1b988c75f4a5fea60058559c8f71fa7` |
+| `editor-links.json` | `2455721b83e19c11f9525a6396d652d6603025facea90285c78878e222320ee5` |
+| `spdx/6860e960/x64.spdx.json` | `a830047f4d3235379811b8310eb55320722b30b80ffdd6eefa19cd8386102ad6` |
+| `spdx/6860e960/arm64.spdx.json` | `9e56a8c58c886adf82115dc7883f98cf71885a884e3d1618c0e79a1f3e000126` |
+| `spdx/e2845a6c/x64.spdx.json` | `11aae9c8d7898542c68293319abfa8268a7abd82d656be858c45dc775f16c3db` |
+| `spdx/e2845a6c/arm64.spdx.json` | `701ca9c89faa436480df3aab21653ae61399d1591df84e1f80073619ba657489` |
+
 ## WiX database at 6860e960
 
 Use the [local test instructions](candidate-6860e960.md) and

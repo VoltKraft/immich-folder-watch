@@ -243,6 +243,24 @@ This original check covers the first 84 workflow runs. Local copies and other
 workflows require separate records. A successful job does not identify
 a billable user, number of requests or fee.
 
+### Source builds through run 93
+
+[Run 92](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50666837174)
+stopped at the MSI inventory recipe checks before either payload was
+produced. Neither link job acquired the WiX TAR or built the SDK.
+[Run 93](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456759)
+at `e2845a6c` used the source TAR, `wix_sdk_build.py` with fixtures
+and `candidate.py` in private mode. Both the
+[x64 job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456759/job/156349000043)
+and the [ARM64 job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456759/job/156349000037)
+created `Ifw.Private.WixSdk.6.0.2-ifw-test` twice. None of the four
+link logs shows retrieval of the vendor SDK or Util package. Counting
+each successful job once gives 15 completed source builds and eight
+skipped pairs of steps across runs 82–93. Keep the [179-file
+production tool](candidate-artifacts.md#named-imports-at-e2845a6c)
+separate from the 193-file diagnostic SDK. The reduced product links
+leave historic use, operator agreements and host entitlements open.
+
 ### Source builds through run 91
 
 [Run 90](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50641016585)

@@ -1,8 +1,17 @@
 # LLVM-MinGW installer license review
 
+## Named imports at e2845a6c
+
+Keep the [original companions](candidate-e2845a6c.md) and reproduce the
+[separate file and package conclusions](msi-decisions-e2845a6c.md)
+for both architectures and their predecessors. Use the current
+[operator review](msi-operator-obligations.md#regular-packaging)
+for the named support links. The original boundary reports below
+retain the evidence available when each companion was produced.
+
 ## WiX database at 6860e960
 
-Use the [current pair](candidate-6860e960.md) and
+Use the [0.2.2518 pair](candidate-6860e960.md) and
 [paired evidence](msi-rights-6860e960.md). The same nine installed file
 decisions apply to each target after the independent builds, installer
 comparison and credit review. Both companions retain `NOASSERTION` for

@@ -164,5 +164,17 @@ class DatabaseSuccessor(ProfileSuccessor):
             check(earlier, self.next, self.bundle)
 
 
+class NamedSuccessor(ProfileSuccessor):
+    def setUp(self):
+        super().setUp()
+        self.first['commit'] = '3acf0ed84af66de63734c80fca007be3fd62a200550e62caab6dd791140ee67b'
+        self.next['commit'] = '36d76b91576309fd4e709c0d754842abf15066a47c7577555ac3d181da532525'
+
+    def test_reject_skipped_predecessor(self):
+        earlier = dict(self.first, commit='c0b60abe71e410e2433f87d92bdb0c9f811e955f10a5de2367b7e50222f9ccaa')
+        with self.assertRaises(ValueError):
+            check(earlier, self.next, self.bundle)
+
+
 if __name__ == '__main__':
     unittest.main()

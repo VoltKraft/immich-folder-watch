@@ -115,9 +115,10 @@ class WorkerTerms(unittest.TestCase):
     def test_header_and_compiler_reports_are_revision_specific(self):
         old = w.evidence(w.REVISION)
         new = w.evidence(w.MINIMAL_WIX)
+        named = w.evidence(w.NAMED_REVISION)
         for key in ('x64', 'arm64', 'headers'):
-            self.assertNotEqual(old[key], new[key])
-            for pins in (old, new):
+            self.assertEqual(len({old[key], new[key], named[key]}), 3)
+            for pins in (old, new, named):
                 self.assertRegex(pins[key], r'^[a-f0-9]{64}$')
         with self.assertRaisesRegex(ValueError, 'Unreviewed'):
             w.evidence('c8d37c87')

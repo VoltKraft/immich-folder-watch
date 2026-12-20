@@ -64,11 +64,13 @@ class InstalledReports(unittest.TestCase):
         with patch.object(check, 'PAIRED', check.package_digest(package(check.PAIRED_REVISION))), \
                 patch.object(check, 'RUNTIME', check.package_digest(package(check.RUNTIME_REVISION))), \
                 patch.object(check, 'DIVISION', check.package_digest(package(check.DIVISION_REVISION))), \
-                patch.object(check, 'DATABASE', check.package_digest(package(check.DATABASE_REVISION))):
+                patch.object(check, 'DATABASE', check.package_digest(package(check.DATABASE_REVISION))), \
+                patch.object(check, 'NAMED', check.package_digest(package(check.NAMED_REVISION))):
             for older, prior, revision in (
                     ('candidate', check.PAIRED_REVISION, check.RUNTIME_REVISION),
                     (check.PAIRED_REVISION, check.RUNTIME_REVISION, check.DIVISION_REVISION),
-                    (check.RUNTIME_REVISION, check.DIVISION_REVISION, check.DATABASE_REVISION)):
+                    (check.RUNTIME_REVISION, check.DIVISION_REVISION, check.DATABASE_REVISION),
+                    (check.DIVISION_REVISION, check.DATABASE_REVISION, check.NAMED_REVISION)):
                 with self.subTest(revision=revision):
                     current = package(revision)
                     for upgrade in (False, True):

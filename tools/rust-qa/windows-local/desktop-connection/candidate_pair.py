@@ -29,10 +29,16 @@ DIVISION_PACKAGE = 'bec73d5dcb9fbfe94b649ccc6e013b4f160e2572910a2240a35ef7db25ed
 DIVISION_PAIR = {'immich-folder-watch.exe': '8d6b9d96a3addc3fa0ff36d74abf59380ff5ce0ad5d959e4f3ef126fcdaf6841',
                  'immich-folder-watch-worker.exe': '1f2fa46cab94fcae8b50fd3fde350c22e3d3a67e634da98cd40ab05dc4af9d25'}
 
-REVISION = '6860e9607a6d1a4e52ca5ead4f8699ad35b927c0'
-PACKAGE = '1dd45f9c0bf0c1ad7c5a22a214e2836c90468ee552191c8a3ee3709f00bff0fd'
-PAIR = {'immich-folder-watch.exe': 'fded6ef363e14c0e6b0e6753aa02349fb0292f699793e5ba3ab451984a9e0f31',
-        'immich-folder-watch-worker.exe': 'e67377687095b17546ce73123990dc456b3962ec714cc904c491713c3429a772'}
+# Last x64 candidate with SDK import libraries for the starter and guard.
+TEXT = '6860e9607a6d1a4e52ca5ead4f8699ad35b927c0'
+TEXT_PACKAGE = '1dd45f9c0bf0c1ad7c5a22a214e2836c90468ee552191c8a3ee3709f00bff0fd'
+TEXT_PAIR = {'immich-folder-watch.exe': 'fded6ef363e14c0e6b0e6753aa02349fb0292f699793e5ba3ab451984a9e0f31',
+             'immich-folder-watch-worker.exe': 'e67377687095b17546ce73123990dc456b3962ec714cc904c491713c3429a772'}
+
+REVISION = 'e2845a6cfe4b4f342c2170cfa41317ab2933a243'
+PACKAGE = '5e8649671de9553024eddd94b863b32f36c6787746be18af805ac26f9544cd72'
+PAIR = {'immich-folder-watch.exe': '5ff9d19cdd3b6fd421b46a47b9e4fb279ecc42e04dd8a9461514fa2894566cee',
+        'immich-folder-watch-worker.exe': '9444853429e7428a52d0312e5ec0cdff3b7176eb0f0edbea686812d401008f33'}
 
 # The excluded worker is retained only for historical comparisons.
 STOP_CONTROL = '56a250079d0ebbe4f2751c9714648ad801ea706e'
@@ -61,6 +67,7 @@ PREVIOUS_PAIR = {'immich-folder-watch.exe': '29b1bd67475950f7b6495b785ac21261872
                  'immich-folder-watch-worker.exe': 'd0de8ff8b87da88940e57c08a8abc33734a01985e44b2032f3c18446724d4b19'}
 
 PACKAGES = {REVISION: (PACKAGE, PAIR),
+            TEXT: (TEXT_PACKAGE, TEXT_PAIR),
             DIVISION: (DIVISION_PACKAGE, DIVISION_PAIR),
             RUNTIME_CREDITS: (RUNTIME_CREDITS_PACKAGE, RUNTIME_CREDITS_PAIR),
             FIRST_MINGW: (FIRST_MINGW_PACKAGE, FIRST_MINGW_PAIR),

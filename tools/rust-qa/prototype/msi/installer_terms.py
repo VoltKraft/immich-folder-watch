@@ -2,10 +2,14 @@
 import json
 from pathlib import PurePosixPath
 
+import named_imports
+import process_guard
 from inventory import GUARD_STREAM, MESSAGE, VERBATIM, spdx_sha1
 from license_review import (EDITOR, WORKER, STARTER, NOTICES, PROJECT, UNKNOWN, IMPORTS,
                             digest, receipt, require)
 from rebuild_imports import GUARD, TARGETS
+
+NAMED_REVISION = 'e2845a6cfe4b4f342c2170cfa41317ab2933a243'
 
 STARTER_REPORT = '77170df439d08b5a4e7c2e754954b2bbb9c81c1a31587a14cdba42c34dfd7dff'
 SUPPORT = {'Messages.mc', 'process_guard.rs', 'process_guard.py', 'process-guard.json'}
@@ -58,13 +62,28 @@ def combined_work(portable, name, revision, image_sha, units, decisions):
                 rootPackage=root, declaration=record['SPDXID'], imageSha256=image_sha)
 
 
+def named_guard(label, revision, raw, source):
+    guard = json.loads(raw)
+    image = named_imports.IMAGES[GUARD][label]
+    require(guard == process_guard.named_receipt(label, revision, image, guard['codegen'])
+            and guard['sourceSha256'] == digest(source), 'Different named process guard')
+    process_guard.verify_codegen(guard['codegen'], TARGETS[label], named=True)
+    return guard
+
+
 def review(label, revision, document, inventory, companion, build, starter, imports):
     """Bind the files to two independent Linux links without transferring the old starter decision."""
-    require(digest(starter) == STARTER_REPORT and digest(imports) == IMPORTS,
-            'Different independent link reports')
-    target = TARGETS[label]
-    launcher = json.loads(starter)['targets'][target]['images'][STARTER]
-    guard = json.loads(imports)['targets'][target]['images'][GUARD]
+    if revision == NAMED_REVISION:
+        require(starter is None and imports is None, 'Unexpected historical link evidence')
+        launcher = dict(sha256=named_imports.IMAGES[STARTER][label])
+        guard = named_guard(label, revision, companion.read('project/process-guard.json'),
+                            companion.read('project/process_guard.rs'))
+    else:
+        require(digest(starter) == STARTER_REPORT and digest(imports) == IMPORTS,
+                'Different independent link reports')
+        target = TARGETS[label]
+        launcher = json.loads(starter)['targets'][target]['images'][STARTER]
+        guard = json.loads(imports)['targets'][target]['images'][GUARD]
     action = inventory['installerAction']
     package, = document['packages']
     require(build['architecture'] == label and build['revision'] == inventory['revision'] == revision

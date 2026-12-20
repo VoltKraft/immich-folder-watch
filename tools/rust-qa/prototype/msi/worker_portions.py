@@ -13,13 +13,15 @@ if __name__ == '__main__':
 from editor_terms import section
 from license_review import NOTICES, UNKNOWN, WORKER, archive, checked, digest, encode, receipt, require
 from windows_attributions import ROOT, VENDOR
-from worker_terms import ARCH, BINDINGS, GENERATED, MINIMAL_WIX, REVISION, evidence
+from worker_terms import ARCH, BINDINGS, GENERATED, MINIMAL_WIX, NAMED_REVISION, REVISION, evidence
 
 REVIEWS = {
+    NAMED_REVISION: '76fd5b29e6e43870ea961a92f6e031aee1b988c75f4a5fea60058559c8f71fa7',
     REVISION: 'b234c35a107c897b4f678d5319b21537d1d7785b71f00df355761fb766e2c400',
     MINIMAL_WIX: 'dc3a37edc96893e1dc648bb2158aaeb030cae05c4694dc0c727799fc170abc29',
 }
 RESULTS = {
+    NAMED_REVISION: '99bb0a26a9498f7e205bfcfabd01f74fb0e7db6953eb612be178a6e6747a2774',
     REVISION: 'c124d6ae5d5331ded8a23f3a5fc18cd2e7502eabb60cc27a6a946f4efea191bb',
     MINIMAL_WIX: '0671ad021c141223e4e6488d53a0e1a04d4c2c903adb8f066e5273070c9b8b2d',
 }

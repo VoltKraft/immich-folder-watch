@@ -11,6 +11,7 @@ if __name__ == '__main__':
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 from archive_rights import original
 from inventory import table
+from installer_terms import NAMED_REVISION
 from license_review import archive, digest, encode, require
 from paired_rights import CURRENT, PREVIOUS
 from rebuild_imports import ROOT
@@ -125,20 +126,23 @@ def inspect(archives, revision, arch):
                 dataSha256=digest(streams['!_StringData'])), retained, fields
 
 
-def review(archives, previous):
+def review(archives, previous, *, named=False):
+    first, second = (CURRENT, NAMED_REVISION) if named else (PREVIOUS, CURRENT)
+    expected = (0, 0) if named else (88, 104)
     results = {}
     for arch in ('x64', 'arm64'):
-        old, before, earlier = inspect(previous, PREVIOUS, arch)
-        current, now, fields = inspect(archives, CURRENT, arch)
+        old, before, earlier = inspect(previous, first, arch)
+        current, now, fields = inspect(archives, second, arch)
         require(now == before and earlier == fields, 'Changed text, reference locations or summary')
-        require(old['strings'] - current['strings'] == 88 and old['references'] - current['references'] == 104,
+        require((old['strings'] - current['strings'], old['references'] - current['references']) == expected,
                 'Unexpected pool difference')
         results[arch] = dict(**current, previous=old, retainedUses=now, retainedSha256=digest(encode(now)))
-    return dict(revision=CURRENT, previous=PREVIOUS, targets=results, distributionApproved=False)
+    return dict(revision=second, previous=first, targets=results, distributionApproved=False)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('archives', type=Path)
     parser.add_argument('previous', type=Path)
+    parser.add_argument('--named', action='store_true', help='Compare e2845a6c to 6860e960')
     sys.stdout.buffer.write(encode(review(**vars(parser.parse_args()))))

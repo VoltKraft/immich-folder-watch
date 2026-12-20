@@ -25,6 +25,11 @@ UPDATE_STAGES = (*STAGES[:-1], 'repair-update', 'uninstall')
 GUARDED_STAGES = ('install', 'repair', 'blocked', 'blocked-worker', 'upgrade', 'repair-update', 'uninstall')
 EVENT_DLL = 'ImmichFolderWatchMessages.dll'
 INSTALLED_CHECK = 'prototype_msi_installed.ps1'
+NAMED_REVISION = 'e2845a6cfe4b4f342c2170cfa41317ab2933a243'
+NAMED_GUARD = '89c249c0f7ae67db9c6d8d1ad84c306a115d2d69895a46e29a4b82e0f3483657'
+IMPORT_BUILDER = '793e2a744bf8b89dfdb07452c9f5915554cfd346835d4951b2b3ec138badac8d'
+NAMED_IMPORTS = {'kernel32.dll': 'c1d8938bd0d25552b90fc6658fa7f62ee4526ceb868617828b3f46ef9555011b',
+                 'msi.dll': '0604b3c73a69239a1e69189653edf28c4d3b3ccbf6af850587b0ddb415a7917f'}
 TEXT_REVISION = '6860e9607a6d1a4e52ca5ead4f8699ad35b927c0'
 DIVISION_REVISION = '35097ab0763ca096a4f72f31693caed26507bf6c'
 CREDITS_REVISION = 'c77a5a00379ad3899d7860458a85ad81f07f77d2'
@@ -49,7 +54,8 @@ INSTALLATION_CHECKS = {
     MINGW_REVISION: 'prototype_msi_installed_2505.ps1',
     CREDITS_REVISION: 'prototype_msi_installed_2508.ps1',
     DIVISION_REVISION: 'prototype_msi_installed_2511.ps1',
-    TEXT_REVISION: INSTALLED_CHECK,
+    TEXT_REVISION: 'prototype_msi_installed_2518.ps1',
+    NAMED_REVISION: INSTALLED_CHECK,
 }
 OLD_EVENT_INPUTS = {
     'old.msi': '09ec368137a3e4b04446d457c506ac0cab8acd03b89a49db05e2a3d088d2a88c',
@@ -240,20 +246,28 @@ def verify_event_provider(observed, build):
 def verify_sdk(build):
     """Match the SDK independently for each generation across the binder change."""
     revision = build['revision']
-    mingw = (MINGW_REVISION, CREDITS_REVISION, DIVISION_REVISION, TEXT_REVISION)
+    text = (TEXT_REVISION, NAMED_REVISION)
+    mingw = (MINGW_REVISION, CREDITS_REVISION, DIVISION_REVISION, *text)
     if revision in mingw:
         if build.get('applicationTarget') != 'x86_64-pc-windows-gnullvm':
             raise ValueError('Expected the x64 LLVM-MinGW editor and worker')
     elif 'applicationTarget' in build:
         raise ValueError('Unexpected LLVM-MinGW target in a historical MSI')
-    if revision == TEXT_REVISION and build.get('templateSha256') != TEXT_TEMPLATE:
+    if revision in text and build.get('templateSha256') != TEXT_TEMPLATE:
         raise ValueError('Expected the x64 template with the project summary comment')
     if revision == SOURCE_REVISION or revision in mingw:
-        sdk, binder = (TEXT_SDK, TEXT_BINDER) if revision == TEXT_REVISION else (SOURCE_SDK, SOURCE_BINDER)
+        sdk, binder = (TEXT_SDK, TEXT_BINDER) if revision in text else (SOURCE_SDK, SOURCE_BINDER)
         guard = build.get('processGuard')
         if (build['sdkSha256'] != sdk or build.get('sourceBinder') != binder or 'utilSha256' in build
                 or not isinstance(guard, dict) or guard.get('revision') != revision):
             raise ValueError('Expected the source-built x64 binder and native process guard')
+        if revision == NAMED_REVISION:
+            imports = guard.get('imports')
+            if (guard.get('sha256') != NAMED_GUARD or guard.get('repeatedSha256') != NAMED_GUARD
+                    or guard.get('importBuilderSha256') != IMPORT_BUILDER or 'sdkImportLibrarySha256' in guard
+                    or guard.get('generatedImportSha256') != NAMED_IMPORTS or not isinstance(imports, dict)
+                    or imports.get('msi.dll') != ['MsiSetPropertyW']):
+                raise ValueError('Expected the named x64 guard imports')
     elif build['sdkSha256'] != EXPECTED['wix.nupkg'] or 'sourceBinder' in build:
         raise ValueError('Unexpected SDK for a historical MSI')
 
@@ -263,9 +277,12 @@ def verify_installed_check(row, build, media):
     if not script or row['stage'] not in ('upgrade', 'repair-update'):
         return
     assert media[INSTALLED_CHECK] == sha(HERE/script)
-    assert row['installedCheck'] == dict(scriptSha256=media[INSTALLED_CHECK],
-                                         productCode=build['productCode'], versionString=build['version'],
-                                         message='All twelve installed files match the verified build receipt.')
+    expected = dict(scriptSha256=media[INSTALLED_CHECK], productCode=build['productCode'],
+                    versionString=build['version'], message='All twelve installed files match the verified build receipt.')
+    if build['revision'] == NAMED_REVISION:
+        assert row['installedCheck'].get('msiExportMatched') is True
+        expected['msiExportMatched'] = True
+    assert row['installedCheck'] == expected
 
 
 def verify_native_outputs(directory, inputs):

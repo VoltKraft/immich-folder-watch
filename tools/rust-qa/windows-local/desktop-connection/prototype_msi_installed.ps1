@@ -1,8 +1,8 @@
 if (-not [Environment]::Is64BitProcess) { throw "Use 64-bit PowerShell." }
 $ErrorActionPreference = 'Stop'
 $record = Get-Content -LiteralPath .\build.json -Raw | ConvertFrom-Json
-if ($record.revision -ne '6860e9607a6d1a4e52ca5ead4f8699ad35b927c0' -or
-    $record.productCode -ne '{91359850-DF57-5C17-BF42-18E7717444E2}' -or
+if ($record.revision -ne 'e2845a6cfe4b4f342c2170cfa41317ab2933a243' -or
+    $record.productCode -ne '{A47BC22C-DF79-5202-9C06-FBFCF36AE8DD}' -or
     $record.sdkSha256 -ne '2e82a559aa68abc79d296e0640f0c284ca95f887e24b5356b80d9a4e451e9ce0' -or
     $record.sourceBinder.host -ne 'x64' -or
     $record.PSObject.Properties.Name -contains 'utilSha256' -or
@@ -11,10 +11,18 @@ if ($record.revision -ne '6860e9607a6d1a4e52ca5ead4f8699ad35b927c0' -or
     $record.sourceBinder.sourceSha256 -ne '9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30' -or
     $record.sourceBinder.generatorSha256 -ne '53d3398cb0d43bb597f7cdb1630f43ae87f15d2263e743ba36c4642ac9a21e01' -or
     $record.processGuard.revision -ne $record.revision -or
+    $record.processGuard.sha256 -ne '89c249c0f7ae67db9c6d8d1ad84c306a115d2d69895a46e29a4b82e0f3483657' -or
+    $record.processGuard.repeatedSha256 -ne $record.processGuard.sha256 -or
+    $record.processGuard.importBuilderSha256 -ne '793e2a744bf8b89dfdb07452c9f5915554cfd346835d4951b2b3ec138badac8d' -or
+    $record.processGuard.PSObject.Properties.Name -contains 'sdkImportLibrarySha256' -or
+    @($record.processGuard.generatedImportSha256.PSObject.Properties).Count -ne 2 -or
+    $record.processGuard.generatedImportSha256.'kernel32.dll' -ne 'c1d8938bd0d25552b90fc6658fa7f62ee4526ceb868617828b3f46ef9555011b' -or
+    $record.processGuard.generatedImportSha256.'msi.dll' -ne '0604b3c73a69239a1e69189653edf28c4d3b3ccbf6af850587b0ddb415a7917f' -or
+    (@($record.processGuard.imports.'msi.dll') -join ',') -cne 'MsiSetPropertyW' -or
     $record.templateSha256 -ne '9d7e9556451fb2d85b1f70559f46e5a073a7f0eea12332a46d62dc80903e8a53' -or
     $record.applicationTarget -ne 'x86_64-pc-windows-gnullvm' -or
     $record.sourceBinder.compilerSha256 -ne 'a4f739ab7144cf1c420dcf3d2c377ea992fedfb72f0abb6b535bd537c5bb6b94' -or
-    $record.version -ne '0.2.2518' -or $record.architecture -ne 'x64') {
+    $record.version -ne '0.2.2526' -or $record.architecture -ne 'x64') {
     throw 'Unexpected installer receipt'
 }
 $installed = Join-Path $env:ProgramFiles 'Immich Folder Watch Rust Prototype'

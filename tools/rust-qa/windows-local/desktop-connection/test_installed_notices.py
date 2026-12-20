@@ -28,16 +28,20 @@ class InstalledCredits(unittest.TestCase):
             for n in range(10):
                 (installed / str(n)).write_bytes(b'fixture')
             notices = installed / 'third-party-notices.zip'
-            values = dict(revision=disc.TEXT_REVISION, productCode='{91359850-DF57-5C17-BF42-18E7717444E2}',
-                          sdkSha256=disc.TEXT_SDK, sourceBinder=disc.TEXT_BINDER, version='0.2.2518',
+            values = dict(revision=disc.NAMED_REVISION, productCode='{A47BC22C-DF79-5202-9C06-FBFCF36AE8DD}',
+                          sdkSha256=disc.TEXT_SDK, sourceBinder=disc.TEXT_BINDER, version='0.2.2526',
                           architecture='x64', applicationTarget='x86_64-pc-windows-gnullvm',
-                          processGuard=dict(revision=disc.TEXT_REVISION), templateSha256=disc.TEXT_TEMPLATE,
+                          templateSha256=disc.TEXT_TEMPLATE,
+                          processGuard=dict(revision=disc.NAMED_REVISION, sha256=disc.NAMED_GUARD,
+                                            repeatedSha256=disc.NAMED_GUARD, importBuilderSha256=disc.IMPORT_BUILDER,
+                                            generatedImportSha256=disc.NAMED_IMPORTS, imports={'msi.dll': ['MsiSetPropertyW']}),
                           eventMessages=dict(name=dll.name, sha256=disc.sha(dll)))
             root_dir = disc.HERE.parents[3]
             extra = runpy.run_path(str(root_dir/'tools/rust-qa/prototype/gnullvm_notices.py'))['HASHES']
             division = 'docs/rust/windows-division-notice.txt'
             receipt_faults = ('old-sdk', 'old-compiler', 'missing-generator', 'wrong-generator', 'old-guard', 'old-template',
-                              'unexpected-util', 'extra-binder', 'wrong-creator', 'wrong-source')
+                              'unexpected-util', 'extra-binder', 'wrong-creator', 'wrong-source',
+                              'ordinal', 'sdk-library', 'wrong-builder', 'different-import', 'different-guard')
             for fault in ('none', *receipt_faults, 'missing', 'changed', 'ambiguous', 'missing-runtime', 'changed-llvm',
                           'missing-rust', 'changed-tlp', 'missing-division', 'changed-division',
                           'ambiguous-division', 'renamed-division', 'missing-index', 'unlisted', 'duplicate-line'):
@@ -83,6 +87,17 @@ class InstalledCredits(unittest.TestCase):
                                 archive.writestr('repository/' + path.upper(), contents)
                     values['files'] = {p.name: disc.sha(p) for p in installed.iterdir()}
                     record = dict(values, sourceBinder=disc.TEXT_BINDER.copy())
+                    guard = record['processGuard'] = values['processGuard'].copy()
+                    if fault == 'ordinal':
+                        guard['imports'] = {'msi.dll': ['#145']}
+                    if fault == 'sdk-library':
+                        guard['sdkImportLibrarySha256'] = {}
+                    if fault == 'wrong-builder':
+                        guard['importBuilderSha256'] = '0' * 64
+                    if fault == 'different-import':
+                        guard['generatedImportSha256'] = {**disc.NAMED_IMPORTS, 'msi.dll': '0' * 64}
+                    if fault == 'different-guard':
+                        guard['repeatedSha256'] = '0' * 64
                     if fault == 'old-sdk':
                         record['sdkSha256'] = disc.SOURCE_SDK
                     if fault == 'old-compiler':
@@ -92,7 +107,7 @@ class InstalledCredits(unittest.TestCase):
                     if fault == 'wrong-generator':
                         record['sourceBinder']['generatorSha256'] = '0' * 64
                     if fault == 'old-guard':
-                        record['processGuard'] = dict(revision=disc.DIVISION_REVISION)
+                        record['processGuard'] = dict(revision=disc.TEXT_REVISION)
                     if fault == 'old-template':
                         record['templateSha256'] = '0' * 64
                     if fault == 'unexpected-util':

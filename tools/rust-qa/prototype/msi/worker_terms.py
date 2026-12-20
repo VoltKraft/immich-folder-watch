@@ -11,6 +11,7 @@ import tarfile
 
 if __name__ == '__main__':
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+from installer_terms import NAMED_REVISION
 from license_review import WORKER, digest, encode, require
 from rebuild_imports import ROOT
 
@@ -469,6 +470,11 @@ HEADERS = 'f83969d2028062d7fc60292b17c2e5eb4dfea3c6e9ebf3d20403b642dd158264'
 REVISION = '35097ab0763ca096a4f72f31693caed26507bf6c'
 MINIMAL_WIX = '6860e9607a6d1a4e52ca5ead4f8699ad35b927c0'
 EVIDENCE = {
+    NAMED_REVISION: {
+        'x64': '607900e442286c25294906a1a3185af0027515f714dff2d625d77e8a8af5d886',
+        'arm64': '69914f0fa7c96bcebde999279ef8150190cf8a6f237c8fa397eac862dc68ff66',
+        'headers': 'abb2983343ef13757f75c5be640c23115606da88329219ccb71c561c591ca442',
+    },
     REVISION: dict(CARGO, headers=HEADERS),
     MINIMAL_WIX: {
         'x64': '447a285f123606302469ba5b48fc9e1cc5ed6138357e6c1ecbeda661401bae9e',

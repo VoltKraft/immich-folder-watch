@@ -84,7 +84,8 @@ def installed_check(build):
     code = build['productCode']
     version = ctypes.create_unicode_buffer(256)
     size = ctypes.c_uint(len(version))
-    query = ctypes.WinDLL(str(SYSTEM/'msi.dll')).MsiGetProductInfoW
+    installer = ctypes.WinDLL(str(SYSTEM/'msi.dll'))
+    query = installer.MsiGetProductInfoW
     query.argtypes = (ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.POINTER(ctypes.c_uint))
     query.restype = ctypes.c_uint
     status = query(code, 'VersionString', version, ctypes.byref(size))
@@ -97,7 +98,14 @@ def installed_check(build):
     message = result.stdout.decode('utf-8-sig', errors='replace').strip()
     if result.returncode or message != 'All twelve installed files match the verified build receipt.':
         raise RuntimeError(f'Installed file check failed: {result.stderr[-1200:]!r}')
-    return dict(scriptSha256=sha(check), productCode=code, versionString=version.value, message=message)
+    result = dict(scriptSha256=sha(check), productCode=code, versionString=version.value, message=message)
+    if 'generatedImportSha256' in build.get('processGuard', {}):
+        # Resolve both entries on the same host without invoking the function or recording addresses.
+        named = ctypes.cast(installer.MsiSetPropertyW, ctypes.c_void_p).value
+        if not named or named != ctypes.cast(installer[145], ctypes.c_void_p).value:
+            raise ValueError('MsiSetPropertyW differs from the original guard export')
+        result['msiExportMatched'] = True
+    return result
 
 
 def sole_worker_pid():

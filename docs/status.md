@@ -1,5 +1,51 @@
 # Project Status
 
+## Private products and MSI conclusions at e2845a6c
+
+Use the [four packages](rust/candidate-artifacts.md#named-imports-at-e2845a6c)
+from `e2845a6cfe4b4f342c2170cfa41317ab2933a243`. Keep `6860e960` for
+the x64 upgrade tests. Exclude `162a2286`. Both Windows and Linux
+rejected an outdated MSI inventory allowlist there. The corrected
+review pins the generator with revision-qualified creators and tests
+both earlier LLVM recipes. `56a25007` remains excluded for upload shutdown.
+
+The [private SPDX decisions](rust/msi-decisions-e2845a6c.md) now cover
+all twelve installed files, the process guard and both package fields
+at each revision. The editor, worker and intact accompanying ZIP
+have separate selections. Both revisions reproduced 1,621 x64 and
+1,618 ARM64 ranges from the original installer cabinets. Each package
+has 46 x64 or 47 ARM64 terms. Preserve the original companions and
+their reported open fields alongside these dated decisions.
+
+Both MSI 0.2.2526 products matched their repeated bindings, independent
+cabinet and companion reads and [database text comparison](rust/msi-decisions-e2845a6c.md#repeat-the-successor-link-and-database-comparisons).
+New Linux links reproduced all four Windows applications and their
+compiler records. The Windows support images matched the named import
+and resource checks. The [WiX operator history](rust/wix-operator-history.md#source-builds-through-run-93)
+records the source builds separately from earlier tool use.
+
+All 22 package archives and the x64 workspace matched GitHub. Hosted
+GNOME portable, Flatpak and Immich checks passed. Nine additional
+Linux x64 worker trials covered clocks, download order, settings races,
+media and album edits, rollback and refusal, stopping after a committed
+upload and editor disconnect. Both ARM64 package builds passed.
+ARM64 remains experimental. No native ARM64 acceptance is claimed.
+
+The MSI suite passed 507 tests per interpreter on Python 3.12 and
+3.13. Both passed 29 notice inventory tests and 150 Linux observer,
+helper and replay tests. Windows observers passed 310 of 318 tests,
+including the isolated 12 MiB temporary filesystem case. Both x64
+installation scripts matched the extracted originals in PowerShell
+on Linux. The [eight conditional Windows controls and seven historical
+notice tests](rust/candidate-e2845a6c.md#conditional-observer-checks)
+were not run. Both credit replays against the earlier four targets passed.
+
+**Still open.** Use the [native checklist](rust/candidate-e2845a6c.md)
+for Windows x64, real GNOME and the signed update. Neither local
+acceptance nor recipient reproduction has been completed. RI-AC09
+requires [operator evidence and delivery checks](rust/msi-decisions-e2845a6c.md#still-open).
+All transfers remain private. No publication is approved.
+
 ## Named Windows support imports
 
 The [regular support build](rust/msi-operator-obligations.md#regular-packaging)

@@ -2,6 +2,7 @@
 from copy import deepcopy
 import struct
 import unittest
+from unittest.mock import patch
 
 import msi_strings as strings
 
@@ -56,3 +57,18 @@ class StringTests(unittest.TestCase):
                 strings.normalized(wrong, 'id', 'ver', True)
         new['other'] = {'Feature.Title': 1}
         self.assertNotEqual(expected, strings.normalized(new, 'other', 'next', False))
+
+    def test_named_pair_cannot_drop_more_strings(self):
+        before = dict(strings=100, references=150)
+        def compare(named, row):
+            with patch.object(strings, 'inspect', side_effect=[(before, {}, {}), (row, {}, {})]*2) as read:
+                result = strings.review('new', 'old', named=named)
+                self.assertEqual(read.call_args_list[0].args[1], result['previous'])
+                self.assertEqual(read.call_args_list[1].args[1], result['revision'])
+                return result['revision']
+        reduced = dict(strings=12, references=46)
+        self.assertEqual(compare(False, reduced), strings.CURRENT)
+        self.assertEqual(compare(True, before), strings.NAMED_REVISION)
+        for named, row in [(True, reduced), (True, dict(before, references=149)), (False, before)]:
+            with self.assertRaisesRegex(ValueError, 'pool difference'):
+                compare(named, row)

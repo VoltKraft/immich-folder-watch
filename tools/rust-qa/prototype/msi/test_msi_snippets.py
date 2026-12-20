@@ -94,3 +94,79 @@ class SnippetTests(unittest.TestCase):
         for key in ('msiSha256', 'imageSha256', 'workerSha256', 'noticesSha256'):
             with self.subTest(field=key), self.assertRaisesRegex(ValueError, 'Mismatched'):
                 review.matching({key: 'different'}, reference)
+
+
+class DecisionReadbackTests(unittest.TestCase):
+    def fixture(self, arch='x64'):
+        terms = check.file_terms(arch)
+        contents = {name: name.encode() for name in terms}
+        grants = set.union(*terms.values()) - {'NONE'}
+        package = dict(SPDXID='installer', licenseDeclared=check.PROJECT, licenseConcluded=' AND '.join(sorted(grants)))
+        files = [dict(SPDXID=name, fileName='./' + name, licenseConcluded=' AND '.join(sorted(choice)),
+                      checksums=[dict(algorithm='SHA256', checksumValue=check.digest(contents[name]))])
+                 for name, choice in terms.items()]
+        links = [dict(spdxElementId='installer', relationshipType='CONTAINS', relatedSpdxElement=n) for n in terms]
+        refs = [dict(licenseId=t, extractedText='test') for t in grants if t.startswith('LicenseRef-')]
+        return dict(packages=[package], files=files, relationships=links, hasExtractedLicensingInfos=refs), contents
+
+    def test_decision_pins_separate_revisions_and_targets(self):
+        body = b'{"licenseConcluded":"MIT"}'
+        with tempfile.TemporaryDirectory() as work, patch.dict(check.DECISIONS['6860e960'], x64=check.digest(body)):
+            path = Path(work)/'fixture.json'
+            path.write_bytes(body)
+            self.assertEqual(check.reviewed_input(path, 'x64', decisions='6860e960')['licenseConcluded'], 'MIT')
+            for arch, rev in [('x64', 'e2845a6c'), ('arm64', '6860e960')]:
+                with self.assertRaisesRegex(ValueError, 'SHA-256'):
+                    check.reviewed_input(path, arch, decisions=rev)
+            with self.assertRaisesRegex(ValueError, 'one supplement'):
+                check.reviewed_input(path, 'x64', decisions='6860e960', obligations=True)
+            path.write_bytes(body.replace(b'MIT', b'ISC'))
+            with self.assertRaisesRegex(ValueError, 'SHA-256'):
+                check.reviewed_input(path, 'x64', decisions='6860e960')
+
+    def test_separate_programs_and_common_accompanying_material(self):
+        for arch, counts in [('x64', (28, 20, 44, 46, 19)), ('arm64', (26, 19, 44, 47, 20))]:
+            doc, contents = self.fixture(arch)
+            check.check_decisions(doc, arch, contents)
+            scopes = check.file_terms(arch)
+            package = doc['packages'][0]['licenseConcluded'].split(' AND ')
+            self.assertEqual((len(scopes[check.EDITOR]), len(scopes[check.WORKER]), len(scopes[check.NOTICES]),
+                              len(package), len(doc['hasExtractedLicensingInfos'])), counts)
+            self.assertIn('SMLNJ', scopes[check.NOTICES])
+            self.assertEqual('SMLNJ' in scopes[check.EDITOR], arch == 'x64')
+            self.assertEqual('LicenseRef-CryptoPP-public-domain' in package, arch == 'arm64')
+            with self.assertRaisesRegex(ValueError, 'license terms'):
+                check.check_decisions(doc, 'arm64' if arch == 'x64' else 'x64', contents)
+
+    def test_misplaced_terms_fail_even_when_package_unchanged(self):
+        doc, contents = self.fixture()
+        for name, before, after in [(check.EDITOR, 'OFL-1.1', 'IJG'),
+                                    (check.WORKER, '(Apache-2.0 WITH LLVM-exception)', 'Apache-2.0'),
+                                    (check.NOTICES, 'BSD-2-Clause-Views', 'BSD-2-Clause'),
+                                    (check.GUARD_STREAM, check.PROJECT, 'NONE')]:
+            row, = [f for f in doc['files'] if f['SPDXID'] == name]
+            with patch.dict(row, licenseConcluded=row['licenseConcluded'].replace(before, after)):
+                with self.assertRaisesRegex(ValueError, 'license terms'):
+                    check.check_decisions(doc, 'x64', contents)
+
+    def test_incomplete_aggregate_or_reference(self):
+        doc, contents = self.fixture('arm64')
+        package, = doc['packages']
+        for value in [check.UNKNOWN, package['licenseConcluded'].replace(' AND LicenseRef-CryptoPP-public-domain', ''),
+                      package['licenseConcluded'].replace(' AND ', ' OR ', 1), package['licenseConcluded']+' AND MIT']:
+            with patch.dict(package, licenseConcluded=value), self.assertRaisesRegex(ValueError, 'installer'):
+                check.check_decisions(doc, 'arm64', contents)
+        refs = doc['hasExtractedLicensingInfos']
+        for changed in [refs[1:], refs[1:]+[refs[1]], [dict(refs[0], extractedText=' ')]+refs[1:]]:
+            with patch.dict(doc, hasExtractedLicensingInfos=changed), self.assertRaisesRegex(ValueError, 'reference'):
+                check.check_decisions(doc, 'arm64', contents)
+
+    def test_close_only_the_original_members(self):
+        doc, contents = self.fixture()
+        with patch.dict(doc['files'][0], licenseConcluded=check.UNKNOWN), self.assertRaisesRegex(ValueError, 'Unresolved'):
+            check.check_decisions(doc, 'x64', contents)
+        with patch.dict(contents, {check.GUARD_STREAM: b'other'}), self.assertRaisesRegex(ValueError, 'contents'):
+            check.check_decisions(doc, 'x64', contents)
+        doc['relationships'][-1]['relationshipType'] = 'GENERATED_FROM'
+        with self.assertRaisesRegex(ValueError, 'membership'):
+            check.check_decisions(doc, 'x64', contents)
