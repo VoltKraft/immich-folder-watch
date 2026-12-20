@@ -12,6 +12,11 @@ The [new binding pin](rust/wix-sdk-build.md#private-database-generator)
 is required for every product build. Compare the [actual databases](rust/wix-readback.md)
 before admission. The last verified products remain at `35097ab0`.
 
+The first product attempt at `c8d37c87` stopped at the offline inventory
+check on Linux. Its pinned recipe list lacked the new database check.
+The successor tests both LLVM recipes and rejects unknown generators.
+Keep all acceptance inputs on one replacement revision.
+
 On the existing pair, [FreeType](rust/msi-editor-terms.md#freetype-tables-in-the-windows-editors),
 [worker tables](rust/msi-worker-terms.md#repeat-the-worker-rights-check) and
 [213 mixed credit passages](rust/msi-notice-terms.md#individual-terms-in-the-twenty-mixed-credits)

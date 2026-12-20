@@ -88,7 +88,7 @@ class NoticeTests(unittest.TestCase):
                 rows[name]['licenseConcluded'] = decision
             ref = dict(licenseId='LicenseRef-FSF-Verbatim', extractedText=grant)
             document['hasExtractedLicensingInfos'] = [ref]
-            with patch.object(audit, 'LLVM_MSI', 'newer recipe'), \
+            with patch.object(audit, 'LLVM_MSI', set()), \
                     patch.object(audit, 'DOCUMENT_REVIEWS', {audit.sha(recipe)}):
                 self.assertEqual(verify(), 7)
             with self.assertRaisesRegex(ValueError, 'application evidence'):
@@ -101,6 +101,13 @@ class NoticeTests(unittest.TestCase):
             package, = document['packages']
             package.update(licenseDeclared='AGPL-3.0-only', licenseInfoFromFiles=[audit.UNKNOWN])
             self.assertEqual(verify(), 3)
+            # Replay the predecessor through the same proof checks.
+            predecessor = '67f388ccdcbe3bd40b0c704c69f02ff137fc0590190f9bafee9bbd51157056f2'
+            digest = audit.sha
+            with patch.object(audit, 'sha', lambda raw: predecessor if raw == recipe else digest(raw)):
+                self.assertEqual(verify(), 3)
+                with patch.dict(evidence['applications'], target='msvc'), self.assertRaises(ValueError):
+                    verify()
             with patch.dict(package, licenseDeclared=audit.UNKNOWN), self.assertRaises(ValueError):
                 verify()
             with patch.dict(evidence['applications'], target='msvc'), self.assertRaises(ValueError):

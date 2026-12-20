@@ -763,7 +763,12 @@ def linux(archive, revision, arch, files, credits, excerpts, zbus):
                 experimental=facts['experimental'], commit=facts['commit']), common
 
 
-LLVM_MSI = '67f388ccdcbe3bd40b0c704c69f02ff137fc0590190f9bafee9bbd51157056f2'
+# The pre-bind WiX variant adds the database check to verify_candidate.
+# It retains the LLVM payload proofs and the nine reviewed file conclusions.
+LLVM_MSI = {
+    '526f1a4bcc6fb4e7e3e01b9bc2166ba59afc479cb37aebc79cb2921d75008f90',
+    '67f388ccdcbe3bd40b0c704c69f02ff137fc0590190f9bafee9bbd51157056f2',
+}
 PRE_DOCUMENT_REVIEW = 'ddebb1f8a463b4f15ee1e1e5607a3b80d85ac676a954e92f5cc4febfa2ec6ba2'
 # The second revision shares the upgrade table checker with the fixture binder.
 # The third verifies the compiler identity and creator for the private SDK.
@@ -779,7 +784,7 @@ def installer_licenses(installer, installed, revision, arch, evidence):
     """Choose the expected decisions from the candidate's generator, independently of its report."""
     path = 'tools/rust-qa/prototype/msi/inventory.py'
     recipe = sha(fiat.provenance.git('cat-file', 'blob', revision + ':' + path))
-    require(recipe in {PRE_DOCUMENT_REVIEW, LLVM_MSI, *DOCUMENT_REVIEWS}, 'Review changed MSI license inventory')
+    require(recipe in {PRE_DOCUMENT_REVIEW, *LLVM_MSI, *DOCUMENT_REVIEWS}, 'Review changed MSI license inventory')
     expected = dict.fromkeys(msi.build.FILES, UNKNOWN)
     if recipe != PRE_DOCUMENT_REVIEW:
         documents = msi.portable_documents(revision, arch, installed)
@@ -792,7 +797,7 @@ def installer_licenses(installer, installed, revision, arch, evidence):
                 and grants[0]['licenseId'] == expected['LICENSE']
                 and grants[0]['extractedText'] == evidence['documentGrant'] == '\n'.join(text.decode().splitlines()[4:6]),
                 'Different FSF copying permission')
-    if recipe == LLVM_MSI:
+    if recipe in LLVM_MSI:
         proof = evidence.get('applications', {})
         package, = installer['packages']
         programs = {stem + '.exe' for stem in msi.build.EXES}
