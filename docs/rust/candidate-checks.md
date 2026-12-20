@@ -14,7 +14,8 @@ and the [installed notice checks](cargo-regular-2.md#remaining-local-checks).
 Repeat the [individual rights comparison](msi-rights-6860e960.md#repeat-the-paired-comparison)
 and [additional file and package checks](msi-coverage-6860e960.md#repeat-the-checks)
 on both Windows targets. [Recreate the separate SPDX documents](msi-spdx-6860e960.md#reproduce-the-review)
-and compare both digests. Preserve the original MSI bytes. Record
+and compare both digests. Repeat the [SPDX range check](msi-snippets-6860e960.md#reproduce-the-ranges)
+using the actual cabinets. Preserve the original MSI bytes. Record
 [program copyright evidence](wix-host-rights.md#copyright-evidence-in-the-delivered-images)
 after x64 installation and repair if relying on the SDK linked-output grant.
 The earlier Cloud failure of the [notebook mount check](candidate-6860e960.md#gnome-x64)

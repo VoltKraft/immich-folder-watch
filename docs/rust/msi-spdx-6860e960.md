@@ -16,6 +16,11 @@ following four conclusions on each target. RI-AC09 remains open.
 | [Notice ZIP](msi-notice-terms.md#separate-credits-for-34-mit-grants) | Keep all 34 original MIT documents. Five have separate source credits, eight have credits for other material or options and 21 have no other named claim in scope. All 76 named occurrences in the 1,836 files examined were accounted for. Preserve [the seven donor matches](msi-donors.md), including the complete Sean Barrett grant for the PNG quotation. | Distinguish permissions to reproduce intact notices from the underlying code grants, particularly [templates, inherited indexes and commentary](msi-composites.md). A license for code cannot automatically be applied to all surrounding prose. |
 | [Installer](msi-coverage-6860e960.md#installer-database-and-package) | Apply the project grant to original project packaging and the process guard. The mechanical arrangements below show no additional independent grant to apply. Keep the guard separate from the twelve installed files and four companion-only records. | Assess any independently original selection of schema and material, then combine the applicable conditions on the installed works and database. Do not copy the binder's license onto its output. |
 
+The [subsequent range review](msi-snippets-6860e960.md) refines the
+worker caller decisions, records individual SPDX conclusions and
+reconciles database selection. Preserve these earlier documents as
+the inputs to that review.
+
 ## Physical arrangement
 
 The [archive reconstruction](../../tools/rust-qa/prototype/msi/notice_arrangement.py)

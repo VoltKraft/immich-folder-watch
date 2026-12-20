@@ -7,6 +7,9 @@ permitted build devices remain unverified. No account or payment data
 was inspected. Keep these records outside the repository and CI logs.
 Handle [previous WiX binary use](wix-operator-history.md) separately.
 
+See [the event resource reconstruction and WiX input selection](wix-operator-scope.md)
+for narrower decisions on the two original 0.2.2518 products.
+
 ## LLVM-MinGW packages
 
 ### Host and output checks at 6860e960

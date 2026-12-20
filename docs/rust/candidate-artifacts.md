@@ -86,6 +86,18 @@ The linked sources and instructions are in the observer checkout.
 echo "18de8ebb23a9e6b9eb107bd69d1f5333e0b47be88a9411544031d709d7dc8ea0  $bundle" | sha256sum --strict --check -
 ```
 
+### Individual byte ranges at 6860e960
+
+Keep `IFW-6860e960-msi-snippets.zip` privately with the prior evidence.
+Set `bundle` to its path. Compare before extraction, then
+[repeat the comparison](msi-snippets-6860e960.md#reproduce-the-ranges)
+from the observer checkout. The four reports and two SPDX documents
+refer to the unchanged pair. Use the repository for linked instructions.
+
+```bash
+echo "bf05d911a4e44f66cb148aa2ba2f37810605187529cd63740cfc1558a7541c0b  $bundle" | sha256sum --strict --check -
+```
+
 ## Division credits at 35097ab0
 
 Use the [local test instructions](candidate-35097ab0.md) and

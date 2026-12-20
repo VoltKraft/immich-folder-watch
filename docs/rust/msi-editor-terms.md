@@ -645,3 +645,98 @@ Expect eight passing tests and matching outputs. For another pair
 supply its full revision and use its own authenticated archive list
 with `--manifest`. Repeat the comparison against those packages.
 Keep the resulting report and digest separate from this baseline.
+
+## Indirect editor inputs at 6860e960
+
+The [scope comparison](../../tools/rust-qa/prototype/msi/editor_scope.py)
+matches all 127 target libraries per editor to the compiler receipt and
+previous linker map. Of the 53 x64 and 55 experimental ARM64 libraries
+with zero direct Rust code bytes, 45 and 47 respectively have their
+own archive digest in the link inputs. All 53 and 55 have source
+decisions. Their notice references cover 329 and 354 distinct installed
+members. Keep these distinctions even for a missing archive. Generic
+code, data, native imports and compiler-generated contributions can
+survive in other inputs. Keep the whole-file conclusion at
+`NOASSERTION` pending the remaining component boundaries.
+
+### Unicode categories in text layout
+
+**Retain Apache-2.0 and Unicode-3.0 with MIT for the epaint callers.**
+The observer expanded the 4,099 ranges of
+[Unicode 16.0.0 DerivedGeneralCategory](https://www.unicode.org/Public/16.0.0/ucd/extracted/DerivedGeneralCategory.txt)
+and the Rust source independently. All 1,114,112 code points agreed,
+including unassigned and surrogate ranges. It used the 30 discriminants
+and abbreviations from unicode-general-category 1.1.0, collapsed
+identical 256-byte blocks in first occurrence order and rebuilt 4,352
+little-endian 16-bit offsets. The 163 distinct blocks occupy 41,728
+bytes. Each editor contains **two copies of both tables**, 100,864
+bytes in total. The installed archive includes both the crate's Apache
+license and the [Unicode license](../../tools/rust-qa/legacy/licenses/Unicode-LICENSE.txt).
+
+The [combining mark test](../../tools/rust-qa/gui/artifacts/text/epaint/src/text/unicode.rs)
+uses Mn, Mc and Me. The two references to each array resolve inside
+`Family::resolve_slow` and `text_layout::layout` respectively. The
+x64 reader resolves RIP-relative LEA instructions and the ARM64 reader
+checks the matching registers of each ADRP and ADD pair. The report
+stores offsets relative to the code section for the instructions and
+absolute file offsets for the data.
+
+### Cursors, color and flag formatting
+
+- Preserve **MIT AND W3C-20150513** for the [cursor definitions](../../rust/audit/notices/portable-source-credits.md#cursor-definitions).
+  In both editors the egui-winit specialization of the CursorIcon debug
+  formatter references 36 byte lengths followed by 36 signed relative
+  string offsets. Resolving each offset from the table base recovered
+  every variant in declaration order. The crate identifies names and
+  descriptions derived from CSS. Keep both dated credits, source,
+  change statement, full W3C notice and short notice together. This
+  collective decision makes no claim that every short name has an
+  individual copyright.
+- Retain **MIT** for color's two sRGB gradient constructors and both
+  iterator implementations specialized by vello_common. Preserve the
+  [separate renderer terms](#inlined-rendering-at-6860e960). Neither
+  complete 568-byte RGBA array nor 142-byte salt array from color's
+  palette lookup matched the images. Keep the [W3C terms on the names](#color-and-image-data).
+  This comparison leaves open a changed representation or inlined
+  palette parser. All 28 [Peniko illustration links](cargo-data-review.md#graphics-sources)
+  belong to documentation. None of those complete URLs appeared in the
+  images. Keep the [W3C 2023 permissions](../../rust/audit/notices/data-supplement.md#peniko-061)
+  on the copied descriptions. Use MIT for Peniko code.
+- Retain **MIT** for all 22 distinct bitflags `parser::to_writer`
+  specializations per editor. Preserve the CC BY terms for the
+  [bitflags and presser policies](../../rust/audit/notices/portable-source-credits.md#contributor-covenant)
+  and the [rustc-hash 1.1.0 policy](../../rust/audit/notices/portable-source-credits.md#rust-conduct-policy).
+  Those separate Markdown documents add no Creative Commons terms to
+  the formatter. The [rcc and Rustup cases](../../rust/audit/notices/portable-source-credits.md#rcc-and-rustup)
+  are in thiserror's integration test. Preserve the rcc BSD conditions
+  there. Keep the separate MIT selection for the library itself.
+  For both hashbrown versions retain MIT and the [Abseil Apache
+  conditions](../../rust/audit/notices/native-supplement.md#rust-ports-and-database-interfaces)
+  on the SwissTable contributions. A crate name alone cannot identify
+  which version produced an instantiation.
+
+### Repeat the indirect editor checks
+
+Use the [rendering check prerequisites](#repeat-the-rendering-check)
+including the reviewed GUI registry and the same two private ZIPs in
+`transfer`. The Unicode input may also be supplied offline.
+
+```bash
+set -euo pipefail
+umask 077
+m=tools/rust-qa/prototype/msi
+out=$(mktemp -d)
+curl -fsSL https://www.unicode.org/Public/16.0.0/ucd/extracted/DerivedGeneralCategory.txt -o "$out/ucd"
+echo "7676ab755a41ef82108460238569e60ad65c191ddafe61b36c6765ec1353f293  $out/ucd" | sha256sum --strict -c -
+python3.13 -IB -m unittest discover -s "$m" -p test_editor_scope.py
+for pass in 1 2; do
+  python3.13 -IB "$m/editor_scope.py" "$transfer/IFW-6860e960-private-qa.zip" \
+    "$transfer/IFW-6860e960-msi-review.zip" "$out/ucd" > "$out/$pass.json"
+done
+cmp "$out/1.json" "$out/2.json"
+echo "bd7cf6412b4062563a424b9024c3b451f04ef80f74dc42785fdd84e31c81ac05  $out/1.json" | sha256sum --strict -c -
+```
+
+Both reports matched. Five tests passed on Python 3.12 and 3.13.
+The observer ran no Windows code. User access to the notices after
+installation and repair remains unverified.

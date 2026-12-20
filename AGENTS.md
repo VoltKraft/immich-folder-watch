@@ -160,6 +160,10 @@ Reproduce the [private SPDX supplements](docs/rust/msi-spdx-6860e960.md)
 separately. Keep partial copyright text distinct from file conclusions.
 For new portable and installer documents check the paired generator
 revision and preserve historical creator strings on replay.
+For the [range decisions](docs/rust/msi-snippets-6860e960.md) verify
+the document hashes as well as the one-based inclusive SPDX ranges
+against each cabinet. Check [database selection](docs/rust/msi-schema-scope.md)
+and [operator inputs](docs/rust/wix-operator-scope.md) separately.
 Keep [prior operator use](docs/rust/wix-operator-history.md) separate.
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check

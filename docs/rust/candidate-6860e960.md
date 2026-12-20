@@ -22,6 +22,8 @@ The four x64 inputs under `previous` suffice for the direct upgrade trials.
 
 Keep the [reviewed SPDX copies](msi-spdx-6860e960.md) separate from
 the original companions used for installation and upgrade evidence.
+Compare the [individual licenses](msi-snippets-6860e960.md) against
+the original cabinet in each product.
 
 ## Verify the transfer
 

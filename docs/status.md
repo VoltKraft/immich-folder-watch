@@ -1,5 +1,29 @@
 # Project Status
 
+## Individual MSI license decisions at 6860e960
+
+The [range review](rust/msi-snippets-6860e960.md) read 678 x64 and
+676 experimental ARM64 ranges from the original installer cabinets.
+Each target has 19 editor, 23 worker and 191 notice range conclusions.
+The other records identify licensing text. Both separate SPDX documents
+validated and reproduced. All [361 database records](rust/msi-schema-scope.md)
+per MSI have a selection basis. The [operator comparison](rust/wix-operator-scope.md)
+recreated both message DLLs without the Windows SDK and identified no
+prebuilt PE, compound-storage or cabinet assets among the 1,029 selected
+WiX inputs. The earlier vendor use and actual contracts remain unverified.
+
+Keep nine of twelve installed file conclusions. RI-AC09 remains open
+for the full programs, archive and aggregate, operator evidence and
+recipient builds. No distribution approval. [Native x64 trials](rust/candidate-6860e960.md)
+have not run. The products and companions remain unchanged.
+
+All 443 MSI tests passed on Python 3.12 and 3.13. Both credit replay
+tests and the Cloud portable checks passed. Seven optional historical
+notice tests lacked the original baseline. The Rust suite passed 786
+tests and the separate portal, deferred socket and notebook mount
+runs passed. Continue with the remaining inlined contributions,
+conditional worker code and reproduction terms on the mixed credits.
+
 ## MSI copyright evidence and generator versions
 
 The [private SPDX review](rust/msi-spdx-6860e960.md) at `6860e960`

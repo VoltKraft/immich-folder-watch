@@ -607,3 +607,104 @@ echo "5fbcf43efb0514cc1b91583abceb2da4e0602f772d321157aadd4c8ff098d1aa  $out/1.j
 
 All five tests passed and the reports matched byte for byte.
 The observer keeps `distributionApproved=false`.
+
+## Worker caller decisions at 6860e960
+
+The [caller check](../../tools/rust-qa/prototype/msi/worker_scope.py)
+narrows the [35 and 38 indirect inputs](#indirect-worker-inputs-at-6860e960).
+It repeats the original image, archive, source and notice checks, then
+compares [the locked graph](../../rust/Cargo.lock) with the actual worker
+units, enabled target features, reviewed Rust callers and PE symbols.
+Apply these decisions to the two **original** builds only.
+
+| Scope in this group | x64 | Experimental ARM64 |
+| --- | ---: | ---: |
+| Retain with sources, no active caller identified | 6 | 5 |
+| Apply MIT if retained | 20 | 23 |
+| Apply Unicode-3.0 if retained | 8 | 8 |
+| Apply Unicode-3.0 and MIT if retained | 1 | 1 |
+| MIT and separate Crypto++ declaration if retained | 0 | 1 |
+
+**YAML path.** The worker graph has one caller of serde-saphyr,
+[ifw-yaml-assessment](../../tools/rust-qa/yaml/src/codec.rs). Its four
+qualified deserialization sites use `from_str_with_options`. The two
+features are deserialize and serialize. Include processing is disabled.
+In serde-saphyr 2.2.0 follow `src/de/api.rs:95` to
+`with_deserializer.rs:145`, `live_events.rs:466–507` and
+`include.rs:86–90`. The string path constructs Granit's `StrInput`.
+Both workers contain six Rust function names referring to the
+with-options string helper and 94 referring to `StrInput`.
+
+The parser enum still dispatches both string and stream variants at
+`live_events.rs:144–163`. This explains why 42 names referring to
+`ReaderInput` and three referring to `ChunkedChars` are insufficient
+evidence of decoder construction. That occurs in the generic reader
+path at `live_events.rs:394` and `buffered_input.rs:234–248`. Neither
+`from_reader` nor `DecodeReaderBytes` occurs in the Rust code symbols.
+Reqwest's alternate charset route is disabled. The other locked
+simdutf8 caller, simd_cesu8, has no worker unit on either target.
+
+For these paths retain encoding_rs_io (MIT), encoding_rs (MIT, WHATWG
+BSD-3-Clause and the CC0 tests), [simdutf8](cargo-ports-review.md)
+(MIT and Apache-2.0), scopeguard (MIT) and x64 core_detect (MIT) with
+the source materials. The last two have only encoding_rs as a locked
+parent. Keep their packaged notices. No identified worker portion
+requires importing these source expressions on the strength of the
+link command alone.
+
+**HTTP path.** Retain the [Actyx Apache-2.0 terms](cargo-notice-review-982ec3a9.md)
+with sync_wrapper. Its two direct parents are Reqwest and Tower.
+
+- Reqwest 0.13.5 compiled with `__rustls`, `__tls` and
+  `rustls-no-provider`. The HTTP/3 module's inner guard at line 1
+  disables its wrapper even though rustc read the file. The stream
+  constructor at `src/async_impl/body.rs:94–105` requires stream,
+  multipart or blocking. None is enabled. The anonymous import in
+  `src/lib.rs:263` suppresses a dependency warning.
+- Tower 0.5.3 enables sync_wrapper for `util/boxed/sync.rs`.
+  Reqwest uses the cloneable connector in `src/connect.rs`.
+  Its `BoxCloneSyncService` implementation in Tower's
+  `src/util/boxed_clone_sync.rs:17–33` stores a boxed cloneable service
+  directly. Twenty Rust function names contain `BoxCloneSyncService`,
+  seven of them also contain `BoxCloneSyncServiceLayer`. There are
+  no `BoxService`, `BoxLayer`, `SyncStream` or `SyncWrapper` matches.
+  The six active `.boxed()` sites in Reqwest's body file use
+  http-body-util. Keep MIT for these reviewed service and body portions.
+  Tokio's `src/util/sync_wrapper.rs` defines a separate local type.
+
+**Conditional terms.** The report lists each remaining input separately.
+For icu_provider 2.4.0 retain Unicode-3.0 and MIT for the
+[marker adaptation](cargo-dictionary-followup.md#icu4x-provider).
+Both receipts select only baked. The `alloc` guard excludes
+[the Wiktionary example](cargo-source-history-1782c07f.md#example-data-in-icu_provider)
+and its CC-BY-SA-4.0 terms from this worker selection. Keep the example's
+source obligations. Retain the [narrower selections](#direct-rust-code-and-generated-data-at-35097ab0)
+including the ARM64 chacha20 declaration and the separate project
+terms for modifications to the ARM64 memchr kit.
+
+These are reviewed caller paths and conditional grants. Optimized
+symbols alone cannot rule out every transformed byte. Reassess the
+selection for changed features, callers, source inputs or symbols.
+Keep `NOASSERTION` on both complete worker files. Neither Windows
+execution nor recipient delivery was tested here.
+
+### Repeat the caller check
+
+Use the [indirect check inputs](#repeat-the-indirect-input-check),
+including the original vendor tree, project YAML sources and lockfile.
+
+```bash
+set -euo pipefail
+umask 077
+m=tools/rust-qa/prototype/msi
+python3.13 -IB -m unittest discover -s "$m" -p test_worker_scope.py
+out=$(mktemp -d)
+for i in 1 2; do
+  python3.13 -IB "$m/worker_scope.py" "$transfer" "$evidence" > "$out/$i.json"
+done
+cmp "$out/1.json" "$out/2.json"
+echo "65259ef39e530b034ff276fff0dbff3b78d76bd2b34f90acbe37cd28c02da11a  $out/1.json" | sha256sum --strict -c -
+```
+
+All five tests passed under Python 3.12 and 3.13. The two Python
+3.13 reports matched byte for byte with `distributionApproved=false`.
