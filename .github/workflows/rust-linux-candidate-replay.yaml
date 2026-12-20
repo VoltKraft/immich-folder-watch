@@ -15,9 +15,11 @@ env:
   CANDIDATE: 182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d
   CONTROL: cf96c667483b4b6d4bffa360eac7872e8fbd4976
 
+# These jobs exchange or deliver binaries through Actions artifacts.
+# Anyone signed in with read access can download them. Fail closed on missing visibility.
 jobs:
   build:
-    if: github.ref == 'refs/heads/rewrite/rust'
+    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private'
     strategy:
       fail-fast: false
       matrix:
@@ -143,7 +145,7 @@ jobs:
 
   gnome:
     needs: build
-    if: github.ref == 'refs/heads/rewrite/rust' && !cancelled()
+    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private' && !cancelled()
     strategy:
       fail-fast: false
       matrix:

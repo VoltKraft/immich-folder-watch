@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The source review now compares historical download windows, tests a filtered base64 archive and checks WiX source texts against both MSI build records.
 - Both private MSI packages have separate SPDX assessments for the editor, worker, notice archive and intact installer. The checks verify each selection against the matching cabinet and embedded installer action.
 - Windows packaging generates import libraries for the starter and installer process check from their Rust declarations. The event message DLL now uses the project resource and Rust linker directly.
 - The private MSI review now links the installed programs to their source records, checks additional notice excerpts and compares starter and installer action code built without SDK import libraries.
@@ -95,6 +96,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Candidate and Windows VM workflows now require private repository visibility for artifact transfers. Routine feasibility and desktop checks can run without sharing their files. The Linux archive replay uploads no artifacts.
 - The private Linux package checks now accept the reviewed revision-qualified MSI generator and still enforce the application evidence for both older LLVM generators.
 - The private package checks recognize the reviewed WiX database change and still reject unknown installer inventories. They now trace every remaining MSI string to its table fields and verify the full standalone Apache notices.
 - Private Rust packages include the additional source credits for libc, ring, graphics libraries and adapted code, including the applicable ShareAlike terms.

@@ -1,5 +1,9 @@
 # Private Rust candidate artifacts
 
+“Private” denotes intended QA use throughout this record.
+[Review the actual access history](candidate-access-e2845a6c.md).
+Signed-in readers may be able to download artifacts from public repositories.
+
 ## Named imports at e2845a6c
 
 Use the [local test instructions](candidate-e2845a6c.md) and

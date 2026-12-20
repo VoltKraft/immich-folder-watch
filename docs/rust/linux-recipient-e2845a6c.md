@@ -1,0 +1,101 @@
+# Linux x64 recipient trial at e2845a6c
+
+## Inputs and comparison
+
+[The isolated job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50671717954)
+at observer `424a31d4` starts with an empty workspace. The only project
+download is the [original Linux x64 input archive](candidate-e2845a6c.sha256)
+from run 50667456778. The job restores one Git commit, ignores the saved
+dependency review and regenerates the sources, graph and notices. Rust
+and native host packages are separate prerequisites. The compilation,
+Flatpak build, reimport and [relink](../../tools/rust-qa/prototype/offline/native-relink.md)
+run without network access. Neither the portable reference nor the
+original Flatpak is a build input.
+
+Compare all six entries in `candidate/SHA256SUMS`, including the three
+independently pinned outputs in the workflow. The recompiled editor
+must contain the new `ifw_local_relink` request in the KWin blur protocol
+from `wayland-protocols-plasma 0.3.12`. Require unchanged compiler units,
+the unchanged worker and no marker in either original program.
+
+**Passed on a clean hosted Ubuntu 24.04 runner.** The
+[job log](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50671717954/job/156357048650)
+confirms identical portable archive, Flatpak and build receipt despite
+different native package lists. The full manifest matched and the modified
+link succeeded. The SHA-256 of `relink.json` was
+`5421c93d3399ffe116ad2da2192cfff47cbb4079604f5e18aa0a6fadb1891298`.
+This job uploaded no artifacts. Only the digest of that relink record
+survives in the log. This is a project-run simulation.
+
+## Repeat without Actions
+
+Use a fresh disposable Ubuntu 24.04 x64 VM with a normal build account,
+a private home, GNU tar, xz, unzip, Git, Python 3.12, GCC, G++, binutils,
+pkg-config, patch, Bubblewrap with working unprivileged user namespaces,
+Flatpak, OSTree, desktop-file-utils and the Python GI, GdkPixbuf and
+librsvg packages listed in the [workflow](../../.github/workflows/rust-linux-archive-replay.yaml).
+Compare native versions with `candidate/native-packages.txt`. Use an
+empty build path and allow space for a second copy of the desktop
+target. The ordinary `offline/kit.py` procedure requires the earlier
+Ubuntu userspace receipt. The current build records a native host.
+
+Prepare three absolute paths privately. Set `input` to the original input
+ZIP, `rust` to [the pinned Rust distribution](../../rust/toolchain-inputs.json)
+for `x86_64-unknown-linux-gnu` and `recipe` to the workflow from `424a31d4`.
+The recipe is supplied separately because the product predates its
+own replay. Disconnect the VM from the network and run Bash. The fixed
+working path preserves Cargo fingerprints.
+
+```bash
+set -euo pipefail
+umask 077
+export REVISION=e2845a6cfe4b4f342c2170cfa41317ab2933a243
+export RUNNER_TEMP=$(mktemp -d)
+export GITHUB_WORKSPACE=/home/runner/work/immich-folder-watch/immich-folder-watch
+export CARGO_HOME="$GITHUB_WORKSPACE/artifacts/rust/cargo-home"
+export REVIEW=artifacts/rust/combined-profile/runs/candidate OUT=artifacts/rust/candidate
+echo "adffc3558d510e14ebe237774e2ec6404435b50b7af60a99e06d42df7d9d03f3  $recipe" | sha256sum --strict -c -
+echo "fe4bdb4ef1df4b534fafa38f502ac096e3231ebaeda6a87cf8018693dba9c6d4  $input" | sha256sum --strict -c -
+ln -s "$input" "$RUNNER_TEMP/inputs.zip"
+python3 -IB - "$recipe" "$RUNNER_TEMP" <<'PY'
+from pathlib import Path
+import re, sys, textwrap
+recipe, root = map(Path, sys.argv[1:])
+steps = re.findall(r'^        run: \|\n((?:          .*\n|\n)+)', recipe.read_text(), re.M)
+assert len(steps) == 5
+for name, index in [('restore', 1), ('build', 3), ('compare', 4)]:
+    (root / name).write_text(textwrap.dedent(steps[index]))
+PY
+test ! -e "$GITHUB_WORKSPACE"
+mkdir -p "$(dirname "$GITHUB_WORKSPACE")"
+mkdir "$GITHUB_WORKSPACE"
+cd "$GITHUB_WORKSPACE"
+bash -euo pipefail "$RUNNER_TEMP/restore"
+mkdir -p artifacts/rust/toolchain-inputs
+cp "$rust" artifacts/rust/toolchain-inputs/rust-1.100.0-x86_64-unknown-linux-gnu.tar.xz
+bash tools/rust-qa/install-toolchain.sh x86_64-unknown-linux-gnu
+bash -euo pipefail "$RUNNER_TEMP/build"
+bash -euo pipefail "$RUNNER_TEMP/compare"
+cat "$OUT/relink.json"
+```
+
+For the local trial keep the original and modified hashes, native
+versions and `relink.json` privately. The recipe deletes the modified
+executable at the end of the build step. For a separate local runtime
+test inside the disposable VM, retain it by copying the stripped
+`image` to the writable `targets` directory before the Python block
+ends and copy it out of `$scratch/desktop` before the cleanup trap.
+Recheck its hash against `relinkedDesktopSha256`. Use the private
+[GNOME procedure](candidate-e2845a6c.md#gnome-x64) on a copy of the
+reconstructed directory with only that editor replaced. Verify startup,
+settings, worker connection and quit. Preserve the untouched package.
+
+**Checked separately in Cloud.** The standalone steps through compiler
+installation restored the correct commit with Rust 1.100.0 in an empty
+networkless Linux namespace. Both remaining shell scripts passed `bash -n`.
+
+**Not run.** The full standalone Ubuntu VM trial, executing the modified editor,
+the [filtered alternative inputs](base64-projection-e2845a6c.md) through
+final packaging and an actual independent recipient's access remain open.
+This job tests the original archive. It cannot establish the adequacy of
+the [eventual source offer](source-duties-e2845a6c.md).

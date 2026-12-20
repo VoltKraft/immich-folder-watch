@@ -102,7 +102,7 @@ jobs:
           python3 tools/rust-qa/storage/run.py "$NATIVE_TARGET" --stored-keys --output "artifacts/rust/storage-native/$NATIVE_TARGET"
 
       - name: Retain the native SQLite insert and rollback evidence before desktop trials
-        if: ${{ !cancelled() && (steps.storage.outcome == 'success' || steps.storage.outcome == 'failure') }}
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() && (steps.storage.outcome == 'success' || steps.storage.outcome == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-storage-diagnostics-${{ matrix.target }}-${{ github.sha }}
@@ -129,7 +129,7 @@ jobs:
           python3 tools/rust-qa/yaml/run.py "$NATIVE_TARGET" --output "artifacts/rust/yaml-assessment/runs/$NATIVE_TARGET"
 
       - name: Retain the native C# and Rust YAML round trips
-        if: ${{ !cancelled() && steps.yaml.outcome == 'success' }}
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() && steps.yaml.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-yaml-${{ matrix.target }}-${{ github.sha }}
@@ -152,7 +152,7 @@ jobs:
           ./tools/rust-qa/instance/cross-session/hosted.ps1 -Target $env:NATIVE_TARGET
 
       - name: Retain the completed cross-session observation before the desktop trials
-        if: ${{ !cancelled() && (steps.cross_session.outcome == 'success' || steps.cross_session.outcome == 'failure') }}
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() && (steps.cross_session.outcome == 'success' || steps.cross_session.outcome == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-writer-${{ matrix.target }}-${{ github.sha }}
@@ -183,7 +183,7 @@ jobs:
           exit $LASTEXITCODE
 
       - name: Retain native transport results before the desktop trials
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() && steps.install.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-realtime-${{ matrix.target }}-${{ github.sha }}
@@ -260,7 +260,7 @@ jobs:
         run: python3 -B tools/rust-qa/windows-services/activation.py "$NATIVE_TARGET"
 
       - name: Retain Windows tray results before the scan measurements
-        if: ${{ !cancelled() && (steps.windows_tray.outcome == 'success' || steps.windows_tray.outcome == 'failure') }}
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() && (steps.windows_tray.outcome == 'success' || steps.windows_tray.outcome == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-tray-${{ matrix.target }}-${{ github.sha }}
@@ -288,7 +288,7 @@ jobs:
           exit $LASTEXITCODE
 
       - name: Retain the launcher result before the resource measurements
-        if: ${{ !cancelled() && (steps.windows_launcher.outcome == 'success' || steps.windows_launcher.outcome == 'failure') }}
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() && (steps.windows_launcher.outcome == 'success' || steps.windows_launcher.outcome == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-launcher-${{ matrix.target }}-${{ github.sha }}
@@ -308,7 +308,7 @@ jobs:
           exit $LASTEXITCODE
 
       - name: Retain the primary GUI tray and cleanup observations
-        if: ${{ !cancelled() && (steps.windows_gui_tray.outcome == 'success' || steps.windows_gui_tray.outcome == 'failure') }}
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() && (steps.windows_gui_tray.outcome == 'success' || steps.windows_gui_tray.outcome == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-gui-tray-${{ matrix.target }}-${{ github.sha }}
@@ -545,7 +545,7 @@ jobs:
             --hosted-runtime "$PLATFORM_DEPLOYMENT"
 
       - name: Retain the installed handover, original WAL and returned database
-        if: ${{ !cancelled() && (steps.installed_handover.outcome == 'success' || steps.installed_handover.outcome == 'failure') }}
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() && (steps.installed_handover.outcome == 'success' || steps.installed_handover.outcome == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-installed-handover-${{ matrix.target }}-${{ github.sha }}
@@ -616,7 +616,7 @@ jobs:
           exit $LASTEXITCODE
 
       - name: Retain the ordinary-launch and tray observations for the retained HWND
-        if: ${{ !cancelled() && (steps.retained_launcher.outcome == 'success' || steps.retained_launcher.outcome == 'failure' || steps.retained_gui_tray.outcome == 'success' || steps.retained_gui_tray.outcome == 'failure') }}
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() && (steps.retained_launcher.outcome == 'success' || steps.retained_launcher.outcome == 'failure' || steps.retained_gui_tray.outcome == 'success' || steps.retained_gui_tray.outcome == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-retained-activation-${{ matrix.target }}-${{ github.sha }}
@@ -813,7 +813,7 @@ jobs:
           exit $LASTEXITCODE
 
       - name: Retain the late native notification evidence
-        if: ${{ !cancelled() && (steps.late_notification.outcome == 'success' || steps.late_notification.outcome == 'failure') }}
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() && (steps.late_notification.outcome == 'success' || steps.late_notification.outcome == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-notification-${{ matrix.target }}-${{ github.sha }}
@@ -830,7 +830,7 @@ jobs:
           exit $LASTEXITCODE
 
       - name: Retain the original Windows notification history records
-        if: ${{ !cancelled() && (steps.toast_history.outcome == 'success' || steps.toast_history.outcome == 'failure') }}
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() && (steps.toast_history.outcome == 'success' || steps.toast_history.outcome == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-toast-history-${{ matrix.target }}-${{ github.sha }}
@@ -839,7 +839,7 @@ jobs:
           retention-days: 14
 
       - name: Retain the original physical ARM64 Shell observation
-        if: ${{ !cancelled() && (steps.toast_history.outcome == 'success' || steps.toast_history.outcome == 'failure') }}
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() && (steps.toast_history.outcome == 'success' || steps.toast_history.outcome == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-toast-physical-${{ matrix.target }}-${{ github.sha }}
@@ -891,7 +891,7 @@ jobs:
 
       - name: Retain the exact native compiler receipt ZIP
         id: receipt_zip
-        if: ${{ !cancelled() && steps.components.outcome == 'success' }}
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() && steps.components.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           archive: false
@@ -901,7 +901,9 @@ jobs:
 
       - name: Assemble and read back the original notices for the uploaded native build
         id: notices
-        if: ${{ !cancelled() && steps.receipt_zip.outcome == 'success' }}
+        if: >-
+          !cancelled() && steps.components.outcome == 'success' &&
+          (github.event.repository.visibility != 'private' || steps.receipt_zip.outcome == 'success')
         shell: bash
         env:
           UPLOADED_SHA256: ${{ steps.receipt_zip.outputs.artifact-digest }}
@@ -909,13 +911,17 @@ jobs:
           input="artifacts/rust/combined-profile/receipts/rust-native-input-$NATIVE_TARGET-$GITHUB_SHA.zip"
           output="artifacts/rust/combined-profile/notices/rust-notices-$NATIVE_TARGET-$GITHUB_SHA.zip"
           digest="${UPLOADED_SHA256#sha256:}"
+          # Public runs exercise the same notice checks without transferring the receipt.
+          if [[ -z "$digest" ]]; then
+            read -r digest _ < <(sha256sum "$input")
+          fi
           python3 -B tools/rust-qa/combined-profile/notices.py "$NATIVE_TARGET" \
             --input "$input" --archive-sha256 "$digest" --revision "$GITHUB_SHA" --output "$output"
           python3 -B tools/rust-qa/combined-profile/test_notices.py --target "$NATIVE_TARGET" \
             --input "$input" --archive-sha256 "$digest" --revision "$GITHUB_SHA" --notices "$output"
 
       - name: Retain the verified native development notices
-        if: ${{ !cancelled() && steps.notices.outcome == 'success' }}
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() && steps.notices.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           archive: false
@@ -928,7 +934,7 @@ jobs:
         run: bash tools/rust-qa/hosted-linux-namespace.sh cleanup
 
       - name: Retain native assessment evidence
-        if: always()
+        if: ${{ github.event.repository.visibility == 'private' && always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-desktop-storage-${{ matrix.target }}-${{ github.sha }}

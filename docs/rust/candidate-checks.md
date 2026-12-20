@@ -13,6 +13,13 @@ older MSVC control. Exclude `162a2286`, `c8d37c87`, `56a25007`, `e21ffcf5` and `
 Verify the [division notice](windows-division-notice.txt) in both x64
 generations and in the current x64 notice archive after repair.
 
+For RI-AC09 check [access to earlier downloads](candidate-access-e2845a6c.md)
+before transferring anything. Review [source duties](source-duties-e2845a6c.md),
+[Microsoft](microsoft-operator-e2845a6c.md) and [WiX](wix-operator-e2845a6c.md)
+separately. Repeat the [Linux reconstruction and relink](linux-recipient-e2845a6c.md)
+and [Windows source trial](windows-recipient-e2845a6c.md) on independent
+hosts. Preserve the difference between original and filtered inputs.
+
 For RI-AC09 repeat the [four-target comparison](candidate-e2845a6c.md#check-the-product-without-installing-it)
 and the [installed notice checks](cargo-regular-2.md#remaining-local-checks).
 Verify the [new file and package decisions](msi-decisions-e2845a6c.md)

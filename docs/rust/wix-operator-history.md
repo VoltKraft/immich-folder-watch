@@ -1,5 +1,8 @@
 # Prior WiX 6.0.2 use by the build operator
 
+Review the [historical Util transfers](wix-operator-e2845a6c.md#historical-util-copies)
+alongside [actual artifact access](candidate-access-e2845a6c.md).
+
 **Operator status remains unverified.** Review the entity and actual
 activity behind each use of the project's precompiled software under
 [OSMF v1.0](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/OSMFEULA.txt#L3-L49).
@@ -8,7 +11,7 @@ already reached the tool. A later source build leaves earlier use to
 be settled separately. Installing the resulting application alone does
 not incur a WiX fee.
 
-[The two current MSI builds](#source-builds-through-run-91) used
+[The two current MSI builds](#source-builds-through-run-93) used
 independently compiled WiX. Keep their source route separate from the
 unresolved historical vendor use.
 

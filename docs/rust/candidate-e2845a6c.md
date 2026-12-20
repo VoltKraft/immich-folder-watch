@@ -9,6 +9,12 @@ inventory. Exclude `c8d37c87`, `56a25007`, `e21ffcf5` and `df6299b1`
 as well. Never install a fixture, intermediate link or package from
 an incomplete run.
 
+Check [actual access and previous uploads](candidate-access-e2845a6c.md)
+before transferring data. The QA archive contains test programs and
+acquisition inputs. Keep it separate from any recipient source delivery.
+Use the [Windows](windows-recipient-e2845a6c.md) and
+[Linux](linux-recipient-e2845a6c.md) rebuild instructions for this product.
+
 **Local status — not run.** Both Windows x64 and GNOME x64 require
 native evidence. ARM64 is experimental with package builds only.
 Use disposable accounts, isolated test profiles, synthetic media and

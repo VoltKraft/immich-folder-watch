@@ -1,0 +1,177 @@
+# WiX use and source delivery at e2845a6c
+
+**The WiX 6.0.2 tool used for both 0.2.2526 MSIs qualifies for the
+independent build route.** The [two product jobs](wix-operator-history.md#source-builds-through-run-93)
+compiled the 179-file SDK from source. Both receipts identify the
+modified generator and the same 34-file x64 CLI. The diagnostic 193-file
+package stays separate. [WiX 6 §§3–4](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/OSMFEULA.txt#L32-L49)
+permit this without the binary agreement. Installing the [resulting
+application](https://docs.firegiant.com/wix/osmf/faq/#do-our-customers-pay-when-they-install-software-we-built-with-wix)
+also incurs no maintenance fee. Neither finding resolves previous use.
+
+## Two different source obligations
+
+- **Code from WiX.** Under [MS-RL §§2–3](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/LICENSE.TXT#L17-L28)
+  provide each recipient the source for every distributed file containing
+  WiX code and a complete copy of MS-RL. Keep those sources under MS-RL,
+  distribute compiled forms on compatible terms and retain all copyright,
+  patent, trademark and attribution notices. The grant excludes trademark
+  rights and contains a patent termination condition. Apply third-party
+  terms separately. The [maintainers](https://docs.firegiant.com/wix/osmf/faq/#can-we-ship-the-parts-of-wix-that-end-up-in-our-installers)
+  refer to the applicable licenses even for installer components.
+  Both current MSIs use the Rust guard. No SDK member matched a complete
+  installed file or action digest. Together with the [database comparison](msi-decisions-e2845a6c.md#repeat-the-successor-link-and-database-comparisons)
+  and [schema review](msi-schema-scope.md), this supports keeping MS-RL
+  off the two MSI conclusions. Reassess any bundled extension, Burn
+  bootstrapper or copied implementation separately.
+- **Generating and installing the work.** [AGPL §1](../../LICENSE#L122-L139)
+  includes build and installation scripts. WiX was modified for this
+  package. Avoid assuming the exclusion for tools used unmodified.
+  For an authorized delivery retain the project recipe, installer
+  authoring, selected WiX sources, actual changes, licenses, auxiliary
+  inputs and enough instructions for the recipient to build independently.
+  Keep the independent compiler sources under their own terms. Determine
+  the required scope for this build with the operator. Even if no MS-RL
+  code entered the MSI, a JSON receipt alone cannot supply these inputs.
+  Apply the [delivery and prior access checks](source-duties-e2845a6c.md)
+  to each copy.
+
+## What the text selection establishes
+
+The [offline checker](../../tools/rust-qa/prototype/msi/wix_sources.py)
+binds both original MSI archive digests to the product receipts. It
+reconstructs the [1,029 selected WiX paths](wix-operator-scope.md#wix-source-acquisition)
+from the managed, native and Burn stages. It keeps 1,027 original texts,
+adds DTF `Errors.txt`, reproduces the SimpleJson MIT notice with the
+Outercurve credit and records three adaptations. The 1,032 texts include
+the complete MS-RL and the historical binary agreement for reference.
+The two additional ZIP members are `selection.json` and `SHA256SUMS`.
+
+- The modified generator and expanded `wix.props` match their SDK
+  records. In all three Framework hosts, the seven redirects reproduced
+  `wix.exe.config` SHA-256
+  `2d7ceacc4d53f492ae6b052f041682dfb042bb3b3b739dbe1cebd6043b4717cf`.
+  [XML serialization](../../tools/rust-qa/prototype/msi/wix_sdk_build.py#L121-L130)
+  lost the copyright and MS-RL comment preceding the document element.
+  The selection restores it in `adapted/src/wix/wix/app.config` and
+  retains the upstream file. This repairs the review copy only. Before
+  any proposed SDK transfer preserve the comment in the writer, requalify
+  the changed SDK and verify all other third-party rights.
+- The [DTF project](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/dtf/WixToolset.Dtf.WindowsInstaller/WixToolset.Dtf.WindowsInstaller.csproj)
+  embeds `Errors.resources`. Regenerating all 396 numbered messages from
+  `Errors.txt` gave 31,432 bytes. Expanding 29 LF bytes to CRLF exactly
+  reproduced the 31,461-byte upstream binary. The extra bytes invalidate
+  offsets in the original table. Preserve its digest for the old build.
+  Test a regenerated table and resource lookup before relying on DTF.
+  This assembly sits outside the direct CLI and the two MSI payloads.
+- The ZIP excludes the binary resource and the original Burn icon.
+  No PE, cabinet, validation database or tool is included. This is a
+  **private source review**, incomplete for a standalone SDK rebuild.
+  The original recipe still authenticates the full upstream TAR and
+  builds Burn. A recipient needs separately authorized input acquisition
+  or a revised recipe with proven substitutions. Resolve icon rights,
+  the provenance of the English installer messages and the remaining
+  [Microsoft inputs](wix-microsoft.md) before transferring those materials.
+
+All 396 DTF error numbers occur in [Microsoft's developer reference](https://learn.microsoft.com/en-us/windows/win32/msi/windows-installer-error-messages).
+For 224 of them the English text also matched, including message 2864.
+The [Markdown source](https://github.com/MicrosoftDocs/win32/blob/docs/desktop-src/Msi/windows-installer-error-messages.md)
+had SHA-256 `831a25a8e78a3d9e4bbb8565ef209ad79f4e66267ae920acebbe239aa140daf2`.
+Compare the second table column after removing Markdown escapes,
+replacing line breaks with spaces and collapsing whitespace on both
+sides. A separate HTML comparison agreed. This establishes overlap.
+It cannot establish derivation or extend the [documentation license](https://github.com/MicrosoftDocs/win32/blob/docs/LICENSE)
+to the DTF corpus. For a future CLI-only recipe consider omitting the
+unused DTF installer assembly and its build tasks. Verify the changed
+managed references, fixture binding and MSI results first.
+
+### Repeat offline
+
+Use Linux x64, Bash, GNU coreutils, unzip and Python 3.12 or 3.13 at
+the observer checkout. Set `transfer` to the [verified QA ZIP](candidate-e2845a6c.md#verify-the-transfer),
+`wix` to the [pinned TAR](https://codeload.github.com/wixtoolset/wix/tar.gz/b3f340393117094a75ea8ced77f2357e4aa095e7)
+and `standard` to the existing [NETStandard.Library 2.0.3 package](https://api.nuget.org/v3-flatcontainer/netstandard.library/2.0.3/netstandard.library.2.0.3.nupkg)
+for its MIT text. The checker verifies both input digests before use.
+
+```bash
+set -euo pipefail
+umask 077
+m=tools/rust-qa/prototype/msi
+work=$(mktemp -d)
+python3.13 -IB -m unittest discover -s "$m" -p test_wix_sources.py
+python3.13 -IB "$m/wix_sources.py" "$transfer" "$wix" "$standard" "$work/text.zip" > "$work/result.json"
+echo "1c4cdea2f957c260a0224ca4969cc0220332911d886b13bec1be1380670cf00e  $work/text.zip" | sha256sum --strict -c -
+unzip -q "$work/text.zip" -d "$work/check"
+(cd "$work/check" && sha256sum --strict --quiet -c SHA256SUMS)
+```
+
+All five tests passed under both interpreters. Both produced the same
+ZIP. **Not run** on a clean independent Windows x64 VM. Follow the
+[local source compilation and disconnected comparison](../../tools/rust-qa/prototype/msi/offline-msi.md#disconnected-windows-x64-comparison)
+using the unmodified candidate recipe and licensed tools. Keep the
+local compiler private. Expect the reduced SDK and both x64 MSI links
+to match. ARM64 remains experimental with build evidence only.
+
+## Historical Util copies
+
+The [historical run list](wix-operator-history.md#historical-workflow-inventory)
+and GitHub artifact metadata identified **50 separately listed ZIPs**
+across the first 13 Rust candidate runs. All 26 intermediate link digests
+matched the archived upload records. For runs 7–13 all 28 link and final
+digests matched the repository checksum lists. The listings on December
+20, 2026 reported expiry between December 26 at 14:49:20 and December 27
+at 02:09:38 UTC. Review actual visibility, recipients and any parallel
+source delivery privately. Metadata cannot prove that a third party
+obtained any particular ZIP.
+
+| Evidence | Operator action |
+| --- | --- |
+| The [link job](https://github.com/VoltKraft/immich-folder-watch/blob/182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d/tools/rust-qa/prototype/msi/candidate.py#L155-L157) copied the MSI and build record. All 13 heads used that same builder. | Check 26 intermediate archives containing the Util action without a companion. The 24 corresponding final archives appeared 26–101 seconds later. [Run 1](../status.md#native-build-results-and-repeat-checks-at-4137b47b) has records of local reconstruction. Neither final artifact appeared in its API listing. |
+| At run 7, archived [inner digests](candidate-artifacts.md#installer-files), the [independent replay](../status.md#private-x64-test-build-at-182d21a4) and [input review](../../tools/rust-qa/prototype/msi/linked-inputs.md#remaining-review) document the WiX TAR and both terms. The [generator](https://github.com/VoltKraft/immich-folder-watch/blob/182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d/tools/rust-qa/prototype/msi/inventory.py#L52-L63) is identical across runs 2–13. | Review 24 final archives for inclusion of the entire unfiltered WiX TAR. The generator and archived checks support that conclusion. No historical MSI ZIP was downloaded or re-extracted here. |
+
+**Two distinct Microsoft issues remain.** For the Util action itself,
+the [linked-input comparison](../../tools/rust-qa/prototype/msi/linked-inputs.md#observed-in-the-upstream-artifacts)
+records WiX sources and contributions from DUtil and WcaUtil. Trace the
+remaining MSVC 14.44.35207 and SDK 10.0.26100.0 libraries, including
+static runtime portions, to the actual applicable downstream grant.
+Keep the action at `NOASSERTION`. Separately, the full TAR includes four
+Microsoft merge DLLs and two validation databases with executable code.
+[Microsoft's description and redistribution lists](wix-microsoft.md#windows-sdk-and-visual-studio-rights)
+did not establish a version-specific right to bundle those copies.
+Resolve exact rights and remedies for earlier copies. Do not send that
+TAR as a general source supplement. The new text selection targets the
+reduced compiler and cannot supply historical Util sources.
+
+### Repeat the historical metadata check
+
+Use curl, jq and the verified `ledger` from the [prior Git replay](wix-operator-history.md#repeat-from-git)
+as `report`. The output excludes the mutable expiry flag. If the listings
+expire, use the retained TSV with the recorded hash.
+
+```bash
+set -euo pipefail
+umask 077
+history=$(mktemp)
+api=https://api.github.com/repos/VoltKraft/immich-folder-watch/actions
+head -13 "$report" | while read -r run rev action medium; do
+  test "$action" = Util
+  curl -fsSL "$api/runs/$run/artifacts?per_page=100" |
+    jq -r --arg run "$run" '.artifacts[] | select(.name | test("^(private-rust-msi|windows-linked)-"))
+      | [$run,.name,.created_at,.expires_at,.size_in_bytes,.digest] | @tsv'
+done | LC_ALL=C sort > "$history"
+echo "1344901c41c41bac17e4caaf240c09f17c24ff82a04ca1f09f23b179a4b84b4a  $history" | sha256sum --strict -c -
+```
+
+## Evidence only the operator can supply
+
+Use the [WiX 6 v1.0 terms](https://docs.firegiant.com/wix/osmf/#available-eula-ids)
+and [operator decision table](wix-license-07e3a7ef.md#resolving-the-operator-question).
+Reconcile actual parties, projects, dates and direct or indirect revenue
+for all prior SDK and Util access, including local and shipping builds.
+WiX 6 sets no US$10,000 threshold. [Own extensions](https://docs.firegiant.com/wix/osmf/faq/#does-the-fee-cover-heatwave-and-the-wix-extensions)
+fall within WiX coverage. Keep the exemption basis or [signed coverage
+proof](https://docs.firegiant.com/wix/osmf/faq/#how-do-we-prove-to-an-auditor-or-a-customer-that-we-paid)
+privately. The [gap process](https://docs.firegiant.com/wix/osmf/faq/#our-coverage-lapsed-can-we-pay-for-the-time-we-werent-covered)
+covers lapses after the first paid period. Clarify uncovered earlier use
+separately. No account check, agreement, payment, vendor contact or
+distribution clearance occurred.

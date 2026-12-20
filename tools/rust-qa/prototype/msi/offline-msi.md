@@ -44,15 +44,22 @@ values separately from the input files for the guest comparison.
 with a standard test account, Python x64 3.11+, Git for Windows,
 PowerShell 7.4+, .NET Framework 4.7.2 or newer and the matching Visual
 Studio C++ and Windows SDK tools. See the [Microsoft review](../../../../docs/rust/wix-microsoft.md).
-Use the exact SDK and VC tool versions in the payload's
-`message-resource/compiler.json`. Check out the full candidate history.
+For the WiX build, check `host.json` and `sdk.json` in the verified MSI
+archive. Match each `native.<architecture>.versions` and `tools` record.
+At [e2845a6c](../../../../docs/rust/windows-recipient-e2845a6c.md)
+the x64 host used VC tools `14.52.37025` and Windows SDK `10.0.26100.0`.
+The new `message-resource/compiler.json` identifies only the Rust
+linker under `tools`. Earlier receipts also identify MC, RC and their
+toolset. Check out the full candidate history.
 Stage the verified native Rust distribution with
 `bash tools/rust-qa/install-toolchain.sh x86_64-pc-windows-msvc` in Git Bash.
 Stage only the original payload ZIP and authenticated `build.json` as
 reference inputs. No reference MSI is needed.
 
-Before disconnecting, follow the [private WiX procedure](../../../../docs/rust/wix-sdk-build.md#synthetic-msi-qualification)
-through the source hash check. Keep the private package in a fresh
+Before disconnecting, follow the [WiX setup](../../../../docs/rust/wix-sdk-build.md#repeat-the-compilation)
+**through the source hash check**. Use the reduced package checks
+below for the modified generator. Earlier fixture hashes describe
+a different generator. Keep the private package in a fresh
 operator-owned directory on that machine. Run the following in PowerShell
 from the repository root. Never include the package in an offline kit.
 
@@ -82,14 +89,17 @@ Get-FileHash "$output/prototype.msi", "$output/build.json"
 ```
 
 Expect `rebuilt: true` and matching hashes for both files. The verifier
-checks the three message tools before rebuilding the resource DLL.
-Only the resolved tool paths may change in its compiler record. The
+checks the recorded tools before rebuilding the resource DLL. At
+`e2845a6c` Python serializes the 100-byte resource and Rust's linker
+creates the DLL. Only resolved tool paths may change in the record. The
 original resource receipt still contributes to the package identity.
 The native builder compiles a fresh guard twice and links two MSIs.
 The guard supplied with the payload serves only as comparison evidence.
 Keep the results private and dispose of the guest after recording the
-checks. This test leaves the [cold portable build](../offline/windows/native-guest.md),
-actual installation and upgrade, rollback and installed notices separate.
+checks. The [portable application and starter builds](../offline/windows/README.md#rebuild-the-llvm-mingw-applications-and-native-starter),
+actual installation and upgrade, rollback and installed notices remain
+separate. Keep the [historical MSVC guest](../offline/windows/native-guest.md)
+with its own package revisions.
 
 ## Historical disc comparisons
 

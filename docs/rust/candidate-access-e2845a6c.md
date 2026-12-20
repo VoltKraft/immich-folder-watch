@@ -1,0 +1,121 @@
+# Recipient access through the e2845a6c builds
+
+**Treat prior downloads as possible.** GitHub reported a public repository
+on 2026-12-20. A signed-in user with read access can [download workflow
+artifacts](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts).
+The earlier word “private” describes intended QA use. It does not establish
+who had access. This review found no evidence identifying actual downloads
+by third parties or the full visibility history. Keep any recipient, contract
+and remediation records outside Git.
+
+## Priority for the operator
+
+1. Preserve the private inventory now. Determine past and present access to
+   the affected downloads and who controlled each service. Record any other
+   source delivery, conditions, recipients, contractor terms and dates.
+   Check the [early Util copies](wix-operator-e2845a6c.md#historical-util-copies)
+   first. They include separate linked installers and companion archives
+   produced with an unfiltered source TAR. The earliest expiry across
+   candidate artifacts was 2026-12-26 14:41:52 UTC. Review access restrictions
+   and corrective steps promptly with the responsible rights holder or
+   counsel. Preserve originals. No artifact removal, repository access change,
+   notification or settlement was performed.
+2. Apply the [Microsoft review](microsoft-operator-e2845a6c.md) to the
+   product, hosted development tools and separately downloadable test files.
+   Resolve [vendor WiX access](wix-operator-history.md) for the actual
+   users and dates. The [source build](wix-operator-e2845a6c.md) changes
+   the basis of the two current bindings only.
+3. For each authorized delivery, supply the matching [source, installation
+   information and notices](source-duties-e2845a6c.md), including modified
+   inputs and relink materials. Check each separate download, including
+   the two Notebook builds. Avoid exposing the acquisition archive or
+   project test fixtures as a source offer. Verify access under a recipient
+   account at the start and throughout the required availability period.
+   Record the independently obtained file digests and repeat the
+   [Windows](windows-recipient-e2845a6c.md) and
+   [Linux](linux-recipient-e2845a6c.md) trials.
+
+## What the two candidate workflows retained
+
+The 2026-12-20 GitHub API snapshot covers 97 distinct commits on
+`rewrite/rust`. Windows runs 1–93 listed 905 artifacts and Linux runs
+1–98 listed 938. All 1,843 had distinct IDs and reported `expired=false`.
+Seven failed Windows runs retained 35 artifacts. Eight failed Linux runs
+retained 60. Two failed Linux runs listed none. Count retries by run ID
+because this endpoint does not assign artifacts to individual attempts.
+These numbers exclude other workflows such as the six x64 VM downloads at
+`e2845a6c` and therefore do not cover all prior transfers.
+
+| Separate binary download | Listed | No dedicated same-run source ZIP | Binary listed earlier | Binary expiry later |
+| --- | ---: | ---: | ---: | ---: |
+| Windows x64 MSI | 86 | 0 | 0 | 86 (94–922 s) |
+| Windows ARM64 MSI | 88 | 88 | — | — |
+| Windows x64 Notebook | 92 | 6 | 86 | 0 |
+| Linux x64 Flatpak | 95 | 0 | 0 | 95 (4–10 s) |
+| Linux ARM64 Flatpak | 96 | 1 | 0 | 95 (4–8 s) |
+| Linux x64 portable | 95 | 0 | 0 | 95 (3–7 s) |
+| Linux ARM64 portable | 95 | 0 | 0 | 95 (3–6 s) |
+| Linux x64 Notebook | 95 | 0 | 0 | 95 (5–16 s) |
+
+Windows Notebook runs 82, 83, 85, 86, 90 and 92 and Linux ARM64
+Flatpak [run 1](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48986273811)
+have no corresponding source artifact under these names. An x64 source
+kit can include common code. Check target-specific inputs and build
+instructions separately, including for experimental builds. The table
+compares creation and expiry fields for each run. These are nominal times.
+Other delivery routes, same-time availability, actual content, grant
+coverage and historical access require independent evidence.
+
+## Repeat the inventory
+
+Use Bash, Python 3.11+, GitHub CLI with read access and a new private
+directory. Run from the observer repository. Keep the two indexes and
+all per-run TSV files together. This only reads metadata. Check pagination
+and counts before comparing. Later deletion or expiry can change a result.
+
+```bash
+set -euo pipefail
+umask 077
+area=$(mktemp -d)
+repository=VoltKraft/immich-folder-watch
+for os in windows linux; do
+  limit=93
+  if [[ $os == linux ]]; then limit=98; fi
+  gh api --paginate "repos/$repository/actions/workflows/rust-candidate-$os.yaml/runs?branch=rewrite%2Frust&per_page=100" \
+    --jq '.workflow_runs[]|[.run_number,.id,.run_attempt,.head_sha,.conclusion]|@tsv' |
+    awk -v limit="$limit" '$1 <= limit' > "$area/$os.tsv"
+  test "$(wc -l < "$area/$os.tsv")" -eq "$limit"
+  while read -r number run rest; do
+    gh api --paginate "repos/$repository/actions/runs/$run/artifacts?per_page=100" \
+      --jq '.artifacts[]|[.id,.name,.size_in_bytes,.digest,.created_at,.expires_at,.expired,.workflow_run.head_sha]|@tsv' \
+      > "$area/$run.tsv"
+  done < "$area/$os.tsv"
+done
+python3 -IB tools/rust-qa/prototype/offline/recipient_access.py "$area" "$area/report.json"
+```
+
+The original snapshot fit in one page per request. Both Python 3.12 and
+3.13 produced `421a22c0b2f191851dc931967d01101b86851ba5c223b00ff1e1a5f5368eceb2`
+for the private report, with 191 runs and 1,843 artifacts. If a new
+snapshot differs, compare IDs and timestamps against the retained one.
+The reader checks run coverage and identities. The API cannot prove
+that a missing or deleted download never existed.
+
+## Limits on new uploads
+
+For Windows and Linux candidate builds, the earlier Linux candidate
+replay and seven Windows VM input workflows, each job now requires
+`rewrite/rust` and explicit private repository visibility. Their cross-job
+or VM transfers would expose program files to repository readers.
+On a public repository those jobs skip. A skip supplies no new package
+evidence. The normal feasibility and desktop assessments can still run,
+with their 20 upload steps requiring private visibility. The public
+notice check hashes its local compiler receipt. The independent Linux
+archive replay has no upload step.
+
+This affects the listed workflows at the new revision. It cannot revoke
+earlier downloads or change the workflow definition on an old rerun.
+Check access before any separate workflow, rerun or local transfer.
+Avoid provisioning a new repository, changing visibility or distributing
+test files as part of this check. Private visibility alone cannot establish
+the necessary agreements, user eligibility or copying rights.

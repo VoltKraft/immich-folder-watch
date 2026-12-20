@@ -40,7 +40,7 @@ is **not run**. Use `6860e960` for both predecessor packages. Exclude
 | Windows packages | Named starter and guard imports, Rust resource DLL, four independent application builds, two MSI bindings per target, exact companions, cabinet and string checks | [Native x64 tests](candidate-e2845a6c.md#windows-x64), including system export comparison and UCRT |
 | Linux packages | Both package builds, hosted GNOME portable and Flatpak runs, x64 reimport and hosted Immich trial | [Local GNOME tests](candidate-e2845a6c.md#gnome-x64), including the signed return |
 | Profile integrity | Nine additional packaged worker trials including stop, disconnect, late edit, rollback and safe refusal | [Both x64 systems](candidate-e2845a6c.md#both-x64-systems), NTFS and native mounts |
-| RI-AC09 | [Regular sources](cargo-regular-2.md) and [file and package decisions](msi-decisions-e2845a6c.md) for the intact MSI pairs | [Operator rights](msi-operator-obligations.md#decisions-for-the-operator), recipient rebuild, source delivery and installed notice review |
+| RI-AC09 | [Regular sources](cargo-regular-2.md) and [file and package decisions](msi-decisions-e2845a6c.md) for the intact MSI pairs | [Operator rights and prior downloads](candidate-access-e2845a6c.md), independent recipient testing after the [Linux](linux-recipient-e2845a6c.md) and [Windows](windows-recipient-e2845a6c.md) simulations, [source delivery](source-duties-e2845a6c.md) and installed notice review |
 
 ### Earlier results at 6860e960
 

@@ -60,9 +60,11 @@ on:
 permissions:
   contents: read
 
+# These jobs exchange or deliver binaries through Actions artifacts.
+# Anyone signed in with read access can download them. Fail closed on missing visibility.
 jobs:
   compile:
-    if: github.ref == 'refs/heads/rewrite/rust'
+    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private'
     runs-on: windows-2025
     timeout-minutes: 35
     env:

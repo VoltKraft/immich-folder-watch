@@ -176,6 +176,15 @@ the original companions, pin the correct review and verify the separate
 SPDX files against each cabinet with `--decisions` and its product revision.
 Recheck both program links, repeated byte ranges and the notice manifest
 before transferring a selection. Operator rights require separate records.
+Before using [candidate or VM artifacts](docs/rust/candidate-access-e2845a6c.md),
+check actual repository visibility and recipient access. Keep the public
+upload guards in place and verify them with `tools/tests/test_workflow_security.py`.
+A skipped build supplies no package evidence. For [recipient trials](docs/rust/source-duties-e2845a6c.md)
+distinguish the original archive, the [filtered inputs](docs/rust/base64-projection-e2845a6c.md)
+and any additional history. Compare the [Linux relink](docs/rust/linux-recipient-e2845a6c.md)
+and [Windows rebuild](docs/rust/windows-recipient-e2845a6c.md) separately.
+Keep actual agreements and the detailed access inventory outside Git.
+
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check
 the SQLite and ring sources against their packaged notices.

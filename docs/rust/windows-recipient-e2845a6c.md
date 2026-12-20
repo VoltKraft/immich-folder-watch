@@ -1,0 +1,196 @@
+# Windows x64 recipient trial at e2845a6c
+
+An isolated Linux x64 build used the original private Windows source
+archive from [run 50667456759](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456759).
+The compiler had no network, producer checkout, pre-existing Cargo home,
+build cache or Windows tooling. The trial used the archive's own
+`project.pack`, `replay.py` and vendor inputs. Git restored
+`e2845a6cfe4b4f342c2170cfa41317ab2933a243` with tree
+`16f84090f50e5ab17ead4f1820e3765656994ac8`. Strict Git object checks
+passed. The portable kit alone cannot regenerate the installer version.
+
+This was a private simulation by the project. An independent recipient
+has yet to obtain the materials and repeat the work. No Windows program,
+installer or fixture ran here. No source or binary was published.
+
+## Cross-build from the portable kit
+
+Use a fresh offline Linux x64 environment with Bash, Git, Python 3.13,
+GNU coreutils, tar, xz, unzip and a host C compiler. Reserve space for
+the extracted trees and the temporary source copy. Before disconnecting,
+provide the [Rust 1.100.0 Linux x64 compiler](../../rust/toolchain-inputs.json)
+at `$host` and [the two cross inputs](../../tools/rust-qa/prototype/offline/windows/README.md#rebuild-the-llvm-mingw-applications-and-native-starter)
+at `$inputs`. Use absolute paths. The two archives are `llvm.tar.xz`
+and `x86_64.tar.xz`. Their SHA-256 checks run before extraction.
+The [original artifact manifest](candidate-e2845a6c.sha256) identifies
+the source archive and the separate reference payload. Keep the payload
+outside this build.
+
+The following commands assume a new, empty private `/scratch` and
+`$archive` pointing to the original `windows-x64-sources-<revision>.zip`.
+The trial ran inside Bubblewrap with `--unshare-all --clearenv`, a
+temporary `/tmp` and read-only mounts for system and compiler inputs.
+A local Cargo wrapper limited compilation to two jobs. The example
+uses the compiler directly with the kit's default job count.
+
+```bash
+set -euo pipefail
+umask 077
+cd /scratch
+export PATH="$host/bin:/usr/bin:/bin" HOME=/tmp LC_ALL=C.UTF-8
+echo "b16603ba2c473e219dbc221ace931892968b2506608c9fc55a327ceaeca3ed9a  $archive" | sha256sum --strict -c -
+unzip -q "$archive"
+sha256sum --strict -c SHA256SUMS
+mkdir kit
+tar -xf windows-x64-sources.tar -C kit
+python3.13 -IB /scratch/kit/replay.py --work /scratch/rebuild --cross-inputs "$inputs"
+git -C rebuild/project fsck --strict --no-reflogs
+git -C rebuild/project rev-parse HEAD HEAD^{tree}
+sha256sum rebuild/{sources,pe-comparison}.json
+cat rebuild/pe-comparison.json
+```
+
+The TAR SHA-256 was
+`8e6120b355f0146c4c0f88efec3e4436e51b265efd8455ff254f91beafb98c39`.
+Both archived compiler ZIPs passed their checks. Source preparation
+verified 461 originals and eleven modified archives. The receipt
+`sources.json` had SHA-256
+`37cfeeb1a165f272e9a3962383d6e234e5fba0532d752fa81881960d73763147`.
+Its `compiled: false` describes source preparation alone.
+
+The rebuilt editor and worker each matched the original portable ZIP
+member byte for byte and passed independent link replay. The SHA-256
+of `pe-comparison.json` was
+`ffdba4f394dba83bd6200dee9b560c5137d2607b64c81218f55f6aefea57ed50`. Both `identicalReceipt` values
+were false. The editor's 178 input hashes matched. Its 39 objects
+appeared in a different order. The worker's 61 objects also changed
+order. Of its 184 input hashes only `libring-dd52fd1e0f98fbed.rlib`
+differed, with twelve differing object hashes inside it.
+The [path-dependent receipt rules](../../tools/rust-qa/prototype/offline/windows/README.md#rebuild-the-llvm-mingw-applications-and-native-starter)
+passed for both programs. Preserve the reference receipts for the
+original package. The archived notices matched the kit's copy, SHA-256
+`d695f01315a6e3aab41c3256d860d901a7aa68fda9bf0e6fef818b38c6dede05`.
+This build did not regenerate the notices or assemble the portable ZIP.
+The [source delivery review](source-duties-e2845a6c.md) covers the
+additional checks required before making any archive available.
+
+## Rebuild the support files
+
+The archived README requests SDK import libraries for the starter.
+That instruction applies only to earlier compiler records. The actual
+`reference/starter.json` uses `generatedImportSha256`. The Git pack
+contains `tools/rust-qa/prototype/msi/named_imports.py`, SHA-256
+`793e2a744bf8b89dfdb07452c9f5915554cfd346835d4951b2b3ec138badac8d`,
+the Rust source for both support programs, the message source and the
+resource generator. Preserve the original kit and use the
+[corrected starter procedure](../../tools/rust-qa/prototype/offline/windows/README.md#rebuild-the-llvm-mingw-applications-and-native-starter).
+
+Use the restored project above. Expose the pinned Linux toolchain as
+`artifacts/rust/toolchain` under that project and set `ruststd` to the
+folder containing [both Rust MSVC target archives](../../tools/rust-qa/prototype/msi/rebuild-imports.md#repeat-the-comparison).
+The support check reads two metadata files per target. It cross-links
+both the starter and the guard twice with generated imports. The
+resource check below uses the same serializer and linker arguments
+as the original Windows builder with the Linux host's Rust linker.
+
+```bash
+cd /scratch/rebuild/project
+python3.13 -IB tools/rust-qa/prototype/msi/test_named_imports.py --cross-link "$ruststd"
+python3.13 -IB - <<'PY'
+from pathlib import Path
+import runpy, subprocess, tempfile
+from types import SimpleNamespace
+msg = SimpleNamespace(**runpy.run_path('tools/rust-qa/platform-logs/build_message_dll.py'))
+linker = Path('artifacts/rust/toolchain/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld').resolve()
+with tempfile.TemporaryDirectory() as work:
+    stage = Path(work)
+    data = msg.resource(Path(msg.SOURCE).read_bytes())
+    (stage/'Messages.res').write_bytes(data)
+    command = msg.command(msg.TARGET)
+    subprocess.run([linker, *command[1:]], cwd=stage, check=True)
+    image = (stage/msg.DLL).read_bytes()
+    print(msg.inspect(image))
+    digest = msg.describe(image)['sha256']
+    if digest != msg.IMAGES['x64']:
+        raise SystemExit('Message DLL mismatch')
+    print(msg.DLL, digest)
+PY
+```
+
+Both x64 repetitions matched the starter and guard in the authenticated
+support and payload archives. The message DLL contained event ID 1,
+one non-executable resource section, no imports and no entry point. Its
+hash matched both archives. The ARM64 support controls also linked
+twice. No ARM64 runtime evidence is claimed.
+
+| x64 image | Rebuilt SHA-256 |
+| --- | --- |
+| Editor | `5ff9d19cdd3b6fd421b46a47b9e4fb279ecc42e04dd8a9461514fa2894566cee` |
+| Worker | `9444853429e7428a52d0312e5ec0cdff3b7176eb0f0edbea686812d401008f33` |
+| Starter | `a127a2c0b5aba15f8ae0750ab5a6b1dbc04b574147aeaaf0901be00c652a29b7` |
+| Process guard | `89c249c0f7ae67db9c6d8d1ad84c306a115d2d69895a46e29a4b82e0f3483657` |
+| Message DLL | `1570b4fb61b2e627c206789240e999ca5ec71793af364b0447265e36aae0eb54` |
+
+## Installer history control
+
+The [MSI version function](../../tools/rust-qa/prototype/msi/candidate.py)
+requires a full checkout. In the restored checkout the first-parent
+count was one. The verifier rejected that checkout with
+`Use the full candidate checkout at the compiler revision`.
+For a positive control we separately provided all Git objects reachable
+from the exact product revision. The isolated host used a fresh
+repository without a remote. The two source trees matched. The pack
+passed strict object checks with 2,772 commits and 2,526 first-parent
+commits. This recovered MSI version `0.2.2526`.
+
+To repeat privately, use the [verified transfer](candidate-e2845a6c.md#verify-the-transfer)
+and the two original x64 ZIPs named in the
+[offline recipe](../../tools/rust-qa/prototype/msi/offline-msi.md#offline-check-with-the-source-built-sdk).
+For the negative control run the Python command below from the shallow
+`/scratch/rebuild/project` with absolute paths. For the positive control
+create a transient pack on the authorized source host, then switch to an
+isolated Linux host with only this additional private input, the payload
+ZIP and verified `build.json`. Set `private` to a fresh absolute private
+directory on each and keep the pack on protected storage.
+
+```bash
+# Source host, full rewrite/rust repository
+set -euo pipefail
+umask 077
+revision=e2845a6cfe4b4f342c2170cfa41317ab2933a243
+printf '%s\n' "$revision" | git pack-objects --stdout --revs --threads=1 > "$private/full.pack"
+```
+
+```bash
+# Isolated comparison, absolute paths in private, payload and receipt
+set -euo pipefail
+umask 077
+revision=e2845a6cfe4b4f342c2170cfa41317ab2933a243
+git init --quiet --template= full
+cd full
+git index-pack --stdin < "$private/full.pack"
+git -c core.autocrlf=false checkout --detach --quiet "$revision"
+git fsck --strict --no-reflogs
+git rev-parse HEAD^{tree}
+git rev-parse --is-shallow-repository
+git rev-list --first-parent --count HEAD
+python3.13 -IB tools/rust-qa/prototype/msi/offline_msi_private.py "$revision" "$payload" "$receipt" \
+  --payload-sha256 4da7ae28120feeb39c1c636340aa8abbc323305dcc1aeb9a92f89a2454c24b80 \
+  --receipt-sha256 052ddd22895152515ad2541beef7595b7d8b589d46747d838280600ce735c75c
+```
+
+Observed `recipeMatched: true`, `rebuilt: false` and expected MSI SHA-256
+`ea46cf2f49b6ba6db53ab561aaaa81f4d3d0571d4f0177fcb2d274a463755eff`.
+The verifier used the original payload. A full history pack includes
+unrelated historical material. Keep it private. The history requirement
+comes from this versioning implementation. For a future source delivery,
+provide an authorized complete history or implement and test a standalone
+source recipe carrying authenticated version metadata.
+
+**Not run.** The [native starter](../../tools/rust-qa/prototype/offline/windows/README.md#rebuild-the-llvm-mingw-applications-and-native-starter),
+[private WiX compilation and offline MSI rebuild](../../tools/rust-qa/prototype/msi/offline-msi.md#disconnected-windows-x64-comparison)
+on an independently licensed local VM and
+[installed checks](candidate-e2845a6c.md#windows-x64) still require
+separate evidence. Preserve the operator's own tools and records
+privately. No permission to transfer tools or prior Git history follows
+from a successful recipe comparison.

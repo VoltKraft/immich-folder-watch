@@ -41,8 +41,11 @@ The same commit supplies all three programs. In `kit.json`, `target` is
 `x86_64-pc-windows-gnullvm` for the editor and worker. The separate
 `starterTarget` is `x86_64-pc-windows-msvc`. The Git pack includes the
 compiler drivers, [toolchain pins](../../gnullvm-inputs.json) and notice
-sources. The Linux host compiler, LLVM-MinGW and Rust target archives,
-native Windows compiler and Windows SDK are separate prerequisites.
+sources. Supply the Linux host compiler, LLVM-MinGW and Rust target
+archives separately. Native starter replay requires the matching Windows
+Rust distribution. Check the [starter receipt](#rebuild-the-llvm-mingw-applications-and-native-starter)
+for the import method. The [installer procedure](../../msi/offline-msi.md#offline-check-with-the-source-built-sdk)
+has separate Microsoft tool and full Git history requirements.
 The [pinned guest builds](#rebuild-a-pinned-candidate-in-the-local-x64-guest)
 apply to historical MSVC applications only.
 
@@ -183,11 +186,14 @@ digests while checking filenames, mapped sizes, DLL imports, Cargo units,
 runtime archives, toolchain hashes and full PE hashes. Preserve both
 reports and compiler directories for any difference.
 
-For the starter, use a separate offline Windows x64 Visual Studio developer
-shell. Provide the licensed SDK and toolset versions in
-`reference/starter.json`, the native Rust 1.100.0 MSVC distribution, Git
-and Python 3.13. After extracting the verified TAR as above, use a new
-work directory.
+For the native starter, use a separate offline Windows x64 VM with
+Git, Python 3.13 and the native Rust 1.100.0 MSVC distribution on PATH.
+Inspect `reference/starter.json` in the verified TAR. With
+`generatedImportSha256`, as at [e2845a6c](../../../../../docs/rust/windows-recipient-e2845a6c.md),
+use PowerShell. The Rust linker generates both libraries locally from
+the source declarations. Only older receipts with `sdkImportLibrarySha256`
+require the licensed SDK, matching toolset and Visual Studio developer
+shell for the starter. Use a new work directory.
 
 ```powershell
 python -B C:\ifw-src\replay.py --work C:\ifw-starter --compile
@@ -195,11 +201,11 @@ if ($LASTEXITCODE) { throw "Starter replay failed" }
 Get-Content C:\ifw-starter\pe-comparison.json
 ```
 
-Expect only `starter` with `identical` true. The replay verifies the
-compiler, linker, toolset and the SDK import libraries `kernel32.lib`
-and `user32.lib`. Neither replay launches Windows applications. The
-local starter rebuild and Windows runtime acceptance remain pending
-until performed on the matching candidate.
+Expect only `starter` with `identical` true for LLVM-MinGW packages.
+The replay verifies the compiler, linker and either the import generator
+and both definitions or the recorded SDK libraries. Neither replay
+launches Windows applications. Record the native starter build and
+Windows runtime acceptance separately for the matching candidate.
 
 ### Compare the archived Windows x64 link inputs
 

@@ -25,6 +25,12 @@ applies when the owner of `/` prevents testing the Unix socket. Report any
 deferred cases with the exact revision. For native desktop acceptance,
 use the [handoff procedure](#continue-work-and-return-native-checks).
 
+Check [recipient access](candidate-access-e2845a6c.md#limits-on-new-uploads)
+before any workflow or transfer. New candidate and VM input jobs require
+private repository visibility. On a public repository use the retained
+inputs for private local checks. Record skipped jobs separately and keep
+contract, recipient and access reports outside the repository.
+
 ## Portable regression tests
 
 Use the [current handoff](candidate-e2845a6c.md)

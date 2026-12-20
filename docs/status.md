@@ -1,5 +1,39 @@
 # Project Status
 
+## Operator review and source recovery at e2845a6c
+
+Keep product `e2845a6c` and upgrade control `6860e960` unchanged.
+**Review external access immediately.** The [candidate inventory](rust/candidate-access-e2845a6c.md)
+found 1,843 listed artifacts in 191 runs in a public repository. All 86
+x64 MSI expiry times follow the corresponding source ZIP expiry. Check
+the [earlier WiX Util transfers](rust/wix-operator-e2845a6c.md#historical-util-copies)
+and [51 separate test programs with VC runtime imports](rust/microsoft-operator-e2845a6c.md#windows-test-files).
+No actual third-party download, contract or payment was established.
+No historical artifact was removed. Candidate and VM workflows now
+require private visibility. Routine assessments suppress public artifact
+uploads while retaining local checks.
+
+[Observer 424a31d4](rust/linux-recipient-e2845a6c.md) reproduced the
+Linux x64 portable, Flatpak and receipt from the original source archive
+on a fresh runner and relinked an edited Wayland protocol. Native package
+lists differed. No artifacts were uploaded. Two collateral assessments
+were cancelled with zero artifacts. The [Windows trial](rust/windows-recipient-e2845a6c.md)
+matched five x64 images offline. Compiler records differed. A full history
+was needed for the MSI recipe. The [filtered Linux inputs](rust/base64-projection-e2845a6c.md)
+matched 15 graph and inventory files and passed both stages of loader
+validation. The WiX text selection excludes the binary resource and icon.
+
+The Cloud checks passed 788 Rust tests, TLS and six worker scenarios,
+plus the four portal and four legacy socket checks and the notebook mount
+trial. Existing compiler warnings remain. Both Python versions passed 34
+workflow checks, 18 Linux replay checks, 512 MSI checks and the new access,
+source and Windows replay tests. Both original QA products and signed
+installation checks remain subject to the [local x64 procedures](rust/candidate-e2845a6c.md).
+**Not run** on independent recipient systems, Windows x64 or local GNOME.
+RI-AC09 remains open for [source duties](rust/source-duties-e2845a6c.md),
+access history, operator entitlements and independent reproduction.
+No release, tag or merge.
+
 ## Separate Flatpak test helper for e2845a6c
 
 Keep the [qualified product files](rust/candidate-e2845a6c.md) and

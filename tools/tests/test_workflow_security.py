@@ -418,6 +418,56 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         self.assertIn("        arch: [arm64]\n        primary: [Rust, WPF]", activation)
         self.assertIn("arch: arm64-private-input, sdkArch: arm64, primary: WPF", activation)
 
+    def test_candidate_and_vm_transfers_require_private_visibility_in_every_job(self):
+        transfers = {WINDOWS_CANDIDATE, "rust-candidate-linux.yaml", "rust-linux-candidate-replay.yaml",
+                     "rust-windows-device-recovery.yaml", "rust-windows-x64-build.yaml"}
+        transfers.update(path.name for path in WORKFLOWS.glob("rust-windows-x64-*-build.yaml"))
+        for name in sorted(transfers):
+            jobs = (WORKFLOWS / name).read_text().split("\njobs:\n", 1)[1]
+            blocks = re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:\n|\Z)", jobs, re.M | re.S)
+            self.assertTrue(blocks)
+            for job, body in blocks:
+                with self.subTest(workflow=name, job=job):
+                    conditions = re.findall(r"^    if: (.+)$", body, re.M)
+                    guard = "github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private'"
+                    self.assertIn(conditions, ([guard], [guard + " && !cancelled()"]))
+
+    def test_routine_rust_assessments_run_without_public_artifact_uploads(self):
+        for name in ("rust-feasibility.yaml", "rust-desktop-assessment.yaml"):
+            source = (WORKFLOWS / name).read_text()
+            steps = source.split("\n      - ")
+            guarded = 0
+            for step in steps:
+                if "uses: actions/upload-artifact@" not in step:
+                    continue
+                with self.subTest(workflow=name, step=step.splitlines()[0]):
+                    condition, = re.findall(r"^        if: (.+)$", step, re.M)
+                    prefix = "${{ github.event.repository.visibility == 'private' && "
+                    self.assertTrue(condition.startswith(prefix) and condition.endswith(" }}"))
+                    # No top-level alternative may bypass the visibility check.
+                    tail = condition[len(prefix):-3]
+                    self.assertNotIn("||", re.sub(r"\([^()]*\)", "", tail))
+                    guarded += 1
+            self.assertEqual(guarded, source.count("uses: actions/upload-artifact@"))
+            self.assertGreater(guarded, 0)
+
+    @unittest.skipUnless(shutil.which("bash") and shutil.which("sha256sum"), "requires Bash and sha256sum")
+    def test_notice_receipt_digest_for_both_upload_modes(self):
+        source = (WORKFLOWS / "rust-desktop-assessment.yaml").read_text()
+        assembly = source.split("        id: notices\n", 1)[1].split("      - name:", 1)[0]
+        self.assertIn("github.event.repository.visibility != 'private' || steps.receipt_zip.outcome == 'success'", assembly)
+        script = assembly[assembly.index('          digest="'):].split("          python3", 1)[0]
+        with tempfile.TemporaryDirectory() as work:
+            receipt = Path(work) / "native input.zip"
+            receipt.write_bytes(b"synthetic compiler receipt")
+            local = hashlib.sha256(receipt.read_bytes()).hexdigest()
+            for supplied, expected in (("", local), ("sha256:" + "a" * 64, "a" * 64)):
+                digest = subprocess.check_output(
+                    ["bash", "-euc", 'input=$1\n' + script + 'printf %s "$digest"', "bash", str(receipt)],
+                    env={**os.environ, "UPLOADED_SHA256": supplied}, text=True,
+                )
+                self.assertEqual(digest, expected)
+
     def test_private_candidates_are_isolated_and_keep_windows_execution_local(self):
         for name in (WINDOWS_CANDIDATE, "rust-candidate-linux.yaml"):
             actions = {"actions/checkout", "actions/upload-artifact", "actions/download-artifact"}

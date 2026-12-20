@@ -1,0 +1,234 @@
+# Source delivery for e2845a6c
+
+**Review past access first.** The product revision is
+`e2845a6cfe4b4f342c2170cfa41317ab2933a243`. The [MSI decisions](msi-decisions-e2845a6c.md)
+identify the terms on the two Windows packages. The operator still needs
+to account for copies available outside its control, including individual
+CI outputs. Neither an official release nor a verified download count
+is a prerequisite for this review. No transfer or publication is authorized
+by this assessment.
+
+The [two-workflow inventory](candidate-access-e2845a6c.md) extends the
+observations below to earlier runs. Compare the [base64 trial](base64-projection-e2845a6c.md)
+with the unmodified acquisition inputs before choosing a delivery layout.
+
+## Who could obtain a copy
+
+GitHub reported repository ID `1152889808` as public during this review.
+[GitHub allows signed-in readers to download workflow artifacts](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-workflow-runs/downloading-workflow-artifacts).
+The label “private” describes intended use. It provides no access control.
+The [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456759)
+and [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456778)
+jobs requested 14 days of retention. All 22 archived ZIPs matched their
+saved API digests. The listings record these UTC times on December 20,
+2026 and January 3, 2027 respectively.
+
+| Source artifact | Created | Scheduled expiry | Last corresponding installer or bundle expiry |
+| --- | --- | --- | --- |
+| Windows x64 sources | 19:23:21 | 19:23:08 | 19:30:23 x64 MSI, 19:30:15 ARM64 MSI |
+| Linux x86_64 inputs | 19:16:24 | 19:16:20 | 19:16:26 Flatpak |
+| Linux aarch64 inputs | 19:17:25 | 19:17:22 | 19:17:27 Flatpak |
+
+The Windows support, compiler, Notebook and ARM64 payload uploads predate
+the Windows source artifact. No dedicated Windows ARM64 kit appears.
+The latest x64 MSI expiry is 435 seconds after the Windows source expiry.
+These are metadata comparisons. They cannot establish actual availability,
+visibility at upload time, prior recipients, alternate offers or compliance.
+
+1. Reconcile historical repository visibility, artifact permissions, dates,
+   notices, sources offered and any other delivery channels with the owner.
+   Include failed runs with surviving uploads, superseded builds, test
+   programs and each separately downloadable archive. Preserve evidence
+   privately. Treat access by others as potential conveyance under
+   [AGPL §§0 and 2](../../LICENSE). The contractor provision requires
+   exclusive work under the operator's direction, limits on copying and
+   compliance for third-party material. Verify those facts per provider.
+2. Avoid new externally accessible uploads during review. For any gap,
+   preserve the affected versions, determine corrective action and
+   reinstatement requirements promptly with the rights owner or counsel
+   under AGPL/GPL §8 and LGPL 2.1 §8 as applicable. Record actual remedy,
+   dates, notice and continuing access privately. Expiry alone supplies no
+   remedy. The AGPL/GPL cure provisions do not establish LGPL 2.1 cure.
+3. For an authorized download use §6(d). Put the matching machine-readable
+   Corresponding Source beside every binary with equivalent copying access
+   at no extra charge. Keep it available for as long as required. AGPL/GPL
+   permit another equivalent server with clear directions next to the binary.
+   Keep Linux relink materials at the same place under LGPL 2.1 §6(d).
+   Test access as an ordinary recipient without the producer's privileges.
+   The three-year written offer in AGPL §6(b) concerns physical products.
+   No such offer is assumed here.
+
+## What the actual archives supply
+
+- All three source sets carry the same `project.pack` with 3,315 tracked
+  files and the same 486 external file names and SHA-256 values after
+  accounting for cache roots. This includes 472 registry inputs, 13 GUI
+  inputs and one realtime input. Preserve the full tree, project license,
+  locks, fonts, protocols, generator code, patches, build and installation
+  scripts, including `named_imports.py`, guard, message builder, WiX
+  authoring and modified SDK build recipe. The MSI companion has just
+  five files under `project/`. It omits even the imported helper.
+- **The acquisition archive still contains a promotional asset.** All three
+  sets contain the original `base64-0.23.1.crate`, including
+  `icon_CLion.svg` and the README promotion. Both Windows vendor TARs
+  omit the SVG and contain the [filtered README](rw02-yaml.md#reviewed-inputs-and-corresponding-sources).
+  The [eleven modifications](cargo-regular-2.md) leave this archive intact.
+  Keep the original evidence. For delivery supply the filtered tree with
+  its change record, update any replay expecting the original archive
+  and prove reconstruction without it, or establish [separate rights](rw02-storage-inputs.md#license-and-asset-findings).
+  Review prior access separately. Preserve the [other dated changes](../../rust/audit/notices/reduced-sources.md).
+- All four portable packages carry the matching license, revision,
+  modification record, [adaptation credits](../../rust/audit/notices/ports-supplement.md)
+  and GPLv3 text. Both Linux guides and notice archives identify KWin
+  blur and the archives carry identical LGPL text. Check the actual
+  installed files and visibility [on Windows](msi-notice-obligations.md#operator-checks)
+  and [on GNOME](wayland-source-decisions.md#before-distribution).
+- Both `desktop-consumer` ZIPs contain only Job Notebook and its compiler
+  record. The Linux executable contains four occurrences of
+  `org_kde_kwin_blur`. Review LGPL notice and relink duties for that
+  executable separately. The [Notebook](../../tools/rust-qa/desktop-consumer/Cargo.toml)
+  is AGPL-3.0-only. The Windows build targets MSVC. The separate x64
+  workspace ZIP has 44 EXEs and four metadata files. None of these three
+  ZIPs includes a standalone license file. The Windows source **ZIP** also
+  includes binaries in `desktop.zip` and `worker.zip` beside the TAR.
+  Check source access and accompanying terms on these copies too.
+- The Linux `originals.tar` and `project.pack` need the matching native
+  environment and [rebuild and relink recipe](../../tools/rust-qa/prototype/offline/native-relink.md).
+  They contain no standalone Ubuntu rebuild kit. The Windows TAR needs
+  [external tools and target inputs](../../tools/rust-qa/prototype/offline/windows/README.md#rebuild-the-llvm-mingw-applications-and-native-starter).
+  Test source access for both architectures. Experimental ARM64 requires
+  package builds only for milestone acceptance.
+
+## What still needs to accompany the work
+
+**Preferred form and tools.** Under §1 include what a recipient needs
+to modify, generate, install and run the actual work. Document each
+exclusion for System Libraries against both the normal packaging and
+function tests. Assess unmodified general tools and generally available
+free programs separately. Preserve project-specific modifications and
+scripts. For the modified WiX tool retain applicable source, upstream
+revision, buildable changes and notices with the [operator record](wix-operator-history.md).
+Check rights before supplying any tool binaries. Classify linked runtime
+code individually, including [Rust libraries](windows-rust-std.md)
+and [MinGW startup and unwind code](mingw-rights.md). Obtain matching
+preferred sources, build data and scripts for any required portions.
+For instance the supplied ring crate contains 17 prebuilt objects.
+Check the relevant generators against [linked inputs](msi-worker-decision.md).
+For SQLite verify whether the supplied [3.54.1 amalgamation](cargo-native-followup.md#sqlite-bindings-and-the-fossil-import)
+is sufficient or include the matching editable source and generators.
+A reproducing link alone cannot settle preferred form.
+
+**Terms on copies.** Apply [AGPL §§4–6 and 10](../../LICENSE) to project
+copies. Preserve copyright, license and warranty notices, identify
+modifications and dates prominently and keep recipients' rights intact.
+Check each interactive interface under §5(d), including whether its
+predecessor already displayed Appropriate Legal Notices. Where required,
+show copyright, warranty status, permission to convey and license access
+prominently. Check [GPL-covered clipboard and parser portions](cargo-ports-review.md#gpl-material-in-documentation-and-clipboard-code)
+under GPLv3, including documentation. Preserve the distinct terms under
+both §13 combination clauses. Retain all [third-party conditions](msi-notice-obligations.md),
+including attribution, full grants, disclaimers, NOTICE files and font
+conditions. Under [LGPL 2.1 §6](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.en.html#section6)
+permit modification for recipients' own use and reverse engineering to
+debug those modifications.
+Supply the library, modifications, application sources or objects,
+required data and utilities for relinking under §6(a) and (d), accounting
+for the stated system exception. Give prominent notice with every copy.
+Include library credit and a license reference wherever the running work
+displays copyright notices.
+
+**Remote use.** The desktop connects to Immich as a [client](../../rust/crates/ifw-http/src/transport.rs).
+The [Linux activation socket](../../rust/apps/immich-folder-watch/src/linux_legacy.rs)
+is local. Those facts alone establish no remote user interface. Review
+actual deployment and remote controls. If users interact remotely over a
+network with a modified version, AGPL §13 requires a prominent opportunity
+for all such users to obtain that version's Corresponding Source from a
+network server at no charge by customary means, including incorporated
+GPLv3 work. This applies independently of giving someone a binary.
+
+**Installation Information.** No transaction transferring possession and
+use of a User Product appears in the software-only build evidence.
+Recheck §6 for a sale or fixed-term transfer involving tangible consumer
+property or dwelling equipment, including software supplied in, with or
+specifically for that product. Resolve doubtful consumer cases in favor
+of coverage.
+If anyone retains the ability to install modified code, accompany the
+source with the procedures and authorization information needed to install
+and run a modified build. Verify a recipient-controlled signing path where
+applicable. Use a publicly documented format with a public source
+implementation and no special key or password for unpacking, reading or
+copying. The ordinary installation scripts remain part of §1 independently.
+
+**Pending.** No check of a real recipient's permissions, historical access,
+corrective delivery, installation on a transferred device or remotely
+deployed service was performed here. Record the exact source location,
+access period, package and source hashes, tool versions, clean rebuild,
+changed Wayland relink, and actual local launch and notice observations
+for the [x64 acceptance pair](candidate-e2845a6c.md).
+
+## Repeat the source and access comparison
+
+Use Bash, Python 3.13, Git and GNU coreutils on Linux. Set `transfer`
+to the [original QA ZIP](candidate-e2845a6c.md#verify-the-transfer).
+Allow 1 GiB RAM and an empty temporary directory for the bare repository.
+The comparison reads archives without launching their contents.
+
+```bash
+set -euo pipefail
+umask 077
+revision=e2845a6cfe4b4f342c2170cfa41317ab2933a243
+echo "30439a05c06c14941f9eb3b329af3eb25344e02a55a3e286b74d4d3b589c3983  $transfer" | sha256sum --strict -c -
+bare=$(mktemp -d)
+git init -q --bare "$bare"
+echo "$revision" > "$bare/shallow"
+python3.13 -IB - "$transfer" "$revision" "$bare" <<'PY'
+import hashlib, io, json, pathlib, subprocess, sys, tarfile, zipfile
+path, revision, bare = sys.argv[1:]
+qa = zipfile.ZipFile(path)
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+def archive(kind):
+    return zipfile.ZipFile(io.BytesIO(qa.read(f"archives/{kind}-{revision}.zip")))
+for run in (50667456759, 50667456778):
+    for row in json.loads(qa.read(f"checks/{run}.json"))["artifacts"]:
+        assert row["digest"] == "sha256:" + digest(qa.read("archives/" + row["name"] + ".zip"))
+        print(row["name"].removesuffix("-" + revision), row["created_at"], row["expires_at"])
+def inventory(source):
+    files = {}
+    with tarfile.open(fileobj=source, mode="r|*") as items:
+        for item in items:
+            if not item.isfile():
+                continue
+            data = items.extractfile(item)
+            if item.name.endswith("-vendor.tar"):
+                with tarfile.open(fileobj=data, mode="r|") as vendor:
+                    entries = {p.name: digest(vendor.extractfile(p).read()) for p in vendor
+                               if p.isfile() and p.name.startswith("base64-0.23.1/")}
+                assert "base64-0.23.1/icon_CLion.svg" not in entries
+                print(item.name, entries["base64-0.23.1/README.md"])
+            elif item.name.startswith(("inputs/artifacts/", "artifacts/")):
+                name = pathlib.PurePosixPath(item.name).name
+                assert name not in files
+                files[name] = digest(data.read())
+            elif item.name == "project.pack":
+                files[item.name] = digest(data.read())
+    return files
+win = inventory(archive("windows-x64-sources").open("windows-x64-sources.tar"))
+assert len(win) == 487
+print(win["base64-0.23.1.crate"], win["project.pack"])
+for arch in ("x86_64", "aarch64-experimental"):
+    linux = archive("rust-linux-inputs-" + arch)
+    pack = linux.read("candidate/project.pack")
+    assert inventory(linux.open("candidate/originals.tar")) | {"project.pack": digest(pack)} == win
+subprocess.run(["git", "-C", bare, "index-pack", "--stdin"], input=pack, check=True)
+notebook = archive("desktop-consumer-linux-x64")
+print(notebook.namelist(), notebook.read("job-notebook").count(b"org_kde_kwin_blur"))
+PY
+git -C "$bare" fsck --full --no-dangling "$revision"
+git -C "$bare" ls-tree -r "$revision" | wc -l
+```
+
+Expect the times above, two filtered README hashes beginning `f658264f`,
+the original base64 hash beginning `ac07cdec`, project pack SHA-256
+`c9362f7900073ea3c9831a36e040575d1704c58735600c3a1982d3ae09d594ca`,
+four Notebook matches, a successful Git check and 3,315 files.

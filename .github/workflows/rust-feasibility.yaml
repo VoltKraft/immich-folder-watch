@@ -116,7 +116,7 @@ jobs:
             --output "artifacts/rust/desktop-writer/$NATIVE_TARGET"
 
       - name: Retain the tested Windows writer and development identity oracle
-        if: runner.os == 'Windows'
+        if: ${{ github.event.repository.visibility == 'private' && runner.os == 'Windows' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-desktop-writer-${{ matrix.target }}-${{ github.sha }}
@@ -137,7 +137,7 @@ jobs:
         run: python3 tools/rust-qa/watch-events/run.py "$NATIVE_TARGET"
 
       - name: Retain native watch results
-        if: ${{ !cancelled() && steps.pinned.outcome == 'success' }}
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() && steps.pinned.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-watch-events-${{ matrix.target }}-${{ github.sha }}
@@ -148,7 +148,7 @@ jobs:
           retention-days: 14
 
       - name: Retain native observations
-        if: always()
+        if: ${{ github.event.repository.visibility == 'private' && always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-feasibility-${{ matrix.target }}-${{ github.sha }}
@@ -170,7 +170,7 @@ jobs:
             --cargo-home artifacts/rust/storage-cargo-home --output "artifacts/rust/storage-faults/$NATIVE_TARGET"
 
       - name: Retain the full Windows recovery evidence
-        if: ${{ !cancelled() && (steps.recovery.outcome == 'success' || steps.recovery.outcome == 'failure') }}
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() && (steps.recovery.outcome == 'success' || steps.recovery.outcome == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-recovery-${{ matrix.target }}-${{ github.sha }}
@@ -194,7 +194,7 @@ jobs:
             --output "artifacts/rust/worker-backup-native/$NATIVE_TARGET"
 
       - name: Retain the worker, Rust backup and original recovery evidence
-        if: ${{ !cancelled() && (steps.activity.outcome == 'success' || steps.activity.outcome == 'failure') }}
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() && (steps.activity.outcome == 'success' || steps.activity.outcome == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-worker-backup-${{ matrix.target }}-${{ github.sha }}

@@ -123,6 +123,10 @@ guide and any in-app copyright display for prominent credit and an
 accessible reference to the full terms. A match in a nested ZIP alone
 does not verify visibility. The historical guide lacks that notice.
 
+The [e2845a6c trial](linux-recipient-e2845a6c.md) reproduced the
+original package and relinked the changed protocol on a clean runner.
+Keep its native host procedure separate from the earlier Ubuntu kit below.
+
 **Pending for recipient materials.** On a separate clean Linux x64 host,
 follow the [offline rebuild and relink procedure](../../tools/rust-qa/prototype/offline/README.md)
 using the actual proposed source kit. Require matching original digests,

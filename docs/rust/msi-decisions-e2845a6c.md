@@ -116,6 +116,11 @@ input to the separate file assessment.
 
 ## Still open
 
+Use the [access inventory](candidate-access-e2845a6c.md),
+[Microsoft comparison](microsoft-operator-e2845a6c.md) and
+[WiX assessment](wix-operator-e2845a6c.md). The [Windows recipient trial](windows-recipient-e2845a6c.md)
+reproduced five x64 images. The MSI recipe still needs additional history.
+
 RI-AC09 remains open. No distribution is approved. Verify the actual
 [operator agreements and use history](msi-operator-obligations.md#decisions-for-the-operator),
 recipient reconstruction, corresponding source, applicable installation

@@ -11,9 +11,11 @@ on:
 permissions:
   contents: read
 
+# These jobs exchange or deliver binaries through Actions artifacts.
+# Anyone signed in with read access can download them. Fail closed on missing visibility.
 jobs:
   compile:
-    if: github.ref == 'refs/heads/rewrite/rust'
+    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private'
     strategy:
       fail-fast: false
       matrix:
@@ -89,7 +91,7 @@ jobs:
 
   payload:
     needs: compile
-    if: github.ref == 'refs/heads/rewrite/rust' && !cancelled()
+    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private' && !cancelled()
     strategy:
       fail-fast: false
       matrix:
@@ -207,7 +209,7 @@ jobs:
 
   link:
     needs: payload
-    if: github.ref == 'refs/heads/rewrite/rust' && !cancelled()
+    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private' && !cancelled()
     strategy:
       fail-fast: false
       matrix:
@@ -285,7 +287,7 @@ jobs:
 
   inventory:
     needs: link
-    if: github.ref == 'refs/heads/rewrite/rust' && !cancelled()
+    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private' && !cancelled()
     strategy:
       fail-fast: false
       matrix:

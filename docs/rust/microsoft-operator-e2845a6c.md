@@ -1,0 +1,253 @@
+# Microsoft rights for the Windows builds at e2845a6c
+
+**The two 0.2.2526 installers need no separate Visual C++ runtime
+delivery. The same conclusion cannot be applied to all the test files.**
+The following decisions cover the exact [candidate](candidate-e2845a6c.md).
+Keep the [MSI license assessments](msi-decisions-e2845a6c.md) separate
+from host entitlement, previous builds and the rights to convey QA tools.
+
+## Who can obtain the builds
+
+GitHub reported repository visibility `public` and 28 unexpired artifacts
+across the [Windows package](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456759)
+(12), [Linux package](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456778)
+(10) and [Windows VM input](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456696)
+(6) runs. All listed expiry on 2027-01-03 UTC. GitHub allows
+[signed-in readers to download workflow artifacts](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts).
+The label “private” describes the testing purpose. A draft PR, read-only
+workflow token and 14-day retention provide no restriction to the operator.
+
+Use the [source delivery review](source-duties-e2845a6c.md#who-could-obtain-a-copy)
+for earlier access, expiry gaps and corrective action. Include intermediate
+compiler, payload and link ZIPs, partial runs, separately available test
+programs and historical controls. No evidence of third-party downloads
+or historical access controls was obtained here. For subsequent work,
+verify access by actual recipients even in a private repository. Keep
+the local QA transfer and its historical extras out of any source offer.
+
+## Windows product
+
+| Each image in the original receipts | x64 direct imports | Experimental ARM64 direct imports | Origin |
+| --- | ---: | ---: | --- |
+| Editor | 395 | 369 | LLVM-MinGW, 96 and 77 UCRT imports |
+| Worker | 274 | 257 | LLVM-MinGW, 57 and 47 UCRT imports |
+| Starter | 9 | 9 | Eight kernel32 functions and one user32 function |
+| Embedded process guard | 6 | 6 | Five kernel32 functions and MsiSetPropertyW |
+| Event message DLL | 0 | 0 | Generated message table |
+
+All ten images lacked direct VC runtime imports and delay-import
+directories. Each link archive matched the corresponding final MSI and
+its three build records. None of the twelve installed files or embedded
+guard matched a complete file in the corresponding 179-file SDK.
+
+- **Applications.** Use the [independent links](msi-decisions-e2845a6c.md#repeat-the-successor-link-and-database-comparisons)
+  and [retained native input evidence](mingw-rights.md) for static code.
+  No retained Microsoft VC startup object from the historical MSVC links
+  was identified for either current application. Microsoft documents
+  [UCRT as an OS component](https://learn.microsoft.com/en-us/cpp/windows/universal-crt-deployment?view=msvc-170)
+  on Windows 10 and Server 2016 onwards. Rely on the supported system's
+  installation. Neither MSI supplies UCRT, a VC runtime DLL or its setup
+  program. Treat the separately supplied Windows system runtime under
+  AGPL §1 independently of the linked MinGW code and its source duties.
+- **Support.** The [regular support build](msi-operator-obligations.md#regular-packaging)
+  now uses named imports generated from the project source and the Rust
+  resource link. No Windows SDK import library or Microsoft resource
+  compiler is required for these three outputs. The Rust target suffix
+  `msvc` alone does not establish a Microsoft library contribution.
+- **Decision.** No dependency on the SDK §2(a) linked-library grant or
+  Visual Studio §II.7 distributable-code grant has been identified for
+  these ten images. Do not require a separate SDK copyright display solely
+  because the program calls Windows functions. Keep the actual
+  [notice obligations](msi-notice-obligations.md#operator-checks) and
+  [database review](msi-package-decision.md#database-rights). Reopen the
+  grant analysis for changed inputs and any newly identified Microsoft
+  contribution. Keep the [earlier product](msi-operator-obligations.md#decisions-for-the-operator)
+  under its original checks.
+
+## Windows test files
+
+The 53 additional executable and DLL entries below include **51 distinct
+executables importing VCRUNTIME140.dll**. Of these, 32 import nine symbols
+and 19 import twelve. None matches a product image. The other two entries
+match the product starter and resource. The count excludes historical
+controls and files buried in dependency archives.
+
+| Group | Entries importing VC / checked | Location |
+| --- | ---: | --- |
+| Job Notebook | 1 / 1 | Windows candidate run and QA transfer |
+| Rust workspace | 44 / 44 | VM run and QA transfer |
+| Installer endpoint and upgrade client | 2 / 2 | VM run |
+| HTTP and realtime probes and tests | 3 / 3 | VM run |
+| Prototype worker and starter | 1 / 2 | VM run |
+| Message resource | 0 / 1 | VM run |
+
+The VM worker has SHA-256 `ca9d1eacad337726b5243a07c24b0c4e1f1d0346df868b20873471e11505573d`
+and imports twelve VC symbols. Its filename also occurs in the product.
+The x64 product worker has SHA-256
+`9444853429e7428a52d0312e5ec0cdff3b7176eb0f0edbea686812d401008f33`.
+The two inner ZIPs in the Windows source artifact also carry the product
+editor, starter and worker. All three executable hashes matched.
+Select the [Linux-built worker](https://github.com/VoltKraft/immich-folder-watch/blob/e2845a6cfe4b4f342c2170cfa41317ab2933a243/.github/workflows/rust-candidate-windows.yaml#L118-L139)
+by receipt. Keep the [VM artifacts](https://github.com/VoltKraft/immich-folder-watch/blob/e2845a6cfe4b4f342c2170cfa41317ab2933a243/.github/workflows/rust-windows-x64-build.yaml#L79-L175)
+out of the product. Job Notebook imports nine VC symbols and 79 UCRT
+symbols. The [VM session script](../../tools/rust-qa/windows-local/desktop-connection/session.ps1)
+records the embedded Python runtime DLL and adjusts PATH for ordinary
+tests. Provide the authorized QA runtime separately. Check the actual DLL
+loaded locally. Keep the clean system UCRT trial isolated.
+
+An import requires a runtime on the host. It cannot establish permission
+to supply that DLL or determine static code. Microsoft describes
+[static startup even with a dynamic CRT](https://learn.microsoft.com/en-us/cpp/c-runtime-library/crt-library-features?view=msvc-170).
+For those 51 files preserve the original compiler records and obtain
+matching link maps or a controlled replay on a licensed host. Identify
+retained startup, helper and SDK contributions before relying on any
+grant. The [2026 VC list](https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution#visual-c-runtime-files)
+covers specified files under `VC\redist` with exclusions. It gives no
+explicit entry here for linked `VC\Tools` startup objects. The
+[SDK list](https://learn.microsoft.com/en-us/legal/windows-sdk/redist)
+names released SDK `um` and `ucrt` library directories. Apply the
+[separate conditions](wix-host-rights.md#before-any-external-transfer)
+where applicable. The two test archives for Job Notebook and the
+workspace provide no proof of downstream acceptance or of the
+significant primary functionality required for each applicable grant.
+Read the actual terms supplied with those files, including any external
+agreement. Resolve uncertain rights in writing or replace the
+input for future builds. No matching maps, downstream agreement,
+installation entitlement or distribution clearance for these fixtures
+was verified.
+
+## Hosted use and local reproduction
+
+Both link receipts identify GitHub-hosted `win25-vs2026` image
+`20261213.340.1`, Visual Studio Enterprise `18.13.12503.80`, release
+channel. The [support job](https://github.com/VoltKraft/immich-folder-watch/blob/e2845a6cfe4b4f342c2170cfa41317ab2933a243/.github/workflows/rust-candidate-windows.yaml#L38-L88)
+enters the Visual Studio developer shell only for the x64 test consumer.
+Do not infer its selected edition from another job. Both [WiX link jobs](wix-operator-history.md#source-builds-through-run-93)
+use the Enterprise toolchain for the private SDK including native tools
+and Burn. Preserve the [.NET and SDK distinctions](wix-microsoft.md).
+Keep the compiler, SDK, helper binaries, validation databases and test
+media on authorized systems.
+
+Rechecking the [Enterprise terms](wix-host-rights.md#microsoft-license-downloads)
+and [Windows SDK terms](wix-microsoft.md#windows-sdk-and-visual-studio-rights)
+reproduced both recorded document hashes. The [Actions supplement](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features#actions)
+limits access to development and testing, one licensed user per VM at
+a time and excludes remote desktop use. It identifies no Enterprise
+assignment. The separate General and Enterprise Cloud product pages
+linked from [GitHub Customer Terms](https://github.com/customer-terms)
+returned HTTP 500. Check the accepted copies before deciding coverage.
+
+Record the operator, period, users, host and permitted activities for
+each job family above under the [applicable agreement](wix-host-rights.md#choose-the-agreement-for-the-hosted-jobs).
+For an Enterprise II.6(c) route verify the qualifying device and the
+development basis for each application. For SDK §1(c) separate the
+operator's own builds from service provision. Check §1(d) terms for
+included programs. Obtain provider confirmation or establish a separate
+qualifying license. A recipient rebuilding independently must obtain
+its own applicable Windows, tool and VM rights. No contract, assignment
+or activation was available. No local Windows checks ran. Follow the
+[Windows x64 procedure](candidate-e2845a6c.md#windows-x64) on a licensed
+VM with isolated profiles and synthetic media. ARM64 remains build-only.
+
+## Repeat the binary comparison
+
+Use Linux with Bash, Python 3.13 and GNU coreutils at the observer root.
+Set `transfer` to the [verified QA ZIP](candidate-e2845a6c.md#verify-the-transfer).
+Set `extra` to a separate private directory containing the other five
+original [VM run ZIPs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456696)
+named by artifact ID. The workspace ZIP is already in the QA transfer.
+Missing originals leave the corresponding comparison unverified.
+
+```bash
+set -euo pipefail
+umask 077
+report=$(mktemp)
+(cd "$extra" && sha256sum --strict --check -) <<'SUMS'
+df54fc11899f524de274dc92bb23b12378dfd7e7b9d2f44fa3ceaf6bb82b68c5  17383396239.zip
+29b733fc1271706f149d5b009c918b52d55f753a0a2b275ec2ca63dfb3719c35  17383241296.zip
+d13af7d5e5bff0b4edff99a60742d80949eeb0ae9c8a56ca139169cb534bc02d  17383112566.zip
+b21323f92f9ede24f4aeb44f48718effb6677b64f5253a96fa18527689bc11b5  17382982861.zip
+e275e6ceb5902267a6a35a04dd4a1d03b29dd768783317fc5412e16cb4e9b0a1  17382219864.zip
+SUMS
+python3.13 -IB - "$transfer" "$extra" > "$report" <<'PY'
+import hashlib, io, json, struct, sys, zipfile
+from pathlib import Path
+sys.path.insert(0, "tools/rust-qa/windows-imports")
+from formats import pe_imports, AMD64, ARM64
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+def inspect(z, machine):
+    for name in sorted(z.namelist()):
+        if not name.lower().endswith((".exe", ".dll")):
+            continue
+        path = zipfile.Path(z, name)
+        data = path.read_bytes()
+        pe, = struct.unpack_from("<I", data, 60)
+        directories = pe + 24 + 112
+        assert struct.unpack_from("<H", data, pe + 4)[0] == machine
+        assert struct.unpack_from("<Q", data, directories + 13*8)[0] == 0
+        imports = {}
+        if struct.unpack_from("<Q", data, directories + 8)[0]:
+            imports = {k.lower(): v for k, v in pe_imports(path, machine).items()}
+        crt = [len(v) for k, v in imports.items() if k.startswith("api-ms-win-crt-")]
+        vc = {k: len(v) for k, v in imports.items() if k.startswith(("vcruntime", "msvcr", "msvcp"))}
+        print(name, digest(data), sum(map(len, imports.values())), len(crt), sum(crt), vc)
+        yield digest(data), bool(vc)
+
+rev = "e2845a6cfe4b4f342c2170cfa41317ab2933a243"
+def artifact(name, folder="archives"):
+    return zipfile.ZipFile(io.BytesIO(qa.read(f"{folder}/{name}-{rev}.zip")))
+
+with zipfile.ZipFile(sys.argv[1]) as qa:
+    products = set()
+    for arch, machine in (("x64", AMD64), ("arm64", ARM64)):
+        label = arch if arch == "x64" else "arm64-experimental"
+        with artifact("private-rust-msi-"+label) as z, artifact("windows-linked-"+arch) as link:
+            assert sorted(link.namelist()) == ["build.json", "host.json", "prototype.msi", "sdk.json"]
+            assert all(link.read(k) == z.read(k) for k in link.namelist())
+            print(json.dumps(json.loads(z.read("host.json")), sort_keys=True))
+            sdk = json.loads(z.read("sdk.json"))["package"]
+            build = json.loads(z.read("build.json"))
+            assert build["revision"] == rev and build["architecture"] == arch
+            assert digest(z.read("prototype.msi")) == build["sha256"] == build["repeatedSha256"]
+            assert build["sdkSha256"] == sdk["sha256"] and len(sdk["files"]) == 179
+            hashes = set(build["files"].values()) | {build[k]["sha256"] for k in ("processGuard", "eventMessages")}
+            assert len(hashes) == 13 and not hashes.intersection(sdk["files"].values())
+        with artifact("windows-compiler-"+arch) as z:
+            records = list(inspect(z, machine))
+            assert len(records) == 5 and all(h in hashes and not vc for h, vc in records)
+            products.update(h for h, vc in records)
+    with artifact("windows-x64-sources") as z, artifact("windows-compiler-x64") as main:
+        for role, count in (("desktop", 1), ("worker", 2)):
+            with zipfile.ZipFile(io.BytesIO(z.read(role + ".zip"))) as inner:
+                names = [name for name in inner.namelist() if name.endswith(".exe")]
+                assert len(names) == count
+                for name in names:
+                    assert inner.read(name) == main.read(f"prototype-{role}/{name}")
+    fixtures = []
+    for name, folder in (("desktop-consumer-windows-x64", "archives"),
+                         ("rust-workspace-windows-x64", "extra")):
+        with artifact(name, folder) as z:
+            records = list(inspect(z, AMD64))
+            fixtures.extend(records)
+    for number in (17382219864, 17382982861, 17383112566, 17383241296, 17383396239):
+        with zipfile.ZipFile(Path(sys.argv[2])/f"{number}.zip") as z:
+            fixtures.extend(inspect(z, AMD64))
+    vcs = [h for h, vc in fixtures if vc]
+    print(len(products), len(fixtures), len(vcs), len(set(vcs)))
+    assert not products.intersection(vcs)
+    assert len({h for h, vc in fixtures if not vc} & products) == 2
+PY
+echo "a8928f3890f3111dacd6b2dfc6075b965fb3dee839b22c30d598d12604aa5957  $report" | sha256sum --strict --check -
+tail -1 "$report"
+```
+
+Expect `10 53 51 51` for the distinct product images, other entries,
+entries with VC imports and distinct such digests. The report lists each
+name, SHA-256, direct import count, UCRT API set and symbol counts and VC
+library counts. It checks the original plan against the two linked and
+final archives. Repeat [cabinet extraction](candidate-e2845a6c.md#check-the-product-without-installing-it)
+and the static link checks separately. The import reader cannot establish
+dynamically resolved calls, static object provenance or runtime behavior.
