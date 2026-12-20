@@ -117,6 +117,9 @@ Keep Windows x64 execution on the local VM. Retain only the JSON
 receipts for WiX compilation in Actions. Check both [SDK layouts](docs/rust/wix-sdk-build.md#full-and-reduced-sdk-checks)
 and [host versions](docs/rust/wix-host-rights.md) separately. Use only
 the pinned reduced SDK with `--private` for new installer builds.
+Check the [modified generator](docs/rust/wix-sdk-build.md#private-database-generator)
+before binding and [compare the validation fields and residual text](docs/rust/wix-readback.md)
+on both products. Keep the original SDK receipts with their own revisions.
 Verify the native guard, both [product receipts](tools/rust-qa/prototype/msi/private_receipts.py)
 and the [offline x64 recipe](tools/rust-qa/prototype/msi/offline-msi.md#offline-check-with-the-source-built-sdk).
 For the [0caf8165 MSI license review](docs/rust/msi-license-0caf8165.md)

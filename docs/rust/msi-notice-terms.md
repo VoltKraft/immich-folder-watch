@@ -763,6 +763,147 @@ requires a disjoint and complete set with identical choices across
 architectures. The group label `MIT-primary` in the earlier report is
 preserved as input. These decisions do not cover the whole ZIP.
 
+### Individual terms in the twenty mixed credits
+
+The [passage review](../../tools/rust-qa/prototype/msi/archive_rights.py)
+assigns a treatment to **192 quotations and 21 credit sections**. It
+rejects missing and overlapping assignments. All introductions, change
+records and attributions are included in the document digests. Two
+documents have no fenced quotations. The selections describe the
+material covered by each notice. The program checks permission to copy
+license wording separately where the publisher states it explicitly.
+
+**ISC.** The [publisher](https://www.isc.org/licenses/) expressly allows
+use, copying, modification and distribution of the license text with
+or without fee. Apply that permission to the ISC wording in the
+[reconstructed render-tree notice](../../rust/audit/notices/ports-followup.md#terminal-colors-in-codespan-reporting).
+Keep the software attribution, inclusion clause and disclaimer.
+The comparison covers each complete permission and disclaimer after
+folding whitespace, stripping leading comment markers and replacing
+the warranty subject. The 35097ab0 pair contains the same matching
+members on both architectures.
+
+| Wording | Full Cargo members | Repository credits | Source excerpt members |
+| --- | ---: | ---: | ---: |
+| THE AUTHOR | 5 | 2 | 42 |
+| THE AUTHORS with the plural verb | 2 | 1 | 8 |
+| 0BSD without the inclusion clause | 1 | 3 | 0 |
+
+The earlier comparison found ten plural matches. Including shell
+comment markers in the comparison reveals one more.
+The extra member starts with `8400a22b`. Keep Brian Smith's 2020
+credit in that untrusted excerpt with the package license.
+One document can contain more than one variant. Retain the plural
+texts as received. Do not remove the inclusion clause where it occurs
+or transfer it to hexf-parse or the Rand dedication. For picoquic
+the entire 2020 file header matches the first twenty lines of the
+[upstream test](cargo-ports-resolution.md#rustls-test-data).
+Keep the separate Private Octopus warranty disclaimer.
+
+**Complete documents inside other credits.** Seven quoted blocks match
+the entire older Rust MIT file beginning with the permission. That text
+also equals the bytes starting at offset 45 in the newer edition, which has
+a leading contributor credit. Keep all three newer copies intact.
+The 0.36.0 rustix crate supplies the same older text and exactly the
+choice at lines 542–570 in `portable-source-credits.md`. Take its MIT
+option and retain the contributor and Rust credits with the grant.
+This evidence covers the specific historical copies only.
+
+| Containing credit | Original reproduced | Start offset in the member | Bytes |
+| --- | --- | ---: | ---: |
+| pxfm | libm license including Apache text and musl notice | 7,342 | 14,088 |
+| pxfm | Boost license for the SLEEF overlap | 21,910 | 1,338 |
+| pxfm | LLVM libc including exceptions and historical NCSA | 31,057 | 15,140 |
+| vello | tiny-skia including both authorship lines | 5,630 | 1,564 |
+| vello | Skia | 7,431 | 1,507 |
+
+The JSON offsets for these five comparisons are relative to the
+**section**. The table uses zero-based offsets from the beginning of
+the **file**. Preserve all five texts even where their respective current
+source decisions select only one option.
+
+**Other conditions.** All seven HarfBuzz blocks retain the Old MIT
+permission and both disclaimer paragraphs. Grigori Goronzy's ISC grant
+remains separate. Six FreeType blocks carry the Adobe patent grant,
+including termination on filing the specified patent litigation.
+Keep all six with the applicable copyright lines and original FTL.
+The ICU 78.1 publication matches the Unicode and older IBM terms at
+byte offsets 0 and 2,361. The older ICU permission requires both
+notices in supporting documentation and prohibits promotional use
+of a holder's name without written authorization. Preserve that
+text alongside Unicode-3.0.
+
+Both full copies of each W3C edition match their publisher's wording
+after HTML rendering, whitespace folding, list marker removal and
+using © for (c) in the 2015 example. Preserve the separate source
+short notice, original rights holders, change notices and user-visible
+full text. Keep the 2009 WHATWG document grant with the alias data.
+The 692-byte RFC 6125 legend at `ports-followup.md:313–326` matches
+byte offset 1,526 of the RFC. Preserve the unmodified legend with
+the RFC and author attribution under the [excerpt permission](#reproduction-of-the-20-mixed-credit-files).
+
+**Boundary.** The individual decisions cover retaining the notices with
+the cited material. The check does not claim general relicensing rights
+over third-party license templates. Whole-member decisions for the
+remaining license documents and the scope of rights in the combined
+ZIP still require review. Keep `NOASSERTION` and both original SPDX
+companions unchanged.
+
+### Repeat the individual credit review
+
+Use Linux with Bash, Python 3.13, curl and GNU coreutils. Start at the
+observer root. Set `archives` to the [verified Actions archive directory](candidate-35097ab0.md#verify-the-transfer)
+or the corresponding original private QA ZIP. Use a matching full
+revision with a checked-in candidate digest list. Keep the cabinet
+readback as a separate prerequisite. The observer reconciles the
+portable bytes with the build and installed-file records.
+
+```bash
+set -euo pipefail
+umask 077
+revision=35097ab0763ca096a4f72f31693caed26507bf6c
+m=tools/rust-qa/prototype/msi
+inputs=$(mktemp -d)
+while read -r name url; do
+  curl -fsSL "$url" -o "$inputs/$name"
+done <<'SOURCES'
+rfc6125.txt https://www.rfc-editor.org/rfc/rfc6125.txt
+html https://raw.githubusercontent.com/whatwg/html/db4073e8c076e573c65497f3e0038158cee2139b/index
+hb https://raw.githubusercontent.com/harfbuzz/harfbuzz/a0fc099681a69ae40665fbea74982a2e9d7a5260/COPYING
+icu https://raw.githubusercontent.com/unicode-org/icu/049e0d6a420629ac7db77256987d083a563287b5/LICENSE
+pico https://raw.githubusercontent.com/private-octopus/picoquic/be0d99e6d4f8759cb7920425351c06a1c6f4a958/picoquictest/multipath_test.c
+apachetext https://www.apache.org/licenses/LICENSE-2.0.txt
+skia https://raw.githubusercontent.com/google/skia/220fef664978643a47d4559ae9e762b91aba534a/LICENSE
+tiny https://raw.githubusercontent.com/linebender/tiny-skia/68b198a7210a6bbf752b43d6bc4db62445730313/LICENSE
+idna https://www.unicode.org/Public/idna/16.0.0/IdnaTestV2.txt
+puny https://raw.githubusercontent.com/mathiasbynens/punycode.js/9e1b2cda98d215d3a73fcbfe93c62e021f4ba768/LICENSE-MIT.txt
+libm https://raw.githubusercontent.com/rust-lang/compiler-builtins/dfd2203a4d6110820ad7bb65cafe1bf331a03a3d/libm/LICENSE.txt
+llvm https://raw.githubusercontent.com/llvm/llvm-project/f7a21a837c57ef182bee364923e92308d36c2d0d/libc/LICENSE.TXT
+oldmit https://raw.githubusercontent.com/rust-lang/rust/db5476571d9b27c862b95c1e64764b0ac8980e23/LICENSE-MIT
+mit https://raw.githubusercontent.com/rust-lang/rust/160905b6253f42967ed4aef4b98002944c7df24c/LICENSE-MIT
+rustix.crate https://static.crates.io/crates/rustix/rustix-0.36.0.crate
+lcms https://raw.githubusercontent.com/mm2/Little-CMS/5176347635785e53ee5cee92328f76fda766ecc6/src/cmswtpnt.c
+unicode https://www.unicode.org/license.txt
+boost https://www.boost.org/LICENSE_1_0.txt
+unlicense https://unlicense.org/UNLICENSE
+w3c15 https://www.w3.org/copyright/software-license-2015/
+w3c23 https://www.w3.org/copyright/software-license-2023/
+isc https://www.isc.org/licenses/
+SOURCES
+python3.13 -IB -m unittest discover -s "$m" -p test_archive_rights.py
+for pass in 1 2; do
+  python3.13 -IB "$m/archive_rights.py" "$archives" "$revision" "$inputs" > "$inputs/$pass.json"
+done
+cmp "$inputs/1.json" "$inputs/2.json"
+echo "908b492dbfb69d4c46a19257129c98b3cf1bc8437e60998e362f798745ed6b31  $inputs/1.json" | sha256sum --strict -c -
+```
+
+Expect eight passing tests and two identical reports. The recorded
+hash applies to the 35097ab0 pair only. New MSI receipts and revisions
+change the report digest even with identical credit texts. For a
+new pair awaiting its checked-in list, pass `--manifest "$pins"`
+with the independently verified SHA-256 list from the Actions records.
+
 ### Reproduce the supplemental archive comparison
 
 Use Linux with Bash, Python 3.13, curl and GNU coreutils. Set `archives`

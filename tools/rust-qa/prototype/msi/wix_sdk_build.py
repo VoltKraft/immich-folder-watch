@@ -465,8 +465,7 @@ def build(source, dotnet, vs, *, binder=False, save_private=None):
         if binder:
             archive = root / f'{ID}.{VERSION}.nupkg'
             report['binding'] = binding.qualify(archive, report['package'], root)
-            if save_private is not None:
-                audit.check_binding(report, audit.host_files(files, 'x64'))
+            audit.check_binding(report, audit.host_files(files, 'x64'))
             report.update(sdkExecuted=True, msiBuilt=True)
             if save_private is not None:
                 verify_layout(report, True)

@@ -1,4 +1,5 @@
 name: Compile Windows x64 VM inputs
+run-name: Private x64 VM inputs for the paired packages at ${{ github.sha }}
 
 on:
   push:

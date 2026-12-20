@@ -464,7 +464,9 @@ def verify_candidate(msi, facts, portable, compiler):
     require(re.search(rf'^template:\s*{arch};', summary, re.I | re.M) and
             facts['packageCode'].lower() in summary.lower(), 'Unexpected MSI platform or package code')
     if 'sourceBinder' in facts:
+        from validation_readback import check_database
         require(facts['sourceBinder']['creator'] in summary, 'Unexpected source-built MSI creator')
+        check_database(msi, arch)
     rows = table(msi, 'InstallExecuteSequence')
     sequence = {r['Action']: int(r['Sequence']) for r in rows}
     if 'processGuard' in facts:

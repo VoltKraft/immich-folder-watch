@@ -36,6 +36,28 @@ original records. Earlier figures below apply to the unmodified generator.
 | Reduced SDK, 179 files | `2e82a559aa68abc79d296e0640f0c284ca95f887e24b5356b80d9a4e451e9ce0` |
 | CLI inventory, 34 files | `a4f739ab7144cf1c420dcf3d2c377ea992fedfb72f0abb6b535bd537c5bb6b94` |
 
+The [second run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50640304195)
+at `0e3c3fb4` reproduced both archives. Verify the SHA-256 of the
+[full JSON archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50640304195/artifacts/17371284940)
+(`7c105b5c3a456adc4def7232137bd26a40794c259b5bb5c926fd19151bb08ba3`)
+and [fixture JSON archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50640304195/artifacts/17371509445)
+(`38b5d7113d6f9f6fc06ab8c3674a7eaff17021e2d919f85a50bf2d6aa4cbfb88`).
+Use the [layout comparison](#full-and-reduced-sdk-checks) at the current
+observer revision with those two archives. Expect SHA-256
+`02a87105857d9c020543fdbf85867b43b87cebff270ea1fcc56506be49d83d74`.
+Use the corresponding historical checkout for earlier receipts.
+
+The reduced compiler produced matching fixture pairs on Windows x64.
+The x64 MSI digest was `83f52cab79792cf0070011c7e7b321328fffa24cb4a3e0975036743d1cbccc45`
+and ARM64 was `41e3a638c762ffe1d71dc08e5c285e6be1cdaf2eb329550327fbd62028b86714`.
+Native readback confirmed 106 distinct keys, zero descriptions and the
+project comment. Both fixture cabinets, guard bytes, upgrade rules and
+transaction order matched the original controls. All new product builds
+require the binding report digest
+`8978f65ed337ed0b9b7bef8a88fdc8aecd7ebd9e9f0430effab0329be2973268`.
+The [regular database check](wix-readback.md) also compares the
+remaining nine columns and the full summary value in each product.
+
 ## What the diagnostic builds
 
 The [builder](../../tools/rust-qa/prototype/msi/wix_sdk_build.py) selects

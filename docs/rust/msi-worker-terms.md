@@ -263,3 +263,96 @@ echo "c124d6ae5d5331ded8a23f3a5fc18cd2e7502eabb60cc27a6a946f4efea191bb  $out/1.j
 Expect ten passing tests, byte-identical reports and the recorded hash.
 Both targets must report `licenseConcluded=NOASSERTION`. Any difference
 in the recovered inputs, map coverage or grant decisions stops the check.
+
+## Worker lookup tables and retained source locations
+
+The [worker rights check](../../tools/rust-qa/prototype/msi/worker_rights.py)
+connects each worker to its MSI companion, portable copy and exact
+compiler inputs. It compares 72 distinct notice members including 40
+source passages across twelve packages per target. Eleven named
+functions have distinct code addresses in each worker. Keep the
+selections below scoped to their respective portions. The full
+executables retain `NOASSERTION`.
+
+**Evidence beyond direct code ownership.** Five crates with no direct
+Rust text contribution in the [worker map](#direct-rust-code-and-generated-data-at-35097ab0)
+nevertheless supplied source locations in both executables. The
+observer checks all four components of each record, including the
+pointer to the complete remapped path, its length, line and column.
+These records can survive inlining or instantiation in another crate.
+They do not determine the size of the original code in the PE.
+
+| Source | x64 sites | ARM64 sites | Grant for the identified portion |
+| --- | ---: | ---: | --- |
+| futures-channel | 1 | 1 | MIT for the oneshot assertion. Keep the separate [Vyukov notice](cargo-license-decisions.md) including the BSD-2-Clause-Views conditions for the queue. The assertion gives no evidence about the queue. |
+| futures-util | 7 | 6 | MIT for the map, ready, select and try-flatten sites. Only x64 has the additional checked feed location. |
+| smallvec | 4 | 4 | MIT for the capacity and index checks. |
+| tokio-rustls | 4 | 4 | MIT for the client and handshake adapter portions. |
+| unicode-width | 2 | 2 | MIT and Unicode-3.0. All 7,552 bytes of the main root, shared middle and leaf [width tables](cargo-data-review.md#rust-unicode-tables) match once each. Keep the [Unicode terms](../../rust/audit/notices/data-supplement.md). |
+
+**HTTP.** Both binaries retain the [http](cargo-native-review.md#containers-and-worker-inputs)
+URI parser and the complete 256-byte URI character map. The regular
+header character map occurs twice. Two ordered arrays resolve all 81
+standard header names. The length sequence occurs three times. The
+reason lookup resolves all 62 phrases and 350 empty slots in the
+100–511 range. The packed string for 100–999 has 2,700 bytes.
+Apply MIT to these crate portions. The RFC 7230 paragraph and ABNF
+at lines 56–66 are documentation. Preserve the excerpt terms, IETF
+attribution and BSD-3-Clause grant with those sources and notices.
+The worker uses tower-http's redirect policy. Its compiler inputs
+exclude the compression module and the separately dedicated CC0
+macro. Apply MIT to this tower-http selection.
+
+**Certificate handling.** Keep [webpki's exact plural grant](cargo-ports-followup.md#dns-test-provenance-in-rustls-webpki)
+for the DNS verifier and the exclusion list as supplied in the crate.
+All eight 118-byte records match, each once, with the original order,
+pointers and lengths from `src/verify_cert.rs`. These are public key
+identifiers used to exclude certificates. No new authorship claim is
+made for the underlying factual values. The separately credited
+Chromium and Mozilla tests and RFC 6125 quotation follow the test
+guard at line 534 in `src/subject_name/dns_name.rs`. Keep their terms
+with the kit. Both workers also contain the Windows store constructor,
+chain policy and server certificate verification functions. Keep MIT
+and the [Chromium and Go BSD notices](../../rust/audit/notices/ports-followup.md#chromium-and-go-in-rustls-platform-verifier)
+for rustls-platform-verifier.
+
+**Decoder and platform decisions.** Keep MIT and BSD-3-Clause for
+encoding_rs and the WHATWG data. Fourteen files contain CC0 test
+dedications within or directly before test modules. The separate
+`test_labels_names.rs` file is absent from both dependency lists.
+For [simd-adler32 and sha2](cargo-ports-review.md#ports-with-additional-terms)
+use MIT on x64. The x64 worker has the SSE2 update and excludes both
+Mbed TLS adaptations from its source inputs. On ARM64 the NEON update
+is present, so preserve the Chromium BSD-3-Clause notices. Retain
+Apache-2.0 for the two Mbed TLS adaptations read by rustc on ARM64.
+A compiled input alone cannot prove both routines survived optimization.
+
+### Repeat the worker rights check
+
+Use Linux with Python 3.13 and the restored worker source cache.
+Set `archives` to the [verified directory or private transfer ZIP](candidate-35097ab0.md#verify-the-transfer)
+and `reports` to the original [MSI review](candidate-artifacts.md#division-credits-at-35097ab0)
+reports directory containing `review.json` and both `worker-cargo-*.json`
+files. Run from the observer checkout with Bash.
+
+```bash
+set -euo pipefail
+umask 077
+revision=35097ab0763ca096a4f72f31693caed26507bf6c
+m=tools/rust-qa/prototype/msi
+python3.13 -IB -m unittest discover -s "$m" -p test_worker_rights.py
+out=$(mktemp -d)
+for i in 1 2; do
+  python3.13 -IB "$m/worker_rights.py" "$archives" "$reports" "$revision" > "$out/$i.json"
+done
+cmp "$out/1.json" "$out/2.json"
+echo "cdc17b5a989f4c7f5245c8bf2f72174e84549021e12b335df98c20a7c7626c91  $out/1.json" | sha256sum --strict -c -
+```
+
+Eight portable tests passed and the two reports matched. For a new
+installer-only build supply its archives and full revision. Use the
+corresponding checked-in archive manifest or pass its independently
+verified path via `--manifest`. Keep the original Cargo evidence.
+The observer rejects a different worker digest or any difference in
+the compiler receipt except the product revision. A different MSI
+has its own report hash. Repeat cabinet readback independently.

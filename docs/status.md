@@ -5,10 +5,17 @@
 [Measurement on Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50639602786)
 at `6e28e922` passed. In both 193- and 179-file layouts only the four
 copies of WixToolset.Core.WindowsInstaller.dll changed. The 34-file
-compiler digests match across layouts. Repeat the builds and qualify
-the [text variant](rust/wix-sdk-build.md#private-database-generator)
-on inert fixtures before admitting product links. The previous
-binding pin still blocks export of the new SDK.
+compiler digests match across layouts. [Fixture qualification](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50640304195)
+repeated both SDK builds. Two independent links per target matched,
+with 106 validation rows, zero descriptions and the project comment.
+The [new binding pin](rust/wix-sdk-build.md#private-database-generator)
+is required for every product build. Compare the [actual databases](rust/wix-readback.md)
+before admission. The last verified products remain at `35097ab0`.
+
+On the existing pair, [FreeType](rust/msi-editor-terms.md#freetype-tables-in-the-windows-editors),
+[worker tables](rust/msi-worker-terms.md#repeat-the-worker-rights-check) and
+[213 mixed credit passages](rust/msi-notice-terms.md#individual-terms-in-the-twenty-mixed-credits)
+matched the new observers. 320 MSI tests passed. RI-AC09 remains open.
 
 ## Supplemental MSI rights review at 35097ab0
 

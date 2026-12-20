@@ -274,3 +274,82 @@ echo "63085669e5078fc085544f667ad604843e39a6113e3e06523ace2b4f50b8ae1e  $results
 
 Expect `OK` and `distributionApproved` false. Keep the report separate from
 the two original SPDX documents.
+
+## FreeType tables in the Windows editors
+
+The [Fontations comparison](../../tools/rust-qa/prototype/msi/editor_rights.py)
+uses the two original payloads and MSI inventories. On `35097ab0` each
+editor has **three copies** of the Skrifa script and style tables,
+plus one contiguous set of Unicode ranges and one TrueType instruction
+length table. The result applies to the actual compiled data, including
+material that lacks a separate named function.
+
+| Source | Match in each editor | Decision for this portion |
+| --- | --- | --- |
+| [Skrifa generator](https://github.com/googlefonts/fontations/blob/b373cdbc6043a791fb23b3e0f413649458f5e63a/skrifa/scripts/gen_autohint_styles.py#L11-L65) | All 61 script classes, 91 style classes and 213 blue-zone entries in each of the three copies. The check follows UTF-8 pointers, lengths, group and direction fields, combined flags and script references. It also reproduces all 433 generated ranges and matches 5,196 bytes. | Select MIT for Fontations. Preserve FTL for the [FreeType autofit inputs](https://github.com/freetype/freetype/tree/57617782464411201ce7bbc93b086c1b4d7d84a5/src/autofit). |
+| [read-fonts](cargo-samples-8.md#retained-sources) | All 256 signed instruction lengths match [ttinterp.c](https://github.com/freetype/freetype/blob/57617782464411201ce7bbc93b086c1b4d7d84a5/src/truetype/ttinterp.c#L1137-L1157) including both negative lengths. The source projection preserves `opcode.rs`. | Keep MIT and FTL. The table describes TrueType instructions. The edited decoder tests are separate from these data. |
+
+**Autofit sources.** At the cited FreeType revision the ten enabled
+features in `afcover.h`, 60 scripts from `afscript.h`, 332 input ranges
+from `afranges.c` and 211 blue-zone entries from `afblue.dat` agree
+with the generator. Count optional Indic, CJK and vertical CJK entries.
+Skrifa uses `LAOO` for `LAO`, escapes the Mongolian joiners and uses
+its own flag values. The first covering script wins for overlapping
+ranges. Only marks within that script's coverage receive its non-base
+bit. The 2013–2023 copyright and license paragraphs from all five
+autofit inputs including `afblue.h` agree after removing comment
+prefixes with the shared notice at lines 1151–1158 of
+[data-followup.md](../../rust/audit/notices/data-followup.md).
+Retain this text, the 1996–2023 credit for `ttinterp.c`, the change
+descriptions, both binary credits including [samples-8.md](../../rust/audit/notices/samples-8.md#freetype)
+and the [unaltered FreeType License](cargo-notice-freetype.md).
+
+**Separate script addition.** [Fontations added Nyiakeng Puachue Hmong](https://github.com/googlefonts/fontations/commit/dbabf02a92581042e552edcb1cb8fcb5e758bea5)
+with two blue-zone entries and one range. The historical generator
+agrees with the crate after changing three Rust visibility declarations.
+The [workspace grant](https://github.com/googlefonts/fontations/blob/dbabf02a92581042e552edcb1cb8fcb5e758bea5/Cargo.toml#L19-L21)
+offers MIT. The [upstream copyright change](https://github.com/googlefonts/fontations/commit/8bb3567cd58c4595497db7e975d9f68c99d8b198)
+replaced Colin Rothfels with Fontations Developers in the 2019 line.
+The rest of the MIT text is byte-identical. Both installed grants
+match the updated upstream text. Keep the current credit for these
+inputs. The whole editor retains `NOASSERTION`. The table checks
+do not establish ownership of all inlined font and graphics code.
+
+### Repeat the Fontations checks
+
+Use Linux with Bash, Python 3.13, curl and GNU coreutils. Set `archives`
+to the [verified Actions directory](candidate-35097ab0.md#verify-the-transfer)
+or the original private transfer ZIP. From the observer checkout run
+
+```bash
+set -euo pipefail
+umask 077
+m=tools/rust-qa/prototype/msi
+inputs=$(mktemp -d)
+revision=35097ab0763ca096a4f72f31693caed26507bf6c
+ft=https://raw.githubusercontent.com/freetype/freetype/57617782464411201ce7bbc93b086c1b4d7d84a5/src
+for name in afcover.h afscript.h afranges.c afblue.h afblue.dat; do
+  curl -fsSL "$ft/autofit/$name" -o "$inputs/$name"
+done
+curl -fsSL "$ft/truetype/ttinterp.c" -o "$inputs/ttinterp.c"
+fontations=https://raw.githubusercontent.com/googlefonts/fontations
+old="$fontations/dbabf02a92581042e552edcb1cb8fcb5e758bea5"
+curl -fsSL "$old/skrifa/scripts/gen_autohint_styles.py" -o "$inputs/old-gen_autohint_styles.py"
+curl -fsSL "$old/skrifa/Cargo.toml" -o "$inputs/old-Cargo.toml"
+curl -fsSL "$old/Cargo.toml" -o "$inputs/old-workspace.toml"
+curl -fsSL "$old/LICENSE-MIT" -o "$inputs/old-LICENSE-MIT"
+curl -fsSL "$fontations/8bb3567cd58c4595497db7e975d9f68c99d8b198/LICENSE-MIT" -o "$inputs/updated-LICENSE-MIT"
+curl -fsSL https://static.crates.io/crates/skrifa/skrifa-0.44.0.crate -o "$inputs/skrifa.crate"
+curl -fsSL https://static.crates.io/crates/read-fonts/read-fonts-0.41.0.crate -o "$inputs/read-fonts.crate"
+python3.13 -IB -m unittest discover -s "$m" -p test_editor_rights.py
+for pass in 1 2; do
+  python3.13 -IB "$m/editor_rights.py" "$archives" "$revision" "$inputs" > "$inputs/$pass.json"
+done
+cmp "$inputs/1.json" "$inputs/2.json"
+echo "39e8491425f6b5836e9f15db6f431cfcdbb1685c3d8cea972407bd1142661220  $inputs/1.json" | sha256sum --strict -c -
+```
+
+Expect eight passing tests and matching outputs. For another pair
+supply its full revision and use its own authenticated archive list
+with `--manifest`. Repeat the comparison against those packages.
+Keep the resulting report and digest separate from this baseline.

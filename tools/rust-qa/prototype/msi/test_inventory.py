@@ -192,7 +192,9 @@ class ProcessGuardInventory(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'creator'):
                     inventory.verify_candidate(*args)
             read.side_effect = [summary + '\nApplication: ' + CREATOR, self.external(['msiinfo', 'tables'])]
-            inventory.verify_candidate(*args)
+            with patch('validation_readback.check_database') as verify:
+                inventory.verify_candidate(*args)
+                verify.assert_called_once_with(self.msi, 'x64')
             recipe.assert_called_with(self.portable.parent, 'x64', self.recipe['revision'], self.guard, private=True)
 
     def test_guard_dll_receipt_and_source_inventory(self):

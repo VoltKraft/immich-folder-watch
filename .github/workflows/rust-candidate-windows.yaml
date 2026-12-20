@@ -311,10 +311,11 @@ jobs:
         if: matrix.arch == 'x64'
         run: python3 -B -m unittest discover -s tools/rust-qa/prototype/shipping-handover/windows -p test_first_registration.py
 
-      - name: Verify upgrade detection, process refusal and every installed file
+      - name: Verify the WiX database, upgrade detection, process refusal and every installed file
         shell: bash
         run: |
           python3 -B -m unittest discover -s tools/rust-qa/prototype/msi -p test_inventory.py
+          python3 -B -m unittest discover -s tools/rust-qa/prototype/msi -p test_validation_readback.py
           python3 -B -m unittest discover -s tools/rust-qa/prototype/msi -p test_process_guard.py
           python3 -B -m unittest discover -s tools/rust-qa/prototype/offline -p test_notice_inventory.py
           jq -e --arg revision "$GITHUB_SHA" --arg arch "$ARCH" \
@@ -336,6 +337,10 @@ jobs:
             .binding.synthetic == true and .binding.installed == false and .signed == false
             and .binding.compilerFiles == 34 and .binding.compilerSha256 == $product[0].sourceBinder.compilerSha256
             and .sourceSha256 == $product[0].sourceBinder.sourceSha256 and $product[0].sourceBinder.host == "x64"
+            and .generatorSha256 == $product[0].sourceBinder.generatorSha256
+            and (.binding.targets | length) == 2
+            and all(.binding.targets[]; .tables.validationRows == 106 and .tables.descriptions == 0
+                    and .tables.comment == "Immich Folder Watch private setup")
             and (.package.files | length) == 179 and .package.sha256 == .package.repeatedSha256
             and .package.sha256 == $product[0].sdkSha256' artifacts/linked/sdk.json
           cmp <(jq -S .processGuard artifacts/linked/build.json) <(jq -S . artifacts/payload/process-guard/compiler.json)

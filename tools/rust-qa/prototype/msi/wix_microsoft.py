@@ -17,9 +17,8 @@ finally:
 
 
 RECEIPT = '90bde8826232d2240f7e10164ae86b43d03fad1aed74f1100ef61699109ad43a'
-# The two independent receipt files have identical Windows binding evidence,
-# including CRLF template hashes, target MSIs, payloads and transaction order.
-BINDING = '30ebca6211046c2e8319ac251d5b6fb6057ebb92ced48bd9e2e532ad2379baf3'
+# Synthetic Windows links at 0e3c3fb4 include the comment and validation checks.
+BINDING = '8978f65ed337ed0b9b7bef8a88fdc8aecd7ebd9e9f0430effab0329be2973268'
 TERMS = '7f6839a61ce892b79c6549e2dc5a81fdbd240a0b260f8881216b45b7fda8b45d'
 NOTICES = {'10.0.401': 'deb4427a295e1ed474b0d81c5a0d972c1b550b9a715cda939cdfa9236b1b418f',
            '6.0.428': 'd5db0ed54363e40717ae09e746dec99ad5b09223cc1273bb870703176dd226b7'}
