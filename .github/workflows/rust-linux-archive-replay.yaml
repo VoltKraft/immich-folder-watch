@@ -1,4 +1,4 @@
-name: Reconstruct the private Linux x64 package from archived sources
+name: Reconstruct Linux x64 from filtered archived sources
 
 on:
   push:
@@ -9,6 +9,7 @@ on:
 
 permissions:
   actions: read
+  contents: read
 
 jobs:
   reconstruct:
@@ -25,28 +26,50 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Fetch only the original x64 input archive from run 50667456778
+      - name: Fetch the original x64 input archive from run 50667456778 and two reviewed filter files
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd "$RUNNER_TEMP"
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17382729170/zip" > inputs.zip
           echo 'fe4bdb4ef1df4b534fafa38f502ac096e3231ebaeda6a87cf8018693dba9c6d4  inputs.zip' | sha256sum --strict --check
+          observer=f6ce0b79d273bb1fb6c2184d42cec4617347fc8d
+          for name in base64_projection.py base64-recipient.patch; do
+            gh api -H 'Accept: application/vnd.github.raw+json' \
+              "repos/$GITHUB_REPOSITORY/contents/tools/rust-qa/prototype/offline/$name?ref=$observer" > "$name"
+          done
+          sha256sum --strict --check - <<'FILTER'
+          6baaf8565525760f607c9917fb75206192dc5334ee189a40d0387bb2f0d899cd  base64_projection.py
+          f94e459327b1ad9375db34792a3a1cdeb6578f651a668cd2db325d1f9aab142b  base64-recipient.patch
+          FILTER
 
-      - name: Restore one Git commit and the original crate and font caches
+      - name: Restore one Git commit and stage only the filtered crate and font caches
         run: |
           test "$PWD" = "$GITHUB_WORKSPACE"
           test -z "$(ls -A)"
           kit="$RUNNER_TEMP/inputs/candidate"
-          unzip -q "$RUNNER_TEMP/inputs.zip" 'candidate/*' -d "$RUNNER_TEMP/inputs"
+          unzip -q "$RUNNER_TEMP/inputs.zip" 'candidate/*' combined-profile/runs/candidate/inventory.json -d "$RUNNER_TEMP/inputs"
           (cd "$kit" && sha256sum --strict --check --ignore-missing SHA256SUMS)
           git init --quiet --template=
           printf '%s\n' "$REVISION" > .git/shallow
           git index-pack --stdin < "$kit/project.pack"
           git checkout --quiet --detach "$REVISION"
           git fsck --full --no-dangling
-          tar -xf "$kit/originals.tar"
           git diff --exit-code HEAD
+          # Keep the original archive and filter program outside the offline build.
+          helper="$RUNNER_TEMP/filter"
+          mkdir -p "$helper/prototype/offline"
+          cp "$RUNNER_TEMP/base64_projection.py" "$helper/prototype/offline/"
+          cp tools/rust-qa/{kit_sources.py,kit-sources.json} "$helper/"
+          ln -s "$PWD/tools/rust-qa/yaml" "$helper/"
+          /usr/bin/python3 -IB "$helper/prototype/offline/base64_projection.py" "$kit/originals.tar" \
+            "$RUNNER_TEMP/inputs/combined-profile/runs/candidate/inventory.json" "$RUNNER_TEMP/projected.tar" \
+            > "$RUNNER_TEMP/projection.json"
+          echo "ea33fe3cb60640bcd7306bb6c80e68868c318432c08007b9696402f51d90513e  $RUNNER_TEMP/projected.tar" | sha256sum --strict --check
+          git apply --check "$RUNNER_TEMP/base64-recipient.patch"
+          git apply "$RUNNER_TEMP/base64-recipient.patch"
+          tar -xf "$RUNNER_TEMP/projected.tar"
+          echo "2f882cd974de201e9015dfef84513ac3eb3c240c377b983fb08dee23352d9a2b  $CARGO_HOME/registry/cache/reviewed/base64-0.23.1.crate" | sha256sum --strict --check
           test ! -e "$REVIEW"
           test ! -e "$OUT"
           mkdir tools/rust-qa/gui/artifacts
@@ -95,6 +118,7 @@ jobs:
           /usr/bin/python3 -B -c 'import runpy; runpy.run_path("tools/codeql-rust/stage.py")["prepare_gui"](False)'
           /usr/bin/python3 -B tools/rust-qa/native-notice-input.py cache
           /usr/bin/python3 -B tools/rust-qa/combined-profile/run.py --output "$review"
+          echo "f98e315e204ba42c76f2cec6d4e75c76f8c10fdb506bcf678549ff72263464d2  $review/inventory.json" | sha256sum --strict --check
           proto=tools/rust-qa/prototype
           /usr/bin/python3 -B "$proto/build_linux.py" "$revision" --arch x86_64 --consumer \
             --replay-stage "ifw-prototype-build-${revision:0:8}" \

@@ -101,3 +101,22 @@ also completed compilation, packaging, import and relinking.
 editor and an actual independent recipient's access remain open.
 This job tests the original archive. It cannot establish the adequacy of
 the [eventual source offer](source-duties-e2845a6c.md).
+
+## Filtered Ubuntu check
+
+The [current replay](../../.github/workflows/rust-linux-archive-replay.yaml)
+tests the [filtered inputs](base64-projection-e2845a6c.md) on Ubuntu 24.04.
+It downloads the same original archive and two digest-pinned review files
+from observer `f6ce0b79`. Only the preparation uses the unfiltered TAR
+and the stored inventory. The build namespace has neither input. It
+receives the projected cache and the patched loaders, recreates the
+inventory and requires the original hashes for all three outputs and the
+modified protocol check. No files are uploaded. Preserve the preparation
+record separately from the original manifest. The manifest authenticates
+the acquisition TAR, while the projected TAR has its own check.
+
+Local execution of the restore step initially exposed a missing
+`kit-sources.json` beside the helper. The corrected step passed with
+the archived Git pack and matched both the projected TAR and crate
+hashes. The hosted result is pending. To repeat the original unfiltered
+comparison, use the recipe pinned in [the VM procedure](#repeat-without-actions).

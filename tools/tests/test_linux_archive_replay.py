@@ -1,5 +1,6 @@
 """Constrain the private offline build to the original archive and measured outputs."""
 from pathlib import Path
+import hashlib
 import re
 import shutil
 import subprocess
@@ -48,14 +49,35 @@ class ArchivedLinuxBuildTests(unittest.TestCase):
         self.assertIn('permissions:\n  actions: read\n', trigger)
         self.assertNotRegex(SOURCE, r': write|actions/(checkout|cache)|gh (release|workflow)|--fetch')
         self.assertEqual(jobs.count('github.token'), 1)
-        self.assertEqual(jobs.count('gh api '), 1)
+        self.assertEqual(jobs.count('gh api '), 2)
         self.assertEqual(re.findall(r'^ +REVISION: (.+)$', jobs, re.M), [ARCHIVED])
         pin = INPUTS[ARCHIVED]
-        self.assertIn(f'Fetch only the original x64 input archive from run {pin.run}\n', jobs)
+        self.assertIn(f'Fetch the original x64 input archive from run {pin.run} and two reviewed filter files\n', jobs)
         self.assertIn(f'gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/{pin.artifact}/zip" > inputs.zip\n'
                       f"          echo '{pin.sha256}  inputs.zip' | sha256sum --strict --check\n", jobs)
         self.assertLess(jobs.index(pin.sha256), jobs.index('unzip '))
         self.assertLess(jobs.index('git index-pack'), jobs.index('bash tools/rust-qa/install-toolchain.sh'))
+
+    def test_filter_and_reader_are_pinned_before_use_and_only_filtered_sources_enter_build(self):
+        fetch, restore = SOURCE.split('      - name: Restore one Git commit')
+        self.assertIn('observer=f6ce0b79d273bb1fb6c2184d42cec4617347fc8d', fetch)
+        self.assertIn('offline/$name?ref=$observer', fetch)
+        self.assertIn('for name in base64_projection.py base64-recipient.patch; do', fetch)
+        for name in ('base64_projection.py', 'base64-recipient.patch'):
+            data = (ROOT / 'tools/rust-qa/prototype/offline' / name).read_bytes()
+            self.assertIn(f'{hashlib.sha256(data).hexdigest()}  {name}\n', fetch)
+        self.assertNotIn('github.token', restore)
+        self.assertIn('cp tools/rust-qa/{kit_sources.py,kit-sources.json} "$helper/"', restore)
+        self.assertEqual(re.findall(r'tar -xf (.*)', restore), ['"$RUNNER_TEMP/projected.tar"'])
+        self.assertLess(restore.index('ea33fe3cb60640bcd7306bb6c80e68868c318432c08007b9696402f51d90513e'),
+                        restore.index('tar -xf'))
+        self.assertIn('git apply "$RUNNER_TEMP/base64-recipient.patch"', restore)
+        self.assertLess(restore.index('2f882cd974de201e9015dfef84513ac3eb3c240c377b983fb08dee23352d9a2b'),
+                        restore.index('bwrap --unshare-all'))
+        offline = restore.split("<<'OFFLINE'\n")[1].split('\n          OFFLINE')[0]
+        self.assertNotIn('RUNNER_TEMP', offline)
+        self.assertLess(offline.index('f98e315e204ba42c76f2cec6d4e75c76f8c10fdb506bcf678549ff72263464d2'),
+                        offline.index('build_linux.py'))
 
     def test_rebuild_uses_the_archived_sources_and_independent_output_pins(self):
         block = SOURCE.split("<<'OFFLINE'\n", 1)[1].split('\n          OFFLINE', 1)[0]
