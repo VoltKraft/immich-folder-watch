@@ -73,7 +73,9 @@ class Drive:
     def attach(self):
         require_private()
         assert self.bound is None and mount_id(self.slot) == self.base and not list(self.slot.iterdir())
-        subprocess.run(['mount', '-n', '--bind', self.medium, self.slot], check=True)
+        # util-linux's newer mount API can reject a bind inside a private user namespace.
+        subprocess.run(['mount', '-n', '--bind', self.medium, self.slot], check=True,
+                       env={**os.environ, 'LIBMOUNT_FORCE_MOUNT2': 'always'})
         self.bound = mount_id(self.slot)
         assert self.bound != self.base and (self.slot/'Camera').samefile(self.camera)
         return self.bound

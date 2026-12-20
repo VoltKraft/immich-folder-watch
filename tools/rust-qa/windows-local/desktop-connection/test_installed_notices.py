@@ -28,14 +28,17 @@ class InstalledCredits(unittest.TestCase):
             for n in range(10):
                 (installed / str(n)).write_bytes(b'fixture')
             notices = installed / 'third-party-notices.zip'
-            values = dict(revision=disc.DIVISION_REVISION, productCode='{F1C88DA4-F61B-577C-8FC6-FE87C4E0C8BC}',
-                          sdkSha256=disc.SOURCE_SDK, sourceBinder=disc.SOURCE_BINDER, version='0.2.2511',
+            values = dict(revision=disc.TEXT_REVISION, productCode='{91359850-DF57-5C17-BF42-18E7717444E2}',
+                          sdkSha256=disc.TEXT_SDK, sourceBinder=disc.TEXT_BINDER, version='0.2.2518',
                           architecture='x64', applicationTarget='x86_64-pc-windows-gnullvm',
+                          processGuard=dict(revision=disc.TEXT_REVISION), templateSha256=disc.TEXT_TEMPLATE,
                           eventMessages=dict(name=dll.name, sha256=disc.sha(dll)))
             root_dir = disc.HERE.parents[3]
             extra = runpy.run_path(str(root_dir/'tools/rust-qa/prototype/gnullvm_notices.py'))['HASHES']
             division = 'docs/rust/windows-division-notice.txt'
-            for fault in ('none', 'missing', 'changed', 'ambiguous', 'missing-runtime', 'changed-llvm',
+            receipt_faults = ('old-sdk', 'old-compiler', 'missing-generator', 'wrong-generator', 'old-guard', 'old-template',
+                              'unexpected-util', 'extra-binder', 'wrong-creator', 'wrong-source')
+            for fault in ('none', *receipt_faults, 'missing', 'changed', 'ambiguous', 'missing-runtime', 'changed-llvm',
                           'missing-rust', 'changed-tlp', 'missing-division', 'changed-division',
                           'ambiguous-division', 'renamed-division', 'missing-index', 'unlisted', 'duplicate-line'):
                 with self.subTest(fault=fault):
@@ -79,7 +82,28 @@ class InstalledCredits(unittest.TestCase):
                             if crate == 'vello' and fault == 'ambiguous':
                                 archive.writestr('repository/' + path.upper(), contents)
                     values['files'] = {p.name: disc.sha(p) for p in installed.iterdir()}
-                    (root / 'build.json').write_text(json.dumps(values), encoding='utf-8')
+                    record = dict(values, sourceBinder=disc.TEXT_BINDER.copy())
+                    if fault == 'old-sdk':
+                        record['sdkSha256'] = disc.SOURCE_SDK
+                    if fault == 'old-compiler':
+                        record['sourceBinder']['compilerSha256'] = disc.SOURCE_BINDER['compilerSha256']
+                    if fault == 'missing-generator':
+                        del record['sourceBinder']['generatorSha256']
+                    if fault == 'wrong-generator':
+                        record['sourceBinder']['generatorSha256'] = '0' * 64
+                    if fault == 'old-guard':
+                        record['processGuard'] = dict(revision=disc.DIVISION_REVISION)
+                    if fault == 'old-template':
+                        record['templateSha256'] = '0' * 64
+                    if fault == 'unexpected-util':
+                        record['utilSha256'] = '0' * 64
+                    if fault == 'extra-binder':
+                        record['sourceBinder']['other'] = 'unexpected'
+                    if fault == 'wrong-creator':
+                        record['sourceBinder']['creator'] = 'other'
+                    if fault == 'wrong-source':
+                        record['sourceBinder']['sourceSha256'] = '0' * 64
+                    (root / 'build.json').write_text(json.dumps(record), encoding='utf-8')
                     result = subprocess.run(
                         [PWSH, '-NoProfile', '-NonInteractive', '-File', disc.HERE / disc.INSTALLED_CHECK],
                         cwd=root, env=dict(os.environ, ProgramFiles=work, CommonProgramFiles=work, HOME=work),
@@ -89,4 +113,5 @@ class InstalledCredits(unittest.TestCase):
                         self.assertEqual(result.stdout.strip(), 'All twelve installed files match the verified build receipt.')
                     else:
                         self.assertNotEqual(result.returncode, 0)
-                        self.assertIn('installed attribution', result.stderr)
+                        expected = 'installer receipt' if fault in receipt_faults else 'installed attribution'
+                        self.assertIn(expected, result.stderr)

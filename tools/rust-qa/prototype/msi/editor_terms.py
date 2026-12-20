@@ -370,9 +370,8 @@ def linked_functions(work, image, compiler):
     require(len(offsets) == len(set(offsets)), 'Duplicate editor function address')
     evidence = dict(imageSha256=digest(image), checkedLibraries=checked, functions=groups,
                     directContributors=contributors(folder, compiler, mapped))
-    if compiler['revision'] == '35097ab0763ca096a4f72f31693caed26507bf6c':
-        expected = {'x86_64': '0a46a27f48bf0cf6d202f39d92c9484e06b23bee45121e11f1f0d60d12cb8c08',
-                    'aarch64': '34493e299592e63e329580f5e2fe62b248203aa4c204be0e0fbc5e695b7edf78'}
+    expected = CODE_EVIDENCE.get(compiler['revision'])
+    if expected is not None:
         require(digest(encode(evidence)) == expected[architecture], 'Different editor link observations')
     return evidence
 
@@ -407,9 +406,26 @@ def compare(directory, report, work=None):
 # Re-link only the recorded, independently rebuilt pair. Additional roots
 # keep otherwise unused functions observable without running either image.
 REVISION = '35097ab0763ca096a4f72f31693caed26507bf6c'
+WIX_TEXT_REVISION = '6860e9607a6d1a4e52ca5ead4f8699ad35b927c0'
+CODE_EVIDENCE = {
+    REVISION: {
+        'x86_64': '0a46a27f48bf0cf6d202f39d92c9484e06b23bee45121e11f1f0d60d12cb8c08',
+        'aarch64': '34493e299592e63e329580f5e2fe62b248203aa4c204be0e0fbc5e695b7edf78',
+    },
+    WIX_TEXT_REVISION: {
+        'x86_64': '42e7ec984d98e9018df7e98e01741f2fc23d38c1a36c1966f639b150729c4c6a',
+        'aarch64': '9e7eaf0b6c3c2d9d23b5882484574a446f1cc1a136c7e4792c7ca3e2830c44bb',
+    },
+}
 CONTROL_RECEIPTS = {
-    'x64': 'a514feb0b022e092edee1b18d0549479507c596b97b6c516864a50546948dfdc',
-    'arm64': '4f7df0580158c4369403c19fd7e1ee6b37b4ed20fb727060167c2f5272922f25',
+    REVISION: {
+        'x64': 'a514feb0b022e092edee1b18d0549479507c596b97b6c516864a50546948dfdc',
+        'arm64': '4f7df0580158c4369403c19fd7e1ee6b37b4ed20fb727060167c2f5272922f25',
+    },
+    WIX_TEXT_REVISION: {
+        'x64': '5785a79ddd34d8b426f18b150b9e2c9f5915bf4fbc2c55c02ac904f17cd65a5e',
+        'arm64': 'cc09c8609f60995231e7e159e633c028a5e09ce67a8a47a28ff1bd40e4d8201d',
+    },
 }
 CONTROL_SOURCES = {
     'skrifa-0.44.0/src/string.rs': 'fbba9ff97a74a3425ffd6489fd5c5c08a786f1be8336ba99af17f89f476de951',
@@ -443,8 +459,16 @@ def language_table(address, data, rows):
     return matches
 
 
+def compiler_receipt(raw, revision, label):
+    require(revision in CONTROL_RECEIPTS and label in CONTROL_RECEIPTS[revision]
+            and digest(raw) == CONTROL_RECEIPTS[revision][label], 'Different editor control receipt')
+    compiler = json.loads(raw)
+    require(compiler['revision'] == revision, 'Different editor control revision')
+    return compiler
+
+
 @contextmanager
-def editor_link(work, label):
+def editor_link(work, label, revision):
     """Unpack only the pinned editor inputs and validate the linker and argument list."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'offline/windows'))
     try:
@@ -453,12 +477,11 @@ def editor_link(work, label):
         sys.path.pop(0)
     work = work.resolve()
     receipt_data = (work.parent / 'result/prototype-desktop/compiler.json').read_bytes()
-    require(digest(receipt_data) == CONTROL_RECEIPTS[label], 'Different editor control receipt')
-    compiler = json.loads(receipt_data)
+    compiler = compiler_receipt(receipt_data, revision, label)
     target = compiler['target']
     arch = target.split('-')[0]
     linker = work / 'llvm/bin/lld'
-    require(probe.sha(linker) == probe.LLD and compiler['revision'] == REVISION, 'Different control inputs')
+    require(probe.sha(linker) == probe.LLD, 'Different control inputs')
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         files = set(probe.unpack(work / (arch + '-desktop/link.tar'), root))
@@ -468,10 +491,10 @@ def editor_link(work, label):
         yield compiler, linker, root, files, args, binary
 
 
-def control(work, label, rows):
+def control(work, label, rows, revision):
     """Compare original and positive-control links in a disposable directory outside the rebuild."""
     evidence = {}
-    with editor_link(work, label) as (compiler, linker, root, files, args, binary):
+    with editor_link(work, label, revision) as (compiler, linker, root, files, args, binary):
         target = compiler['target']
         symbols = []
         for crate, endings in ROOTS.items():
@@ -499,7 +522,8 @@ def control(work, label, rows):
     return evidence
 
 
-def controls(directories):
+def controls(directories, revision):
+    receipts = CONTROL_RECEIPTS[revision]
     sources = {n: (ROOT / GUI / n).read_bytes() for n in CONTROL_SOURCES}
     require({n: digest(data) for n, data in sources.items()} == CONTROL_SOURCES, 'Different control sources')
     rows = [(int(k, 0), tag) for k, tag in re.findall(rb'(?m)^    \((\w+), "([^"]+)"\),',
@@ -508,16 +532,17 @@ def controls(directories):
     caller = ROOT / 'tools/rust-qa/gui/artifacts/text/epaint/src/text/font_data.rs'
     require(digest(caller.read_bytes()) == '4020e025278131d8327e8c81d3853a9a0d47bf3087a54457bfcd1ef46fb1baf1',
             'Different epaint language caller')
-    return dict(revision=REVISION, sources=CONTROL_SOURCES, receipts=CONTROL_RECEIPTS, skiaRows=len(rows),
+    return dict(revision=revision, sources=CONTROL_SOURCES, receipts=receipts, skiaRows=len(rows),
                 fontCallerSha256=digest(caller.read_bytes()),
-                targets={k: control(w, k, rows) for k, w in zip(CONTROL_RECEIPTS, directories, strict=True)},
+                targets={k: control(w, k, rows, revision) for k, w in zip(receipts, directories, strict=True)},
                 distributionApproved=False)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--control-work', nargs=2, type=Path, metavar=('X64', 'ARM64'),
-                        help='Only run the two independent reachability checks for 35097ab0')
+                        help='Only run the two independent reachability checks')
+    parser.add_argument('--revision', choices=CONTROL_RECEIPTS, help='Product revision for --control-work')
     parser.add_argument('archives', type=Path, nargs='?')
     parser.add_argument('review', type=Path, nargs='?')
     parser.add_argument('--link-work', nargs=2, type=Path, metavar=('X64', 'ARM64'),
@@ -525,9 +550,11 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if args.control_work:
         if args.archives or args.review or args.link_work:
-            parser.error('Use --control-work alone')
-        sys.stdout.buffer.write(encode(controls(args.control_work)))
+            parser.error('Use --control-work with only an optional --revision')
+        sys.stdout.buffer.write(encode(controls(args.control_work, args.revision or REVISION)))
         sys.exit(0)
+    if args.revision:
+        parser.error('Only --control-work accepts --revision. The comparison uses the review revision.')
     if not (args.archives and args.review):
         parser.error('Supply archives and review')
     work = dict(zip(('x64', 'arm64'), args.link_work)) if args.link_work else None

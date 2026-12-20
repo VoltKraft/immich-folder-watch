@@ -1,9 +1,9 @@
 # Remove and reconnect a private Linux camera folder
 
 Use the extracted Linux x64 package at
-[`35097ab0`](../../../../../docs/rust/candidate-checks.md#gnome-at-35097ab0).
-The observer also accepts the historical `c77a5a00`, `af03720d` and
-`07e3a7ef` pairs. It selects the two expected hashes using the package's
+[`6860e960`](../../../../../docs/rust/candidate-checks.md#gnome-at-6860e960).
+The observer also accepts the historical `35097ab0`, `c77a5a00`,
+`af03720d` and `07e3a7ef` pairs. It selects the two expected hashes using the package's
 `REVISION.txt`. The trial drives the
 [ordinary editor on a private GNOME desktop](../../gnome_desktop.py).
 The Documents cases use a real [directory grant](../gnome_trial.py) and
@@ -26,7 +26,7 @@ two commands after the assignments need neither a desktop nor a network.
 
 ```sh
 tests=tools/rust-qa/prototype/flatpak/mount-check
-base=artifacts/rust/prototype/35097ab0763ca096a4f72f31693caed26507bf6c/cloud-50623587776
+base=artifacts/rust/prototype/6860e9607a6d1a4e52ca5ead4f8699ad35b927c0/cloud-50641816357
 # Use the freshly extracted directory from the GNOME procedure above.
 exe="$bin/immich-folder-watch"
 provider=artifacts/rust/portal-reference-build/sdk-flock-03/build/document-portal/xdg-document-portal
@@ -40,6 +40,12 @@ python3 -B "$tests/run.py" --mode documents --patched-documents "$provider" \
     --exe "$exe" --output "$results/mount-documents-01"
 python3 -B "$tests/run.py" --mode stock-38 --exe "$exe" --output "$results/mount-stock-01"
 ```
+
+The bind command selects `LIBMOUNT_FORCE_MOUNT2=always` inside the
+private namespace. This keeps util-linux on the compatible `mount(2)`
+interface for this child only. A failed mount stops the trial.
+Expect `probeOnly=true`, two different mount IDs, a detached path
+and the original file identity after reattachment.
 
 Each desktop run uses a temporary home, private session bus, private
 mount namespace and a network namespace with only loopback. The API peer

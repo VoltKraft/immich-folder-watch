@@ -1,4 +1,4 @@
-"""Reconcile color, codec and arithmetic contributions in the original 35097ab0 editors."""
+"""Reconcile color, codec and arithmetic contributions in two pinned editor pairs."""
 import argparse
 import json
 from pathlib import Path
@@ -8,7 +8,8 @@ import sys
 
 if __name__ == '__main__':
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-from editor_terms import CONTROL_RECEIPTS, GUI, NOTICES_DIR, REVISION, ROOT, section, strings
+from editor_terms import CONTROL_RECEIPTS, GUI, NOTICES_DIR, REVISION, ROOT, WIX_TEXT_REVISION
+from editor_terms import compiler_receipt, section, strings
 from license_review import EDITOR, NOTICES, UNKNOWN, archive, digest, encode, receipt, require
 
 
@@ -27,8 +28,12 @@ SOURCES = {
 }
 CREDITS = ['data-followup.md', 'data-supplement.md', 'ports-supplement.md', 'rust-runtime-credits.txt',
            'simd-adler32-0.3.10-Chromium-header', 'simd-adler32-0.3.10-Chromium-BSD']
-REVIEW = 'b234c35a107c897b4f678d5319b21537d1d7785b71f00df355761fb766e2c400'
-LINKS = '139fd94294d7fa7c107fd99be9240e85615c93424920f2194aca21acd11ecb76'
+REPORTS = {
+    REVISION: ('b234c35a107c897b4f678d5319b21537d1d7785b71f00df355761fb766e2c400',
+               '139fd94294d7fa7c107fd99be9240e85615c93424920f2194aca21acd11ecb76'),
+    WIX_TEXT_REVISION: ('dc3a37edc96893e1dc648bb2158aaeb030cae05c4694dc0c727799fc170abc29',
+                        '442cdec84a38961733bb4df61748cc30db8be25bf2db6740a8bb4c8167f50421'),
+}
 
 
 def code_symbols(image, start, count, text_index, text_size):
@@ -114,7 +119,7 @@ def selections(label, features):
     require(features['image'] == ['bmp', 'png'] and 'unstable' not in features['png']
             and 'std' in features['dpi'] and 'nightly' not in features['simd-adler32'],
             'Recheck conditional editor sources')
-    require(label in CONTROL_RECEIPTS, 'Wrong editor architecture')
+    require(label in ('x64', 'arm64'), 'Wrong editor architecture')
     arm = label == 'arm64'
     return dict(cssNames='MIT AND LicenseRef-W3C-2023', oklab='MIT', imageBmpPng='MIT',
                 pngPaeth='MIT', deflateAndCrc='MIT', libmLogarithms='MIT AND SunPro',
@@ -171,14 +176,13 @@ def source_ranges(files, packages, grants):
     return out
 
 
-def review_target(label, payload, prior, link, files):
+def review_target(label, payload, prior, link, files, revision):
     prefix = 'immich-folder-watch-windows-' + label
     with archive(payload) as outer, archive(outer.read(prefix + '.zip')) as inner:
         image, compiler_raw, notices = [inner.read(prefix + '/' + n) for n in (EDITOR, receipt(EDITOR), NOTICES)]
-    compiler = json.loads(compiler_raw)
+    compiler = compiler_receipt(compiler_raw, revision, label)
     target = compiler['target']
-    require(compiler['revision'] == REVISION and digest(compiler_raw) == CONTROL_RECEIPTS[label]
-            and digest(image) == compiler['gnullvm']['replaySha256'] == link['imageSha256'] == prior['openFiles'][EDITOR]
+    require(digest(image) == compiler['gnullvm']['replaySha256'] == link['imageSha256'] == prior['openFiles'][EDITOR]
             and digest(notices) == link['noticesSha256'] == prior['openFiles'][NOTICES], 'Different editor inputs')
     units = compiler['compilerUnits']['units']
     features = {u['package'].split()[0]: u['features'] for u in units if u['package'] in SOURCES
@@ -218,21 +222,23 @@ def review_target(label, payload, prior, link, files):
                 portions=selections(label, features), licenseConcluded=UNKNOWN)
 
 
-def compare(archives, reports):
+def compare(archives, reports, revision):
     """Bind the supplemental findings to the existing MSI readback and original editor links."""
     raw, links = [(reports / n).read_bytes() for n in ('review.json', 'editor-links.json')]
-    require(digest(raw) == REVIEW and digest(links) == LINKS, 'Different MSI review or editor links')
+    review_sha, links_sha = REPORTS[revision]
+    require(digest(raw) == review_sha and digest(links) == links_sha, 'Different MSI review or editor links')
     prior, link = json.loads(raw), json.loads(links)
+    require(prior['revision'] == link['revision'] == revision, 'Different editor report revisions')
     files, hashes = source_files()
-    pins = (ROOT / 'docs/rust/candidate-35097ab0.sha256').read_text().splitlines()
+    pins = (ROOT / f'docs/rust/candidate-{revision[:8]}.sha256').read_text().splitlines()
     result = {}
-    for label in CONTROL_RECEIPTS:
-        name = f'windows-payload-{label}-{REVISION}.zip'
+    for label in CONTROL_RECEIPTS[revision]:
+        name = f'windows-payload-{label}-{revision}.zip'
         payload = (archives / name).read_bytes()
         require(digest(payload) + '  ' + name in pins, 'Different editor payload')
-        result[label] = review_target(label, payload, prior['targets'][label], link['targets'][label], files)
-    return dict(revision=REVISION, targets=result, sources=hashes, reviewSha256=REVIEW,
-                editorLinksSha256=LINKS, distributionApproved=False)
+        result[label] = review_target(label, payload, prior['targets'][label], link['targets'][label], files, revision)
+    return dict(revision=revision, targets=result, sources=hashes, reviewSha256=review_sha,
+                editorLinksSha256=links_sha, distributionApproved=False)
 
 
 def check_link(row, work):
@@ -277,10 +283,11 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('archives', type=Path)
     parser.add_argument('reports', type=Path)
+    parser.add_argument('--revision', choices=REPORTS, default=REVISION)
     parser.add_argument('--check-link', nargs=2, action='append', metavar=('LABEL', 'GNU_BUILD'),
                         help='Also verify a rebuilt x64 or arm64 link and three rustc dependency files')
     args = parser.parse_args()
-    result = compare(args.archives, args.reports)
+    result = compare(args.archives, args.reports, args.revision)
     for label, work in args.check_link or []:
         check_link(result['targets'][label], Path(work))
     sys.stdout.buffer.write(encode(result))

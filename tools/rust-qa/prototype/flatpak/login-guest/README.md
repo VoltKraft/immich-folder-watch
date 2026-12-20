@@ -1,6 +1,6 @@
 # Fedora Workstation login check
 
-Use the x64 Flatpak at [`35097ab0`](../../../../../docs/rust/candidate-checks.md#gnome-at-35097ab0) for the upload shutdown check.
+Use the x64 Flatpak at [`6860e960`](../../../../../docs/rust/candidate-checks.md#gnome-at-6860e960) for the upload shutdown check.
 `56a25007` is excluded because of the earlier shutdown failure.
 Historical controls include `00ef48f4`, `bb98cf11`, `37a79e77`,
 `2d37d918`, `58d54666`, `f6ca516c`, `83b43f00`, `ebfbe9f5`, `9bd98eb0`,
@@ -11,8 +11,8 @@ Historical controls include `00ef48f4`, `bb98cf11`, `37a79e77`,
 [the `bc7b7918` hidden editor build](../../../../../docs/rust/candidate-artifacts.md#windows-hidden-editor-at-bc7b7918),
 [the `d0e8d92e` upload fix](../../../../../docs/rust/candidate-artifacts.md#editor-disconnect-at-d0e8d92e),
 the `bcb582c1` session monitor, the `6db1b8ec` Documents portal fix, the
-`56a25007` recovery path change and the `07e3a7ef` upload fix. Retain the `af03720d` and
-`c77a5a00` bundles for their own upgrade checks.
+`56a25007` recovery path change and the `07e3a7ef` upload fix. Retain the `af03720d`,
+`c77a5a00` and `35097ab0` bundles for their own upgrade checks.
 The original observers and the private output directory stay at `00ef48f4`. The
 [private menu check](../menu-guest/README.md) covers the app grid.
 The [two-profile comparison](../README.md) launches a GNOME login
@@ -69,7 +69,7 @@ archives and the original menu receipt. From the repository root run
 
 ```sh
 qa=tools/rust-qa/prototype/flatpak/login-guest
-python3 -IB -m unittest discover -s "$qa" -p test_login.py -k test_division_candidate
+python3 -IB -m unittest discover -s "$qa" -p test_login.py -k test_database_candidate
 python3 -IB -m unittest discover -s "$qa" -p test_end_upload.py
 ```
 
@@ -84,7 +84,7 @@ evidence in the same locations. Check both sets of detached metadata
 against the signed deployment and verify the OSTree objects before launch.
 
 ```sh
-candidate=35097ab0763ca096a4f72f31693caed26507bf6c
+candidate=6860e9607a6d1a4e52ca5ead4f8699ad35b927c0
 env HOME="$PWD/$out" TMPDIR="$PWD/$out" python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 1
 ```
 
@@ -92,7 +92,8 @@ After independently checking the new package, add one `PACKAGES` entry
 in [sources.py](sources.py). Use the full Git commit as the key. The
 pair contains the SHA-256 of `build.json` followed by the SHA-256 of
 `immich-folder-watch.flatpak`. The two files must be together under
-that commit's `cloud-50623587776/rust-flatpak-x86_64` for `35097ab0`,
+that commit's `cloud-50641816357/rust-flatpak-x86_64` for `6860e960`,
+`cloud-50623587776/rust-flatpak-x86_64` for `35097ab0`,
 `cloud-50553290308/rust-flatpak-x86_64` for `c77a5a00`,
 `cloud-50549451511/rust-flatpak-x86_64` for `af03720d`,
 `cloud-1219/rust-flatpak-x86_64` for `07e3a7ef`,
@@ -237,7 +238,7 @@ or startup in a personal desktop profile.
 
 ## End the session during an upload
 
-Run this additional test on `35097ab0`. The pinned earlier session-end
+Run this additional test on `6860e960`. The pinned earlier session-end
 packages are historical controls. Use the same signed Live image, runtime
 bundles and storage budget. The guest supervisor provides a synthetic peer on its
 own loopback interface. This mode runs without Docker or an application
@@ -259,7 +260,7 @@ Only the automatically created GNOME Live account inside the disposable
 guest is logged out.
 
 ```sh
-candidate=35097ab0763ca096a4f72f31693caed26507bf6c
+candidate=6860e9607a6d1a4e52ca5ead4f8699ad35b927c0
 python3 -IB -m unittest discover -s "$qa" -p 'test_*.py'
 env HOME="$PWD/$out" TMPDIR="$PWD/$out" python3 -IB "$qa/launch.py" \
   --revision "$candidate" --attempt 1 --logout-upload
@@ -267,7 +268,7 @@ env HOME="$PWD/$out" TMPDIR="$PWD/$out" python3 -IB "$qa/launch.py" \
 python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 1 --logout-upload --launch
 ```
 
-The preflight and run directories use the suffix `-logout-upload-35097ab0-01`.
+The preflight and run directories use the suffix `-logout-upload-6860e960-01`.
 Preserve `prepared.json`, `inputs.sha256`, `events.jsonl` and the final
 `verified.json`. Inspect the last confirmed stage if the guest stopped early.
 

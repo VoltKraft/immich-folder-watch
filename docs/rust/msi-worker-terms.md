@@ -1,4 +1,8 @@
-# Windows worker terms at 35097ab0
+# Windows worker terms
+
+The [6860e960 comparison](#worker-requalification-at-6860e960) records
+the latest pair. Earlier measurements and hashes below refer to the
+35097ab0 pair unless otherwise specified.
 
 The [worker](../../rust/apps/immich-folder-watch/Cargo.toml) inherits the
 [workspace](../../rust/Cargo.toml) choice of AGPL-3.0-only. Apply it to
@@ -225,7 +229,7 @@ bwrap --unshare-all --die-with-parent --new-session --clearenv \
 sha256sum "$reports"/worker-{cargo-x64,cargo-arm64,headers}.json
 ```
 
-Expect ten passing tests and these SHA-256 values in command order.
+Expect eleven passing tests and these SHA-256 values in command order.
 
 ```text
 26fd22d2f6cd062a45bf87f819c0a8799f415806a8b009fce5d08294704a5c47
@@ -260,7 +264,7 @@ cmp "$out/1.json" "$out/2.json"
 echo "c124d6ae5d5331ded8a23f3a5fc18cd2e7502eabb60cc27a6a946f4efea191bb  $out/1.json" | sha256sum --strict --check -
 ```
 
-Expect ten passing tests, byte-identical reports and the recorded hash.
+Expect eleven passing tests, byte-identical reports and the recorded hash.
 Both targets must report `licenseConcluded=NOASSERTION`. Any difference
 in the recovered inputs, map coverage or grant decisions stops the check.
 
@@ -349,10 +353,74 @@ cmp "$out/1.json" "$out/2.json"
 echo "cdc17b5a989f4c7f5245c8bf2f72174e84549021e12b335df98c20a7c7626c91  $out/1.json" | sha256sum --strict -c -
 ```
 
-Eight portable tests passed and the two reports matched. For a new
-installer-only build supply its archives and full revision. Use the
-corresponding checked-in archive manifest or pass its independently
-verified path via `--manifest`. Keep the original Cargo evidence.
-The observer rejects a different worker digest or any difference in
-the compiler receipt except the product revision. A different MSI
-has its own report hash. Repeat cabinet readback independently.
+Ten portable tests passed and the two reports matched. Keep the report
+set for each revision separate. The observer now requires the entire
+compiler receipt including the original revision, even if the image
+bytes match another build.
+
+## Worker requalification at 6860e960
+
+Use `6860e9607a6d1a4e52ca5ead4f8699ad35b927c0` and the
+[corresponding archive pins](candidate-6860e960.sha256).
+Do not transfer conclusions from the failed `c8d37c87` build.
+Repeat the [worker input checks](#reproduce-the-worker-checks) with the
+new revision, both independent build directories and a new private
+report directory. Complete the [paired comparison](msi-llvm-review.md)
+for this revision before the last two steps. The first three hashes
+below cover the independently captured Cargo and header reports. Use
+the same observer checkout for each command.
+
+```bash
+set -euo pipefail
+umask 077
+revision=6860e9607a6d1a4e52ca5ead4f8699ad35b927c0
+m=tools/rust-qa/prototype/msi
+python3.13 -IB -m unittest discover -s "$m" -p 'test_worker*.py'
+python3.13 -IB "$m/worker_portions.py" "$archives" "$reports" "$builds" --revision "$revision" > "$reports/worker-portions.json"
+python3.13 -IB "$m/worker_rights.py" "$archives" "$reports" "$revision" > "$reports/worker-rights.json"
+(cd "$reports" && sha256sum --strict -c - <<'SUMS'
+447a285f123606302469ba5b48fc9e1cc5ed6138357e6c1ecbeda661401bae9e  worker-cargo-x64.json
+d7bd841c8035ef4c3defd3dec5b902b9e64039813b0e9119d80dfd09b2b7d477  worker-cargo-arm64.json
+55a3ae1f392abb1abc62391edc5afc8e6a095631afa8d880a407e75497966b72  worker-headers.json
+0671ad021c141223e4e6488d53a0e1a04d4c2c903adb8f066e5273070c9b8b2d  worker-portions.json
+cf5a7d4168f61f9902c1b50e24c00e237842062dd3970d90b74c5957e6cb07ef  worker-rights.json
+SUMS
+)
+```
+
+Expect 32 passing tests and five matching hashes. The worker portion
+command defaults to the historical pair if the revision is omitted.
+Both comparisons can use an independently verified archive list via
+`--manifest` before the new list is checked in.
+
+Both worker hashes changed. Compared with 35097ab0, the file names
+and source hashes in the Rust dependency records, four build outputs
+and twenty sysroot archives matched on each target. Seven Cargo
+archive names and 34 linked archive hashes changed on each. Reusing an
+earlier compiler receipt would therefore give the wrong evidence.
+
+| Worker | SHA-256 | Dependency entries | Compared Rust bytes |
+| --- | --- | ---: | ---: |
+| x64 | `e67377687095b17546ce73123990dc456b3962ec714cc904c491713c3429a772` | 2,037 | 6,725,590 |
+| ARM64 | `0303794d2d4657352c0e5f1a06f4862d17fcb6319059adbfaa8a4df751e4b6f9` | 2,029 | 5,675,508 |
+
+The [direct Rust code comparison](#direct-rust-code-and-generated-data-at-35097ab0)
+found the same contributing Cargo packages and sysroot libraries.
+Three rows in the earlier totals changed.
+
+| Direct contributor | Inputs | Rust objects | Text sections | Mapped bytes | Compared bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| x64 Cargo archives | 66 | 302 | 9,979 | 5,130,366 | 4,731,110 |
+| ARM64 Cargo archives | 64 | 298 | 9,934 | 4,471,500 | 4,016,000 |
+| ARM64 loose application objects | 17 | 17 | 3,097 | 1,575,020 | 1,375,468 |
+
+The size differences in Cargo text occurred in ifw-yaml-assessment
+on both targets and reqwest on x64. The rebuilt workers passed all
+13 x64 and 21 ARM64 header controls, the six SQLite comparisons per
+target and the [table and location checks](#worker-lookup-tables-and-retained-source-locations).
+The eleven functions, 18 x64 and 17 ARM64 locations, and the 72 grant
+members per worker support the same scoped choices. The two compiler
+receipts, MSI hashes and installed notice archives must agree with the
+review of this pair. Keep `NOASSERTION` for both worker files.
+No installation, Windows runtime, recipient delivery or distribution
+approval was tested by these checks.

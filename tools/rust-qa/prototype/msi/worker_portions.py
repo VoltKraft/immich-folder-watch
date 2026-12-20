@@ -1,4 +1,4 @@
-"""Match retained worker code and generated data to the two 35097ab0 installers."""
+"""Match retained worker code and generated data to the reviewed installers."""
 import argparse
 from collections import Counter, defaultdict
 import json
@@ -11,13 +11,18 @@ import tarfile
 if __name__ == '__main__':
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 from editor_terms import section
-from license_review import NOTICES, UNKNOWN, WORKER, archive, digest, encode, receipt, require
+from license_review import NOTICES, UNKNOWN, WORKER, archive, checked, digest, encode, receipt, require
 from windows_attributions import ROOT, VENDOR
-from worker_terms import ARCH, BINDINGS, CARGO, GENERATED
+from worker_terms import ARCH, BINDINGS, GENERATED, MINIMAL_WIX, REVISION, evidence
 
-REVISION = '35097ab0763ca096a4f72f31693caed26507bf6c'
-REVIEW = 'b234c35a107c897b4f678d5319b21537d1d7785b71f00df355761fb766e2c400'
-RESULT = 'c124d6ae5d5331ded8a23f3a5fc18cd2e7502eabb60cc27a6a946f4efea191bb'
+REVIEWS = {
+    REVISION: 'b234c35a107c897b4f678d5319b21537d1d7785b71f00df355761fb766e2c400',
+    MINIMAL_WIX: 'dc3a37edc96893e1dc648bb2158aaeb030cae05c4694dc0c727799fc170abc29',
+}
+RESULTS = {
+    REVISION: 'c124d6ae5d5331ded8a23f3a5fc18cd2e7502eabb60cc27a6a946f4efea191bb',
+    MINIMAL_WIX: '0671ad021c141223e4e6488d53a0e1a04d4c2c903adb8f066e5273070c9b8b2d',
+}
 MACHINES = {'x64': 0x8664, 'arm64': 0xaa64}
 
 
@@ -324,23 +329,28 @@ def scope(label, units, decisions, notices):
     return result
 
 
-def compare(label, work, archives, reports):
+def reports_for(reports, revision, label):
+    require(revision in REVIEWS, 'Unreviewed worker revision')
+    paired = json.loads(checked(reports / 'review.json', REVIEWS[revision]))
+    cargo = json.loads(checked(reports / f'worker-cargo-{label}.json', evidence(revision)[label]))
+    require(paired['revision'] == cargo['revision'] == revision and cargo['target'] == ARCH[label] + '-pc-windows-gnullvm'
+            and paired['distributionApproved'] is False and cargo['distributionApproved'] is False,
+            'Mismatched worker reports')
+    return paired['targets'][label], cargo
+
+
+def compare(label, work, archives, reports, revision, manifest):
     """Connect the worker analysis to the authenticated portable and cabinet records."""
-    raw = (reports / 'review.json').read_bytes()
-    require(digest(raw) == REVIEW, 'Different paired MSI assessment')
-    paired = json.loads(raw)['targets'][label]
-    raw = (reports / ('worker-cargo-' + label + '.json')).read_bytes()
-    require(digest(raw) == CARGO[label], 'Different worker compilation report')
-    cargo = json.loads(raw)
-    name = 'windows-payload-' + label + '-' + REVISION + '.zip'
+    paired, cargo = reports_for(reports, revision, label)
+    name = f'windows-payload-{label}-{revision}.zip'
     raw = (archives / name).read_bytes()
-    pins = (ROOT / 'docs/rust/candidate-35097ab0.sha256').read_text().splitlines()
+    pins = manifest.read_text().splitlines()
     require(digest(raw) + '  ' + name in pins, 'Different original payload')
     prefix = 'immich-folder-watch-windows-' + label
     with archive(raw) as payload, archive(payload.read(prefix + '.zip')) as package:
         image, receipt_raw, credits = [package.read(prefix + '/' + n) for n in (WORKER, receipt(WORKER), NOTICES)]
     compiler = json.loads(receipt_raw)
-    require(compiler['revision'] == cargo['revision'] == REVISION and digest(receipt_raw) == cargo['compilerSha256']
+    require(compiler['revision'] == revision and digest(receipt_raw) == cargo['compilerSha256']
             and paired['openFiles'][WORKER] == digest(image) == cargo['workerSha256']
             and paired['openFiles'][NOTICES] == digest(credits), 'Different compiled worker, receipt or notices')
     with archive(credits) as notices:
@@ -372,9 +382,13 @@ if __name__ == '__main__':
     parser.add_argument('archives', type=Path)
     parser.add_argument('reports', type=Path)
     parser.add_argument('builds', type=Path, help='Parent of build-x64 and build-arm64')
+    parser.add_argument('--revision', choices=REVIEWS, default=REVISION)
+    parser.add_argument('--manifest', type=Path)
     args = parser.parse_args()
-    targets = {label: compare(label, args.builds / ('build-' + label) / 'gnu-build', args.archives, args.reports)
-               for label in ARCH}
-    result = encode(dict(revision=REVISION, pairedReviewSha256=REVIEW, targets=targets, distributionApproved=False))
-    require(digest(result) == RESULT, 'Changed worker contributions or grant evidence')
+    manifest = args.manifest or ROOT / f'docs/rust/candidate-{args.revision[:8]}.sha256'
+    targets = {label: compare(label, args.builds / ('build-' + label) / 'gnu-build', args.archives,
+                              args.reports, args.revision, manifest) for label in ARCH}
+    result = encode(dict(revision=args.revision, pairedReviewSha256=REVIEWS[args.revision],
+                         targets=targets, distributionApproved=False))
+    require(digest(result) == RESULTS[args.revision], 'Changed worker contributions or grant evidence')
     sys.stdout.buffer.write(result)

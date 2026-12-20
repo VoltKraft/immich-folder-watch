@@ -466,6 +466,21 @@ CARGO = {
     'arm64': 'e04fcc192e61706a2ad0ec02d57cfea21ae0634243c9ab366e9c4197aa936f6a',
 }
 HEADERS = 'f83969d2028062d7fc60292b17c2e5eb4dfea3c6e9ebf3d20403b642dd158264'
+REVISION = '35097ab0763ca096a4f72f31693caed26507bf6c'
+MINIMAL_WIX = '6860e9607a6d1a4e52ca5ead4f8699ad35b927c0'
+EVIDENCE = {
+    REVISION: dict(CARGO, headers=HEADERS),
+    MINIMAL_WIX: {
+        'x64': '447a285f123606302469ba5b48fc9e1cc5ed6138357e6c1ecbeda661401bae9e',
+        'arm64': 'd7bd841c8035ef4c3defd3dec5b902b9e64039813b0e9119d80dfd09b2b7d477',
+        'headers': '55a3ae1f392abb1abc62391edc5afc8e6a095631afa8d880a407e75497966b72',
+    },
+}
+
+
+def evidence(revision):
+    require(revision in EVIDENCE, 'Unreviewed worker revision')
+    return EVIDENCE[revision]
 
 
 def header_control(label, objects, control):
@@ -480,7 +495,8 @@ def header_control(label, objects, control):
 
 def cargo_evidence(label, compiler, decisions, report, rust_runtime, headers):
     """Bind the host/target split and the 20 sysroot inputs to the installed worker."""
-    require(digest(encode(report)) == CARGO[label] and digest(encode(headers)) == HEADERS
+    pins = evidence(compiler['revision'])
+    require(digest(encode(report)) == pins[label] and digest(encode(headers)) == pins['headers']
             and report['revision'] == headers['revision'] == compiler['revision']
             and report['workerSha256'] == rust_runtime['imageSha256'] == compiler['sha256']
             and report['compilerSha256'] == digest(encode(compiler)), 'Different worker compilation evidence')

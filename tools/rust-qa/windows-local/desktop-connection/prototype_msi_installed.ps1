@@ -1,13 +1,20 @@
 if (-not [Environment]::Is64BitProcess) { throw "Use 64-bit PowerShell." }
 $ErrorActionPreference = 'Stop'
 $record = Get-Content -LiteralPath .\build.json -Raw | ConvertFrom-Json
-if ($record.revision -ne '35097ab0763ca096a4f72f31693caed26507bf6c' -or
-    $record.productCode -ne '{F1C88DA4-F61B-577C-8FC6-FE87C4E0C8BC}' -or
-    $record.sdkSha256 -ne 'e34cf0f5c7b5d8f9e48558d4e7145a3faf42698dc822e4dc392685cc82448938' -or
+if ($record.revision -ne '6860e9607a6d1a4e52ca5ead4f8699ad35b927c0' -or
+    $record.productCode -ne '{91359850-DF57-5C17-BF42-18E7717444E2}' -or
+    $record.sdkSha256 -ne '2e82a559aa68abc79d296e0640f0c284ca95f887e24b5356b80d9a4e451e9ce0' -or
     $record.sourceBinder.host -ne 'x64' -or
+    $record.PSObject.Properties.Name -contains 'utilSha256' -or
+    @($record.sourceBinder.PSObject.Properties).Count -ne 5 -or
+    $record.sourceBinder.creator -cne 'WiX Dev Build (6.0.2.0)' -or
+    $record.sourceBinder.sourceSha256 -ne '9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30' -or
+    $record.sourceBinder.generatorSha256 -ne '53d3398cb0d43bb597f7cdb1630f43ae87f15d2263e743ba36c4642ac9a21e01' -or
+    $record.processGuard.revision -ne $record.revision -or
+    $record.templateSha256 -ne '9d7e9556451fb2d85b1f70559f46e5a073a7f0eea12332a46d62dc80903e8a53' -or
     $record.applicationTarget -ne 'x86_64-pc-windows-gnullvm' -or
-    $record.sourceBinder.compilerSha256 -ne 'bd135c4886493bde562374afea559c5d19fbe5fd5d7dcfccb1d9622926bfa903' -or
-    $record.version -ne '0.2.2511' -or $record.architecture -ne 'x64') {
+    $record.sourceBinder.compilerSha256 -ne 'a4f739ab7144cf1c420dcf3d2c377ea992fedfb72f0abb6b535bd537c5bb6b94' -or
+    $record.version -ne '0.2.2518' -or $record.architecture -ne 'x64') {
     throw 'Unexpected installer receipt'
 }
 $installed = Join-Path $env:ProgramFiles 'Immich Folder Watch Rust Prototype'

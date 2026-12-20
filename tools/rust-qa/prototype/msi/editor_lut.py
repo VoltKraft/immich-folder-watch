@@ -9,7 +9,7 @@ import sys
 
 if __name__ == '__main__':
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-from editor_terms import GUI, REVISION, ROOT, editor_link, section
+from editor_terms import CONTROL_RECEIPTS, GUI, REVISION, ROOT, editor_link, section
 from worker_portions import MACHINES, archive_objects
 from license_review import checked, digest, encode, require
 
@@ -77,8 +77,8 @@ def contributions(lib, label, image, target, link_map):
     return result
 
 
-def control(work, label, data):
-    with editor_link(work, label) as (compiler, linker, root, files, args, binary):
+def control(work, label, data, revision):
+    with editor_link(work, label, revision) as (compiler, linker, root, files, args, binary):
         pxfm, = [p for p in files if Path(p).name.startswith('libpxfm-')]
         moxcms, = [p for p in files if Path(p).name.startswith('libmoxcms-')]
         lib = (root / moxcms).read_bytes()
@@ -107,9 +107,11 @@ def control(work, label, data):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('builds', type=Path)
-    builds = parser.parse_args().builds
+    parser.add_argument('--revision', choices=CONTROL_RECEIPTS, default=REVISION)
+    args = parser.parse_args()
     checked(ROOT / GUI / 'moxcms-0.8.1/src/defaults.rs', DEFAULTS)
     data = tables()
-    targets = {t: control(builds / ('build-' + t) / 'gnu-build', t, data) for t in ('x64', 'arm64')}
-    sys.stdout.buffer.write(encode(dict(revision=REVISION, targets=targets, defaultsSha256=DEFAULTS,
+    targets = {t: control(args.builds / ('build-' + t) / 'gnu-build', t, data, args.revision)
+               for t in CONTROL_RECEIPTS[args.revision]}
+    sys.stdout.buffer.write(encode(dict(revision=args.revision, targets=targets, defaultsSha256=DEFAULTS,
                                         tables=TABLES, distributionApproved=False)))

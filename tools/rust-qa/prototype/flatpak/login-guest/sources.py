@@ -55,9 +55,14 @@ STOP_REVISION = "07e3a7efc245916cccf2236985b6cb91d56fd93c"
 PAIRED_REVISION = "af03720db80a6bea63d3183c8def3a8851b4f468"
 RUNTIME_REVISION = "c77a5a00379ad3899d7860458a85ad81f07f77d2"
 DIVISION_REVISION = "35097ab0763ca096a4f72f31693caed26507bf6c"
+DATABASE_REVISION = "6860e9607a6d1a4e52ca5ead4f8699ad35b927c0"
 LOGOUT_REVISIONS = (DISCONNECT_REVISION, SESSION_REVISION, DOCUMENTS_REVISION, PATHS_REVISION, STOP_REVISION,
-                    PAIRED_REVISION, RUNTIME_REVISION, DIVISION_REVISION)
+                    PAIRED_REVISION, RUNTIME_REVISION, DIVISION_REVISION, DATABASE_REVISION)
 PACKAGES = {
+    DATABASE_REVISION: (
+        "e890248b271bb0f85412253b2df3afc080d593c56d59819190e094f7db5795ab",
+        "0933d83a812a5a1d583b2c9fe12780e06f951b34fe50c9345674f8a30e9b3f3c",
+    ),
     DIVISION_REVISION: (
         "bb0a8c1b7beddbf34bf58870b21232cef69d7222fcf87c0219e90c249b2da3aa",
         "a5466d8bdc8e28b6f0396ee60380fe67aad08f2cca627529638ab7f358fbfcb5",
@@ -196,7 +201,9 @@ def package_record(revision, receipt, size):
 def package(revision):
     require(revision in PACKAGES, "Select a reviewed x64 application pair")
     build_hash, expected = PACKAGES[revision]
-    if revision == DIVISION_REVISION:
+    if revision == DATABASE_REVISION:
+        collection = "cloud-50641816357"
+    elif revision == DIVISION_REVISION:
         collection = "cloud-50623587776"
     elif revision == RUNTIME_REVISION:
         collection = "cloud-50553290308"

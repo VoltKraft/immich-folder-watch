@@ -152,5 +152,17 @@ class DivisionCreditSuccessor(ProfileSuccessor):
             check(earlier, self.next, self.bundle)
 
 
+class DatabaseSuccessor(ProfileSuccessor):
+    def setUp(self):
+        super().setUp()
+        self.first['commit'] = 'c0b60abe71e410e2433f87d92bdb0c9f811e955f10a5de2367b7e50222f9ccaa'
+        self.next['commit'] = '3acf0ed84af66de63734c80fca007be3fd62a200550e62caab6dd791140ee67b'
+
+    def test_reject_skipped_predecessor(self):
+        earlier = dict(self.first, commit='8faf1dfbd9dcb11eda6fd788934e51421f541d90614862d181b9a7120d5d5297')
+        with self.assertRaises(ValueError):
+            check(earlier, self.next, self.bundle)
+
+
 if __name__ == '__main__':
     unittest.main()

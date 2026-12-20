@@ -1,5 +1,7 @@
 """Offline checks for accidental fallback, trash, duplicate requests and stale mounts."""
 import hashlib
+import os
+import subprocess
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -24,6 +26,24 @@ class TestMount(unittest.TestCase):
                                     albums={ALBUM:'Camera'}, originals=[], mutations=[
                                         ['POST', ORIGINAL, hashlib.sha256(PHOTOS[ORIGINAL]).hexdigest()],
                                         ['PUT', f'/api/albums/{ALBUM}/assets', {'ids':[self.asset]}]])
+
+    def test_private_bind_uses_mount2_only_in_its_child_and_propagates_errors(self):
+        flag = 'LIBMOUNT_FORCE_MOUNT2'
+        with tempfile.TemporaryDirectory() as work, patch.dict(os.environ, {flag: 'never'}), \
+                patch('volume.require_private') as private, patch('volume.mount_id', return_value=11), \
+                patch('volume.subprocess.run', side_effect=subprocess.CalledProcessError(32, 'mount')) as mount:
+            drive = run.Drive(Path(work).resolve())
+            private.side_effect = RuntimeError('not isolated')
+            with self.assertRaises(RuntimeError):
+                drive.attach()
+            mount.assert_not_called()
+            private.side_effect = None
+            with self.assertRaises(subprocess.CalledProcessError):
+                drive.attach()
+            mount.assert_called_once_with(['mount', '-n', '--bind', drive.medium, drive.slot], check=True,
+                                          env={**os.environ, flag: 'always'})
+            self.assertEqual(os.environ[flag], 'never')
+            self.assertIsNone(drive.bound)
 
     def test_package_rejects_mixed_programs_and_wrong_revision(self):
         names = ('immich-folder-watch', 'immich-folder-watch-worker')

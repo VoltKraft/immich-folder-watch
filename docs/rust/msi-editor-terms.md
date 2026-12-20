@@ -7,6 +7,70 @@ credits in the delivered notice ZIP. Apply these findings only to the
 images identified by the report. Keep the [original installer documents](msi-llvm-review.md)
 and all source obligations.
 
+## Editor checks at 6860e960
+
+Use `6860e9607a6d1a4e52ca5ead4f8699ad35b927c0` for the
+[WiX package pair](candidate-6860e960.sha256). The previous
+`35097ab0` results below remain tied to their own inputs. The
+additional controls require the full product revision and match both
+compiler receipts, the paired MSI review and the editor link report.
+The default revision for the additional link controls remains
+`35097ab0`.
+
+Each editor retains the [graphics and font portions](#what-survives-in-each-image),
+[codec and arithmetic selections](#codecs-and-arithmetic),
+[pxfm data](#pxfm-in-the-editor-data-section) and
+[Fontations tables](#freetype-tables-in-the-windows-editors) described
+below. The executables changed. Both new link maps still match the
+[section and byte counts](#code-retained-at-35097ab0). The additional
+18 x64 and 14 ARM64 function locations agree with the new maps. Each
+editor still includes three pairs of Fontations script and style tables,
+plus the range and instruction tables. The direct pxfm data matches
+remain 100,384 and 60,072 bytes respectively. Preserve all corresponding
+grants. These checks cover selected portions and leave the complete
+file conclusion at `NOASSERTION` for both editors.
+
+To repeat on Linux x64, prepare the [two compiler trees](#repeat-the-comparison)
+under `builds` including `build-x64/gnu-build`, `build-arm64/gnu-build`
+and each sibling `result`. Set `inputs` using the [Fontations downloads](#repeat-the-fontations-checks)
+through the two crate downloads.
+Use the directory `archives` containing the original Actions ZIPs
+and `reports` containing the matching `review.json`. Set `TMPDIR` to a private
+temporary directory with at least 600 MiB free. Use Bash, GNU binutils,
+coreutils and Python 3.13. Only the Linux host linker runs.
+
+```bash
+set -euo pipefail
+umask 077
+revision=6860e9607a6d1a4e52ca5ead4f8699ad35b927c0
+m=tools/rust-qa/prototype/msi
+out=$(mktemp -d)
+work_x64="$builds/build-x64/gnu-build"
+work_arm64="$builds/build-arm64/gnu-build"
+python3.13 -IB -m unittest discover -s "$m" -p 'test_editor*.py'
+cp "$reports/review.json" "$out/"
+python3.13 -IB "$m/editor_terms.py" "$archives" "$out/review.json" \
+  --link-work "$work_x64" "$work_arm64" > "$out/editor-links.json"
+python3.13 -IB "$m/editor_terms.py" --revision "$revision" \
+  --control-work "$work_x64" "$work_arm64" > "$out/editor-control.json"
+python3.13 -IB "$m/editor_lut.py" "$builds" --revision "$revision" > "$out/editor-lut.json"
+python3.13 -IB "$m/editor_portions.py" "$archives" "$out" --revision "$revision" \
+  --check-link x64 "$work_x64" --check-link arm64 "$work_arm64" > "$out/editor-portions.json"
+python3.13 -IB "$m/editor_rights.py" "$archives" "$revision" "$inputs" > "$out/editor-rights.json"
+(cd "$out" && sha256sum --strict -c - <<'HASHES'
+442cdec84a38961733bb4df61748cc30db8be25bf2db6740a8bb4c8167f50421  editor-links.json
+2a1b48426acf43ca24c274ff251e15e5110c6865b0aaa5424f6ec5f9a4112a7e  editor-control.json
+8fbe90612dcd6cabac8ce76ba4ca20d160998aedb866a71196a1ea048a1bffb2  editor-lut.json
+6f42e3313501a44ec4b92e62fe67152d545e13404ebe910dabd8a3f80add6a6b  editor-portions.json
+1bfd36181b19bc7628c5d7fffa97a715d0dacd230e0c76f88f15f468a5c4ef87  editor-rights.json
+HASHES
+)
+```
+
+Expect 29 passing tests and five matching digests. Both independent
+link comparisons and the repeated controls passed. No Windows program
+was run.
+
 ## What survives in each image
 
 The initial comparison used the [c77a5a00 archives](candidate-c77a5a00.sha256).
@@ -202,7 +266,7 @@ cmp "$out/1.json" "$out/2.json"
 echo "cb0b7e5fad1ca4f0d82aa1ece12a6c362b521c45fb589357c01db4b4465953ca  $out/1.json" | sha256sum --strict --check -
 ```
 
-Expect eight passing tests and matching outputs. Both replays passed.
+Expect nine passing tests and matching outputs. Both replays passed.
 To check each address and the three module exclusions against the
 independent builds, set `work_x64` and `work_arm64` as below. Expect
 identical output. Both additional link-map comparisons passed.
@@ -236,7 +300,7 @@ jq -e '.distributionApproved == false and (.targets | length == 2) and
            (.locations | length == 8) and .licenseConcluded == "NOASSERTION")' "$results/editor-terms.json"
 ```
 
-Expect eight passing tests and `true`. When the review includes
+Expect nine passing tests and `true`. When the review includes
 `editorTerms`, the repeated result must agree exactly. Keep the original
 source and documentation obligations even where a portion has no byte match.
 
@@ -256,9 +320,9 @@ jq '.targets | map_values(.codeEvidence | [
 ```
 
 Expect the four counts in the code table for each architecture.
-For `35097ab0` the reader also checks the digest of each complete
-`codeEvidence` record. Two direct comparisons against the rebuilt
-programs yielded identical records.
+For `35097ab0` and `6860e960` the reader also checks the digest of each
+complete `codeEvidence` record. Each pair reproduced its own records
+in two direct comparisons against the rebuilt programs.
 
 For the three exclusions use the two original `35097ab0` rebuilds,
 including each `link.tar`, LLVM installation and sibling

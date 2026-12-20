@@ -9,6 +9,29 @@ Handle [previous WiX binary use](wix-operator-history.md) separately.
 
 ## LLVM-MinGW packages
 
+### Host and output checks at 6860e960
+
+[Run 91](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50641816130)
+used the same images as [run 89](#host-and-output-checks-at-35097ab0).
+The two Windows support jobs (`156263479125` and `156263479481`)
+reported `20261213.340.1` on x64 and `20261213.244.1` on ARM64.
+The two application jobs (`156266365676` and `156266365627`)
+used Ubuntu 24.04 image `20261129.29.1`. Both Windows link jobs
+(`156270248457` and `156270248419`) used x64 `20261213.340.1`.
+The product receipts identify Visual Studio Enterprise `18.13.12503.80`.
+
+Repeat the [host comparison](#repeat-the-host-and-output-comparison)
+using `IFW-6860e960-private-qa.zip` and
+`revision = '6860e9607a6d1a4e52ca5ead4f8699ad35b927c0'`.
+Expect the same host versions, SDK SHA-256
+`2e82a559aa68abc79d296e0640f0c284ca95f887e24b5356b80d9a4e451e9ce0`
+and the same limits on identifying a valid program copyright notice.
+No installed file or guard matches a whole SDK member. The SDK
+and Visual Studio agreements remain operator checks. Document the
+actual program notice after [installation and repair](candidate-6860e960.md#windows-x64)
+if relying on the linked-output grant. An FSF credit on the license
+document identifies only that document's holder.
+
 ### Host and output checks at 35097ab0
 
 For [MSI 0.2.2511](candidate-35097ab0.md) the six setup logs separate

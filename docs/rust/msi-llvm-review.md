@@ -1,5 +1,22 @@
 # LLVM-MinGW installer license review
 
+## WiX database at 6860e960
+
+Use the [current pair](candidate-6860e960.md) and
+[paired evidence](msi-rights-6860e960.md). The same nine installed file
+decisions apply to each target after the independent builds, installer
+comparison and credit review. Both companions retain `NOASSERTION` for
+the editor, worker, notice ZIP and MSI. The project declaration and
+the AGPL conclusion for each combined program remain in place.
+
+The [database comparison](wix-readback.md) excludes the specific
+description texts and default comment identified at `35097ab0`. It
+also records where every retained string is used. Treat any remaining
+MS-RL output question separately from the three installed files.
+Preserve the indexed x64 BSD attribution on both sides of the upgrade.
+The individual Apache text review and primary excerpt decisions have
+narrower scopes than the complete installed notice collection.
+
 ## Division credits at 35097ab0
 
 Use the [0.2.2511 packages](candidate-35097ab0.md) and
@@ -258,11 +275,11 @@ replaces only that passage in subsequent packages.
 ## Package decision and operator checks
 
 Keep the declared license for project code. A decision for the package
-requires accounting for the [generated text](msi-rights-35097ab0.md#text-generated-by-wix)
+requires accounting for the [retained database content](wix-readback.md)
 and unresolved materials in all three files,
 documenting the chosen rights and delivering the applicable notices and
 corresponding sources with reproducible build instructions. Confirm
-the [recipient and local checks](candidate-35097ab0.md) on the exact
+the [recipient and local checks](candidate-6860e960.md) on the exact
 version. Re-evaluate the package conclusion after those checks.
 `CC0-1.0` for SPDX metadata cannot cover the bundled third-party works.
 
@@ -276,8 +293,8 @@ from a successful build.
 
 ## Reproduce the comparison
 
-Use Linux x64 and Python 3.13. Complete the [transfer verification](candidate-35097ab0.md#verify-the-transfer)
-and [cabinet readback](candidate-35097ab0.md#check-the-product-without-installing-it)
+Use Linux x64 and Python 3.13. Complete the [transfer verification](candidate-6860e960.md#verify-the-transfer)
+and [cabinet readback](candidate-6860e960.md#check-the-product-without-installing-it)
 first. Use the current observer checkout, restored GUI and worker source
 caches, and the original package revision for both builds. Set `reports`
 to a new private directory and `archives` to the verified original Actions
@@ -302,7 +319,7 @@ ZIP directory. Preserve the following evidence.
   and [composition.json](msi-notice-terms.md#reproduce-the-composition-review).
   The previous delta and worker review are under `baseline-af03720d` in
   the private evidence. Keep these out of the current target reports.
-- Keep the two [independent build directories](windows-gnullvm.md#independent-compiler-comparison-at-35097ab0)
+- Keep the two [independent build directories](windows-gnullvm.md#independent-compiler-comparison-at-6860e960)
   available as `x64` and `arm64`, each containing `gnu-build` and
   `result`. Preserve the original `.d` files below the build roots.
 - Produce `worker-cargo-x64.json`, `worker-cargo-arm64.json` and
@@ -312,7 +329,7 @@ ZIP directory. Preserve the following evidence.
 
 ```bash
 m=tools/rust-qa/prototype/msi
-revision=35097ab0763ca096a4f72f31693caed26507bf6c
+revision=6860e9607a6d1a4e52ca5ead4f8699ad35b927c0
 cp docs/rust/windows-division-notice.txt "$reports/"
 python3.13 -IB -m unittest discover -s "$m"
 python3.13 -IB "$m/windows_attributions.py" "$revision" "$archives" \
@@ -331,7 +348,7 @@ jq -e '.distributionApproved == false and (.targets | length) == 2 and
     and .rustRuntime.openSourceComparisons == []))' "$results/review.json"
 ```
 
-Expect the [recorded review hash](candidate-artifacts.md#division-credits-at-35097ab0)
+Expect the [recorded review hash](candidate-artifacts.md#wix-database-at-6860e960)
 and `true`. Use the resulting `review.json` in the
 [editor comparison and control links](msi-editor-terms.md#repeat-the-comparison).
 For `c77a5a00` preserve the archived composition report to reproduce

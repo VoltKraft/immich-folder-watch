@@ -218,10 +218,10 @@ shutdown and cleanup of every copy. Keep results for `bc7b7918` and
 
 ### Job Notebook on a separate cold desktop
 
-For `35097ab0` use the [current procedure](../../../../docs/rust/candidate-checks.md#current-windows-procedure)
-and extract the [Windows Job Notebook archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50623587771/artifacts/17365502024)
-(SHA-256 `d5810886dab174572ccb960d174127581a968df7feca7fd5eb5f63fd6f1f5c2f`)
-to `$controls/35097ab0763ca096a4f72f31693caed26507bf6c/cloud-50623587776/desktop-consumer-windows-x64`.
+For `6860e960` use the [current procedure](../../../../docs/rust/candidate-checks.md#current-windows-procedure)
+and extract the [Windows Job Notebook archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50641816130/artifacts/17372547914)
+(SHA-256 `e4efb60d551063185ccb405f61e720b532a7672caf877b0c1474226daab1cbc1`)
+to `$controls/6860e9607a6d1a4e52ca5ead4f8699ad35b927c0/cloud-50641816357/desktop-consumer-windows-x64`.
 The device-loss observer still needs a matching diagnostic. Use the
 four selected cases in the current procedure for this build.
 
@@ -269,7 +269,7 @@ set -euo pipefail
 umask 077
 vm=tools/rust-qa/windows-local/desktop-connection
 kit=artifacts/rust/prototype/3a7713c/checks/upload-new-in-place/windows-in-place-kit
-area=artifacts/rust/prototype/35097ab0763ca096a4f72f31693caed26507bf6c/cloud-50623587776
+area=artifacts/rust/prototype/6860e9607a6d1a4e52ca5ead4f8699ad35b927c0/cloud-50641816357
 checks=$(mktemp -d "$area/checks/mixed-inputs-XXXXXXXX")
 python3 -IB tools/rust-qa/prototype/shipping-handover/windows/upload_new_ntfs.py \
   "$windows_package" --shipping "$kit" --observer "$kit" --check-inputs \
@@ -1553,12 +1553,13 @@ IDs and the account time survive the final repair and uninstall.
 ### Test the two private x64 candidate installers
 
 Use the [candidate checklist](../../../../docs/rust/candidate-checks.md#repeat-the-private-msi-upgrade)
-to obtain the 0.2.2508 and 0.2.2511 installers and receipts. Use
-0.2.2508 as the predecessor. The successor and its matching portable
-ZIP must both be from `35097ab0`. After upgrade and repair, verify
-the source binder and all thirteen installed attribution entries, including
+to obtain the 0.2.2511 and 0.2.2518 installers and receipts. Use
+0.2.2511 as the predecessor. The successor and its matching portable
+ZIP must both be from `6860e960`. After upgrade and repair, verify
+the new SDK, compiler, template and modified WiX generator digests against the
+successor receipt. Verify all thirteen installed attribution entries, including
 the Rust runtime credits, IETF Trust reference and [division notice](../../../../docs/rust/windows-division-notice.txt).
-Keep that notice beside the 0.2.2508 predecessor. The successor must
+The 0.2.2511 predecessor and the successor must each
 contain exactly one matching `repository/docs/rust/windows-division-notice.txt`
 inside its installed `third-party-notices.zip`. Require a single exact entry
 for that path in `NOTICE.txt` as well.
@@ -1610,7 +1611,7 @@ receipt](../../../../docs/status.md#private-windows-x64-installer) in the
 two predecessor positions. Set `standalone` to the directory containing
 both files. Use the second checklist command with `--prototype-candidate-inputs`
 and the pinned VC++ runtime installer for the old MSVC binaries. Run it on
-a fresh VM with the same 0.2.2511 successor and portable ZIP. The old
+a fresh VM with the same 0.2.2518 successor and portable ZIP. The old
 receipt predates the target field. Both predecessor files must match
 their specific pair of pinned hashes before staging or verification.
 To check the [replacement build](../../../../docs/rust/candidate-artifacts.md#replacement-build-at-a531bdfd),

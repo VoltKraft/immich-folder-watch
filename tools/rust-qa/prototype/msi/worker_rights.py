@@ -12,7 +12,7 @@ from archive_rights import payload
 from editor_portions import code_symbols
 from editor_terms import section
 from license_review import NOTICES, UNKNOWN, WORKER, archive, checked, digest, encode, receipt, require
-from worker_portions import ARCH, CARGO, REVIEW, REVISION, ROOT, VENDOR, source_files
+from worker_portions import ARCH, REVIEWS, ROOT, VENDOR, reports_for, source_files
 
 HTTP = 'http v1.5.0'
 PKI = 'rustls-webpki v0.103.17'
@@ -226,18 +226,24 @@ def grants(credits, manifest, packages):
 
 
 def check_compiler(image, compiler, revision, machine, cargo, expected):
-    """Reuse the pinned Cargo evidence only if the entire compiler receipt agrees apart from revision."""
+    """Require the entire receipt for this revision, even if a different build produced the same image."""
     require(compiler['revision'] == revision and compiler['target'] == machine
             and digest(image) == compiler['sha256'] == compiler['gnullvm']['replaySha256']
             == cargo['workerSha256'] == expected
-            and digest(encode(dict(compiler, revision=REVISION))) == cargo['compilerSha256'],
+            and digest(encode(compiler)) == cargo['compilerSha256'],
             'Requalify changed worker or compiler inputs')
+
+
+def check_delivery(inventory, notices, paired):
+    require(inventory['msiSha256'] == paired['msiSha256']
+            and digest(notices) == paired['openFiles'][NOTICES], 'Different worker installer or notices')
 
 
 def target(label, revision, portable, inventory, baseline, cargo):
     prefix = 'immich-folder-watch-windows-' + label
     with archive(portable) as package:
         parts = {k: package.read(prefix + '/' + k) for k in (WORKER, receipt(WORKER), NOTICES)}
+    check_delivery(inventory, parts[NOTICES], baseline)
     image = parts[WORKER]
     compiler = json.loads(parts[receipt(WORKER)])
     machine = ARCH[label] + '-pc-windows-gnullvm'
@@ -271,16 +277,15 @@ def target(label, revision, portable, inventory, baseline, cargo):
 
 
 def review(archives, reports, revision, manifest=None):
-    require(re.fullmatch('[a-f0-9]{40}', revision), 'Expected full product revision')
+    require(revision in REVIEWS, 'Unreviewed worker revision')
     manifest = manifest or ROOT / f'docs/rust/candidate-{revision[:8]}.sha256'
     pins = {name: value for value, name in (line.split() for line in manifest.read_text().splitlines())}
-    baseline = json.loads(checked(reports / 'review.json', REVIEW))
     targets = {}
     for label in ('x64', 'arm64'):
-        cargo = json.loads(checked(reports / f'worker-cargo-{label}.json', CARGO[label]))
+        paired, cargo = reports_for(reports, revision, label)
         portable, inventory = payload(archives, revision, pins, label)
-        targets[label] = target(label, revision, portable, inventory, baseline['targets'][label], cargo)
-    return dict(revision=revision, referenceRevision=REVISION, targets=targets, distributionApproved=False)
+        targets[label] = target(label, revision, portable, inventory, paired, cargo)
+    return dict(revision=revision, referenceRevision=revision, targets=targets, distributionApproved=False)
 
 
 if __name__ == '__main__':

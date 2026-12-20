@@ -53,10 +53,9 @@ class WorkerTables(unittest.TestCase):
     def test_compiler_requires_same_image_and_inputs(self):
         image = b'fixture'
         digest = rights.digest(image)
-        compiler = dict(revision=rights.REVISION, target='x64', sha256=digest,
+        compiler = dict(revision='updated', target='x64', sha256=digest,
                         gnullvm=dict(replaySha256=digest, inputs={'test': 'input'}))
         cargo = dict(compilerSha256=rights.digest(rights.encode(compiler)), workerSha256=digest)
-        compiler['revision'] = 'updated'
         rights.check_compiler(image, compiler, 'updated', 'x64', cargo, digest)
         altered = deepcopy(compiler)
         altered['gnullvm']['inputs']['test'] = 'other'
@@ -80,3 +79,19 @@ class WorkerTables(unittest.TestCase):
                 else:
                     with self.assertRaises(ValueError):
                         rights.retained_locations('arm64', source, 4096, 32, data)
+
+    def test_equal_image_cannot_replace_the_new_compiler_record(self):
+        image = b'fixture'
+        digest = rights.digest(image)
+        compiler = dict(revision='new', target='x64', sha256=digest, gnullvm=dict(replaySha256=digest))
+        older = dict(compiler, revision='old')
+        cargo = dict(compilerSha256=rights.digest(rights.encode(older)), workerSha256=digest)
+        with self.assertRaisesRegex(ValueError, 'Requalify'):
+            rights.check_compiler(image, compiler, 'new', 'x64', cargo, digest)
+
+    def test_delivery_matches_the_paired_review(self):
+        paired = dict(msiSha256='a', openFiles={rights.NOTICES: rights.digest(b'original')})
+        rights.check_delivery(dict(msiSha256='a'), b'original', paired)
+        for installer, notices in [('b', b'original'), ('a', b'changed')]:
+            with self.assertRaisesRegex(ValueError, 'Different worker installer or notices'):
+                rights.check_delivery(dict(msiSha256=installer), notices, paired)

@@ -11,6 +11,10 @@ from volume import Drive, digest, identity, lock_errno, require_absent, require_
 
 HERE = Path(__file__).resolve().parent
 PACKAGES = {
+    '6860e9607a6d1a4e52ca5ead4f8699ad35b927c0': {
+        'immich-folder-watch': 'b30291e5ad95c4a737f99881969ac6a25855dc0df10133d18db0cf818903a483',
+        'immich-folder-watch-worker': 'e1fe35934accc14da9a20f5f8284e953fbb47939fc8f4dcb767ea7dc6933d2d2',
+    },
     '35097ab0763ca096a4f72f31693caed26507bf6c': {
         'immich-folder-watch': '48a565eb26bcd117da42f923893bb0b9c4ba551aeab95bda5526718a6be2a5d7',
         'immich-folder-watch-worker': '09c7ad5313845671d0adf899dd82d874fa9e4d9f4b1cb79b5cd7f28f484d9007',

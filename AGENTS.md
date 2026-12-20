@@ -150,6 +150,9 @@ including the embedded action separately from the companion sources.
 For the [35097ab0 reconciliation](docs/rust/msi-rights-35097ab0.md)
 check mapped data as well as code and compare generated database text
 separately from the cabinet. Preserve the original companions.
+For the [6860e960 pair](docs/rust/msi-rights-6860e960.md) reconcile the
+complete database string pool, the previous excerpt decisions and
+each new product's own application and notice hashes.
 Keep [prior operator use](docs/rust/wix-operator-history.md) separate.
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check

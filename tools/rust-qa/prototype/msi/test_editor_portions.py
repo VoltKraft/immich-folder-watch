@@ -1,6 +1,12 @@
 """Portable controls for the installed editor contribution comparison."""
+import json
+from pathlib import Path
 import struct
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
+
+import editor_portions as portions
 
 from editor_portions import NOTICES_DIR, check_rule, code_symbols, digest, selections, source_ranges, white_points
 
@@ -14,6 +20,20 @@ class EditorPortions(unittest.TestCase):
                 + entry(b'short', 1, 0x20, 1) + entry(b'aux', 1, 0x20)
                 + entry(name, 1, 0x20, aux) + struct.pack('<I', len(strings) + 4) + strings)
         return list(code_symbols(blob, 6, 5, 1, 32))
+
+    def test_mixed_reports_rejected_before_accessing_payloads(self):
+        old = json.dumps(dict(revision='earlier')).encode()
+        new = json.dumps(dict(revision='current')).encode()
+        pins = {'current': (digest(new), digest(new))}
+        with TemporaryDirectory() as temp, patch.object(portions, 'REPORTS', pins):
+            root = Path(temp)
+            (root / 'review.json').write_bytes(new)
+            (root / 'editor-links.json').write_bytes(old)
+            with self.assertRaisesRegex(ValueError, 'editor links'):
+                portions.compare(root, root, 'current')
+            pins['current'] = (digest(new), digest(old))
+            with self.assertRaisesRegex(ValueError, 'report revisions'):
+                portions.compare(root, root, 'current')
 
     def test_only_code_symbols_are_included(self):
         self.assertEqual(self.records(offset=31), [('short', 31), ('_Rfunction', 31)])

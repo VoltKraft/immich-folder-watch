@@ -1,3 +1,4 @@
+from pathlib import Path
 import struct
 import unittest
 from unittest.mock import patch
@@ -101,3 +102,16 @@ class WorkerPortions(unittest.TestCase):
               patch.object(w, 'source_files', return_value={filename: b'port'})):
             with self.assertRaisesRegex(ValueError, 'compiled donor'):
                 w.scope('x64', {}, {key: {'terms': 'MIT AND Apache-2.0'}}, None)
+
+    def test_wrong_report_revision_architecture_or_approval(self):
+        cargo = dict(revision=w.REVISION, target='x86_64-pc-windows-gnullvm', distributionApproved=False)
+        paired = dict(revision=w.REVISION, distributionApproved=False, targets={'x64': {}})
+        for extra in ({}, dict(revision=w.MINIMAL_WIX), dict(target='aarch64-pc-windows-gnullvm'),
+                      dict(distributionApproved=True)):
+            with self.subTest(extra=extra), patch.object(w, 'checked', side_effect=[
+                    w.encode(paired), w.encode(dict(cargo, **extra))]):
+                if extra:
+                    with self.assertRaisesRegex(ValueError, 'Mismatched'):
+                        w.reports_for(Path(), w.REVISION, 'x64')
+                else:
+                    self.assertEqual(w.reports_for(Path(), w.REVISION, 'x64'), ({}, cargo))

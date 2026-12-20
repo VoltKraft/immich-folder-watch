@@ -8,7 +8,7 @@ already reached the tool. A later source build leaves earlier use to
 be settled separately. Installing the resulting application alone does
 not incur a WiX fee.
 
-[The two current MSI builds](#source-builds-through-run-89) used
+[The two current MSI builds](#source-builds-through-run-91) used
 independently compiled WiX. Keep their source route separate from the
 unresolved historical vendor use.
 
@@ -150,6 +150,25 @@ separately under section 4.
 This original check covers the first 84 workflow runs. Local copies and other
 workflows require separate records. A successful job does not identify
 a billable user, number of requests or fee.
+
+### Source builds through run 91
+
+[Run 90](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50641016585)
+stopped before the two payloads were available. Both link jobs skipped
+source acquisition and compilation. [Run 91](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50641816130)
+built the patched SDK independently on each x64 host and bound the
+[x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50641816130/job/156270248457)
+and [ARM64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50641816130/job/156270248419)
+installers. Both logs contain the source download, private SDK compilation
+with fixtures and guarded product command. None of the four logs shows
+the old versioned vendor SDK or Util retrieval. The [private evidence](candidate-artifacts.md#wix-database-at-6860e960)
+extends the earlier attempt and step records in `operator/`.
+Across runs 82–91 there were 13 completed source builds and seven
+skipped pairs of steps. Historical obligations for runs 1–81, other
+workflows and local access are unchanged. Keep the modified source,
+license and notices with the [private compiler records](wix-sdk-build.md#private-database-generator).
+See [the new database comparison](wix-readback.md#account-for-the-retained-strings)
+for the scope of text in the two products.
 
 ### Source builds through run 89
 

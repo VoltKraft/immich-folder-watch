@@ -25,6 +25,7 @@ UPDATE_STAGES = (*STAGES[:-1], 'repair-update', 'uninstall')
 GUARDED_STAGES = ('install', 'repair', 'blocked', 'blocked-worker', 'upgrade', 'repair-update', 'uninstall')
 EVENT_DLL = 'ImmichFolderWatchMessages.dll'
 INSTALLED_CHECK = 'prototype_msi_installed.ps1'
+TEXT_REVISION = '6860e9607a6d1a4e52ca5ead4f8699ad35b927c0'
 DIVISION_REVISION = '35097ab0763ca096a4f72f31693caed26507bf6c'
 CREDITS_REVISION = 'c77a5a00379ad3899d7860458a85ad81f07f77d2'
 MINGW_REVISION = 'af03720db80a6bea63d3183c8def3a8851b4f468'
@@ -33,6 +34,11 @@ SOURCE_SDK = 'e34cf0f5c7b5d8f9e48558d4e7145a3faf42698dc822e4dc392685cc82448938'
 SOURCE_BINDER = dict(host='x64', creator='WiX Dev Build (6.0.2.0)',
                      compilerSha256='bd135c4886493bde562374afea559c5d19fbe5fd5d7dcfccb1d9622926bfa903',
                      sourceSha256='9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30')
+TEXT_TEMPLATE = '9d7e9556451fb2d85b1f70559f46e5a073a7f0eea12332a46d62dc80903e8a53'
+TEXT_SDK = '2e82a559aa68abc79d296e0640f0c284ca95f887e24b5356b80d9a4e451e9ce0'
+TEXT_BINDER = dict(SOURCE_BINDER,
+                   compilerSha256='a4f739ab7144cf1c420dcf3d2c377ea992fedfb72f0abb6b535bd537c5bb6b94',
+                   generatorSha256='53d3398cb0d43bb597f7cdb1630f43ae87f15d2263e743ba36c4642ac9a21e01')
 INSTALLATION_CHECKS = {
     'd0e8d92e854256ad7416fcade700aa41049c9293': 'prototype_msi_installed_2370.ps1',
     'bcb582c189ec9a4f81e98ce75241614e716cdd5d': 'prototype_msi_installed_2395.ps1',
@@ -42,7 +48,8 @@ INSTALLATION_CHECKS = {
     SOURCE_REVISION: 'prototype_msi_installed_2495.ps1',
     MINGW_REVISION: 'prototype_msi_installed_2505.ps1',
     CREDITS_REVISION: 'prototype_msi_installed_2508.ps1',
-    DIVISION_REVISION: INSTALLED_CHECK,
+    DIVISION_REVISION: 'prototype_msi_installed_2511.ps1',
+    TEXT_REVISION: INSTALLED_CHECK,
 }
 OLD_EVENT_INPUTS = {
     'old.msi': '09ec368137a3e4b04446d457c506ac0cab8acd03b89a49db05e2a3d088d2a88c',
@@ -232,14 +239,20 @@ def verify_event_provider(observed, build):
 
 def verify_sdk(build):
     """Match the SDK independently for each generation across the binder change."""
-    if build['revision'] in (MINGW_REVISION, CREDITS_REVISION, DIVISION_REVISION):
+    revision = build['revision']
+    mingw = (MINGW_REVISION, CREDITS_REVISION, DIVISION_REVISION, TEXT_REVISION)
+    if revision in mingw:
         if build.get('applicationTarget') != 'x86_64-pc-windows-gnullvm':
             raise ValueError('Expected the x64 LLVM-MinGW editor and worker')
     elif 'applicationTarget' in build:
         raise ValueError('Unexpected LLVM-MinGW target in a historical MSI')
-    if build['revision'] in (SOURCE_REVISION, MINGW_REVISION, CREDITS_REVISION, DIVISION_REVISION):
-        if (build['sdkSha256'] != SOURCE_SDK or build.get('sourceBinder') != SOURCE_BINDER
-                or not build.get('processGuard') or 'utilSha256' in build):
+    if revision == TEXT_REVISION and build.get('templateSha256') != TEXT_TEMPLATE:
+        raise ValueError('Expected the x64 template with the project summary comment')
+    if revision == SOURCE_REVISION or revision in mingw:
+        sdk, binder = (TEXT_SDK, TEXT_BINDER) if revision == TEXT_REVISION else (SOURCE_SDK, SOURCE_BINDER)
+        guard = build.get('processGuard')
+        if (build['sdkSha256'] != sdk or build.get('sourceBinder') != binder or 'utilSha256' in build
+                or not isinstance(guard, dict) or guard.get('revision') != revision):
             raise ValueError('Expected the source-built x64 binder and native process guard')
     elif build['sdkSha256'] != EXPECTED['wix.nupkg'] or 'sourceBinder' in build:
         raise ValueError('Unexpected SDK for a historical MSI')

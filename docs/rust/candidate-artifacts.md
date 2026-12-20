@@ -1,5 +1,66 @@
 # Private Rust candidate artifacts
 
+## WiX database at 6860e960
+
+Use the [local test instructions](candidate-6860e960.md) and
+[22 authenticated archives](candidate-6860e960.sha256) for
+`6860e9607a6d1a4e52ca5ead4f8699ad35b927c0`. [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50641816130) and
+[Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50641816357) built both architectures. Both ARM64 targets are
+experimental. The ZIP digests, byte counts, run identities, branch and
+revision matched. Keep the original ZIPs, listings and the separate
+[workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50641816154/artifacts/17373120455) privately.
+Use the [previous x64 packages](#division-credits-at-35097ab0) for the two upgrade trials.
+
+| Delivered file | SHA-256 |
+| --- | --- |
+| [Windows x64 portable ZIP](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50641816130/artifacts/17373228053) | `1dd45f9c0bf0c1ad7c5a22a214e2836c90468ee552191c8a3ee3709f00bff0fd` |
+| [Windows x64 MSI 0.2.2518](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50641816130/artifacts/17374055412) | `778b1c9617d5a663a544d5c9214650fc7c9a3b0ba20e9ad80c122160abebf701` |
+| [Windows ARM64 MSI 0.2.2518](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50641816130/artifacts/17373299117) | `2136d61772812ebf4065bfd019123002a8fb8b7143ce8465b514254bd108e657` |
+| [Linux x64 portable TAR](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50641816357/artifacts/17372483726) | `0aef0d8458dcb1100bc015182c791ea44e945b455b46e83606c2b8e5529e57f8` |
+| [Linux x64 Flatpak](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50641816357/artifacts/17373430012) | `0933d83a812a5a1d583b2c9fe12780e06f951b34fe50c9345674f8a30e9b3f3c` |
+| [Linux ARM64 Flatpak](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50641816357/artifacts/17372239287) | `a72f41f614139e5854648483a441445eef29349a0bfa3483e1c03a5137f462c1` |
+
+Each MSI matched its second link and the original file from the link
+job. Independent cabinet readback reproduced both companion ZIPs.
+The x64 product code is `{91359850-DF57-5C17-BF42-18E7717444E2}`.
+Keep the [source SDK evidence](wix-sdk-build.md#product-binding)
+and [operator decisions](wix-host-rights.md) separate from installation.
+Use only isolated private test machines. Review the [application and package licenses](msi-llvm-review.md) before any external use.
+
+| Offline result | SHA-256 |
+| --- | --- |
+| [Combined MSI review](msi-llvm-review.md) | `dc3a37edc96893e1dc648bb2158aaeb030cae05c4694dc0c727799fc170abc29` |
+| Editor function and data matches | `442cdec84a38961733bb4df61748cc30db8be25bf2db6740a8bb4c8167f50421` |
+| Editor control links | `2a1b48426acf43ca24c274ff251e15e5110c6865b0aaa5424f6ec5f9a4112a7e` |
+| Worker header control | `55a3ae1f392abb1abc62391edc5afc8e6a095631afa8d880a407e75497966b72` |
+| x64 worker libraries | `447a285f123606302469ba5b48fc9e1cc5ed6138357e6c1ecbeda661401bae9e` |
+| ARM64 worker libraries | `d7bd841c8035ef4c3defd3dec5b902b9e64039813b0e9119d80dfd09b2b7d477` |
+| Worker objects | `ca0b191aae427a46ff45cd23a943561463154012b69e78de8f537323c0a36ccb` |
+| Notice composition | `86b354007d669b6b925251d8618c35462806cde26bd664ef835593e91effa76b` |
+| Independent compiler outputs | `aacfc317960251abd6c750e6b89a0d64eff798473189c19f2f617479aff16af3` |
+| Archive receipt | `3f1bfbd448c6fcf5bb4e834bbcdf223d7be45b378073d55888ef2978290fa03d` |
+| SDK and actual product inputs | `c528a735bc66c9ede426ff7c13a105182e77d3d58189a6c4716987852b1a6562` |
+| Fonts | `c35d41eb9eeb4599c37ad6f3151b3a0fc6a6bfd4379f85647acce89a0e4263f1` |
+| File and notice review | `97cd3ad92558ca7af59067b346d5182dda177e08a6d6ef87fac3aec7ae2745a7` |
+| x64 Flatpak reimport | `82aeaa103b633966a243698b714daf524936fb8953e67820170f8ef5a2e278a2` |
+| x64 Windows build receipt | `d84576fdc9de993a4f66670d413bf8ab9852ad2ce7e5160b757a6710330104db` |
+| ARM64 Windows build receipt | `26de2985a49739bee5e1793df2845d5545e2117f9ac1365a2e191ac7f16e2023` |
+| [Database and residual text checks](wix-readback.md) | `af3748e3841d0933f067c038f91a42ebcf59c60e56be7f28b6561d025a2d9e90` |
+| Complete database string counts | `92a5bb33fba44d8120e4b74a26b9d5bb333fda653caa373f4c9d2a69687cd509` |
+| Editor tables | `1bfd36181b19bc7628c5d7fffa97a715d0dacd230e0c76f88f15f468a5c4ef87` |
+| Worker terms and lookup tables | `cf5a7d4168f61f9902c1b50e24c00e237842062dd3970d90b74c5957e6cb07ef` |
+| Mixed passages | `728662721e8d2f82d8fd1b94a220e5bd47390b1f05a8cc064d658a7064f641f7` |
+| Full Apache notices | `78c8d3a12a02780d9c4cdcb8abb3b5595cd8e12fa10c5a4cc796aac421c983c4` |
+| [Paired license comparison](msi-rights-6860e960.md) | `6695a2ba2842f2fe17445250ad07792be13a9bbd6f515196ec398c0ce177bca7` |
+
+The private evidence ZIP `IFW-6860e960-msi-review.zip` contains the
+reports, prior disposition and independent source comparison inputs.
+Set `evidence` to its path. Compare before extraction.
+
+```bash
+echo "29dfaa662adb3ba0436deee540d33e67710ca935a47a180e4092cb855f1a5277  $evidence" | sha256sum --strict --check -
+```
+
 ## Division credits at 35097ab0
 
 Use the [local test instructions](candidate-35097ab0.md) and

@@ -904,6 +904,91 @@ change the report digest even with identical credit texts. For a
 new pair awaiting its checked-in list, pass `--manifest "$pins"`
 with the independently verified SHA-256 list from the Actions records.
 
+### Complete standalone Apache notices
+
+**Retain all 180 x64 and 179 ARM64 documents unchanged with the
+covered material.** The [whole-file check](../../tools/rust-qa/prototype/msi/apache_rights.py)
+extends the comparison of sections 1–9 to the title, directions,
+example, attribution and any separate header. It binds the original
+bytes and package assignments before comparing wording.
+
+| Complete document | x64 | ARM64 |
+| --- | ---: | ---: |
+| Sections 1–9 only | 44 | 44 |
+| Sections with directions only, in rand_core | 1 | 1 |
+| Sections with instructions and an unfilled example | 93 | 92 |
+| Sections with instructions and an applied copyright field | 34 | 34 |
+| Header before the terms in Granit, or after them in Fontations | 5 | 5 |
+| Header alone in guillotiere, ring's Fiat input and shlex | 3 | 3 |
+
+The [ASF reuse permission](https://www.apache.org/foundation/license-faq.html#mod-license)
+covers the license wording. Section 1 defines the license by sections
+1–9. The [ASF application instructions](https://www.apache.org/foundation/license-faq.html#Apply-My-Software)
+authorize copying the example and replacing its fields. Nine documents
+use braces in the directions. Seven of those retain blank fields and
+two supply credits. Keep even the shortened directions in rand_core.
+A complete [publisher copy](https://www.apache.org/licenses/LICENSE-2.0.txt)
+is present in each ZIP for section 4(a), including for all three headers.
+
+Whitespace and [HTTPS](https://www.apache.org/foundation/license-faq.html#httpsVhttp)
+changes are cosmetic. The adler2 title points to the
+[direct URL](https://www.apache.org/licenses/LICENSE-2.0), which returned
+identical bytes. The [publisher's HTML](https://www.apache.org/licenses/LICENSE-2.0.html#redistribution)
+uses a lower-Latin ordered list for section 4. All four items agree in
+order and wording with the three Fontations copies lacking letter
+markers. Treat these differences as presentation. Substantive changes
+would require a new review, including the ASF naming restrictions.
+
+The 42 populated fields on each target contain 20 distinct credits.
+Preserve the contributor names and dates as supplied, both lines in
+the five Futures notices, the 15 Microsoft credits and the Fiat title
+and authors reference. These are attributions accompanying the works.
+The ASF's permission covers the template. The attribution decisions
+rely on the original donor notices, the application instructions and
+the retention requirements in sections 4(c) and 4(d) where applicable.
+No other third-party prose is left over in these files. Keep the
+[Fiat authors](rw02-combined-notices.md#fiat-authors-for-ring-01714)
+and Finagle NOTICE with their own packages, including the Thrift credit.
+
+The check compares 176 or 175 files with their exact source-kit donors
+and four with Git blobs. It also checks the two supporting records
+against Git and the package lists. The 187 or 186 associated source
+archives comprise 188 distinct inputs across both targets, including
+the supplied projections. None has a basename containing `notice`
+inside it, ignoring case. This filename check does not exclude
+embedded attributions or replace the separate reviews of composite
+documents. Keep all other notices and change records. The remaining
+license documents and collective rights are still open. Keep both
+ZIP conclusions at `NOASSERTION`.
+
+Use the Linux prerequisites and original `archives` from the
+[individual credit review](#repeat-the-individual-credit-review),
+including the Windows x64 source kit. Git must have the candidate
+commit locally. The observer checks the published text digest, the
+relevant FAQ answers and the HTML list against the four clauses.
+
+```bash
+set -euo pipefail
+umask 077
+revision=35097ab0763ca096a4f72f31693caed26507bf6c
+m=tools/rust-qa/prototype/msi
+inputs=$(mktemp -d)
+curl -fsSL https://www.apache.org/licenses/LICENSE-2.0.txt -o "$inputs/apachetext"
+curl -fsSL https://www.apache.org/licenses/LICENSE-2.0 -o "$inputs/license-page"
+curl -fsSL https://www.apache.org/licenses/LICENSE-2.0.html -o "$inputs/notice-html"
+curl -fsSL https://www.apache.org/foundation/license-faq.html -o "$inputs/apache"
+python3.13 -IB -m unittest discover -s "$m" -p test_apache_rights.py
+for pass in 1 2; do
+  python3.13 -IB "$m/apache_rights.py" "$archives" "$revision" "$inputs" > "$inputs/$pass.json"
+done
+cmp "$inputs/1.json" "$inputs/2.json"
+echo "3619a19beb6a4d9f0c6f2100036dc73618c8a5a1689459427453b4a6cc40fcd2  $inputs/1.json" | sha256sum --strict -c -
+```
+
+Expect five passing tests and identical reports. The digest above is
+specific to 35097ab0. For a successor supply its revision, matching
+archives and verified digest list as in the individual credit review.
+
 ### Reproduce the supplemental archive comparison
 
 Use Linux with Bash, Python 3.13, curl and GNU coreutils. Set `archives`

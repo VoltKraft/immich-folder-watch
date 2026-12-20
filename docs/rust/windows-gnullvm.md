@@ -44,6 +44,16 @@ directory. An existing entry stops the build. Use separate disposable
 hosts or run matching builds sequentially. The independent re-link
 and the full offline x64 rebuild both require exact PE bytes.
 
+### Independent compiler comparison at 6860e960
+
+Both editors, both workers and all four compiler records matched the
+[original compiler archives](candidate-6860e960.md#verify-the-transfer)
+byte for byte at the runner paths. Use the same
+[independent build procedure](#independent-compiler-comparison-at-af03720d)
+with `6860e9607a6d1a4e52ca5ead4f8699ad35b927c0` and its two ZIPs.
+Retain the link inputs for the [paired comparison](msi-rights-6860e960.md).
+Do not execute the images on Linux.
+
 ### Independent compiler comparison at 35097ab0
 
 The two editor images, the two worker images and all four compiler

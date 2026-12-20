@@ -7,6 +7,20 @@ tool opens files read-only, writes a temporary cabinet in a private
 directory and emits a separate JSON report. It never installs an MSI
 or runs a Windows image.
 
+## Results for both MSI 0.2.2518 products
+
+The [x64 and ARM64 readbacks](candidate-artifacts.md#wix-database-at-6860e960)
+passed twice. The 106 rows retain all nine other fields and have zero
+populated descriptions. Both databases use the project comment.
+No searched text remained in the raw bytes, 27 compound streams,
+12 cabinet members per target or 1,649 x64 and 1,645 ARM64 notice entries.
+
+Each string pool changed from 322 live strings with 991 references to
+234 strings with 887 references. The reduction matches the 88 distinct
+descriptions and their 104 occurrences. The default summary comment
+was a separate field. The [full comparison](#account-for-the-retained-strings)
+found no unexpected change in the remaining strings or their field counts.
+
 ## Repeat the comparison
 
 Use Linux x64, Bash, Python 3.13, `msiinfo` from msitools, `7z` with
@@ -71,3 +85,55 @@ description column.
   or other generated material. Keep the [SDK rights](wix-sdk-build.md),
   operator records, licensing of individual works and native Windows
   x64 installation checks separate.
+
+## Account for the retained strings
+
+Use the [pool comparison](../../tools/rust-qa/prototype/msi/msi_strings.py)
+with the [original pairs](msi-rights-6860e960.md#repeat-the-paired-comparison).
+It checks the two product receipts, both repeated-link hashes and the
+digest of every input ZIP against its own revision. Run from the
+observer root with identical locale and timezone for all four exports.
+
+For these databases the string pool uses UTF-8, short string identifiers
+and no long strings. The observer consumes all bytes in `!_StringData`
+and compares each reference count to the exports of the 20 stored tables,
+the table names and 104 column definitions. The two additional validation
+rows describe the virtual summary information table. Empty pool slots
+carry no bytes or references. The binary stream has a separate readback.
+A zero count with stored text, duplicate text, missing occurrence or
+unreferenced suffix fails the check. Export `Binary` only in a private
+temporary directory because msitools can materialize the action stream.
+
+For comparison only, remove the old description references after checking
+the pinned original rows. Substitute the corresponding receipt values
+for the product code and version in both products. Keep the table, field
+and occurrence count of every other string. Check the package code
+against the receipt, check each comment and require every remaining
+summary field to match the predecessor on that architecture.
+
+The remaining entries include identifiers, short filenames, registry
+paths, standard action names, conditions, category names and allowed
+value lists. Retain the project refusal messages from the
+[template](../../tools/rust-qa/prototype/msi/Prototype.wxs) and
+[architecture check](../../tools/rust-qa/prototype/msi/candidate.py).
+The visible installer creator still identifies WiX. The unchanged value
+lists include the ordered categories for `_Validation.Category` and the
+numeric codes for `Feature.Attributes`. The comparison records these
+schema choices explicitly. It does not decide the protectability of a
+particular arrangement of functional entries.
+
+### Origins of the four allowed value lists
+
+All four nonempty `Set` fields can be checked against the Windows
+Installer database specification independently of WiX.
+
+| Field | Independent check |
+| --- | --- |
+| [Feature.Attributes](https://learn.microsoft.com/en-us/windows/win32/msi/feature-table) | Enumerate 0–63. Remove masks containing both 4 and 8, both 8 and 32, or both 1 and 2. FavorLocal is zero. The 30 remaining values match in increasing order. Root and child constraints still apply when selecting an actual feature. |
+| [Shortcut.ShowCmd](https://learn.microsoft.com/en-us/windows/win32/msi/shortcut-table) | The three specified show commands are 1, 3 and 7. |
+| [_Validation.Nullable](https://learn.microsoft.com/en-us/windows/win32/msi/-validation-table) | Y and N indicate whether the column permits a null value. |
+| [_Validation.Category](https://learn.microsoft.com/en-us/windows/win32/msi/column-data-types) | The 26 column types match as a set, using `Guid` for GUID and `TimeDate` for Time/Date. The order differs from the Microsoft page. The separate row comparison preserves the original order. |
+
+This identifies the content as field constraints. No Microsoft explanatory
+paragraph is needed to reproduce these lists. Preserve the observed
+ordering and the independent [review of the modified SDK](wix-sdk-build.md#private-database-generator).

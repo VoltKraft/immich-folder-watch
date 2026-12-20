@@ -111,3 +111,13 @@ class WorkerTerms(unittest.TestCase):
         compiler = dict(compilerUnits=dict(units=[dict(package='example')]))
         with self.assertRaisesRegex(ValueError, 'notice assignments'):
             w.worker_notices('x64', compiler, b'', texts)
+
+    def test_header_and_compiler_reports_are_revision_specific(self):
+        old = w.evidence(w.REVISION)
+        new = w.evidence(w.MINIMAL_WIX)
+        for key in ('x64', 'arm64', 'headers'):
+            self.assertNotEqual(old[key], new[key])
+            for pins in (old, new):
+                self.assertRegex(pins[key], r'^[a-f0-9]{64}$')
+        with self.assertRaisesRegex(ValueError, 'Unreviewed'):
+            w.evidence('c8d37c87')

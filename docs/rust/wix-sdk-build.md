@@ -58,6 +58,15 @@ require the binding report digest
 The [regular database check](wix-readback.md) also compares the
 remaining nine columns and the full summary value in each product.
 
+The [regular 0.2.2518 builds](candidate-artifacts.md#wix-database-at-6860e960)
+used this generator. Both product SDK records match the fixture
+compiler and binding evidence. The two native links per architecture
+matched and both independent companion reconstructions agreed. See the
+[database and string comparison](wix-readback.md#account-for-the-retained-strings).
+Use the [current transfer commands](candidate-6860e960.md#check-the-product-without-installing-it)
+for this pair. Keep the historical SDK and product digests below with
+their original checkouts.
+
 ## What the diagnostic builds
 
 The [builder](../../tools/rust-qa/prototype/msi/wix_sdk_build.py) selects

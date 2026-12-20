@@ -1,5 +1,52 @@
 # Project Status
 
+## Private MSI 0.2.2518 and paired Linux builds
+
+Use [6860e960](rust/candidate-6860e960.md) for private acceptance on
+all four targets. The [22 ZIPs and separate VM workspace](rust/candidate-artifacts.md#wix-database-at-6860e960)
+were verified against the Actions listings. Retain `35097ab0` for
+both x64 upgrades. Exclude `c8d37c87` and `56a25007`. Keep later
+observer commits separate from the product revision.
+
+- Both [Windows targets](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50641816130)
+  passed. The independent compiler path reproduced both editors,
+  workers and four receipts. The 193-file SDK record and 179-file
+  binding layout matched the source build. Each MSI matched its
+  second link and independent companion replay. All 106 rows kept
+  their constraints with zero descriptions. [String accounting](rust/wix-readback.md)
+  matched 234 strings and 887 references per product. The x64 offline
+  recipe was checked. The recipient MSI rebuild has not run.
+- Both [Linux targets](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50641816357)
+  built successfully. The hosted GNOME portable and Flatpak runs,
+  private x64 reimport and nine synthetic packaged-worker checks passed,
+  including stop, disconnect, late edit and OverlayFS refusal. Both
+  ARM64 targets are experimental. Only package builds are required.
+- The [paired license comparison](rust/msi-rights-6860e960.md) repeated
+  byte for byte. It confirmed 186 primary excerpt decisions, 213 passages
+  in 20 mixed documents and all 94 Rust texts per target. The Apache
+  check covered 180 x64 and 179 ARM64 documents. The eleven modified
+  source inputs matched all 38 occurrences across the four packages.
+  Each MSI still has three open installed file conclusions and one open
+  package conclusion. RI-AC09 and [operator records](rust/wix-operator-history.md)
+  remain open. No distribution approval.
+- The same Rust sources passed 784 tests plus the four isolated socket
+  checks, four log portal checks and both notebook namespace checks.
+  The product review passed 338 MSI tests and 29 inventory tests.
+  Seven optional historical notice tests lacked the original reviewed
+  cache. The GNOME observers passed 162 tests. The private mount probe
+  passed with the mount compatibility setting confined to the child.
+  Windows staging passed 309 tests including the PowerShell cases.
+  Two Btrfs/QEMU checks and six historical guided recovery checks
+  lacked the local VM storage or archived inputs. Linux staging verified
+  seven planned MSI stages and the 44 NTFS trial inputs without guest execution.
+
+**Not run locally.** Follow the [Windows x64](rust/candidate-6860e960.md#windows-x64),
+[GNOME x64](rust/candidate-6860e960.md#gnome-x64) and
+[shared parity](rust/candidate-6860e960.md#both-x64-systems) commands for
+installation, upgrades, rollback and repair, storage, hardware and session
+transitions, installed notices, signed updates and recipient rebuilds.
+Use isolated profiles and synthetic media. No release, tag or merge.
+
 ## Private WiX text variant
 
 [Measurement on Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50639602786)
@@ -10,14 +57,14 @@ repeated both SDK builds. Two independent links per target matched,
 with 106 validation rows, zero descriptions and the project comment.
 The [new binding pin](rust/wix-sdk-build.md#private-database-generator)
 is required for every product build. Compare the [actual databases](rust/wix-readback.md)
-before admission. The last verified products remain at `35097ab0`.
+before admission. The baseline for this comparison was `35097ab0`.
 
 The first product attempt at `c8d37c87` stopped at the offline inventory
-check on Linux. Its pinned recipe list lacked the new database check.
+check on Linux and during Windows payload staging. Its pinned recipe list lacked the new database check.
 The successor tests both LLVM recipes and rejects unknown generators.
 Keep all acceptance inputs on one replacement revision.
 
-On the existing pair, [FreeType](rust/msi-editor-terms.md#freetype-tables-in-the-windows-editors),
+On that earlier pair, [FreeType](rust/msi-editor-terms.md#freetype-tables-in-the-windows-editors),
 [worker tables](rust/msi-worker-terms.md#repeat-the-worker-rights-check) and
 [213 mixed credit passages](rust/msi-notice-terms.md#individual-terms-in-the-twenty-mixed-credits)
 matched the new observers. 320 MSI tests passed. RI-AC09 remains open.

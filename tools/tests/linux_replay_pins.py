@@ -19,6 +19,9 @@ class ArchiveInput(NamedTuple):
 
 # Add the source archive and its three measured outputs before moving a workflow selector.
 INPUTS = {
+    '6860e9607a6d1a4e52ca5ead4f8699ad35b927c0': ArchiveInput(
+        50641816357, 17372887119, 'candidate-6860e960.sha256',
+        '986d59f36072284ee4d9c2f0cc74c12e053111eb8f2763a229940edfd186fbeb'),
     '35097ab0763ca096a4f72f31693caed26507bf6c': ArchiveInput(
         50623587776, 17365048921, 'candidate-35097ab0.sha256',
         '6d7679597062a94c07af191f0602b8ae161c709eff16a4fd5fe9b3cbc1d7e5a9'),
@@ -241,6 +244,10 @@ INPUTS = {
 }
 
 OUTPUTS = {
+    '6860e9607a6d1a4e52ca5ead4f8699ad35b927c0': (
+        '0aef0d8458dcb1100bc015182c791ea44e945b455b46e83606c2b8e5529e57f8',
+        'e890248b271bb0f85412253b2df3afc080d593c56d59819190e094f7db5795ab',
+        '0933d83a812a5a1d583b2c9fe12780e06f951b34fe50c9345674f8a30e9b3f3c'),
     '35097ab0763ca096a4f72f31693caed26507bf6c': (
         'c4f699a4194f8fca084b2af522836b68eff15a22bd33ff97c4ae47ac75940c15',
         'bb0a8c1b7beddbf34bf58870b21232cef69d7222fcf87c0219e90c249b2da3aa',

@@ -3,11 +3,31 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import struct
 import unittest
+from unittest.mock import patch
+
+import editor_terms as editor
 
 from editor_terms import GUI, HB, compare_code, contributors, encoded, language_table, location, quadrature, section, strings
 
 
 class EditorTerms(unittest.TestCase):
+    def test_editor_receipts_are_bound_to_product_and_target(self):
+        def sample(revision, label):
+            return json.dumps(dict(revision=revision, label=label)).encode()
+
+        labels = ('x64', 'arm64')
+        pins = {rev: {label: editor.digest(sample(rev, label)) for label in labels}
+                for rev in ('earlier', 'current')}
+        with patch.object(editor, 'CONTROL_RECEIPTS', pins):
+            raw = sample('current', 'x64')
+            self.assertEqual(editor.compiler_receipt(raw, 'current', 'x64'), json.loads(raw))
+            for revision, label in [('earlier', 'x64'), ('current', 'arm64'), ('unreviewed', 'x64')]:
+                with self.subTest(revision=revision, label=label), self.assertRaisesRegex(ValueError, 'receipt'):
+                    editor.compiler_receipt(raw, revision, label)
+            pins['earlier']['x64'] = editor.digest(raw)
+            with self.assertRaisesRegex(ValueError, 'revision'):
+                editor.compiler_receipt(raw, 'earlier', 'x64')
+
     def test_virtual_address_and_file_offset_are_distinct(self):
         image = bytearray(1024)
         image[:2] = b'MZ'
