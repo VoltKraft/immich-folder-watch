@@ -118,5 +118,12 @@ the acquisition TAR, while the projected TAR has its own check.
 Local execution of the restore step initially exposed a missing
 `kit-sources.json` beside the helper. The corrected step passed with
 the archived Git pack and matched both the projected TAR and crate
-hashes. The hosted result is pending. To repeat the original unfiltered
+hashes. The [filtered replay at 754b656f](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50693099875/job/156424641827)
+passed on a new Ubuntu 24.04 runner. The inventory, portable archive,
+Flatpak, build receipt and modified Wayland relink receipt all matched
+the original Ubuntu results above. The native package lists still differed.
+The job produced zero downloadable artifacts. This isolates the source
+change on the original Ubuntu image family. It does not explain the
+different [Debian executables](base64-projection-e2845a6c.md#compile-package-and-relink-the-filtered-inputs).
+To repeat the original unfiltered
 comparison, use the recipe pinned in [the VM procedure](#repeat-without-actions).

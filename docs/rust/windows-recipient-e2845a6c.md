@@ -8,6 +8,8 @@ build cache or Windows tooling. The trial used the archive's own
 `e2845a6cfe4b4f342c2170cfa41317ab2933a243` with tree
 `16f84090f50e5ab17ead4f1820e3765656994ac8`. Strict Git object checks
 passed. The portable kit alone cannot regenerate the installer version.
+The [new version provider](#single-commit-x64-installer-recipe) also
+takes the authenticated x64 MSI receipt.
 
 This was a private simulation by the project. An independent recipient
 has yet to obtain the materials and repeat the work. No Windows program,
@@ -183,8 +185,8 @@ Observed `recipeMatched: true`, `rebuilt: false` and expected MSI SHA-256
 `ea46cf2f49b6ba6db53ab561aaaa81f4d3d0571d4f0177fcb2d274a463755eff`.
 The verifier used the original payload. A full history pack includes
 unrelated historical material. Keep it private. The history requirement
-comes from this versioning implementation. For a future source delivery,
-provide an authorized complete history or implement and test a standalone
+comes from this versioning implementation. For the separate [single-commit check](#single-commit-x64-installer-recipe),
+use the original receipt and the standalone
 source recipe carrying authenticated version metadata.
 
 **Not run.** The [native starter](../../tools/rust-qa/prototype/offline/windows/README.md#rebuild-the-llvm-mingw-applications-and-native-starter),
@@ -194,3 +196,89 @@ on an independently licensed local VM and
 separate evidence. Preserve the operator's own tools and records
 privately. No permission to transfer tools or prior Git history follows
 from a successful recipe comparison.
+
+## Single-commit x64 installer recipe
+
+The [separate version provider](../../tools/rust-qa/prototype/msi/recipient_msi.py)
+removes the need to transfer unrelated Git history for this check.
+It authenticates the one-commit pack, x64 payload and original MSI receipt
+before starting Git. It checks out the exact tree, verifies that only one
+commit is visible and keeps `candidate.py` intact. An early attempt to
+change that file correctly failed the original recipe comparison because
+its digest contributes to the package UUID.
+
+In a separate isolated Python process the provider supplies the version
+from the authenticated `build.json` to the archived builder. It independently
+recomputes the product UUID, target and upgrade family and retains the
+original comparison of all recipe fields, including file hashes, XML and
+package UUID. This reproduces the original value. The [full history
+control](#installer-history-control) independently confirms the count.
+Record the provider's digest as an additional input for any repetition.
+Use the normal full-history builder for new versions.
+
+### Repeat with the original payload
+
+Use Python 3.12 or 3.13, Git and a short new directory on a disposable
+host. Keep `revision` and `area` from [transfer verification](candidate-e2845a6c.md#verify-the-transfer)
+on the source host. All three source sets carry the identical Git pack.
+Supply only these four files to a disconnected Linux test host for the
+comparison. Use a new directory there for `private`. Check permission for
+each transfer beforehand. The payload contains binaries.
+
+```bash
+set -euo pipefail
+umask 077
+private=$(mktemp -d)
+cp tools/rust-qa/prototype/msi/recipient_msi.py "$private/"
+cp "$area/rust-linux-inputs-x86_64/candidate/project.pack" "$private/"
+cp "$area/archives/windows-payload-x64-$revision.zip" "$private/payload.zip"
+cp "$area/private-rust-msi-x64/build.json" "$private/"
+```
+
+```bash
+set -euo pipefail
+umask 077
+cd "$private"
+echo '387916b2ef0f3353af63afe6c4e01b3bea7955cb122d045477e05376da5c3d40  recipient_msi.py' | sha256sum --strict -c -
+python3 -IB recipient_msi.py project.pack payload.zip build.json checkout > comparison.json
+echo 'bea9b5ec51339df3ce46f21b58d47f3eb08fb421df48f820eb56c71db9d73cc7  comparison.json' | sha256sum --strict -c -
+git -C checkout diff --exit-code HEAD
+git -C checkout rev-list --count HEAD
+```
+
+**Passed.** The Python 3.13 run in a networkless namespace with these
+four files and system utilities matched the separate Python 3.12 run.
+Both reported `recipeMatched=true`, `rebuilt=false` and version `0.2.2526`.
+The Git count was one. Four tests per interpreter cover incorrect inputs,
+identity changes, unexpected destinations and independent product codes.
+
+### Repeat native binding without earlier commits
+
+**Not run.** Provision the [disconnected Windows x64 VM](../../tools/rust-qa/prototype/msi/offline-msi.md#disconnected-windows-x64-comparison)
+using the one-commit checkout from the comparison as the source for tools
+and local setup. Use the original private 179-file SDK built on that VM.
+The [direct CLI experiment](wix-recipient-e2845a6c.md) has a different
+configuration and cannot replace that SDK. Use separate short NTFS paths
+for the test inputs, Rust toolchain, new checkout and output, with enough
+space for a second copy of the toolchain. In the native x64 developer
+PowerShell set `$private` to the four-file directory, `$rust` to the verified
+toolchain root containing `bin/rustc.exe` and `$sdk` to the original
+source-built package. Disable all guest adapters before the trial.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+Set-Location $private
+if ((Get-FileHash recipient_msi.py).Hash -ne '387916b2ef0f3353af63afe6c4e01b3bea7955cb122d045477e05376da5c3d40') { throw 'Changed provider' }
+$result = py -3.13 -IB recipient_msi.py project.pack payload.zip build.json native --rebuild $rust $sdk linked
+if ($LASTEXITCODE) { throw 'Native MSI reconstruction failed' }
+$report = $result | ConvertFrom-Json
+if (!$report.rebuilt -or !$report.recipeMatched -or $report.version -ne '0.2.2526') { throw 'Wrong reconstruction' }
+Get-FileHash linked/prototype.msi, linked/build.json
+```
+
+Require the MSI and receipt hashes from the full-history control.
+The archived driver checks the compiler paths, rebuilds messages and
+the guard and compares both MSI links before reporting success.
+This trial starts at the payload boundary. It cannot replace a rebuild
+from [filtered application sources](windows-filtered-e2845a6c.md), a
+recipient access check, or native installation and rollback.

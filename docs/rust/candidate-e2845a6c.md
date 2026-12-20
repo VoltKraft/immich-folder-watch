@@ -12,8 +12,9 @@ an incomplete run.
 Check [actual access and previous uploads](candidate-access-e2845a6c.md)
 before transferring data. The QA archive contains test programs and
 acquisition inputs. Keep it separate from any recipient source delivery.
-Use the [Windows](windows-recipient-e2845a6c.md) and
-[Linux](linux-recipient-e2845a6c.md) rebuild instructions for this product.
+Follow the [filtered preparation](source-duties-e2845a6c.md#stage-the-filtered-inputs-together),
+[Windows](windows-recipient-e2845a6c.md) and [Linux](linux-recipient-e2845a6c.md)
+rebuild instructions for this product.
 
 **Local status — not run.** Both Windows x64 and GNOME x64 require
 native evidence. ARM64 is experimental with package builds only.
@@ -474,7 +475,11 @@ failures, timing misses, the last confirmed state and replay results.
 
 ## Conditional observer checks
 
-These controls were **not run in Cloud**. Use the existing synthetic
+The seven historical notice checks, saved recovery controls and disk
+trials below remain **not run in Cloud**. Use `area` from the verified
+transfer for the current inventory. A stale local default inventory
+correctly caused eight failures. With the verified inventory all 25
+available notice checks passed. Use the existing synthetic
 `f6ca516c` recovery evidence under `artifacts/rust/prototype/f6ca516cc64acf0c6591f03946548c9c3cc12851/local-1215`
 and the verified 3.0.4 legacy x64 MSI in `artifacts/rust/legacy-installer-inputs/v3.0.4`
 for the six saved recovery checks. Use only a healthy, isolated Btrfs QA
@@ -489,6 +494,8 @@ revisions available.
 vm=tools/rust-qa/windows-local/desktop-connection
 python3.13 -B -m unittest discover -s "$vm" -p test_verify_guided_recovery.py -v
 IFW_ENCRYPTED_SNAPSHOT_TEST=1 python3.13 -B -m unittest discover -s "$vm" -p test_encrypted_snapshot.py -v
+export IFW_CURRENT_INVENTORY="$area/rust-linux-inputs-x86_64/combined-profile/runs/candidate/inventory.json"
+echo "f98e315e204ba42c76f2cec6d4e75c76f8c10fdb506bcf678549ff72263464d2  $IFW_CURRENT_INVENTORY" | sha256sum --strict -c -
 python3.13 -B tools/rust-qa/prototype/test_portable_notices.py -v
 ```
 

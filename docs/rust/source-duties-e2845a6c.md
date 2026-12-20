@@ -99,6 +99,44 @@ visibility at upload time, prior recipients, alternate offers or compliance.
   Test source access for both architectures. Experimental ARM64 requires
   package builds only for milestone acceptance.
 
+## Stage the filtered inputs together
+
+Use the [private preparation tool](../../tools/rust-qa/prototype/offline/recipient_sources.py)
+at the observer checkout with Bash, Python 3.12 or 3.13, GNU coreutils
+and 3 GiB free on a private Linux filesystem with hard links. Set
+`transfer` to the [intact QA ZIP](candidate-e2845a6c.md#verify-the-transfer)
+and `cli` to the [direct WiX source ZIP](wix-recipient-e2845a6c.md#repeat-the-offline-checks-on-linux-x64).
+Use absolute paths. Work offline. Do not copy the QA ZIP into the result.
+
+```bash
+set -euo pipefail
+umask 077
+stage=$(mktemp -d)
+offline=tools/rust-qa/prototype/offline
+python3 -IB -m unittest discover -s "$offline" -p test_recipient_sources.py
+python3 -IB "$offline/recipient_sources.py" "$transfer" "$cli" "$stage/sources"
+(cd "$stage/sources" && echo '1013c387e6cf3ac2d9b33e4a43fdbe02770bfea659062d1b3f28514e717a5037  SHA256SUMS' |
+  sha256sum --strict -c - && sha256sum --strict -c SHA256SUMS)
+```
+
+Both interpreters produced the same ten verified entries and checksum
+list, about 855 MiB in total. The [Linux preparation](base64-projection-e2845a6c.md#offline-recipient-preparation)
+uses `project.pack`, `projected.tar` and `base64-recipient.patch`.
+Compare both native package lists separately. The [Windows recipe](windows-filtered-e2845a6c.md#cross-build-offline)
+takes `filtered.tar`. It includes the same project pack, patch and filtered
+crate. Keep the two source records in `sources.json` and the AGPL text.
+Use `recipient_msi.py` for the [one-commit check](windows-recipient-e2845a6c.md#single-commit-x64-installer-recipe)
+and `cli.zip` for the [separate WiX comparison](wix-recipient-e2845a6c.md).
+
+**Private preparation only.** The script checks the exact source layout
+and excludes the raw acquisition TARs, standalone program ZIPs and SDK
+binaries. It preserves files inside the reviewed source archives, including
+the prebuilt objects discussed below. The result requires separate observer
+scripts, local tools and reference inputs. It cannot serve as a complete
+Corresponding Source offer. No program is run by this staging step.
+Keep the results private until the remaining scope, transfer, terms and
+recipient checks have been resolved.
+
 ## What still needs to accompany the work
 
 **Preferred form and tools.** Under §1 include what a recipient needs

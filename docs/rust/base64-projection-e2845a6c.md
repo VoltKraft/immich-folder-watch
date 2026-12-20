@@ -127,8 +127,10 @@ new execution context. Its digest differed as expected.
 The patch applies only in a disposable copy. The trial leaves the historical
 eleven-projection inventory unchanged. Keep the extra transformation record
 and patch alongside the new TAR. The [separate compilation](#compile-package-and-relink-the-filtered-inputs)
-below tests this patch. Regular kit integration, Windows verification and
-external recipient confirmation remain open.
+below tests this patch. The [combined staging check](source-duties-e2845a6c.md#stage-the-filtered-inputs-together)
+and [Windows replay](windows-filtered-e2845a6c.md) now cover the same
+filtered crate. The original acquisition jobs still produce the historical
+layout. Recipient confirmation is pending.
 No trial TAR was distributed. Review earlier access and the
 [remaining source obligations](source-duties-e2845a6c.md) separately.
 
@@ -204,8 +206,9 @@ notice members, 1,938 matched byte for byte. The only JSON changes were
 the four program and compiler digest fields in `manifest.json` and
 the document namespace, two checksums and two compiler receipt references
 in `portable.spdx.json`. The guide, project license and revision matched.
-The host, paths and source inputs changed together. Repeat the filtered
-trial on the original Ubuntu host before attributing the binary differences.
+The host, paths and source inputs changed together. The [Ubuntu repetition](linux-recipient-e2845a6c.md#filtered-ubuntu-check)
+matched the original package hashes. The Debian differences remain
+unattributed.
 
 To repeat, use the same disconnected preparation at `/work` with only
 loopback and the [host prerequisites](linux-recipient-e2845a6c.md#repeat-without-actions).
