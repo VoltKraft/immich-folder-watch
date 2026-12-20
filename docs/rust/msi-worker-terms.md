@@ -115,6 +115,85 @@ The distinction between test, documentation and program material uses
 source guards, selected features and compiler dependencies. The absence
 of example strings from a PE only corroborates that distinction.
 
+## Direct Rust code and generated data at 35097ab0
+
+The [additional check](../../tools/rust-qa/prototype/msi/worker_portions.py)
+binds the [paired report](candidate-artifacts.md#division-credits-at-35097ab0)
+to each original payload, notice ZIP and independently rebuilt worker
+link. It reads LLD's original input capture to avoid libraries replaced
+by the subsequent desktop build. Every non-empty Rust `.rcgu.o` text
+contribution in the linker map matched its named section in the
+compiler-authenticated COFF input and the actual worker bytes outside
+four-byte relocation fields. This includes short sections. Keep the
+native assembly, C and CRT checks above separate.
+
+| Direct contributor | Inputs | Rust objects | Text sections | Mapped bytes | Compared bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| x64 Cargo archives | 66 | 302 | 9,979 | 5,130,397 | 4,731,141 |
+| x64 sysroot archives | 12 | 16 | 904 | 346,988 | 321,988 |
+| x64 loose application objects | 17 | 17 | 3,180 | 1,864,404 | 1,672,492 |
+| ARM64 Cargo archives | 64 | 298 | 9,934 | 4,471,520 | 4,016,020 |
+| ARM64 sysroot archives | 10 | 14 | 900 | 316,344 | 284,040 |
+| ARM64 loose application objects | 17 | 17 | 3,096 | 1,572,248 | 1,372,668 |
+
+The hashes under `layoutSha256` cover member, section, offset from the
+start of the PE text section and size. An archive can own a section
+containing generic code or an inlined helper from a different source.
+The per-archive `sourceTerms` therefore preserve the original source
+selection and have no automatic effect on the executable conclusion.
+
+**Build outputs.** Replacing the two-dollar marker in the literal
+`PRIVATE` templates with the upstream patch versions 229, 229 and 21
+reproduced the exact three module wrappers. The fourth output matched
+the copied SQLite declarations. Keep MIT for these four Rust inputs.
+The observer also matched the vendor license to the installed manifest and bytes
+for each of the nine host procedural macros. Keep MIT for displaydoc,
+multiversion_no_op, rustversion, serde_derive, thiserror-impl and
+tokio-macros. Keep Unicode-3.0 for yoke-derive, zerofrom-derive and
+zerovec-derive. These choices cover the generator code and its copied
+portions. They do not determine the license of input supplied by the
+caller or establish that a given macro was expanded.
+
+**Generated tables.** Each worker contains 13 distinct full ICU4X
+byte literals, totaling 105,554 bytes in initialized read-only data.
+Each matched exactly once. Preserve the two installed Unicode-3.0
+notices, including the IBM credits.
+
+| ICU4X 2.4.0 sources | Literal matches of at least 64 bytes | Matched bytes |
+| --- | ---: | ---: |
+| NFC, NFD and NFKD tables, UTS 46 | 7 of 14 | 70,722 |
+| Bidi class, general category and joining type | 6 of 130 | 34,832 |
+
+Neither ICU data archive supplied direct Rust text sections. Both
+contributed data through the generated macros. A search also covered
+all 78 reconstructed decoder fields, integer and paired-byte tables
+in encoding_rs 0.8.44 `src/data.rs` (363,147 bytes total). None occurs
+verbatim in either worker. Keep the exact WHATWG BSD-3-Clause notice
+with the kit. The search does not exclude partial or transformed data.
+
+**Ten narrower selections per target.** The `selectedPortions` table
+uses the [source worksheet](cargo-license-decisions.md) and actual
+rustc dependencies. It keeps both the source selection and the primary
+grant in the installed ZIP. Continue to deliver all source credits.
+
+- Apply MIT to the selected bitflags, const-oid, thiserror, tower and
+  url code. Their policy, optional database, test examples, EWMA model
+  and WPT inputs respectively were outside these dependency lists.
+  Apply Unicode-3.0 to tinystr. Its separately credited benchmark and
+  test inputs were also absent.
+- Use MIT for miniz_oxide, rustls and utf_types code. The additional
+  [inflate tests](cargo-ports-review.md#ports-with-additional-terms),
+  [picoquic examples](cargo-ports-resolution.md#rustls-test-data) and CC0 UTF-8 test code
+  are in files rustc read, inside test modules at lines 2094, 251 and
+  1727 respectively. Their source obligations still apply to the kits.
+- Use MIT for the x64 chacha20 portion. Retain the additional
+  [Crypto++ public-domain statement](../../rust/audit/notices/ports-followup.md#crypto-in-chacha20)
+  for ARM64, the only worker whose compiler selected the NEON source.
+
+Keep `NOASSERTION` on each complete worker. The direct ownership
+comparison cannot trace every inlined donor or transformed literal.
+It also cannot prove that the recipient received Corresponding Source.
+
 ## Reproduce the worker checks
 
 Use the Linux x64 [worker object prerequisites](mingw-rights.md#repeat-the-worker-object-comparison)
@@ -158,3 +237,29 @@ Complete the MSI comparison to bind the reports to the installed workers,
 Rust runtime, source decisions and accompanying texts. A changed input,
 member, association or grant requires a new review. The receipts alone
 cannot establish delivery to the recipient.
+
+### Repeat the worker portion comparison
+
+Use the same restored workspace sources and the two independent build
+trees above. Keep the original `link.tar` and `link.map` files in each
+worker directory. Set `archives` to the verified original Actions ZIP
+directory and `reports` to a directory with `review.json` from the
+[MSI comparison](msi-llvm-review.md#reproduce-the-comparison) and the
+two `worker-cargo-*.json` files. Use Linux x64 and Python 3.13. No
+compiler or Windows executable runs in this step.
+
+```bash
+set -euo pipefail
+m=tools/rust-qa/prototype/msi
+python3.13 -IB -m unittest discover -s "$m" -p test_worker_portions.py
+out=$(mktemp -d)
+for i in 1 2; do
+  python3.13 -IB "$m/worker_portions.py" "$archives" "$reports" "$builds" > "$out/$i.json"
+done
+cmp "$out/1.json" "$out/2.json"
+echo "c124d6ae5d5331ded8a23f3a5fc18cd2e7502eabb60cc27a6a946f4efea191bb  $out/1.json" | sha256sum --strict --check -
+```
+
+Expect ten passing tests, byte-identical reports and the recorded hash.
+Both targets must report `licenseConcluded=NOASSERTION`. Any difference
+in the recovered inputs, map coverage or grant decisions stops the check.

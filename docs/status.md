@@ -1,5 +1,31 @@
 # Project Status
 
+## Supplemental MSI rights review at 35097ab0
+
+Use the [unchanged private products](rust/candidate-artifacts.md#division-credits-at-35097ab0)
+and the [new comparison](rust/msi-rights-35097ab0.md). RI-AC09 remains
+open for the editor, worker, notice ZIP and package conclusion per MSI.
+No distribution approval.
+
+- The four independently compiled programs and their compiler records
+  matched again. The editors contain 100,384 x64 and 60,072 ARM64
+  bytes from pxfm despite zero direct instruction bytes. The workers
+  matched 27,993 Rust sections outside relocation fields. Both ZIPs
+  retain the pxfm terms. All 186 primary passages have scoped choices.
+- WiX generated 104 nonempty descriptions and a summary comment per
+  database. A temporary managed control omitted the descriptions and
+  replaced the comment. No native variant was bound. Resolve the
+  [MS-RL scope](rust/msi-rights-35097ab0.md#text-generated-by-wix) and
+  [operator evidence](rust/msi-rights-35097ab0.md#operator-records-and-local-checks)
+  separately.
+- Observer `8158e5d4` passed 784 Rust cases and four deferred socket
+  tests with a short private path. TLS, portal, six synthetic worker
+  trials and the previously blocked notebook bind mount in a private
+  namespace passed. The supplemental checkout passed 286 MSI tests.
+  Seven historical portable cases lacked the old baseline cache.
+  [Native Windows and GNOME x64](rust/candidate-35097ab0.md) remain
+  untested. Both ARM64 targets retain build-only status.
+
 ## Division credits and installer review at 35097ab0
 
 Use [all four products](rust/candidate-artifacts.md#division-credits-at-35097ab0)

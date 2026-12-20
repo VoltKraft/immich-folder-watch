@@ -109,10 +109,109 @@ The checker deletes the temporary outputs after each comparison.
 
 **The whole-file SPDX conclusion remains `NOASSERTION`.** These decisions
 cover the identified sections and table. They cannot exclude other forms
-of inlining or reuse. Compare remaining arithmetic, image codec and generic
-contributions against the code that instantiates them. Preserve the
-[separate program and runtime findings](msi-llvm-review.md) and source
-credits. Do not copy all test and example licenses into an editor expression.
+of inlining or reuse. Compare remaining generic contributions and code instantiated by
+other libraries with the [separate program and runtime findings](msi-llvm-review.md).
+Keep all source credits, including the permissions for tests and examples.
+
+## Color, codec and arithmetic portions at 35097ab0
+
+The [supplemental comparison](../../tools/rust-qa/prototype/msi/editor_portions.py)
+binds both original portable payloads to the MSI readback and earlier
+editor link reports. It checks **31 source files from ten libraries**
+and **164 distinct notice members** per image. The original PE files
+retain COFF symbols. Read only defined functions in `.text`, counting
+18 selected locations on x64 and 14 on ARM64. Each address is relative
+to the original code section. The report converts it to a file offset.
+An absent symbol alone cannot exclude an inlined or generic contribution.
+
+### Color and image data
+
+- Both editors contain all 142 [CSS palette names](cargo-data-followup.md#color)
+  in the generated order. Every Rust string pointer, length and pointed-to
+  value agrees. The pointer table begins at file offset 29,173,616
+  on x64 and 27,486,856 on ARM64. The retained `Flags` formatter calls
+  `color_name`, which indexes that table. There is also a Vello CPU
+  instantiation of the dynamic color formatter. This comparison covers
+  names only. Check the RGBA array and palette parser separately.
+  Retain MIT and the full [W3C terms](../../rust/audit/notices/data-supplement.md#licenseref-w3c-2023)
+  with the [attribution and changes](../../rust/audit/notices/data-followup.md#palette).
+  The report carries the extracted text. Check that recipients can find
+  both documents. Retain the [Oklab MIT notice](../../rust/audit/notices/data-followup.md#oklab)
+  for `Oklab::from_linear_srgb` and the reduced-precision matrices.
+- Both links retain [moxcms](cargo-data-review.md#graphics-sources)
+  `ColorProfile::rgb_to_xyz`. Keep BSD-3-Clause and the Little CMS MIT
+  notice. The temperature port is a constant function. Repeating its
+  four evaluations and the `XyY::to_xyzd` calculation finds the four X
+  components and the D50 Z component as individual binary64 values
+  in each image. No full triple matched. These are numeric observations.
+  They do not prove inclusion of the conversion routine or establish
+  its authorship. Preserve the MIT attribution conservatively.
+
+### Codecs and arithmetic
+
+| Contribution | Decision for these builds |
+| --- | --- |
+| [image](cargo-data-followup.md#image) | The actual features are BMP and PNG. The BMP encoder and separate PNG decoder instantiations for image and arboard are retained. Apply MIT. The JPEG module is disabled. Keep the IJG grant, README, change record and responsibility checks for the source kit. The IJG transform adds no condition to these two editor binaries. |
+| [png](cargo-data-review.md#graphics-sources) | Both have the Paeth unfilter function. The x64 branch calls the stb adaptation. Preserve Sean Barrett's MIT notice. ARM64 selects the other scalar branch. Neither enables the unstable SIMD module. Keep libpng-2.0 for that module in source. |
+| [simd-adler32](cargo-ports-review.md#ports-with-additional-terms) | On ARM64 the retained NEON update uses the Chromium port. Preserve MIT and BSD-3-Clause including both Chromium notices. The x64 image contains SSE2, SSSE3 and AVX2 updates under MIT. The NEON body is excluded by the architecture guard there. Preserve separate Chromium credits for other libraries. |
+| [miniz_oxide](cargo-ports-review.md#ports-with-additional-terms), fdeflate and crc32fast | Keep the MIT notices. The deflate stream and fdeflate's `decompress_to_vec` entry point are present. The Zlib-covered inflate tests are inside the test-only module in miniz_oxide 0.9.1. Preserve Zlib for the source kit. The 4,096 CRC words and 512 literal/length and 32 distance words each match as one complete table. |
+| [libm](cargo-math-resolution.md#libm-remains-open-for-the-original-archive) | Both have `asinh`, `acosh` and `log1p`. The two inverse functions call `log` and `log1p`. Keep MIT and SunPro. The distinct 1993 SunSoft and SunPro headers match the Cargo excerpts and lines 4–9 in the runtime credits. x64 also has named `rint` and `rintf` entries. Keep the complete reduced-source grants for other contributions. |
+| [dpi](cargo-license-decisions.md#third-review-of-24-archives) | Both enable `std`. Keep Apache-2.0 for dpi and the separate MIT credits with the source-only `src/libm.rs` port. The target libm crate is a separate input. |
+
+### pxfm in the editor data section
+
+Both images contain **pxfm data**. The zero direct code count covers
+only machine instructions. The [link control](../../tools/rust-qa/prototype/msi/editor_lut.py)
+checked every nonempty mapped pxfm contribution. All are `.rdata`
+sections without relocations. The x64 editor contains 100,384 bytes
+from 15 objects and ARM64 contains 60,072 bytes from 16 objects.
+Every section matches the input bytes in the captured pxfm archive.
+Removing that input from a trial x64 link left unresolved references
+from moxcms. Preserve the [complete pxfm terms](pxfm-review.md) in both
+archives, including the upstream conditions and change record. Both
+installed archives match the reviewed credit digest.
+
+The separate PQ and HLG control evaluates both transfer functions in
+moxcms 0.8.1 independently. The 4,096 little-endian words of each
+table match the library. Neither complete array appears in the
+original editors. Forcing `new_display_p3_pq`, `new_bt2020_pq` and
+`new_bt2020_hlg` into the link produces each table exactly once per
+architecture. This excludes those complete arrays only. Inlined
+arithmetic and smaller derived values still require separate evidence.
+The [supplemental replay](msi-rights-35097ab0.md#reproduce-the-supplemental-reports)
+checks both links. Two passes produced `editor-lut.json` with SHA-256
+`3864f91b2faa70f911073c302a856402f41c8710c71c085780e8a406b12d0c68`.
+
+### Repeat the supplemental comparison
+
+Use the verified [35097ab0 transfer](candidate-35097ab0.md#verify-the-transfer)
+and the restored GUI sources. Set `area` to the transfer directory and
+`results` to the directory containing the matching `review.json` and
+`editor-links.json` from the [private evidence](candidate-artifacts.md#division-credits-at-35097ab0).
+Run from the observer checkout with Bash and Python 3.13.
+
+```bash
+set -euo pipefail
+m=tools/rust-qa/prototype/msi
+python3.13 -IB -m unittest discover -s "$m" -p test_editor_portions.py
+out=$(mktemp -d)
+for i in 1 2; do
+  python3.13 -IB "$m/editor_portions.py" "$area/archives" "$results" > "$out/$i.json"
+done
+cmp "$out/1.json" "$out/2.json"
+echo "cb0b7e5fad1ca4f0d82aa1ece12a6c362b521c45fb589357c01db4b4465953ca  $out/1.json" | sha256sum --strict --check -
+```
+
+Expect eight passing tests and matching outputs. Both replays passed.
+To check each address and the three module exclusions against the
+independent builds, set `work_x64` and `work_arm64` as below. Expect
+identical output. Both additional link-map comparisons passed.
+
+```bash
+python3.13 -IB "$m/editor_portions.py" "$area/archives" "$results" \
+  --check-link x64 "$work_x64" --check-link arm64 "$work_arm64" > "$out/maps.json"
+cmp "$out/1.json" "$out/maps.json"
+```
 
 ## Repeat the comparison
 

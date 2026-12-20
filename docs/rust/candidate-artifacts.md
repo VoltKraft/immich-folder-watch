@@ -58,6 +58,29 @@ unzip -q IFW-35097ab0-msi-review.zip -d "$review"
 | x64 Windows build receipt | `0e9191a26ce608861ee8339869cb461e8331f5ed5f55bc6d0c90a6964c79083f` |
 | ARM64 Windows build receipt | `b37efde7cc615024e9b8d838c5f2c4ff12e99a6d401f5a482e605bb7079dc8b3` |
 
+### Individual MSI rights at 35097ab0
+
+Keep `IFW-35097ab0-msi-rights.zip` (514,001 bytes) alongside the
+two original private archives. It contains nine reports, two workflow
+records, the [review](msi-rights-35097ab0.md) and supporting documents,
+the project license and the three unmodified WiX source files with
+their MS-RL license. The database control is a Linux diagnostic.
+The supplement supplies neither a replacement MSI nor a complete
+source kit. No distribution approval.
+
+```bash
+set -euo pipefail
+umask 077
+echo "4fb8b9870e29ef8e5f7110b8e228980b2cc31bf38a3c46d342d454bf09334a3a  IFW-35097ab0-msi-rights.zip" | sha256sum --strict -c -
+rights=$(mktemp -d)
+unzip -q IFW-35097ab0-msi-rights.zip -d "$rights"
+(cd "$rights" && sha256sum --strict -c SHA256SUMS)
+```
+
+Expect 23 matching entries. Compare the nine JSON files with the
+[supplemental replay](msi-rights-35097ab0.md#reproduce-the-supplemental-reports).
+The two workflow listings match the [run 89 records](wix-operator-history.md#source-builds-through-run-89).
+
 ## Runtime credits at c77a5a00
 
 Use the [local test instructions](candidate-c77a5a00.md) and

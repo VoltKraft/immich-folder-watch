@@ -86,7 +86,8 @@ need their own checks. No packaged notice was changed in this review.
   Compare `tests/check_public.c` for the display cases. Its COPYING
   matches xcb-proto's. The matcher and parser tests cite
   [xcb-util-xrm](https://github.com/Airblader/xcb-util-xrm/tree/a17de570ab18bfd8b7b9bf23af9e0bb2249d02c9/tests).
-  Keep Ingo Bürk's 2016 MIT notice alongside the protocol texts.
+  Keep [Ingo Bürk's 2016 notice](https://github.com/Airblader/xcb-util-xrm/blob/a17de570ab18bfd8b7b9bf23af9e0bb2249d02c9/COPYING)
+  intact, including the final restriction on advertising and promotion.
 
 ## skrifa
 

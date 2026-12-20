@@ -8,10 +8,14 @@ already reached the tool. A later source build leaves earlier use to
 be settled separately. Installing the resulting application alone does
 not incur a WiX fee.
 
+[The two current MSI builds](#source-builds-through-run-89) used
+independently compiled WiX. Keep their source route separate from the
+unresolved historical vendor use.
+
 ## Which records to reconcile
 
-The original Git survey used `2ca494d9` on `rewrite/rust`. The follow-up
-compared GitHub Actions through [run 84](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50535361290)
+The original Git survey used `2ca494d9` on `rewrite/rust`. The first
+follow-up compared GitHub Actions through [run 84](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50535361290)
 with the source at each revision. Commit dates alone cannot establish
 access dates. No new vendor package was requested.
 
@@ -143,9 +147,102 @@ All three ARM64 link steps and the final x64 step succeeded. The two
 earlier x64 jobs stopped before source acquisition. Count these builds
 separately under section 4.
 
-This check covers the first 84 workflow runs. Local copies and other
+This original check covers the first 84 workflow runs. Local copies and other
 workflows require separate records. A successful job does not identify
 a billable user, number of requests or fee.
+
+### Source builds through run 89
+
+**No OSMF fee arises from the independently compiled tool itself.**
+[WiX 6.0.2 §4](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/OSMFEULA.txt#L38-L49)
+expressly permits independent compilation without that agreement.
+The [maintainers' FAQ](https://docs.firegiant.com/wix/osmf/faq/#we-dont-want-to-pay-the-fee-what-can-we-do)
+confirms this route. It needs no assumption about the operator's income.
+The [current host comparison](wix-host-rights.md#host-and-output-checks-at-35097ab0)
+matched the source agreement and [MS-RL](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/LICENSE.TXT)
+to the two upstream text entries in both SDK records. Keeping those
+texts in a private build does not make it the vendor's Binary Release.
+
+**MSI contents require their own decision.** The pinned
+[table definitions](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/api/wix/WixToolset.Data/WindowsInstaller/WindowsInstallerTableDefinitions.cs#L1),
+[database generator](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/WixToolset.Core.WindowsInstaller/Bind/GenerateDatabaseCommand.cs#L1)
+and [package compiler](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/WixToolset.Core/Compiler_Package.cs#L1)
+each identify the .NET Foundation and contributors and specify MS-RL.
+Check [database output](msi-rights-35097ab0.md#text-generated-by-wix) separately from the executable
+payload. Under [MS-RL §3(A), (D) and (E)](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/LICENSE.TXT#L22-L28)
+a distributed file containing WiX code needs its corresponding source,
+the license and preserved notices. Determine whether the particular
+output carries covered material. Neither the compiler's name nor the
+absence of WiX executables in the MSI settles that question.
+
+The 2026-12-20 replay matched the original 84 attempt rows and found
+five additional pushes, all on their first attempt. Across runs 82–89
+the 16 Windows link jobs included **11 successful source acquisitions
+and builds** (four x64 and seven ARM64 targets). Five jobs skipped
+both steps. Each of the 11 logs recorded the pinned source TAR command,
+`wix_sdk_build.py --bind-fixtures --save-private` with its input arguments
+and the private candidate invocation with `--guard-inputs`. None of the
+16 showed the former versioned SDK or Util NuGet retrieval. These are
+observations of the logged steps. Other network activity remains
+outside this check.
+
+| Additional run | x64 target | ARM64 target |
+| --- | --- | --- |
+| [85](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50546429242) `e21ffcf5` | Skipped both steps | Built from source |
+| [86](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50548548557) `df6299b1` | Skipped both steps | Skipped both steps |
+| [87](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50549451519) `af03720d` | Built from source | Built from source |
+| [88](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50553290334) `c77a5a00` | Built from source | Built from source |
+| [89](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50623587771) `35097ab0` | Built from source | Built from source |
+
+Retain the historical scope for the 81 vendor runs even if the
+operator has switched this workflow permanently. [Coverage duration](https://docs.firegiant.com/wix/osmf/faq/#how-long-do-we-pay-the-fee)
+depends on continued use of maintained binaries and fee applicability.
+Check other CI, cached SDKs, the shipping project, offline media and
+client work before recording a last-use date. A gap after a first
+payment has a [documented remedy](https://docs.firegiant.com/wix/osmf/faq/#our-coverage-lapsed-can-we-pay-for-the-time-we-werent-covered).
+Earlier uncovered use requires a separate determination. No entitlement
+or payment history was assumed.
+
+To replay the public records from the checkout root, use Bash, Git,
+curl, jq and GNU coreutils. Collect all pages if the first page no
+longer includes the entire range. The second digest covers the run
+number, job ID, target job name, job result and both step results.
+Compare the two commands and private builder invocation above in
+the corresponding link logs while they are retained.
+
+```bash
+set -euo pipefail
+umask 077
+api=https://api.github.com/repos/VoltKraft/immich-folder-watch/actions
+audit=$(mktemp -d)
+curl -fsSL "$api/workflows/451194455/runs?branch=rewrite%2Frust&per_page=100" |
+  jq -er '
+    [.workflow_runs[] | select(.run_number <= 89)] | sort_by(.run_number)
+    | if map(.run_number) == [range(1;90)] and all(.[];
+        .run_attempt == 1 and .head_branch == "rewrite/rust"
+        and .workflow_id == 451194455 and .path == ".github/workflows/rust-candidate-windows.yaml")
+      then .[] | [.run_number,.id,.head_sha,.run_attempt,.event,.run_started_at,.conclusion]
+           | map(tostring) | join(" ")
+      else error("Review attempt coverage") end' > "$audit/attempts89"
+echo "7c2147492822c4d7a2f65ab80cae4a0f8fed70a155e485db955097187d3d2df0  $audit/attempts89" | sha256sum --strict -c -
+tail -8 "$audit/attempts89" | while read -r number run rev rest; do
+  git merge-base --is-ancestor "$rev" 35097ab0763ca096a4f72f31693caed26507bf6c
+  git show "$rev:.github/workflows/rust-candidate-windows.yaml" > "$audit/workflow"
+  grep -Fq 'codeload.github.com/wixtoolset/wix/tar.gz/b3f340393117094a75ea8ced77f2357e4aa095e7' "$audit/workflow"
+  if grep -Eiq 'wixtoolset\.(sdk|util\.wixext)' "$audit/workflow"; then exit 1; fi
+  curl -fsSL "$api/runs/$run/attempts/1/jobs?per_page=100" |
+    jq -er --arg n "$number" --argjson run "$run" --arg rev "$rev" '
+      [.jobs[] | select(.name | startswith("link ("))] | sort_by(.name)
+      | if map(.name) == ["link (arm64)", "link (x64)"] and
+          all(.[]; .run_id == $run and .run_attempt == 1 and .head_sha == $rev)
+        then .[] | [$n, .id, .name, .conclusion,
+          (.steps[] | select(.name == "Acquire the pinned source TAR in disposable storage"
+            or .name == "Compile the private SDK and bind the actual product twice on x64")
+          | .conclusion)] | @tsv
+        else error("Review link jobs") end'
+done > "$audit/source-links"
+echo "f2c61872ec697f66a7b0e812198ed5813ceec15c72f06f4241777b6443178fc4  $audit/source-links" | sha256sum --strict -c -
+```
 
 ### Repeat from Git
 

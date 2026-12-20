@@ -144,6 +144,9 @@ Follow the [editor controls](docs/rust/msi-editor-terms.md) and
 [worker checks](docs/rust/msi-worker-terms.md) before applying conclusions
 to optimized Windows builds. Verify [installer membership](tools/rust-qa/prototype/msi/installer_terms.py)
 including the embedded action separately from the companion sources.
+For the [35097ab0 reconciliation](docs/rust/msi-rights-35097ab0.md)
+check mapped data as well as code and compare generated database text
+separately from the cabinet. Preserve the original companions.
 Keep [prior operator use](docs/rust/wix-operator-history.md) separate.
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check

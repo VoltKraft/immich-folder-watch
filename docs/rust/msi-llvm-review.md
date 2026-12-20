@@ -4,6 +4,11 @@
 
 Use the [0.2.2511 packages](candidate-35097ab0.md) and
 [authenticated archive list](candidate-35097ab0.sha256).
+See the [subsequent reconciliation](msi-rights-35097ab0.md) for
+retained pxfm data, direct worker sections, all 186 primary passages
+and the additional WiX database text. The table below records the
+initial comparison.
+
 **No distribution approval.** Each original SPDX companion still has
 nine conclusions among twelve installed files. The [comparison](../../tools/rust-qa/prototype/msi/llvm_review.py)
 keeps the original documents intact and records scoped selections
@@ -253,7 +258,8 @@ replaces only that passage in subsequent packages.
 ## Package decision and operator checks
 
 Keep the declared license for project code. A decision for the package
-requires accounting for the unresolved materials in all three files,
+requires accounting for the [generated text](msi-rights-35097ab0.md#text-generated-by-wix)
+and unresolved materials in all three files,
 documenting the chosen rights and delivering the applicable notices and
 corresponding sources with reproducible build instructions. Confirm
 the [recipient and local checks](candidate-35097ab0.md) on the exact

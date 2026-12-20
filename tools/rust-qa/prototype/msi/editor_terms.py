@@ -1,6 +1,7 @@
 """Match retained graphics and font data to reviewed sources in both Windows editors."""
 import argparse
 from collections import Counter
+from contextlib import contextmanager
 import json
 from pathlib import Path
 import re
@@ -442,8 +443,9 @@ def language_table(address, data, rows):
     return matches
 
 
-def control(work, label, rows):
-    """Compare original and positive-control links in a disposable directory outside the rebuild."""
+@contextmanager
+def editor_link(work, label):
+    """Unpack only the pinned editor inputs and validate the linker and argument list."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'offline/windows'))
     try:
         import gnullvm_probe as probe
@@ -457,13 +459,20 @@ def control(work, label, rows):
     arch = target.split('-')[0]
     linker = work / 'llvm/bin/lld'
     require(probe.sha(linker) == probe.LLD and compiler['revision'] == REVISION, 'Different control inputs')
-    evidence = {}
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         files = set(probe.unpack(work / (arch + '-desktop/link.tar'), root))
         args, binary = probe.response_args((root / 'response.txt').read_text().splitlines(), files, arch, 'desktop')
         inputs = {Path(p).name: probe.sha(root / p) for p in files}
         require(len(files) == len(inputs) and inputs == compiler['gnullvm']['inputs'], 'Different link libraries')
+        yield compiler, linker, root, files, args, binary
+
+
+def control(work, label, rows):
+    """Compare original and positive-control links in a disposable directory outside the rebuild."""
+    evidence = {}
+    with editor_link(work, label) as (compiler, linker, root, files, args, binary):
+        target = compiler['target']
         symbols = []
         for crate, endings in ROOTS.items():
             path, = [p for p in files if Path(p).name.startswith('lib' + crate + '-')]

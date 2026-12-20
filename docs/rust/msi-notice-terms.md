@@ -670,6 +670,129 @@ for the archive pending that mapping. A catch-all LicenseRef would
 obscure missing evidence. SPDX §10.2 requires the actual text or a
 short reference found in the material.
 
+### Selected excerpts and composite terms at 35097ab0
+
+The [supplemental comparison](../../tools/rust-qa/prototype/msi/archive_portions.py)
+preserves both [original installers](candidate-artifacts.md#division-credits-at-35097ab0)
+and the existing composition report. For the 186 `MIT-primary` members
+on each architecture, the manifests agree on all **193 package
+associations and 324 source ranges in 44 crates**. The Windows source
+kit supplied the actual files. For libm and read-fonts the comparison
+used the projected archives. The matching ARM64 manifest identifies
+those same sources. This check covers the text in the installed ZIP,
+including comments in tests. It cannot establish which code was linked.
+
+Keep the [three specific donor decisions](#donor-passages-in-the-primary-mit-set)
+above. Each of the remaining 183 has a complete MIT body associated
+with each of its owners. There are 42 distinct permission files.
+The reviewer selected MIT for **43 additional excerpts** per target.
+These are separate from the 40 complete documents. The other 140 are
+listed in `otherPrimaryExcerpts` and [reviewed below](#decisions-for-all-186-primary-excerpts). Preserve
+all additional credits for the containing software.
+
+| Passages | Evidence and scope of the MIT choice |
+| --- | --- |
+| 19 SPDX headers | Each names MIT directly or offers it as an alternative. Keep all original options and copyright lines, including the MIT-only libm headers. |
+| 21 dual-license headers | Select the express MIT option for the header passages. Where multiple authors or packages share text, retain all associated notices. |
+| `5395155e` | The 2013 Google header in brotli-decompressor's `src/context.rs` expressly states MIT. Retain the [Google permission](../../tools/rust-qa/workspace-http/notices/google-brotli-LICENSE). Keep Dropbox's BSD-3-Clause for the distinct material covered by it. |
+| `1f2348b2` | [AccessKit](https://static.crates.io/crates/accesskit/accesskit-0.25.2.crate) reproduces the [Kurbo](https://static.crates.io/crates/kurbo/kurbo-0.13.1.crate) vector description. The 279-byte passage starts at offset 18,970 in `src/geometry.rs`. Its third and fourth lines match exactly. Restoring the two rustdoc links in the last line reproduces the entire 207-byte paragraph at offset 375 in `src/vec2.rs`. Keep both MIT grants, the separate 2018 Kurbo header at offset 222 in AccessKit and the original Kurbo attribution. |
+| `ced9c843` | The final three lines of the 295-byte image comment reproduce the license heading and 2018 Guillaume Gomez attribution after removing Rust comment prefixes. [The full grant](../../rust/audit/notices/data-followup.md#documentation-macro) at lines 93–113 matches the entire [doc-comment 0.3.3](https://static.crates.io/crates/doc-comment/doc-comment-0.3.3.crate) LICENSE file. Keep both image and doc-comment permissions with the macro. |
+
+**Mixed documents.** The extra comparison locates 71 occurrences of
+the complete MIT permission and disclaimer in 65 fenced quotations
+and five plain text sections. It collapses whitespace and permits the
+missing final period when locating a body. This leaves surrounding
+text and additional copying conditions in place. In particular,
+retain the explicit following-paragraph condition in the
+[bytemuck credit](../../rust/audit/notices/native-followup.md)
+and the keyboard credits in [ports-supplement.md](../../rust/audit/notices/ports-supplement.md).
+
+For [the XCB texts](../../rust/audit/notices/data-followup.md#licenseref-xcb-protocol)
+the report traces the 20 quotations to all 32 original XML files and
+the two separate COPYING files. Preserve the [joint record](cargo-data-followup.md#x11rb-protocol)
+with the individual filename associations. Four XML files refer to
+the common grant on lines 558–587. Keep the references and that text
+together. The `composite.xml` quotation contains **three** grants.
+
+- Lines 622–644 retain Josh Triplett's permission, warranty disclaimer
+  and restriction on using author or institution names for promotion.
+- Lines 646–665 require Oracle's notice including the next paragraph.
+  Retain the entire disclaimer.
+- Lines 667–685 retain Keith Packard's grant. Preserve the copyright
+  in every copy, both notices in supporting documentation and the
+  restriction on advertising and publicity.
+
+The [separate utility COPYING](https://github.com/Airblader/xcb-util-xrm/blob/a17de570ab18bfd8b7b9bf23af9e0bb2249d02c9/COPYING)
+matches lines 1087–1109 byte for byte. It ends with a restriction on
+using the authors' and institutions' names for advertising and promotion.
+Retain that paragraph with Ingo Bürk's 2016 notice. A standard MIT text
+alone would omit this condition. The Windows archives contain these
+credits even though the X11 backend is absent from both Windows editors.
+
+### Decisions for all 186 primary excerpts
+
+For the remaining **140 passages** the [decision list](../../tools/rust-qa/prototype/msi/msi_disposition.py)
+selects MIT for the actual prose, comments and identifiers. It resolves
+each abbreviated hash uniquely against the authenticated member list.
+The review covered 29 Markdown passages, 29 other passages of at least
+400 bytes and 82 shorter ones. Neither length nor a URL determined
+the choice. Keep the complete grants from all associated owners.
+
+- `bd4d3a65` quotes an earlier [arboard README](https://static.crates.io/crates/arboard/arboard-0.1.0.crate).
+  Folding whitespace yields 180 bytes at offset 929 in version 0.1.0.
+  Its manifest permits MIT. The entire historical grant occurs at byte
+  17,019 in [ports-followup.md](../../rust/audit/notices/ports-followup.md).
+  Preserve both current and historical notices including the 2017
+  Weinstock credit.
+- For `c94f001d` read “both” with the explicit alternative in
+  `rand-0.10.4/COPYRIGHT`. Select MIT. Keep Unicode-3.0 for the
+  unicode-ident data separately from the MIT prose.
+- Keep the Malczak permission attribution (`05092cc5`), Sean Barrett's
+  MIT grant for the PNG port (`df5c13df`), the 2017 Twitter notice
+  and Apache-2.0 for Finagle code (`757afe4e`), and 0BSD for the hexf
+  parser adapted by Naga (`789daf1d`). The MIT choices cover the
+  passages describing these contributions.
+- Keep MIT for the [standard post names](#donor-passages-in-the-primary-mit-set)
+  and the six identifier entries. The question links identify sources.
+  A link alone supplies no evidence that the passage reproduces the answer.
+
+Together with the 43 selections and three donor decisions, this gives
+**183 MIT, one FTL, one BSD-3-Clause and one MIT AND BSD-3-Clause**
+in each archive. The [reconciliation](msi-rights-35097ab0.md#reproduce-the-supplemental-reports)
+requires a disjoint and complete set with identical choices across
+architectures. The group label `MIT-primary` in the earlier report is
+preserved as input. These decisions do not cover the whole ZIP.
+
+### Reproduce the supplemental archive comparison
+
+Use Linux with Bash, Python 3.13, curl and GNU coreutils. Set `archives`
+to the [verified archives directory](candidate-35097ab0.md#verify-the-transfer)
+or the original private transfer ZIP. Set `reports` to the directory
+containing the original `composition.json` and `delta.json` for this pair.
+Only the three donor downloads need network access. The comparison
+checks their SHA-256 values before reading any archive contents.
+
+```bash
+set -euo pipefail
+umask 077
+m=tools/rust-qa/prototype/msi
+inputs=$(mktemp -d)
+curl -fsSL https://xorg.freedesktop.org/archive/individual/proto/xcb-proto-1.17.0.tar.xz -o "$inputs/xcb.tar.xz"
+curl -fsSL https://raw.githubusercontent.com/Airblader/xcb-util-xrm/a17de570ab18bfd8b7b9bf23af9e0bb2249d02c9/COPYING -o "$inputs/COPYING"
+curl -fsSL https://static.crates.io/crates/doc-comment/doc-comment-0.3.3.crate -o "$inputs/doc-comment.crate"
+python3.13 -IB -m unittest discover -s "$m" -p test_archive_portions.py
+for pass in 1 2; do
+  python3.13 -IB "$m/archive_portions.py" "$archives" "$reports" "$inputs" > "$inputs/$pass.json"
+done
+cmp "$inputs/1.json" "$inputs/2.json"
+echo "a4ae27bf6af8b446382a9a3d07db8774d44dcebb311db83fd045adc4b509d5b1  $inputs/1.json" | sha256sum --strict --check -
+cp "$inputs/1.json" "$inputs/archive-portions.json"
+```
+
+Expect seven passing tests, identical reports and a matching digest.
+Keep the supplemental report private. It grants no distribution
+approval or blanket permission for the combined archive.
+
 ### Reproduce the composition review
 
 Use the verified `terms` and `tlp` above. Set `archives` to the directory

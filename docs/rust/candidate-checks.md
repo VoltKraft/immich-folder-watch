@@ -12,6 +12,13 @@ archive before and after repair.
 
 For RI-AC09 repeat the [four-target comparison](candidate-35097ab0.md#check-the-product-without-installing-it)
 and the [installed notice checks](cargo-regular-2.md#remaining-local-checks).
+Repeat the [individual rights comparison](msi-rights-35097ab0.md#reproduce-the-supplemental-reports)
+on both Windows targets. Preserve the original MSI bytes. Record
+[program copyright evidence](wix-host-rights.md#host-and-output-checks-at-35097ab0)
+after x64 installation and repair if relying on the SDK linked-output grant.
+The earlier Cloud failure of the [notebook mount check](candidate-35097ab0.md#gnome-x64)
+was followed by a successful namespace run on the `8158e5d4` observer.
+Repeat the native mount checks on the product.
 Verify the [LLVM-MinGW programs and notice ZIP](msi-llvm-review.md)
 and [Linux relink materials](wayland-source-decisions.md). Keep
 [the historical supplemental review](msi-license-0caf8165.md)

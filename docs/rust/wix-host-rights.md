@@ -9,6 +9,128 @@ Handle [previous WiX binary use](wix-operator-history.md) separately.
 
 ## LLVM-MinGW packages
 
+### Host and output checks at 35097ab0
+
+For [MSI 0.2.2511](candidate-35097ab0.md) the six setup logs separate
+the build hosts. Both original Windows manifests still match the digests
+[below](#application-compiler-images). The product receipts agree with
+the selected x64 Enterprise installation in the two link jobs.
+
+| Jobs in [run 89](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50623587771) | Image and version | Relevant use |
+| --- | --- | --- |
+| [x64 support](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50623587771/job/156206473706) | Windows Server `windows-2025-vs2026` `20261213.340.1` | Starter, guard, event library and separate desktop test consumer |
+| [ARM64 support](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50623587771/job/156206473925) | `windows-11-vs2026-arm64` `20261213.244.1` | ARM64 starter, guard and event library |
+| [x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50623587771/job/156209356217) and [ARM64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50623587771/job/156209356265) applications | Ubuntu 24.04 `20261129.29.1` | LLVM-MinGW editor and worker |
+| [x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50623587771/job/156212041055) and [ARM64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50623587771/job/156212041097) links | Both on x64 `windows-2025-vs2026` `20261213.340.1` | [Independent WiX builds](wix-operator-history.md#source-builds-through-run-89), fixtures and two links per product |
+
+**What this resolves.** The current editor and worker use the Windows
+system UCRT. The old Visual C++ installer is unnecessary for the x64
+upgrade from `c77a5a00`. The two current starters use kernel32 and
+user32. The two guards use kernel32 and msi. Each of these four images
+matches its [independent link using generated imports](../../tools/rust-qa/prototype/msi/rebuild-imports.md).
+That narrows the Microsoft contribution question to interface data
+in those links. Preserve the original SDK usage evidence. The
+substitute link cannot change the tools actually used. The resource
+compiler and message compiler have their own licensing basis.
+
+**Conditional delivery gap.** If the operator relies on Windows SDK
+§2(a)(ii) for distributing a linked result, verify display of a valid
+program copyright notice. Neither package's SPDX record identifies a
+copyright holder. The only holder identified among each companion's
+17 file records is the Free Software Foundation for the license text.
+The portable README and notice index contain no literal `copyright`.
+These observations cannot establish what an installed UI displays.
+Obtain the authorized wording from the actual rights holder and check
+the [local installation](candidate-35097ab0.md#windows-x64), including
+repair. Record where the notice appears and how downstream protection
+and the [other conditions](#before-any-external-transfer) are met, or
+document why no such grant is needed. A compiler comparison alone
+cannot settle that question.
+
+### Repeat the host and output comparison
+
+On Linux with Bash, curl and Python 3.13 set `transfer` to the verified
+`IFW-35097ab0-private-qa.zip`. First perform the [archive and cabinet
+checks](candidate-35097ab0.md#verify-the-transfer). Keep intermediate
+files private. The only network requests below retrieve two license
+texts at the pinned WiX source commit.
+
+```bash
+set -euo pipefail
+umask 077
+terms=$(mktemp -d)
+base=https://raw.githubusercontent.com/wixtoolset/wix/b3f340393117094a75ea8ced77f2357e4aa095e7
+for name in OSMFEULA.txt LICENSE.TXT; do
+  curl -fsSL "$base/$name" -o "$terms/$name"
+done
+python3.13 -IB - "$transfer" "$terms" <<'PY'
+from hashlib import sha256
+from io import BytesIO
+import json, sys
+from pathlib import Path
+from zipfile import ZipFile
+
+revision = '35097ab0763ca096a4f72f31693caed26507bf6c'
+outer = ZipFile(sys.argv[1])
+def item(name):
+    return ZipFile(BytesIO(outer.read(f'archives/{name}-{revision}.zip')))
+
+for arch in ('x64', 'arm64'):
+    final = item('private-rust-msi-' + ('arm64-experimental' if arch == 'arm64' else arch))
+    support = item('windows-support-' + arch)
+    host = json.loads(final.read('host.json'))
+    build = json.loads(final.read('build.json'))
+    sdk = json.loads(final.read('sdk.json'))
+    files = sdk['package']['files']
+    assert host['product'] == 'Microsoft.VisualStudio.Product.Enterprise'
+    assert host['imageVersion'] == '20261213.340.1' and host['installationVersion'] == '18.13.12503.80'
+    assert sdk['package']['id'] == 'Ifw.Private.WixSdk'
+    assert build['architecture'] == arch and build['sdkSha256'] == sdk['package']['sha256']
+    assert len(files) == 179 and sdk['binding']['compilerFiles'] == 34
+    assert sdk['binding']['compilerSha256'] == build['sourceBinder']['compilerSha256']
+    assert sdk['sourceRevision'] == 'b3f340393117094a75ea8ced77f2357e4aa095e7'
+    for name in ('LICENSE.TXT', 'OSMFEULA.txt'):
+        assert files['upstream/' + name] == sha256((Path(sys.argv[2]) / name).read_bytes()).hexdigest()
+    assert not any(k.lower().endswith(('.cub', '/mergemod.dll')) for k in files)
+    assert sum(k.endswith('/burn.exe') for k in files) == 12
+    assert len(build['files']) == 11
+    assert not set(build['files'].values()) & set(files.values())
+    assert build['processGuard']['sha256'] not in files.values()
+    assert build['eventMessages']['sha256'] not in files.values()
+    message = json.loads(support.read('message-resource/compiler.json'))
+    starter = json.loads(support.read('prototype-worker/launcher-compiler.json'))
+    guard = json.loads(support.read('process-guard/compiler.json'))
+    assert message['revision'] == starter['revision'] == guard['revision'] == build['revision'] == revision
+    assert message['windowsSdkVersion'] == starter['windowsSdk'] == '10.0.26100.0'
+    assert message['vcToolsVersion'] == '14.52.37025'
+    assert set(starter['sdkImportLibrarySha256']) == {'kernel32.lib', 'user32.lib'}
+    assert set(guard['sdkImportLibrarySha256']) == {'kernel32.lib', 'msi.lib'}
+    with ZipFile(BytesIO(final.read('companion.zip'))) as archive:
+        doc = json.loads(archive.read('installer.spdx.json'))
+    assert len(doc['files']) == 17
+    assert doc['packages'][0]['copyrightText'] == 'NOASSERTION'
+    identified, = [f for f in doc['files'] if f['copyrightText'] not in ('NOASSERTION', 'NONE')]
+    assert identified['fileName'].endswith('/LICENSE') and 'Free Software Foundation' in identified['copyrightText']
+    name = 'immich-folder-watch-windows-' + arch
+    with ZipFile(BytesIO(item('windows-payload-' + arch).read(name + '.zip'))) as archive:
+        assert b'copyright' not in archive.read(name + '/README.md').lower()
+        with ZipFile(BytesIO(archive.read(name + '/third-party-notices.zip'))) as texts:
+            assert b'copyright' not in texts.read('NOTICE.txt').lower()
+    print(arch, host['imageVersion'], host['installationVersion'], build['sdkSha256'])
+PY
+```
+
+Expect two rows, x64 then ARM64, both with image `20261213.340.1`,
+Enterprise `18.13.12503.80` and private SDK SHA-256
+`e34cf0f5c7b5d8f9e48558d4e7145a3faf42698dc822e4dc392685cc82448938`.
+The reduced SDK still contains 12 Burn stub paths, but omits the merge
+DLLs and validation cubes. No installed file or guard equals an SDK
+member by digest. This whole-file check cannot identify fragments
+within another file. Retain the [installer membership review](msi-llvm-review.md)
+and keep the SDK private.
+
+### Earlier LLVM-MinGW builds
+
 For [c77a5a00](candidate-c77a5a00.md), the [x64 support job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50553290334/job/155986959986)
 reported `windows-2025-vs2026` image `20261213.340.1`. The [ARM64 support job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50553290334/job/155986960219)
 reported `windows-11-vs2026-arm64` image `20261213.244.1`. The application
@@ -144,6 +266,51 @@ hosts independently for each architecture.
    terms address updates and continued use. Keep license keys and user
    identifiers out of reports.
 
+### Selecting the actual hosted grant
+
+On 2026-12-20 the Enterprise and Build Tools downloads below and the
+[Windows SDK RTF](wix-microsoft.md#windows-sdk-and-visual-studio-rights)
+matched the previously recorded hashes. Use the terms in force at
+the time of each build. Distinguish the following routes.
+
+- **Provider coverage.** Under the [Actions development and testing
+  clause](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features#actions)
+  record the service agreement that covers preinstalled Visual Studio,
+  the Windows SDK and access by the relevant user. The clause itself
+  does not name a Visual Studio edition or assign an Enterprise seat.
+- **Enterprise license.** Under the Azure option in part II.6(c),
+  identify the licensee for whom the build device was hosted.
+  The authorized outsourcer option has a different scope.
+  The definition excludes an outsourcer using a Listed Provider as
+  its data center provider. Microsoft's [October 2019 English list](https://www.microsoft.com/licensing/docs/view/Listed-Providers)
+  includes Microsoft and its affiliates (DOCX SHA-256
+  `a3122e0ba21964a6824c7ba7f9a759992b6ee291fb84de8297fd7e95432f7e42`).
+  GitHub identifies Azure as the Windows host. Do not rely on the
+  outsourcer route on that evidence. The separate Azure route still
+  needs coverage for this arrangement. Part I does not include
+  II.6(c) or II.7 in the trial rights it incorporates.
+- **Subscription.** Under the [MCA Developer Tools terms](https://www.microsoft.com/licensing/terms/productoffering/VisualStudioSubscriptions/MCA),
+  check outsourced device management and the specific software covered
+  by the subscription level. The Azure provision requires an active
+  term and subscription activation. The acceptance-testing clause lets
+  end users test or give feedback. It does not assign them build rights.
+- **Separate build hosts.** For the narrow Build Tools §1(d) route
+  identify only reasonably required third-party OSI-licensed C++
+  components, and document any necessary minor changes under §1(e).
+  That clause cannot alone cover the Rust starter, guard, resource
+  tools, all optional Burn targets or the entire qualification suite.
+  Windows SDK §1(c)(i) and (iii) distinguish compiling one's programs
+  from providing a build service to others. Check whose machines and
+  programs are involved. Included Microsoft products retain their own
+  terms.
+
+Retain the provider's entitlement reference or the applicable independent
+grant, assigned roles, build purpose, dates and host evidence privately.
+No service agreement, seat assignment, activation or local VM license
+was supplied for this comparison.
+
+### Microsoft license downloads
+
 For comparison, these are the SHA-256 values of Microsoft's linked
 English downloads checked on 2026-12-19. All four texts say they were
 last updated on 2025-10-01. Review the agreement delivered with the
@@ -172,7 +339,7 @@ actual product if the file or edition differs.
   subject to those conditions. The manifest check involved no package
   installation. The installed directory version alone cannot identify
   the [servicing release](https://learn.microsoft.com/en-us/windows/apps/windows-sdk/downloads).
-- **VC runtime.** The [starter](prototype.md) can open Microsoft's
+- **VC runtime.** The [old MSVC starter](prototype.md) can open Microsoft's
   download page. The [local test medium](../../tools/rust-qa/windows-local/desktop-connection/runtime_disc.py)
   stages a separate Microsoft installer. Check authorization before the
   [silent VM installation](../../tools/rust-qa/windows-local/desktop-connection/install_vc_runtime.ps1).
@@ -208,7 +375,7 @@ following as distinct decisions for the operator.
 | [Starter](../../tools/rust-qa/prototype/build_windows_launcher.py) | Single Rust object, no default libraries, `kernel32.lib`, `shell32.lib` and `user32.lib`, exact import names | Apply the SDK linked-output conditions to the applicable SDK contribution. No VC++ runtime installer is included. |
 | [Process guard](../../tools/rust-qa/prototype/msi/process_guard.py) | Single Rust object, no default libraries, the same platform's `kernel32.lib` and `msi.lib`, five Kernel32 imports and MSI ordinal 145 | Review the linked result inside the MSI. The guard runs as an immediate action and is absent from the installed application directory. |
 | [Message resource](../../tools/rust-qa/platform-logs/build_message_dll.py) | The resource-only link uses `/noentry`, `/nodefaultlib` and `Messages.res`. Verify its source, tools, image and event registration. | Preserve the project message text and check the actual SDK tool terms. Do not copy the SDK tools to the installed directory. |
-| Editor and worker | Collect the [COFF evidence](#local-link-check-for-0caf8165) in a licensed x64 rebuild, including the actual object members and retained contributions. | Check static contributions independently of runtime imports. Distinguish the Windows UCRT from the VC runtime. Reassess the exact selected files against the matching terms before distribution. |
+| Editor and worker | Compare the [LLVM-MinGW objects](mingw-rights.md) for the current builds. Collect [historical MSVC evidence](#local-link-check-for-0caf8165) separately in a licensed x64 rebuild. | Check static contributions independently of runtime imports. Distinguish the Windows UCRT from the VC runtime. Reassess the exact selected files against the matching terms before distribution. |
 
 For a recipient build, keep the compiler installation and raw import
 libraries separate from the application source. Give the recipient
