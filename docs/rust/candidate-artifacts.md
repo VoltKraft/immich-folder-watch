@@ -61,6 +61,19 @@ Set `evidence` to its path. Compare before extraction.
 echo "29dfaa662adb3ba0436deee540d33e67710ca935a47a180e4092cb855f1a5277  $evidence" | sha256sum --strict --check -
 ```
 
+### Additional rights evidence at 6860e960
+
+Keep `IFW-6860e960-msi-rights.zip` privately with the two earlier
+ZIPs. Set `addendum` to its path. Compare before extraction, then
+[repeat the checks](msi-coverage-6860e960.md#repeat-the-checks) in
+the observer checkout. The supplement includes the selected historical
+CI fields for offline replay. The seven reports refer to the unchanged MSI
+pair. Use the repository for the linked sources and instructions.
+
+```bash
+echo "9af55667e0f1b88291da307ea02f42ea4f73a85109a032c29591d8acee03ab02  $addendum" | sha256sum --strict --check -
+```
+
 ## Division credits at 35097ab0
 
 Use the [local test instructions](candidate-35097ab0.md) and

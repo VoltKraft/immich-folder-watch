@@ -1,5 +1,26 @@
 # Project Status
 
+## Further MSI rights checks at 6860e960
+
+Keep the original private packages. The [supplement](rust/msi-coverage-6860e960.md)
+matches both editors' optimized rendering and eight additional shaping
+tables, plus 11,067 bytes of Brotli data and eleven function symbols per
+worker. All 1,649 x64 and 1,645 experimental ARM64 notice paths are
+accounted for. Keep the rustc-hash header with the type-map terms and the
+three libm port credits with the complete grant. The 234 database strings
+and 55 scheduled actions per MSI were compared with the project inputs,
+Microsoft references and WiX source.
+
+All 377 MSI tests passed under Python 3.12 and 3.13. Seven optional
+historical portable notice cases lacked the original reviewed cache.
+The [earlier CI jobs](rust/wix-operator-history.md#earlier-windows-jobs-on-pr-46)
+add 105 distinct Windows build intervals to the private reconciliation.
+The [program notice](rust/wix-host-rights.md#copyright-evidence-in-the-delivered-images)
+and contractual evidence remain unverified. Keep `NOASSERTION` for each
+editor, worker, notice ZIP and whole MSI. RI-AC09 remains open.
+[Native x64 trials](rust/candidate-6860e960.md) have not run. No
+distribution approval.
+
 ## Separate Flatpak test helper for 6860e960
 
 The [signed update helper](rust/candidate-checks.md#signed-update-at-6860e960)

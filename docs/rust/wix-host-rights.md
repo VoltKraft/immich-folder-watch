@@ -32,6 +32,60 @@ actual program notice after [installation and repair](candidate-6860e960.md#wind
 if relying on the linked-output grant. An FSF credit on the license
 document identifies only that document's holder.
 
+### Copyright evidence in the delivered images
+
+For the [SDK linked-output grant](#what-may-leave-the-build-machine),
+§2(a)(ii) requires the distributor to “Display your valid copyright
+notice on your programs”. Microsoft documents one possible location,
+the [LegalCopyright field](https://learn.microsoft.com/en-us/windows/win32/menurc/versioninfo-resource).
+The grant does not prescribe that field. Inspection of the
+[PE resource directories](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format)
+and their [resource types](https://learn.microsoft.com/en-us/windows/win32/menurc/resource-types)
+for **both original 0.2.2518 products** found no `RT_VERSION` (16)
+in any of the ten images. A literal text search finds ten occurrences
+per architecture.
+
+| Image on each target | PE resources | Case-insensitive occurrences of `copyright` |
+| --- | --- | --- |
+| Editor | None | Four wide Google font credits and one ASCII Adobe credit, all inside the five complete Noto fonts |
+| Worker | None | Five inside the complete 122,784-byte Brotli standard dictionary |
+| Starter and embedded guard | None | Zero in each |
+| Event DLL | One message table (11), ID 1, language 0x409 | Zero |
+
+Repeat offline with Python 3.13 from the checkout after the [transfer
+and cabinet checks](candidate-6860e960.md#verify-the-transfer). Set
+`transfer` to the verified private QA ZIP. Use a private directory for
+the output.
+
+```bash
+set -euo pipefail
+umask 077
+area=$(mktemp -d)
+qa=tools/rust-qa/prototype/msi
+python3.13 -IB -m unittest discover -s "$qa" -p test_operator_notices.py
+python3.13 -IB "$qa/operator_notices.py" "$transfer" > "$area/operator.json"
+echo "39f5a7d0de64fab010b6dd20d41170e45f29003cd902a9547838a440c83fd7ac  $area/operator.json" | sha256sum -c -
+```
+
+The [check](../../tools/rust-qa/prototype/msi/operator_notices.py) matches
+the support images to the installed inventory and embedded action, then
+compares complete data ranges to their shipped manifest hashes. Offsets
+identify the first C byte, counting overlapping UTF-16LE and UTF-16BE
+matches once. This covers ASCII and UTF-16 literals. It cannot rule out
+other wording, encoded content or a notice assembled at runtime.
+
+**Still unverified.** No installed UI was exercised. If relying on the
+grant, retain the authorized holder and wording privately. During the
+[isolated x64 run](candidate-6860e960.md#windows-x64), record the visible
+location, programs covered, language and exact wording before and after
+repair. A font credit, dictionary text or publisher name cannot establish
+the distributor's own valid notice. Check the downstream terms and
+indemnity [separately](#before-any-external-transfer). Otherwise record
+the basis for excluding covered Microsoft material from the linked
+results. A prospective change to [independent imports](../../tools/rust-qa/prototype/msi/rebuild-imports.md)
+would need evidence for the actual new packages. It cannot establish
+past build permissions. ARM64 remains experimental with no installed test.
+
 ### Host and output checks at 35097ab0
 
 For [MSI 0.2.2511](candidate-35097ab0.md) the six setup logs separate
@@ -395,7 +449,7 @@ following as distinct decisions for the operator.
 | Material | Evidence to keep | Remaining decision |
 | --- | --- | --- |
 | Source-built WiX and Microsoft support assemblies | Source revision, SDK and compiler digests, host edition and tool versions | Confirm hosted use for each period. Keep the SDK and its native code on the authorized host. An installer recipient needs none of these build tools to run the application. |
-| [Starter](../../tools/rust-qa/prototype/build_windows_launcher.py) | Single Rust object, no default libraries, `kernel32.lib`, `shell32.lib` and `user32.lib`, exact import names | Apply the SDK linked-output conditions to the applicable SDK contribution. No VC++ runtime installer is included. |
+| [Starter](../../tools/rust-qa/prototype/build_windows_launcher.py) | Single Rust object, no default libraries, `kernel32.lib` and `user32.lib` at `6860e960`, exact import names | Apply the SDK linked-output conditions to the applicable SDK contribution. No VC++ runtime installer is included. |
 | [Process guard](../../tools/rust-qa/prototype/msi/process_guard.py) | Single Rust object, no default libraries, the same platform's `kernel32.lib` and `msi.lib`, five Kernel32 imports and MSI ordinal 145 | Review the linked result inside the MSI. The guard runs as an immediate action and is absent from the installed application directory. |
 | [Message resource](../../tools/rust-qa/platform-logs/build_message_dll.py) | The resource-only link uses `/noentry`, `/nodefaultlib` and `Messages.res`. Verify its source, tools, image and event registration. | Preserve the project message text and check the actual SDK tool terms. Do not copy the SDK tools to the installed directory. |
 | Editor and worker | Compare the [LLVM-MinGW objects](mingw-rights.md) for the current builds. Collect [historical MSVC evidence](#local-link-check-for-0caf8165) separately in a licensed x64 rebuild. | Check static contributions independently of runtime imports. Distinguish the Windows UCRT from the VC runtime. Reassess the exact selected files against the matching terms before distribution. |

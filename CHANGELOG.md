@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The private Windows checks now trace additional rendering and decoder code, reconcile every notice archive path and verify the origin of installer actions on x64 and ARM64.
 - Windows test installers now use a project summary comment and omit the WiX column descriptions. The build checks that all 106 validation rows retain their constraints on x64 and ARM64.
 - The private Windows review now checks retained color data, worker code, third-party excerpts and the database text that WiX adds to each installer.
 - The private Windows license review now checks the embedded shaders, graphics tables, linked worker libraries, native headers and installer contents. The Windows x64 portable ZIP and MSI include the BSD notices for division routines in the third-party notice archive. The upgrade trial between the two system UCRT packages runs without installing the Visual C++ redistributable.

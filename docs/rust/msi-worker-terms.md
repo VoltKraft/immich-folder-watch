@@ -388,7 +388,7 @@ SUMS
 )
 ```
 
-Expect 32 passing tests and five matching hashes. The worker portion
+Expect 38 passing tests and five matching hashes. The worker portion
 command defaults to the historical pair if the revision is omitted.
 Both comparisons can use an independently verified archive list via
 `--manifest` before the new list is checked in.
@@ -424,3 +424,91 @@ receipts, MSI hashes and installed notice archives must agree with the
 review of this pair. Keep `NOASSERTION` for both worker files.
 No installation, Windows runtime, recipient delivery or distribution
 approval was tested by these checks.
+
+## Optimized worker literals and specializations
+
+The [additional observer](../../tools/rust-qa/prototype/msi/worker_literals.py)
+binds both original MSI records at `6860e960` to their portable workers,
+compiler receipts and installed notice archives. It checks eleven
+function symbols per executable against the code section and compares
+new data in the initialized read-only section. For the six packages
+below it rechecks the Rust input files and all eleven assigned notice
+members, including three original source excerpts.
+
+**Brotli tables.** The five tables below occupy 11,067 bytes per worker
+including padding and the second block length table. The
+[previously identified dictionary](#other-conditions-by-contribution)
+is separate. These layouts describe the actual compiler output for
+these targets. They are not general Rust layout guarantees.
+
+| Source in brotli-decompressor 6.4.2 | Reconstruction | Bytes per copy | Copies per worker |
+| --- | --- | ---: | ---: |
+| `src/prefix.rs` command records | Place both little-endian 16-bit offsets before the four byte fields, including the signed distance. Extend 704 records to 1,024 with record zero. | 8,192 | 1 |
+| `src/prefix.rs` block lengths | Include the one-byte alignment gap in each four-byte record. Extend 26 records to 32 with record zero. | 128 | 2 |
+| `src/context.rs` | Read all four 512-byte context arrays. | 2,048 | 1 |
+| `src/transform.rs` transforms | Resolve all 121 named prefix, operation and suffix triples to their byte values. | 363 | 1 |
+| `src/transform.rs` affixes | Match the complete prefix and suffix byte sequence. | 208 | 1 |
+
+Keep the [Google MIT grant](../../tools/rust-qa/workspace-http/notices/google-brotli-LICENSE)
+and the 2013 Google header for the context material. Keep Dropbox's
+BSD-3-Clause terms for the covered Rust port. Preserve both sets of
+credits for the decoder. Padding and repeated entries add no new
+authorship finding.
+
+**Code generated in other crates.** The prior map has no direct Rust
+text from alloc-stdlib, alloc-no-stdlib, arraydeque or futures-task.
+The following checks identify their use more precisely.
+
+- The worker instantiates `StandardAlloc` from alloc-stdlib 0.3.0
+  for the alloc-no-stdlib 3.0.0 `Allocator<u8>` trait. A distinct
+  `alloc_cell` function and three specialized Brotli decoder functions
+  survive. The trait name alone cannot establish a separate body of code
+  from its declaration. Keep BSD-3-Clause for both allocator inputs,
+  including the [upstream text for alloc-stdlib](../../tools/rust-qa/workspace-http/notices/alloc-stdlib-LICENSE)
+  identified in the [decoder records](../../tools/rust-qa/workspace-http/content-decoders.json).
+  Reproduce the copyright, terms and disclaimer with binary copies
+  and observe the non-endorsement condition.
+- The `arraydeque` 0.5.1 debug formatter for `CapacityError<char>`
+  is instantiated in serde-saphyr. The message survives as the
+  length-prefixed `CapacityError: ` fragment adjacent to the pointer
+  and length of `insufficient capacity`. The joined string is absent.
+  The crate-qualified function distinguishes this formatter from other
+  error types of the same name. Retain Andy Lok's MIT notice.
+- The four futures-task 0.3.34 callbacks for tokio-tungstenite 0.30.0's
+  `WakerProxy` have distinct addresses. Those addresses appear together
+  exactly once in the source order for clone, wake, wake by reference
+  and drop. The proxy also has its own `ArcWake` implementation. Use the
+  MIT option for futures-task and retain Alex Crichton's and The Tokio
+  Authors' notices. Preserve the MIT grant and Daniel Abramov and
+  Alexey Galakhov credits for tokio-tungstenite.
+
+The evidence identifies the named specializations and data. It cannot
+establish the provenance of every inlined expression or assign an entire
+surrounding function to the owner of its argument types. Both worker
+files remain `NOASSERTION`. This check does not exercise installation,
+runtime behavior or delivery to recipients.
+
+### Reproduce the literal checks
+
+Use Linux x64, Bash, GNU coreutils and Python 3.13 at the observer root
+with the restored [worker source cache](#reproduce-the-worker-checks).
+Set `transfer` to the [verified private QA ZIP](candidate-6860e960.md#verify-the-transfer)
+and `evidence` to the [MSI review ZIP](candidate-artifacts.md#wix-database-at-6860e960).
+Keep both archives intact. The portable tests run without them.
+
+```bash
+set -euo pipefail
+umask 077
+m=tools/rust-qa/prototype/msi
+python3.13 -IB -m unittest discover -s "$m" -p test_worker_literals.py
+out=$(mktemp -d)
+for i in 1 2; do
+  python3.13 -IB "$m/worker_literals.py" "$transfer" "$evidence" > "$out/$i.json"
+done
+cmp "$out/1.json" "$out/2.json"
+echo "b15dff71a15a83379a161be2b54bb9ac23724ab3890b5e10d0ae9186e8ed38e3  $out/1.json" | sha256sum --strict -c -
+```
+
+All six portable tests passed and the reports matched byte for byte.
+Both targets retained the six scoped selections and the same eleven
+notice members. The report keeps `distributionApproved=false`.

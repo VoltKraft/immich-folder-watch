@@ -179,7 +179,8 @@ Use the [readback procedure](wix-readback.md#repeat-the-comparison)
 on both new installers and the original predecessor. Require 106
 validation rows, no populated descriptions, no residual matches and
 the project summary comment on each target. Compare the
-[separate rights report](msi-rights-6860e960.md) before installation.
+[separate rights report](msi-rights-6860e960.md) and its
+[additional evidence](msi-coverage-6860e960.md#repeat-the-checks) before installation.
 
 See the [package decision](msi-llvm-review.md#package-decision-and-operator-checks).
 Compare the [independent application builds](windows-gnullvm.md#independent-compiler-comparison-at-6860e960).

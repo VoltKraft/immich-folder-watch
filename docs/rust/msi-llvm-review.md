@@ -11,7 +11,9 @@ the AGPL conclusion for each combined program remain in place.
 
 The [database comparison](wix-readback.md) excludes the specific
 description texts and default comment identified at `35097ab0`. It
-also records where every retained string is used. Treat any remaining
+also records where every retained string is used. The
+[additional review](msi-coverage-6860e960.md) identifies 55 action
+positions and reconciles every installed notice path on each target. Treat any remaining
 MS-RL output question separately from the three installed files.
 Preserve the indexed x64 BSD attribution on both sides of the upgrade.
 The individual Apache text review and primary excerpt decisions have

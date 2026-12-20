@@ -8,14 +8,18 @@ the companion are accounted for separately. The [paired review](../../tools/rust
 connects each of the remaining files to its own MSI digest and the
 corresponding program, credit and database observations.
 
+The [additional review](msi-coverage-6860e960.md) covers more optimized
+code, all notice paths, the remaining database strings and scheduled
+actions. Keep its reports alongside the original evidence.
+
 ## Decisions for both targets
 
 | Work | What can be carried forward | What still requires a decision |
 | --- | --- | --- |
 | [Editor](msi-editor-terms.md#editor-checks-at-6860e960) | Keep the project AGPL grant, the Fontations MIT grant and the FreeType notices. The FreeType-derived tables include script, style, blue zone, range and opcode data. | Complete the mapping of other inlined graphics and font material to applicable grants before assigning an expression to the entire executable. |
 | [Worker](msi-worker-terms.md#worker-requalification-at-6860e960) | Keep the direct Rust and native credits with the executable, including those for generated data. Check both direct code and transformed HTTP, TLS and Unicode data against each target. | Resolve the remaining transformed literals and inlined portions. Do not infer the grant of an unidentified contribution from the license of the surrounding function. |
-| [Notice ZIP](msi-notice-terms.md#individual-terms-in-the-twenty-mixed-credits) | Retain 186 primary excerpt decisions, 40 document decisions and the conditions on 213 passages in 20 mixed documents. The [standalone Apache comparison](msi-notice-terms.md#complete-standalone-apache-notices) also supports supplying the original texts with their works. | Review the other standalone and composite texts as documents, including their reproduction terms. Permission to copy a notice with a work does not by itself assign the software's license to the notice. |
-| [MSI database](wix-readback.md) and aggregate | The description and default comment passages from the [previous products](msi-rights-35097ab0.md#text-generated-by-wix) are absent from this pair. Preserve the source modification and MS-RL notices for the private SDK. | Account for the retained identifiers, standard actions and constraint lists separately from the removed prose. Combine the constituent decisions only after resolving the three files above. |
+| [Notice ZIP](msi-notice-terms.md#individual-terms-in-the-twenty-mixed-credits) | Retain 186 primary excerpt decisions, 40 document decisions and the conditions on 213 passages in 20 mixed documents. The [standalone Apache comparison](msi-notice-terms.md#complete-standalone-apache-notices) also supports supplying the original texts with their works. | Keep the [other standalone texts](msi-notice-terms.md#other-standalone-notices-at-6860e960) and [composite credits](msi-composites.md) with their works. Resolve the collective expression and remaining donor attribution. Permission to copy a notice with a work does not by itself assign the software's license to the notice. |
+| [MSI database](wix-readback.md) and aggregate | The description and default comment passages from the [previous products](msi-rights-35097ab0.md#text-generated-by-wix) are absent from this pair. Preserve the source modification and MS-RL notices for the private SDK. | The [functional entries](msi-coverage-6860e960.md#installer-database-and-package) are accounted for. Assess any original arrangement separately. Combine the constituent decisions only after resolving the three files above. |
 
 For the two programs as combined works and the project's original
 packaging retain `AGPL-3.0-only`. Each companion declares that project

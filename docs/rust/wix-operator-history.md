@@ -43,6 +43,98 @@ PR. The [local reference script](https://github.com/VoltKraft/immich-folder-watc
 builds the installers only with `-BuildInstallers`. A successful solution
 test alone cannot establish that an installer build ran.
 
+### Earlier Windows jobs on PR 46
+
+The [November 27 exclusion](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46066274467)
+took effect after a substantial period of .NET installer work on
+`rewrite/rust`. The branch's **CI** workflow is separate from the
+[Rust candidate sequence](#hosted-rust-candidates). The review covers all
+110 CI runs returned for November 14–27, 2026 UTC, each tied to PR 46.
+The attempt records include two reruns.
+
+| Windows records | Evidence |
+| --- | --- |
+| 106 successful MSI and upgrade step pairs | **105 distinct pairs of start times within runs** from [November 14](https://github.com/VoltKraft/immich-folder-watch/actions/runs/43634333824/job/132567703619) through [November 27](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46065074864/job/140728311166). [Attempt 1](https://github.com/VoltKraft/immich-folder-watch/actions/runs/44811912153/job/136550376940) and [attempt 2](https://github.com/VoltKraft/immich-folder-watch/actions/runs/44811912153/job/136554794695) repeat the same Windows timestamps under different job IDs. Count this pair once. |
+| 2 failed Windows jobs | Both installer steps skipped on [November 24](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45490606578/job/138787595722) and [November 26](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45902095024/job/140190067100). The [November 24 retry](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45490606578/job/138794638967) reached both steps and is included above. |
+| 4 skipped Windows jobs | All four use the revised workflow with the exclusion. No installer step is recorded in these jobs. |
+
+The [loop](https://github.com/VoltKraft/immich-folder-watch/blob/3ca5b0a89d266e61e219239f84d896dc71528ba0/.github/workflows/ci.yaml#L72-L79)
+calls the [build and validation script](https://github.com/VoltKraft/immich-folder-watch/blob/3ca5b0a89d266e61e219239f84d896dc71528ba0/packaging/windows/build-msi.ps1#L263-L291)
+for x64 and ARM64. The [project](https://github.com/VoltKraft/immich-folder-watch/blob/3ca5b0a89d266e61e219239f84d896dc71528ba0/packaging/windows/ImmichFolderWatch.Setup.wixproj#L1-L16)
+requests both SDK and Util 6.0.2. The script and project blobs agree
+across all 110 heads. Include **210 configured target builds** in the
+[private reconciliation](#private-decision-record). Windows step results
+are more informative here than whole-workflow outcomes.
+
+This count combines job metadata and head sources. It cannot authenticate
+the workspace of each PR merge build. The historical log download tested
+for the first job was unavailable. Check retained restore logs, package
+digests, caches and any local runs separately. The number of network
+downloads, actual operator, coverage and any amount owed remain unknown.
+No vendor retrieval or replay of those workflows is needed.
+
+<details>
+<summary>Repeat the CI comparison using GitHub Actions metadata</summary>
+
+Use a checkout with the branch history, Bash, Git, Python 3.13, jq and
+GitHub CLI with read access to Actions. Keep the metadata private. The
+query below requests only run and job metadata. Missing records after
+retention expires require a previously saved copy. For offline replay
+after [checking the private supplement](msi-coverage-6860e960.md#repeat-the-checks),
+set `area="$work/check/history"` in that shell and run only the Python
+command below. The saved files contain the selected run and job fields.
+They include no job logs or personal account records.
+
+```bash
+set -euo pipefail
+umask 077
+area=$(mktemp -d)
+mkdir "$area/jobs"
+api=repos/VoltKraft/immich-folder-watch/actions
+gh api --paginate "$api/workflows/ci.yaml/runs?branch=rewrite%2Frust&created=2026-11-14..2026-11-27&per_page=100" \
+  --jq '.workflow_runs[] | [.id,.head_branch,.head_sha,.created_at,.event,.run_attempt,.conclusion,[.pull_requests[].number]]' > "$area/ci.jl"
+jq -es 'length == 110 and all(.[]; .[1]=="rewrite/rust" and .[4]=="pull_request" and .[7]==[46])' "$area/ci.jl"
+while read -r run n; do
+  gh api "$api/runs/$run/attempts/$n/jobs?per_page=100" \
+    --jq '[.jobs[]|select(.name=="Build and Test (windows-latest)")|[.id,.conclusion,[.steps[]|select(.name|test("MSI|installed Windows upgrade"))|[.name,.conclusion,.started_at]]]]' \
+    > "$area/jobs/$run-$n.json"
+done < <(jq -r '. as $r|range(1;.[5]+1)|"\($r[0]) \(.)"' "$area/ci.jl")
+python3.13 -IB - "$area" <<'PY'
+import collections, hashlib, json, pathlib, subprocess, sys
+root = pathlib.Path(sys.argv[1])
+runs = [json.loads(line) for line in (root / 'ci.jl').read_text().splitlines()]
+assert len(runs) == len({r[0] for r in runs}) == 110
+counts, records, times = collections.Counter(), [], collections.Counter()
+for run, branch, rev, created, event, attempts, result, prs in sorted(runs):
+    assert (branch, event, prs) == ('rewrite/rust', 'pull_request', [46])
+    blobs = subprocess.check_output(['git', 'rev-parse', rev+':.github/workflows/ci.yaml',
+        rev+':packaging/windows/build-msi.ps1',
+        rev+':packaging/windows/ImmichFolderWatch.Setup.wixproj'], text=True).splitlines()
+    assert blobs[1:] == ['25acd2906d258aa7418dc7b40fb8895235cc3a30', '6ed0721c971361fd6874d0afb594089605a76ab6']
+    for n in range(1, attempts+1):
+        (job, status, steps), = json.loads((root / 'jobs' / f'{run}-{n}.json').read_bytes())
+        records.append([run, rev, n, job, status, steps])
+        counts[status] += 1
+        if status == 'skipped':
+            assert not steps and blobs[0] == '39324ab5fc635f2b347e282a44ae80d7c02de458'
+            continue
+        assert blobs[0] == '583a2206e2e687226a7efcd73e2d1b287101d88b'
+        assert [s[0] for s in steps] == ['Build and validate Windows MSI candidates',
+                                        'Verify running-app safety and installed Windows upgrade']
+        assert all(s[1] == ('success' if status == 'success' else 'skipped') for s in steps)
+        if status == 'success':
+            times[run, steps[0][2], steps[1][2]] += 1
+assert counts == {'success': 106, 'failure': 2, 'skipped': 4}
+assert len(times) == 105 and times.most_common(1)[0][0][0] == 44811912153
+print(hashlib.sha256(json.dumps(records).encode()).hexdigest())
+PY
+```
+
+Expect SHA-256 `fcaecde0dd5344a07a859a762f4751e2410b1a7d0e447c7dd5744e9951a5ffba`
+for the sorted run, head, attempt, job, conclusion and two step records.
+
+</details>
+
 ### Local Rust trials
 
 The [November 28

@@ -989,6 +989,117 @@ Expect five passing tests and identical reports. The digest above is
 specific to 35097ab0. For a successor supply its revision, matching
 archives and verified digest list as in the individual credit review.
 
+### Other standalone notices at 6860e960
+
+**Keep the 266 x64 and 265 ARM64 notices intact with the relevant
+material.** The [document check](../../tools/rust-qa/prototype/msi/standalone_rights.py)
+compares 245 or 244 Cargo documents with the source kit and 21 on
+each target with Git blobs. These counts exclude the standalone
+Apache review, the selected members, composites, collections and Rust
+runtime credits. Supporting credits referenced by the decisions can
+also appear in those other groups. Count each ZIP path once.
+
+**MIT.** The permission extends to associated documentation and
+requires inclusion of the copyright and permission notices. Apply it
+to the unchanged accompanying documents. The
+[OSI text](https://opensource.org/license/mit) supplies a comparison
+copy. OSI expressly disclaims authorship of the licenses it publishes.
+The rights here come from each supplied grant. The
+[X.Org preferred form](https://www.x.org/releases/X11R7.7/doc/xorg-docs/License.html)
+independently matches both bytemuck copies including the explicit
+requirement to retain the next paragraph. Retain the disclaimer in
+every variant.
+
+| Complete MIT members | x64 | ARM64 |
+| --- | ---: | ---: |
+| Standard permission and disclaimer | 192 | 191 |
+| No final period | 15 | 15 |
+| Explicit next paragraph | 2 | 2 |
+| Singular author | 1 | 1 |
+| **Total** | **210** | **209** |
+
+The earlier comparison started at the permission. The new one also
+checks the title, any comment wrapper and each credit against pinned
+whole files. There are 176 or 175 populated attributions, including
+the RenderDoc header and all 15 Microsoft lines. The other 34 on
+each target have no attribution before the permission. Keep the
+original text and the separate credits. A Cargo authors list does
+not establish copyright ownership.
+
+The observer compares all 212 or 211 associated source manifests,
+reading a historical slash as OR. It checks every member basename
+containing `authors`, `copyright` or `notice`, ignoring case.
+All 14 survive under their own package, including the two unicode-bidi
+Git copies that match the original AUTHORS and COPYRIGHT. This check
+supplements the separate source-header review. Four packages have
+associated MIT documents and no MIT option in their own declaration.
+
+- Keep [AccessKit's family notice](cargo-license-decisions.md)
+  alongside the Apache-2.0 declaration of accesskit_winit.
+- Keep the [softbuffer credit](rw02-combined-notices.md) for winit's
+  web cursor adaptation under the donor MIT terms. Winit declares
+  Apache-2.0.
+- Retain the once_cell option inside [ring](cargo-math-resolution.md#ring-grant-scope)
+  with the separate Apache-2.0 AND ISC package.
+- Keep [tinystr's earlier MIT terms](cargo-license-decisions.md)
+  for the benchmarks and test alongside Unicode-3.0.
+
+**Other 56 documents per target.** The decision applies to the actual
+license copy or notice in the accompanying materials. It grants no
+general permission to adapt third-party license wording.
+
+| Files | Basis for retaining the complete copy |
+| ---: | --- |
+| 12 | Two BSD-2-Clause and ten BSD-3-Clause copies require reproducing copyright, conditions and disclaimer with binary distributions. Preserve the holder-specific endorsement restrictions. |
+| 3 | Both MinGW ZPL-2.1 copies expressly require reproduction with binaries. Preserve the trademark, endorsement and dated change rules. The separate public-domain statement dedicates that file itself. Keep its disclaimer. |
+| 7 | All operative [zlib terms](https://www.zlib.net/zlib_license.html) match the publisher's text after folding whitespace. Condition 3 protects the full notice in source distributions. Retain origin credits and mark source changes. |
+| 7 | The [publisher permits copying and modifying the ISC wording](https://www.isc.org/licenses/). This covers the four singular and two plural templates and adler2's 0BSD wording. Keep the webpki exception and the untrusted comment. The 0BSD text omits the inclusion condition. |
+| 21 | [Unicode v3](https://www.unicode.org/license.txt) covers associated documentation and allows the notice to appear there. Preserve the original dates and the additional IBM credit in 18 copies. |
+| 2 | [Boost](https://www.boost.org/LICENSE_1_0.txt) includes covered accompanying documentation and requires the entire statement. Keep both copies. |
+| 2 | The [Unlicense publisher](https://unlicense.org/) supplies the dedication as a template. Preserve each donor's exact text, including its link. |
+| 2 | Both [OFL 1.1](https://openfontlicense.org/documents/OFL.txt) bodies match the publisher's text after whitespace folding. Under condition 2 keep the license and the five font credits in the manifest together, including Adobe's CJK credit. |
+
+The combined scan verifies 239 distinct source archives, including
+the supplied projections. The conclusion for the collective ZIP
+remains `NOASSERTION`. No Windows application runs in this check.
+
+Use Linux x64, Bash, Python 3.13, Git, curl and GNU coreutils.
+Start at the observer root with the product commit available locally.
+Set `archives` to the [verified private QA ZIP](candidate-6860e960.md#verify-the-transfer)
+or its archives directory including the Windows x64 source kit.
+Set `evidence` to the [separate MSI review ZIP](candidate-artifacts.md#wix-database-at-6860e960).
+The observer verifies the original composition report before selecting
+paths. Only the publisher downloads need network access.
+
+```bash
+set -euo pipefail
+umask 077
+m=tools/rust-qa/prototype/msi
+inputs=$(mktemp -d)
+while read -r name url; do
+  curl -fsSL "$url" -o "$inputs/$name"
+done <<'SOURCES'
+mitosi https://opensource.org/license/mit
+xorg https://www.x.org/releases/X11R7.7/doc/xorg-docs/License.html
+zlib https://www.zlib.net/zlib_license.html
+isc https://www.isc.org/licenses/
+ofl https://openfontlicense.org/documents/OFL.txt
+dedication https://unlicense.org/
+unlicense https://unlicense.org/UNLICENSE
+bsl https://www.boost.org/LICENSE_1_0.txt
+unicode https://www.unicode.org/license.txt
+SOURCES
+python3.13 -IB -m unittest discover -s "$m" -p test_standalone_rights.py
+for pass in 1 2; do
+  python3.13 -IB "$m/standalone_rights.py" "$archives" "$evidence" "$inputs" > "$inputs/$pass.json"
+done
+cmp "$inputs/1.json" "$inputs/2.json"
+echo "bb03d527873fa7eca6fe204b8dcada3e9b6517738128db7f443fb4bc0753caf7  $inputs/1.json" | sha256sum --strict -c -
+```
+
+Expect six passing tests and two identical reports. A changed
+reference or document requires review before reusing this decision.
+
 ### Reproduce the supplemental archive comparison
 
 Use Linux with Bash, Python 3.13, curl and GNU coreutils. Set `archives`

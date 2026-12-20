@@ -67,9 +67,89 @@ HASHES
 )
 ```
 
-Expect 29 passing tests and five matching digests. Both independent
+Expect 38 passing tests and five matching digests. Both independent
 link comparisons and the repeated controls passed. No Windows program
 was run.
+
+## Inlined rendering at 6860e960
+
+The [rendering check](../../tools/rust-qa/prototype/msi/editor_rendering.py)
+reopens both MSI companions, verifies the installed hashes and ties each
+selected code section, including its relocations, to the complete linked
+bytes in the [earlier comparison](#editor-checks-at-6860e960). Both editors
+contain the following Vello 0.2.0 contributions. Preserve the Vello MIT
+grant and the [individual donor terms](cargo-data-17.md#vello_cpu).
+
+| Inlined operation | Installed evidence and decision |
+| --- | --- |
+| Skia cubic sampling | All six x64 and both ARM64 quality-2 painters reference seven distinct coefficient magnitudes from the Mitchell matrix. Recompute entries 00, 02, 03, 10, 13, 22 and 32 at B = C = 1/3, rounding after each single-precision operation. Entry 22 rounds to 1.49999976158. Some painters fold the sign into arithmetic. Preserve the signed operands in the report and the Google credits and BSD-3-Clause terms in the documentation. |
+| Rounded blur | Each of six x64 and two ARM64 painters contains the scale and all three polynomial coefficients of the inlined `compute_erf7` helper. Keep the blurrr MIT notice for the surrounding adapted distance-field implementation. The constants alone do not establish authorship. |
+| tiny-skia saturation | In one high-precision blend section per architecture, the RGB extrema, scaling of all three channels and zero-saturation masks agree with `set_sat` and `scale_sat_channel` in `highp/blend.rs` lines 313 onward. Keep the two original file credits and the [BSD-3-Clause text](../../rust/audit/notices/tiny-skia-BSD). |
+
+The x64 check follows RIP-relative vector operands and scalar broadcasts.
+The ARM64 check follows both immediate halves into the matching vector
+duplication. The reported instruction positions are relative to the
+corresponding section. Linux LLVM 19 disassembly confirmed each selected
+instruction boundary. For saturation the checker compares two complete,
+manually reviewed instruction ranges. In the first x64 blend section
+`[0x2de, 0x36f)`, XMM11 holds the minimum, XMM12 the range and XMM0 the
+requested saturation. XMM13–15 receive the scaled differences before
+masking. In the ARM64 section `[0x25c, 0x2f4)`, V21 holds the minimum,
+V22 the range and V19 the requested saturation. V20, V23 and V19 receive
+the quotients. The zero comparison reuses V21 for all three masks.
+
+The [shaping comparison](../../tools/rust-qa/prototype/msi/editor_shaping.py)
+matches **eight additional complete arrays, 974 bytes per editor** outside
+the original 54 tables. Each occurs once. The Thai mappings comprise
+31 triples including four terminators. Both editors preserve 42 Arabic
+joining transitions, 27 Hebrew dagesh forms, 128 MacRoman entries ordered
+by encoded byte and 256 modified combining classes. HarfRust sets classes
+84 and 91 to zero. The [HarfBuzz 13.0.0 definitions](https://github.com/harfbuzz/harfbuzz/blob/a0fc099681a69ae40665fbea74982a2e9d7a5260/src/hb-unicode.hh#L378-L379)
+use 4 and 5. All other expanded values agree. The installed documentation
+contains the five distinct copyright lines and the Old MIT terms of all
+six reference files. Keep HarfRust's MIT text, the
+[HarfBuzz grant and Unicode notice](../../rust/audit/notices/data-17.md#harfrust-0120)
+and the [other component obligations](cargo-data-17.md#harfrust).
+
+These observations support the listed portions. Remaining inlined
+implementations outside these ranges, including the other blend variants
+and font outline processing, still need attribution. Keep `NOASSERTION`
+for both complete editors.
+
+### Repeat the rendering check
+
+Use Python 3.13, Bash, GNU coreutils, the reviewed GUI registry and the
+[two private ZIPs](candidate-artifacts.md#wix-database-at-6860e960)
+in `transfer`. Set `hb` to the HarfBuzz 13.0.0 `src` directory. For a fresh
+copy of just the six inputs, use the following optional download step.
+
+```bash
+set -euo pipefail
+umask 077
+hb=$(mktemp -d)
+ref=a0fc099681a69ae40665fbea74982a2e9d7a5260
+for name in hb-ot-shaper-{thai,arabic,hebrew}.cc hb-ot-cmap-table.hh hb-unicode.{cc,hh}; do
+  curl -fsSL "https://raw.githubusercontent.com/harfbuzz/harfbuzz/$ref/src/$name" -o "$hb/$name"
+done
+```
+
+```bash
+set -euo pipefail
+umask 077
+m=tools/rust-qa/prototype/msi
+out=$(mktemp -d)
+python3.13 -IB -m unittest discover -s "$m" -p test_editor_rendering.py
+for pass in 1 2; do
+  python3.13 -IB "$m/editor_rendering.py" "$transfer/IFW-6860e960-private-qa.zip" \
+    "$transfer/IFW-6860e960-msi-review.zip" "$hb" > "$out/$pass.json"
+done
+cmp "$out/1.json" "$out/2.json"
+echo "7b937bbff59fbcde5ec0052b91945aba4ae5b0e3743fc66d2676b8c6dfb8bc7c  $out/1.json" | sha256sum --strict -c -
+```
+
+Expect nine tests and a matching digest. Both passes succeeded with
+the cached sources. The optional download was not repeated. No Windows
+code ran.
 
 ## What survives in each image
 
