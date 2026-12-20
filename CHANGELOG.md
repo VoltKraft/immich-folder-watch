@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- The private Windows license review now checks the embedded shaders, compiled worker objects and runtime terms. A separate BSD notice accompanies the x64 test files. The upgrade trial between the two system UCRT packages runs without installing the Visual C++ redistributable.
+- The private Windows license review now checks the embedded shaders, compiled worker objects and runtime terms. The Windows x64 portable ZIP and MSI include the BSD notices for division routines in the third-party notice archive. The upgrade trial between the two system UCRT packages runs without installing the Visual C++ redistributable.
 - Windows test packages include the seven missing Rust runtime credits and their license texts. Windows and Linux test packages cite the IETF Trust terms for the RFC excerpt and retain the complete code license.
 - The private Rust MSI review traces the installed notice archives and identifies the embedded font licenses. The Windows package builds the editor and worker with LLVM-MinGW and uses the Windows system runtime. The starter no longer asks for the Visual C++ redistributable.
 - The private Rust MSI license review reproduces both starters and process guards without Windows SDK libraries and records the reviewed file licenses separately from the original packages.

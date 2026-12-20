@@ -305,7 +305,7 @@ class SourceCredits(unittest.TestCase):
     def render(self, platform, members, crates):
         def read(revision, filename):
             self.assertEqual(revision, 'selected')
-            self.assertIn(filename, (portable_sbom.CREDIT_FILE, portable_sbom.FORMAT_SOURCE, portable_sbom.RUNTIME_FILE, *portable_sbom.SUPPLEMENTS, *portable_sbom.FOLLOWUP_CREDITS, *portable_sbom.RESOLUTION_CREDITS, *portable_sbom.REVIEW_17_CREDITS))
+            self.assertIn(filename, (portable_sbom.CREDIT_FILE, portable_sbom.FORMAT_SOURCE, portable_sbom.RUNTIME_FILE, portable_sbom.DIVISION_FILE, *portable_sbom.SUPPLEMENTS, *portable_sbom.FOLLOWUP_CREDITS, *portable_sbom.RESOLUTION_CREDITS, *portable_sbom.REVIEW_17_CREDITS))
             return (portable_sbom.ROOT / filename).read_bytes()
         with patch.object(portable_sbom, 'uses_package_inventory', return_value=True), \
                 patch.object(portable_sbom.sbom, 'blob', side_effect=read):
@@ -363,6 +363,38 @@ class SourceCredits(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'rust-runtime-credits'):
                     self.render('windows-' + arch, {}, self.windows)
 
+    def test_division_grants_are_indexed_only_for_windows_x64(self):
+        path = 'repository/' + portable_sbom.DIVISION_FILE
+        members = {}
+        _, guide = self.render('windows-x64', members, self.windows)
+        self.assertEqual(guide.splitlines().count(path), 1)
+        self.assertEqual(members[path], (ROOT / portable_sbom.DIVISION_FILE).read_bytes())
+        self.assertIn(b'Copyright (c) 2013, Jacob Wells', members[path])
+        self.assertEqual(members[path].count(b'Redistributions in binary form'), 2)
+        with self.assertRaisesRegex(ValueError, 'windows-division-notice'):
+            self.render('windows-x64', {path: members[path]}, self.windows)
+        with patch.object(portable_sbom, 'DIVISION_SHA', '0' * 64):
+            with self.assertRaisesRegex(ValueError, 'windows-division-notice'):
+                self.render('windows-x64', {}, self.windows)
+            arm = {}
+            _, guide = self.render('windows-arm64', arm, self.windows)
+            self.assertNotIn(path, arm)
+            self.assertNotIn(path, guide)
+
+    def test_runtime_credits_before_division_keep_their_original_index(self):
+        def read(revision, path):
+            self.assertNotEqual(path, portable_sbom.DIVISION_FILE)
+            data = (ROOT / path).read_bytes()
+            if path == portable_sbom.FORMAT_SOURCE:
+                return data.replace(portable_sbom.DIVISION_FILE.encode(), b'')
+            return data
+        members = {}
+        with patch.object(portable_sbom, 'uses_package_inventory', return_value=True), patch.object(
+                portable_sbom.sbom, 'blob', side_effect=read):
+            _, guide = portable_sbom.additional_notices('windows-x64', 'old', members, self.windows)
+        self.assertIn('repository/' + portable_sbom.RUNTIME_FILE, members)
+        self.assertNotIn(portable_sbom.DIVISION_FILE, guide)
+
     def test_historical_native_notice_cannot_be_substituted(self):
         def read(revision, path):
             data = (ROOT / path).read_bytes()
@@ -392,6 +424,7 @@ class SourceCredits(unittest.TestCase):
             sections, guide = self.render('linux-arm64', members, self.crates)
         self.assertEqual(len(sections), 40)
         self.assertNotIn('repository/' + portable_sbom.RUNTIME_FILE, members)
+        self.assertNotIn('repository/' + portable_sbom.DIVISION_FILE, members)
         self.assertIn('KWin blur', guide)
         self.assertIn(portable_sbom.LGPL_PATH, guide)
 

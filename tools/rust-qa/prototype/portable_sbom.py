@@ -29,6 +29,8 @@ BLUR = PLASMA + 'src/protocols/blur.xml'
 BLUR_SHA = 'a8a8aaf9f9284d55960b0ca628469cd7c06646a5d69c5362a03a525f0ea773b7'
 LGPL_PATH = PLASMA + 'LICENSES/' + LGPL + '.txt'
 LGPL_SHA = '1ccf09bf2f598308df4bed9cd8e9657dc5cd0973d2800318f2e241486e2edf3f'
+DIVISION_FILE = 'docs/rust/windows-division-notice.txt'
+DIVISION_SHA = '98f5cf62d06475ed574207a73c0abafd645e37dcec46eb810b25d6ad1c71465c'
 RUNTIME_FILE = 'rust/audit/notices/rust-runtime-credits.txt'
 RUNTIME_SHA = '255666dd04fbb2f5549d820ce947ca808b3a89a0ce45910049b66bbb273735e3'
 LEGACY_NATIVE_SHA = '6056f7275588b92b10e97dde03bb9f6e7745de3bb2340d7623cb08454a061962'
@@ -149,6 +151,9 @@ def additional_notices(platform, revision, members, crates):
             selected = selected | {'rust/audit/notices/native-supplement.md': LEGACY_NATIVE_SHA}
         elif not linux and REVIEW_17_CREDITS.keys() <= selected.keys():
             selected = selected | {RUNTIME_FILE: RUNTIME_SHA}
+            # The first runtime credits predate the x64 division notice.
+            if platform == 'windows-x64' and DIVISION_FILE.encode() in generator:
+                selected[DIVISION_FILE] = DIVISION_SHA
         for path, digest in selected.items():
             name = 'repository/' + path
             content = sbom.blob(revision, path)

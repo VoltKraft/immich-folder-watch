@@ -55,7 +55,7 @@ class ReplayCredits(unittest.TestCase):
                 blob = portable.sbom.blob
 
                 def overlay(revision, filename):
-                    if filename in (portable.FORMAT_SOURCE, portable.CREDIT_FILE, portable.RUNTIME_FILE, *portable.SUPPLEMENTS, *portable.FOLLOWUP_CREDITS, *portable.RESOLUTION_CREDITS, *portable.REVIEW_17_CREDITS):
+                    if filename in (portable.FORMAT_SOURCE, portable.CREDIT_FILE, portable.RUNTIME_FILE, portable.DIVISION_FILE, *portable.SUPPLEMENTS, *portable.FOLLOWUP_CREDITS, *portable.RESOLUTION_CREDITS, *portable.REVIEW_17_CREDITS):
                         return (portable.ROOT / filename).read_bytes()
                     return blob(revision, filename)
 
@@ -125,6 +125,8 @@ class ReplayCredits(unittest.TestCase):
         selection = portable.SUPPLEMENTS | portable.FOLLOWUP_CREDITS | portable.RESOLUTION_CREDITS | portable.REVIEW_17_CREDITS
         if not linux:
             selection[portable.RUNTIME_FILE] = portable.RUNTIME_SHA
+        if platform == 'windows-x64':
+            selection[portable.DIVISION_FILE] = portable.DIVISION_SHA
         for path, digest in selection.items():
             name = 'repository/' + path
             self.assertIn(name.encode(), guide)

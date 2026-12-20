@@ -136,7 +136,8 @@ Verify the [runtime credits](docs/rust/windows-rust-std.md#windows-runtime-credi
 inside each new Windows notice archive. Preserve historical notice bytes
 and the IETF code grant when checking the prose reference.
 Keep [the x64 BSD notices](docs/rust/windows-division-notice.txt)
-with both programs and the MSI. Verify their [source chain](docs/rust/windows-rust-std.md#accompanying-division-notice)
+in the portable and installed x64 notice ZIP. Supply them separately
+with the c77a5a00 predecessor. Verify their [source chain](docs/rust/windows-rust-std.md#accompanying-division-notice)
 and the [ZIP composition](docs/rust/msi-notice-terms.md#spdx-file-decision-for-the-installed-zip)
 separately. Keep conclusions tied to their specific files and builds.
 Keep [prior operator use](docs/rust/wix-operator-history.md) separate.

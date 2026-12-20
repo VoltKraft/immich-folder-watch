@@ -302,13 +302,18 @@ binaries, including Intel manual quotations in the x86 detection code.
 **Keep [windows-division-notice.txt](windows-division-notice.txt) with
 the private distribution.** Its SHA-256 is
 `98f5cf62d06475ed574207a73c0abafd645e37dcec46eb810b25d6ad1c71465c`.
-This separate material supplies the two BSD notices missing from the
-installer's runtime credits. For a binary copy, clause 2 requires the
-copyright, conditions and disclaimer in the documentation or other
-accompanying material. Supply it when transferring the ZIP, MSI or
-individual x64 program. An isolated installer omits that material.
+The Windows x64 package generator now adds the complete file under
+`repository/docs/rust/windows-division-notice.txt` in
+`third-party-notices.zip`. Its path is in `NOTICE.txt` and the manifest
+records the digest. Check the same bytes in both the portable package
+and the MSI cabinet. Windows ARM64 and Linux do not select this file.
+For [c77a5a00](candidate-c77a5a00.md) and older x64 packages supply the
+notice separately. Keep it with individual x64 programs as well.
+
+For a binary copy, clause 2 requires the copyright, conditions and
+disclaimer in the documentation or other accompanying material.
 Source redistribution must retain the notices under clause 1. Keep the
-Apache-2.0 license in the runtime credits alongside the separate notice.
+Apache-2.0 license in the runtime credits alongside the BSD notices.
 
 The Rust module `int/specialized_div_rem/mod.rs` lines 11–12 traces its
 origin to [specialized-div-rem 1.0.0](https://crates.io/crates/specialized-div-rem/1.0.0).

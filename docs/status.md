@@ -1,5 +1,12 @@
 # Project Status
 
+## Windows x64 division notice
+
+The [package generator](../tools/rust-qa/prototype/portable_sbom.py)
+now selects the [division notice](rust/windows-rust-std.md#accompanying-division-notice)
+for Windows x64. The selection, conflict and historical generator checks
+passed. Keep the previous transfer intact pending the new package checks.
+
 ## Runtime credits and private MSI pair at c77a5a00
 
 Use [these four products](rust/candidate-artifacts.md#runtime-credits-at-c77a5a00)

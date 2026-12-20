@@ -157,6 +157,14 @@ jobs:
             credit="rust/audit/notices/$name"
             unzip -p "$RUNNER_TEMP/notices.zip" "repository/$credit" | cmp "$credit" -
           done
+          credit=docs/rust/windows-division-notice.txt
+          unzip -Z1 "$RUNNER_TEMP/notices.zip" > "$RUNNER_TEMP/members.txt"
+          if [[ "$ARCH" == x64 ]]; then
+            test "$(grep -Fxc "repository/$credit" "$RUNNER_TEMP/members.txt")" = 1
+            unzip -p "$RUNNER_TEMP/notices.zip" "repository/$credit" | cmp "$credit" -
+          elif grep -Fxq "repository/$credit" "$RUNNER_TEMP/members.txt"; then
+            exit 1
+          fi
 
       - name: Reconstruct the x64 compiler inputs offline
         if: matrix.arch == 'x64'

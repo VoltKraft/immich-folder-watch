@@ -86,6 +86,9 @@ jobs:
             credit="rust/audit/notices/$name"
             unzip -p "$RUNNER_TEMP/notices.zip" "repository/$credit" | cmp "$credit" -
           done
+          credit=docs/rust/windows-division-notice.txt
+          unzip -Z1 "$RUNNER_TEMP/notices.zip" > "$RUNNER_TEMP/members.txt"
+          if grep -Fxq "repository/$credit" "$RUNNER_TEMP/members.txt"; then exit 1; fi
           read -r digest _ < <(sha256sum "$archive")
           /usr/bin/python3 -B "$proto/flatpak/build.py" --revision "$GITHUB_SHA" --arch "$ARCH" \
             --archive "$archive" --sha256 "$digest" --notices "$REVIEW/inventory.json" --output "$OUT/flatpak"
