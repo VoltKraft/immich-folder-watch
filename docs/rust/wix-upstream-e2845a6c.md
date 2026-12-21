@@ -4,8 +4,8 @@
 producer archives.** A separate Linux namespace had only loopback,
 system programs, selected project files and the inputs below. It had
 no Git history, earlier ZIPs, NuGet packages, .NET SDK or Windows tools.
-This was a local simulation. Independent access and Windows execution
-are **not tested**.
+This was a local simulation. An external recipient and Windows execution
+remain **untested**.
 
 The [recipe](../../tools/rust-qa/prototype/msi/wix_upstream.py)
 replays the [1,029 original paths](wix-operator-e2845a6c.md#what-the-text-selection-establishes).
@@ -95,6 +95,25 @@ use `both/cli.zip` as the selection and check the
 [package conditions](wix-nuget-e2845a6c.md#service-and-package-terms)
 first. The private comparison with Windows support and the alternative
 using stable NuGet packages have different compiler digests.
+
+## Anonymous retrieval rehearsal
+
+On December 21, 2026, a separate agent in the same Cloud retrieved
+the [instructions at aad09d93](https://github.com/VoltKraft/immich-folder-watch/blob/aad09d935c153ea9bd86e9236c94561cae6c2569/docs/rust/wix-upstream-e2845a6c.md)
+and [manifest](https://github.com/VoltKraft/immich-folder-watch/blob/aad09d935c153ea9bd86e9236c94561cae6c2569/tools/rust-qa/prototype/msi/wix-recipes.sha256)
+and all 38 files over HTTPS without a GitHub login. Using the normal
+Cloud proxy, requests for the 38 files and all three upstream inputs
+succeeded. A direct connection without the proxy failed. No fee prompt
+appeared. Provider costs were not assessed.
+
+The agent had the revision and instructions path, a fresh home, Linux
+tools, private temporary storage and a separate network namespace
+for the build. It supplied no producer files. Independent readback
+matched every one of the 1,894 entries listed in the two manifests,
+both ZIP hashes, the two reports and the 144,896-byte helper.
+This covers source selection and cross-compilation only. The
+[additional .NET 10 trial](wix-net10-e2845a6c.md) uses three more
+project files and a fourth upstream input.
 
 ## Evidence still needed
 

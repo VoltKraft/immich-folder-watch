@@ -107,6 +107,19 @@ any public rebuild medium pending a separate review.
 
 ## Windows .NET and NuGet
 
+The [direct .NET 10 compiler](wix-net10-e2845a6c.md) now avoids
+the Framework support set entirely. For earlier builds there is
+additional evidence for a single Standard reference. In the verified
+Linux SDK 10.0.401 archive, `sdk/10.0.401/ref/netstandard.dll`
+matched the 1,319,560-byte reference in NETStandard.Library 2.0.3
+(SHA-256 `1799854d01a89d141fecc4c4548b01e51fa57118c9b18eac66a752f3bbe98c02`).
+Its embedded commit identifies the [2.0.3 project](https://github.com/dotnet/standard/blob/18a36291e48808fa7ef2d00a764ceb1ec95645a5/netstandard/pkg/NETStandard.Library.pkgproj#L6-L21).
+The 17 explicitly included [reference sources](https://github.com/dotnet/standard/blob/18a36291e48808fa7ef2d00a764ceb1ec95645a5/netstandard/ref/netstandard.csproj#L26-L42)
+all carry MIT headers. This supports the source attribution for this
+file. The [additional terms](wix-nuget-e2845a6c.md#reference-packs-and-client-flags)
+on incorporated material and the rest of the package still require
+review before any transfer.
+
 The [Microsoft .NET SDK 10.0.401](https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.401/dotnet-sdk-10.0.401-win-x64.zip)
 and [6.0.428](https://builds.dotnet.microsoft.com/dotnet/Sdk/6.0.428/dotnet-sdk-6.0.428-win-x64.zip)
 Windows x64 ZIPs contain identical `LICENSE.txt` files. Both carry

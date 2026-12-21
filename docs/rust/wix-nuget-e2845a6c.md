@@ -7,6 +7,11 @@ packs, Linux Roslyn compiler and .NET metadata reader remain build
 inputs. The [179-file SDK used for both MSIs](wix-operator-e2845a6c.md)
 remains unchanged. No installer was bound or run with this compiler.
 
+The [direct .NET 10 experiment](wix-net10-e2845a6c.md) eliminates
+these separately obtained packages at the cost of dropping extension
+management and changing target frameworks. Keep both sets of earlier
+acquisition records.
+
 ## What changed
 
 | Source | Libraries | Compared to the original CLI |

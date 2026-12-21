@@ -15,7 +15,9 @@ the LLVM-MinGW trial with Windows support. Keep the 19 Windows SDK files and two
 under their own terms. The [additional NuGet build](wix-nuget-e2845a6c.md)
 uses 14 MIT and seven Apache-2.0 library packages. Preserve the terms
 and check [service terms and authority](wix-nuget-e2845a6c.md#service-and-package-terms).
-No trial authorizes shipping the tools.
+The [separate .NET 10 trial](wix-net10-e2845a6c.md)
+omits the extension cache and all 23 packages. Its Windows behavior
+remains untested. No trial authorizes shipping the tools.
 
 The [upstream reconstruction](wix-upstream-e2845a6c.md) now reproduces
 both text ZIPs from public inputs and pinned recipes without requiring

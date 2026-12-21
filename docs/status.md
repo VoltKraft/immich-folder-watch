@@ -1,5 +1,41 @@
 # Project Status
 
+## WiX .NET 10 experiment and anonymous retrieval
+
+**The [direct .NET 10 trial](rust/wix-net10-e2845a6c.md) built
+a 12-file CLI without any of the 23 NuGet packages.** The alternative
+omits the extension cache. It retains the private generator change
+and LLVM-MinGW helper. Both full and reduced Linux SDK extractions
+reproduced the results offline from 41 project files and four original
+inputs. The reduced layout had 521 files and no NuGet assemblies.
+The Linux control exposed 13 Windows path errors per target. Two
+diagnostic source edits allowed both original installer templates to
+compile to intermediate libraries. All 109 symbols matched on repeat
+per target and four invalid directory cases failed as expected.
+All 710 managed source and notice entries passed readback.
+
+A [separate anonymous fetch](rust/wix-upstream-e2845a6c.md#anonymous-retrieval-rehearsal)
+in the same Cloud retrieved the earlier 38-file recipe and three public
+inputs, reproduced both source ZIPs and the native helper and checked
+all 1,894 manifest rows. The Cloud proxy was required. All 17 entries
+of the private `IFW-e2845a6c-wix-net10-evidence.zip` passed readback.
+SHA-256 is `fc6a05d028e5600c688aabaa901f5a986ac4811ed3d6af640430f0aaca20182f`.
+
+Python 3.12 and 3.13 each passed 571 MSI tests and ran 417 offline
+tests with six skips. All eleven pxfm checks passed separately.
+Four historical Linux checks and three of 289 Windows host tests
+lacked inputs. The Cloud check, portable regressions, 34 workflow
+guards and Windows command syntax passed.
+
+**Not run** were the full Rust suite, an external recipient's
+rebuild, Windows execution and MSI binding, and [both native x64
+acceptance runs](rust/candidate-e2845a6c.md). [Microsoft rights](rust/wix-microsoft.md#windows-net-and-nuget),
+[prior WiX use](rust/wix-operator-e2845a6c.md#evidence-only-the-operator-can-supply)
+and [effective source access](rust/source-duties-e2845a6c.md) remain
+operator checks. The product stays at `e2845a6c` with the original
+179-file SDK. No change to either experimental ARM64 package, no
+product upload, release, merge or tag.
+
 ## WiX source recovery and operator review at e2845a6c
 
 **Both [WiX text selections](rust/wix-upstream-e2845a6c.md) now reproduce
