@@ -19,6 +19,8 @@ imports and fixtures even for a Linux-only recipient. Include the
 [separate Util review](wix-util-sources-e2845a6c.md) and account for the
 [24 historical full TARs](wix-util-downloads.md) with two old Candle
 compilers each. Identify the actual source delivery for each compiler.
+Record [the separate Windows update permission](wix-update.md)
+before considering any further distribution of these materials.
 Also verify delivery for the [WiX 3.11.1 library](wix-candle-sources.md#firegiant-candle-and-the-symbolizer-reference)
 referenced by Symbolizer. Keep the generated source checks separate from
 the two Candle version inquiries.

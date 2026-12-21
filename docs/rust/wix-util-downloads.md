@@ -40,6 +40,9 @@ with six distinct hashes. Apply the [Microsoft file review](wix-microsoft.md#win
 to these copies. The databases contain executable code. The six files
 are only a subset of the [prebuilt material](wix-operator-scope.md#wix-source-acquisition).
 
+Each also includes [Microsoft update KB2937592](wix-update.md).
+Track the 24 copies separately from the six files per TAR above.
+
 Each TAR also includes **both** test compilers below. Their
 [integration tests](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/test/WixToolsetTest.CoreIntegration/AssemblyFixture.cs#L15-L161)
 use the files as .NET assembly inputs. The old binaries are in

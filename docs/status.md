@@ -1,5 +1,39 @@
 # Project Status
 
+## Microsoft update and Candle in the early WiX companions
+
+**The 24 original companions include a [Windows 8.1 update](rust/wix-update.md).**
+We matched KB2937592 byte for byte to the Download Center copy and
+both Microsoft support hashes. The four cabinet layers yielded 5,205
+entries. The limited phrase search found no separate license reference.
+The check did not verify signatures or reconstruct the 47 PA30 deltas.
+The two SDK staging traces and 245 Util texts exclude the update.
+Neither e2845a6c product record includes its whole-file hash. Check the
+original channel, permissions, audience and actual provision privately.
+No publication or permission to redistribute is inferred.
+
+The [Candle comparison](rust/wix-candle-sources.md#which-firegiant-inputs-still-need-confirmation)
+found matching string resources but different method sizes and assembly
+reference tokens for FireGiant 11810 versus all three 3.11 releases.
+Request the distribution source, build settings and matching dependency
+identities. Both historical compiler source inquiries remain open.
+
+Python 3.12 and 3.13 produced identical reports for each input route.
+The Linux offline repeat passed. The metadata reader rejected each of
+four substituted inputs. Both interpreters ran 644 MSI cases including
+eight new controls, 438 offline tests with six skips and eleven separate
+pxfm tests. The Windows suite ran 298 with three skips. All 29 portable
+and 34 workflow controls passed. Cloud check retained the hyper-util
+and egui warnings.
+
+At [982f75d2](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50742947725)
+both SDK builds and the inert targets reproduced the previous hashes.
+A separate anonymous download of the six scripts and license followed
+by [offline replay](rust/recipient-notices-e2845a6c.md) with three
+supplied inputs matched the preflight report. The actual recipient
+rebuild, historical rights, source delivery and both local x64 desktop
+assessments are still pending.
+
 ## WiX configuration credit in the offline product comparison
 
 The [recipient check](rust/recipient-notices-e2845a6c.md) now covers the

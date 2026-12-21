@@ -86,6 +86,73 @@ any changes. Confirm which generated or other inputs are required.
 Seek the actual FireGiant sources, customizations, notices and terms
 for 11810 separately. An identical manifest cannot identify the binary.
 
+### Which FireGiant inputs still need confirmation
+
+The [static reader](../../tools/rust-qa/prototype/msi/wix_candle_metadata.cs)
+compares the test compiler to all three releases above. The four
+managed programs declare assembly version `3.0.0.0` and 14 methods.
+Their `CandleStrings.resources` contents match exactly. However the
+body of [WixDistribution.ReplacePlaceholders](https://github.com/wixtoolset/wix3/blob/549a864f1fa0ff736faa1f861987de17f0230090/src/common/WixDistribution.cs#L51-L99)
+occupies **461 bytes** in the FireGiant fixture and **382 bytes**
+with one common digest across all three release programs. This counts
+the encoded method body including its header. The fixture alone has
+a `System.IO.File` type reference. Both `wix` and `wconsole` assembly
+references use token `256B3414DFA97718` there and `CE35F76FCDA82BAD`
+in all three releases.
+
+Request the corresponding distribution source or replacement,
+generator settings and dependency identities for 11810 along with
+the complete sources and terms. Different compilers and build flags
+can change method sizes. A reference alone cannot establish behavior,
+and tokens cannot verify signatures. Matching release resources or
+a different credit in the file header cannot account for the observed
+differences.
+
+For a private Linux x64 repeat use the verified WiX 6 TAR and three
+release ZIPs under `area` from [the archive check](#repeat-the-archive-checks),
+Python 3.12 or 3.13, GNU coreutils, Bash and the pinned [Linux .NET
+SDK 10.0.401](wix3-library.md#repeat-without-product-access) under
+`dotnet`. Work offline from the observer root. Set `TMPDIR` to private
+disposable storage. The program reads PE data without loading any of
+the four images. Keep the temporary copies local.
+
+```bash
+set -euo pipefail
+umask 077
+m=tools/rust-qa/prototype/msi
+work=$(mktemp -d)
+python3 -IB - "$m" "$area" "$work" <<'PY'
+from pathlib import Path
+import sys
+from zipfile import ZipFile
+sys.path.insert(0, sys.argv[1])
+import wix_legacy as w
+area, out = map(Path, sys.argv[2:])
+files, _ = w.historical(area / 'wix6.tar.gz')
+(out / 'firegiant.bin').write_bytes(files[w.FIREGIANT])
+for tag in w.VERSIONS:
+    name = tag + '.zip'
+    with ZipFile(w.original(area / name, w.ARCHIVES[name])) as z:
+        (out / (tag + '.bin')).write_bytes(z.read('candle.exe'))
+PY
+cp "$m/wix_candle_metadata.cs" "$work/reader.cs"
+cd "$work"
+export DOTNET_ROOT="$dotnet" DOTNET_CLI_HOME="$work" DOTNET_CLI_TELEMETRY_OPTOUT=1
+refs=()
+for file in "$dotnet"/packs/Microsoft.NETCore.App.Ref/10.0.12/ref/net10.0/*.dll; do
+  refs+=("-r:$file")
+done
+"$dotnet/dotnet" "$dotnet/sdk/10.0.401/Roslyn/bincore/csc.dll" -nologo -nostdlib -noconfig \
+  -target:exe -out:reader.dll "${refs[@]}" reader.cs
+echo '{"runtimeOptions":{"tfm":"net10.0","framework":{"name":"Microsoft.NETCore.App","version":"10.0.12"}}}' > reader.runtimeconfig.json
+"$dotnet/dotnet" reader.dll . > comparison.txt
+sha256sum comparison.txt
+```
+
+Expect `7b5aa644cf889d421aaf7ee45140f627204517f59c6a2a610ae1934f6b09a815`.
+The disconnected comparison passed. Replacing any one of the four
+inputs with unrelated bytes stopped the reader.
+
 ## Operator decisions before any further supply
 
 1. For each earlier copy preserve the file hashes, agreement in force,

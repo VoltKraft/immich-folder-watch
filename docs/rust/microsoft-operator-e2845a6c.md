@@ -190,6 +190,13 @@ the managed SDK files and any use of Visual Studio, Windows SDK or
 Microsoft runtime files in the original jobs to be assessed on their
 own terms.
 
+## Historical Windows update
+
+The [24 unfiltered Util companions](wix-update.md) each contain a
+complete Windows 8.1 update. Verify its separate redistribution basis
+and the actual access records. Keep this item outside the review of
+linked runtime code and the SDK list.
+
 ## Historical Util runtime rights
 
 **Keep the two historical DLL conclusions at `NOASSERTION`.**
