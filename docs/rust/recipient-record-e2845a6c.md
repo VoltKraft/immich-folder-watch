@@ -39,7 +39,7 @@ review outside Git and CI. Check authorization before any transfer.
 ## Stage the evidence readers
 
 Before disconnecting, start in a separate verified LF checkout at
-`0c4496bc1fdfa8671b22865b998ab58471c2e50b`. Use Bash, GNU coreutils and
+`195eb3f48435d1b28003a38d021a00258d9ab2ed`. Use Bash, GNU coreutils and
 Python 3.12 or 3.13. No product files or SDK inputs are needed.
 
 ```bash
@@ -49,7 +49,7 @@ qa=tools/rust-qa/prototype/offline
 readers=$(mktemp -d)
 sha256sum --strict -c - <<'SUMS'
 8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  LICENSE
-7e8961faa4b4f46b4686e8fe6cc0e5722f82053215b55d5166a0a392f7332b06  tools/rust-qa/prototype/offline/recipient_sdk.py
+df61c1278f46fa1beee5646c2cc6fb92274d8a498d1c5fea4c314f54d86d1e86  tools/rust-qa/prototype/offline/recipient_sdk.py
 341f608d0c469092654e6d2193a4cd0fd4b6117cb018ae41eac185829ea98514  tools/rust-qa/prototype/offline/recipient_record.py
 SUMS
 python3 -IB "$qa/test_recipient_record.py"
@@ -80,7 +80,7 @@ Use Python 3.12 or 3.13. Verify the standalone observer against the
 reviewed copy obtained separately. Use observer commit
 `d5bf5ceaab7a69d464d5cd0e4a97841bb3cbb0a2` for the public preparation
 only. Before disconnecting, stage the evidence reader and tests from
-`0c4496bc1fdfa8671b22865b998ab58471c2e50b` separately. Use this newer
+`195eb3f48435d1b28003a38d021a00258d9ab2ed` separately. Use this newer
 reader on both hosts for capture and review. Require `recipient_record.py` SHA-256
 `341f608d0c469092654e6d2193a4cd0fd4b6117cb018ae41eac185829ea98514`.
 When moving the reader separately, keep the project `LICENSE` beside

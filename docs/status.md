@@ -1,5 +1,45 @@
 # Project Status
 
+## WiX operator review and public reconstruction through 59f0c664
+
+**RI-AC09 remains open.** Keep the [paired MSI decisions](rust/msi-decisions-e2845a6c.md)
+at `e2845a6c`. On December 21 both [Windows diagnostics](rust/wix-sdk-notices.md#results-at-195eb3f4)
+at `195eb3f4` reproduced their respective 193 and 179 normalized files.
+The updated selection edits seven WiX files, omits five more XML
+summary bodies and regenerates 40 values from windows-sys under MIT.
+All 24 native object pairs matched within jobs. Twelve object hashes
+differed across jobs for unknown reasons. Only the reduced job bound
+inert x64 and ARM64 fixtures, twice each. No product MSI was built.
+
+- [Anonymous preparation](rust/wix-project-texts.md) at `0d06d0ab`
+  obtained 52 project inputs and either 857 or 1,028 upstream paths
+  without an account or archived build. Both offline edits matched.
+  Both Python versions verified the [three source routes](rust/recipient-sdk-e2845a6c.md#cloud-controls)
+  and the 34-file CLI. The separate [12-file rebuild](rust/wix-edited-cli.md#prepare-editable-net-10-sources)
+  reproduced both original and modified outputs on Linux. Only the
+  managed edit was executed. Compiler warnings remained.
+- The [header comparison](rust/wix-runtime-e2845a6c.md#check-the-edited-helper-inputs)
+  reproduced all 23 native objects and the helper using six alternative
+  header inputs. The [PE and mask review](rust/wix-mask-review.md#pe-layout-and-two-permission-masks)
+  accounted for 47 constants and two bit lists without changing WiX.
+- [Historical debug records](rust/wix-action-documents.md) matched
+  147 WiX source entries for 72 of 96 nested action occurrences.
+  FireGiant UI, complete build materials and prior runtime grants
+  still require separate evidence. Preserve the [ten additional report
+  rows](rust/operator-inventory.md#check-the-wix-reports) outside Git.
+  The private `IFW-195eb3f4-wix-review.zip` contains reports, hashes
+  and a blank supplement, SHA-256
+  `5005d110276e61e0c65766dfa325d1d56b5849733dccdb2d9dbb5f474062ecd2`.
+
+Python 3.12 and 3.13 each ran 794 MSI, 497 offline (six skipped) and
+11 pxfm tests. Windows tooling ran 298 (three skipped), workflow checks
+35 and portable checks 29. The frozen Cloud check passed with warnings
+in hyper-util and egui. No independent external recipient, disconnected
+native product rebuild, Windows x64 installation or GNOME acceptance
+was tested. [Microsoft entitlement](rust/microsoft-operator-e2845a6c.md),
+[earlier WiX coverage](rust/wix-operator-e2845a6c.md) and actual
+[source availability](rust/source-duties-e2845a6c.md) remain unverified.
+
 ## Editable WiX compiler at 9e3c0d37
 
 The [six-file selection](rust/wix-edited-cli.md#prepare-editable-net-10-sources)

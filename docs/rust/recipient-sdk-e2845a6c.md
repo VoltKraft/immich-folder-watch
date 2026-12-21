@@ -2,7 +2,7 @@
 
 **All three input profiles passed on Linux. The independent Windows rebuild
 and capture have not run.** The [observer](../../tools/rust-qa/prototype/offline/recipient_sdk.py)
-at `0c4496bc1fdfa8671b22865b998ab58471c2e50b` checks how the SDK
+at `195eb3f48435d1b28003a38d021a00258d9ab2ed` checks how the SDK
 evidence fits the [26-file public MSI record](recipient-record-e2845a6c.md#public-reconstruction-records)
 for `e2845a6c`. It neither builds nor installs programs. The public
 record format is unchanged. Use a private supplement for a successful
@@ -72,13 +72,13 @@ umask 077
 windows="$area/windows"
 (cd "$readers" && sha256sum --strict -c - <<'SUMS'
 8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  LICENSE
-7e8961faa4b4f46b4686e8fe6cc0e5722f82053215b55d5166a0a392f7332b06  recipient_sdk.py
+df61c1278f46fa1beee5646c2cc6fb92274d8a498d1c5fea4c314f54d86d1e86  recipient_sdk.py
 341f608d0c469092654e6d2193a4cd0fd4b6117cb018ae41eac185829ea98514  recipient_record.py
 SUMS
 )
 options=()
 case "$route" in
-  edited) sdk_reader=wix_sdk_selected.py; preview=preview.json; pin=bb9872e8559a35fbc7c09f9bacc2b194ec89610292b3d9e75065f029d3c462a8; options=(--edited) ;;
+  edited) sdk_reader=wix_sdk_selected.py; preview=preview.json; pin=ebb390801d4aa3e99ad1a00621b7e5709234fa03351e6d5407bffbc478ceeb64; options=(--edited) ;;
   whole) sdk_reader=wix_sdk_offline.py; preview=inputs.json; pin=8f2cc9bd7c2b608690acf7d5cec4c358a57f40b6c80c9fecacc1d04a713eddde ;;
   selected) sdk_reader=wix_sdk_selected.py; preview=preview.json; pin=bc5ea2bb1b3b819cbfdbfc4b3e1877c61b14010796e4835ccaeba6c10c3f05f8 ;;
   *) exit 2 ;;
@@ -118,11 +118,11 @@ Review any installation differences separately from the SDK receipt.
 ```powershell
 $ErrorActionPreference = 'Stop'
 if ((Get-FileHash (Join-Path (Split-Path $proof) 'LICENSE')).Hash -ne '8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef') { throw 'Changed project license' }
-if ((Get-FileHash $proof).Hash -ne '7e8961faa4b4f46b4686e8fe6cc0e5722f82053215b55d5166a0a392f7332b06') { throw 'Changed observer' }
+if ((Get-FileHash $proof).Hash -ne 'df61c1278f46fa1beee5646c2cc6fb92274d8a498d1c5fea4c314f54d86d1e86') { throw 'Changed observer' }
 Set-Location $area
 $options = @()
 switch ($route) {
-    'edited' { $reader = 'wix_sdk_selected.py'; $preview = 'preview.json'; $pin = 'bb9872e8559a35fbc7c09f9bacc2b194ec89610292b3d9e75065f029d3c462a8'; $options = @('--edited') }
+    'edited' { $reader = 'wix_sdk_selected.py'; $preview = 'preview.json'; $pin = 'ebb390801d4aa3e99ad1a00621b7e5709234fa03351e6d5407bffbc478ceeb64'; $options = @('--edited') }
     'whole' { $reader = 'wix_sdk_offline.py'; $preview = 'inputs.json'; $pin = '8f2cc9bd7c2b608690acf7d5cec4c358a57f40b6c80c9fecacc1d04a713eddde' }
     'selected' { $reader = 'wix_sdk_selected.py'; $preview = 'preview.json'; $pin = 'bc5ea2bb1b3b819cbfdbfc4b3e1877c61b14010796e4835ccaeba6c10c3f05f8' }
     default { throw 'Unknown SDK route' }
@@ -212,6 +212,17 @@ Keep [source delivery](source-duties-e2845a6c.md) and redistribution
 review open until the evidence supports a decision.
 
 ## Cloud controls
+
+At `195eb3f4` both Python versions repeated the Linux checks for
+all three routes with 26 public files each. The whole TAR, original
+selection and edited selection required 9, 11 and 11 SDK inputs and
+6, 3 and 4 source notices respectively. The [latest Windows reports](wix-sdk-notices.md#results-at-195eb3f4)
+passed their diagnostic checks and were refused as historical receipts.
+[Anonymous acquisition](wix-project-texts.md) reproduced the edited
+selection independently of the TAR in this Cloud. Across the three
+routes and both interpreters all 24 simulated raw pack comparisons
+matched only their own original records. The recipient's own
+rebuild, native binding, installation and delivery record remain open.
 
 At `0c4496bc` Python 3.12 and 3.13 each passed 26 SDK observer and
 31 record tests. Both verified the documented offline preparations

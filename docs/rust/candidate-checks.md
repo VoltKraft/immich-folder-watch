@@ -53,8 +53,10 @@ before disconnection. Record the actual source route, including any
 [edited texts](wix-edited-texts.md). Review matching raw packs even
 when the effective source digest differs. The disconnected historical SDK and
 independent acquisition remain pending. Record the ZIP origin and
-check the [eight generated declarations](wix-mask-review.md#regenerate-the-remaining-definitions)
-and the fourth source notice for `edited`. Review earlier header and
+check the [40 generated declarations](wix-mask-review.md#regenerate-the-remaining-definitions)
+and the fourth source notice for `edited`. Record both bootstrap hashes
+and the 52-file receipt for [public preparation](wix-project-texts.md).
+Compare [PE fields and masks](wix-mask-review.md#pe-layout-and-two-permission-masks). Review earlier header and
 diagram copies separately. Keep the [857-text direct build](wix-edited-cli.md)
 outside the historical SDK comparison. For a modification test of the
 [12-file variant](wix-edited-cli.md#prepare-editable-net-10-sources),
@@ -72,6 +74,7 @@ in separate disposable copies. For historical gaps check
 [Util sources](wix-util-sources-e2845a6c.md) against the original records.
 Use the [50-download check](wix-util-downloads.md#recheck-privately)
 for original links, final companions and both older Candle compilers.
+Match [historical action sources](wix-action-documents.md) separately.
 Run the [Burn comparison](wix-burn-fixtures.md#repeat-the-archive-checks)
 privately and the [selected text reconstruction](wix-selected-texts.md#disconnected-recipient-check)
 without any historical TAR on the recipient system.

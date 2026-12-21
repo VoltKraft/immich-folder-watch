@@ -52,15 +52,15 @@ to ten distinct hashes.
 
 ## Check the WiX reports
 
-Use `wix-reports.tsv` from the [latest comparison](wix-sdk-notices.md#results-at-0c4496bc)
-in place of the earlier six-row supplement. The first six rows are
+Use `wix-reports.tsv` from the [latest comparison](wix-sdk-notices.md#results-at-195eb3f4)
+in place of the earlier eight-row supplement. The first eight rows are
 unchanged. Both Python versions checked the two new IDs against those
-six and the frozen inventory, verified both report downloads and
-reproduced the eight-row worksheet with SHA-256
-`dcf29126fa94cc6234d18557343b9fbd03d03aa25d679dbb815e9b2faa87338c`.
-Preserve existing private answers by artifact ID. All seven evidence
-fields are blank in the supplied copy. These eight rows cover four
-additional diagnostic runs only.
+eight and the frozen inventory, verified both report downloads and
+reproduced the ten-row worksheet with SHA-256
+`474ab668676ab82b951099704d06010083b6caabf7188b902478eb80ce1512dc`.
+Preserve private answers by artifact ID. All seven evidence fields are
+blank in the supplied copy. These ten rows cover five additional
+diagnostic runs only. Keep them separate from the 22,484 original rows.
 
 For both new jobs include the original WiX TAR, windows-sys 0.61.2,
 Visual Studio, Windows SDK, .NET and NuGet inputs in the operator
@@ -70,6 +70,10 @@ downloads do not establish host entitlement, rights to redistribute
 inputs or fulfillment of earlier source obligations.
 
 ### Previous supplement
+
+The [pair at 0c4496bc](wix-sdk-notices.md#results-at-0c4496bc)
+extended the six rows below to eight. That worksheet has SHA-256
+`dcf29126fa94cc6234d18557343b9fbd03d03aa25d679dbb815e9b2faa87338c`.
 
 The [later pair at 95b9a891](wix-sdk-notices.md#hosted-repeat-at-95b9a891),
 [two at 8d719ad9](wix-sdk-notices.md#results-at-8d719ad9) and

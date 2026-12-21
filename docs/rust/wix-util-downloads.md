@@ -118,6 +118,9 @@ and the build instructions too. Investigate third-party contributions
 and applicable [Microsoft permissions](microsoft-operator-e2845a6c.md#which-conditions-to-verify)
 for each native build. No compilation, complete source audit, rights
 clearance or prior source delivery is established by these matches.
+The [debug records](wix-action-documents.md) identify 147 source
+entries across these three actions, including their common code.
+
 The [separate UI comparison](wix-candle-sources.md#firegiant-distribution-comparison)
 traces all six graphics and three credit strings. Verify actual rights
 for those assets. Review [Burn and CustomActionFail](wix-burn-fixtures.md)

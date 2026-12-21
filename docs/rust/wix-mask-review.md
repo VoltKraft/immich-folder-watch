@@ -118,10 +118,10 @@ any authorized transfer under the [separate source obligations](wix-operator-e28
 ## Regenerate the remaining definitions
 
 The [generator](../../tools/rust-qa/prototype/msi/wix_sdk_bindings.py)
-obtains all eight names and values from Microsoft's published
+obtains 40 values from Microsoft's published
 [windows-sys 0.61.2](https://github.com/microsoft/windows-rs/tree/32c3144490c016fe496a0aed769bce60987a2e9d/crates/libs/sys/src/Windows/Win32)
 under the [reviewed MIT option](cargo-license-decisions.md#fifth-review-of-13-archives).
-Authenticate the entire crate before reading the four Rust modules.
+Authenticate the entire crate before reading the six Rust modules.
 The generator checks for a single decimal literal at each identifier,
 then emits the WiX compatibility declarations with the required types.
 It reads no Microsoft SDK header. Keep the upstream WiX credits, original
@@ -136,9 +136,82 @@ header text or license any other Microsoft tool, binary or resource.
 | UI/WindowsAndMessaging | 3506, 3656 | USER_DEFAULT_SCREEN_DPI, WM_DPICHANGED | Preserve the dpiutil.h fallbacks for both DUtil and Burn |
 | UI/Shell | 4532 | PATHCCH_ALLOW_LONG_PATHS | Retain the path2utl.cpp guard. A preprocessor test cannot detect an enum member |
 | UI/Controls | 349, 350, 426, 2929 | BCM_SETNOTE, BCM_SETSHIELD, BS_COMMANDLINK, LWS_NOPREFIX | Keep the four thmutil.cpp guards and the long integer type for the button style |
+| Globalization | 2202, 2209, 2210 | MUI language ID and both fallback flags | Keep the three guards in locutil.cpp at 46, 49 and 52 |
+| System/ApplicationInstallationAndServicing | 643, 646–648, 652–653, 1566–1582, 1594–1595 | 25 patch error, option and transformation values | Preserve the internal unsigned fields in PatchInterop.cs at 305–342 |
+| System/ApplicationInstallationAndServicing | 1590–1593 | Four patch symbol flags | Retain WiX enumeration names in WixPatchSymbol.cs at 44, 49, 54 and 59 |
+
+The 32 additions must also match the original hexadecimal literals.
+Preserve the WiX spellings `PATCH_OPTION_USE_LXZ_B` and
+`ERROR_PATCH_IMAGEHLP_FALURE` for existing references. Resolve them
+to `PATCH_OPTION_USE_LZX_B` and `ERROR_PATCH_IMAGEHLP_FAILURE` in
+the crate. The four enum aliases are explicit in the generator.
+
+Compare [WixPatchSymbol.cs](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/api/wix/WixToolset.Data/Symbols/WixPatchSymbol.cs#L35-L59)
+with [PatchApi.h](https://github.com/microsoft/win32metadata/blob/d6d7983138d82991cdaf76f855dc0ab3b70bb8a5/generation/WinSDK/RecompiledIdlHeaders/um/PatchApi.h#L49-L55).
+The comment bodies at 35 and 57 match the corresponding prose,
+42 differs in capitalization and 47 and 52 differ in punctuation.
+The edit omits these five bodies, preserving the XML delimiters,
+references and attribution. Similarity alone cannot establish
+the origin or terms of earlier copies.
 
 The reference header gates WM_DPICHANGED on WINVER at least 0x0601.
 Keep the existing 0x0600 compilation target. A matching SDK on one
 machine does not justify removing fallback behavior on another. Verify
 the edited inputs before compiling and compare actual object pairs
 and final images in the [diagnostic](wix-sdk-notices.md#hosted-comment-comparison).
+
+## PE layout and two permission masks
+
+Keep the other two WiX files unchanged in this trial. They implement
+format offsets, a WiX section name and bit assignments. Neither the
+numbers nor their agreement with a specification establish the origin
+of the surrounding source or a grant for historical header copies.
+
+- In [BurnCommon.cs](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/WixToolset.Core.Burn/Bundles/BurnCommon.cs#L30-L85)
+  the [reader](../../tools/rust-qa/prototype/msi/wix_pe_values.py)
+  found 25 matching names and values across four windows-sys modules.
+  Another 16 match sizes and offsets computed from the declared Rust
+  structures and unions. The 24-byte NT header prefix stops at the
+  optional header. The checksum offset and the distance from the end
+  to the certificate directory are 64 and 96 for PE32 and PE32+.
+  One value encodes `.wixburn` in little endian.
+- The other five are LoongArch 32 and 64 and RISC-V 32, 64 and 128.
+  The [metadata reader](../../tools/rust-qa/prototype/msi/wix-pe-reference.ps1)
+  checked all five as unsigned 16-bit enum fields in the .NET 10
+  reference assembly without loading that file as code. Separately,
+  all 26 machine identifiers matched the [PE machine table](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#machine-types)
+  on December 21, document revision `0e2edb2e04b0af490746e52678a7b1e780183912`.
+- In [Compiler_Package.cs](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/WixToolset.Core/Compiler_Package.cs#L1116-L1123)
+  the hexadecimal comments, bit assignments and Storage/FileSystem
+  values agree. FILE_ALL_ACCESS sets 0–8 and 16–20. SPECIFIC_RIGHTS_ALL
+  sets 0–15. This check is separate from the removed diagram and tables.
+
+Use Linux x64, Bash, GNU coreutils, PowerShell 7, Python 3.12 or 3.13
+and a private directory. Set `archives` to the directory containing
+both [original ZIPs](wix-project-texts.md), `crate` to the absolute
+windows-sys archive path and `dotnet` to the authorized extracted
+[Linux SDK 10.0.401](wix-edit-e2845a6c.md#rebuild-without-producer-binaries).
+Use a full extraction for the reference file. Disconnect. From the
+checkout root with LF sources run the following.
+
+```bash
+set -euo pipefail
+umask 077
+m=tools/rust-qa/prototype/msi
+area=$(mktemp -d)
+(cd "$m" && sha256sum --strict -c -) <<'SUMS'
+5bf923fe91fa2c21a2173073bec7a3d817686d95bec2dfb58e551096b69d504a  wix_pe_values.py
+f025c5062443d68f3396d59ed31e0d2fe1ee4cf83729e7ec4673340581d43819  wix-pe-reference.ps1
+bab37e1e5381d5bcac6d1ffe74139b78b92ec39a812a65e859813b7b01d5e32a  test_wix_pe_values.py
+SUMS
+python3 -IB -m unittest discover -s "$m" -p test_wix_pe_values.py
+python3 -IB "$m/wix_pe_values.py" "$archives" "$crate" > "$area/pe.json"
+echo "22aaca40285dce6b3f6d4ae35bb6f96e695892322e7a8a9fe08423189cc7d47a  $area/pe.json" | sha256sum --strict -c -
+dll="$dotnet/packs/Microsoft.NETCore.App.Ref/10.0.12/ref/net10.0/System.Reflection.Metadata.dll"
+pwsh -NoLogo -NoProfile -NonInteractive -File "$m/wix-pe-reference.ps1" -Report "$area/pe.json" -MetadataDll "$dll" > "$area/dotnet.json"
+echo "e8ec0532efb87d3d80bb7530f32cc8fcd753141f60ed5b8473ae68f6f5b62555  $area/dotnet.json" | sha256sum --strict -c -
+```
+
+Both interpreters passed three tests and produced identical reports.
+PowerShell refused a different input report and a different DLL.
+The original ZIPs, crate and SDK stay on the comparison host.

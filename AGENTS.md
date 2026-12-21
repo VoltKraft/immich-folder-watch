@@ -124,7 +124,7 @@ For [configuration notice diagnostics](docs/rust/wix-sdk-notices.md)
 check the three Framework configurations and both synthetic targets
 with `wix_sdk_notices.py`. For the [hosted comment comparison](docs/rust/wix-sdk-notices.md#hosted-comment-comparison)
 use `wix_sdk_comments.py` to reconstruct the [edited ZIP](docs/rust/wix-edited-texts.md)
-from public inputs. Verify all six edited files, the [eight API values](docs/rust/wix-mask-review.md#regenerate-the-remaining-definitions)
+from public inputs. Verify all seven edited files, the [40 API values](docs/rust/wix-mask-review.md#regenerate-the-remaining-definitions)
 from windows-sys and its exact MIT notice. Compare four fresh DUtil
 objects on all three targets. Keep the five additional
 Microsoft inputs confined to the full layout. Distinguish the upstream
@@ -136,7 +136,9 @@ disconnected local x64 VM. Keep only the report and log.
 For the [direct compiler](docs/rust/recipient-direct-e2845a6c.md)
 verify all 34 files and the retained native sources and terms. For
 the [edited CLI comparison](docs/rust/wix-edited-cli.md) acquire the 857
-originals separately and verify the alternative native receipt and
+originals separately or use the [public recipes](docs/rust/wix-project-texts.md).
+Check the [helper headers](docs/rust/wix-runtime-e2845a6c.md#check-the-edited-helper-inputs)
+and verify the alternative native receipt and
 Microsoft MIT text. For the [editable .NET 10 comparison](docs/rust/wix-edited-cli.md#prepare-editable-net-10-sources)
 check the separate 856-entry manifest, rebuild from the two
 toolchains alone and exercise a declared edit in a copy.

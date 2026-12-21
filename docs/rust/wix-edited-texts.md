@@ -1,10 +1,10 @@
-# WiX 6.0.2 with six edited files before the build
+# WiX 6.0.2 with seven edited files before the build
 
-**Linux comparison and both corrected [Windows diagnostics](wix-sdk-notices.md#results-at-0c4496bc)
+**Linux comparison and both corrected [Windows diagnostics](wix-sdk-notices.md#results-at-195eb3f4)
 passed. Independent receipt, disconnected historical SDK compilation
 and product binding from this ZIP remain untested.**
 Keep the original `e2845a6c` products, receipts and sources unchanged.
-Use the LF checkout `0c4496bc1fdfa8671b22865b998ab58471c2e50b` for
+Use the LF checkout `195eb3f48435d1b28003a38d021a00258d9ab2ed` for
 the additional readers. Use Linux x64, Bash, Python 3.12 or 3.13, GNU
 coreutils, Git, Info-ZIP, tar and a private filesystem with hard links.
 
@@ -13,7 +13,7 @@ coreutils, Git, Info-ZIP, tar and a private filesystem with hard links.
 **Self-preparation is also possible.** If authorized to acquire and
 process the original texts, the recipient can run this step on a separate
 preparation host. Stage both LF checkouts before disconnecting. Use
-`324dd26d` for the linked Git procedure, then switch to `0c4496bc`
+`324dd26d` for the linked Git procedure, then switch to `195eb3f4`
 for the edit. Keep the complete recipe list, including the files under
 `platform-logs` and `windows-imports`. Preserve each checkout's license.
 Record who obtained each input, the revision, URL, date and terms.
@@ -51,31 +51,33 @@ echo "1c4cdea2f957c260a0224ca4969cc0220332911d886b13bec1be1380670cf00e  $texts" 
 python3 -IB -m unittest discover -s "$m" -p test_wix_edited_texts.py
 python3 -IB -m unittest discover -s "$m" -p wix_sdk_bindings_test.py
 python3 -IB "$m/wix_edited_texts.py" "$texts" "$out/texts-edited.zip" --windows-sys "$crate" > "$out/preparation.json"
-echo "929fa953f707ce462f7a176fc30223f52a5788e303dc426b579002dbd60f726c  $out/texts-edited.zip" | sha256sum --strict -c -
+echo "a52ddefb50d6e107ccd7151f66192afe91565e6f038a0f07593af03d7ffab136  $out/texts-edited.zip" | sha256sum --strict -c -
 printf '%s\n' "$out"
 ```
 
-Both interpreters passed seven tests and reproduced the 1,035 entries.
-On December 21 an additional isolated run fetched both project revisions,
+Both interpreters passed ten tests and reproduced the 1,035 entries.
+On December 21 a [single-revision trial](wix-project-texts.md) fetched 52 project inputs,
 the .NET MIT text, the crate and 1,028 WiX texts (1,025 distinct Git blobs) using
 public HTTPS without an account. Offline recovery and editing matched
 the ZIP above and `preparation.json` SHA-256
-`ef03f17ade33db0a86103d5bf709543634c96773b8bbeff9ae800407e6383a0e`.
+`47faea2f3ec8fcbb82a5c9f9cfef233c62eade85a71134dbc10c6efe26277c15`.
 It required neither an operator archive nor the WiX TAR. This internal
 rehearsal says nothing about a specific recipient's earlier access.
 
-- Of 1,028 WiX texts, 1,022 remain identical. The [two header edits](wix-header-comments.md)
+- Of 1,028 WiX texts, 1,021 remain identical. The [two header edits](wix-header-comments.md)
   remove 51 ordinary comments in PatchInterop.cs and three in locutil.cpp.
   The 49 distinct omitted comment bodies did not recur as complete
   trimmed `//` comments in the 1,032 texts checked. Attribution, line
-  breaks, declarations, MS-RL and OSMFEULA.txt remain.
+  breaks, field names, MS-RL and OSMFEULA.txt remain.
 - In LockPermissionsSymbol.cs omit 11 lines of the [access mask
   diagram and key](wix-mask-review.md) and all 29 table rows. Keep the
   attribution URL on line 36, XML delimiters and declarations. Record
   both sets of original line numbers. The ZIP at `3bec7a73` retains
   the diagram and needs its own checkout and separate assessment.
-- [Regenerate eight declarations](wix-mask-review.md#regenerate-the-remaining-definitions)
-  in PatchInterop.cs, dpiutil.h, path2utl.cpp and thmutil.cpp. Preserve
+- [Regenerate 40 declarations](wix-mask-review.md#regenerate-the-remaining-definitions)
+  in PatchInterop.cs, WixPatchSymbol.cs, locutil.cpp, dpiutil.h,
+  path2utl.cpp and thmutil.cpp. Omit five XML summary lines in
+  WixPatchSymbol.cs while preserving the XML delimiters. Preserve
   the MIT notice `notices/windows-sys-MIT.txt` and record the module,
   identifier and output line in `selection.json`. The earlier edit
   at `9d516c65` kept the original definitions. Use its own checkout
@@ -89,9 +91,9 @@ rehearsal says nothing about a specific recipient's earlier access.
   uses a separately acquired icon and recreates the historical resource
   with its [invalid offsets](wix-sdk-selected.md#what-the-comparison-establishes).
   Never load it to validate messages. Compared with the original TAR,
-  1,023 of 1,029 build paths have unchanged hashes. Six have the recorded
+  1,022 of 1,029 build paths have unchanged hashes. Seven have the recorded
   edits. The member map has SHA-256
-  `79687a62b536e2e2d8ff01867ca7c29a5bbccda535065cdd8c8d1cc814007b48`.
+  `172ee7cf1c6fdf5bbfd93c6baa3144db217f8fadb103359d855989b338724566`.
 
 Keep these materials private. Any proposed delivery needs separate
 review of [WiX source and reciprocal terms](wix-operator-e2845a6c.md#two-different-source-obligations),
@@ -141,11 +143,11 @@ set -euo pipefail
 umask 077
 m=tools/rust-qa/prototype/msi
 test -s "$area/terms/framework-MIT.txt"
-echo "929fa953f707ce462f7a176fc30223f52a5788e303dc426b579002dbd60f726c  $edited" | sha256sum --strict -c -
+echo "a52ddefb50d6e107ccd7151f66192afe91565e6f038a0f07593af03d7ffab136  $edited" | sha256sum --strict -c -
 echo "c9362f7900073ea3c9831a36e040575d1704c58735600c3a1982d3ae09d594ca  $kit/project.pack" | sha256sum --strict -c -
 echo "141e7f84586d0fcf987560ed5d5aa5985caa4316d63886998d9c4c807509ad58  $work/stub.ico" | sha256sum --strict -c -
 cp LICENSE "$kit/project.pack" "$m"/{recipient_msi.py,wix_sources.py,wix_sdk_offline.py,wix_sdk_selected.py,wix_sdk_linux.patch} "$area/"
-echo "bb9872e8559a35fbc7c09f9bacc2b194ec89610292b3d9e75065f029d3c462a8  $area/wix_sdk_selected.py" | sha256sum --strict -c -
+echo "ebb390801d4aa3e99ad1a00621b7e5709234fa03351e6d5407bffbc478ceeb64  $area/wix_sdk_selected.py" | sha256sum --strict -c -
 python3 -IB -m unittest discover -s "$m" -p test_wix_sdk_selected.py
 cd "$area"
 mkdir inputs
@@ -200,8 +202,8 @@ TAR digest. Account for every difference.
 
 | Local record | SHA-256 |
 | --- | --- |
-| Preview | `7e3d903b8382e6eaf78d4c57af29629e7165b08ae56cbbcbf2e09adb7f0f52be` |
-| Managed comparison | `1fa58314ac56b557c6a43b630322d371410c5b354ffe0001884f59cafbb42a64` |
+| Preview | `7a0f7d5d97445ae8b79448850991174425e562a9560c613f27c5668ea66171ad` |
+| Managed comparison | `f225bd5ac7d8109168990e8ba9fc60de0bad2387eb8b5180d7269c1e5de41b08` |
 
 For the earlier two-file edit only, the private reports in `IFW-3bec7a73-edited-checks.zip` have archive
 SHA-256 `b76735cada4da6e6652195e3c954517b7d7ac97af72ed442e2b2f15a3f3d22e2`.
@@ -221,14 +223,14 @@ $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = '1'
 $env:DOTNET_NOLOGO = '1'
 if ((Get-Command dotnet.exe -CommandType Application | Select-Object -First 1).Source -ne (Join-Path $dotnet 'dotnet.exe')) { throw 'Different x64 .NET root' }
-if ((Get-FileHash wix_sdk_selected.py).Hash -ne 'bb9872e8559a35fbc7c09f9bacc2b194ec89610292b3d9e75065f029d3c462a8') { throw 'Different observer' }
+if ((Get-FileHash wix_sdk_selected.py).Hash -ne 'ebb390801d4aa3e99ad1a00621b7e5709234fa03351e6d5407bffbc478ceeb64') { throw 'Different observer' }
 py -3.13 -IB wix_sdk_selected.py project.pack inputs $dotnet --edited --build $vs sdk > edited.json
 if ($LASTEXITCODE) { throw 'Subset SDK comparison failed' }
 $r = Get-Content -Raw edited.json | ConvertFrom-Json -AsHashtable
 $s = Get-Content -Raw sdk/sdk.json | ConvertFrom-Json -AsHashtable
 $sdk = (Resolve-Path sdk/private.nupkg).Path
 if (!$r.sdkBuilt -or !$r.historicalPreviewMatched -or $r.productMsiBuilt -or $r.distributionApproved -or
-    $r.editedTextsSha256 -ne '929fa953f707ce462f7a176fc30223f52a5788e303dc426b579002dbd60f726c' -or
+    $r.editedTextsSha256 -ne 'a52ddefb50d6e107ccd7151f66192afe91565e6f038a0f07593af03d7ffab136' -or
     $s.sourceSha256 -ne $r.inputs['wix.tar.gz'] -or $s.sourceSha256 -eq $r.originalReferenceSha256 -or
     $s.package.files.Count -ne 179 -or $s.binding.compilerFiles -ne 34 -or
     (Get-FileHash $sdk).Hash -ne '2e82a559aa68abc79d296e0640f0c284ca95f887e24b5356b80d9a4e451e9ce0') { throw 'Different SDK or provenance' }

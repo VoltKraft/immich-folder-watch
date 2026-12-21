@@ -15,8 +15,10 @@ and use all required inputs with ordinary permissions. A matching
 compiler output alone cannot establish access to editable sources,
 installation information or the right to provide them. The
 [third edit](wix-mask-review.md) preserves attribution while omitting
-the diagram, key and tables. The [six-file variant](wix-mask-review.md#regenerate-the-remaining-definitions)
-also generates API constants from the reviewed MIT bindings. Retain
+the diagram, key and tables. The [seven-file variant](wix-mask-review.md#regenerate-the-remaining-definitions)
+also omits five XML summaries and regenerates 40 API values from the
+reviewed MIT bindings. For [self-preparation](wix-project-texts.md) retain
+the bootstrap files as well as all 52 authenticated recipe files. Keep
 the exact version, generator, complete Microsoft notice, change record
 and WiX terms. Record the route separately.
 

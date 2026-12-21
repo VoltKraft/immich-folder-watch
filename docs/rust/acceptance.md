@@ -104,9 +104,9 @@ uploads open until investigated.
    on a licensed host before relying on it. All three are pending.
    Keep the [hosted comparison](wix-sdk-notices.md#hosted-comment-comparison)
    separate. It derives the edited ZIP from the full TAR and uses the
-   corrected configuration. Verify the [eight regenerated declarations](wix-mask-review.md#regenerate-the-remaining-definitions)
+   corrected configuration. Verify the [40 regenerated declarations](wix-mask-review.md#regenerate-the-remaining-definitions)
    and all four edited source notices. Record whether the recipient
-   prepared or received the ZIP. The [direct Linux CLI check](wix-edited-cli.md)
+   [prepared](wix-project-texts.md) or received the ZIP. The [direct Linux CLI check](wix-edited-cli.md)
    avoids two inputs and leaves Windows product binding open.
    The [editable 12-file comparison](wix-edited-cli.md#prepare-editable-net-10-sources)
    checks local changes with two toolchains. Obtain the recipient's

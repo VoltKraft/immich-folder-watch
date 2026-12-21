@@ -44,7 +44,7 @@ header comments in either installed product.
 
 For a private comparison without staging those 54 comments on the
 build host use the [edited source archive](wix-edited-texts.md).
-The current variant also [regenerates eight declarations](wix-mask-review.md#regenerate-the-remaining-definitions).
+The current variant also [regenerates 40 declarations and omits five XML summaries](wix-mask-review.md#regenerate-the-remaining-definitions).
 The [three-file diagnostic](wix-sdk-notices.md#results-at-9d516c65)
 recreated its earlier archive on the build host from unedited sources and
 matched all six pairs. The host had access to the original comments.

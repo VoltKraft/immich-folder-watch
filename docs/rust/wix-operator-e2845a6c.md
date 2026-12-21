@@ -9,10 +9,19 @@ permit this without the binary agreement. Installing the [resulting
 application](https://docs.firegiant.com/wix/osmf/faq/#do-our-customers-pay-when-they-install-software-we-built-with-wix)
 also incurs no maintenance fee. Neither finding resolves previous use.
 
+Record [historical action sources](wix-action-documents.md) against
+the actual downloads. Three matched debug records leave the FireGiant
+UI, generated inputs, runtime grants and prior delivery open.
+For the separate [public preparation](wix-project-texts.md) record
+the original acquisitions even when only edited material reaches
+the guest. The [helper control](wix-runtime-e2845a6c.md#check-the-edited-helper-inputs)
+checks six header dependencies of the alternative compiler only.
+
 Review [Microsoft header comments in two WiX sources](wix-header-comments.md)
 before supplying source copies. A [private edited selection](wix-edited-texts.md)
-omits 54 ordinary comments, the [diagram, key and table rows](wix-mask-review.md).
-The [new definitions](wix-mask-review.md#regenerate-the-remaining-definitions)
+omits 54 ordinary comments, five XML summary bodies and the
+[diagram, key and table rows](wix-mask-review.md).
+The [40 regenerated definitions](wix-mask-review.md#regenerate-the-remaining-definitions)
 come from Microsoft's MIT option for windows-sys 0.61.2. Keep the
 exact notice and changes with the selection. Historical header copies
 still need separate review. An offline guest can receive only the

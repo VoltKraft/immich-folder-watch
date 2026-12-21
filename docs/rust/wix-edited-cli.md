@@ -4,7 +4,7 @@
 [direct compiler](recipient-direct-e2845a6c.md) can omit the original
 Burn icon and the 396 installer messages from both acquisition and
 compilation. The [observer](../../tools/rust-qa/prototype/msi/wix_edited_cli.py)
-uses the 857 original CLI texts, then applies the same six file changes
+uses the 857 original CLI texts, then applies the same seven file changes
 as the [larger selection](wix-edited-texts.md). It retains managed
 Core.Burn and Dtf.Resources. It needs no Burn stub, installer message
 table, merge components, Windows SDK or Visual Studio. The 19 Microsoft
@@ -23,7 +23,7 @@ selection in a historical SDK receipt.
 ## Reproduce the comparison
 
 Use a fresh private Linux x64 directory, Bash, GNU coreutils, tar, xz,
-Info-ZIP, Python 3.12 or 3.13 and the LF observer checkout at `331c52a1` containing
+Info-ZIP, Python 3.12 or 3.13 and the LF observer checkout at `195eb3f4` containing
 the complete `tools/rust-qa` tree. Provision the following separately.
 
 1. Complete [public Git acquisition](wix-selected-texts.md#acquire-selected-originals-directly-from-git)
@@ -52,10 +52,10 @@ mkdir "$out/llvm"
 tar -xJf "$llvm_archive" --strip-components=1 -C "$out/llvm"
 python3 -IB "$m/wix_selected_texts.py" recover cli "$originals" "$mit" "$out/cli.zip"
 python3 -IB "$m/wix_edited_cli.py" prepare "$out/cli.zip" "$crate" "$out/cli-edited.zip"
-echo "e42d42ac1b4ebc771a8b12497497de3fd684f426a7267ae396850acda5679ce3  $out/cli-edited.zip" | sha256sum --strict -c -
+echo "cd8f863825623cec9741dd72d05e551f9c4077e1467f100d0c7be30a4299fd5a  $out/cli-edited.zip" | sha256sum --strict -c -
 python3 -IB "$m/wix_edited_cli.py" compare "$out/cli-edited.zip" "$out/llvm" \
   "$downloads" "$dotnet" "$windows_support" > "$out/edited-cli.json"
-echo "e4baba0b824b6e76d0c134f6f2009ac7a71101999e1e03158ec977f8983dad96  $out/edited-cli.json" | sha256sum --strict -c -
+echo "dd9cdc22526bf95e889d2e2d89779966ca5634ad4903f9fc8b57d976268691bd  $out/edited-cli.json" | sha256sum --strict -c -
 ```
 
 Expect three tests, 862 original and 863 edited ZIP entries. Preserve
@@ -64,7 +64,7 @@ dated changes and all 142 native source files. The [native recipe](wix-mingw-e28
 adds a compatibility header and builds 23 translation units. Compared
 with its earlier native receipt, only the input ZIP and adapted
 path2utl.cpp hashes changed. The new receipt hash is
-`63d00d88f4aa088e4d92519ec73eeb0409648121764da5aded183859e1065bdc`.
+`fc5b7a5faffea9c87a636173ad42274ffe3370aa818b47ce17721d69419d0f34`.
 Expect six Clang warnings and one CS1701 warning. The observer retains
 no executable. Record the acquisition route and actual permissions.
 
@@ -77,7 +77,7 @@ It omits extension management. Preserve the upstream terms, original
 inputs and all recipes separately. An authorized recipient can prepare
 the tree or check an authorized copy before rebuilding.
 
-On Linux x64 use the LF checkout at `9e3c0d3718117cfac937a47b9b94673ec873879e` with the root
+On Linux x64 use the LF checkout at `195eb3f48435d1b28003a38d021a00258d9ab2ed` with the root
 `LICENSE` and entire `tools/rust-qa` tree. Use step 1 above to set
 `originals`, `mit` and `crate`. Skip steps 2 and 3. Disconnect and run
 the following in Bash from the checkout root with Python 3.12 or 3.13,
@@ -93,19 +93,29 @@ python3 -IB "$m/wix_selected_texts.py" recover cli "$originals" "$mit" "$area/cl
 python3 -IB "$m/wix_edited_cli.py" prepare "$area/cli.zip" "$crate" "$area/cli-edited.zip"
 python3 -IB "$m/wix_edited_rebuild.py" "$area/cli-edited.zip" "$area/sources"
 cd "$area"
-echo 'a21d96b8cdddd2e84b00139780fb707fffd192f729e0284e04b7ef7b11665d03  sources/SHA256SUMS' | sha256sum --strict -c -
+echo 'df97df5ad6a0990445af79ca26ca8ef07d0f9514aa4e82bef832484f6eaafbff  sources/SHA256SUMS' | sha256sum --strict -c -
 (cd sources && test "$(wc -l < SHA256SUMS)" -eq 856 && sha256sum --strict --quiet -c SHA256SUMS)
 ```
 
 Expect three tests and the two selection hashes from the direct
 trial. Both Python versions reproduced identical trees. Compared with
 the [earlier editable sources](wix-edit-e2845a6c.md#prepare-private-texts),
-six files changed. Two unused copies for Linux path diagnostics were
+seven files changed. Two unused copies for Linux path diagnostics were
 omitted. Keep `changes.json` and `notices/windows-sys-MIT.txt` at the
 root alongside the WiX terms, build script, project license and recipe.
 The SimpleJson notice is under `managed/notices`. Preserve all 143
 native texts, including `compat.h`. The original source manifest
 also reproduced unchanged with both interpreters.
+
+In `changes.json` check `sourceRevision` against the original WiX
+commit. Match `managedChanges` to the original and final paths and
+hashes for Program.cs and GenerateDatabaseCommand.cs. The `generated`
+list identifies Attributes.cs, SomeVerInfo.cs and the compatibility
+header. Apply `changes` before checking `nativeChanges`. The two
+hashes for path2utl.cpp refer to different stages. Check the
+[helper headers](wix-runtime-e2845a6c.md#check-the-edited-helper-inputs)
+separately. For preparation without an existing checkout see the
+[public recipe procedure](wix-project-texts.md).
 
 For the receiving side use a fresh directory with only `sources/`
 and the two authorized toolchain archives. Verify the manifest against
@@ -121,7 +131,7 @@ The two build reports matched the original and modified hashes in the
 linked instructions. Only `wix.dll` and `wixnative.exe` changed after
 the two edits. The managed command printed `IFW managed edit`. The
 native marker was checked as data. Each build emitted six native and
-twelve managed warnings. A second agent in this Cloud used a separate
+twelve managed warnings. In the earlier six-file trial, a second agent in this Cloud used a separate
 namespace and the other prepared copy. It reproduced the same original
 compiler, then added `--local-word-size` in `Program.cs`. Omitting
 `--edit` stopped the build before output. Declaring the edit changed
@@ -130,7 +140,8 @@ code 1. The modified command printed `Local build uses 64 bit pointers`
 and exited successfully. Its inventory SHA-256 was
 `39ef2b55304b95227485780e7d0f8c585a712f3797dd7dfc7d8f549c03e98f29`.
 
-The private `IFW-9e3c0d37-editable.zip` contains the source manifest,
+For the earlier six-file selection only, the private
+`IFW-9e3c0d37-editable.zip` contains its source manifest,
 reports, test summaries and separate trial log. SHA-256
 `7d6e2c0a19aafe14d6dbb6e8ca52da718032c8966e49f6309a0b56008802654f`.
 The source manifest lists names and hashes only. Keep the actual

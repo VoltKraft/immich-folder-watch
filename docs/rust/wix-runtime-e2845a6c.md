@@ -7,6 +7,45 @@ receipt](wix-mingw-e2845a6c.md#native-contributions-and-rights) covers
 from the cross toolchain. This is the helper in the [direct .NET 10
 trial](wix-net10-e2845a6c.md). The product used the older MSVC helper.
 
+## Check the edited helper inputs
+
+For the [editable CLI](wix-edited-cli.md#prepare-editable-net-10-sources)
+set `sources` to the absolute path of the verified `sources/` directory
+and `llvm_archive` to the same pinned LLVM-MinGW tar.xz used to build
+it. Use a disconnected Linux x64 guest, Bash, GNU tar, xz, coreutils,
+Python 3.12 or 3.13 and a private executable temporary directory without
+spaces with at least 2 GiB free. From an LF checkout at
+`59f0c664b92ace9d527474cba9c2ef1bb4178fe4` run the following.
+
+```bash
+set -euo pipefail
+umask 077
+m=tools/rust-qa/prototype/msi
+area=$(mktemp -d)
+python3 -IB -m unittest discover -s "$m" -p test_wix_helper_headers.py
+python3 -IB "$m/wix_helper_headers.py" "$sources" "$llvm_archive" > "$area/headers.json" 2> "$area/headers.log"
+echo "7e588f8f3edef3e8488dc1dab16ffa5fc65c6f54b0d6329209cdb3bae3e5de04  $area/headers.json" | sha256sum --strict -c -
+```
+
+Both interpreters passed three tests and matched the report. Clang
+listed 400 distinct toolchain headers across all 23 translation units,
+145 under Clang and 255 under the target tree including 23 C++ headers.
+All units read the six files tested. The control removed MinGW's
+stdarg.h and emptied the Clang avx512vlvp2intersect, avx512vp2intersect,
+avxvnni and keylocker intrinsic headers in a fresh extraction. Emptying
+msxml.h failed because atomutil.h uses IXMLDOMNode pointers at lines
+89 and 115. A single forward declaration `struct IXMLDOMNode;` sufficed.
+
+All 23 object hashes matched before and after the change and agreed
+with the earlier native receipt. Only the removed path disappeared
+from the dependency lists. Both links yielded `wixnative.exe` SHA-256
+`c4b3fea5f2a9caf2ee094457fb67c59d214f53b9d6a5c59d874f2351228763d5`,
+with six warnings per build. No Windows image was run or changed toolchain
+delivered. This shows the helper can be reproduced without the original
+contents of those six headers. Retain the applicable toolchain licenses
+and check earlier copies separately. This trial is separate from the
+30 linked runtime objects below and the historical Microsoft build.
+
 ## What the recipient needs
 
 Use the [helper recipe](wix-upstream-e2845a6c.md#run-disconnected)

@@ -80,7 +80,7 @@ set -euo pipefail
 umask 077
 case "${source_profile:-original}" in
   original) manifest=242f8d7ffbc49e8048455aaf4bfba4c28028f5c8e3d6b14123710f61ca4547b3 ;;
-  edited) manifest=a21d96b8cdddd2e84b00139780fb707fffd192f729e0284e04b7ef7b11665d03 ;;
+  edited) manifest=df97df5ad6a0990445af79ca26ca8ef07d0f9514aa4e82bef832484f6eaafbff ;;
   *) exit 2 ;;
 esac
 echo "$manifest  sources/SHA256SUMS" | sha256sum --strict -c -

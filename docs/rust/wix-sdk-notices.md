@@ -190,19 +190,20 @@ uses the pinned WiX TAR, LF reference and the MIT text from the same
 authenticated NETStandard.Library package used for compilation. It
 rechecks the original archives, the new ZIP and four source notices.
 It downloads the pinned [windows-sys crate](wix-mask-review.md#regenerate-the-remaining-definitions)
-from static.crates.io to regenerate eight compatibility constants.
+from static.crates.io to regenerate 40 compatibility constants.
 No QA archive or private transfer is an input.
 
 - Check the actual 1,029 compiler inputs including the separate icon
   and regenerated historical DTF resource. Only the full job adds five
   upstream paths for the three merge DLLs and two cubes. Its canonical
   path to SHA-256 map must hash to
-  `1abdaf07fcb424e5ce1dd562247fc14ee9f37585d7977335db7559d927ad6b7d`.
+  `5f05f9116c18e4f100ac85382ee45b44420dc92cdbdf5ab0cdee10f425b1ea39`.
   The top-level source digest identifies the temporary compressed subset.
   Require the separate `commentTrial` record with both archive identities,
   path count, content map and compiler observations.
 - Check the Roslyn response files and staged hashes for PatchInterop.cs
-  in Core.Native and LockPermissionsSymbol.cs in all three Data builds.
+  in Core.Native and both LockPermissionsSymbol.cs and WixPatchSymbol.cs
+  in all three Data builds.
   Match each fresh output to the pinned managed report.
 - For x86, x64 and ARM64 first substitute the original locutil.cpp,
   dpiutil.h, path2utl.cpp and thmutil.cpp for a baseline DUtil build.
@@ -218,6 +219,42 @@ This tests the source transformation and corrected configuration.
 The two networked jobs do not demonstrate independent acquisition,
 rights to earlier downloads or an authorized local product build.
 
+### Results at 195eb3f4
+
+[Both Windows jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50871068192)
+passed on December 21. Use the LF checkout
+`195eb3f48435d1b28003a38d021a00258d9ab2ed`. Each report ZIP matched
+the GitHub size and digest and contained only `host.json` and `sdk.json`.
+
+| Layout | Job ID | Artifact ID | ZIP SHA-256 |
+| --- | --- | --- | --- |
+| Full | 157017731977 | 17467544407 | `6418d63ffebe645e4b0445e09f1f30a1135ab0f8d245139e4a3b79be1cad5ef6` |
+| Reduced | 157017731575 | 17469715583 | `e1817bbc79666384fc6f52496fc5bfbe5b969c67c8d1eb215b4b4af55fe76cfd` |
+
+Both TAR preparations and the [public Git route](wix-project-texts.md)
+produced the [same seven-file edit](wix-edited-texts.md) with ZIP SHA-256
+`a52ddefb50d6e107ccd7151f66192afe91565e6f038a0f07593af03d7ffab136`.
+Linux staging matched both compressed subsets on Python 3.12 and 3.13.
+
+| Input | Paths | SHA-256 |
+| --- | ---: | --- |
+| Full | 1,034 | `8c430024243ee80bd1012cde6d35c3fb867b7d68fe7934dcaf44449c6690b1eb` |
+| Reduced | 1,029 | `de5e5d2b863a6b1c7724f79aa1cad6c6b16100bcacd0b5e4a3810b5022d9e726` |
+
+All four managed hashes agreed between jobs. All 24 DUtil comparisons
+matched within their jobs. All twelve intermediate hashes differed
+across the two jobs for an undetermined reason. Both interpreters
+matched the host records and the normalized sets of 193 and 179 files
+to `0c4496bc`. Only the source and edit records and two raw pack hashes
+per layout differed. The historical SDK reader rejected both reports.
+
+The full job did not run WiX. The reduced job produced the same inert
+MSI twice for each target, x64 SHA-256
+`e8ed797b7f449259b77078ed2c086047956e09ebbc9fdd891a4042fcc5839c46`
+and ARM64 `382cf5f21f995b95179687f90c66c9357234a7fa46d06dec0d9d25c372ade77c`.
+Neither installed anything or built a product MSI. Both need
+[operator review](operator-inventory.md#check-the-wix-reports).
+
 ### Results at 0c4496bc
 
 [Both Windows jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50866138211)
@@ -231,7 +268,7 @@ and `sdk.json`.
 | Full | 157000584263 | 17466638250 | `2f7402dff4fdd23f7e9fcb403c48e482732a8b55a37a226ca6048244e920b741` |
 | Reduced | 157000585001 | 17466846748 | `6acc43ef109dfd8a121b2035b87ca05885ec4fee4f257f9f4955d68bc2b1020f` |
 
-Both jobs recovered the same [six-file edit](wix-edited-texts.md)
+Both jobs recovered the earlier six-file edit
 as the anonymous Git rehearsal. ZIP SHA-256 was
 `929fa953f707ce462f7a176fc30223f52a5788e303dc426b579002dbd60f726c`.
 The compressed subsets matched Linux staging with Python 3.12 and 3.13.
