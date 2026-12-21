@@ -142,6 +142,11 @@ records [separately](recipient-record-e2845a6c.md). The internal
 only. Its SHA-256 is
 `a61bc77912ef375e873582e7b1a579e76940acb8399df6e65ad6f67503ef4f7c`.
 
+For the [direct MSI comparison](recipient-direct-e2845a6c.md)
+keep the entire private `native` directory and `cli.zip`. Both
+retained terms files and all 143 source and project texts are checked
+before the managed compiler is built.
+
 ## Local Windows test still required
 
 **Not run.** Use the [licensed disposable Windows Server 2025 x64 VM](wix-sdk-offline-e2845a6c.md#build-in-the-windows-vm),

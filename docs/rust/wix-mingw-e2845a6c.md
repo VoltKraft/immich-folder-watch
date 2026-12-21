@@ -123,6 +123,11 @@ checks every managed digest, binding metadata and seven redirects.
 It deletes the temporary compiler. A real independent recipient has yet
 to verify access, provisioning and reconstruction on another machine.
 
+The [direct replay](recipient-direct-e2845a6c.md) checks this helper
+and the retained native tree against the selection, then passes the
+temporary compiler ZIP to the historical packaging code. Both projections
+passed. Windows execution remains open.
+
 ## Local Windows x64 check still required
 
 **Not run.** Use a fresh licensed offline Windows Server 2025 x64 VM,

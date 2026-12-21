@@ -31,7 +31,7 @@ digests are reference values. They cannot demonstrate possession.
 
 ## Operator preparation
 
-Use Linux x64, Bash, Python 3.12 or 3.13, GNU coreutils and tar, a
+Use Linux x64, Bash, Python 3.12 or 3.13, GNU coreutils, unzip and tar, a
 private local filesystem with hard links and 300 MiB free. Start from
 the LF observer checkout at `81caf17b` or a verified successor. Use
 the original WiX 6.0.2 TAR as `wix` and the [verified pair](wix-upstream-e2845a6c.md#run-disconnected)
@@ -54,11 +54,19 @@ for profile in cli texts
 do
   python3 -IB "$m/wix_selected_texts.py" prepare "$profile" "$wix" "$both/$profile.zip" "$stage/$profile-originals.zip"
 done
+unzip -p "$both/cli.zip" notices/SimpleJson.txt > "$stage/SimpleJson.txt"
+echo "1e3f04dc8eeee0f139a152dfe12d2c06d4596121859a214a6ce023913b4961e3  $stage/SimpleJson.txt" | sha256sum --strict -c -
+unzip -p "$both/texts.zip" notices/SimpleJson.txt | cmp - "$stage/SimpleJson.txt"
 echo "18647d26bc4c4d892a5fd29de1264d10906b3124cafa98313300ff300441c7f0  $mit" | sha256sum --strict -c -
 ```
 
 Expect four tests and the input counts above. Preserve the license
-text unchanged. The project files include their own license. Check the
+text unchanged. Keep `SimpleJson.txt` beside either set of originals
+before any authorized transfer. The original header names The Outercurve
+Foundation and points to MIT. The separate file adds the full permission
+and warranty text. A later reconstruction cannot establish delivery of
+that notice. Both operator selections yielded identical bytes. The
+project files include their own license. Check the
 [operator decision](wix-operator-e2845a6c.md#two-different-source-obligations)
 before any disclosure. This staging operation grants no permission.
 The original archive and both operator references stay private.
@@ -67,7 +75,8 @@ The original archive and both operator references stay private.
 
 Repeat separately on fresh systems with ordinary permissions. Provide
 only `project/`, the chosen `cli-originals.zip` or `texts-originals.zip`
-and the MIT text as `LICENSE.TXT`. Verify the recipe files against the
+together with `SimpleJson.txt` and the MIT text as `LICENSE.TXT`.
+Verify the recipe files against the
 independently obtained list and reader pins above. Set `profile` to
 `cli` or `texts` and start in that directory. The output must be new.
 
@@ -84,9 +93,11 @@ case "$profile" in
   *) exit 2 ;;
 esac
 echo "$input  $profile-originals.zip" | sha256sum --strict -c -
+echo '1e3f04dc8eeee0f139a152dfe12d2c06d4596121859a214a6ce023913b4961e3  SimpleJson.txt' | sha256sum --strict -c -
 m=project/tools/rust-qa/prototype/msi
 python3 -IB "$m/wix_selected_texts.py" recover "$profile" "$profile-originals.zip" LICENSE.TXT "$profile.zip"
 echo "$result  $profile.zip" | sha256sum --strict -c -
+unzip -p "$profile.zip" notices/SimpleJson.txt | cmp - SimpleJson.txt
 ```
 
 Both Python versions produced the same pinned ZIPs in separate Linux

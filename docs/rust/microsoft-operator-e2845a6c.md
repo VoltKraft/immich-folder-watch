@@ -6,6 +6,12 @@ The following decisions cover the exact [candidate](candidate-e2845a6c.md).
 Keep the [MSI license assessments](msi-decisions-e2845a6c.md) separate
 from host entitlement, previous builds and the rights to convey QA tools.
 
+The [direct reconstruction](recipient-direct-e2845a6c.md#operator-decisions)
+authenticated the complete Windows .NET 10.0.401 ZIP and matched all
+19 support DLLs, both license records and the six NuGet archives.
+Keep those tools private. Earlier host grants, downloads and any
+required corrective delivery still need separate evidence.
+
 ## Who can obtain the builds
 
 GitHub reported repository visibility `public` and 28 unexpired artifacts

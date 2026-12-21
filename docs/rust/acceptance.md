@@ -84,6 +84,9 @@ products. The QA transfer is not a source distribution.
    Retain the recipient's own logs and [compare all five outputs](recipient-record-e2845a6c.md).
    The [restored notice trial](recipient-notices-e2845a6c.md) changes the
    SDK and cannot qualify an original installer.
+   The [direct compiler](recipient-direct-e2845a6c.md) passed extraction
+   through the original builder on Linux. Run its synthetic and product
+   checks separately in the offline VM. Neither projection is a build.
 
 ### Parity at e2845a6c
 

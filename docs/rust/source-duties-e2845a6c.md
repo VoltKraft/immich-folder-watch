@@ -28,7 +28,10 @@ CustomActionFail](wix-burn-fixtures.md) for past copies. Keep the full
 TAR private. The [selected original texts](wix-selected-texts.md) now
 reproduce both WiX source ZIPs in isolation. The [two managed routes](wix-dtf-trial.md)
 agree on 33 x64 files without the DTF messages. Preserve the actual
-product recipe separately. The external trial and source delivery
+product recipe separately. The [direct compiler](recipient-direct-e2845a6c.md)
+passed private extraction by that builder. Supply the full SimpleJson
+notice alongside the selected source texts in any authorized handoff.
+The external trial and source delivery
 remain open. The [19 diagnostic ZIPs](assessment-access-e2845a6c.md#the-19-wix-reports)
 contained reports only and cannot supply the action sources.
 Record [the separate Windows update permission](wix-update.md)

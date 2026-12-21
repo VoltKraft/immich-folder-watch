@@ -1,5 +1,26 @@
 # Project Status
 
+## Direct WiX compiler at 1e985ff8
+
+The [disconnected replay](rust/recipient-direct-e2845a6c.md) passed
+all 34 compiler files through the original MSI extraction code. The
+two tool changes are the restored configuration credit and LLVM-MinGW
+helper. Both original installers matched their reversible PackageCode
+projections in memory. No Windows application ran. Both versions of
+Python produced identical reports. The 19 .NET SDK libraries, two terms
+files and six NuGet packages matched the separate support comparison.
+[Source staging](rust/wix-selected-texts.md) now includes the complete
+SimpleJson notice before any authorized transfer.
+
+Python 3.12 and 3.13 each ran 683 MSI, 449 offline (six skipped) and
+11 pxfm tests. Windows tooling ran 298 (three skipped), workflow
+checks 34 and portable tests 29. Frozen Cloud checks passed with
+existing warnings. The [guest comparison](rust/recipient-direct-e2845a6c.md#local-windows-binding)
+is untested. Retain the exact historical SDK sources and review earlier
+access, Microsoft and WiX permissions, actual delivery and independent
+reconstruction. The four `e2845a6c` packages and outstanding local
+Windows x64 and GNOME checks remain unchanged. No release candidate.
+
 ## Managed WiX comparison at 7934b24d
 
 Two [disconnected Linux builds](rust/wix-dtf-trial.md) excluded the

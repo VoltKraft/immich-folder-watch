@@ -37,6 +37,9 @@ icon and DTF errors, restores the configuration notice and reproduces all
 native helper](wix-mingw-e2845a6c.md) now completes the direct 34-file
 build without MSVC. Repeat the [four command comparisons](wix-mingw-e2845a6c.md#compare-the-four-native-commands)
 and synthetic MSI bindings on Windows. Both remain untested.
+The [direct product comparison](recipient-direct-e2845a6c.md)
+verified the temporary compiler ZIP and both predicted package IDs.
+The licensed Windows guest must still run the compiler.
 Keep the actual compiler's changes and source materials for the original
 packages. The [one-commit rehearsal](wix-recipient-e2845a6c.md#restore-the-compiler-trial-without-an-observer-checkout)
 reproduced the managed results without a producer checkout.

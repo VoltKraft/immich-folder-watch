@@ -7,6 +7,10 @@ at `e2845a6cfe4b4f342c2170cfa41317ab2933a243` intact. Never install
 the comparison outputs. Use the original [candidate](candidate-e2845a6c.md)
 for acceptance.
 
+Use the [separate direct compiler trial](recipient-direct-e2845a6c.md)
+for the LLVM-MinGW helper and 34-file ZIP. It changes both tool hashes
+again and has different predicted installer digests.
+
 ## What can change
 
 The [corrected WiX build](wix-sdk-notices.md) restores the original

@@ -33,7 +33,10 @@ separately. For the five x64
 members supported by the [private recipient observer](recipient-record-e2845a6c.md)
 retain the receipt and actual access evidence outside Git.
 Run the separate [corrected WiX comparison](recipient-notices-e2845a6c.md)
-only as a diagnostic. Keep both the historical replay and local
+only as a diagnostic. For the [direct compiler](recipient-direct-e2845a6c.md)
+compare both projections and the 34 extracted files offline. Reserve
+the two synthetic targets and the x64 product comparison for a separate
+licensed disconnected guest. Keep both the historical replay and local
 installation checks tied to the original installer.
 For [public inputs](recipient-record-e2845a6c.md#public-reconstruction-records)
 use `--public` for capture and verification. For MSI recipients retain
