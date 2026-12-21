@@ -60,3 +60,89 @@ class CandidateReplay(unittest.TestCase):
     def test_local_windows_only(self):
         with patch.object(candidate.sys, 'platform', 'linux'), self.assertRaisesRegex(ValueError, 'local|Local'):
             candidate.run(SimpleNamespace(build=self.home))
+
+
+class EditedDiagnostic(unittest.TestCase):
+    def setUp(self):
+        self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+    def test_require_the_actual_observer_and_workflow(self):
+        root = candidate.HERE.parents[3]
+        with patch.object(candidate.offline, '__file__', __file__), self.assertRaisesRegex(ValueError, 'loaded'):
+            candidate.verify_recipe(root)
+        with patch.object(candidate.recipes, '__file__', __file__), self.assertRaisesRegex(ValueError, 'loaded'):
+            candidate.verify_recipe(root)
+        with patch.object(candidate, 'WORKFLOW', '0' * 64), self.assertRaisesRegex(ValueError, 'workflow'):
+            candidate.verify_recipe(root)
+
+    def test_edited_archive_is_authenticated_before_use(self):
+        import wix_sdk_selected as selector
+        path = self.home / 'texts-edited.zip'
+        path.write_bytes(b'wrong')
+        with self.assertRaisesRegex(ValueError, 'Different texts-edited'):
+            candidate.edited_inputs(self.home / 'inputs', None, path, None, selector, None, None)
+        self.assertFalse((self.home / 'inputs').exists())
+
+    def stage(self, count=40, corrupt=False, notices=4):
+        import json
+        import wix_candidate_sources as editable
+        from unittest.mock import Mock
+        from zipfile import ZipFile
+
+        files = {f'src/{i}': b'original' for i in range(7)}
+        changes = {k: {'editedSha256': editable.sha(v)} for k, v in files.items()}
+        changes['src/0']['generated'] = list(range(count))
+        if corrupt:
+            files['src/1'] = b'changed'
+        files['selection.json'] = json.dumps(dict(changes=changes, bindings={})).encode()
+        files['notices/SimpleJson.txt'] = b'credits'
+        files['SHA256SUMS'] = editable.manifest(files)
+        path = self.home / 'texts-edited.zip'
+        with ZipFile(path, 'w') as archive:
+            for name, data in files.items():
+                archive.writestr(name, data)
+        selector = Mock()
+        selector.checked.return_value = path.read_bytes()
+        terms = Mock(SOURCE_TERMS={'LICENSE.TXT': 'A'}, EDITED_TERMS={'windows-sys-MIT.txt': 'B'})
+        terms.source_terms.return_value = notices
+        destination = self.home / 'inputs'
+        with (patch.object(candidate, 'EDITED_MANIFEST', editable.sha(files['SHA256SUMS'])),
+              patch.object(candidate, 'copy_support', side_effect=lambda *args: destination.mkdir())):
+            _, _, report = candidate.edited_inputs(destination, None, path, editable, selector, terms, editable)
+        selector.selection.assert_called_once_with(editable, destination, edited=True)
+        terms.source_terms.assert_called_once_with('edited', self.home)
+        self.assertEqual((destination / 'SimpleJson.txt').read_bytes(), b'credits')
+        self.assertEqual(report['sourceNotices'], terms.SOURCE_TERMS | terms.EDITED_TERMS)
+
+    def test_require_all_changes_and_notices(self):
+        for kwargs in ({'count': 39}, {'corrupt': True}):
+            with self.subTest(kwargs), self.assertRaisesRegex(ValueError, 'changes'):
+                self.stage(**kwargs)
+        with self.assertRaisesRegex(ValueError, 'source notices'):
+            self.stage(notices=3)
+
+    def test_edited_selection_only(self):
+        self.stage()
+
+    def test_all_and_only_three_credited_configurations(self):
+        import wix_sdk_notices as notices
+        layout = self.home / 'layout'
+        (self.home / 'wix.exe.config').write_bytes(b'original')
+        layout.mkdir()
+        (layout / 'other').write_bytes(b'unchanged')
+        for path in notices.CONFIGS:
+            (layout / path).parent.mkdir(parents=True)
+            (layout / path).write_bytes(b'credited')
+        expected = {k: candidate.digest(layout / k) for k in notices.CONFIGS}
+        historical = dict.fromkeys(notices.CONFIGS, 'old') | {'other': candidate.digest(layout / 'other')}
+        with (patch.object(notices, 'restore') as restore, patch.object(notices.cli, 'CONFIG', next(iter(expected.values()))),
+              patch.object(candidate, 'CREDITED_LAYOUT', notices.canonical(historical | expected))):
+            self.assertEqual(candidate.credited_layout(self.home, historical, notices), expected)
+            restore.assert_called_once_with(layout, b'original')
+            for path in (*notices.CONFIGS, 'other', 'extra'):
+                with self.subTest(path), self.assertRaisesRegex(ValueError, 'credited layout'):
+                    (layout / path).write_bytes(b'changed')
+                    try:
+                        candidate.credited_layout(self.home, historical, notices)
+                    finally:
+                        (layout / path).write_bytes(b'unchanged' if path == 'other' else b'credited')
