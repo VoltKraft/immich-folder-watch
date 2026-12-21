@@ -60,6 +60,18 @@ class NotebookSources(unittest.TestCase):
             stage.stage('windows', self.home, self.out, self.home)
         self.assertFalse(self.out.exists())
 
+    def test_bundled_project_failure_does_not_stage_a_program(self):
+        import candidate_project
+
+        self.program('windows')
+        with patch.object(windows, 'build', return_value={}), \
+                patch.object(candidate_project, 'prepare', side_effect=ValueError('bad source plan')), \
+                self.assertRaisesRegex(ValueError, 'source plan'):
+            stage.stage('windows', self.home, self.out, self.home / 'cache', include_project=True)
+        self.assertFalse((self.out / 'job-notebook.exe').exists())
+        with self.assertRaisesRegex(ValueError, 'Windows GUI'):
+            stage.stage('linux', self.home, self.out, include_project=True)
+
     def test_reject_replaced_binary_before_copying(self):
         self.program('windows').write_bytes(b'different')
         with self.assertRaisesRegex(ValueError, 'executable'):

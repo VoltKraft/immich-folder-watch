@@ -1,4 +1,4 @@
-"""Reproduce the Windows x64 Job Notebook notices without the product build or a network."""
+"""Reproduce the Windows x64 MSVC GUI notices without the product build or a network."""
 import argparse
 from hashlib import sha256
 from io import BytesIO
@@ -101,7 +101,7 @@ def build(compiler, cache, blob):
     return supplements(compiler, bundle)
 
 
-def rebuild(profile, output):
+def rebuild(profile, output, *, desktop=False):
     """Use a recipient's own frozen Cargo graph without a producer compiler record or executable."""
     from notebook_inputs import vendor
     from notebook_sources import blob
@@ -110,20 +110,28 @@ def rebuild(profile, output):
     receipt = (profile / 'registry-sources.json').read_bytes()
     check(sha256(receipt).hexdigest() == REGISTRY, 'Different GUI registry')
     vendor.verify_sources(directory, vendor.locked(vendor.QA / 'gui'), json.loads(receipt))
+    manifest = 'rust/desktop/Cargo.toml' if desktop else 'tools/rust-qa/desktop-consumer/Cargo.toml'
     tree = subprocess.check_output([
-        'cargo', 'tree', '--frozen', '--target', TARGET, '--manifest-path', 'tools/rust-qa/desktop-consumer/Cargo.toml',
+        'cargo', 'tree', '--frozen', '--target', TARGET, '--manifest-path', manifest,
         '--edges', 'normal,build', '--prefix', 'none', '--format', '{p}',
         '--config', 'source.crates-io.replace-with="reviewed"',
         '--config', 'source.reviewed.directory=' + json.dumps(str(directory))], cwd=vendor.ROOT)
-    packages = reviewed({' '.join(line.split()[:2]) for line in tree.decode().splitlines()})
-    bundle = assemble(packages, profile / 'registry/cache', 'HEAD', blob)
-    check(sha256(bundle).hexdigest() == BUNDLE, 'Different rebuilt Windows Notebook notice archive')
+    packages = {' '.join(line.split()[:2]) for line in tree.decode().splitlines()}
+    cache = profile / 'registry/cache'
+    if desktop:
+        import desktop_gui
+        expected = desktop_gui.BUNDLE
+        bundle = desktop_gui.notices('HEAD', desktop_gui.reviewed(packages), None, cache)
+    else:
+        expected = BUNDLE
+        bundle = assemble(reviewed(packages), cache, 'HEAD', blob)
+    check(sha256(bundle).hexdigest() == expected, 'Different rebuilt Windows notice archive')
     with output.open('xb') as stream:
         stream.write(bundle)
-    print(BUNDLE, output, sep='  ')
+    print(expected, output, sep='  ')
 
 
-def from_downloads(project, downloads, output):
+def from_downloads(project, downloads, output, *, desktop=False):
     """Prepare a fresh disposable recipient checkout using the authenticated acquisition plan."""
     import candidate_project
     from notebook_inputs import vendor
@@ -148,7 +156,7 @@ def from_downloads(project, downloads, output):
         source_profile.prepare(fetch=False, registry=registry)
         profile = Path(tmp) / 'profile'
         vendor.prepare(profile, [registry], False, selected=vendor.locked(vendor.QA / 'gui'), receipt_sha=REGISTRY)
-        rebuild(profile, output)
+        rebuild(profile, output, desktop=desktop)
 
 
 if __name__ == '__main__':
@@ -156,8 +164,9 @@ if __name__ == '__main__':
     parser.add_argument('inputs', type=Path, help='Prepared GUI directory or original downloads with --project')
     parser.add_argument('output', type=Path, help='New notice ZIP')
     parser.add_argument('--project', type=Path, help='Verified early Windows project in a disposable recipient trial')
+    parser.add_argument('--desktop', action='store_true', help='Check the separate MSVC desktop instead of Notebook')
     args = parser.parse_args()
     if args.project:
-        from_downloads(args.project, args.inputs, args.output)
+        from_downloads(args.project, args.inputs, args.output, desktop=args.desktop)
     else:
-        rebuild(args.inputs, args.output)
+        rebuild(args.inputs, args.output, desktop=args.desktop)

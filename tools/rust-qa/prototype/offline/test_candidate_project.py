@@ -1,5 +1,6 @@
 """Private project handoff with synthetic Git repositories and no downloads."""
 import json
+import os
 from pathlib import Path
 import stat
 import subprocess
@@ -40,6 +41,46 @@ class CandidateProject(unittest.TestCase):
         subprocess.run(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
                         '-c', 'commit.gpgsign=false', 'commit', '-qm', subject], cwd=self.git, check=True)
         return subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=self.git, text=True).strip()
+
+    def test_gui_notebook_packages_the_commit_not_checkout_line_endings_or_artifact_ids(self):
+        import notebook_sources
+        import notebook_windows
+
+        # A Windows checkout may have CRLF. The license and guide must still
+        # match the committed bytes. The separately generated pack has one tree.
+        for name in ('LICENSE', project.GUIDE):
+            (self.git / name).write_bytes(name.encode() + b'\r\n')
+        image = b'inert notebook'
+        (self.home / 'job-notebook.exe').write_bytes(image)
+        compiler = dict(revision=self.revision, compilerUnits=dict(binary='job-notebook.exe'),
+                        executableSha256=project.digest(image))
+        (self.home / 'compiler.json').write_bytes(project.encoded(compiler).replace(b'\n', b'\r\n'))
+        extra = {notebook_windows.ARCHIVE: b'notice archive', 'NOTEBOOK-NOTICE.txt': b'credits'}
+        with patch.dict(os.environ, GITHUB_SHA=self.revision), \
+                patch.object(notebook_sources, 'blob', side_effect=lambda rev, path: path.encode()), \
+                patch.object(notebook_windows, 'build', return_value=extra), patch.object(project.inputs, 'fetch') as fetch:
+            for name in ('GITHUB_RUN_ID', 'SOURCE_ID', 'SOURCE_DIGEST'):
+                os.environ.pop(name, None)
+            notebook_sources.stage('windows', self.home, self.out, self.cache, include_project=True)
+            fetch.assert_not_called()
+        self.assertEqual({p.name for p in self.out.iterdir()},
+                         {*notebook_sources.COMMON, 'job-notebook.exe', 'compiler.json', 'SOURCE.txt', *extra, 'project'})
+        for name in ('job-notebook.exe', 'compiler.json'):
+            self.assertEqual((self.out / name).read_bytes(), (self.home / name).read_bytes())
+        root = self.out / 'project'
+        restored = self.home / 'verified'
+        project.check_pack(root / 'project.pack', self.revision, restored)
+        self.assertEqual(project.inspect(root, self.revision, repository=restored), self.plan)
+        self.assertEqual((root / 'LICENSE').read_bytes(), (self.out / 'LICENSE').read_bytes())
+        self.assertEqual((root / 'REVISION.txt').read_bytes(), (self.revision + '\n').encode())
+        source = (self.out / 'SOURCE.txt').read_text()
+        for expected in [self.revision, project.digest(project.sums(root)), 'project/README.md',
+                         'Restore one project tree', 'rust-windows-x64-gui-build.yaml', 'MSVC',
+                         'Repeat the Windows compiler check', 'one-commit', 'current GUI source downloads']:
+            self.assertIn(expected, source)
+        for stale in ('/actions/runs/', 'windows-project-sources-', 'rust-candidate-windows.yaml', '--consumer-only',
+                      '6c953e32', 'full checkout'):
+            self.assertNotIn(stale, source)
 
     def package(self, *, attributes=None, replacement='LICENSE', extra=None):
         self.archive = self.home / f'{project.PROJECT}-{self.revision}.zip'

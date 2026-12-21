@@ -331,6 +331,24 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
             "tools/rust-qa/gui/prototype_build.py",
             "tools/rust-qa/build-gui-probe.py $env:NATIVE_TARGET --local-x64-inputs artifacts/rust/local-vm-inputs/gui",
         ])
+        # The separate GUI job has no early candidate artifact ID. Each upload
+        # must include its own matched project and notices.
+        inputs = "artifacts/rust/local-vm-inputs/"
+        for name, script, raw_dir, output in (
+            ("rust-prototype-desktop", "desktop_gui.py", "prototype-desktop", "desktop-download"),
+            ("desktop-consumer", "notebook_sources.py windows --include-project", "desktop-consumer", "notebook"),
+        ):
+            with self.subTest(upload=name):
+                upload = "name: " + name + "-windows-x64-${{ github.sha }}"
+                self.assertEqual(gui.count(upload), 1)
+                staging, artifact = gui.split(upload)
+                self.assertIn("fetch-depth: 0", staging)
+                step = staging.rsplit("      - name: ", 1)[-1]
+                self.assertIn("python -IB tools/rust-qa/prototype/offline/" + script, step)
+                self.assertIn(inputs + raw_dir + " " + inputs + output, step)
+                self.assertIn("--windows-cache artifacts/rust/assessment-cache/registry/cache", step)
+                self.assertTrue(artifact.startswith("\n          path: " + inputs + output + "/\n"))
+                self.assertNotIn("path: " + inputs + raw_dir + "/", gui)
         self.check_rust_workflow(recovery_compiler, {"actions/checkout", "actions/upload-artifact"})
         recovery = (WORKFLOWS / recovery_compiler).read_text()
         self.assertEqual(re.findall(r"^    runs-on: (.+)$", recovery, re.M), ["windows-2025"])

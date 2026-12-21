@@ -6,6 +6,113 @@ with its build, source, notice and access records. **RI-AC09 is open.**
 The Windows program still uses MSVC. No recipient access, host license,
 external distribution or historical remedy follows from these checks.
 
+## Separate Windows x64 GUI download
+
+The [GUI workflow](../../.github/workflows/rust-windows-x64-gui-build.yaml)
+uses the same Notebook artifact name as the Windows candidate. Check the
+workflow, run ID and full commit. Its private upload now includes the
+nine Windows files described below and six files under `project/`. Keep
+the whole ZIP. The [VM reader](../../tools/rust-qa/windows-local/desktop-connection/install.py)
+still selects `job-notebook.exe` and `compiler.json` at the root.
+
+On an isolated Linux preparation host use Bash, Git, coreutils and
+Info-ZIP. Set `zip` to the absolute original GUI ZIP path, `digest` to
+its independently authenticated SHA-256 without a prefix and `REVISION`
+to the trusted full commit. Use a fresh private destination.
+
+```bash
+set -euo pipefail
+umask 077
+echo "$digest  $zip" | sha256sum --strict -c -
+gui=$(mktemp -d)
+unzip -q "$zip" -d "$gui"
+test "$(find "$gui" -type f | wc -l)" -eq 15
+PROJECT="$gui/project"
+cmp "$PROJECT/REVISION.txt" <(printf '%s\n' "$REVISION")
+cmp "$PROJECT/LICENSE" "$gui/LICENSE"
+manifest=$(sha256sum "$PROJECT/SHA256SUMS" | cut -d' ' -f1)
+grep -Fx "$manifest" "$gui/SOURCE.txt"
+(cd "$PROJECT" && sha256sum --strict -c SHA256SUMS)
+```
+
+Expect the printed manifest digest and five successful comparisons.
+Continue at [Restore one project tree](../../tools/rust-qa/prototype/offline/candidate-project.md#restore-one-project-tree)
+in the bundled `project/README.md`. Skip its separate candidate ZIP
+import. Check the 486 source inputs and [rebuild the Windows notices](#rebuild-the-windows-notices-independently).
+For the [native compiler check](../../tools/rust-qa/desktop-consumer/README.md#repeat-the-windows-compiler-check)
+restore the same pack twice on an authorized x64 Windows VM. Allow the
+verified toolchain, text, font and registry downloads. The [Windows driver](../../tools/rust-qa/gui/prototype_build.py)
+checks that the 372 desktop and 369 Notebook registry entries match the
+382 current GUI entries by name, version and checksum. Both programs
+compile from the verified directory with Cargo offline. The later
+[GUI probes](../../tools/rust-qa/build-gui-probe.py) still use a historical
+lock for independent comparisons.
+
+At `40b6e47b` a Linux staging trial used inert program and notice
+stand-ins with a genuine project pack. The restored tree contained
+3,661 tracked files and the input plan listed 486 files. A separate
+synthetic Git trial covered CRLF checkout changes and compiler records.
+With simulated downloads and compilation the current driver selected
+all 382 archives in each of the three modes without historical manifests.
+**Not run** on Windows, from a new hosted ZIP or by an independent
+recipient. Preserve prior two-file downloads and check their actual
+source and notice delivery separately.
+
+## Restore both standalone MSVC notice archives
+
+The private GUI job stages two independent downloads. Each carries
+its own six project files before its upload starts. Keep both original
+ZIPs with their separate service records, even after a later job failure.
+The other GUI test harnesses, the paired candidate and the LLVM-MinGW
+applications have different scopes. This change cannot repair an earlier
+download or establish delivery of every dependency.
+
+The [desktop download](../../tools/rust-qa/prototype/offline/desktop-gui.md)
+keeps the original EXE and compiler.json at the root for the VM importer.
+Its [staging check](../../tools/rust-qa/prototype/offline/desktop_gui.py)
+requires the MSVC compiler graph, lock, registry, SDK and tool version
+evidence and all five original fonts inside the EXE. The producer
+comparison used the authenticated historical `0caf8165` desktop with
+162 compiler units. The new upload remains untested on Windows.
+
+Use the [clean guest instructions](#use-a-clean-project) once per
+program. For the control use `9694c2eead9b60617d5c173dcde8e5d5a954a7ba`
+and the 486 authenticated inputs in `$work/downloads`. Stay offline
+with the pinned Rust host on PATH. Set `OBSERVER` to the absolute
+directory of the separately trusted current offline scripts. Copy the
+two readers after verifying the pristine tree. For a new product that
+includes the readers, use its own copies. In the first checkout run
+the following commands.
+
+```bash
+qa=tools/rust-qa/prototype/offline
+cp "$OBSERVER"/{desktop_gui,notebook_windows}.py "$qa/"
+python3.13 -IB "$qa/notebook_windows.py" --project "$PROJECT" --desktop \
+    "$work/downloads" "$work/desktop.zip"
+unzip -tq "$work/desktop.zip"
+echo "4fc912ac586b41e1778658000083b47f0ba737bf5676193e91cddf185a948b02  $work/desktop.zip" |
+    sha256sum --strict -c -
+```
+
+Repeat in the second clean checkout without `--desktop` for
+`$work/notebook.zip`. Expect SHA-256
+`a4a0746d17516982219c1ba866a795c4516acf0e1f932c0696c94461535b6ec6`.
+Each isolated tree contained one commit. No Windows executable,
+compiler receipt or producer registry was used for reconstruction.
+The desktop index had 142 packages, five fonts and 931 hashed notices
+including 20 supplements. The Notebook had 138 packages and 897
+hashed notices including 19 supplements. All notice hashes matched.
+The separate Notebook OFL file remains required.
+
+**Not run with new native downloads.** For each authorized original
+set `zip` to its authenticated path and `rebuilt` to the rebuilt
+notice ZIP. Run `unzip -p "$zip" third-party-notices.zip | cmp - "$rebuilt"`
+with pipefail enabled. Expect identical bytes. Follow the enclosed
+BUILD.md and compare actual EXE hashes, native link maps and SDK
+versions. A graph cannot determine which static objects were linked.
+Confirm the [applicable Microsoft grants](microsoft-operator-e2845a6c.md#windows-test-files)
+for each machine, account, startup object, runtime and transfer.
+
 ## What to verify on a new private run
 
 Use the [candidate receipt command](candidate-project-receipts.md#verify-a-new-private-candidate)

@@ -53,6 +53,50 @@ def files(revision, platform, artifact, digest, run):
     check(re.fullmatch('[a-f0-9]{40}', revision) and platform in SOURCES
           and type(artifact) is int and artifact > 0 and type(run) is int and run > 0
           and re.fullmatch('[a-f0-9]{64}', digest), 'Invalid Notebook source reference')
+    directions = f'''Download the matching project and build instructions with the same account
+https://github.com/VoltKraft/immich-folder-watch/actions/runs/{run}/artifacts/{artifact}
+{SOURCES[platform]}-{revision}.zip
+SHA-256 {digest}
+
+Compare the original ZIP with the authenticated Actions listing before use.
+The link expires. Keep the sources and notices together with the program.
+If access fails, contact the provider of this copy for the matching materials.'''
+    return common(revision, platform, directions, GUIDES[platform])
+
+
+def gui_files(revision, project):
+    """Keep the one-commit project beside the MSVC Notebook in its own GUI job."""
+    import candidate_project
+
+    # prepare uses committed blobs and binary writes, independent of checkout line endings.
+    candidate_project.prepare(revision, project)
+    candidate_project.inspect(project, revision)
+    manifest = sha256((project / 'SHA256SUMS').read_bytes()).hexdigest()
+    directions = f'''Keep the project/ directory and notices with this program.
+Verify the GUI ZIP against its authenticated Actions listing before use.
+Check project/REVISION.txt against the full commit above and compiler.json.
+SHA-256 of project/SHA256SUMS
+{manifest}
+
+Use the section "Restore one project tree" in project/README.md with PROJECT
+set to the absolute project/ directory. The instructions for a separate
+candidate ZIP at the beginning of that file do not apply to this GUI job.
+Verify all five checksums before restoring project.pack. Acquire and verify
+external dependencies separately using the included inputs.json.'''
+    guide = '''For a native MSVC build restore project.pack in a fresh Windows directory.
+Follow "Repeat the Windows compiler check" in BUILD.md. The one-commit
+checkout supplies the project files. Allow the verified toolchain and
+current GUI source downloads. To build both programs use the compiler step
+in .github/workflows/rust-windows-x64-gui-build.yaml including
+enter-windows-build.ps1 and tools/rust-qa/gui/prototype_build.py.
+The later GUI probes require separate history and are outside this build.
+Record the SDK and Visual C++ versions from compiler.json. The runtime
+DLLs are not supplied. Use an authorized host with the required runtimes.
+This build requires separately licensed Windows tools.'''
+    return common(revision, 'windows', directions, guide)
+
+
+def common(revision, platform, directions, guide):
     text = f'''Job Notebook for {platform} x64
 Revision {revision}
 
@@ -61,17 +105,10 @@ Noto Sans, Copyright 2015-2021 Google LLC. All Rights Reserved.
 Noto is a trademark of Google LLC. See OFL-1.1.txt for font terms.
 See GPL-3.0.txt for terms on the indicated third-party adaptations.
 
-Download the matching project and build instructions with the same account
-https://github.com/VoltKraft/immich-folder-watch/actions/runs/{run}/artifacts/{artifact}
-{SOURCES[platform]}-{revision}.zip
-SHA-256 {digest}
-
-Compare the original ZIP with the authenticated Actions listing before use.
-The link expires. Keep the sources and notices together with the program.
-If access fails, contact the provider of this copy for the matching materials.
+{directions}
 Use BUILD.md and its relative links from tools/rust-qa/desktop-consumer
 in the restored project. Use a fresh test directory.
-{GUIDES[platform]}
+{guide}
 
 This private test record does not establish delivery of every dependency,
 notice or build tool, or authorization to redistribute the materials.
@@ -105,11 +142,15 @@ def linux_notices(stream, revision, compiler):
                 'blur.xml': notices.read(linux.BLUR)}
 
 
-def stage(platform, source, output, windows_cache=None):
+def stage(platform, source, output, windows_cache=None, *, include_project=False):
     check((platform == 'windows') == (windows_cache is not None), 'Provide --windows-cache for Windows builds only')
+    check(not include_project or platform == 'windows', 'Only the Windows GUI build includes the project')
     revision = os.environ['GITHUB_SHA']
-    digest = os.environ['SOURCE_DIGEST'].removeprefix('sha256:')
-    payload = files(revision, platform, int(os.environ['SOURCE_ID']), digest, int(os.environ['GITHUB_RUN_ID']))
+    check(re.fullmatch('[a-f0-9]{40}', revision), 'Invalid Notebook revision')
+    payload = {}
+    if not include_project:
+        digest = os.environ['SOURCE_DIGEST'].removeprefix('sha256:')
+        payload = files(revision, platform, int(os.environ['SOURCE_ID']), digest, int(os.environ['GITHUB_RUN_ID']))
     binary, receipt = ('job-notebook', 'consumer-compiler.json') if platform == 'linux' else (
         'job-notebook.exe', 'compiler.json')
     compiler = json.loads((source / receipt).read_bytes())
@@ -123,6 +164,8 @@ def stage(platform, source, output, windows_cache=None):
         import notebook_windows
         payload.update(notebook_windows.build(compiler, windows_cache, blob))
     output.mkdir()
+    if include_project:
+        payload.update(gui_files(revision, output / 'project'))
     for name in (binary, receipt):
         shutil.copyfile(source / name, output / name)
     if platform == 'linux':
@@ -137,5 +180,6 @@ if __name__ == '__main__':
     parser.add_argument('source', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--windows-cache', type=Path, help='Parent of the acquired Cargo archive directories')
+    parser.add_argument('--include-project', action='store_true', help='Bundle the Windows GUI job project directly')
     args = parser.parse_args()
-    stage(args.platform, args.source, args.output, args.windows_cache)
+    stage(args.platform, args.source, args.output, args.windows_cache, include_project=args.include_project)

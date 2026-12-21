@@ -53,7 +53,7 @@ def inspect(root, revision=None, *, repository=None):
 
 def check_pack(pack, revision, repository):
     subprocess.run(['git', 'init', '-q', '--template=', '--bare', repository], check=True)
-    (repository / 'shallow').write_text(revision + '\n', encoding='ascii')
+    (repository / 'shallow').write_bytes((revision + '\n').encode('ascii'))
     with pack.open('rb') as stream:
         subprocess.run(['git', 'index-pack', '--stdin'], cwd=repository, stdin=stream,
                        stdout=subprocess.DEVNULL, check=True)

@@ -79,6 +79,34 @@ class WindowsTexts(unittest.TestCase):
             windows.rebuild(profile, profile / 'out')
         self.assertFalse((profile / 'out').exists())
 
+    def test_desktop_graph_uses_its_own_manifest_dependencies_and_bundle(self):
+        import desktop_gui as desktop
+
+        profile = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (profile / 'registry-sources.json').write_bytes(b'{}')
+        root = desktop.ROOT
+        names = [root, 'test v1']
+        tree = ('\n'.join(names) + '\n').encode()
+        key = sha256(json.dumps(sorted(names), separators=(',', ':')).encode()).hexdigest()
+        out = profile / 'out'
+        with patch.object(windows, 'REGISTRY', sha256(b'{}').hexdigest()), \
+                patch.object(inputs.vendor, 'verify_sources'), patch.object(inputs.vendor, 'locked'), \
+                patch.object(windows.subprocess, 'check_output', return_value=tree) as cargo, \
+                patch.object(desktop, 'PACKAGES', key), patch.object(desktop, 'notices', return_value=b'desktop') as make:
+            with self.assertRaisesRegex(ValueError, 'Different rebuilt'):
+                windows.rebuild(profile, out, desktop=True)
+            self.assertFalse(out.exists())
+            with patch.object(desktop, 'BUNDLE', sha256(b'desktop').hexdigest()), patch('builtins.print'):
+                windows.rebuild(profile, out, desktop=True)
+            self.assertIn('rust/desktop/Cargo.toml', cargo.call_args.args[0])
+            self.assertIn('--frozen', cargo.call_args.args[0])
+            make.assert_called_with('HEAD', {'test v1'}, None, profile / 'registry/cache')
+            self.assertEqual(out.read_bytes(), b'desktop')
+            cargo.return_value = (root + '\n').encode()
+            with self.assertRaisesRegex(ValueError, 'changed MSVC desktop packages'):
+                windows.rebuild(profile, profile / 'invalid', desktop=True)
+            self.assertFalse((profile / 'invalid').exists())
+
     def test_no_other_target_or_incomplete_coverage(self):
         with self.assertRaisesRegex(ValueError, 'MSVC'):
             inputs.collect({'windows_x86_64_gnullvm v0.52.6'}, [])

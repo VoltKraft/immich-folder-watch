@@ -4,11 +4,52 @@ from pathlib import Path
 import struct
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import prototype_build as build
+
+
+class WindowsSourceSelection(unittest.TestCase):
+    def test_current_locks_supply_both_programs_without_historical_replay(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        qa = root / 'tools/rust-qa'
+        for folder in ('tools/rust-qa/gui', 'tools/rust-qa/desktop-consumer', 'rust/desktop'):
+            (root / folder).mkdir(parents=True)
+            (root / folder / 'Cargo.lock').write_bytes((build.ROOT / folder / 'Cargo.lock').read_bytes())
+        selected = build.vendor.locked(qa / 'gui')
+        registry = root / 'artifacts/rust/assessment-cache/registry'
+
+        def prepare(output, registries, fetch, *, selected, receipt_sha):
+            output.mkdir()
+            (output / 'registry-sources.json').write_bytes(b'synthetic receipt')
+            return output / 'registry/src/reviewed'
+
+        both = ['immich-folder-watch.exe', 'job-notebook.exe']
+        for args, binaries in (([], both), (['--consumer-only'], both[1:]), (['--product-only'], both[:1])):
+            with (self.subTest(args=args), patch.object(sys, 'argv', ['prototype_build.py', *args]),
+                  patch.object(build, 'ROOT', root), patch.object(build.vendor, 'QA', qa),
+                  patch.object(build, 'os', SimpleNamespace(name='nt', environ={})),
+                  patch.object(build.subprocess, 'run') as command,
+                  patch.object(build.subprocess, 'check_output', return_value='a' * 40) as git,
+                  patch.object(build.source_profile, 'prepare') as text, patch.object(build.source_profile, 'validate'),
+                  patch.object(build.source_profile, 'fetch_replay_registry', side_effect=AssertionError('replay')),
+                  patch.object(build.vendor, 'ensure_archive') as acquire,
+                  patch.object(build.vendor, 'prepare', side_effect=prepare) as directory,
+                  patch.object(build, 'compile_desktop') as compile_app):
+                build.main()
+                command.assert_called_once()
+                git.assert_called_once_with(['git', 'rev-parse', 'HEAD'], cwd=root, text=True)
+                text.assert_called_once_with(fetch=True, registry=registry)
+                self.assertEqual([c.args[:3] for c in acquire.call_args_list],
+                                 [(name, version, digest) for (name, version), digest in selected.items()])
+                directory.assert_called_once_with(ANY, [registry], False, selected=selected,
+                                                  receipt_sha=build.vendor.CORRECTED_RECEIPT_SHA256)
+                self.assertEqual([c.args[1] for c in compile_app.call_args_list], binaries)
+                for call in compile_app.call_args_list:
+                    self.assertEqual(call.args[3]['CARGO_NET_OFFLINE'], 'true')
 
 
 class NotebookBuild(unittest.TestCase):

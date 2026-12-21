@@ -101,17 +101,31 @@ jobs:
           python -B tools/rust-qa/gui/prototype_build.py
           exit $LASTEXITCODE
 
+      - name: Include the matching project and notices with the MSVC desktop
+        shell: bash
+        run: |
+          python -IB tools/rust-qa/prototype/offline/desktop_gui.py \
+            artifacts/rust/local-vm-inputs/prototype-desktop artifacts/rust/local-vm-inputs/desktop-download \
+            --windows-cache artifacts/rust/assessment-cache/registry/cache
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-prototype-desktop-windows-x64-${{ github.sha }}
-          path: artifacts/rust/local-vm-inputs/prototype-desktop/
+          path: artifacts/rust/local-vm-inputs/desktop-download/
           if-no-files-found: error
           retention-days: 14
+
+      - name: Include the matching project and notices with the MSVC Notebook
+        shell: bash
+        run: |
+          python -IB tools/rust-qa/prototype/offline/notebook_sources.py windows --include-project \
+            artifacts/rust/local-vm-inputs/desktop-consumer artifacts/rust/local-vm-inputs/notebook \
+            --windows-cache artifacts/rust/assessment-cache/registry/cache
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-consumer-windows-x64-${{ github.sha }}
-          path: artifacts/rust/local-vm-inputs/desktop-consumer/
+          path: artifacts/rust/local-vm-inputs/notebook/
           if-no-files-found: error
           retention-days: 14
 

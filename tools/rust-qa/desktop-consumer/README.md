@@ -96,13 +96,37 @@ records before staging. Keep the [historical receipts and alternative
 builds](../../../docs/rust/candidate-source-clocks.md#read-the-original-downloads)
 separate. The MSVC target can still require the VC runtime.
 
-**Pending on Windows.** Use two clean checkouts of the same observer
-commit in different directories on the isolated Windows x64 VM. Use
-PowerShell 7, Python 3.13, Git, an authorized Visual Studio C++ toolset
-and SDK and the pinned Rust installation under `artifacts/rust/toolchain`
-from the [candidate setup](../../../.github/workflows/rust-candidate-windows.yaml).
-Allow the verified GUI source downloads. Run from each root in a fresh
-shell with separate temporary storage.
+**Pending on Windows.** Use two clean checkouts of the same program
+commit in different short paths on the isolated Windows x64 VM. Use
+PowerShell 7, Git Bash, Python 3.13 available as `python` and `python3`,
+an authorized Visual Studio C++ toolset and SDK. Allow the pinned toolchain
+and GUI source downloads. The compiler runs offline after preparation.
+
+For each checkout from a verified project download, set `PROJECT` to the
+absolute Git Bash path of the directory containing `project.pack`,
+`REVISION` to the trusted full commit and `dest` to a new private path.
+In Git Bash run the following commands. Expect five matching checksums,
+one commit and the pinned x64 MSVC Rust toolchain.
+
+```bash
+set -euo pipefail
+[[ $REVISION =~ ^[a-f0-9]{40}$ ]]
+(cd "$PROJECT" && sha256sum --strict -c SHA256SUMS)
+cmp "$PROJECT/REVISION.txt" <(printf '%s\n' "$REVISION")
+mkdir "$dest"
+cd "$dest"
+git init -q --template=
+printf '%s\n' "$REVISION" > .git/shallow
+git index-pack --stdin < "$PROJECT/project.pack"
+git -c core.autocrlf=false checkout -q --detach "$REVISION"
+git fsck --full --no-dangling
+test "$(git rev-list --count HEAD)" = 1
+bash tools/rust-qa/install-toolchain.sh x86_64-pc-windows-msvc
+```
+
+In each checkout root open a fresh PowerShell session with separate
+temporary storage. The current GUI lock covers both programs. Older
+Git objects are only needed for separate historical comparisons.
 
 ```powershell
 $ErrorActionPreference = 'Stop'

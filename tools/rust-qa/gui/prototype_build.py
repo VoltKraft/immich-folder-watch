@@ -66,9 +66,10 @@ def main():
         raise ValueError('Desktop dependencies do not match the reviewed GUI source inventory')
     source_profile.prepare(fetch=True, registry=cargo_home / 'registry')
     source_profile.validate()
-    acquire = {**os.environ, 'CARGO_HOME': str(cargo_home)}
-    source_profile.fetch_replay_registry(acquire)
+    # Historical GUI comparisons use a different lock and require older Git objects.
+    # Both programs here use the verified current directory source exclusively.
     vendor.acquire_gui_archives(cargo_home / 'registry')
+    acquire = {**os.environ, 'CARGO_HOME': str(cargo_home)}
     with tempfile.TemporaryDirectory(prefix='ifwp-') as tmp:
         _, env = windows_build.prepare(Path(tmp), acquire, gui / 'Cargo.toml')
         # Launch from repository root to select only the verified directory source in the private Cargo home.
