@@ -26,8 +26,10 @@ and the [FireGiant UI and Candle source comparison](wix-candle-sources.md#firegi
 as well. Resolve the [Burn debug runtime, older bundle sources and
 CustomActionFail](wix-burn-fixtures.md) for past copies. Keep the full
 TAR private. The [selected original texts](wix-selected-texts.md) now
-reproduce both WiX source ZIPs in isolation. The external trial and
-source delivery remain open. The [19 diagnostic ZIPs](assessment-access-e2845a6c.md#the-19-wix-reports)
+reproduce both WiX source ZIPs in isolation. The [two managed routes](wix-dtf-trial.md)
+agree on 33 x64 files without the DTF messages. Preserve the actual
+product recipe separately. The external trial and source delivery
+remain open. The [19 diagnostic ZIPs](assessment-access-e2845a6c.md#the-19-wix-reports)
 contained reports only and cannot supply the action sources.
 Record [the separate Windows update permission](wix-update.md)
 before considering any further distribution of these materials.

@@ -1,5 +1,28 @@
 # Project Status
 
+## Managed WiX comparison at 7934b24d
+
+Two [disconnected Linux builds](rust/wix-dtf-trial.md) excluded the
+full WiX TAR and the 396 DTF installer messages on the receiving side.
+The 787-text trial compiled all 26 managed outputs. Only the DTF
+WindowsInstaller assembly changed, at two paths. The metadata check
+confirmed an empty 180-byte resource with the original manifest name.
+The separate 857-text trial reproduced the 34-file LLVM-MinGW variant.
+All 33 common x64 files matched after restoring the configuration credit.
+The latter trial alone built the native helper.
+
+Python 3.12 and 3.13 produced identical managed reports. Each ran
+674 MSI, 449 offline (six skipped) and 11 pxfm tests. Windows tooling
+ran 298 (three skipped), workflow checks 34 and portable tests 29.
+Frozen Cloud checks passed with existing warnings. The guest script
+passed PowerShell syntax checks. No Windows execution, product
+binding, independent recipient or actual source transfer was tested.
+The [local checks](rust/wix-dtf-trial.md#local-windows-test-still-required)
+cover system lookups and invalid database handling. Keep original SDK
+evidence, historical grants and the [operator review](rust/acceptance.md#acceptance-at-e2845a6c)
+open. The four `e2845a6c` packages and outstanding x64 Windows and
+GNOME acceptance are unchanged. No release candidate.
+
 ## WiX text reconstruction at 81caf17b and Burn evidence at d4482ffc
 
 The [two isolated recipient simulations](rust/wix-selected-texts.md)

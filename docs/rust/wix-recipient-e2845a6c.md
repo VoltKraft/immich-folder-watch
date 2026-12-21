@@ -109,7 +109,7 @@ loading on the native host.
 [Prepare the three trials](source-duties-e2845a6c.md#separate-the-three-x64-trials)
 on the producer. On the separate Linux host use Bash, Git, Python 3.13,
 the compiler prerequisites above, a fresh private directory and no
-network. Use only the copied `wix-x64` directory as `kit`. Set `dotnet`,
+network. Set `kit` to the absolute path of the copied `wix-x64` directory. Set `dotnet`,
 `windows_support` and `downloads` to the provisioned absolute paths.
 Do not install the compiler under test. Authenticate the inputs before
 running any scripts.

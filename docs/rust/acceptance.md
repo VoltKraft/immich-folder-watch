@@ -67,7 +67,10 @@ products. The QA transfer is not a source distribution.
    and confirm the complete sources and terms of all [four nested actions](wix-util-downloads.md#actions-inside-the-historical-test-packages).
    Resolve the [debug engine and other test files](wix-burn-fixtures.md)
    in the 24 earlier TARs. Repeat the [two source checks](wix-selected-texts.md)
-   without the raw archive on the receiving side.
+   without the raw archive on the receiving side. Verify the
+   [empty DTF table on Windows](wix-dtf-trial.md#local-windows-test-still-required)
+   separately. The 33 matching x64 files do not qualify the modified
+   library for use in the historical product build.
    Keep the MS-RL sources and notices for distributed WiX code separate
    from the [AGPL build and installation materials](wix-operator-e2845a6c.md#two-different-source-obligations).
 3. Match each binary with the [preferred editable sources, changes,

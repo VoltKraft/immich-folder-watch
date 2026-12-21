@@ -13,6 +13,10 @@ native compilation or MSI binding was tested by this comparison.
 | `cli` | 857 | 860 texts and two records, including 142 native source files among the texts | Rehearse the direct binder. No DTF error corpus or full SDK projects. |
 | `texts` | 1,028 | 1,032 texts and two records | Review rights to the 396 DTF messages and the [additional SDK inputs](wix-sdk-offline-e2845a6c.md) before any transfer. |
 
+The [separate managed build](wix-dtf-trial.md) uses 787 original texts
+without the DTF message list. It changes one library. The direct
+857-text trial produced the same 33 x64 CLI files in common.
+
 The [reader](../../tools/rust-qa/prototype/msi/wix_selected_texts.py)
 uses the authenticated selections only on the operator side to choose
 paths. It reads all source content from the pinned upstream TAR. Each

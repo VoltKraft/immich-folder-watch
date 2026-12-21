@@ -9,6 +9,10 @@ remains outstanding. No product MSI is built by this
 procedure. Use the [separate native comparison](windows-recipient-e2845a6c.md#repeat-native-binding-without-earlier-commits)
 afterwards.
 
+For a [separate managed comparison](wix-dtf-trial.md) without the WiX
+TAR or DTF messages, keep the two changed library paths distinct from
+this exact historical result. That trial does not build the product SDK.
+
 ## What was compared
 
 Both original MSI archives passed their [published hashes](candidate-e2845a6c.sha256).

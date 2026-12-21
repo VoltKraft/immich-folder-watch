@@ -141,8 +141,13 @@ replacing line breaks with spaces and collapsing whitespace on both
 sides. A separate HTML comparison agreed. This establishes overlap.
 It cannot establish derivation or extend the [documentation license](https://github.com/MicrosoftDocs/win32/blob/docs/LICENSE)
 to the DTF corpus. For a future CLI-only recipe consider omitting the
-unused DTF installer assembly and its build tasks. Verify the changed
-managed references, fixture binding and MSI results first.
+unused DTF installer assembly and its build tasks. The
+[787-text managed experiment](wix-dtf-trial.md) embedded a valid empty
+table. The separate direct compiler omitted both the installer assembly
+and its tasks. All 33 common x64 files matched after restoring the
+configuration notice. Verify Windows message handling, fixture binding
+and MSI results before relying on either alternative. Preserve the
+original source and rights review for the actual product tool.
 
 The [historical WiX 3.11.1 library trial](wix3-library.md) used
 reference assemblies alone to remove the need for either error file

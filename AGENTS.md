@@ -221,6 +221,9 @@ and [nested test actions](docs/rust/wix-util-downloads.md#actions-inside-the-his
 as historical inputs without executing them. Distinguish [Burn payloads](docs/rust/wix-burn-fixtures.md)
 from references. Keep the full TAR off recipient media and test the
 [original text profiles](docs/rust/wix-selected-texts.md) separately.
+For the [DTF comparison](docs/rust/wix-dtf-trial.md), compare the
+two changed library paths before correcting the configurations.
+Keep the original SDK and local guest checks separate.
 For the [FireGiant comparison](docs/rust/wix-candle-sources.md#repeat-on-linux)
 compile the distribution class separately and check the 3.11.1 control.
 For a later [assessment listing](docs/rust/assessment-access-e2845a6c.md#compare-a-later-listing)

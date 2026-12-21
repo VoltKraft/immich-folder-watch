@@ -78,6 +78,10 @@ For the [original product SDK](wix-sdk-offline-e2845a6c.md) check the
 nine inputs, 113 staged or reconstructed files and all 26 managed
 outputs. Require the complete 179-file SDK and fixture results on the
 Windows VM before product binding.
+For the separate [empty DTF resource experiment](wix-dtf-trial.md#disconnected-linux-comparison)
+check 25 unchanged assemblies and 33 common CLI files. Repeat the
+[guest lookups and invalid database test](wix-dtf-trial.md#local-windows-test-still-required)
+in the licensed disconnected VM. Leave the historical SDK pins intact.
 Check the [21 support DLLs](wix-mingw-e2845a6c.md#compare-the-21-support-dlls)
 against the original compiler and the LLVM-MinGW build with Windows
 support. Keep the [NuGet compiler trial](wix-nuget-e2845a6c.md)
