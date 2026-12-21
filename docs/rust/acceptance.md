@@ -108,6 +108,9 @@ uploads open until investigated.
    and all four edited source notices. Record whether the recipient
    prepared or received the ZIP. The [direct Linux CLI check](wix-edited-cli.md)
    avoids two inputs and leaves Windows product binding open.
+   The [editable 12-file comparison](wix-edited-cli.md#prepare-editable-net-10-sources)
+   checks local changes with two toolchains. Obtain the recipient's
+   own results separately.
    Keep the MS-RL sources and notices for distributed WiX code separate
    from the [AGPL build and installation materials](wix-operator-e2845a6c.md#two-different-source-obligations).
 3. Match each binary with the [preferred editable sources, changes,

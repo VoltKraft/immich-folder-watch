@@ -1,5 +1,24 @@
 # Project Status
 
+## Editable WiX compiler at 9e3c0d37
+
+The [six-file selection](rust/wix-edited-cli.md#prepare-editable-net-10-sources)
+now supports a disconnected .NET 10 rebuild from 856 editable inputs
+with the original Windows path logic. No Windows support directory,
+NuGet packages, WiX executable or checkout was needed on the build
+guest. Both Python preparations matched. The previous source
+manifest reproduced unchanged. Two agents in the same Cloud reproduced
+the 12-file alternative and tested modifications. Only the expected
+outputs changed. Each build emitted six native and twelve managed
+warnings. Only the managed edits were executed.
+
+Each Python version ran 776 MSI, 497 offline (six skipped) and 11 pxfm
+tests. Windows tooling ran 298 (three skipped), workflow checks 35
+and portable checks 29. No original product build, independent external
+trial, Windows execution or GNOME acceptance was performed. Keep the
+[operator and recipient evidence](rust/acceptance.md#operator-and-recipient-evidence)
+open. The new recipe cannot establish historical rights or delivery.
+
 ## WiX Windows definitions and direct compiler through 331c52a1
 
 The [six-file edit](rust/wix-edited-texts.md) now regenerates eight

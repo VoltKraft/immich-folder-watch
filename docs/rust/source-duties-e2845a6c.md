@@ -112,6 +112,12 @@ build machinery. The [standalone source trial](wix-edit-e2845a6c.md)
 checks that the alternative compiler can be built and changed without
 the original archives. It uses a locally prepared tree. Preserve the
 build recipe and both toolchain requirements with those texts.
+The [edited trial](wix-edited-cli.md#prepare-editable-net-10-sources)
+retains 856 entries with a different manifest. Supply the matching
+change record and Microsoft MIT notice for that tree. Verify the
+manifest before running the builder. Both trials can rebuild the
+12-file alternative offline. Neither is evidence that a recipient
+obtained the original generator or could modify the shipped product.
 The original SDK, recipient's
 rights to [managed build inputs](wix-nuget-e2845a6c.md#service-and-package-terms)
 and independent product rebuild still need separate evidence.

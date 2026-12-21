@@ -70,12 +70,20 @@ tar -xzf dotnet.tar.gz -C dotnet \
 Compare the first build to the original, then exercise two local
 edits in a copy. The native command changes a diagnostic string.
 The managed command adds a local flag that exits before normal setup.
+For the original tree leave `source_profile` unset. Only for the
+[separately prepared variant](wix-edited-cli.md#prepare-editable-net-10-sources)
+set `source_profile=edited`. Both trees have 856 entries.
 Review the changes before running the new managed program.
 
 ```bash
 set -euo pipefail
 umask 077
-echo '242f8d7ffbc49e8048455aaf4bfba4c28028f5c8e3d6b14123710f61ca4547b3  sources/SHA256SUMS' | sha256sum --strict -c -
+case "${source_profile:-original}" in
+  original) manifest=242f8d7ffbc49e8048455aaf4bfba4c28028f5c8e3d6b14123710f61ca4547b3 ;;
+  edited) manifest=a21d96b8cdddd2e84b00139780fb707fffd192f729e0284e04b7ef7b11665d03 ;;
+  *) exit 2 ;;
+esac
+echo "$manifest  sources/SHA256SUMS" | sha256sum --strict -c -
 (cd sources && sha256sum --quiet --strict -c SHA256SUMS)
 mkdir original changed
 cp -r sources modified
@@ -128,9 +136,9 @@ marker comparison checks embedded strings only. Expect exactly
 `IFW managed edit` on the final managed call.
 
 The recipe builds 23 native units and ten managed projects in order.
-It uses the original Windows path handling. The two separate Linux
-diagnostic copies are retained for reference and excluded from these
-builds. Use `--edit` once per changed C#, C++ or header path. This
+It uses the original Windows path handling. Only the original tree
+retains two separate Linux diagnostic copies. Neither build compiles
+those copies. Use `--edit` once per changed C#, C++ or header path. This
 control compares an existing set of files. It does not test adding a
 project, changing the build logic or using every optional input.
 Keep the original manifest and independently verify it before changing

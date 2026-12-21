@@ -68,6 +68,74 @@ path2utl.cpp hashes changed. The new receipt hash is
 Expect six Clang warnings and one CS1701 warning. The observer retains
 no executable. Record the acquisition route and actual permissions.
 
+## Prepare editable .NET 10 sources
+
+Use this route to test modification without the 19 support DLLs,
+NuGet packages or any existing WiX executable. It builds the
+[12-file .NET 10 alternative](wix-net10-e2845a6c.md#inputs-and-obligations).
+It omits extension management. Preserve the upstream terms, original
+inputs and all recipes separately. An authorized recipient can prepare
+the tree or check an authorized copy before rebuilding.
+
+On Linux x64 use the LF checkout at `9e3c0d3718117cfac937a47b9b94673ec873879e` with the root
+`LICENSE` and entire `tools/rust-qa` tree. Use step 1 above to set
+`originals`, `mit` and `crate`. Skip steps 2 and 3. Disconnect and run
+the following in Bash from the checkout root with Python 3.12 or 3.13,
+GNU coreutils and a private filesystem supporting hard links.
+
+```bash
+set -euo pipefail
+umask 077
+m=tools/rust-qa/prototype/msi
+area=$(mktemp -d)
+python3 -IB -m unittest discover -s "$m" -p test_wix_edited_rebuild.py
+python3 -IB "$m/wix_selected_texts.py" recover cli "$originals" "$mit" "$area/cli.zip"
+python3 -IB "$m/wix_edited_cli.py" prepare "$area/cli.zip" "$crate" "$area/cli-edited.zip"
+python3 -IB "$m/wix_edited_rebuild.py" "$area/cli-edited.zip" "$area/sources"
+cd "$area"
+echo 'a21d96b8cdddd2e84b00139780fb707fffd192f729e0284e04b7ef7b11665d03  sources/SHA256SUMS' | sha256sum --strict -c -
+(cd sources && test "$(wc -l < SHA256SUMS)" -eq 856 && sha256sum --strict --quiet -c SHA256SUMS)
+```
+
+Expect three tests and the two selection hashes from the direct
+trial. Both Python versions reproduced identical trees. Compared with
+the [earlier editable sources](wix-edit-e2845a6c.md#prepare-private-texts),
+six files changed. Two unused copies for Linux path diagnostics were
+omitted. Keep `changes.json` and `notices/windows-sys-MIT.txt` at the
+root alongside the WiX terms, build script, project license and recipe.
+The SimpleJson notice is under `managed/notices`. Preserve all 143
+native texts, including `compat.h`. The original source manifest
+also reproduced unchanged with both interpreters.
+
+For the receiving side use a fresh directory with only `sources/`
+and the two authorized toolchain archives. Verify the manifest against
+the value above before running any supplied script. Set
+`source_profile=edited` in Bash. Follow [both offline build blocks](wix-edit-e2845a6c.md#rebuild-without-producer-binaries).
+Use Python 3.13, Linux x64 and a disconnected guest. Provision the
+Linux SDK and LLVM-MinGW separately and retain their licenses and
+notices. The isolated test used 521 extracted .NET files. No producer
+checkout, installer, crate, Windows library directory or WiX ZIP was
+mounted during compilation.
+
+The two build reports matched the original and modified hashes in the
+linked instructions. Only `wix.dll` and `wixnative.exe` changed after
+the two edits. The managed command printed `IFW managed edit`. The
+native marker was checked as data. Each build emitted six native and
+twelve managed warnings. A second agent in this Cloud used a separate
+namespace and the other prepared copy. It reproduced the same original
+compiler, then added `--local-word-size` in `Program.cs`. Omitting
+`--edit` stopped the build before output. Declaring the edit changed
+only `wix.dll`. The original rejected the flag with WIX0118 and exit
+code 1. The modified command printed `Local build uses 64 bit pointers`
+and exited successfully. Its inventory SHA-256 was
+`39ef2b55304b95227485780e7d0f8c585a712f3797dd7dfc7d8f549c03e98f29`.
+
+The private `IFW-9e3c0d37-editable.zip` contains the source manifest,
+reports, test summaries and separate trial log. SHA-256
+`7d6e2c0a19aafe14d6dbb6e8ca52da718032c8966e49f6309a0b56008802654f`.
+The source manifest lists names and hashes only. Keep the actual
+sources and any recipient confirmations separately.
+
 ## Outstanding tests
 
 **No Windows execution, independent recipient, installation or product

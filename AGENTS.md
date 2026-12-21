@@ -137,7 +137,10 @@ For the [direct compiler](docs/rust/recipient-direct-e2845a6c.md)
 verify all 34 files and the retained native sources and terms. For
 the [edited CLI comparison](docs/rust/wix-edited-cli.md) acquire the 857
 originals separately and verify the alternative native receipt and
-Microsoft MIT text. Keep this Linux build comparison private.
+Microsoft MIT text. For the [editable .NET 10 comparison](docs/rust/wix-edited-cli.md#prepare-editable-net-10-sources)
+check the separate 856-entry manifest, rebuild from the two
+toolchains alone and exercise a declared edit in a copy.
+Keep these Linux build comparisons private.
 Keep projections and diagnostic bindings outside the original replay.
 For the [original offline SDK](docs/rust/wix-sdk-offline-e2845a6c.md)
 keep the Linux managed patch in the disposable checkout. Compare the

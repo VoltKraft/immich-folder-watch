@@ -56,7 +56,10 @@ independent acquisition remain pending. Record the ZIP origin and
 check the [eight generated declarations](wix-mask-review.md#regenerate-the-remaining-definitions)
 and the fourth source notice for `edited`. Review earlier header and
 diagram copies separately. Keep the [857-text direct build](wix-edited-cli.md)
-outside the historical SDK comparison. Use [the hosted records](wix-sdk-notices.md#hosted-comment-comparison)
+outside the historical SDK comparison. For a modification test of the
+[12-file variant](wix-edited-cli.md#prepare-editable-net-10-sources),
+check the edited manifest and retain the original and modified logs.
+Use [the hosted records](wix-sdk-notices.md#hosted-comment-comparison)
 only for the corrected diagnostic builds. Both recreate the edited ZIP
 from the full TAR.
 Use the [strict import check](linux-public-e2845a6c.md#check-a-rebuilt-flatpak-without-the-actions-archives)

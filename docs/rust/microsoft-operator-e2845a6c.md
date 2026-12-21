@@ -23,6 +23,12 @@ remaining material, messages and icon still need separate evidence.
 The [direct Linux comparison](wix-edited-cli.md) omits both the icon
 and installer catalog. It cannot replace either historical product
 receipt or resolve past transfers.
+For the [editable .NET 10 variant](wix-edited-cli.md#prepare-editable-net-10-sources)
+the rebuild guest needs only the verified text tree, Linux .NET and
+LLVM-MinGW in addition to the base Linux tools. Record preparation
+and toolchain acquisitions separately. Keep the four upstream notices
+and the project license. This variant omits the Windows .NET support
+directory and NuGet inputs but requires its own runtime review.
 
 The [direct reconstruction](recipient-direct-e2845a6c.md#operator-decisions)
 authenticated the complete Windows .NET 10.0.401 ZIP and matched all
