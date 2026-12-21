@@ -188,6 +188,16 @@ crate. Preserve the compiler evidence for each appearance.
 
 ## Windows test files
 
+Track the [two standalone MSVC GUI downloads](notebook-downloads.md#restore-both-standalone-msvc-notice-archives)
+separately from the historical inventory below. Their project packs and
+reconstructed notices cover the selected source graph. Retain the native
+link inputs, SDK and VC tools versions, import list, compiler record and
+grant for each actual copy. Match the precise startup or library member
+against the applicable redist list and license. If authority is missing,
+keep that file out of onward transfers pending a grant or a separately
+qualified replacement. Check installation of any prerequisite runtime
+under its own terms. Neither GUI job supplies a VC runtime DLL.
+
 Include the [nine later probes and eight copies](operator-inventory.md#nine-more-transport-programs)
 in the operator review. Their import tables match the earlier ten
 probes. Keep the corresponding console and storage downloads separate

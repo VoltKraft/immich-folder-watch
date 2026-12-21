@@ -62,7 +62,25 @@ printf '%s\n' "$revision" >"$out/development/REVISION.txt"
 python3 -B "$qa/editor_disconnect.py" "$out/development/immich-folder-watch-worker" >"$out/disconnect.json"
 ```
 
-Expect seven stopped database tests and three replacement regressions.
+Expect seven stopped database tests. Expect four replacement regressions
+from `dd4b966d` and three at the original recovery commit. In
+[run 50916551114](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50916551114)
+at `40b6e47b` the Linux x64 and Windows ARM64 jobs both reported one
+completed transfer and two pending checks. The old test assumed the
+baseline file had already been checked. Both files had equal timestamps,
+so their order depended on directory enumeration. A changed candidate
+pauses the remaining batch, including any later baseline check.
+
+The two ordered cases now require one or two pending checks respectively,
+exactly one journal entry in both cases and zero pending checks after
+the upload resumes. The baseline file must never be uploaded. Only
+the new live bytes may follow the gate upload. On Linux the old assertion
+failed in the later-baseline control. All four corrected cases passed
+on 21 consecutive runs. Only the test changed. The separate ARM64
+[assessment job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50916551192/job/157174473057)
+had no runner, steps, logs or annotations available. Its cause is unknown.
+Native execution of the corrected tests on Windows remains unverified.
+
 Truncation, page, header and index damage must each refuse twice without
 changing the database family or creating a backup. A valid TRUNCATE
 checkpoint and an incomplete tail beyond the commit must reopen. Check
@@ -147,6 +165,51 @@ These are local rehearsal hashes. The compiler trial used a temporary
 guest output directory. No Windows program ran and no new installer
 was bound. The guest had no previous checkout or service credentials
 for acquisition. The operator supplied the project and pinned tools.
+
+## Additional disconnected comparisons
+
+Use the [ordinary Linux archive and relink procedure](linux-recovery-9694c2ee.md)
+with observer `af6eac54`. It covers the Debian x64 release-profile
+worker, portable notices, reimported Flatpak and modified GUI programs.
+Repeat the [two MSVC notice builds](notebook-downloads.md#restore-both-standalone-msvc-notice-archives)
+and [WiX source comparison](wix-candidate-rebuild.md#recheck-at-the-recovery-commit)
+in separate guests. All three used the same six-file project. Keep the
+earlier development worker and private compiler trials separate.
+
+## Restore the updated readers without an overlay
+
+Repeat the [early project simulation](windows-project-recovery.md#check-the-initial-download)
+at `dd4b966dc779fc7a01cbcdc6369f12c4fe8c9481` in a clean guest. The
+local project pack had SHA-256
+`a41df81a5fc11adef88543d9fb388fec0cdf18b9457763acef70c2f6b2712302`
+and its `SHA256SUMS` had SHA-256
+`1a1976a3376c69669edc192bfa804156f615b7cfe79029015857ad2a02141c48`.
+The [operator comparison](windows-project-recovery.md#verify-the-microsoft-and-wix-inputs)
+matched the eight windows-rs libraries and two license texts and
+verified the WiX MS-RL. The six complete Microsoft Merge or validation
+files still had no exact match among 3,668 project paths. Keep the
+upstream TAR and the operator evidence outside the recipient guest.
+
+Use the [packaged restoration](../../tools/rust-qa/prototype/offline/candidate-project.md#restore-one-project-tree)
+including fetch. Disconnect, then run in that checkout.
+
+```bash
+qa=tools/rust-qa/prototype/offline
+python3.13 -IB "$qa/candidate_linux.py" "$REVISION" "$PROJECT" \
+    "$work/downloads" "$work/originals.tar"
+python3.13 -IB "$qa/candidate_project.py" verify "$PROJECT" "$work/downloads"
+```
+
+Both 486-input variants matched their original digests. Expect
+`c5e800dadb27feb61e48badde65ef1d8441dc6504a060b18b9bcea1324728a8b`
+for the regular Linux TAR and
+`bd05c9b9f8aaf95576fc3deca72cd9af89f0216c3c742c225a97bfa39d92de4a`
+for the separate 14-change trial. Two additional single-commit trees
+reproduced the [desktop and Notebook notice archives](notebook-downloads.md#restore-both-standalone-msvc-notice-archives)
+from the same downloads with their own scripts. Skip the observer
+copy step on this revision. Both ZIPs and all 1,828 indexed hashes
+counted across the two archives matched. The program and WiX compiler
+results above remain specific to `9694c2ee`.
 
 ## Outstanding operator and recipient evidence
 

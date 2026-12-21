@@ -15,6 +15,15 @@ through RI-AC10 for the new product. Linux development tests extend
 RI-AC04 and RI-AC05 evidence. Keep the two original MSIs with their
 own assessments. A new pair needs its own file and package review.
 
+The [Linux x64 rehearsal](linux-recovery-9694c2ee.md) adds packaged
+worker evidence for RI-AC04 and RI-AC05. It verifies source reconstruction,
+five fonts, reimport and separate LGPL relinks for RI-AC09. The
+[MSVC notice comparison](notebook-downloads.md#restore-both-standalone-msvc-notice-archives)
+and [161 WiX paths](wix-candidate-rebuild.md#recheck-at-the-recovery-commit)
+also used `9694c2ee`. All were internal trials. No hosted package set,
+licensed Windows build, native desktop session or external recipient
+was verified in these trials.
+
 RI-AC09 remains open. Test the [early Windows download](../../tools/rust-qa/prototype/offline/candidate-project.md) separately
 from historical source access, actual recipient rebuilds and native checks.
 There is no new paired package or hosted private receipt.

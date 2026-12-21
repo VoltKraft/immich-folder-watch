@@ -434,6 +434,13 @@ from completed jobs and recipient downloads.
 
 ## Evidence only the operator can supply
 
+The [9694c2ee repeat](wix-candidate-rebuild.md#recheck-at-the-recovery-commit)
+documents a route to the selected texts and managed outputs. Keep the
+actual source of every distributed WiX-derived file and the modified
+installer build recipe available with the corresponding program. Verify
+the [two source duties](#two-different-source-obligations) separately.
+The rehearsal does not identify prior users of the prebuilt tools.
+
 For [runs 82, 83 and 85](operator-inventory.md#arm64-installers-without-a-separate-windows-kit)
 the three link receipts confirm the same earlier WiX source build.
 Check each host use and any actual SDK transfer separately. In both

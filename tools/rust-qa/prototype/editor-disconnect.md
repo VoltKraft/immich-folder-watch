@@ -9,7 +9,10 @@ against three generated PNGs. No editor or real account is required.
 ## Linux x64
 
 Use Python 3.11 or newer and Bubblewrap with private user and network
-namespaces. Set `package` to the extracted directory containing the worker
+namespaces. Include the system CA bundle in the guest. The worker
+initializes the platform trust store even for the local HTTP peer.
+An empty store can stop HTTP setup before the first inventory.
+Set `package` to the extracted directory containing the worker
 and its original `REVISION.txt`. Select a new `out` directory for each run.
 
 ```sh

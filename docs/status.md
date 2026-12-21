@@ -1,5 +1,48 @@
 # Project Status
 
+## Offline source and operator checks for the corrected product
+
+At `dd4b966d` the [single-commit check](rust/recovery-9694c2ee.md#restore-the-updated-readers-without-an-overlay)
+repeated both TAR and MSVC notice reconstructions with the bundled
+readers. The operator matched the eight import libraries, both texts
+and WiX license again. On `40b6e47b` a replacement regression depended
+on directory order. The corrected test covers both orders with unchanged
+worker logic. All four cases passed 21 times. Linux x64 passed formatting,
+Clippy, 794 Rust tests, six process checks and separate socket, bind
+mount, D-Bus and TLS checks. Keep the existing egui and hyper-util
+warnings. A separate Windows ARM64 assessment failed without recorded
+steps. A hosted rerun on this revision remains unverified. Keep private
+`IFW-dd4b966d-source-checks.zip` with SHA-256
+`c4ed64bd39ffdcc52502ffbe87c3514fbf652569158e9e4f64a3f3f53e88ac2a`.
+
+**No release candidate yet.** The [Debian x64 trial](rust/linux-recovery-9694c2ee.md)
+used product `9694c2ee` with observer tools through `af6eac54`.
+The 486 inputs reproduced the workflow TAR twice. The portable and
+reimported Flatpak agreed. All 1,937 notices and five embedded fonts
+matched. A modified LGPL protocol linked into the editor and Notebook
+with 290 and 286 matching compiler units. With the system CA bundle
+available the packaged worker passed both four-case exit trials,
+normal stop, final inventory and settings races.
+
+Both [standalone MSVC programs](rust/notebook-downloads.md#restore-both-standalone-msvc-notice-archives)
+now stage their own project and notices. A single-commit guest
+reconstructed both notice ZIPs without producer images. The separate
+[WiX repeat](rust/wix-candidate-rebuild.md#recheck-at-the-recovery-commit)
+matched 161 paths and both Microsoft reference profiles. Still needed
+are the 18 native paths, licensed hosts, actual operator and recipient
+evidence, new paired packages and native Windows and GNOME acceptance.
+Keep the [six required follow-ups](rust/recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence).
+Use the new [23-download checks](rust/candidate-project-receipts.md#verify-a-new-private-candidate)
+including both Linux TAR pins. No external delivery was tested.
+
+Python 3.12 and 3.13 each ran 593 offline tests with six skips, 832 MSI,
+11 pxfm, 23 compiler and VM checks, 46 desktop observers, five YAML and
+four transport tests. The Windows helper suite ran 304 tests with three
+skips. All 38 workflow and 29 portable checks passed. The private
+32-member `IFW-9694c2ee-linux-recipient.zip` has SHA-256
+`368e110f1d3712e0e9a39a4fcb6dc2c662043ac8b55b82df544abd70bc562037`.
+Keep the original downloads and operator records separately.
+
 ## Recovery and source checks at 9694c2ee
 
 **The next candidate needs new packages.** This supersedes earlier

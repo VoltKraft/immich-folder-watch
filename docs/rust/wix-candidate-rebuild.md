@@ -196,6 +196,43 @@ Python 3.12 and 3.13 agreed on all 1,029 compiler inputs, 26 managed
 outputs and five assembly checks. Retain the CS0108, CS1701, SYSLIB0012
 and SYSLIB0021 warnings. No WiX runtime was tested.
 
+## Recheck at the recovery commit
+
+Repeat the [clean source preparation](#prepare-a-clean-project-and-editable-sources)
+and [disconnected Linux build](#rebuild-in-a-disconnected-linux-guest)
+with `REVISION=9694c2eead9b60617d5c173dcde8e5d5a954a7ba` and the
+[matching six project files](linux-recovery-9694c2ee.md#recover-the-regular-inputs).
+Use Python 3.13, the original text selection, the pinned icon, previously
+authenticated packages and SDK media. Use [the source terms and both
+reference profiles](wix-reference-terms.md) with the selected inputs.
+Keep the historical and edited diagnostic routes separate.
+
+The anonymous fetch recovered 1,025 distinct blobs for 1,028 WiX
+files, plus the separate MIT text. The initial offline sandbox did
+not expose the existing SDK volumes. A second fresh acquisition and
+a read-only mount of the verified media succeeded. The source selection
+checked 396 DTF messages, three adaptations and the notice restoration
+in the selection only. Both profiles matched the earlier six packages.
+The Windows profile checked 17 text records with no Linux references.
+The Linux SDK profile checked 21 with two Linux references. Both
+reports explicitly leave redistribution and independent access open.
+
+```bash
+sha256sum --strict -c - <<'SUMS'
+3473392bacf3717e53f65958e5ea9c8868c5f8a0c9338c2e292c3087887a0179  preview.json
+f4c6ac18a53054eabc41bc07867147fb358e8df57c30509fdec996d6dc2c71ab  managed.json
+SUMS
+```
+
+Compared with the retained `0ac609db` Python 3.13 execution, only
+the project pack, revision and tree fields differed in the managed
+report. All 161 paths, 26 assembly outputs and five binding checks
+matched. The four compiler warning categories above remained.
+**Still unperformed** are the 18 additional native SDK paths, both
+new MSI bindings, the actual recipient comparison and operator
+approval. The regular job still downloads the full WiX TAR. Do not
+transfer its Microsoft files or infer permission from this comparison.
+
 ## Native comparison still required
 
 **Not run.** Provision the [licensed disconnected Windows x64 VM](wix-sdk-offline-e2845a6c.md#build-in-the-windows-vm)

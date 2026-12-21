@@ -224,6 +224,12 @@ For [source receipts](docs/rust/candidate-project-receipts.md) keep both
 raw service listings and use the exact workflow revision. Check the
 Linux architecture, program windows and all embedded project packs.
 Keep the original ZIPs, receipts and private operator records outside Git.
+For the [regular Linux archive](docs/rust/linux-recovery-9694c2ee.md)
+compare both workflow TAR pins and keep the 14-change trial separate.
+Relink the editor and Notebook in a disposable build cache. Check the
+[standalone MSVC uploads](docs/rust/notebook-downloads.md#restore-both-standalone-msvc-notice-archives)
+separately. Verify their own project packs, platform-specific notices,
+actual compiler inputs and operator rights.
 For [recipient trials](docs/rust/source-duties-e2845a6c.md)
 distinguish the original archive, the [filtered inputs](docs/rust/base64-projection-e2845a6c.md)
 and any additional history. For [public Linux inputs](docs/rust/linux-public-e2845a6c.md)
