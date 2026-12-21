@@ -19,7 +19,9 @@ Neither package appears in the actual Windows compiler units or the
 | Experimental ARM64 editor | 162 | 142 |
 | Experimental ARM64 worker | 171 | 150 |
 
-The source archive therefore needs a separate transfer decision.
+The [additional Windows layout](windows-fixtures-e2845a6c.md)
+removes both copies of each file. The original source archive still
+needs a separate transfer decision.
 These files provide no identified dependency of the Windows programs.
 
 ## Source and notices

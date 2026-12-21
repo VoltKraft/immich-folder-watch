@@ -9,6 +9,8 @@ with no features. The worker receipt has no such unit. The test DLLs
 belong to the dependency's own Windows ordinal tests. The reference
 notice ZIP contains the full ISC license and neither DLL. This finding
 concerns the **source archive**. No fixture was executed.
+The [new private Windows layout](windows-fixtures-e2845a6c.md)
+excludes all four DLL copies.
 
 | Under `libloading-0.8.9/tests/` | Bytes | SHA-256 in both copies |
 | --- | ---: | --- |

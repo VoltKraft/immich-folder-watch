@@ -63,12 +63,20 @@ def identity(arch, revision, family, target, facts):
                 productCode='{' + str(uuid.uuid5(family, 'product ' + revision)).upper() + '}')
 
 
-def compare_program(image, fresh, original, normalize, key):
-    # Allow only the original kit's path-dependent receipt differences.
+ORIGINAL_VENDOR = '5beb13199662f9f654c636124bbb149feac3a723ef7c0e2d035f479f2e55de02'
+REDUCED_VENDOR = 'adbbb53211d380ec9862c22434c06ee02b643b6d570b44ae47f0f453bdd9c1f7'
+
+
+def compare_program(image, fresh, original, normalize, key, *, reduced=False):
+    # Allow the exact replacement registry only on the two recipient editor builds.
+    expected = original
+    if reduced and key == 'executableSha256':
+        require(original['registryReceiptSha256'] == ORIGINAL_VENDOR, 'Different historical registry')
+        expected = dict(original, registryReceiptSha256=REDUCED_VENDOR)
     digest = sha(image)
     require(fresh['revision'] == original['revision'] == REVISION
             and digest == original[key] == fresh[key] == fresh['gnullvm']['replaySha256']
-            and normalize(fresh) == normalize(original), 'Different program, replay or link inputs')
+            and normalize(fresh) == normalize(expected), 'Different program, replay or link inputs')
     return dict(sha256=digest, identicalReceipt=fresh == original)
 
 
@@ -167,6 +175,9 @@ def reconstruct(arch, data):
             return (KIT / 'reference' / (role + '.json')).read_bytes()
         return data[f'{arch}/{role}.json']
 
+    reduced = (KIT / 'recipient-vendor.json').is_file()
+    if reduced:
+        require(sha((KIT / 'recipient-vendor.json').read_bytes()) == REDUCED_VENDOR, 'Different recipient registry')
     programs = {}
     for role, name, receipt, key in [
             ('desktop', 'immich-folder-watch.exe', 'compiler.json', 'executableSha256'),
@@ -175,7 +186,7 @@ def reconstruct(arch, data):
         image = (fresh / name).read_bytes()
         reference = original(role)
         programs[role] = compare_program(image, json.loads((fresh / receipt).read_bytes()),
-                                         json.loads(reference), normalize, key)
+                                         json.loads(reference), normalize, key, reduced=reduced)
         with ZipFile(folder / (role + '.zip'), 'x') as out:
             out.writestr(name, image)
             out.writestr(receipt, reference)
@@ -198,6 +209,7 @@ def reconstruct(arch, data):
     require(recipe == {k: v for k, v in facts.items() if k not in ('sha256', 'repeatedSha256')},
             'Different private MSI recipe')
     return dict(payloadSha256=payload(arch, folder, archive, facts['processGuard']),
+                recipientVendorSha256=REDUCED_VENDOR if reduced else ORIGINAL_VENDOR,
                 archiveSha256=recipe['archiveSha256'], noticesSha256=notices, programs=programs,
                 version=recipe['version'], packageCode=recipe['packageCode'], msiRecipeMatched=True,
                 msiRebuilt=False, distributionApproved=False)

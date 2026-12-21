@@ -15,24 +15,41 @@ python3.13 -IB -c 'import socket; assert {name for _, name in socket.if_nameinde
 sha256sum --strict -c - <<'SUMS'
 84d55d77232a921da96bcf2e1f78532ef5c5221803aae4448d9e220d48ebd808  /host/bin/cargo
 5073422953727c9427a76b7fce03aa9404da46315e5a1e4965389512a41e8db0  /host/bin/rustc
-da03ac19aaedfb1b821fef970c82ca291cce92cf0ee58268be81ef6ff894573a  /inputs/filtered.tar
 SUMS
+# Only these two private input sets have been reviewed. Authenticate the TAR
+# before extraction and bind each variant to its own pair of source records.
+kit_hash=$(sha256sum /inputs/filtered.tar | cut -d' ' -f1)
+case "$kit_hash" in
+    da03ac19aaedfb1b821fef970c82ca291cce92cf0ee58268be81ef6ff894573a)
+        worker=04c83efc1ddbbf5caee4b4cab0bb50d49bbd422090ae215c416c9f69cad5122f
+        sources=d0efedc6a35d7a83a1bed3f2c8af908e699875de4c197dd8573056a6c6fa7c81 ;;
+    d4cd07858d5a425c27dfa4950544e6f4ab282f308b7cf476e2e8ca8be721a4b9)
+        worker=824b282a5e7410b18fa07926621ce515257dbdb61612db9bb541ab99e4c8ba58
+        sources=677f3b153a483d6840158c83f43d8dc542473a9c71aa526ff4b92fd2389205b4 ;;
+    *) echo "Unexpected Windows source TAR" >&2; exit 1 ;;
+esac
+echo "Windows source TAR $kit_hash"
 mkdir kit
 tar -xf /inputs/filtered.tar -C kit
 python3.13 -IB kit/replay.py --work /scratch/rebuild
 git -C rebuild/project fsck --strict --no-reflogs
-sha256sum --strict -c - <<'SUMS'
-04c83efc1ddbbf5caee4b4cab0bb50d49bbd422090ae215c416c9f69cad5122f  rebuild/worker-sources.json
-d0efedc6a35d7a83a1bed3f2c8af908e699875de4c197dd8573056a6c6fa7c81  rebuild/sources.json
-SUMS
+printf '%s  rebuild/worker-sources.json\n%s  rebuild/sources.json\n' "$worker" "$sources" | sha256sum --strict -c -
 cd rebuild/project
 [[ $(git rev-parse HEAD) == "$revision" && $(git rev-list --count HEAD) == 1 ]]
 if [[ $mode == package ]]; then
+    if [[ -f /scratch/kit/recipient-vendor.json ]]; then
+        echo 'dd82a11e80a49694b783d100849b6a2c8bb6478f3bd230d970b04de3e9871ac2  /inputs/recipient_inventory.patch' | sha256sum --strict -c -
+        git apply /inputs/recipient_inventory.patch
+    fi
     ln -s /host artifacts/rust/toolchain
     export CARGO_HOME="$PWD/artifacts/rust/cargo-home"
     python3.13 -B tools/rust-qa/native-notice-input.py cache
     review=artifacts/rust/combined-profile/runs/candidate
     python3.13 -B tools/rust-qa/combined-profile/run.py --output "$review"
+    if [[ -f /scratch/kit/recipient-vendor.json ]]; then
+        echo "d64631b3ce4e9cd1b1ddc1f2b88472e2115e6d91826c2095ca5659f3f8f56db4  $review/recipient-trees.json" | sha256sum --strict -c -
+        cp "$review/recipient-trees.json" /out/
+    fi
     echo "f98e315e204ba42c76f2cec6d4e75c76f8c10fdb506bcf678549ff72263464d2  $review/inventory.json" | sha256sum --strict -c -
     python3.13 -IB /inputs/recipient_package.py
 else

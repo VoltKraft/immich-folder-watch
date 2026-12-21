@@ -185,6 +185,12 @@ one asset. It leaves the following additional inputs in the acquisition
 archive, and some in the Windows desktop vendor tree. Check every
 proposed copy on its own terms.
 
+The [additional Windows projection](windows-fixtures-e2845a6c.md)
+omits twelve copies of six files across two crates and the desktop
+vendor tree. It preserves the original license texts. This separate
+trial does not change the joint staging commands above or the Linux
+relink evidence.
+
 - The [eight windows-rs imports](windows-imports-e2845a6c.md) and
   their paired license texts matched Microsoft. Three GNU LLVM
   variants were rebuilt exactly. Preserve the editable input selection,
@@ -310,6 +316,9 @@ deployed service was performed here. Record the exact source location,
 access period, package and source hashes, tool versions, clean rebuild,
 changed Wayland relink, and actual local launch and notice observations
 for the [x64 acceptance pair](candidate-e2845a6c.md).
+The [private comparison](recipient-record-e2845a6c.md) ties the input,
+program and log hashes to the relevant archive member. Verify the
+recipient's identity, independent work and ordinary access separately.
 
 ## Repeat the source and access comparison
 

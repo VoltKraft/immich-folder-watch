@@ -1,0 +1,31 @@
+--- a/tools/rust-qa/combined-profile/graphs.py
++++ b/tools/rust-qa/combined-profile/graphs.py
+@@ -160,6 +160,12 @@
+                 row.update(external(key))
+                 if gui_source and data["source"] == REGISTRY:
++                    # The historic GUI report enumerates archive members by name.
++                    # Compare that report only after authenticating the reduced registry.
++                    if key == ("libloading", "0.8.9"):
++                        if row["native"]:
++                            raise ValueError("Unexpected native libloading input")
++                        row["native"] = ["tests/nagisa32.dll", "tests/nagisa64.dll"]
+                     filtered = gui_source.filtered(data, combined[key])
+                     if filtered is not None:
+                         row["filteredCompilerSource"] = filtered
+             elif gui_source:
+--- a/tools/rust-qa/combined-profile/licenses.py
++++ b/tools/rust-qa/combined-profile/licenses.py
+@@ -276,4 +276,13 @@
+         for field in ("native", "shaders", "fonts"):
+             row[field] = {p: files[p] if files is not None else sha256(compiler_root / p) for p in row[field]}
++        if prefix == "libloading-0.8.9":
++            # Historical notice inventory only. No DLL was supplied to Cargo.
++            excluded = {
++                "tests/nagisa32.dll": "5c69b2bd9c8a6ad04165c221075fc9fade1dd66ca697399ace528a5a62328e36",
++                "tests/nagisa64.dll": "e20b95e3036f3289421abd100760874d4f455afd33c3b5b64fec56b191f7d477",
++            }
++            if row["native"] or not excluded.keys().isdisjoint(files):
++                raise ValueError("Unexpected libloading fixture in recipient inputs")
++            row["native"] = excluded
+         if row["fonts"]:
+             raise ValueError(f"Unexpected font payload in selected source {prefix}")

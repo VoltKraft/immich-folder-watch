@@ -16,6 +16,10 @@ and [WiX](wix-operator-e2845a6c.md) reviews still apply. Keep all outputs
 private. Use the original [candidate files](candidate-e2845a6c.md) for
 acceptance. ARM64 remains experimental with package checks only.
 
+For the [variant without the six prebuilt files](windows-fixtures-e2845a6c.md)
+start there before selecting the records. The launcher authenticates
+both variants separately. Never mix their fresh compiler reports.
+
 ## Select the seven additional records
 
 On the source host, [verify the original transfer](candidate-e2845a6c.md#verify-the-transfer)
@@ -33,7 +37,7 @@ umask 077
 kit=$(mktemp -d)
 win=tools/rust-qa/prototype/offline/windows
 cp "$filtered" "$kit/filtered.tar"
-cp LICENSE "$win"/{recipient_build.sh,recipient_package.py,recipient_trial.sh} "$kit/"
+cp LICENSE "$win"/{recipient_build.sh,recipient_package.py,recipient_trial.sh,recipient_inventory.patch} "$kit/"
 cp tools/rust-qa/prototype/msi/recipient_msi.py "$kit/"
 for arch in x64 arm64; do
     dest="$kit/facts/$arch"
@@ -128,6 +132,9 @@ the original entry order and DOS timestamps. Those timestamps are
 reproduction inputs and do not establish upload or access dates.
 
 ## What is reproducible
+
+The observations below concern the original base64 projection. For
+the other variant check [the additional catalog comparison](windows-fixtures-e2845a6c.md#reconstruct-the-historical-notices).
 
 **Both complete Actions payloads matched after recompilation.**
 The fresh build used the filtered inputs and seven JSON records

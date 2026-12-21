@@ -22,7 +22,10 @@ hosts. Preserve the difference between original and filtered inputs.
 Use the [Windows payload reconstruction](windows-payloads-e2845a6c.md)
 for both architectures and the [import reconstruction](windows-imports-e2845a6c.md)
 for the Microsoft metadata. Check [bundled fixtures](source-duties-e2845a6c.md#prebuilt-files-in-the-source-archives)
-before supplying any kit.
+before supplying any kit. Compare the [Windows variant without the
+six files](windows-fixtures-e2845a6c.md) separately. For the five x64
+members supported by the [private recipient observer](recipient-record-e2845a6c.md)
+retain the receipt and actual access evidence outside Git.
 Repeat the [Windows edits](windows-modifications-e2845a6c.md)
 and [Notebook label change](windows-notebook-e2845a6c.md#change-a-label-from-the-filtered-source-kit)
 in separate disposable copies. For historical gaps check

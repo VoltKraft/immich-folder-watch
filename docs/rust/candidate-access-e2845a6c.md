@@ -172,7 +172,9 @@ any corrective action. Record uncertainty and the dates covered in
 the referenced records. For nested files distinguish each program
 inside the archive. Keep historical [VM inputs](vm-access-e2845a6c.md)
 and [other workflows](assessment-access-e2845a6c.md) separate.
-Review access even if a listing expires. Keep working copies outside
+Review access even if a listing expires. For the [five x64
+comparisons](recipient-record-e2845a6c.md) include a reference to the
+confirmed result and trial notes in `recipient_trial_record`. Keep working copies outside
 the repository and CI.
 
 ## Repeat the inventory

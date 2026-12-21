@@ -21,6 +21,9 @@ case "$mode" in
     package)
         mounts+=(--ro-bind "$recipe/recipient_package.py" /inputs/recipient_package.py
                  --ro-bind "$(type -P node)" /node --ro-bind "$kit/facts" /inputs/facts)
+        if [[ -f $recipe/recipient_inventory.patch ]]; then
+            mounts+=(--ro-bind "$recipe/recipient_inventory.patch" /inputs/recipient_inventory.patch)
+        fi
         for cpu in x86_64 aarch64; do
             file="$cpu-pc-windows-msvc.tar.xz"
             mounts+=(--ro-bind "$kit/$file" "/inputs/$file")

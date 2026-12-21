@@ -69,6 +69,26 @@ class PackageTests(unittest.TestCase):
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, 'Different program'):
                 compare(**change)
 
+    def test_reduced_registry_is_required_only_for_the_reduced_editor(self):
+        image = b'example'
+        digest = trial.sha(image)
+        link = dict(replaySha256=digest)
+        original = dict(revision=trial.REVISION, executableSha256=digest, gnullvm=link,
+                        registryReceiptSha256=trial.ORIGINAL_VENDOR)
+        changed = original | dict(registryReceiptSha256=trial.REDUCED_VENDOR)
+        def compare(record, reference=original, reduced=True, key='executableSha256'):
+            return trial.compare_program(image, record, reference, dict, key, reduced=reduced)
+
+        self.assertFalse(compare(changed)['identicalReceipt'])
+        self.assertTrue(compare(original, reduced=False)['identicalReceipt'])
+        for record, reference, reduced in [(changed, changed, True), (original, original, True),
+                                           (changed, original, False), (changed | {'feature': 1}, original, True),
+                                           (changed | {'registryReceiptSha256': 'other'}, original, True)]:
+            with self.subTest(record=record), self.assertRaises(ValueError):
+                compare(record, reference, reduced)
+        with self.assertRaises(ValueError):
+            compare(changed | dict(sha256=digest), original | dict(sha256=digest), key='sha256')
+
     def test_streaming_archive_keeps_order_headers_and_timestamps(self):
         items = [('messages/a.dll', 19, 52, b'data'), ('application.zip', 19, 48, b'program')]
         with patch.object(trial, 'deflate', side_effect=lambda data: zlib.compress(data, wbits=-15)):

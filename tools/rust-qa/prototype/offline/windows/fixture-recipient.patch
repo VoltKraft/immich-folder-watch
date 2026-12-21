@@ -1,0 +1,72 @@
+--- a/tools/rust-qa/yaml/prepare.py
++++ b/tools/rust-qa/yaml/prepare.py
+@@ -45,6 +45,14 @@
+ # Private e2845a6c replay. The Cargo lock still identifies upstream.
+ def recipient_sha(name: str, checksum: str) -> str:
+     """Authenticate the replacement archive separately from the lock identity."""
++    if name == "libloading-0.8.9":
++        if checksum != "d7c4b02199fee7c5d21a5ae7d8cfa79a6ef5bb2fc834d6e9058e89c825efdc55":
++            raise ValueError("Wrong upstream libloading-0.8.9 lock")
++        return "4f06b19588878c9163d2d59674bedcb14b5f82728c4999f364032849ae425661"
++    if name == "wit-bindgen-0.57.1":
++        if checksum != "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e":
++            raise ValueError("Wrong upstream wit-bindgen-0.57.1 lock")
++        return "a5cb12cb6f294bab7deb574cc2a0e2b3ed2f7818b29adedc0134e27407cd0ad0"
+     if name != "base64-0.23.1":
+         return checksum
+     if checksum != "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5":
+--- a/tools/rust-qa/audit-graph.py
++++ b/tools/rust-qa/audit-graph.py
+@@ -58,11 +58,11 @@
+     if verify_unpacked:
+         from storage.evidence import verify_archive
+         verify_archive(archive, root, expected)
+-    elif root.name == "base64-0.23.1":
++    elif root.name in ("base64-0.23.1", "libloading-0.8.9", "wit-bindgen-0.57.1"):
+         from sources import yaml_prepare
+         if (registry.parts[-3:] != ("registry", "src", "reviewed") or archive.is_symlink()
+                 or sha256(archive) != yaml_prepare.recipient_sha(root.name, expected)):
+-            raise ValueError("Unexpected base64 recipient archive")
++            raise ValueError("Unexpected filtered recipient archive")
+     elif (digest := sha256(archive)) != expected:
+         from kit_sources import DERIVED, PINS
+         # The corrected GUI verifies the directory and its transformations
+--- a/tools/rust-qa/gui/startup/vendor.py
++++ b/tools/rust-qa/gui/startup/vendor.py
+@@ -18,7 +18,7 @@
+ PRE_LOCKSTEP_RECEIPT_SHA256 = "6a169a3b2c15a259d24ee23f10fc4625876808ae121e2edd15469ab1e96d0478"
+ GUI_RECEIPT_SHA256 = "0a4cc8dc3db5daee67b22898a0b4b3ca09a15fd157691e3d19eb72c134f885fe"
+ RECEIPT_SHA256 = "162cf9823310d5c086fd2969f993c23af208db6f38622f6c1d3262e84432bbb2"
+-CORRECTED_RECEIPT_SHA256 = "5beb13199662f9f654c636124bbb149feac3a723ef7c0e2d035f479f2e55de02"
++CORRECTED_RECEIPT_SHA256 = "adbbb53211d380ec9862c22434c06ee02b643b6d570b44ae47f0f453bdd9c1f7"
+ STOCK_RECEIPTS = {
+     PRE_LOCKSTEP_RECEIPT_SHA256: PRE_LOCKSTEP_STOCK_SHA256,
+     CORRECTED_RECEIPT_SHA256: RECEIPT_SHA256,
+--- a/tools/rust-qa/prototype/gnullvm.py
++++ b/tools/rust-qa/prototype/gnullvm.py
+@@ -114,7 +114,7 @@
+         if role == 'desktop':
+             desktop = ROOT/'rust/desktop'
+             tray = ROOT/'rust/desktop-tray'
+-            receipt.update(executableSha256=info['sha256'], registryReceiptSha256=GUI,
++            receipt.update(executableSha256=info['sha256'], registryReceiptSha256='adbbb53211d380ec9862c22434c06ee02b643b6d570b44ae47f0f453bdd9c1f7',
+                            lockSha256=probe.sha(desktop/'Cargo.lock'),
+                            sourceSha256={p.relative_to(desktop).as_posix(): probe.sha(p)
+                                          for p in sorted((desktop/'src').rglob('*.rs'))},
+--- a/tools/rust-qa/combined-profile/run.py
++++ b/tools/rust-qa/combined-profile/run.py
+@@ -116,6 +116,14 @@
+             record["guiRegistryProjectionSha256"] = verify_gui_sources(vendor, staged)
+             record["emptyLockReplaySha256"] = reproduce_lock(vendor, work, env, toolchain)
+             graphs, rows = resolve(vendor, env, output, toolchain)
++            # Keep the verified recipient trees separate. Reconstruct the historical
++            # notice inventory using only the two original file counts and tree hashes.
++            write(output / "recipient-trees.json", staged)
++            for name, count, tree in (
++                    ("libloading-0.8.9", 25, "e3f33ac3665f041ade7ef4f7af48a8562a7186f69b5fdd65edb01161a092e31a"),
++                    ("wit-bindgen-0.57.1", 42, "9fd834bbd925600b46d7ad2f23bac4a90635b5992499e9cfdcf5fd4875691423"),
++            ):
++                staged[name] = dict(staged[name], files=count, compilerTreeSha256=tree)
+             catalog_record = inventory(rows, vendor, staged, text)
+             write(output / "inventory.json", catalog_record)
+             write(output / "source-trees.json", staged)
