@@ -2,7 +2,7 @@
 import hashlib
 from io import BytesIO
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import runpy
 import tempfile
 import unittest
@@ -161,6 +161,40 @@ class RecipientRecordTests(unittest.TestCase):
                 self.observe_public()
             path.unlink()
             moved.rename(path)
+
+    def test_public_record_cannot_change_its_own_inputs(self):
+        self.public_trial(module['PUBLIC']['17383916296'])
+        alias = self.root / 'alias'
+        alias.symlink_to(self.inputs / 'binding', target_is_directory=True)
+        for folder in (self.inputs, self.inputs / 'binding', alias):
+            self.record = folder / 'record.json'
+            with self.subTest(folder=folder), self.assertRaisesRegex(ValueError, 'outside'):
+                self.observe_public()
+            self.assertFalse(self.record.exists())
+        self.record = self.root / 'record.json'
+        self.observe_public()
+        self.assertTrue(self.review_public()['fileHashesMatched'])
+
+    def test_public_directories_reject_windows_junctions(self):
+        self.public_trial(module['PUBLIC']['17383916296'])
+        for junction in (self.inputs, self.inputs / 'binding'):
+            with patch.object(Path, 'is_junction', lambda p: p == junction):
+                with self.subTest(junction=junction), self.assertRaisesRegex(ValueError, 'directory'):
+                    self.observe_public()
+                self.assertFalse(self.record.exists())
+
+    def test_public_directory_names_are_exact_even_with_windows_paths(self):
+        self.public_trial(module['PUBLIC']['17383916296'])
+        with patch.dict(observe.__globals__, Path=PureWindowsPath):
+            self.observe_public()
+            self.assertTrue(self.review_public()['fileHashesMatched'])
+            extra = self.inputs / 'KiT'
+            if extra.exists():
+                self.skipTest('Case-sensitive directory required for the duplicate name')
+            extra.mkdir()
+            self.record = self.root / 'another.json'
+            with self.assertRaisesRegex(ValueError, 'Unexpected'):
+                self.observe_public()
 
     def test_public_binding_uses_only_the_received_installer(self):
         self.pin(member='prototype.msi', expected_member='prototype.msi')

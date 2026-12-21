@@ -45,7 +45,7 @@ def indexes(directory, limits):
     return runs
 
 
-def previous(directory, expected):
+def previous(directory, expected, heads):
     """Index earlier records by artifact ID without assuming that any are still available."""
     known = {}
     for key, digest in expected.items():
@@ -53,6 +53,8 @@ def previous(directory, expected):
         if hashlib.sha256(raw).hexdigest() != digest:
             raise ValueError(f'Changed {key} baseline')
         for run in json.loads(raw)['runs']:
+            if heads.setdefault(run['id'], run['revision']) != run['revision']:
+                raise ValueError('Earlier run revision differs')
             for item in run['artifacts']:
                 uid = item['id']
                 if uid in known:
@@ -69,14 +71,13 @@ def summarize(items):
                 outcomes=Counter(a['outcome'] for a in items))
 
 
-def review(directory, limits=ASSESSMENTS | BROAD, expected=EARLIER):
-    """Return observed counts and the API shortfall. No missing records are imputed."""
+def listings(directory, heads):
+    """Read consecutive pages and enforce one revision per run across snapshots."""
     if rows(directory / 'repository.tsv') != [[REPOSITORY, 'VoltKraft/immich-folder-watch', 'public', 'false']]:
         raise ValueError('Different repository or visibility')
-    runs = indexes(directory, limits)
-    known = previous(directory, expected)
-    pages = {int(p.stem) for p in directory.glob('[0-9]*.tsv')}
-    groups = defaultdict(list)
+    pages = {p.name for p in directory.glob('[0-9]*.tsv')}
+    if pages != {f'{i}.tsv' for i in range(1, len(pages) + 1)}:
+        raise ValueError('Incomplete or ambiguous pagination')
     items = {}
     returned = 0
     total = None
@@ -95,22 +96,40 @@ def review(directory, limits=ASSESSMENTS | BROAD, expected=EARLIER):
                     or branch != 'rewrite/rust' or repo != REPOSITORY or origin != REPOSITORY
                     or datetime.strptime(start, '%Y-%m-%dT%H:%M:%SZ') >= datetime.strptime(end, '%Y-%m-%dT%H:%M:%SZ')):
                 raise ValueError(f'Unexpected artifact on page {page}')
-            group, revision, outcome = runs.get(run, ('other', head, 'unknown'))
-            if uid in known:
-                group, old, item = known[uid]
-                if (run in runs or old['id'] != run or old['revision'] != head
-                        or item['digest'] != digest or item['bytes'] != int(size)
-                        or item['name'] + '-' + head != name):
-                    raise ValueError('Changed or overlapping earlier listing')
-                outcome = old['outcome']
-            if revision != head:
+            if heads.setdefault(run, head) != head:
                 raise ValueError('Artifact run revision differs')
-            entry = dict(run=run, revision=head, group=group, outcome=outcome or 'pending',
-                         expiry=end, expired=expired == 'true')
-            items[uid] = entry
-            groups[group].append(entry)
+            identity = run, head, name, int(size), digest, start
+            items[uid] = identity, end, expired == 'true'
     if not total or len(pages) != (total + 99) // 100 or returned > total:
         raise ValueError('Incomplete pagination')
+    return total, returned, items
+
+
+def review(directory, limits=ASSESSMENTS | BROAD, expected=EARLIER, *, baseline=None):
+    """Compare retained IDs with optional older pages. Keep current expiry and counts."""
+    runs = indexes(directory, limits)
+    heads = {run: head for run, (_, head, _) in runs.items()}
+    known = previous(directory, expected, heads)
+    prior = listings(baseline, heads)[2] if baseline is not None else {}
+    total, returned, current = listings(directory, heads)
+    groups = defaultdict(list)
+    items = {}
+    for uid, (identity, end, expired) in current.items():
+        if uid in prior and prior[uid][0] != identity:
+            raise ValueError(f'Changed artifact identity for {uid}')
+        run, head, name, size, digest, start = identity
+        group, _, outcome = runs.get(run, ('other', head, 'unknown'))
+        if uid in known:
+            group, old, item = known[uid]
+            if (run in runs or old['id'] != run or old['revision'] != head
+                    or item['digest'] != digest or item['bytes'] != size
+                    or item.get('created') != start or item['name'] + '-' + head != name):
+                raise ValueError('Changed or overlapping earlier listing')
+            outcome = old['outcome']
+        entry = dict(run=run, revision=head, group=group, outcome=outcome or 'pending',
+                     expiry=end, expired=expired)
+        items[uid] = entry
+        groups[group].append(entry)
     return dict(reported=total, returned=returned, unaccounted=total - returned,
                 all=summarize(list(items.values())), assessments=summarize(
                     [item for key in limits if key not in BROAD for item in groups[key]]),
@@ -122,8 +141,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('directory', type=Path, help='private directory with filtered TSVs and the two earlier inventories')
     parser.add_argument('output', type=Path, help='new private JSON report')
+    parser.add_argument('--baseline', type=Path, help='earlier verified directory with repository.tsv and numbered pages')
     args = parser.parse_args()
-    result = review(args.directory)
+    result = review(args.directory, baseline=args.baseline)
     raw = (json.dumps(result, sort_keys=True, indent=2) + '\n').encode()
     with args.output.open('xb') as stream:
         stream.write(raw)

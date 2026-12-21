@@ -91,20 +91,23 @@ def encode(record):
 
 def public_files(inputs, expected):
     """Only traverse expected directories. Reject links and leftovers from a different trial."""
-    directories = {parent for name in expected for parent in Path(name).parents}
+    # Compare exact manifest names even on Windows, where Path equality folds case.
+    directories = {parent.as_posix() for name in expected for parent in Path(name).parents}
     pending = [Path('.')]
     sources = {}
     while pending:
         relative = pending.pop()
         folder = inputs / relative
-        require(not folder.is_symlink() and folder.is_dir(), 'Expected a public trial directory')
+        require(not folder.is_symlink() and not folder.is_junction() and folder.is_dir(),
+                'Expected a public trial directory')
         for path in folder.iterdir():
             child = relative / path.name
-            if child in directories:
+            name = child.as_posix()
+            if name in directories:
                 pending.append(child)
             else:
-                require(child.as_posix() in expected, 'Unexpected public trial file')
-                sources[child.as_posix()] = digest(path)
+                require(name in expected, 'Unexpected public trial file')
+                sources[name] = digest(path)
     require(sources == expected, 'Incomplete or mismatched public inputs')
     return sources
 
@@ -126,6 +129,8 @@ def observe(artifact, inputs, received, rebuilt, log, output, public=False):
     _, member, profiles = TRIALS[artifact]
     if public:
         require(artifact in PUBLIC, 'Unsupported public trial')
+        require(not output.parent.resolve(strict=True).is_relative_to(inputs.resolve(strict=True)),
+                'Keep the record outside the public input directory')
         sources = public_files(inputs, PUBLIC[artifact])
     else:
         sources = historical_files(inputs, profiles)
