@@ -124,14 +124,15 @@ requires a native host. The [replay](../../tools/rust-qa/instance/cross-session/
 checks its MSVC receipt. The [transport builder](../../tools/rust-qa/realtime/run.py)
 and [guest consumer](../../tools/rust-qa/realtime/guest.py) require
 reviewed graphs, matching source hashes and Windows compiler paths.
-A future VM input needs separate target and compiler receipts, verified
-names for the two test executables and `msi-session-endpoint.exe`,
-and source and notice coverage. Preserve historical checks. Do not
-substitute these files in an archived VM bundle.
+The [private producer](windows-vm-kit-e2845a6c.md) now checks the
+alternative graphs, target, compiler and all six program names. Keep the
+[separate notices](windows-vm-notices-e2845a6c.md) with the test
+material. Preserve the historical inputs and their checks.
 
 **Not run** on Windows were DLL resolution, endpoint session and
 atomic configuration checks, upgrade handover, worker shutdown, HTTP
 and realtime tests, proxy access and realtime sessions. Use a licensed
-isolated Windows x64 VM and synthetic inputs for those checks when the
-new receipts and guest runner are ready. Keep the existing
+isolated Windows x64 VM and synthetic inputs for the [additional
+trials](windows-vm-guest-e2845a6c.md). Perform the privileged handover
+and two-session checks separately with the original inputs. Keep the existing
 [source obligations](source-duties-e2845a6c.md) and operator review.
