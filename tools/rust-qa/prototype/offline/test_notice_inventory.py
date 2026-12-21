@@ -269,22 +269,25 @@ class NoticeTests(unittest.TestCase):
             root = Path(tmp)
             (root/'archives').mkdir()
             (root/'checks').mkdir()
-            rows = {str(i): dict(run=1, id=i, archive=f'{i}-{revision}.zip', sha256=self.text) for i in range(20)}
+            receipt = audit.candidate_receipt
+            self.enterContext(patch.object(receipt, 'workflow', return_value=b''))
+            kinds = sorted(receipt.expected_names(revision))
+            rows = {kind: dict(run=1, id=i, archive=f'{kind}-{revision}.zip', sha256=self.text)
+                    for i, kind in enumerate(kinds, 1)}
             (root/'checks/archives.sha256').write_text(''.join(f"{self.text}  {r['archive']}\n" for r in rows.values()))
             verified = root/'verified.json'
             verified.write_text(json.dumps(rows))
             archive, used = audit.originals(verified, revision)
-            path = root/'archives'/rows['0']['archive']
+            path = root/'archives'/rows[kinds[0]]['archive']
             path.write_bytes(b'license')
-            self.assertEqual(archive('0'), path)
-            self.assertEqual(used['0']['sha256'], self.text)
+            self.assertEqual(archive(kinds[0]), path)
+            self.assertEqual(used[kinds[0]]['sha256'], self.text)
             path.write_bytes(b'changed')
             with self.assertRaisesRegex(ValueError, 'Different Actions archive'):
-                archive('0')
-            wrong, _ = audit.originals(verified, '1'*40)
-            with self.assertRaisesRegex(ValueError, 'Different Actions archive'):
-                wrong('0')
-            rows.pop('9')
+                archive(kinds[0])
+            with self.assertRaisesRegex(ValueError, 'Actions list'):
+                audit.originals(verified, '1'*40)
+            rows.pop(kinds[9])
             verified.write_text(json.dumps(rows))
             with self.assertRaisesRegex(ValueError, 'Actions list'):
                 audit.originals(verified, revision)

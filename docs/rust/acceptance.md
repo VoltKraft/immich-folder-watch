@@ -64,6 +64,9 @@ delivery and compare that build to its own receipts.
 Use the [93-revision comparison](candidate-source-clocks.md) to prioritize
 the 56 Windows listings with no matching candidate input at their start.
 A later public fetch cannot resolve historical access.
+Review the [34 Linux cases](candidate-project-receipts.md#which-copies-need-attention)
+and recheck the 21 embedded projects against the [seven retained transfers](candidate-project-receipts.md#check-the-contents-independently).
+The new 23-archive workflow still lacks a real private delivery record.
 Perform these checks separately for historical downloads and the present
 products. The QA transfer is not a source distribution.
 Use the [private worksheet](operator-inventory.md) to record evidence

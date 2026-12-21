@@ -2,7 +2,9 @@
 
 For future private builds compare the [early project](../../tools/rust-qa/prototype/offline/candidate-project.md) with both
 architectures and verify the [listing times](candidate-access-e2845a6c.md#retention-for-new-candidate-runs).
-Do not expect this additional ZIP for the frozen candidate. Use the
+Use the [receipt and import commands](candidate-project-receipts.md#verify-a-new-private-candidate)
+before opening the early project ZIP. Do not expect this additional
+ZIP for the frozen candidate. Use the
 [separate compiler trial](windows-project-recovery.md) for early inputs.
 
 For builds with [named support imports](msi-operator-obligations.md#regular-packaging)

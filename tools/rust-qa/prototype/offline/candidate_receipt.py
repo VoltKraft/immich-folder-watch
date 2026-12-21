@@ -3,8 +3,11 @@ import argparse
 from datetime import datetime
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
+import subprocess
+import sys
 
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -12,8 +15,6 @@ REPOSITORY = 1152889808  # VoltKraft/immich-folder-watch
 
 
 SUPPORT = {'windows-support-x64', 'windows-support-arm64'}
-
-
 PROJECT = 'windows-project-sources'
 WINDOWS = {PROJECT, 'windows-x64-sources', 'desktop-consumer-windows-x64',
            'private-rust-msi-x64', 'private-rust-msi-arm64-experimental'} | {
@@ -44,18 +45,54 @@ def check_windows(entries, revision):
         raise ValueError('Windows program outside the project retention window')
 
 
-def complete(records):
-    if len(records) == 23 or PROJECT in records:
-        return set(records) == WINDOWS | LINUX and len(records) == 23
-    native = {k for k in records if k.startswith('windows-support-')}
-    return (len(records) == 20 and not native) or (len(records) == 22 and native == SUPPORT)
+def check_linux(entries, revision):
+    times = {row['name'].removesuffix('-' + revision): interval(row) for row in entries}
+    if set(times) != LINUX:
+        raise ValueError('Expected all Linux artifacts')
+    for arch in ('x86_64', 'aarch64-experimental'):
+        start, end = times['rust-linux-inputs-' + arch]
+        programs = ['rust-portable-' + arch, 'rust-flatpak-' + arch]
+        if arch == 'x86_64':
+            programs.append('desktop-consumer-linux-x64')
+        for name in programs:
+            created, expires = times[name]
+            if created < start or expires >= end:
+                raise ValueError(name + ' outside its Linux input retention window')
 
 
-def verify(revision, manifest, directory, listings):
+def workflow(revision):
     if not re.fullmatch('[a-f0-9]{40}', revision):
         raise ValueError('Use the full candidate commit')
+    try:
+        return subprocess.check_output(
+            ['git', '--no-replace-objects', 'cat-file', 'blob',
+             revision + ':.github/workflows/rust-candidate-windows.yaml'], cwd=ROOT, stderr=subprocess.PIPE,
+            env=dict(os.environ, GIT_ALLOW_PROTOCOL='', GIT_NO_LAZY_FETCH='1'))
+    except subprocess.CalledProcessError as error:
+        raise ValueError('Verify the candidate in a checkout containing its original workflow') from error
+
+
+def expected_names(revision):
+    # The independent project history determines the layout, never the number of supplied ZIPs.
+    definition = workflow(revision)
+    names = WINDOWS | LINUX
+    if b'name: windows-project-sources-' in definition:
+        return names
+    names.remove(PROJECT)
+    if b'name: windows-support-' not in definition:
+        names -= SUPPORT
+    return names
+
+
+def complete(records, revision):
+    expected = expected_names(revision)
+    return len(records) == len(expected) and set(records) == expected
+
+
+def verify(revision, manifest, directory, listings, *, require_unexpired=False):
+    names = expected_names(revision)
     expected = manifest.read_text(encoding='ascii').splitlines()
-    if len(expected) not in (20, 22, 23) or len(listings) != 2:
+    if len(expected) != len(names) or len(listings) != 2:
         raise ValueError('Expected the complete four-target candidate')
     records = {}
     seen = set()
@@ -63,7 +100,8 @@ def verify(revision, manifest, directory, listings):
     families = set()
     for listing in listings:
         entries = listing['artifacts']
-        if listing['total_count'] != len(entries) or len(entries) not in (10, 12, 13):
+        if (type(listing['total_count']) is not int or listing['total_count'] != len(entries)
+                or len(entries) not in (10, 12, 13)):
             raise ValueError('Incomplete candidate workflow listing')
         run = entries[0]['workflow_run']['id']
         if type(run) is not int or run <= 0 or run in runs:
@@ -71,12 +109,15 @@ def verify(revision, manifest, directory, listings):
         runs.add(run)
         platforms = set()
         for entry in entries:
+            if require_unexpired and entry.get('expired') is not False:
+                raise ValueError('Listing not confirmed unexpired')
             workflow = entry['workflow_run']
             name = entry['name']
             index = entry['id']
             if (workflow['head_sha'] != revision or workflow['head_branch'] != 'rewrite/rust'
                     or workflow['repository_id'] != REPOSITORY or workflow['head_repository_id'] != REPOSITORY
-                    or workflow['id'] != run or type(index) is not int or index <= 0 or index in seen
+                    or type(workflow['id']) is not int or workflow['id'] != run
+                    or type(index) is not int or index <= 0 or index in seen
                     or not re.fullmatch('[a-z0-9_-]+-' + revision, name)):
                 raise ValueError('Different source or repeated Actions artifact')
             seen.add(index)
@@ -97,11 +138,14 @@ def verify(revision, manifest, directory, listings):
         count = len(expected) - 10 if platforms == {'windows'} else 10
         if len(entries) != count:
             raise ValueError('Unexpected number of platform artifacts')
-        if count == 13:
-            check_windows(entries, revision)
+        if PROJECT in names:
+            if platforms == {'windows'}:
+                check_windows(entries, revision)
+            else:
+                check_linux(entries, revision)
         families.update(platforms)
-    if not complete(records):
-        raise ValueError('Expected both native Windows support archives or a historical set')
+    if set(records) != names:
+        raise ValueError('Different artifact names for this workflow revision')
     return {key: records[key] for key in sorted(records)}
 
 
@@ -110,9 +154,20 @@ def main():
     parser.add_argument('revision')
     parser.add_argument('archives', type=Path)
     parser.add_argument('listings', nargs=2, type=Path)
+    parser.add_argument('--project-report', type=Path, help='Also verify embedded project packs for historical runs')
+    parser.add_argument('--require-unexpired', action='store_true',
+                        help='Require expired=false in both fresh listings. This cannot prove access.')
     args = parser.parse_args()
     manifest = ROOT / 'docs/rust' / f'candidate-{args.revision[:8]}.sha256'
-    records = verify(args.revision, manifest, args.archives, [json.loads(p.read_bytes()) for p in args.listings])
+    records = verify(args.revision, manifest, args.archives, [json.loads(p.read_bytes()) for p in args.listings],
+                     require_unexpired=args.require_unexpired)
+    if PROJECT in records or args.project_report:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import candidate_packs
+        report = candidate_packs.audit(args.revision, args.archives, records)
+        if args.project_report:
+            with args.project_report.open('x', encoding='utf-8', newline='\n') as stream:
+                print(json.dumps(report, indent=2, sort_keys=True), file=stream)
     print(json.dumps(records, indent=2))
 
 

@@ -366,7 +366,10 @@ requires the exact 13 Windows and ten Linux names on a complete new
 run. All twelve later Windows listings must start at or after project
 creation and expire strictly before it. Preserve raw timestamps even
 after failure. Historical 20 and 22 ZIP receipts retain their original
-checks. Never use these temporary
+checks. The [expanded receipt](candidate-project-receipts.md#verify-a-new-private-candidate)
+binds the expected layout to Git, verifies Linux program windows by
+target and restores the embedded packs. The historical comparison
+covers seven transfers. Never use these temporary
 listings as a standing source offer. Before enabling access, verify
 [operator and source obligations](source-duties-e2845a6c.md#who-could-obtain-a-copy)
 including an independently available source location where needed.
@@ -411,6 +414,10 @@ JSON responses for the receipt check. For larger inventories retrieve
 every page separately before proceeding.
 
 ### Check the historical clocks and companion sources
+
+The [December 21 readback](candidate-project-receipts.md#check-the-contents-independently)
+compared all 150 original ZIPs with 14 refreshed listings. Check the
+34 Linux cases with the [combined timing report](candidate-project-receipts.md#which-copies-need-attention).
 
 On December 21, 2026 at 19:12 UTC GitHub still listed all twelve Windows
 and ten Linux artifacts of `e2845a6c` with `expired=false`. Run IDs,

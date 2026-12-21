@@ -1,0 +1,185 @@
+"""Cross-check small inert build records in real ZIP, TAR and Git formats."""
+import io
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tarfile
+import tempfile
+import unittest
+from unittest.mock import patch
+from zipfile import ZipFile
+
+import candidate_packs as audit
+import candidate_project as project
+import candidate_receipt as receipt
+
+
+class CandidatePacks(unittest.TestCase):
+    def setUp(self):
+        self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.git = self.home / 'repo'
+        subprocess.run(['git', 'init', '-q', '--template=', self.git], check=True)
+        for path in ('LICENSE', project.GUIDE, '.github/workflows/rust-candidate-windows.yaml'):
+            dest = self.git / path
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text('name: windows-project-sources-' if path.endswith('yaml') else path)
+        subprocess.run(['git', 'add', '.'], cwd=self.git, check=True)
+        subprocess.run(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                        '-c', 'commit.gpgsign=false', 'commit', '-qm', 'candidate'], cwd=self.git, check=True)
+        for module in (project.kit, project.input_set, receipt):
+            self.enterContext(patch.object(module, 'ROOT', self.git))
+        self.revision = project.head()
+        self.assertEqual(len(receipt.expected_names(self.revision)), 23)
+        stage = self.home / 'stage'
+        stage.mkdir()
+        project.kit.git_objects(stage, self.revision)
+        self.pack = (stage / 'project.pack').read_bytes()
+        (stage / 'REVISION.txt').write_text(self.revision + '\n')
+        (stage / 'LICENSE').write_text('LICENSE')
+        (stage / 'README.md').write_text(project.GUIDE)
+        (stage / 'inputs.json').write_bytes(b'{}')
+        self.enterContext(patch.object(project, 'PLAN', project.digest(b'{}')))
+        (stage / 'SHA256SUMS').write_bytes(project.sums(stage))
+        self.records = {}
+        self.write(receipt.PROJECT, {f.name: f.read_bytes() for f in stage.iterdir()})
+        self.windows(1)
+        self.linux('x86_64')
+        self.linux('aarch64-experimental')
+
+    def write(self, kind, contents):
+        path = self.home / f'{kind}-{self.revision}.zip'
+        with ZipFile(path, 'w') as archive:
+            for name, value in contents.items():
+                archive.writestr(name, value)
+        self.records[kind] = dict(archive=path.name, run=1, id=len(self.records) + 1,
+                                  sha256=project.digest(path.read_bytes()), bytes=path.stat().st_size)
+
+    @staticmethod
+    def add(archive, name, data):
+        entry = tarfile.TarInfo(name)
+        entry.size = len(data)
+        archive.addfile(entry, io.BytesIO(data))
+
+    def windows(self, copies):
+        output = io.BytesIO()
+        with tarfile.open(fileobj=output, mode='w') as archive:
+            self.add(archive, 'inputs/artifacts/windows/example.crate', b'input')
+            for _ in range(copies):
+                self.add(archive, 'project.pack', self.pack)
+        self.write('windows-x64-sources', {'windows-x64-sources.tar': output.getvalue()})
+
+    def linux(self, arch, *, different=False, wrong_revision=False, bad_notebook=False,
+              dependency=b'input', folder='cache'):
+        experimental = arch != 'x86_64'
+        label = 'arm64' if experimental else 'x64'
+        portable = f'immich-folder-watch-linux-{label}.tar.gz'
+        bundle = 'immich-folder-watch.flatpak'
+        tar, flatpak = label.encode(), arch.encode()
+        build = dict(revision='0'*40 if wrong_revision else self.revision, experimental=experimental,
+                     portableSha256=project.digest(tar), bundleSha256=project.digest(flatpak))
+        raw = json.dumps(build).encode()
+        original = io.BytesIO()
+        with tarfile.open(fileobj=original, mode='w') as archive:
+            self.add(archive, f'artifacts/{folder}/example.crate', dependency)
+        files = {'originals.tar': original.getvalue(), 'native-packages.txt': b'packages', 'project.pack': self.pack}
+        sums = {**files, 'portable/' + portable: tar, 'flatpak/' + bundle: flatpak, 'flatpak/build.json': raw}
+        files['SHA256SUMS'] = ''.join(f'{project.digest(data)}  {key}\n' for key, data in sums.items()).encode()
+        if different:
+            files['originals.tar'] = b'changed'
+        self.write('rust-linux-inputs-' + arch, {'candidate/' + name: data for name, data in files.items()})
+        self.write('rust-portable-' + arch, {portable: tar})
+        self.write('rust-flatpak-' + arch, {bundle: flatpak, 'build.json': raw})
+        if not experimental:
+            notebook = dict(revision=self.revision, target='x86_64-unknown-linux-gnu',
+                            executableSha256=project.digest(b'notebook'))
+            self.write('desktop-consumer-linux-x64', {'job-notebook': b'changed' if bad_notebook else b'notebook',
+                                                      'consumer-compiler.json': json.dumps(notebook)})
+
+    def check(self):
+        return audit.audit(self.revision, self.home, self.records)
+
+    def test_command_binds_all_23_archives_before_printing_the_receipt(self):
+        listing = self.git / 'docs/rust' / f'candidate-{self.revision[:8]}.sha256'
+        listing.parent.mkdir(parents=True)
+        lines, paths = [], []
+        for run, kinds in enumerate((receipt.WINDOWS, receipt.LINUX), 1):
+            entries = []
+            for kind in sorted(kinds):
+                if kind not in self.records:
+                    self.write(kind, {'synthetic': kind})
+                record = self.records[kind]
+                source = kind == receipt.PROJECT or kind.startswith('rust-linux-inputs-')
+                entries.append(dict(name=record['archive'][:-4], id=len(lines) + 1, expired=False,
+                                    workflow_run=dict(id=run, head_branch='rewrite/rust', head_sha=self.revision,
+                                                      repository_id=receipt.REPOSITORY,
+                                                      head_repository_id=receipt.REPOSITORY),
+                                    created_at='2026-12-01T10:00:00Z',
+                                    expires_at='2026-12-15T10:00:00Z' if source else '2026-12-14T10:00:00Z',
+                                    digest='sha256:' + record['sha256'], size_in_bytes=record['bytes']))
+                lines.append(record['sha256'] + '  ' + record['archive'])
+            paths.append(str(self.home / f'run-{run}.json'))
+            Path(paths[-1]).write_text(json.dumps(dict(total_count=len(entries), artifacts=entries)))
+        listing.write_text('\n'.join(lines) + '\n')
+        report = self.home / 'report.json'
+        command = ['receipt', self.revision, str(self.home), *paths, '--require-unexpired', '--project-report', str(report)]
+        with patch.object(sys, 'argv', command), patch.object(sys, 'stdout', io.StringIO()) as output:
+            receipt.main()
+            self.assertEqual(set(json.loads(output.getvalue())), receipt.WINDOWS | receipt.LINUX)
+        self.assertEqual(len(json.loads(report.read_bytes())['sources']), 4)
+        with patch.object(sys, 'argv', command[:-2]), patch.object(audit, 'audit', side_effect=ValueError('bad pack')), \
+                patch.object(sys, 'stdout', io.StringIO()) as output:
+            with self.assertRaisesRegex(ValueError, 'bad pack'):
+                receipt.main()
+            self.assertEqual(output.getvalue(), '')
+
+    def test_all_four_project_downloads_restore_the_same_tree(self):
+        report = self.check()
+        self.assertEqual(len(report['sources']), 4)
+        self.assertEqual(report['tree'], project.kit.git('rev-parse', 'HEAD^{tree}').decode().strip())
+        self.records.pop(receipt.PROJECT)
+        self.assertEqual(len(self.check()['sources']), 3)
+
+    def test_only_one_windows_pack_is_allowed(self):
+        for copies in (0, 2):
+            self.windows(copies)
+            with self.assertRaisesRegex(ValueError, 'Windows project'):
+                self.check()
+
+    def test_even_freshly_digested_zips_must_agree_with_their_sources(self):
+        self.linux('aarch64-experimental', different=True)
+        with self.assertRaisesRegex(ValueError, 'Linux inputs'):
+            self.check()
+        self.linux('aarch64-experimental', wrong_revision=True)
+        with self.assertRaisesRegex(ValueError, 'Flatpak'):
+            self.check()
+        self.linux('x86_64', bad_notebook=True)
+        with self.assertRaisesRegex(ValueError, 'Notebook'):
+            self.check()
+
+    def test_consistent_local_manifest_cannot_override_the_other_architecture(self):
+        self.linux('aarch64-experimental', dependency=b'changed')
+        with self.assertRaisesRegex(ValueError, 'Different dependency'):
+            self.check()
+        self.linux('aarch64-experimental', folder='other')
+        with self.assertRaisesRegex(ValueError, 'Different Linux input paths'):
+            self.check()
+
+    def test_duplicate_cache_copies_must_be_identical_at_distinct_paths(self):
+        for folder, data in [('other', b'a'), ('other', b'b'), ('cache', b'a')]:
+            source = io.BytesIO()
+            with tarfile.open(fileobj=source, mode='w') as archive:
+                self.add(archive, 'artifacts/cache/archive', b'a')
+                self.add(archive, f'artifacts/{folder}/archive', data)
+            source.seek(0)
+            if folder == 'other' and data == b'a':
+                result = audit.inputs(source)
+                self.assertEqual((result['paths'], result['names']), (2, 1))
+            else:
+                with self.assertRaises(ValueError):
+                    audit.inputs(source)
+
+    def test_archive_replaced_after_receipt(self):
+        self.records['windows-x64-sources']['sha256'] = 'f' * 64
+        with self.assertRaisesRegex(ValueError, 'Different source ZIP'):
+            self.check()

@@ -33,6 +33,11 @@ For [all 818 Windows program listings](candidate-source-clocks.md)
 check the 50 early uploads and six missing references first. Combining
 multiple partial time intervals does not demonstrate actual access.
 
+For the [476 Linux programs](candidate-project-receipts.md#which-copies-need-attention)
+review the 34 later expiries across twelve revisions first. Record
+independent access and delivery evidence even for the 441 combined
+windows. Preserve the mixed first download separately.
+
 ## Match Windows installer listings to sources and media
 
 The [offline index](../../tools/rust-qa/prototype/offline/operator_msi.py)

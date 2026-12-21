@@ -120,7 +120,9 @@ def originals(verified, revision):
     if not listing.exists():
         listing = verified.parent/'checks/archives.sha256'
     lines = listing.read_text().splitlines()
-    require(candidate_receipt.complete(records) and sorted(lines) == sorted(
+    require(candidate_receipt.complete(records, revision)
+            and all(row['archive'] == f'{kind}-{revision}.zip' for kind, row in records.items())
+            and sorted(lines) == sorted(
         r['sha256'] + '  ' + r['archive'] for r in records.values()), 'Incomplete or inconsistent Actions list')
     used = {}
 

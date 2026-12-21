@@ -1,9 +1,13 @@
 """Private project handoff with synthetic Git repositories and no downloads."""
+import json
 from pathlib import Path
+import stat
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+import zipfile
 
 import candidate_project as project
 
@@ -36,6 +40,102 @@ class CandidateProject(unittest.TestCase):
         subprocess.run(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
                         '-c', 'commit.gpgsign=false', 'commit', '-qm', subject], cwd=self.git, check=True)
         return subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=self.git, text=True).strip()
+
+    def package(self, *, attributes=None, replacement='LICENSE', extra=None):
+        self.archive = self.home / f'{project.PROJECT}-{self.revision}.zip'
+        self.destination = self.home / 'recipient'
+        with zipfile.ZipFile(self.archive, 'w', compression=zipfile.ZIP_DEFLATED) as output:
+            for path in self.out.iterdir():
+                if path.name == 'LICENSE':
+                    if replacement is None:
+                        continue
+                    info = zipfile.ZipInfo(replacement)
+                    if attributes is not None:
+                        info.create_system, info.external_attr = attributes
+                    output.writestr(info, path.read_bytes())
+                else:
+                    output.write(path, path.name)
+            if extra:
+                output.writestr(extra, b'other')
+        return dict(archive=self.archive.name, id=1, run=2, bytes=self.archive.stat().st_size,
+                    sha256=project.digest(self.archive.read_bytes()))
+
+    def test_import_needs_no_previous_git_history_or_network(self):
+        project.prepare(self.revision, self.out)
+        for attributes in ((0, 0x20), (3, 0o600 << 16), (3, 0o100644 << 16)):
+            row = self.package(attributes=attributes)
+            dest = self.home / str(attributes[1])
+            with self.subTest(attributes=attributes), patch.object(project.input_set, 'ROOT', self.home), \
+                    patch.object(project.kit, 'ROOT', self.home), patch.object(project.inputs, 'fetch') as download:
+                project.restore(self.archive, self.revision, row, dest)
+                self.assertEqual({p.name: p.read_bytes() for p in dest.iterdir()},
+                                 {p.name: p.read_bytes() for p in self.out.iterdir()})
+                download.assert_not_called()
+                with self.assertRaisesRegex(ValueError, 'fresh'):
+                    project.restore(self.archive, self.revision, row, dest)
+
+    def test_receipt_must_bind_the_original_zip_and_full_revision(self):
+        project.prepare(self.revision, self.out)
+        row = self.package()
+        for change in (dict(id=0), dict(id=True), dict(run=-1), dict(run='2'), dict(bytes=True),
+                       dict(bytes=row['bytes'] + 1), dict(archive='other.zip'), dict(sha256='0' * 64)):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                project.restore(self.archive, self.revision, dict(row, **change), self.destination)
+        for revision in (self.first, self.revision[:8]):
+            with self.assertRaises(ValueError):
+                project.restore(self.archive, revision, row, self.destination)
+        self.assertFalse(self.destination.exists())
+
+    def test_receipt_rejects_repeated_ids_keys_and_other_windows_runs(self):
+        verified = self.home / 'verified.json'
+        row = dict(id=1, run=2)
+        verified.write_text(json.dumps({project.PROJECT: row}))
+        self.assertEqual(project.receipt_row(verified), row)
+        for other in (dict(id=1, run=2), dict(id=3, run=4)):
+            verified.write_text(json.dumps({project.PROJECT: row, 'windows-support-x64': other}))
+            with self.assertRaises(ValueError):
+                project.receipt_row(verified)
+        verified.write_text('{"windows-project-sources":{"id":1,"id":2}}')
+        with self.assertRaisesRegex(ValueError, 'Duplicate'):
+            project.receipt_row(verified)
+
+    def test_import_requires_six_exact_regular_files(self):
+        project.prepare(self.revision, self.out)
+        for options in (dict(replacement='../LICENSE'), dict(replacement=None), dict(extra='unrelated'),
+                        dict(attributes=(0, 0x10)), dict(attributes=(0, 0x400)),
+                        dict(attributes=(3, stat.S_IFLNK << 16)), dict(attributes=(3, stat.S_IFIFO << 16))):
+            row = self.package(**options)
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                project.restore(self.archive, self.revision, row, self.destination)
+            self.assertFalse(self.destination.exists())
+        with self.assertWarns(UserWarning):
+            row = self.package(extra='LICENSE')
+        with self.assertRaisesRegex(ValueError, 'entries'):
+            project.restore(self.archive, self.revision, row, self.destination)
+        self.assertFalse(self.destination.exists())
+
+    def test_recomputed_manifest_does_not_override_the_restored_git_tree(self):
+        project.prepare(self.revision, self.out)
+        (self.out / 'README.md').write_bytes(b'different guide')
+        (self.out / 'SHA256SUMS').write_bytes(project.sums(self.out))
+        row = self.package()
+        with self.assertRaisesRegex(ValueError, 'Different README'):
+            project.restore(self.archive, self.revision, row, self.destination)
+        self.assertFalse(self.destination.exists())
+        with patch.object(project, 'check_pack', side_effect=ValueError('bad pack')):
+            with self.assertRaisesRegex(ValueError, 'bad pack'):
+                project.restore(self.archive, self.revision, row, self.destination)
+        self.assertFalse(self.destination.exists())
+
+    def test_restore_command_rejects_an_unrelated_receipt_before_import(self):
+        verified = self.home / 'verified.json'
+        verified.write_text('{}')
+        result = subprocess.run([sys.executable, '-IB', project.__file__, 'restore', self.revision,
+                                 verified, self.home / 'unused.zip', self.out],
+                                cwd=self.home, text=True, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Missing project receipt', result.stderr)
+        self.assertFalse(self.out.exists())
 
     def test_one_commit_can_recover_the_patch_without_history(self):
         project.prepare(self.revision, self.out)

@@ -1,5 +1,28 @@
 # Project Status
 
+## Source receipts after 18d3aa6f
+
+**Keep `e2845a6c` for native acceptance and RI-AC09 open.**
+The [download checks](rust/candidate-project-receipts.md) now use
+the actual workflow revision. A shortened new listing cannot pass as
+a historical set. Check the five Linux programs against their respective
+targets and verify the early Windows ZIP before importing it. Review
+34 historical Linux listings that outlasted every same-revision input
+and the earlier 56 Windows cases. Verify actual access separately.
+
+The 150 original ZIP digests and fresh listing records agreed across
+seven transfers. All 21 embedded Git packs and 35 Linux outputs passed
+the recorded comparisons. The private evidence ZIP
+`IFW-18d3aa6f-source-receipts.zip` has SHA-256
+`78ca21a2dc51967c513c85d194d29bf93dfeb6648d78d886ab188b852d35d369`.
+Two Python versions matched on the Linux timing and project reports.
+The disconnected suites ran 532 offline (six skipped), 800 MSI,
+11 pxfm and 21 focused checks per Python version. Windows tools ran
+304 (three skipped), workflow checks 37 and portable checks 29.
+The frozen Cloud check passed with the existing hyper-util and egui
+warnings. No private hosted candidate, independent third-party access,
+operator grants, Windows installation or GNOME test was established.
+
 ## Windows project recovery after c16af7bb
 
 The private Windows prerequisite now verifies one Git tree and 486

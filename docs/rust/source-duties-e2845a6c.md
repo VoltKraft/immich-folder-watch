@@ -10,6 +10,8 @@ by this assessment.
 
 For subsequent authorized builds, verify [project recovery](../../tools/rust-qa/prototype/offline/candidate-project.md)
 before both native jobs and compare the [actual download intervals](candidate-access-e2845a6c.md#retention-for-new-candidate-runs).
+Use the [project and delivery checks](candidate-project-receipts.md)
+to verify the early ZIP and both Linux architectures.
 Repeat the [recipient trial](windows-project-recovery.md) and retain
 the complete corresponding sources separately. Neither upstream URLs
 nor a short-lived internal download establish continuing recipient access.

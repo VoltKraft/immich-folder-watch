@@ -5,8 +5,16 @@ and Windows runs has 23 downloads. For Windows obtain the original
 `windows-project-sources-<sha>` ZIP and check its byte count and SHA-256
 against the authenticated listing and a separately trusted candidate
 manifest. Record run ID, attempt, recipient access, creation and expiry.
-Check for duplicate names and unexpected members before extraction.
-Extract the six regular files into a fresh private directory. Keep the
+Use the offline import in docs/rust/candidate-project-receipts.md.
+With the trusted observer checkout, authenticated receipt, original
+ZIP and a fresh destination use the following command.
+
+```bash
+python3 -IB tools/rust-qa/prototype/offline/candidate_project.py restore \
+  "$REVISION" "$VERIFIED_JSON" "$ZIP" "$PROJECT"
+```
+
+Expect six regular files after a successful check. Keep the
 ZIP itself outside. Obtain the full trusted product commit separately.
 
 ## Restore one project tree
