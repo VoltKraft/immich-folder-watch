@@ -31,14 +31,14 @@ def sources(archive):
     return {k.removeprefix('dutil/'): v for k, v in files.items() if k.endswith('.h') or k == 'dutil/locutil.cpp'}
 
 
-def object_digest(raw):
-    """Expect ordinary x64 COFF with code, including the /Gy .text$ contributions."""
+def object_digest(raw, arch='x64'):
+    """Expect ordinary COFF for the specified target with code, including the /Gy .text$ contributions."""
     if len(raw) < 20:
         raise ValueError('Truncated COFF object')
     machine, count, _, symbols, entries, optional = struct.unpack_from('<HHIIIH', raw)
     first = 20 + count * 40
-    if machine != native.MACHINES['x64'] or optional or first > len(raw):
-        raise ValueError('Invalid x64 COFF object header')
+    if machine != native.MACHINES[arch] or optional or first > len(raw):
+        raise ValueError('Invalid COFF object header for ' + arch)
     strings = b''
     if symbols or entries:
         start = symbols + entries * 18

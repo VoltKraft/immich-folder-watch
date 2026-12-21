@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/rust-wix-sdk-source.yaml'
       - 'tools/rust-qa/prototype/msi/wix_native_probe.py'
+      - 'tools/rust-qa/prototype/msi/wix_header_trial.py'
+      - 'tools/rust-qa/prototype/msi/wix_locale_trial.py'
       - 'tools/rust-qa/prototype/msi/wix_burn*.py'
       - 'tools/rust-qa/prototype/msi/wix_sdk_*.py'
       - 'tools/rust-qa/prototype/msi/wix_microsoft*.py'
@@ -69,7 +71,7 @@ jobs:
             6.0.428
             10.0.401
 
-      - name: Check both SDK layouts and bind two inert fixtures without validation prose
+      - name: Compare edited WiX sources, check both layouts and bind inert fixtures
         shell: pwsh
         run: |
           python -IB -m unittest discover -s tools/rust-qa/prototype/msi -p 'wix_*test.py'
@@ -78,7 +80,7 @@ jobs:
           $dotnet = Split-Path (Get-Command dotnet.exe).Source
           $options = @()
           if ('${{ matrix.layout }}' -eq 'fixture') { $options += '--bind-fixtures' }
-          python -IB tools/rust-qa/prototype/msi/wix_sdk_notices.py $tar $dotnet $env:VSROOT @options > sdk.json
+          python -IB tools/rust-qa/prototype/msi/wix_sdk_comments.py $tar $dotnet $env:VSROOT @options > sdk.json
           if ($LASTEXITCODE) { throw 'Private SDK compilation failed' }
           Get-Content sdk.json -Raw | ConvertFrom-Json | Select-Object sourceRevision, sdkExecuted, msiBuilt, signed
 

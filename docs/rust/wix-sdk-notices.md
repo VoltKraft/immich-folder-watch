@@ -2,7 +2,8 @@
 
 **Keep these diagnostics separate from the two product bindings.**
 The [SDK workflow](../../.github/workflows/rust-wix-sdk-source.yaml)
-now uses the [notice-preserving entry point](../../tools/rust-qa/prototype/msi/wix_sdk_notices.py).
+uses the [comment comparison](#hosted-comment-comparison) around
+the [notice-preserving builder](../../tools/rust-qa/prototype/msi/wix_sdk_notices.py).
 The [e2845a6c product receipts](wix-sdk-offline-e2845a6c.md)
 and their pinned 179-file package remain unchanged. The diagnostic
 cannot export the package. Its only persistent outputs are two JSON
@@ -180,6 +181,32 @@ This evidence establishes no right to transfer the tools or host
 software. Private `IFW-95b9a891-wix-diagnostics.zip` has SHA-256
 `b184ce647da740ea895ccf52bfe3865fefbfd17ed8bace5c0266246d4eff3dc9`.
 
+## Hosted comment comparison
+
+The [diagnostic wrapper](../../tools/rust-qa/prototype/msi/wix_sdk_comments.py)
+uses the pinned upstream TAR in both disposable jobs. It modifies only
+the staged copies described in the [header review](wix-header-comments.md).
+The source digest still identifies the upstream TAR. Require the
+additional `commentTrial` record to establish which edits were tested.
+
+- Check the Roslyn response file for the single PatchInterop.cs input
+  and new standard assembly output. Remove 51 ordinary comments before
+  compilation. Compare the output to the pinned managed record.
+- For x86, x64 and ARM64 compile the original DUtil sources, check the
+  machine and code section of locutil.obj, then delete that object.
+  Remove three ordinary comments from locutil.cpp. Run the same compiler
+  command in the same directory. Require a fresh, byte-identical object
+  before library creation. Record both hashes per target.
+- Retain the existing corrected SDK and fixture checks. Only the two
+  JSON files may leave each job. Keep the compiler, object files,
+  packages and synthetic installers inside the disposable build.
+  Never install the synthetic targets.
+
+This comparison uses the original texts and modified configuration.
+It cannot demonstrate acquisition of the [edited ZIP](wix-edited-texts.md),
+the original product configuration, receipt by an independent party,
+rights to earlier downloads or an authorized local product build.
+
 ## Repeat and verify
 
 Use the pinned WiX TAR, authorized Windows x64 build host, Visual Studio
@@ -198,9 +225,9 @@ $qa = 'tools/rust-qa/prototype/msi'
 New-Item -ItemType Directory -Path $out | Out-Null
 python -IB -m unittest discover -s $qa -p 'wix_*test.py'
 if ($LASTEXITCODE) { throw 'Diagnostic controls' }
-python -IB "$qa/wix_sdk_notices.py" $tar $dotnet $vs > "$out/full.json"
+python -IB "$qa/wix_sdk_comments.py" $tar $dotnet $vs > "$out/full.json"
 if ($LASTEXITCODE) { throw 'Full SDK' }
-python -IB "$qa/wix_sdk_notices.py" $tar $dotnet $vs --bind-fixtures > "$out/fixture.json"
+python -IB "$qa/wix_sdk_comments.py" $tar $dotnet $vs --bind-fixtures > "$out/fixture.json"
 if ($LASTEXITCODE) { throw 'Reduced SDK' }
 ```
 
@@ -208,7 +235,9 @@ To check an authenticated pair from Actions, verify each downloaded
 ZIP against its GitHub artifact digest first. Use private subdirectories
 `full` and `fixture` of `reports`, each containing only `host.json`
 and `sdk.json`. From the matching LF observer checkout on Linux use
-Bash and Python 3.12 or 3.13. The verifier requires both hosted tool
+Bash and Python 3.12 or 3.13. For the historical runs through `95b9a891` use
+`wix_sdk_notices` in place of `wix_sdk_comments` in all three commands.
+The verifier requires both hosted tool
 records and rejects old receipts, mixed layouts or different compiler
 inputs.
 
@@ -219,7 +248,7 @@ import json, sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 import private_receipts as control
-import wix_sdk_notices as trial
+import wix_sdk_comments as trial
 layouts = []
 for name in ('full', 'fixture'):
     folder = Path(sys.argv[2]) / name

@@ -119,7 +119,7 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         self.assertEqual(re.findall(r"https://\S+", source), [
             "https://codeload.github.com/wixtoolset/wix/tar.gz/b3f340393117094a75ea8ced77f2357e4aa095e7'"])
         digest = "9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30"
-        build = source.index("python -IB tools/rust-qa/prototype/msi/wix_sdk_notices.py ", source.index("jobs:"))
+        build = source.index("python -IB tools/rust-qa/prototype/msi/wix_sdk_comments.py ", source.index("jobs:"))
         self.assertLess(source.index(digest), build)
         self.assertLess(build, source.index("actions/upload-artifact"))
         self.assertEqual(source.count("actions/upload-artifact"), 1)

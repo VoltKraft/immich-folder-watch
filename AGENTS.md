@@ -122,7 +122,10 @@ before binding and [compare the validation fields and residual text](docs/rust/w
 on both products. Keep the original SDK receipts with their own revisions.
 For [configuration notice diagnostics](docs/rust/wix-sdk-notices.md)
 check the three Framework configurations and both synthetic targets
-with `wix_sdk_notices.py`. Preserve the product builder and its pins
+with `wix_sdk_notices.py`. For the [hosted comment comparison](docs/rust/wix-sdk-notices.md#hosted-comment-comparison)
+use `wix_sdk_comments.py` to check the changes and fresh DUtil objects
+on all three targets. Keep the hosted full TAR distinct from the
+edited recipient ZIP. Preserve the product builder and its pins
 for the original replay. For the [corrected offline comparison](docs/rust/recipient-notices-e2845a6c.md)
 check both projections separately and limit product binding to the
 disconnected local x64 VM. Keep only the report and log.
