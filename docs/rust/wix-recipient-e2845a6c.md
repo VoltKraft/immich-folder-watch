@@ -9,6 +9,10 @@ The exact MSVC helper rebuild, execution and binding remain untested
 for this direct selection. The [179-file SDK](wix-sdk-build.md#product-binding)
 and [operator review](wix-operator-e2845a6c.md) still govern the candidate.
 
+Use the [upstream recipe](wix-upstream-e2845a6c.md) for the two source
+ZIPs and alternative native helper without an existing producer kit.
+Check [acquisition rights](wix-nuget-e2845a6c.md#service-and-package-terms)
+before obtaining packages for either managed build.
 For a separate build without any Windows SDK support DLLs use the
 [NuGet procedure](wix-nuget-e2845a6c.md#disconnected-linux-trial).
 Its compiler differs in eleven files.

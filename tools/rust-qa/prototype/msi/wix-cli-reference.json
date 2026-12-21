@@ -1,0 +1,51 @@
+{
+  "bindings": {
+    "count": 32,
+    "metadataSha256": "2b7577e546923390c45512437344ff259f41377fd461b26de8fc4d8b6168d70c",
+    "newerLocalVersions": {
+      "System.Buffers": "4.0.5.0",
+      "System.Collections.Immutable": "9.0.0.0",
+      "System.Memory": "4.0.5.0",
+      "System.Runtime.CompilerServices.Unsafe": "6.0.3.0",
+      "System.Text.Encodings.Web": "10.0.0.12",
+      "System.Text.Json": "10.0.0.12",
+      "System.Threading.Tasks.Extensions": "4.2.4.0"
+    }
+  },
+  "originalHost": {
+    "Microsoft.Bcl.AsyncInterfaces.dll": "1009baea2f1a87f37530a1eecedbe1e7f42227df8ca9775799bf403cee022325",
+    "Newtonsoft.Json.dll": "126456c5f11ef0401b87903a24ac802abbb9742e1889e8cebaacb68a9952a270",
+    "NuGet.Common.dll": "1406336b9265fd6db7bea413c1bd2ecda554fb0014820406901060dfe65e14a5",
+    "NuGet.Configuration.dll": "2452191c3948204991ee632ef55f8f4f03da9f0c1e03592a5dbaaf2584293b58",
+    "NuGet.Credentials.dll": "e45982d3892b4414df38fc7e161d8f27cbc72ce13983609795d1a6d775005cd0",
+    "NuGet.Frameworks.dll": "2b0bfc86327c3e027b661f89cbfb30f435dc12ce77c60ff90036b9aad0204278",
+    "NuGet.Packaging.dll": "7ccf5cc3f86cb23cb90cd95845688012995f5db6c133c3364fe102a5c7a8eaaf",
+    "NuGet.Protocol.dll": "792b37fe1b923a57e4e5ee6ec26fa075043eb0d86d65748c6e8b4fcdda18932d",
+    "NuGet.Versioning.dll": "191fbe149bfbc134bc231cbfdee03356ae3f6aebde391b1f2d614900e47c2e15",
+    "System.Buffers.dll": "2d78d770c9cb997199154ae8c018b9f1d1efbc86729f7264dde6dbad2a12cac3",
+    "System.Collections.Immutable.dll": "77d705fe51f224d77b25fc06ede39e2921f08b46a961a027d6ee49a4bb19c127",
+    "System.IO.FileSystem.AccessControl.dll": "e6026501ad4056ff2f1655b0afdfe8923bc6e8fbad67e1e9ef56e3002f49fbb9",
+    "System.IO.Pipelines.dll": "eb4d58a1769115fe6452437fa0e5e0bc22e140366d67e688b81d1dc8f61ec74a",
+    "System.Memory.dll": "d5e8e4866f9cfa66f7765660f84b210198893e55335487afe5ebda342c0e913d",
+    "System.Numerics.Vectors.dll": "20c2fa81b8c70d651099d762954f285fd4f942e63b2d7217c145dab8d4b2f4c9",
+    "System.Reflection.Metadata.dll": "8fc17840e7b7db173e84fc6c7daaf92441069b83a07b2cb054599e7dd36ab86b",
+    "System.Runtime.CompilerServices.Unsafe.dll": "08cbd7278b66f1e68425a82d4b97181a4130d93e3dd91831407aba7212ccdacf",
+    "System.Text.Encoding.CodePages.dll": "06563c2ccdae146a34b1c640595848962ccdbf1955bd18f8cb6340c26b4d2eed",
+    "System.Text.Encodings.Web.dll": "2ca6caee74e5e7c3714ed8284970813befaba446fc82e17d9d07397eed8d93d7",
+    "System.Text.Json.dll": "8bc0e77a67553d9b16eee8981365f1b13d9de714a540cef1051daf0d1a392eba",
+    "System.Threading.Tasks.Extensions.dll": "af4e13ef418fd89b432de20cd1dfb7fa10a7179c8dd049c9856316e50c5949ca",
+    "WixToolset.Converters.dll": "4bace03d03ba0cc8d63b3b08f5d0a59d36aefbcd6464f4eadad962fe5be09d37",
+    "WixToolset.Core.Burn.dll": "d71908c622594894347fa104e3691cf28b02240043c0279359814ab1e9f12f38",
+    "WixToolset.Core.ExtensionCache.dll": "6978528651f703f10cff7e6259c925a8ec2eb63b103d604fd0ecb56574777608",
+    "WixToolset.Core.Native.dll": "20d1df1e1dea0ff49bb92031b6f311e3e0eb03b6ef30be0f8cd7338a70a36005",
+    "WixToolset.Core.WindowsInstaller.dll": "924f9f9652635a79867ab5ff7f87e84d8408b65ab5f95997c3a95a67834a034a",
+    "WixToolset.Core.dll": "d56005e61ee4642a9645b57c89e8865971d6feee7663a1f984cd356b66f5e62c",
+    "WixToolset.Data.dll": "fc6df6fd05468f5b99b6f5dc03ea2e7c75eadc8be763c1d569190028aea65242",
+    "WixToolset.Dtf.Resources.dll": "c6f9ab4872608804b249ab237a36a6d52b28d88dcc67ef4e5a647481fc3e999e",
+    "WixToolset.Extensibility.dll": "d9a06551edd6130bdf105822923f0082f6d0371eb6c786f3229ac00ebd1c27db",
+    "WixToolset.Versioning.dll": "407d2afb6f62033b7ebbc61396f90ce292952858e6db968802e6dbb8f0b64e5f",
+    "wix.exe": "0f599b3d398ff2be1909fe57c130c52faa6ffe89d3cb6fa0ab249dc7f8432d72",
+    "wix.exe.config": "2d7ceacc4d53f492ae6b052f041682dfb042bb3b3b739dbe1cebd6043b4717cf",
+    "wixnative.exe": "88ea9573c965ea88c9476aea2da27fb34c7ebbf6e5e5f7852e7b7cf9c48b6db4"
+  }
+}

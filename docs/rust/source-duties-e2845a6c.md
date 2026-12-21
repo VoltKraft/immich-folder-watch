@@ -15,6 +15,12 @@ For the [six Windows gaps](candidate-donors-e2845a6c.md), pair each
 historical Git tree with its authenticated external inputs. Include the
 [separate Util review](wix-util-sources-e2845a6c.md) for earlier releases.
 
+The [disconnected WiX rehearsal](wix-upstream-e2845a6c.md) removes
+the need for the producer's text selection ZIPs. It covers both source
+sets and the alternative native helper. The original SDK, recipient's
+rights to [managed build inputs](wix-nuget-e2845a6c.md#service-and-package-terms)
+and independent product rebuild still need separate evidence.
+
 ## Who could obtain a copy
 
 GitHub reported repository ID `1152889808` as public during this review.

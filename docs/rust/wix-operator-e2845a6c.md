@@ -14,7 +14,13 @@ confirms identical support libraries for the original compiler and
 the LLVM-MinGW trial with Windows support. Keep the 19 Windows SDK files and two matching NuGet files
 under their own terms. The [additional NuGet build](wix-nuget-e2845a6c.md)
 uses 14 MIT and seven Apache-2.0 library packages. Preserve the terms
-and verify operator acceptance. No trial authorizes shipping the tools.
+and check [service terms and authority](wix-nuget-e2845a6c.md#service-and-package-terms).
+No trial authorizes shipping the tools.
+
+The [upstream reconstruction](wix-upstream-e2845a6c.md) now reproduces
+both text ZIPs from public inputs and pinned recipes without requiring
+a product archive or NuGet package. Preserve the original evidence,
+including the exact generator changes, for each earlier artifact.
 
 The [direct CLI source trial](wix-recipient-e2845a6c.md) now avoids the
 icon and DTF errors, restores the configuration notice and reproduces all

@@ -56,8 +56,8 @@ Roslyn CS1701 remain. Check compression binding in the VM.
   identify any changed files and review trademark and patent conditions.
 - Of the 21 support packages, five maintenance and seven NuGet packages flag
   `requireLicenseAcceptance`. Check the actual terms and operator
-  authorization before deployment. No agreement, purchase or waiver
-  was made. The private notice directory contains 41 texts plus
+  authorization for the service and each package separately.
+  The private notice directory contains 41 texts plus
   `review.json` and no programs. Keep it separate from the application.
 - The [reference pack and tool terms](wix-microsoft.md#windows-net-and-nuget),
   [WiX sources and MS-RL](wix-operator-e2845a6c.md#two-different-source-obligations),
@@ -66,6 +66,83 @@ Roslyn CS1701 remain. Check compression binding in the VM.
   still need their own records. Supply recipients with the actual build
   sources and adaptations under the applicable terms. A substitute
   compiler cannot establish the rights to an earlier copy.
+
+## Service and package terms
+
+**Check the acquisition route before accessing the service or using
+the files.** The [NuGet.org terms](https://www.nuget.org/policies/Terms)
+reviewed on December 21, 2026 say “Last Updated December 2026”.
+Section 1 includes NuGet APIs and treats access or use as agreement.
+Section 10(a) addresses authority to act for an entity. No explicit
+acceptance event was recorded here. This cannot establish that no
+agreement applies.
+
+The last sentence of §2(e) includes NuGet in “Offering(s)”. Section 3
+restricts importing, installing or using offerings published by
+Microsoft, GitHub or affiliates to the in-scope products and services.
+Section 1 names Visual Studio, Visual Studio Code, GitHub Codespaces,
+Azure DevOps, Azure DevOps Server and successors. Standalone WiX
+and GitHub Actions are not named there. The same section distinguishes
+third-party offerings. Verify the actual publisher and governing
+agreements for each acquisition. An author field alone cannot identify
+the publisher. The 23 manifests name Microsoft 22 times and James
+Newton-King once.
+
+Record the entity, authority, access date, channel, applicable terms
+at that date, publisher, build environment and intended use. Include
+past hosted downloads and caches, both reference packs and the two
+NuGet libraries in the original compiler. Determine whether the
+restriction applies to this use and whether a separate grant covers it.
+Obtain a documented determination before relying on the route. This
+review establishes neither compliance nor a breach. An MIT or Apache
+grant on code does not settle separate service conditions.
+
+The [public dotnet feed](https://feeds.dev.azure.com/dnceng/public/_apis/packaging/feeds/dotnet-public?includeDeletedUpstreams=true&api-version=7.1)
+appears in the [SDK configuration](https://github.com/dotnet/sdk/blob/v10.0.401/NuGet.config#L28).
+Public read access and incomplete provenance data establish neither
+direct publication nor permission for this use. Check the applicable
+[Azure agreement](https://azure.microsoft.com/en-us/support/legal/)
+and provenance before changing feeds. No feed change was made.
+
+### Reference packs and client flags
+
+The [offline inventory](../../tools/rust-qa/prototype/msi/wix_package_terms.py)
+preserves each original manifest digest and distinguishes three cases.
+The [NuSpec field](https://learn.microsoft.com/en-us/nuget/reference/nuspec#requirelicenseacceptance)
+concerns a client prompt before installation. The
+[reader](https://github.com/NuGet/NuGet.Client/blob/977537e19c6be57fead1411e6cf05f936bf1baf4/src/NuGet.Core/NuGet.Packaging/NuspecReader.cs#L563-L566)
+defaults to false. Neither the flag nor signature verification proves
+consent, a fee obligation or redistribution permission.
+
+| Manifest value | Packages |
+| --- | --- |
+| true | Seven NuGet.Client libraries and System.Buffers, Memory, Numerics.Vectors, Runtime.CompilerServices.Unsafe and Threading.Tasks.Extensions |
+| false | FileSystem.AccessControl and both reference packs |
+| Absent | Eight other support packages |
+
+- Microsoft.NETFramework.ReferenceAssemblies.net472 1.0.3 declares
+  `developmentDependency=true`. Its NuSpec links to the repository
+  license. No license text or SPDX expression is embedded. The
+  [version history](https://github.com/microsoft/dotnet/blob/9dc8690a3a93e778b4039c60aa2830fd6a389bb6/releases/reference-assemblies/README.md#L89-L93)
+  and [MIT license](https://github.com/Microsoft/dotnet/blob/9dc8690a3a93e778b4039c60aa2830fd6a389bb6/LICENSE)
+  identify © 2019 Microsoft. The [publication-day text](https://github.com/Microsoft/dotnet/blob/c3f8c705db10eed874571cef29afb069447d3985/LICENSE)
+  matched exactly. Retain that license and copyright if supplying
+  covered material. Treat this as evidence for this reference package
+  only. Check individual file notices before any transfer.
+- NETStandard.Library 2.0.3 also links to its license. Its embedded
+  [MIT text](https://github.com/dotnet/standard/blob/18a36291e48808fa7ef2d00a764ceb1ec95645a5/LICENSE.TXT)
+  and [third-party notices](https://github.com/dotnet/standard/blob/18a36291e48808fa7ef2d00a764ceb1ec95645a5/THIRD-PARTY-NOTICES.TXT)
+  matched after CRLF conversion to LF. The [opening paragraph](https://github.com/dotnet/standard/blob/18a36291e48808fa7ef2d00a764ceb1ec95645a5/THIRD-PARTY-NOTICES.TXT#L1-L10)
+  places incorporated components under Microsoft .NET Library terms
+  and describes the following upstream licenses as informational.
+  Preserve both texts. Determine which components are present and
+  reconcile the applicable terms before copying the pack. The separate
+  MIT text alone cannot settle the whole archive.
+- The build uses 19 of 237 Framework DLLs and one of 113 Standard
+  DLLs as compile references. None of the 350 hashes matched a whole
+  file in the product CLI or the two LLVM-MinGW variants. This check
+  cannot exclude smaller contributions. Keep reference files out of
+  the tool distribution. Document independent acquisition and rights.
 
 ## Prepare private inputs
 
@@ -78,7 +155,15 @@ had SHA-512 `51c8b999af9e8dd9998c9edc5944e19a90788862068acd38694e098889054ce8c23
 Allow 3 GiB of private temporary space. Use LF files at the observer
 root. Acquire inputs only on an authorized preparation host. Each
 recipient should obtain their own tools and packages. Keep this
-experiment private.
+experiment private. For the source and native steps alone use
+the [upstream recipe](wix-upstream-e2845a6c.md) without any NuGet inputs.
+
+For an already authorized offline set, point `support` at the 26
+additional files listed by `wix_nuget.py inputs`, `downloads` at the
+four files below and `framework_license` at the exact external
+[MIT text](https://raw.githubusercontent.com/Microsoft/dotnet/9dc8690a3a93e778b4039c60aa2830fd6a389bb6/LICENSE).
+The printed URLs identify the historical inputs. No download is
+performed. Use dedicated directories containing only the expected files.
 
 ```bash
 set -euo pipefail
@@ -86,27 +171,33 @@ umask 077
 m=tools/rust-qa/prototype/msi
 area=$(mktemp -d)
 extra="$area/scripts"
-support="$area/support"
-downloads="$area/downloads"
-mkdir "$extra" "$support" "$downloads"
+mkdir "$extra"
 cp "$m"/{wix_mingw.py,wix_mingw_cli.py,wix_nuget.py} "$extra/"
 python3 -IB -m unittest discover -s "$m" -p test_wix_nuget.py
 python3 -IB "$m/wix_nuget.py" inputs > "$area/inputs"
 while read -r file url digest; do
-  curl -fsSL --proto '=https' --proto-redir '=https' "$url" -o "$support/$file"
   echo "$digest  $support/$file" | sha256sum --strict -c -
 done < "$area/inputs"
-for pair in microsoft.netframework.referenceassemblies.net472/1.0.3 netstandard.library/2.0.3 \
-  system.io.filesystem.accesscontrol/5.0.0 system.text.encoding.codepages/6.0.1; do
-  file=${pair%/*}.${pair#*/}.nupkg
-  curl -fsSL --proto '=https' --proto-redir '=https' "https://api.nuget.org/v3-flatcontainer/$pair/$file" -o "$downloads/$file"
-done
+echo "d4610d405ef708b4af60529fcbe8e61ece6f8a3b9ed1988b6cd0274abd406f97  $framework_license" | sha256sum --strict -c -
 (cd "$downloads" && sha256sum --strict -c -) <<'SUMS'
 ffa0a5570a39f911399164d0581ffddef99b5e3dfbaa5f220e5ce22969bcf57c  microsoft.netframework.referenceassemblies.net472.1.0.3.nupkg
 3eb87644f79bcffb3c0331dbdac3c7837265f2cdf58a7bfd93e431776f77c9ba  netstandard.library.2.0.3.nupkg
 73d3250ca25f8fadd846f97b6eb44136ce7da25ae66cbf86d40ea84d2f32b447  system.io.filesystem.accesscontrol.5.0.0.nupkg
 ac5a4f378ce03ca55644c6c0eb96b7b820281e12ed0a3dbc170d3e3b6d513017  system.text.encoding.codepages.6.0.1.nupkg
 SUMS
+python3 -IB "$m/wix_package_terms.py" "$support" "$downloads" "$framework_license" > "$area/terms.json"
+echo "f42f02e96c22954e7b2a19e4176e7bc607a224108ab47fb9d10fcd188f2cbddb  $area/terms.json" | sha256sum --strict -c -
+```
+
+The optional `--trials` argument takes the previous Windows-support
+and stable-support `combined.json` reports, in that order. With those
+two additional inventories expect SHA-256
+`da3d5cd433ab7878186754169a496fff73bb01542c6cb8ebaab6873ee3a51419`.
+The offline metadata checks passed with both Python versions. After
+confirming rights to the tools and packages, verify signatures separately
+in the same shell.
+
+```bash
 export DOTNET_ROOT="$dotnet" DOTNET_CLI_HOME="$area" DOTNET_CLI_TELEMETRY_OPTOUT=1
 export NUGET_CERT_REVOCATION_MODE=offline DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=1
 "$dotnet/dotnet" nuget verify --all "$support"/*.nupkg "$downloads"/*.nupkg
@@ -150,7 +241,8 @@ SUMS
 git diff --exit-code HEAD
 ```
 
-The acquisition and rebuild commands passed. Both Python 3.12 and
+The original acquisition and rebuild passed before the service review.
+Both Python 3.12 and
 3.13 produced these report hashes in an isolated
 Linux build using the same native helper. The two older Immutable and
 Metadata packages were absent and the SDK support folder was empty.

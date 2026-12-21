@@ -1,5 +1,42 @@
 # Project Status
 
+## WiX source recovery and operator review at e2845a6c
+
+**Both [WiX text selections](rust/wix-upstream-e2845a6c.md) now reproduce
+without private archives.** The disconnected Linux trial used 38 project
+files, two public inputs and LLVM-MinGW for the native helper. Both ZIPs
+(1,034 and 862 entries) and the alternative helper matched their earlier
+hashes. The product still uses the original 179-file SDK.
+
+The [23-package inventory](rust/wix-nuget-e2845a6c.md#reference-packs-and-client-flags)
+separates two reference packs from 21 support libraries. It confirms
+12 true, three false and eight omitted license prompt flags. None of
+350 reference DLLs matched a whole file in the three compilers.
+The NETStandard.Library notices refer to separate Microsoft terms
+for incorporated components. Keep the reference packs as build inputs.
+**Check [service conditions and authority](rust/wix-nuget-e2845a6c.md#service-and-package-terms)**
+for past and proposed use. The December 2026 NuGet.org terms address
+access itself and limit some publishers' offerings to listed products.
+A missing acceptance record leaves contractual coverage unresolved.
+The private `IFW-e2845a6c-wix-upstream-evidence.zip` passed readback
+for all 17 entries. SHA-256 is `c04388f5a1f105fbf47f2a496d1219dfc17fbb0c170da0b9bcd2e834615c8337`.
+
+The compiler DVD test exposed a readback failure on `/dev/shm`.
+The host now identifies the ISO as a file to xorriso. The regression
+failed before the fix and passed afterwards, including actual ISO
+readback. Python 3.12 and 3.13 each passed 565 MSI tests and ran
+417 offline tests with six skips. The eleven pxfm tests passed separately.
+Four historical Linux checks and three of 289 Windows host tests
+lacked inputs. The Cloud check, portable regressions and 34 workflow
+guards passed.
+
+**Not run** were the full Rust suite, renewed package signature checks,
+the original SDK build, Windows binding and installation, independent
+recipient access and rebuild, and [native x64 acceptance](rust/candidate-e2845a6c.md).
+Keep the [operator evidence](rust/wix-operator-e2845a6c.md#evidence-only-the-operator-can-supply)
+and [source obligations](rust/source-duties-e2845a6c.md) open. Both ARM64
+targets remain experimental. No product upload, release, tag or merge.
+
 ## WiX trial without Windows SDK support DLLs
 
 **The [stable NuGet trial](rust/wix-nuget-e2845a6c.md) built a
@@ -17,7 +54,8 @@ offline. Online revocation was **not checked**. The support review
 collected 41 texts and a report for 14 MIT and seven Apache-2.0
 libraries. The [operator checks](rust/wix-nuget-e2845a6c.md#operator-checks-before-use)
 include 12 package acceptance flags. Twelve flags alone cannot show
-actual acceptance. No operator agreement was made. All 61 entries
+actual acceptance. No explicit acceptance was recorded. Review the
+applicable terms for access and use. All 61 entries
 in the private `IFW-e2845a6c-wix-nuget-evidence.zip` verified.
 SHA-256 is `8ea3030e8b6c0df1a32de40db38ffe24ca1cbc07c863f2bdde35bdb74a683017`.
 

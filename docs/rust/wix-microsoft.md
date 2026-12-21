@@ -115,6 +115,15 @@ The Linux SDK has a different root license. Microsoft describes .NET as
 [free to use](https://dotnet.microsoft.com/en-us/platform/free). The
 Windows agreement separately addresses distribution.
 
+The [Windows license information](https://github.com/dotnet/core/blob/339df96078b227ee6ffb0d296fd9da173cc5a5ee/license-information-windows.md#L3-L27)
+for the [10.0.12 release](https://github.com/dotnet/core/blob/339df96078b227ee6ffb0d296fd9da173cc5a5ee/release-notes/10.0/10.0.12/10.0.12.md)
+lists specific exceptions and describes other files as MIT.
+None of the 19 support DLLs is among the named exceptions. That page
+expressly describes itself as informational. Reconcile it with the
+license shipped in the ZIP and third-party terms for the actual files
+before providing SDK copies. Review the [NuGet service conditions](wix-nuget-e2845a6c.md#service-and-package-terms)
+separately for package inputs.
+
 | Windows archive member | SHA-256 |
 | --- | --- |
 | Both `LICENSE.txt` | `7f6839a61ce892b79c6549e2dc5a81fdbd240a0b260f8881216b45b7fda8b45d` |
@@ -142,7 +151,7 @@ DLL name and digest.
 | --- | --- |
 | `sdk/10.0.401/Sdks/Microsoft.NET.Sdk/tools/net472` | All 19 copied support DLLs matched the official Windows ZIP. Seven are NuGet libraries. Others include Json.NET, Immutable, Metadata and Pipelines. |
 | `sdk/6.0.428` | All eleven .NET 6 support DLLs matched the Windows ZIP, including eight NuGet libraries, Json.NET, Pkcs and ProtectedData. This set stays outside the direct Framework binder. |
-| `Microsoft.NETFramework.ReferenceAssemblies.net472` 1.0.3 and `NETStandard.Library` 2.0.3 | Reference inputs only. The former points to the [Microsoft .NET repository license](https://github.com/microsoft/dotnet/blob/master/LICENSE), a moving URL. The latter includes its MIT text. Neither reference pack is copied into the 34 files. |
+| `Microsoft.NETFramework.ReferenceAssemblies.net472` 1.0.3 and `NETStandard.Library` 2.0.3 | Reference inputs only. The [reference pack evidence](wix-nuget-e2845a6c.md#reference-packs-and-client-flags) covers both MIT texts and the additional Microsoft .NET Library terms cited by the Standard notices. None of the 350 reference DLLs matched a complete file in any of the three CLIs. |
 | `System.IO.FileSystem.AccessControl` 5.0.0 and `System.Text.Encoding.CodePages` 6.0.1 | Both `lib/net461` DLLs matched all three Framework host folders. Both archives declare MIT and supply license and third-party texts. These two complete the 21 support DLLs. |
 | `System.Collections.Immutable` 6.0.1 and `System.Reflection.Metadata` 6.0.2 | Both declare MIT. Their `lib/net461` hashes matched **none** of the three host copies. The builder replaces those inputs with assemblies from the 10.0.401 SDK. Retaining these NuGet notices alone would miss the replacement files. |
 
