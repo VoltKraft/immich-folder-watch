@@ -43,7 +43,7 @@ def verify_recipe(project):
     require(digest(Path(offline.__file__)) == OFFLINE
             and digest(Path(recipes.__file__)) == digest(base / 'wix_project_texts.py'),
             'Review loaded observer helpers')
-    for name in ('wix_candidate.py', 'wix_candidate_sources.py'):
+    for name in ('wix_candidate.py', 'wix_candidate_sources.py', 'wix_candidate_trial.py'):
         require(digest(base / name) == digest(HERE / name), 'Use the matching candidate observer')
     require(digest(project / '.github/workflows/rust-candidate-windows.yaml') == WORKFLOW,
             'Review the candidate workflow')
@@ -128,7 +128,7 @@ def credited_layout(work, historical, notices):
     return {name: files[name] for name in notices.CONFIGS}
 
 
-def native_diagnostic(work, windows, vs, subset, notices, selector):
+def native_diagnostic(work, windows, vs, subset, notices, selector, trial, notice):
     """Only the corrected reduced SDK, with synthetic fixtures and no package export."""
     from offline_msi_private import check_guest
     check_guest()
@@ -137,10 +137,13 @@ def native_diagnostic(work, windows, vs, subset, notices, selector):
     with selector.subset_identity(sdk, subset):
         cache = offline.Inputs(sdk, inputs)
         with patch.object(sdk, 'urlopen', cache.open):
-            report = notices.build(inputs / 'wix.tar.gz', windows.resolve(), vs.resolve(), True)
-        require(cache.reads == cache.cache.keys(), 'Incomplete offline comparison')
-        notices.verify(report, True)
-        return report
+            with notices.qualified(inputs / 'wix.tar.gz', windows.resolve(), vs.resolve(), True) as (report, archive):
+                require(cache.reads == cache.cache.keys(), 'Incomplete offline comparison')
+                original = notices.verify(report, True)
+                extra = None
+                if notice is not None:
+                    extra = trial.notice_package(archive.parent / 'layout', original, notice, windows, native=True)
+                return report, extra
 
 
 def compare_changes(work, texts, source):
@@ -154,9 +157,17 @@ def compare_changes(work, texts, source):
                 creditedConfig=source.sha(credited), creditInSelectionOnly=True)
 
 
+def check_modes(args):
+    require(not args.notice_package or args.edited and (args.managed_linux or args.build),
+            'Notice packaging requires an edited build')
+    require(not args.edit_generator or args.edited and args.managed_linux,
+            'Generator comparison requires an edited Linux build')
+
+
 def run(args):
     if args.build:
         require(sys.platform == 'win32' and not os.environ.get('CI'), 'Local Windows VM required')
+    check_modes(args)
     require(sys.flags.isolated and sys.dont_write_bytecode and not sys.flags.optimize, 'Use python -IB')
     with TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
@@ -177,9 +188,11 @@ def run(args):
             from offline_msi_private import check_guest
             check_guest()
         if args.edited:
+            import wix_candidate_trial as trial
             import wix_reference_terms as terms
             import wix_sdk_notices as notices
-            require(notices.sdk is source.sdk and all(Path(m.__file__).parent == base for m in (notices, terms)),
+            require(trial.sdk is notices.sdk is source.sdk
+                    and all(Path(m.__file__).parent == base for m in (notices, terms, trial)),
                     'Different diagnostic helpers')
             texts, files, edits = edited_inputs(inputs, args.support, args.texts, source, selector, terms, editable)
         else:
@@ -199,12 +212,20 @@ def run(args):
                       adaptations=compare_changes(work, texts, source))
         if args.edited:
             report['editedDiagnostic'] = edits
+            notice = texts[trial.MIT] if args.notice_package else None
             if args.managed_linux:
                 edits['configurations'] = credited_layout(work, report['layout'], notices)
                 edits['layoutSha256'] = CREDITED_LAYOUT
+                if notice is not None:
+                    original = report['layout'] | edits['configurations']
+                    edits['noticePackage'] = trial.notice_package(work / 'layout', original, notice, args.managed_linux)
+                if args.edit_generator:
+                    edits['generatorTrial'] = trial.generator_trial(work, args.windows, args.managed_linux, report)
             if args.build:
-                native = native_diagnostic(work, args.windows, args.build, report['inputs']['wix.tar.gz'],
-                                           notices, selector)
+                native, extra = native_diagnostic(work, args.windows, args.build, report['inputs']['wix.tar.gz'],
+                                                  notices, selector, trial, notice)
+                if extra is not None:
+                    edits['noticePackage'] = extra
                 report.update(nativeReceipt=native, sdkBuilt=True, sdkSha256=native['package']['sha256'])
                 edits['configurations'] = {k: native['package']['files'][k] for k in notices.CONFIGS}
             if 'configurations' in edits:
@@ -221,6 +242,10 @@ if __name__ == '__main__':
         parser.add_argument(key, type=Path)
     parser.add_argument('--edited', action='store_true',
                         help='Use texts-edited.zip and restore the configuration credit in diagnostic builds')
+    parser.add_argument('--notice-package', action='store_true',
+                        help='Twice pack and read back a disposable copy with the windows-sys MIT notice')
+    parser.add_argument('--edit-generator', action='store_true',
+                        help='Linux only, recompile a modified and a restored generator without executing either')
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--managed-linux', type=Path, help='Linux .NET SDK root')
     modes.add_argument('--build', type=Path, metavar='VS', help='Disconnected local x64 VM only, synthetic bindings')
