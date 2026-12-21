@@ -14,7 +14,8 @@ There is no new paired package or hosted private receipt.
 
 Verify the [standalone x64 test programs](notebook-downloads.md)
 separately from both MSIs. Historical Windows compiler imports and
-Linux companion texts do not establish recipient delivery.
+the [complete Linux readback](candidate-project-receipts.md#readback-of-all-34-late-linux-program-listings)
+do not establish recipient delivery.
 
 ## Experimental ARM64 builds
 

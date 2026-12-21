@@ -187,6 +187,16 @@ class CandidatePacks(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     audit.inputs(source)
 
+    def test_linux_input_scan_rejects_unaccounted_members(self):
+        for name in ('unexpected', 'artifacts/../extra', 'artifacts//extra', 'artifacts/cache\\extra'):
+            source = io.BytesIO()
+            with tarfile.open(fileobj=source, mode='w') as archive:
+                self.add(archive, 'artifacts/cache/archive', b'a')
+                self.add(archive, name, b'new')
+            source.seek(0)
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                audit.inputs(source)
+
     def test_archive_replaced_after_receipt(self):
         self.records['windows-x64-sources']['sha256'] = 'f' * 64
         with self.assertRaisesRegex(ValueError, 'Different source ZIP'):

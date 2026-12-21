@@ -12,8 +12,10 @@ and mount identity. Windows checks the owner and protected access rules on
 the directory and the inherited rules on its files. Use an empty test parent
 when trying the notebook for the first time.
 
-Launch `job-notebook --profile ABSOLUTE_TEST_PARENT` on Linux or
-`job-notebook.exe --profile ABSOLUTE_TEST_PARENT` on Windows. Select **Use long
+After checking the original download and executable hashes, run
+`chmod u+x ./job-notebook` on Linux if the ZIP lost the executable bit.
+Launch `./job-notebook --profile ABSOLUTE_TEST_PARENT` on Linux or
+`./job-notebook.exe --profile ABSOLUTE_TEST_PARENT` in Windows PowerShell. Select **Use long
 batches**, save and start a job. **Hide window** leaves the job running.
 Open the notebook from its tray menu to see the result. A long job computes
 the sum of squares from 1 to 40 and records 22140 in `activity.log`.

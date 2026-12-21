@@ -121,6 +121,8 @@ def stage(platform, source, output):
     output.mkdir()
     for name in (binary, receipt):
         shutil.copyfile(source / name, output / name)
+    if platform == 'linux':
+        (output / binary).chmod(0o700)
     for name, data in payload.items():
         (output / name).write_bytes(data)
 

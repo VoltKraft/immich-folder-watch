@@ -89,6 +89,9 @@ class NotebookSources(unittest.TestCase):
         self.assertIn('rust-linux-inputs-x86_64-' + REVISION, (self.out / 'SOURCE.txt').read_text())
         self.assertIn(REVISION, (self.out / 'NOTEBOOK-NOTICE.txt').read_text())
         self.assertEqual(len(list(self.out.iterdir())), 11)
+        if os.name == 'posix':
+            self.assertEqual((self.out / 'job-notebook').stat().st_mode & 0o777, 0o700)
+            self.assertFalse((self.out / 'consumer-compiler.json').stat().st_mode & 0o111)
 
     def test_reject_wrong_bundle_and_altered_terms(self):
         self.program('linux')

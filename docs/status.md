@@ -1,5 +1,29 @@
 # Project Status
 
+## Linux source verification after 6540aa21
+
+**All 34 late Linux program listings now have a verified readback.**
+The [48 original downloads](rust/candidate-project-receipts.md#readback-of-all-34-late-linux-program-listings)
+include the additional ARM64 portable reference and 13 source kits.
+All 78 logged file hashes matched. The twelve independently repacked
+Git revisions reproduced all 13 original pack hashes. The private
+`IFW-6540aa21-linux-operator.zip` has SHA-256
+`2da558646ea830b99f080ae9a58473e949f17aebdd2f3fbbb669e4f16252719d`.
+All 144 Microsoft import crate copies matched the eight libraries and
+both upstream notices. No tracked file in the twelve trees matched the
+six WiX Merge or validation inputs. The previous seven transfer reports
+still match. Locally staged Linux
+Notebook copies retain owner execute permission. Check ZIP permissions
+after download.
+
+Python 3.12 and 3.13 produced identical reports and each ran 545 offline
+checks (six skipped), 800 MSI, 11 pxfm and 22 focused checks. Windows
+tools ran 304 (three skipped), workflow checks 38 and portable checks
+29. The Cloud check passed with the existing hyper-util and egui warnings.
+Keep `e2845a6c` for local acceptance. Recipient delivery, access periods,
+historical Microsoft and WiX permissions, Windows notices, Windows x64
+and GNOME trials remain open. No new packages or RI-AC09 approval.
+
 ## Standalone Notebook evidence after 8a99ee18
 
 **Keep `e2845a6c` for native acceptance and RI-AC09 open.**

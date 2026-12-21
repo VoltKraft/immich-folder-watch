@@ -70,7 +70,11 @@ def inputs(stream, pack=None):
                 require(item.isfile() and not pack.exists(), 'Unexpected Windows project member')
                 with kit.extractfile(item) as data, pack.open('xb') as out:
                     shutil.copyfileobj(data, out)
+            elif not pack and not item.isdir() and not item.name.startswith(prefix):
+                raise ValueError('Unexpected Linux source member')
             elif item.name.startswith(prefix) and not item.isdir():
+                require(not {'', '.', '..'}.intersection(item.name.split('/')) and '\\' not in item.name,
+                        'Unexpected source path')
                 require(item.isfile() and item.name not in paths, 'Repeated or irregular source path')
                 name = item.name.rsplit('/', 1)[-1]
                 digest = project.digest(kit.extractfile(item).read())

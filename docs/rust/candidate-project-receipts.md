@@ -7,8 +7,8 @@ the terms of a transfer, who built the programs or a right to redistribute
 anything. Keep the underlying downloads, account records and reports private.
 
 Check the [standalone Notebook records](notebook-downloads.md)
-separately. The 27 original Linux ZIPs in that additional readback
-include material from outside the seven transfers below.
+separately. The [48-file check](#readback-of-all-34-late-linux-program-listings)
+extends the initial 27-file comparison to every late Linux program.
 
 ## Which copies need attention
 
@@ -39,6 +39,115 @@ input `17382729170` by 4, 6 and 7 seconds. ARM64 portable and Flatpak
 followed `17383376663` by 4 and 5 seconds. The Windows input
 `17382843106` overlapped both Linux listings, but provides no evidence
 of continuous recipient access to Linux build materials or relink tools.
+
+## Readback of all 34 late Linux program listings
+
+**The original contents are now accounted for. Independent access is
+still open.** On December 21, 2026 the observer matched all 48 original
+ZIPs (2,136,302,662 bytes) against fresh listings and the earlier
+operator worksheet. The service reported all 48 as unexpired. These
+are 34 programs whose scheduled expiry followed every source listing
+for their revision, 13 source ZIPs and the other ARM64 portable archive
+needed to check the run 86 Flatpak. None of the binaries was executed.
+
+The [reader](../../tools/rust-qa/prototype/offline/linux_source_receipts.py)
+checks the archived source lists against the six SHA-256 lines from
+each of 13 successful build jobs. It also checks upload order and
+digests, including nine extra Immich report digests from the worksheet.
+Those nine reports were not downloaded here. All 13 portable TARs and
+13 Flatpak files matched their build and source records. The nine
+Notebook executables matched their separate compiler records.
+The source checksums omit Notebook. See the [companion files](notebook-downloads.md#what-the-original-transfers-show)
+and retain the historical missing-notice cases.
+
+| Linux run | Source ZIPs | Regular paths per kit | Distinct names per kit | Result |
+| --- | ---: | ---: | ---: | --- |
+| 9, 22, 27, 30, 35 | 5 | 580 | 489 | Five different TAR hashes, same paths and bytes |
+| 84 | 1 | 486 | 486 | Three projected archives |
+| 85 | 1 | 486 | 486 | Nine projected archives |
+| 86–88, 90, 91 | 6 | 486 | 486 | Eleven projected archives, identical TAR |
+
+All acquisition names and contents matched the respective Cargo locks,
+GUI and realtime pins and source modifications. Every project pack
+restored the matching Git tree. Repacking each of the twelve revisions
+from the full observer repository reproduced all 13 pack hashes with
+Git 2.56.1. The two targets of run 86 share a commit. Linux runs 34
+and 35 also share a commit. Use the actual run 35 downloads here,
+including IDs `16680693537`, `16681705150` and `16681336821`. A shared
+Git tree cannot substitute for the original download IDs.
+
+### Repeat on a disconnected observer
+
+Use the full branch checkout, Git, Bash, Python 3.12 or 3.13, unzip and
+GNU coreutils. Set `records` to the private report and operator evidence
+directory. Set `originals` to the 48 authenticated original ZIPs by
+listing name with `.zip` appended. Keep originals separately from the
+report, which contains selected listing fields, timestamped digest lines,
+results and a repacking script. Confirm job IDs and log excerpts
+against the service independently. Reserve 2 GiB of temporary space.
+
+```bash
+set -euo pipefail
+umask 077
+area=$(mktemp -d)
+proof="$records/IFW-6540aa21-linux-operator.zip"
+echo "2da558646ea830b99f080ae9a58473e949f17aebdd2f3fbbb669e4f16252719d  $proof" | sha256sum --strict -c -
+unzip -q "$proof" -d "$area/report"
+(cd "$area/report" && sha256sum --strict -c SHA256SUMS)
+(cd "$originals" && sha256sum --strict -c "$area/report/originals.sha256")
+unzip -p "$records/IFW-e2845a6c-operator-evidence.zip" worksheet.tsv > "$area/worksheet.tsv"
+qa=tools/rust-qa/prototype/offline
+python3 -IB "$qa/linux_source_receipts.py" "$area/worksheet.tsv" \
+    "$area/report/current.json" "$area/report/jobs.json" "$originals" > "$area/receipts.json"
+cmp "$area/receipts.json" "$area/report/receipts.json"
+python3 -IB "$area/report/repack.py" "$area/receipts.json" > "$area/repack.json"
+cmp "$area/repack.json" "$area/report/repack.json"
+```
+
+Expect 13 results, SHA-256
+`397a573bf949e3dfb9fc68b0695381e0722d730258d9bbd3d3e85df74f50fad3`
+for `receipts.json` and twelve matching repacks. Investigate different
+compression separately from a tree mismatch. A matching archive today
+does not establish who had access in the 1–11 second intervals, what
+was delivered or whether relink materials and permissions were available.
+Obtain the [operator records](candidate-access-e2845a6c.md#private-operator-worksheet)
+for each delivery. Keep `e21ffcf5` and `df6299b1` excluded from acceptance.
+
+### Microsoft and WiX files in these Linux downloads
+
+The thirteen acquisition TARs carry **144 copies of eight distinct
+windows-rs 0.52.6 import crates**. Each of the five early kits had two
+cache copies per target. Each later kit had one. Across every copy,
+the library, Git revision and target path and both the MIT and Apache
+license texts matched the [upstream comparison](windows-project-recovery.md#verify-the-microsoft-and-wix-inputs).
+Keep the selected terms and credits with any permitted source transfer.
+A Windows import crate in a build cache cannot establish a Linux runtime
+dependency or rights for Visual Studio, VC startup objects or SDK media.
+
+All twelve project trees referred to the WiX TAR hash. Four Windows
+candidate workflow files contained it directly, at `63e61fd1`,
+`2f369c87`, `e21ffcf5` and `df6299b1`. None of the twelve trees
+contained an identical standalone copy of the four Merge DLLs or
+two validation databases from that TAR, a file starting with `MZ`,
+the later `wix_net10.py` recipe, or the full WiX license text after
+whitespace normalization. This comparison checks tracked files. It
+does not inspect every embedded resource, rule out shorter copied
+passages or establish compliance for a separate download. Record actual
+acquisition and any distribution of modified files under the
+[WiX source rules](wix-operator-e2845a6c.md#two-different-source-obligations).
+Keep the original candidate files intact.
+
+Continue in the same shell after the checks above. Use the private
+`IFW-95cd12f8-windows-recovery.zip` reference in `records` and set
+`wix` to the authenticated upstream WiX 6.0.2 source TAR. The script
+checks both inputs. Expect a byte-identical result, with
+`distributionApproved` still false.
+
+```bash
+python3 -IB "$area/report/terms.py" "$area/receipts.json" "$originals" \
+    "$records/IFW-95cd12f8-windows-recovery.zip" "$wix" > "$area/terms.json"
+cmp "$area/terms.json" "$area/report/terms.json"
+```
 
 ## Check the contents independently
 

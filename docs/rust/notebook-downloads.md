@@ -87,9 +87,9 @@ No historical compiler unit stream was recovered from them.
   13 source entries and one additional ARM64 portable reference for
   run 86. All were listed unexpired. Of these, 27 ZIPs were read back
   by digest. They cover 22 affected programs, the additional portable
-  reference and four source inputs. Twelve affected programs and nine
-  source ZIPs were not read back here. The workspace file transfer
-  limit is 32 MiB for each file and the remaining source ZIPs are larger.
+  reference and four source inputs. The [complete readback](candidate-project-receipts.md#readback-of-all-34-late-linux-program-listings)
+  subsequently checked all twelve remaining program ZIPs and nine
+  additional source ZIPs. Keep both historical reports separate.
 - The nine affected Notebook ZIPs had no companion texts. Their images
   each contained four KWin blur references. All nine separate portable
   notice archives contained the protocol XML, LGPL, project and font

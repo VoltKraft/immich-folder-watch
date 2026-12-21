@@ -11,6 +11,10 @@ to host and copy rights separately from the hosted jobs. The
 [FireGiant action](wix-ui-history.md) has linker metadata but no
 verified build-specific runtime inventory.
 
+The [thirteen Linux kits](candidate-project-receipts.md#microsoft-and-wix-files-in-these-linux-downloads)
+also carry Windows import libraries. Account for the original source
+copies separately from application payloads and tool installations.
+
 The [95cd12f8 project check](windows-project-recovery.md#verify-the-microsoft-and-wix-inputs)
 compares all eight windows-rs imports and both notices. Check the six
 files in the original WiX acquisition separately from the project
