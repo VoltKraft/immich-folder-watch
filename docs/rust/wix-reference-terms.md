@@ -2,7 +2,7 @@
 
 Keep these documents with the recipient's private build materials.
 The [reader](../../tools/rust-qa/prototype/msi/wix_reference_terms.py)
-checks reference inputs for the [two SDK routes](recipient-sdk-e2845a6c.md#choose-the-actual-source-route).
+checks reference inputs for the [three SDK routes](recipient-sdk-e2845a6c.md#choose-the-actual-source-route).
 It stages the source notices and makes a separate reference ZIP
 containing text files and a comparison record. It does
 not alter the 26 product inputs, nine or eleven SDK inputs, SDK or MSI.
@@ -34,7 +34,7 @@ checkout and working directory remain unchanged.
 | `linux-packages` | Whole TAR, managed Linux check | Six packages and both MSBuild 17.3.2 packages beside `inputs` |
 
 Obtain the reader from the LF checkout of `rewrite/rust` at
-`04936479ea38d83d8c048c1a6b4460831306c38f`. Keep this copy separate
+`3bec7a73d7ad5e2d6446f048503bd66660605cee`. Keep this copy separate
 from the older SDK observer. Run the first block at that checkout's
 root. Retain the printed directory as `reader` across disconnection.
 
@@ -47,14 +47,15 @@ reader=$(mktemp -d)
 cp LICENSE "$m/wix_reference_terms.py" "$reader/"
 (cd "$reader" && sha256sum --strict -c - <<'SUMS'
 8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  LICENSE
-5f8286b973cb2005c7581a02aa5095dff72bb2df8f367ea49eb4fe27d196ea1f  wix_reference_terms.py
+081619ed6965281052530f7ad691b2cd97dda634c79a92041f0bd337382837fe  wix_reference_terms.py
 SUMS
 )
 printf '%s\n' "$reader"
 ```
 
-Expect ten tests and both hashes to match. Set `route=whole` for
-the original TAR or `route=selected` for the selected Git originals.
+Expect eleven tests and both hashes to match. Set `route=whole` for
+the original TAR, `route=selected` for the selected Git originals
+or `route=edited` for the [edited sources](wix-edited-texts.md).
 Use `whole` only for an authorized local control. Its additional
 [web fixture notices](wix-web-fixtures.md) come from the exact project
 copy of Apache 2.0 and two upstream Bootstrap tags. Remain at the
@@ -79,7 +80,7 @@ case "$route" in
     for v in 3.4.1 4.3.1; do
       get_reference_text "twbs/bootstrap/v$v/LICENSE" "bootstrap-$v.txt"
     done ;;
-  selected) ;;
+  selected|edited) ;;
   *) exit 2 ;;
 esac
 case "$profile" in
@@ -98,7 +99,8 @@ fi
 
 After disconnecting, once the SDK inputs are staged, run this once in
 the reference shell. Keep all originals. Never move the operator's TAR
-to a recipient. For a new comparison prefer the selected route.
+to a recipient. For the edited comparison keep the original ZIP on
+the operator host.
 
 ```bash
 set -euo pipefail
@@ -107,11 +109,11 @@ python3 -IB "$reader/wix_reference_terms.py" "$route" "$area"
 (cd "$area" && sha256sum LICENSE source-notices/*)
 ```
 
-Expect three files under `source-notices` for `selected` or six for
-`whole`. Both preserve WiX `LICENSE.TXT`, `OSMFEULA.txt` and the complete
+Expect three files under `source-notices` for `selected` or `edited` and six for
+`whole`. All preserve WiX `LICENSE.TXT`, `OSMFEULA.txt` and the complete
 SimpleJson notice. The reader combines the Outercurve header with the
 permission and warranty text from the authenticated NETStandard.Library
-2.0.3 package. It compares the selected Git route's existing notice or
+2.0.3 package. It compares the separate notice and any embedded edited copy or
 checks the two additional header copies in the full TAR. Only `whole`
 adds the Apache and Bootstrap texts. The separate root `LICENSE` covers
 the project. Keep these files beside `inputs` during the authorized
@@ -123,7 +125,7 @@ necessary. These checks establish neither acceptance nor transfer rights.
 
 After disconnection and preparation of the two ranges, run this block
 once for **every** profile in the reference shell. Set `route=whole`
-for the full TAR or `route=selected` with the absolute `media` directory
+for the full TAR or `route=selected` or `route=edited` with the absolute `media` directory
 for selected files. Use the same `area` as before. Keep these four
 originals beside the reference material, outside the ZIP and `inputs`.
 The [Windows SDK terms](wix-microsoft.md#windows-net-and-nuget) are
@@ -135,7 +137,7 @@ set -euo pipefail
 umask 077
 case "$route" in
   whole) media=$area ;;
-  selected) : "${media:?}" ;;
+  selected|edited) : "${media:?}" ;;
   *) exit 2 ;;
 esac
 (cd "$media" && sha512sum --strict -c - <<'SUMS'

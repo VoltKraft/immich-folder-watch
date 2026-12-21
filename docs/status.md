@@ -1,5 +1,25 @@
 # Project Status
 
+## Private WiX source comparison through 3bec7a73
+
+The [edited source selection](rust/wix-edited-texts.md) removes 54
+ordinary comments before the build host receives the files. Two
+disconnected Linux builds matched 26 managed outputs and 161 of 179
+SDK paths without the original WiX archives. The [three SDK routes](rust/recipient-sdk-e2845a6c.md)
+passed Windows-only preparation on Linux with matching reference
+notices. All 24 modeled raw pack comparisons identified their own
+archived pair. The reader now rejects complete SDK reports as trial
+notes within its 64 KiB check. The [DUtil comparison](rust/wix-header-comments.md#local-windows-object-comparison)
+requires separate x64 COFF outputs with code.
+
+Python 3.12 and 3.13 each ran 493 offline (six skipped), 752 MSI,
+11 pxfm and four guide tests. Also ran 298 Windows tooling (three
+skipped), 35 workflow and 29 portable tests on Linux. No failures.
+The original `e2845a6c` packages are unchanged. No native comparison,
+product binding, independent acquisition or delivery occurred here.
+Microsoft and WiX operator evidence, source obligations, Windows x64
+and GNOME acceptance remain open. No distribution approval.
+
 ## Source directions and WiX header comparisons through 622f1861
 
 All four portable guides and both MSI file lists matched their original

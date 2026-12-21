@@ -39,8 +39,8 @@ through the tool archive hashes. Stay online for the Node.js download.
 Use the [public observer](../../tools/rust-qa/prototype/offline/windows/public_payload.py)
 at `d5bf5ceaab7a69d464d5cd0e4a97841bb3cbb0a2` for the payload
 and MSI build inputs. Before disconnecting, stage the [two evidence
-readers](recipient-sdk-e2845a6c.md#read-the-inputs-on-linux) from
-`d82eb6f6` separately for capture and review.
+readers](recipient-record-e2845a6c.md#stage-the-evidence-readers) from
+`3bec7a73` separately for capture and review. Keep the two checkouts separate.
 The earlier `e14886e9` launcher used another work path and cannot
 supply these compiler records. Use Python 3.13 and keep the original
 downloads separate. The outer ZIP also needs a standalone Linux Node.js
@@ -88,6 +88,9 @@ For native MSI binding, prepare the following **before disconnecting**.
 2. In a separate shell prepare [one SDK route](recipient-sdk-e2845a6c.md#choose-the-actual-source-route).
    Use the specified SDK observer and its own work directory. For
    [selected inputs](wix-sdk-selected.md#while-connected) use `ef8ff37a`.
+   For [edited inputs](wix-edited-texts.md#before-disconnection) use
+   `3bec7a73` and a separately authorized edited ZIP. Defer the
+   one-commit pack and public record assembly until offline.
    For [whole TAR inputs](wix-sdk-offline-e2845a6c.md#prepare-private-inputs)
    stage only the verified recipes and media while online. The product
    pack does not exist yet. Retain the product shell and its original
@@ -108,7 +111,10 @@ private, absolute paths for
 `area`, `kit`, `host` and `std` as defined in the preparation guide.
 For the whole TAR route now [copy and verify the product pack](wix-sdk-offline-e2845a6c.md#add-the-product-pack-offline)
 in the separate SDK shell. For selected inputs use the separately
-prepared Git data in that shell. Continue below in the product shell.
+prepared Git data in that shell. For [edited preparation](wix-edited-texts.md#prepare-offline)
+use the product shell's absolute `kit` path in the SDK shell. Continue
+below in the product shell. Complete the [26-file set](recipient-record-e2845a6c.md#public-reconstruction-records)
+after the handoff and before the SDK preflight.
 Choose new output directories each time.
 
 ```bash

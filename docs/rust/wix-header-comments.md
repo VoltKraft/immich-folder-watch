@@ -39,9 +39,13 @@ source transfer keep the actual modifications and notices. Verify the
 and all earlier full source transfers. No evidence here places the
 header comments in either installed product.
 
+For a private comparison without staging those 54 comments on the
+build host use the [edited source archive](wix-edited-texts.md).
+Its native results remain pending.
+
 ## Repeat on Linux
 
-Use a verified LF checkout of `622f1861ab504f3a99d720ec1c6dc665de05de06`
+Use a verified LF checkout of `3bec7a73d7ad5e2d6446f048503bd66660605cee`
 and Python 3.12 or 3.13. Set `archives` to a private directory with
 `texts-originals.zip` and `cli-originals.zip` obtained via the
 [two Git selections](wix-selected-texts.md#acquire-selected-originals-directly-from-git).
@@ -59,7 +63,7 @@ python3 -IB -m unittest discover -s "$m" -p 'test_wix_locale_trial.py'
 python3 -IB "$m/wix_header_trial.py" compare "$archives" "$headers" | sha256sum
 ```
 
-Expect six tests and `222375ad5d6a093669ead27d454c21b4ba1f6aa824d22cd8e9cbaeaaf7e3f13c`.
+Expect eight tests and `222375ad5d6a093669ead27d454c21b4ba1f6aa824d22cd8e9cbaeaaf7e3f13c`.
 The compiler comparison needs no Microsoft header downloads.
 Prepare the [disconnected DTF control](wix-dtf-history.md#prepare-the-controlled-comparison)
 and keep its patched project, catalog, inputs and environments. Stage
@@ -111,7 +115,9 @@ Expect two different source hashes and one identical, nonempty
 `locutil.obj` digest. The [reader](../../tools/rust-qa/prototype/msi/wix_locale_trial.py)
 checks the compiler selection, stages one source and 64 headers,
 and compiles at the same path twice with the original x64 flags.
-Record diagnostics and the digest privately. It never links or runs
+It deletes the first object before recompiling. Both results must
+have ordinary AMD64 COFF headers, bounded sections and nonempty code
+in a `.text` or `.text$` section. Record diagnostics and the digest privately. It never links or runs
 the result. Only input selection, the edit and synthetic object checks
 ran on Linux. This comparison cannot replace the native SDK build,
 product binding or independent recipient trial.

@@ -48,8 +48,11 @@ For a matching public MSI record run the [SDK comparison](recipient-sdk-e2845a6c
 before disposing of the guest. [Prepare the Windows tools](windows-installer-public-e2845a6c.md)
 before disconnection. Build the SDK once and pass that same output to
 [native binding](windows-recipient-e2845a6c.md#repeat-native-binding-without-earlier-commits).
-Check the recorded source route and
-any identical historical receipt separately.
+[Stage evidence readers](recipient-record-e2845a6c.md#stage-the-evidence-readers)
+before disconnection. Record the actual source route, including any
+[edited texts](wix-edited-texts.md). Review matching raw packs even
+when the effective source digest differs. Native qualification of
+the edited route and independent acquisition remain pending.
 Use the [strict import check](linux-public-e2845a6c.md#check-a-rebuilt-flatpak-without-the-actions-archives)
 for the rebuilt Linux files. Check [Linux run 1](candidate-access-e2845a6c.md#bundled-sources-in-linux-run-1)
 as a mixed download.

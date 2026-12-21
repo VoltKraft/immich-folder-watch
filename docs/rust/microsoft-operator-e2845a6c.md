@@ -7,9 +7,12 @@ Keep the [MSI license assessments](msi-decisions-e2845a6c.md) separate
 from host entitlement, previous builds and the rights to convey QA tools.
 
 Review [Microsoft header comments in two WiX sources](wix-header-comments.md)
-before supplying source copies. The managed comparison matched after
-omitting 51 comments. The [native object check](wix-header-comments.md#local-windows-object-comparison)
-remains pending.
+before supplying source copies. A [private edited selection](wix-edited-texts.md)
+omits all 54 reviewed comments before the build host receives the files.
+The managed comparison matched. The [native object check](wix-header-comments.md#local-windows-object-comparison),
+native SDK build, actual access and rights to the remaining materials
+still require separate evidence. Preserve the original record of any
+earlier deliveries.
 
 The [direct reconstruction](recipient-direct-e2845a6c.md#operator-decisions)
 authenticated the complete Windows .NET 10.0.401 ZIP and matched all

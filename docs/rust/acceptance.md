@@ -98,6 +98,10 @@ uploads open until investigated.
    when assessing the edited source variant. Both managed comparisons matched the 33 common
    x64 files. Neither modified library qualifies for the historical
    product build on that basis.
+   A [separate edited selection](wix-edited-texts.md) passed the Linux
+   comparison without either original archive. Repeat its [native SDK
+   build](wix-edited-texts.md#native-build), product binding and capture
+   on a licensed host before relying on it. All three are pending.
    Keep the MS-RL sources and notices for distributed WiX code separate
    from the [AGPL build and installation materials](wix-operator-e2845a6c.md#two-different-source-obligations).
 3. Match each binary with the [preferred editable sources, changes,

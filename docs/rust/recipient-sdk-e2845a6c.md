@@ -1,8 +1,8 @@
 # Private SDK supplement for the x64 MSI recipient
 
-**Both input profiles passed on Linux. The independent Windows rebuild
+**All three input profiles passed on Linux. The independent Windows rebuild
 and capture have not run.** The [observer](../../tools/rust-qa/prototype/offline/recipient_sdk.py)
-at `d82eb6f612961947901f5ee9101a0634857dd2c8` checks how the SDK
+at `3bec7a73d7ad5e2d6446f048503bd66660605cee` checks how the SDK
 evidence fits the [26-file public MSI record](recipient-record-e2845a6c.md#public-reconstruction-records)
 for `e2845a6c`. It neither builds nor installs programs. The public
 record format is unchanged. Use a private supplement for a successful
@@ -10,20 +10,21 @@ comparison only. Preserve failures in the original record and logs.
 
 ## Choose the actual source route
 
-Both routes target the historical 179-file SDK with the same normalized
+All three routes target the historical 179-file SDK with the same normalized
 package hash. The package hash alone cannot identify the inputs.
-Use the same route at capture and review. Keep the two work areas
+Use the same route at capture and review. Keep the work areas
 separate, and use only one for a given build.
 
 | Route | SDK inputs below `area/inputs` | Preview in `area` | Build report in `area` |
 | --- | --- | --- | --- |
 | `whole` | [Full WiX TAR](wix-sdk-offline-e2845a6c.md#prepare-private-inputs), six packages and two ranges | `inputs.json` | `local.json` |
 | `selected` | [Original texts, SimpleJson notice and separately acquired icon](wix-sdk-selected.md#prepare-separate-inputs), six packages and two ranges | `preview.json` | `selected.json` |
+| `edited` | [Edited texts](wix-edited-texts.md#prepare-offline), SimpleJson notice, icon, six packages and two ranges | `preview.json` | `edited.json` |
 
 The SDK area and the public record directory both have a use for
 `inputs.json`. Keep them apart. The SDK root contains `project.pack`,
-`recipient_msi.py` and `wix_sdk_offline.py`. The selected route also
-needs `wix_sources.py` and `wix_sdk_selected.py`. Retain licenses
+`recipient_msi.py` and `wix_sdk_offline.py`. The selected and edited routes also
+need `wix_sources.py` and `wix_sdk_selected.py`. Retain licenses
 alongside the preparation. Stage the [Microsoft reference texts](wix-reference-terms.md#before-disconnection)
 before disconnecting. Stage the [.NET reader](wix-dotnet-inputs.md#linux-preparation)
 and [Visual Studio reader](wix-vs-inputs.md#before-disconnection)
@@ -35,15 +36,16 @@ the full WiX TAR, SDK package, compiler tools, log or supplement to CI.
 ## Read the inputs on Linux
 
 With Bash, GNU coreutils and Python 3.12 or 3.13 use the verified
-LF observer checkout above for the evidence readers. Retain the
+[staged evidence readers](recipient-record-e2845a6c.md#stage-the-evidence-readers). Retain the
 `ef8ff37a` SDK preparation scripts for the selected route. Keep the
 original public preparation revision as documented in the [public record](recipient-record-e2845a6c.md).
 Set `inputs` to the 26-file directory and `area` to a fresh SDK
-preparation. Set `route` to `selected` or `whole`. Disconnect first.
+preparation. Set `route` to `edited`, `selected` or `whole`. Disconnect first.
 For a Windows-only preflight use `profile=windows` in the separate
 reference shell. Finish the following steps in order.
 
-1. For `selected` complete [offline preparation](wix-sdk-selected.md#prepare-offline)
+1. For `edited` complete the [edited preparation](wix-edited-texts.md#prepare-offline).
+   For `selected` complete [offline preparation](wix-sdk-selected.md#prepare-offline)
    using the two Windows ZIPs under `media`. For `whole` run [both
    offline blocks](wix-sdk-offline-e2845a6c.md#add-the-product-pack-offline)
    with those ZIPs under `area`. Include both byte ranges.
@@ -61,37 +63,38 @@ historical preview separately before repeating the preview below.
 If the prior comparison predates the source notices, stage and verify
 them before repeating. Retain the date when the texts were obtained.
 
-Return to the observer root. Stage both readers with the project
-license in a separate private directory. Preserve this directory and
-the resulting preview. Leave the 26-file input set unchanged.
+Use the previously staged `readers` directory. Preserve the resulting
+preview. Leave the 26-file input set unchanged.
 
 ```bash
 set -euo pipefail
 umask 077
-qa=tools/rust-qa/prototype/offline
 windows="$area/windows"
-readers=$(mktemp -d)
-sha256sum --strict -c - <<'SUMS'
+(cd "$readers" && sha256sum --strict -c - <<'SUMS'
 8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  LICENSE
-22d9347af3dfe51628df02f1f88e2dad3baaec8adda217e750a22c58c9c3a6c8  tools/rust-qa/prototype/offline/recipient_sdk.py
-341f608d0c469092654e6d2193a4cd0fd4b6117cb018ae41eac185829ea98514  tools/rust-qa/prototype/offline/recipient_record.py
+a14bc6062368e4733a1cfad6494f09cfa3cfb1fadb7a4d80bbf83774e7c75a2a  recipient_sdk.py
+341f608d0c469092654e6d2193a4cd0fd4b6117cb018ae41eac185829ea98514  recipient_record.py
 SUMS
-python3 -IB "$qa/test_recipient_sdk.py"
-cp LICENSE "$qa"/{recipient_sdk,recipient_record}.py "$readers/"
+)
+options=()
 case "$route" in
-  whole) reader=wix_sdk_offline.py; preview=inputs.json; pin=8f2cc9bd7c2b608690acf7d5cec4c358a57f40b6c80c9fecacc1d04a713eddde ;;
-  selected) reader=wix_sdk_selected.py; preview=preview.json; pin=bc5ea2bb1b3b819cbfdbfc4b3e1877c61b14010796e4835ccaeba6c10c3f05f8 ;;
+  edited) sdk_reader=wix_sdk_selected.py; preview=preview.json; pin=a3ea221cc5763dfcae15e529ce305bb1c6688baf8a8a584b1ccc5d957558d60e; options=(--edited) ;;
+  whole) sdk_reader=wix_sdk_offline.py; preview=inputs.json; pin=8f2cc9bd7c2b608690acf7d5cec4c358a57f40b6c80c9fecacc1d04a713eddde ;;
+  selected) sdk_reader=wix_sdk_selected.py; preview=preview.json; pin=bc5ea2bb1b3b819cbfdbfc4b3e1877c61b14010796e4835ccaeba6c10c3f05f8 ;;
   *) exit 2 ;;
 esac
-echo "$pin  $area/$reader" | sha256sum --strict -c -
-python3 -IB "$area/$reader" "$area/project.pack" "$area/inputs" "$windows" > "$area/$preview"
+echo "$pin  $area/$sdk_reader" | sha256sum --strict -c -
+python3 -IB "$area/$sdk_reader" "$area/project.pack" "$area/inputs" "$windows" "${options[@]}" > "$area/$preview"
 python3 -IB "$readers/recipient_sdk.py" preflight "$route" "$inputs" "$area" "$area/$preview"
 ```
 
-Expect 15 tests, 26 public files, nine or eleven SDK inputs, the corresponding
+Expect 26 public files, nine or eleven SDK inputs, the corresponding
 source digest and false flags for build, approval and independent
 receipt. Compression can change the [selected archive digest](wix-sdk-selected.md#disconnected-linux-build).
-Keep the value generated on each host. The original TAR always uses
+Keep the value generated on each host. Both subsets use a locally
+compressed archive. Their source ZIP, reader, input map and preview
+are distinct. A reported compressed digest alone cannot distinguish
+them. Compare the actual prepared files and commands. The original TAR always uses
 SHA-256 `9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30`.
 
 ## Capture after a fresh native build
@@ -115,23 +118,26 @@ Review any installation differences separately from the SDK receipt.
 ```powershell
 $ErrorActionPreference = 'Stop'
 if ((Get-FileHash (Join-Path (Split-Path $proof) 'LICENSE')).Hash -ne '8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef') { throw 'Changed project license' }
-if ((Get-FileHash $proof).Hash -ne '22d9347af3dfe51628df02f1f88e2dad3baaec8adda217e750a22c58c9c3a6c8') { throw 'Changed observer' }
+if ((Get-FileHash $proof).Hash -ne 'a14bc6062368e4733a1cfad6494f09cfa3cfb1fadb7a4d80bbf83774e7c75a2a') { throw 'Changed observer' }
 Set-Location $area
+$options = @()
 switch ($route) {
+    'edited' { $reader = 'wix_sdk_selected.py'; $preview = 'preview.json'; $pin = 'a3ea221cc5763dfcae15e529ce305bb1c6688baf8a8a584b1ccc5d957558d60e'; $options = @('--edited') }
     'whole' { $reader = 'wix_sdk_offline.py'; $preview = 'inputs.json'; $pin = '8f2cc9bd7c2b608690acf7d5cec4c358a57f40b6c80c9fecacc1d04a713eddde' }
     'selected' { $reader = 'wix_sdk_selected.py'; $preview = 'preview.json'; $pin = 'bc5ea2bb1b3b819cbfdbfc4b3e1877c61b14010796e4835ccaeba6c10c3f05f8' }
     default { throw 'Unknown SDK route' }
 }
 if ((Get-FileHash $reader).Hash -ne $pin) { throw 'Different SDK reader' }
 if ((Get-Command dotnet.exe -CommandType Application | Select-Object -First 1).Source -ne (Join-Path $dotnet 'dotnet.exe')) { throw 'Different x64 .NET root' }
-py -3.13 -IB $reader project.pack inputs $dotnet > $preview
+py -3.13 -IB $reader project.pack inputs $dotnet @options > $preview
 if ($LASTEXITCODE) { throw 'SDK preview failed' }
 py -3.13 -IB $proof preflight $route $inputs $area $preview
 if ($LASTEXITCODE) { throw 'Different source or preparation' }
 ```
 
 1. Run the [whole archive SDK build](wix-sdk-offline-e2845a6c.md#build-in-the-windows-vm)
-   or [selected SDK build](wix-sdk-selected.md#local-windows-comparison).
+   or the matching [selected](wix-sdk-selected.md#local-windows-comparison)
+   or [edited build](wix-edited-texts.md#native-build).
    Keep the preview and actual output in the locations above. The
    `msiBuilt` flag in `sdk/sdk.json` covers synthetic fixtures only.
 2. Use the new `sdk/private.nupkg` for [native MSI binding](windows-recipient-e2845a6c.md#repeat-native-binding-without-earlier-commits).
@@ -206,6 +212,17 @@ Keep [source delivery](source-duties-e2845a6c.md) and redistribution
 review open until the evidence supports a decision.
 
 ## Cloud controls
+
+At `3bec7a73` both Python versions passed 22 SDK and 31 record tests.
+All three documented Windows-only preparations passed offline with
+cached inputs. All produced the same 18-file Microsoft reference ZIP
+and verified the appropriate three or six source notices. Each of
+four archived pairs of raw pack
+hashes matched only its own reference across three routes and both
+interpreters (24 modeled comparisons). The observer rejects complete
+SDK previews, build reports and preflight summaries up to 64 KiB as
+trial notes even when reserialized. Review larger files, excerpts and
+other content manually. No recipient was involved.
 
 At `d82eb6f6` both Python versions passed 15 SDK and 31 recipient
 tests and repeated the 16 modeled comparisons below. The SDK reader

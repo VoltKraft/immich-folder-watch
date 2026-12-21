@@ -8,6 +8,13 @@ CI outputs. Neither an official release nor a verified download count
 is a prerequisite for this review. No transfer or publication is authorized
 by this assessment.
 
+For any [edited WiX comparison](wix-edited-texts.md) record the
+specific source ZIP, dated changes and complete terms independently
+of the original product sources. Check that a recipient can acquire
+and use all required inputs with ordinary permissions. A matching
+compiler output alone cannot establish access to editable sources,
+installation information or the right to provide them.
+
 Use the [operator worksheet](operator-inventory.md#complete-a-private-working-copy)
 to distinguish workflow revisions from actual package sources. Check
 both [copies of the run 737 probe](operator-inventory.md#check-the-two-transport-copies)
