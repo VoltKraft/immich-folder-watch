@@ -78,7 +78,7 @@ plus the Rust toolchain and build space. Set `observer` to the full
 review commit from [draft 46](https://github.com/VoltKraft/immich-folder-watch/pull/46)
 that includes the [public reconstruction job](../../.github/workflows/rust-linux-public-replay.yaml).
 For the five [recipient comparisons](recipient-record-e2845a6c.md#public-reconstruction-records)
-and strict Flatpak import use `af3ba14e85fdf554173262e05bfc792da7cb5511`.
+and strict Flatpak import use `d5bf5ceaab7a69d464d5cd0e4a97841bb3cbb0a2`.
 Check its identity independently. Start in a new private directory.
 The first block uses the network. No authentication or package manager
 is needed for the project inputs.
@@ -155,7 +155,7 @@ or a separate disposable Linux x64 account with Python 3.12 or 3.13,
 Git, binutils, OSTree and Flatpak 1.16.6 on `/usr/bin:/bin`. No desktop
 or network is needed for this comparison. Keep the export toolchain
 unchanged. Set `out` to the absolute output root. Use the LF observer
-checkout at `af3ba14e85fdf554173262e05bfc792da7cb5511` with the product
+checkout at `d5bf5ceaab7a69d464d5cd0e4a97841bb3cbb0a2` with the product
 commit available. Set `observer_dir` to its absolute path.
 
 ```bash

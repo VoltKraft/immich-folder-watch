@@ -190,6 +190,11 @@ obtained any particular ZIP.
 | The [link job](https://github.com/VoltKraft/immich-folder-watch/blob/182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d/tools/rust-qa/prototype/msi/candidate.py#L155-L157) copied the MSI and build record. All 13 heads used that same builder. | Check 26 intermediate archives containing the Util action without a companion. The 24 corresponding final archives appeared 26–101 seconds later. [Run 1](../status.md#native-build-results-and-repeat-checks-at-4137b47b) has records of local reconstruction. Neither final artifact appeared in its API listing. |
 | At run 7, archived [inner digests](candidate-artifacts.md#installer-files), the [independent replay](../status.md#private-x64-test-build-at-182d21a4) and [input review](../../tools/rust-qa/prototype/msi/linked-inputs.md#remaining-review) document the WiX TAR and both terms. The [generator](https://github.com/VoltKraft/immich-folder-watch/blob/182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d/tools/rust-qa/prototype/msi/inventory.py#L52-L63) is identical across runs 2–13. | The [direct comparison](wix-util-downloads.md) verified all 24 unfiltered TAR copies. Check the six Microsoft merge and validation files, [Windows update](wix-update.md) and both Candle compilers in each copy. |
 
+Also check the [four nested test actions](wix-util-downloads.md#actions-inside-the-historical-test-packages).
+They include two Firewall releases, a WiX 3 Util action and a separate
+FireGiant UI action. The [19 standalone reports](assessment-access-e2845a6c.md#the-19-wix-reports)
+contain JSON only.
+
 **Resolve the action, SDK files and embedded compiler separately.**
 The older [Candle manifest](wix-util-downloads.md#embedded-compiler-notices)
 points to CPL-1.0. The referenced `CPL.TXT` is absent from the TAR.

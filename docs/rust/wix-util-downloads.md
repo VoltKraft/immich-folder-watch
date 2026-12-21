@@ -87,6 +87,75 @@ Symbolizer DLL. Both compiler source versions still need confirmation.
    Both Candle files were excluded from the [179-file product SDK](wix-operator-scope.md#wix-source-acquisition).
    There is no evidence here to add CPL to the current MSI conclusions.
 
+## Actions inside the historical test packages
+
+The [offline comparison](../../tools/rust-qa/prototype/msi/wix_fixture_actions.py)
+found four more action images inside the pinned WiX 6.0.2 TAR. The
+[24 verified copies](#evidence-by-copy) therefore carried 96 occurrences
+of these four files. They are distinct from the two WiX 6 Util images in
+the outer installers. None of the four containers was selected for the
+[product SDK](wix-operator-scope.md#wix-source-acquisition).
+
+| Test input in the TAR | Extracted action | Reference and result |
+| --- | --- | --- |
+| `Module401.msm` | `fwca.dll` 4.0.1.0 | Exact [Firewall 4.0.1](https://www.nuget.org/packages/WixToolset.Firewall.wixext/4.0.1) x86 action. The binary and NuSpec identify [6e6eb478](https://github.com/wixtoolset/wix/tree/6e6eb47812742cfb61a1c3328ba662ec2886a4e2/src/ext/Firewall/ca) |
+| `Firewall4.msi` | `fwca.dll` 4.0.6.0 | Exact [Firewall 4.0.6](https://www.nuget.org/packages/WixToolset.Firewall.wixext/4.0.6) x86 action. Both identify [73c89738](https://github.com/wixtoolset/wix/tree/73c897383236ddbbbc6ba257634013c1269ceec2/src/ext/Firewall/ca) |
+| `test.wixout` | `wixca.dll` 3.11.1.2318 | Exact member 2 of the Util extension cabinet in [WiX 3.11.1](https://github.com/wixtoolset/wix3/releases/tag/wix3111rtm). Start at [eb1da271](https://github.com/wixtoolset/wix3/tree/eb1da27165e5cbfdff664158d03b41bce01ca0da/src/ext/ca/wixca/dll) |
+| `ui.msi` | `uica.dll` 3.11.100.17619 | Credits FireGiant. Differs from member 6 of the WiX 3.11.1 UI extension. Confirm the actual source, changes, notices and grant independently of [FireGiant Candle](wix-candle-sources.md#firegiant-candle-and-the-symbolizer-reference) |
+
+Both Firewall packages declare MS-RL. The three matching release trees
+carry the same root MS-RL text as WiX 6. Preserve the applicable license,
+notices, source and changes for each distributed file under the
+[MS-RL terms](wix-operator-e2845a6c.md#two-different-source-obligations).
+The three project files name two, two and seventeen C++ inputs. The
+WiX 3 project spells `OsInfo.cpp` as `osinfo.cpp`. The report preserves
+both spellings. Retain headers, generators, libraries including WcaUtil
+and the build instructions too. Investigate third-party contributions
+and applicable [Microsoft permissions](microsoft-operator-e2845a6c.md#which-conditions-to-verify)
+for each native build. No compilation, complete source audit, rights
+clearance or prior source delivery is established by these matches.
+Other test contents, including UI assets and Burn binaries, remain
+outside this four-image comparison.
+
+### Repeat the nested comparison
+
+Use Linux, a private temporary directory, Bash, Python 3.12 or 3.13,
+curl, GNU coreutils and 7-Zip 25.01 with Compound and Cab support.
+Allow 300 MiB. Keep the historical inputs private. With authorization
+to retrieve the files, obtain `wix6.tar.gz`, `wix3111rtm.zip` and
+`wix3111rtm.tar.gz` as in the [compiler comparison](wix-candle-sources.md#repeat-the-archive-checks).
+Set `area` to their directory. Only these three files are needed from
+that comparison. From the observer root fetch the two earlier releases.
+
+```bash
+set -euo pipefail
+umask 077
+for version in 4.0.1 4.0.6; do
+  name=wixtoolset.firewall.wixext
+  curl -qfsSL --proto '=https' --proto-redir '=https' --max-filesize 8000000 --retry 2 \
+    "https://api.nuget.org/v3-flatcontainer/$name/$version/$name.$version.nupkg" -o "$area/$version.nupkg"
+done
+for rev in 6e6eb47812742cfb61a1c3328ba662ec2886a4e2 73c897383236ddbbbc6ba257634013c1269ceec2; do
+  curl -qfsSL --proto '=https' --max-filesize 35000000 --retry 2 \
+    "https://codeload.github.com/wixtoolset/wix/tar.gz/$rev" -o "$area/$rev.tar.gz"
+done
+```
+
+Disconnect. The reader verifies the seven input digests before opening
+their respective archives. It requests Compound streams explicitly
+because automatic cabinet selection can hide a separate action stream.
+
+```bash
+m=tools/rust-qa/prototype/msi
+python3 -IB -m unittest discover -s "$m" -p test_wix_fixture_actions.py
+python3 -IB "$m/wix_fixture_actions.py" "$area" > "$area/actions.json"
+echo "70e9669441a9cb83ea84f48c10c1b8bf9833aecb2715fa94a51c7d540bfd674f  $area/actions.json" | sha256sum --strict -c -
+```
+
+Python 3.12 and 3.13 passed six synthetic tests each and returned the
+same report. Expect three exact matches, one UI mismatch, and false
+values for delivery verification and distribution approval.
+
 ## Recheck privately
 
 Use a disposable Linux account, Linux msitools `msiinfo` 0.106, Bash,

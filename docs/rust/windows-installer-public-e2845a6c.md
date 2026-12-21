@@ -37,7 +37,7 @@ Never replace a fresh record on disk with the packaging copy.
 Follow [tool preparation](windows-public-e2845a6c.md#prepare-the-tools)
 through the tool archive hashes. Stay online for the Node.js download.
 Use the [public observer](../../tools/rust-qa/prototype/offline/windows/public_payload.py)
-at `af3ba14e85fdf554173262e05bfc792da7cb5511` for both the payload
+at `d5bf5ceaab7a69d464d5cd0e4a97841bb3cbb0a2` for both the payload
 and MSI recipient records.
 The earlier `e14886e9` launcher used another work path and cannot
 supply these compiler records. Use Python 3.13 and keep the original

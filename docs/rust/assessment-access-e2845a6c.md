@@ -40,7 +40,7 @@ Treat this as a lower bound on past listings, never a count of recipients.
 | Outside these indexes | 3,825 | Dec 20 23:45:40 |
 
 The first two groups matched all earlier IDs, run IDs, revisions, names,
-sizes and API digests. The three following groups use workflow run IDs
+sizes, creation timestamps and API digests. The three following groups use workflow run IDs
 and complete revisions. The last group includes other workflows and
 requires separate review. No rights decision follows from an archive
 name, a job outcome or a matching revision alone.
@@ -136,7 +136,7 @@ for ((page=1; page<=pages; page++)); do
     --jq '([.total_count,(.artifacts|length)]|@tsv), (.artifacts[]|select(.workflow_run.head_branch=="rewrite/rust")|[.id,.name,.size_in_bytes,.digest,.created_at,.expires_at,.expired,.workflow_run.head_sha,.workflow_run.id,.workflow_run.head_branch,.workflow_run.repository_id,.workflow_run.head_repository_id]|@tsv)' \
     > "$area/$page.tsv"
 done
-python3 -IB tools/rust-qa/prototype/offline/assessment_access.py "$area" "$area/later.json"
+python3 -IB tools/rust-qa/prototype/offline/assessment_access.py "$area" "$area/later.json" --baseline "$review/index"
 ```
 
 The historical indexes used the [same workflow fields as the VM inventory](vm-access-e2845a6c.md#refresh-the-github-metadata)
@@ -144,6 +144,17 @@ with each exact workflow filename, branch filter and the totals in the
 table. Native feasibility ended at run 871 and desktop assessment at
 870. For `ci.yaml` filter by `event=workflow_dispatch` and select 427.
 Keep the historical public visibility check separate if access changes.
+
+The baseline check compares each retained ID's name, size, digest,
+creation time, run and revision across the two listings. It accepts
+new or missing IDs and changes in expiry. A single run must still have
+one revision, even outside the workflow indexes. Without a baseline,
+the original 4,101 candidate and VM IDs remain checked against their
+earlier inventories. Keep the TSVs because the summary omits some
+immutable fields. Python 3.12 and 3.13 passed eleven synthetic tests
+and reproduced the original JSON for all 21,984 entries with and
+without the baseline. This control used two retained copies of the
+same snapshot. It did not refresh all pages or resolve the shortfall.
 
 ### Triage the other 3,825 listings
 
@@ -178,7 +189,74 @@ The two [shipping Flatpak validation](../../.github/workflows/flatpak-validation
 prefixes account for 1,903 validation listings and 1,032 candidates.
 Review separately from the Rust Flatpak. The remaining counts in the
 order above are 570, 107, 62, 55, 44, 31, 19 and 2. Check the 31 Linux
-replay entries and 19 WiX entries against their own input and output
-records. A WiX report name alone cannot establish vendor binary use.
+replay entries against their own input and output records.
 The current Rust upload gates leave the shipping .NET CI workflow
 unchanged.
+
+### The 19 WiX reports
+
+All 19 ZIPs matched the original API digests. The Cloud comparison
+used 15 retained archives and four further GitHub downloads. The ZIPs
+held **29 JSON files only**. There were four native helper reports,
+15 SDK reports and ten host records. All refer to builds from the
+same WiX 6.0.2 TAR. The ten host records identify Visual Studio
+Enterprise 18.13.12503.80 on `win25-vs2026`. Do not infer the edition
+of the other nine builds from these ten records.
+
+Eight reports record an MSI build. Six SDK manifests (one 191-file and
+five 193-file layouts) list fourteen paths for five distinct merge DLL
+and validation database hashes each. The other nine layouts omit these
+paths. These ZIPs provide evidence about [tool use](microsoft-operator-e2845a6c.md#hosted-use-and-local-reproduction).
+They conveyed no installer, SDK or source TAR as archive members.
+Keep the [24 earlier full TAR copies](wix-util-downloads.md) separate.
+
+In the offline review set `archives` to the directory of the original
+19 ZIPs named by decimal artifact ID, for example `17323167941.zip`.
+Use the verified `review` directory above. Obtain the IDs from the
+numbered TSVs with names starting with `rust-wix-`. Do not substitute
+another job's ZIP. Use regular Python with assertions enabled.
+
+```bash
+python3 -IB - "$review/index" "$archives" <<'PYTHON'
+from collections import Counter
+import csv, hashlib, json, sys, zipfile
+from pathlib import Path
+index, archives = map(Path, sys.argv[1:])
+seen, roles, layouts, bound = set(), Counter(), Counter(), 0
+for page in index.glob('[0-9]*.tsv'):
+    with page.open(encoding='utf-8') as f:
+        rows = csv.reader(f, delimiter='\t', quoting=csv.QUOTE_NONE)
+        next(rows)
+        for uid, name, size, digest, *_ in rows:
+            if not name.startswith('rust-wix-'):
+                continue
+            assert uid not in seen
+            seen.add(uid)
+            file = archives / (uid + '.zip')
+            raw = file.read_bytes()
+            assert len(raw) == int(size) and digest == 'sha256:' + hashlib.sha256(raw).hexdigest()
+            with zipfile.ZipFile(file) as z:
+                members = sorted(z.namelist())
+                assert members in (['native.json'], ['sdk.json'], ['host.json', 'sdk.json'])
+                roles.update(members)
+                if 'host.json' in members:
+                    host = json.loads(z.read('host.json'))
+                    assert host['product'] == 'Microsoft.VisualStudio.Product.Enterprise'
+                    assert host['image'] == 'win25-vs2026' and host['installationVersion'] == '18.13.12503.80'
+                report = json.loads(z.read(members[-1]))
+                assert report['sourceRevision'] == 'b3f340393117094a75ea8ced77f2357e4aa095e7'
+                assert report['sourceSha256'] == '9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30'
+                if 'sdk.json' in members:
+                    files = report['package']['files']
+                    selected = [v for k, v in files.items() if k.endswith(('mergemod.dll', '.cub'))]
+                    layouts[len(files), len(selected), len(set(selected))] += 1
+                bound += report['msiBuilt']
+assert len(seen) == 19 and roles == {'native.json': 4, 'sdk.json': 15, 'host.json': 10}
+assert layouts == {(177, 0, 0): 1, (179, 0, 0): 8, (191, 14, 5): 1, (193, 14, 5): 5}
+assert bound == 8
+print(len(seen), sum(roles.values()), bound)
+PYTHON
+```
+
+Both interpreters returned `19 29 8` for the ZIP count, JSON file count
+and number of reports recording a build of an MSI. No program ran.

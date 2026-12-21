@@ -49,9 +49,13 @@ digest independently with the operator.
 
 Use Python 3.12 or 3.13. Verify the standalone observer against the
 reviewed copy obtained separately. Use observer commit
-`af3ba14e85fdf554173262e05bfc792da7cb5511` for the public preparation
+`d5bf5ceaab7a69d464d5cd0e4a97841bb3cbb0a2` for the public preparation
 and capture. Require `recipient_record.py` SHA-256
-`9c1ab3d94a4b788f31b5d022acbc8e9630609a52e1e1ff8c6b4be734b1df9753`.
+`1006881ad58f14c21bd2544e1ecec94ac0020655f7e91f42850b115e025bb1cd`.
+Keep the output outside the public input directory, including through
+aliases. This reader also rejects directory junctions and extra
+directories with different capitalization. These Windows cases were
+simulated under Linux. The historical four-file mode is unchanged.
 The earlier public reader at `c5147921` covers the four public trials
 preceding the MSI addition.
 Earlier records from `2b58ddc5` cannot establish the absence of unused
@@ -104,7 +108,7 @@ set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline
 observer="$area/observer/$qa/recipient_record.py"
-echo "9c1ab3d94a4b788f31b5d022acbc8e9630609a52e1e1ff8c6b4be734b1df9753  $observer" | sha256sum --strict -c -
+echo "1006881ad58f14c21bd2544e1ecec94ac0020655f7e91f42850b115e025bb1cd  $observer" | sha256sum --strict -c -
 inputs=$(mktemp -d)
 cp -a "$area/kit" "$inputs/"
 cp "$area"/{inputs.json,stage.json} "$area/observer/$qa/public_inputs.py" "$inputs/"
@@ -174,7 +178,7 @@ cmp "$inputs/out/historical-build.json" "$inputs/binding/build.json"
 ```powershell
 $ErrorActionPreference = 'Stop'
 $rebuilt = Join-Path $private 'linked/prototype.msi'
-if ((Get-FileHash $observer).Hash -ne '9c1ab3d94a4b788f31b5d022acbc8e9630609a52e1e1ff8c6b4be734b1df9753') { throw 'Changed reader' }
+if ((Get-FileHash $observer).Hash -ne '1006881ad58f14c21bd2544e1ecec94ac0020655f7e91f42850b115e025bb1cd') { throw 'Changed reader' }
 py -3.13 -IB $observer observe --public 17383916296 $inputs $received $rebuilt $log $record
 if ($LASTEXITCODE) { throw 'Failed to capture MSI evidence' }
 Get-FileHash $record
@@ -231,7 +235,7 @@ Access, independence and distribution approval remain unverified even
 on a match. Keep the [other source obligations](source-duties-e2845a6c.md)
 and native acceptance separate.
 
-Twenty-six controls passed on Python 3.12 and 3.13. The five original
+Twenty-nine controls passed on Python 3.12 and 3.13. The five original
 ZIPs matched the pinned inventory. Their selected members and the seven
 additional Windows records were read and hashed locally.
 No external recipient or native installation was tested by these checks.

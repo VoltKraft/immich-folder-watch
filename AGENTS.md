@@ -215,9 +215,11 @@ receipts from the packaged originals. Check the [embedded source
 fixtures](docs/rust/source-duties-e2845a6c.md#prebuilt-files-in-the-source-archives)
 and [Windows import sources](docs/rust/windows-imports-e2845a6c.md).
 Check [historical Util sources](docs/rust/wix-util-sources-e2845a6c.md)
-separately from retained symbols. Check the [Windows update](docs/rust/wix-update.md)
-and [Candle metadata](docs/rust/wix-candle-sources.md#which-firegiant-inputs-still-need-confirmation)
-as historical inputs without executing them. Keep agreements, the [operator worksheet](docs/rust/candidate-access-e2845a6c.md#private-operator-worksheet)
+separately from retained symbols. Check the [Windows update](docs/rust/wix-update.md),
+[Candle metadata](docs/rust/wix-candle-sources.md#which-firegiant-inputs-still-need-confirmation)
+and [nested test actions](docs/rust/wix-util-downloads.md#actions-inside-the-historical-test-packages)
+as historical inputs without executing them. For a later [assessment listing](docs/rust/assessment-access-e2845a6c.md#compare-a-later-listing)
+compare the original TSVs with `--baseline`. Keep agreements, the [operator worksheet](docs/rust/candidate-access-e2845a6c.md#private-operator-worksheet)
 and the detailed access inventory outside Git.
 
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),

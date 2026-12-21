@@ -1,5 +1,41 @@
 # Project Status
 
+## Historical WiX downloads and recipient checks at 7e35ab49
+
+**No release candidate.** The four original packages at `e2845a6c`
+and the upgrade predecessor are unchanged. The [operator follow-up](rust/acceptance.md#operator-and-recipient-evidence)
+still requires the actual agreements, access and delivery records.
+
+All [19 standalone WiX archives](rust/assessment-access-e2845a6c.md#the-19-wix-reports)
+matched their recorded digests and contained 29 JSON reports only.
+Six SDK manifests list Microsoft merge and validation files. Those
+entries describe build inputs. The [24 historical TAR copies](rust/wix-util-downloads.md#actions-inside-the-historical-test-packages)
+actually carried four more test actions each. Both Firewall images
+match the corresponding WiX 4 NuGet packages. The nested Util image
+matches WiX 3.11.1. We verified MS-RL and 21 C++ source references
+across the three matching projects. The FireGiant UI action differs
+from the WiX 3.11.1 reference. Identify its actual sources and terms
+separately from both prior Candle inquiries. The nested comparison
+does not establish full build inputs or redistribution rights.
+
+Use [observer d5bf5cea](rust/recipient-record-e2845a6c.md#recipient-host)
+for all five public records. The reader now rejects a record written
+inside its inputs, junctions and unexpected directory capitalization.
+The Windows path tests were simulated on Linux. The internal control
+with two original MSI copies reproduced the earlier record. The
+disconnected Flatpak import matched again. No external recipient
+trial, new MSI build, Windows or GNOME acceptance ran.
+
+The [assessment replay](rust/assessment-access-e2845a6c.md#compare-a-later-listing)
+rejects inconsistent identities and checks creation times. Both
+Python versions reproduced the original 21,984-entry report, including
+the unresolved API difference of 19. This shortfall is unrelated to
+the 19 identified WiX ZIPs. Python 3.12 and 3.13 each passed 650 MSI
+and eleven pxfm tests and ran 449 offline tests with six skips.
+Python 3.13 ran 298 Windows tooling tests with three skips. All 34
+workflow checks and 29 portable tests passed. Cloud check passed with
+existing hyper-util and egui warnings.
+
 ## Recipient checks with observer af3ba14e
 
 The four packages remain at `e2845a6c`. **No release candidate.**

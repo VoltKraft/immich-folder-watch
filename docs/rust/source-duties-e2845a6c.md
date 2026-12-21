@@ -19,6 +19,9 @@ imports and fixtures even for a Linux-only recipient. Include the
 [separate Util review](wix-util-sources-e2845a6c.md) and account for the
 [24 historical full TARs](wix-util-downloads.md) with two old Candle
 compilers each. Identify the actual source delivery for each compiler.
+Check the [four test actions in each TAR](wix-util-downloads.md#actions-inside-the-historical-test-packages)
+and the distinct FireGiant UI build as well. The [19 diagnostic ZIPs](assessment-access-e2845a6c.md#the-19-wix-reports)
+contained reports only and cannot supply the action sources.
 Record [the separate Windows update permission](wix-update.md)
 before considering any further distribution of these materials.
 Also verify delivery for the [WiX 3.11.1 library](wix-candle-sources.md#firegiant-candle-and-the-symbolizer-reference)
