@@ -43,6 +43,10 @@ are only a subset of the [prebuilt material](wix-operator-scope.md#wix-source-ac
 Each also includes [Microsoft update KB2937592](wix-update.md).
 Track the 24 copies separately from the six files per TAR above.
 
+Each TAR includes the [Microsoft validation databases](wix-cub.md).
+Include their seven DLLs and six VBScript entries in the permissions
+review. Neither database is needed by the 179-file SDK.
+
 Each TAR also includes **both** test compilers below. Their
 [integration tests](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/test/WixToolsetTest.CoreIntegration/AssemblyFixture.cs#L15-L161)
 use the files as .NET assembly inputs. The old binaries are in

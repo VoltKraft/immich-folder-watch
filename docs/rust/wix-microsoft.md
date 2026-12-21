@@ -64,7 +64,9 @@ was verified here.
   `5.0.19041.1`. Both cubes contain Microsoft copyright text and version
   `5.0.22621.755`, including `msiice15.dll` in Darice and `shrice15.dll`
   in Mergemod. The source TAR also has a fourth, unused ARM32 merge DLL.
-  Treat the databases as containing executable code.
+  The [stream comparison](wix-cub.md) identified all seven x86 DLLs
+  and six VBScript entries. Keep separate evidence for the database
+  files, the DLLs and the four distinct scripts.
 - Section 2(a) points to accompanying REDIST.TXT files and the
   [online Windows SDK list](https://learn.microsoft.com/en-us/legal/windows-sdk/redist)
   updated 2024-10-21. Neither that list, the [Windows SDK Utilities list](https://go.microsoft.com/fwlink/?LinkId=524839)

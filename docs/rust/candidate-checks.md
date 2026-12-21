@@ -85,6 +85,10 @@ For the separate [empty DTF resource experiment](wix-dtf-trial.md#disconnected-l
 check 25 unchanged assemblies and 33 common CLI files. Repeat the
 [guest lookups and invalid database test](wix-dtf-trial.md#local-windows-test-still-required)
 in the licensed disconnected VM. Leave the historical SDK pins intact.
+For [selected SDK inputs](wix-sdk-selected.md) compare all 1,029 files,
+record the actual archive digest and check the native compilation
+separately. Keep the [historical validation streams](wix-cub.md)
+out of this trial.
 Check the [21 support DLLs](wix-mingw-e2845a6c.md#compare-the-21-support-dlls)
 against the original compiler and the LLVM-MinGW build with Windows
 support. Keep the [NuGet compiler trial](wix-nuget-e2845a6c.md)

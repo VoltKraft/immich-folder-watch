@@ -13,6 +13,11 @@ For a [separate managed comparison](wix-dtf-trial.md) without the WiX
 TAR or DTF messages, keep the two changed library paths distinct from
 this exact historical result. That trial does not build the product SDK.
 
+For the [selection of all 1,029 build inputs](wix-sdk-selected.md)
+the same 161 paths were reproduced without the complete WiX TAR
+on the receiving side. Keep its separate archive identity and test
+the 18 native paths in a different Windows run.
+
 ## What was compared
 
 Both original MSI archives passed their [published hashes](candidate-e2845a6c.sha256).
@@ -252,7 +257,7 @@ those historical proofs independently.
 Before disconnecting, provision your own authorized inputs. Use the
 nine files under `inputs`, `project.pack` and the two verified Python
 files. The Linux patch and MSBuild substitute packages are unnecessary.
-Stage the [Windows Rust tools](../../tools/rust-qa/prototype/msi/offline-msi.md#disconnected-windows-x64-comparison)
+Stage the [Windows Rust tools](windows-recipient-e2845a6c.md#prepare-native-rust-from-two-public-files)
 for the later MSI comparison. Disable all guest adapters. In a fresh
 PowerShell set `$area` to the verified directory and `$vs` to the exact
 licensed installation root. Set `$env:TEMP` and `$env:TMP` to a short

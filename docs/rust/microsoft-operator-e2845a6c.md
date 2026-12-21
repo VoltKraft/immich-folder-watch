@@ -12,6 +12,12 @@ authenticated the complete Windows .NET 10.0.401 ZIP and matched all
 Keep those tools private. Earlier host grants, downloads and any
 required corrective delivery still need separate evidence.
 
+Account separately for the [seven DLLs and four distinct scripts](wix-cub.md)
+inside the two validation databases in each historical full WiX TAR.
+The [selected SDK comparison](wix-sdk-selected.md) reproduced the
+managed outputs without those files. This leaves the original access
+and grant questions open.
+
 ## Who can obtain the builds
 
 GitHub reported repository visibility `public` and 28 unexpired artifacts

@@ -66,7 +66,11 @@ products. The QA transfer is not a source distribution.
    Use the [partial FireGiant source match](wix-candle-sources.md#firegiant-distribution-comparison)
    and confirm the complete sources and terms of all [four nested actions](wix-util-downloads.md#actions-inside-the-historical-test-packages).
    Resolve the [debug engine and other test files](wix-burn-fixtures.md)
-   in the 24 earlier TARs. Repeat the [two source checks](wix-selected-texts.md)
+   in the 24 earlier TARs. Check permission for the [embedded
+   validation DLLs and scripts](wix-cub.md) as well. The [selected
+   historical inputs](wix-sdk-selected.md) reproduced 161 of 179 SDK
+   paths. Test the remaining six native programs at 18 paths locally.
+   Repeat the [two source checks](wix-selected-texts.md)
    without the raw archive on the receiving side. Verify the
    [empty DTF table on Windows](wix-dtf-trial.md#local-windows-test-still-required)
    separately. The 33 matching x64 files do not qualify the modified

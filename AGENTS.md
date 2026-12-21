@@ -133,6 +133,9 @@ For the [original offline SDK](docs/rust/wix-sdk-offline-e2845a6c.md)
 keep the Linux managed patch in the disposable checkout. Compare the
 161 paths and five assembly groups. Reserve the full 179-file SDK and
 fixture checks for the licensed disconnected Windows x64 VM.
+For the [selected SDK sources](docs/rust/wix-sdk-selected.md) compare
+all 1,029 original files and retain the distinct input archive hash.
+Read the [historical cubes](docs/rust/wix-cub.md) as data only.
 Verify the native guard, both [product receipts](tools/rust-qa/prototype/msi/private_receipts.py)
 and the [offline x64 recipe](tools/rust-qa/prototype/msi/offline-msi.md#offline-check-with-the-source-built-sdk).
 For the [0caf8165 MSI license review](docs/rust/msi-license-0caf8165.md)

@@ -25,7 +25,12 @@ Check the [four test actions in each TAR](wix-util-downloads.md#actions-inside-t
 and the [FireGiant UI and Candle source comparison](wix-candle-sources.md#firegiant-distribution-comparison)
 as well. Resolve the [Burn debug runtime, older bundle sources and
 CustomActionFail](wix-burn-fixtures.md) for past copies. Keep the full
-TAR private. The [selected original texts](wix-selected-texts.md) now
+TAR private. Include the [embedded validation code](wix-cub.md)
+in the historical Microsoft review. The [selected SDK trial](wix-sdk-selected.md)
+allows a separate comparison of all 1,029 actual build inputs without
+those databases or test programs on the recipient side. Retain the
+original provenance and the effective subset digest separately.
+The [selected original texts](wix-selected-texts.md) now
 reproduce both WiX source ZIPs in isolation. The [two managed routes](wix-dtf-trial.md)
 agree on 33 x64 files without the DTF messages. Preserve the actual
 product recipe separately. The [direct compiler](recipient-direct-e2845a6c.md)

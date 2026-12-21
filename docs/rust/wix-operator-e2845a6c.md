@@ -131,7 +131,11 @@ The two additional ZIP members are `selection.json` and `SHA256SUMS`.
   **private source review**, incomplete for a standalone SDK rebuild.
   The original recipe still authenticates the full upstream TAR and
   builds Burn. A recipient needs separately authorized input acquisition
-  or a revised recipe with proven substitutions. Resolve icon rights,
+  or a revised recipe with proven substitutions. The
+  [selected SDK trial](wix-sdk-selected.md) acquired the original icon
+  separately and regenerated the historical resource. All 1,029 inputs
+  matched and the 26 managed outputs were reproduced. Windows native
+  checks remain open. Resolve icon rights,
   the provenance of the English installer messages and the remaining
   [Microsoft inputs](wix-microsoft.md) before transferring those materials.
 

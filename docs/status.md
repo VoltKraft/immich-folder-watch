@@ -1,5 +1,35 @@
 # Project Status
 
+## Selected SDK inputs at 802b7a85 and installation checks at 05312b29
+
+The [isolated managed comparison](rust/wix-sdk-selected.md) reproduced
+all 26 managed outputs and five binding groups. Both original SDK records
+matched 161 of 179 paths. The two receiving sessions used 1,028 original
+texts, a separately obtained Burn icon and the pinned supporting inputs.
+All 1,029 reconstructed WiX inputs matched the original TAR byte for
+byte. The remaining 3,591 files include both [validation databases](rust/wix-cub.md).
+At `e32898cb` seven x86 DLLs and six script streams were identified per
+historical copy. The four Microsoft lists checked did not explicitly
+name those files. Verify any broader rights and actual earlier delivery.
+
+The [installed file check](rust/candidate-checks.md#verify-the-windows-installation)
+previously accepted additional files and redirected paths. It now checks
+both immutable inputs, exact application directory entries and reparse
+points. PowerShell on Linux accepted all twelve original files in a
+temporary tree and rejected an extra hidden file. No Windows installation
+ran. Retain the original observer for any older VM evidence.
+
+Python 3.12 and 3.13 each ran 694 MSI, 449 offline (six skipped), 11 pxfm
+and 26 guest observer tests. Windows tooling ran 298 (three skipped),
+workflow checks 34 and portable tests 29. Frozen Cloud checks passed
+with existing warnings. The private `IFW-802b7a85-selected-sdk-review.zip`
+report SHA-256 is `292079e8bd36f8649db762bd5f375f2def511f0d1c2ebc7c6e5c3afb4803c130`.
+Windows native SDK compilation from this selection, MSI binding and
+[local Windows and GNOME acceptance](rust/acceptance.md#acceptance-at-e2845a6c)
+remain open. No independent recipient, source delivery or additional
+permission was verified. Keep the four `e2845a6c` packages unchanged.
+No release candidate.
+
 ## Direct WiX compiler at 1e985ff8
 
 The [disconnected replay](rust/recipient-direct-e2845a6c.md) passed

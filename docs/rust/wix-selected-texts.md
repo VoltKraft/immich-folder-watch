@@ -104,6 +104,9 @@ Both Python versions produced the same pinned ZIPs in separate Linux
 profile namespaces with networking disabled. Expect 862 or 1,034
 members and false values for approval, independent receipt and SDK build.
 The CLI output can feed the [helper comparison](wix-upstream-e2845a6c.md#run-disconnected).
+For the full historical file selection, use the [additional icon and
+regenerated DTF resource](wix-sdk-selected.md) in a separate trial.
+The 1,028 texts plus the icon reproduced 161 SDK paths in Linux.
 For the original tool follow the [Windows VM procedure](wix-sdk-offline-e2845a6c.md#build-in-the-windows-vm)
 with its additional authorized inputs. Record the fresh 179-file SDK,
 the [native MSI trials](windows-recipient-e2845a6c.md#repeat-native-binding-without-earlier-commits)
