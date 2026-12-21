@@ -181,7 +181,10 @@ check actual repository visibility and recipient access. Keep the public
 upload guards in place and verify them with `tools/tests/test_workflow_security.py`.
 A skipped build supplies no package evidence. For [recipient trials](docs/rust/source-duties-e2845a6c.md)
 distinguish the original archive, the [filtered inputs](docs/rust/base64-projection-e2845a6c.md)
-and any additional history. Compare the [Linux relink](docs/rust/linux-recipient-e2845a6c.md)
+and any additional history. For [public Linux inputs](docs/rust/linux-public-e2845a6c.md)
+verify the observer and product commits and all 486 inputs without a QA
+transfer. Keep the acquisition cache separate. The [Ubuntu job](.github/workflows/rust-linux-public-replay.yaml)
+has no uploads. Compare the [Linux relink](docs/rust/linux-recipient-e2845a6c.md)
 and [Windows rebuild](docs/rust/windows-recipient-e2845a6c.md) separately.
 For [Windows source edits](docs/rust/windows-modifications-e2845a6c.md)
 use the product's fixed staging path and keep the VM worker separate.

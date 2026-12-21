@@ -1,5 +1,29 @@
 # Project Status
 
+## Linux x64 inputs recovered without the QA archive
+
+**All [486 public inputs](rust/linux-public-e2845a6c.md) matched their
+pins.** The anonymous Cloud trial retrieved 485 files and read one
+previously archived egui patch from the product commit. Python 3.12
+and 3.13 reconstructed the same eight-file set. The reduced TAR,
+Git pack, notice inventory and reduced source trees matched the
+historical trial. A separate agent restored all 3,581 Git objects
+from an anonymous shallow fetch and reproduced the pack with two Git
+versions. The [Ubuntu job](../.github/workflows/rust-linux-public-replay.yaml)
+requires public visibility, has no token permissions and uploads nothing.
+
+The Cloud check, 29 portable regressions, 25 Linux replay tests and
+34 workflow tests passed. Python 3.12 and 3.13 each ran 424 offline
+tests with six skips and passed 582 MSI tests plus eleven pxfm tests.
+Four historical Linux tests and three of 289 Windows host checks
+lacked inputs.
+
+The clean Debian package check is in progress. The new Ubuntu job
+has not yet been verified. **Not run** were the full Rust suite,
+external recipient acquisition, Windows execution and native x64
+acceptance. The product remains `e2845a6c`. Retain the separate
+[operator and source-access checks](rust/source-duties-e2845a6c.md).
+
 ## WiX compiler rebuilt and changed offline
 
 **The [standalone build](rust/wix-edit-e2845a6c.md) reproduced the

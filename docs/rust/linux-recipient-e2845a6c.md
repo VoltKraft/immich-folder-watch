@@ -1,5 +1,9 @@
 # Linux x64 recipient trial at e2845a6c
 
+For a reconstruction without the QA ZIP or a previous Actions run,
+use the [public input trial](linux-public-e2845a6c.md). It keeps the
+same Ubuntu output checks and records the new host package versions.
+
 ## Inputs and comparison
 
 [The isolated job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50671717954)

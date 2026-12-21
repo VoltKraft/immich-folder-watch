@@ -122,6 +122,11 @@ visibility at upload time, prior recipients, alternate offers or compliance.
   Test source access for both architectures. Experimental ARM64 requires
   package builds only for milestone acceptance.
 
+The [public Linux reconstruction](linux-public-e2845a6c.md) recovered
+the same reduced source TAR and Git pack without the QA transfer.
+The historical host list is available separately to the operator.
+Verify access to every required input throughout the applicable period.
+
 ## Stage the filtered inputs together
 
 Use the [private preparation tool](../../tools/rust-qa/prototype/offline/recipient_sources.py)

@@ -1,0 +1,80 @@
+name: Reconstruct Linux x64 from public inputs
+
+on:
+  push:
+    branches: [rewrite/rust]
+    paths:
+      - '.github/workflows/rust-linux-public-replay.yaml'
+      - 'tools/rust-qa/prototype/offline/public_inputs.py'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  reconstruct:
+    if: github.repository == 'VoltKraft/immich-folder-watch' && github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      REVISION: e2845a6cfe4b4f342c2170cfa41317ab2933a243
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Obtain the observer and product commits anonymously
+        run: |
+          umask 077
+          export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0
+          git init --quiet --template= -b rewrite/rust "$RUNNER_TEMP/observer"
+          cd "$RUNNER_TEMP/observer"
+          for revision in "$GITHUB_SHA" "$REVISION"; do
+            git -c credential.helper= -c http.extraHeader= -c http.followRedirects=false fetch \
+              --no-tags --no-recurse-submodules --depth=1 https://github.com/VoltKraft/immich-folder-watch.git "$revision"
+            test "$(git rev-parse FETCH_HEAD)" = "$revision"
+          done
+          git checkout --quiet --detach "$GITHUB_SHA"
+          git fsck --full --no-dangling "$REVISION" "$GITHUB_SHA"
+
+      - name: Verify the 486 original inputs and reconstruct the reduced sources
+        run: |
+          umask 077
+          cd "$RUNNER_TEMP/observer"
+          script=tools/rust-qa/prototype/offline/public_inputs.py
+          /usr/bin/python3 -IB "$script" "$RUNNER_TEMP/originals" --fetch > "$RUNNER_TEMP/inputs.json"
+          /usr/bin/python3 -IB "$script" "$RUNNER_TEMP/originals" --stage "$RUNNER_TEMP/kit" > "$RUNNER_TEMP/stage.json"
+          cd "$RUNNER_TEMP/kit"
+          echo 'e6a0cca77776ff3fcb87d1687af25a3cfd4ead02773a4b6b38de9cda4137949d  SHA256SUMS' | sha256sum --strict -c -
+          sha256sum --strict -c SHA256SUMS
+
+      - name: Install native build tools
+        id: setup
+        run: |
+          cd "$RUNNER_TEMP/observer"
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          # Replay uses only Ubuntu packages. Unrelated runner feeds can reject index requests.
+          ubuntu_sources=/etc/apt/sources.list.d/ubuntu.sources
+          test -s "$ubuntu_sources"
+          ubuntu_only=(-o "Dir::Etc::sourcelist=$ubuntu_sources" -o Dir::Etc::sourceparts=-)
+          sudo apt-get "${ubuntu_only[@]}" update
+          sudo apt-get "${ubuntu_only[@]}" install --yes --no-install-recommends build-essential binutils pkg-config \
+            bubblewrap flatpak ostree desktop-file-utils python3-gi gir1.2-glib-2.0 gir1.2-gdkpixbuf-2.0 librsvg2-common
+          /usr/bin/python3 -B - <<'PYTHON'
+          import gi
+          gi.require_version('GdkPixbuf', '2.0')
+          from gi.repository import GdkPixbuf
+          icon = 'packaging/flatpak/icons/scalable/apps/io.github.voltkraft.immich-folder-watch.svg'
+          GdkPixbuf.Pixbuf.new_from_file(icon)
+          PYTHON
+          curl --fail --location --proto '=https' --proto-redir '=https' --retry 3 \
+            --output "$RUNNER_TEMP/rust.tar.xz" https://static.rust-lang.org/dist/2026-11-12/rust-1.100.0-x86_64-unknown-linux-gnu.tar.xz
+          bash tools/rust-qa/hosted-linux-namespace.sh prepare
+
+      - name: Check the portable package, Flatpak, Job Notebook and Wayland relink offline
+        run: |
+          test "$PWD" = "$GITHUB_WORKSPACE"
+          test -z "$(ls -A)"
+          bash "$RUNNER_TEMP/kit/rebuild_public.sh" "$RUNNER_TEMP/kit" "$RUNNER_TEMP/rust.tar.xz"
+
+      - name: Remove the private namespace helper
+        if: always() && steps.setup.outcome != 'skipped'
+        run: bash "$RUNNER_TEMP/observer/tools/rust-qa/hosted-linux-namespace.sh" cleanup
