@@ -149,8 +149,11 @@ Microsoft merge DLLs and two validation databases with executable code.
 [Microsoft's description and redistribution lists](wix-microsoft.md#windows-sdk-and-visual-studio-rights)
 did not establish a version-specific right to bundle those copies.
 Resolve exact rights and remedies for earlier copies. Do not send that
-TAR as a general source supplement. The new text selection targets the
-reduced compiler and cannot supply historical Util sources.
+TAR as a general source supplement. Keep the reduced compiler sources
+apart from the [historical Util selection](wix-util-sources-e2845a6c.md).
+The latter preserves 245 original texts including both license documents
+and all five extra headers. Compare against both retained PDBs where
+authorized and resolve the Microsoft contributions before any delivery.
 
 ### Timing of the first 13 Windows runs
 
