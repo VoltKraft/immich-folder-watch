@@ -106,6 +106,30 @@ the [19-report snapshot](assessment-access-e2845a6c.md#the-19-wix-reports).
 The private `IFW-53d3f29e-wix-diagnostics.zip` has SHA-256
 `bc34710e141223cd5f502ea88faf35050971bfaa7b362c781dcf277f17c9c9a4`.
 
+## Hosted repeat at f88811dc
+
+The [Windows jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50763112293)
+used the full upstream TAR and corrected configuration. The new
+[selection reader](wix-sdk-selected.md) matched the workflow path filter
+but was not used for compilation. Both ZIPs contained exactly the two
+JSON reports. No SDK, application or installer was uploaded by these
+jobs. Both artifacts listed expiry on 2027-01-04 UTC.
+
+| Layout | Job ID | Artifact ID | ZIP SHA-256 |
+| --- | --- | --- | --- |
+| Full | 156647127487 | 17422540146 | `0122126e2e1db2b70eba67f284522547c2f6fef3761d0465362971c0191bc9a9` |
+| Reduced | 156647127840 | 17420973697 | `a9afe351a5fb0d649ad4c251bbf6f66f3f03c452659d40f066871f0e82e79ca2` |
+
+Both Python versions verified the 193 and 179 paths and the 14
+exclusions. Only the reduced SDK bound inert fixtures. Both targets
+matched the corrected controls. Host JSON field order differed from
+`53d3f29e` but all values matched. Both SDK reports matched that repeat
+after excluding the two raw pack digests in each. Record each Windows
+host, Visual Studio Enterprise 18.13.12503.80 installation, WiX TAR,
+six package reads and two .NET SDK inputs in the operator review.
+The [private comparison](recipient-sdk-e2845a6c.md#cloud-controls)
+rejects both diagnostic receipts for the original product.
+
 ## Repeat and verify
 
 Use the pinned WiX TAR, authorized Windows x64 build host, Visual Studio

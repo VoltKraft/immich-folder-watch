@@ -1,0 +1,161 @@
+# Private SDK supplement for the x64 MSI recipient
+
+**Both input profiles passed on Linux. The independent Windows rebuild
+and capture have not run.** The [observer](../../tools/rust-qa/prototype/offline/recipient_sdk.py)
+at `27ec376ee34a88326117afd243b5c9cb23e8147f` checks how the SDK
+evidence fits the [26-file public MSI record](recipient-record-e2845a6c.md#public-reconstruction-records)
+for `e2845a6c`. It neither builds nor installs programs. The public
+record format is unchanged. Use a private supplement for a successful
+comparison only. Preserve failures in the original record and logs.
+
+## Choose the actual source route
+
+Both routes target the historical 179-file SDK with the same normalized
+package hash. The package hash alone cannot identify the inputs.
+Use the same route at capture and review. Keep the two work areas
+separate, and use only one for a given build.
+
+| Route | SDK inputs below `area/inputs` | Preview in `area` | Build report in `area` |
+| --- | --- | --- | --- |
+| `whole` | [Full WiX TAR](wix-sdk-offline-e2845a6c.md#prepare-private-inputs), six packages and two ranges | `inputs.json` | `local.json` |
+| `selected` | [Original texts, SimpleJson notice and separately acquired icon](wix-sdk-selected.md#prepare-separate-inputs), six packages and two ranges | `preview.json` | `selected.json` |
+
+The SDK area and the public record directory both have a use for
+`inputs.json`. Keep them apart. The SDK root contains `project.pack`,
+`recipient_msi.py` and `wix_sdk_offline.py`. The selected route also
+needs `wix_sources.py` and `wix_sdk_selected.py`. Retain licenses
+alongside the preparation. Use the separately verified SDK recipes for
+the chosen route. Leave the 26 public files unchanged. Do not send
+the full WiX TAR, SDK package, compiler tools, log or supplement to CI.
+
+## Read the inputs on Linux
+
+With Bash, GNU coreutils and Python 3.12 or 3.13 use the verified
+LF observer checkout above. Keep the original public preparation
+revision as documented in the [public record](recipient-record-e2845a6c.md).
+Place `recipient_sdk.py` and `recipient_record.py` together when using
+them outside the checkout. Set `inputs` to the 26-file directory,
+`area` to the SDK preparation and `windows` to the [extracted Windows
+support tree](wix-sdk-offline-e2845a6c.md#repeat-the-linux-managed-comparison).
+Choose either route. Disconnect first. Use a new SDK working directory
+and retain each result.
+
+```bash
+set -euo pipefail
+umask 077
+qa=tools/rust-qa/prototype/offline
+sha256sum --strict -c - <<'SUMS'
+c9c52c930ca6c2e32a97a175c47bc49b0a4e64878ddde81ecd936beddc1aa286  tools/rust-qa/prototype/offline/recipient_sdk.py
+1006881ad58f14c21bd2544e1ecec94ac0020655f7e91f42850b115e025bb1cd  tools/rust-qa/prototype/offline/recipient_record.py
+SUMS
+python3 -IB "$qa/test_recipient_sdk.py"
+case "$route" in
+  whole) reader=wix_sdk_offline.py; preview=inputs.json ;;
+  selected) reader=wix_sdk_selected.py; preview=preview.json ;;
+  *) exit 2 ;;
+esac
+python3 -IB "$area/$reader" "$area/project.pack" "$area/inputs" "$windows" > "$area/$preview"
+python3 -IB "$qa/recipient_sdk.py" preflight "$route" "$inputs" "$area" "$area/$preview"
+```
+
+Require 26 public files, nine or eleven SDK inputs, the corresponding
+source digest and false flags for build, approval and independent
+receipt. Compression can change the [selected archive digest](wix-sdk-selected.md#disconnected-linux-build).
+Keep the value generated on each host. The original TAR always uses
+SHA-256 `9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30`.
+
+## Capture after a fresh native build
+
+**Not run.** In the licensed disconnected Windows Server 2025 x64 VM
+use a standard test account, PowerShell 7.4+ in the 7.x series and
+Python 3.13 x64. Use short private absolute paths on NTFS. Follow the
+[SDK host and compiler requirements](wix-sdk-offline-e2845a6c.md#build-in-the-windows-vm).
+Provision the recipient's authorized tools separately, then disable
+all adapters. Set `$proof` to the verified absolute path of
+`recipient_sdk.py` beside the verified public reader. Set `$area` and
+`$inputs` as above, `$route` to the chosen value and `$dotnet` to
+the Windows x64 .NET root. Generate the preview again in this VM.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+if ((Get-FileHash $proof).Hash -ne 'c9c52c930ca6c2e32a97a175c47bc49b0a4e64878ddde81ecd936beddc1aa286') { throw 'Changed observer' }
+Set-Location $area
+switch ($route) {
+    'whole' { $reader = 'wix_sdk_offline.py'; $preview = 'inputs.json' }
+    'selected' { $reader = 'wix_sdk_selected.py'; $preview = 'preview.json' }
+    default { throw 'Unknown SDK route' }
+}
+py -3.13 -IB $reader project.pack inputs $dotnet > $preview
+if ($LASTEXITCODE) { throw 'SDK preview failed' }
+py -3.13 -IB $proof preflight $route $inputs $area $preview
+if ($LASTEXITCODE) { throw 'Different source or preparation' }
+```
+
+1. Run the [whole archive SDK build](wix-sdk-offline-e2845a6c.md#build-in-the-windows-vm)
+   or [selected SDK build](wix-sdk-selected.md#local-windows-comparison).
+   Keep the preview and actual output in the locations above. The
+   `msiBuilt` flag in `sdk/sdk.json` covers synthetic fixtures only.
+2. Use the new `sdk/private.nupkg` for [native MSI binding](windows-recipient-e2845a6c.md#repeat-native-binding-without-earlier-commits).
+   Set `$private` to that working directory with the four handoff files
+   and the resulting `linked` directory. Keep compiler diagnostics and
+   both binding results. Leave the received installer outside the build.
+3. Capture the [public MSI record](recipient-record-e2845a6c.md#public-reconstruction-records)
+   from the actual received and rebuilt installers, using the original
+   log. Retain `$record` and `$log`. Use a new private `$supplement`
+   path outside all three directories. Record the two evidence hashes
+   independently.
+
+```powershell
+py -3.13 -IB $proof observe $route $inputs $area $private $record $log $supplement
+if ($LASTEXITCODE) { throw 'SDK or MSI evidence mismatch' }
+Get-FileHash $record, $supplement
+```
+
+Capture checks the real SDK archive, both SDK reports, the native
+handoff and both linked files. It requires the same effective source
+in the preview and build. The linked receipt must be distinct from
+the input receipt even though their bytes must match. Only hashes,
+profile information and status flags are written. Keep the SDK,
+source files and originals inside the authorized environment.
+
+## Operator verification
+
+Use the authenticated inventory, original x64 MSI ZIP and separately
+confirmed public record and log from the [operator procedure](recipient-record-e2845a6c.md#operator-host).
+Use the verified observer above. Compare the actual supplement digest
+against the recipient's confirmation before inspecting the result.
+
+```bash
+set -euo pipefail
+qa=tools/rust-qa/prototype/offline
+sha256sum "$record" "$supplement"
+python3 -IB "$qa/recipient_sdk.py" check "$route" "$review/candidate-access.json" "$archive" "$record" "$log" "$supplement"
+```
+
+Require `fileHashesMatched` and `sdkReceiptMatched`. The operator
+recreates the exact CRLF SDK receipt from the authenticated original
+using the reported source archive digest and two raw NuGet pack hashes.
+Every other field including native tools, managed references, synthetic
+MSI results and package layout must match. Investigate an identical
+receipt (`sameAsOriginalSdkReceipt=true`) for reuse. Different raw
+hashes can also come from another historical build. Neither result
+proves a new build. Compare the recipient's access, provenance, host
+entitlements, commands, logs and material actually provided. Document
+any correction privately on the [operator worksheet](candidate-access-e2845a6c.md#private-operator-worksheet).
+Keep [source delivery](source-duties-e2845a6c.md) and redistribution
+review open until the evidence supports a decision.
+
+## Cloud controls
+
+Both Python versions staged the same public profile using cached
+inputs, previously reconstructed records and original program files.
+All 486 inputs were present locally. The two isolated SDK previews and
+the one-commit MSI recipe matched. The operator control used copies
+of the original MSI. It detected the original SDK receipt and also
+accepted a different historical build of that SDK. It rejected the
+[corrected diagnostic reports](wix-sdk-notices.md#hosted-repeat-at-f88811dc)
+and mixed routes. Nine synthetic tests exercised capture and verification.
+No recipient, Windows SDK build from the selected files, native product
+binding or transfer was observed. The private control ZIP
+`IFW-27ec376e-sdk-record-controls.zip` has SHA-256
+`4c13a7f6b3451084248abecfef49bc9637d0da943f5274ec005f5548d3b51ecf`.

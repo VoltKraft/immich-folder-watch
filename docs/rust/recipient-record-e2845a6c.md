@@ -209,6 +209,11 @@ the original four-file comparison without `--public` for a trial
 that starts at the payload. That record alone does not cover source
 reconstruction.
 
+For a successful native rebuild, check the [SDK supplement](recipient-sdk-e2845a6c.md)
+alongside this record. Keep the SDK directory outside the 26-file
+tree. The original record alone cannot distinguish the full TAR from
+a selected source archive.
+
 ## Operator host
 
 Use the original `candidate-access.json` from the private inventory and

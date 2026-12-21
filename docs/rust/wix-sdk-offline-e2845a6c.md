@@ -287,6 +287,8 @@ per target. Never install those fixtures. The wrapper additionally checks
 the native tool and version map, managed references, output hashes
 and packer identity from both original jobs. Only after success use
 `$sdk` for the [four-file product comparison](windows-recipient-e2845a6c.md#repeat-native-binding-without-earlier-commits).
+For the [private SDK supplement](recipient-sdk-e2845a6c.md)
+retain `inputs.json` and `local.json` and use the `whole` route.
 Keep the private compiler in the VM. Retain the verified records, then
 dispose of the VM. Stop if a tool is unavailable or a check fails.
 

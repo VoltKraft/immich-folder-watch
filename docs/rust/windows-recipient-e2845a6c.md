@@ -357,6 +357,9 @@ Retain console output including WiX diagnostics. Confirm `rebuilt=true`,
 may write messages on the same stream, so the commands verify the
 actual files against the full-history hashes. For [public MSI capture](recipient-record-e2845a6c.md#public-reconstruction-records)
 keep `linked/prototype.msi` distinct from the received installer.
+Keep the SDK area and native build tree available for the
+[SDK comparison](recipient-sdk-e2845a6c.md#capture-after-a-fresh-native-build)
+before disposing of the VM.
 The archived driver checks the compiler paths, rebuilds messages and
 the guard and compares both MSI links before reporting success.
 This trial starts at the payload boundary. It cannot replace a rebuild

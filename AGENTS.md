@@ -213,6 +213,9 @@ historical MSI hash is an input until the authorized native rebuild.
 For [public MSI recipient records](docs/rust/recipient-record-e2845a6c.md#public-reconstruction-records)
 check the four binding files alongside all 22 public inputs. Compare
 the actual received MSI to the output of that rebuild.
+Keep the [private SDK supplement](docs/rust/recipient-sdk-e2845a6c.md)
+with the corresponding public record. Preserve both raw pack hashes
+and the effective source archive identity. Check access separately.
 For [Windows source edits](docs/rust/windows-modifications-e2845a6c.md)
 use the product's fixed staging path and keep the VM worker separate.
 For [both Windows payloads](docs/rust/windows-payloads-e2845a6c.md)

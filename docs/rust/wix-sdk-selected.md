@@ -117,6 +117,10 @@ Compression can change the temporary archive hash. If report hashes
 differ, compare all fields including the content pin and account for
 any variation in `inputs["wix.tar.gz"]`. Stop on any unexplained change.
 
+Keep the [private SDK supplement](recipient-sdk-e2845a6c.md)
+separate from the 26 public files. Use the `selected` route and
+generate `preview.json` in the same guest before the following build.
+
 ## Local Windows comparison
 
 **Not run.** Use the [licensed disconnected Windows Server 2025 x64 VM](wix-sdk-offline-e2845a6c.md#build-in-the-windows-vm)

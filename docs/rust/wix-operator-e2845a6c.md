@@ -55,6 +55,9 @@ checks the public payload independently of the original seven records.
 The MSI profile also checks the four binding inputs and compares the
 received installer with the reported output. Neither the 26-file
 profile nor the original MSI digest identifies the SDK actually run.
+The [private SDK supplement](recipient-sdk-e2845a6c.md) records the
+input route and checks the compiler receipt against the original.
+Retain the recipient's separate logs and access confirmation.
 Keep the [179-file SDK comparison](wix-sdk-offline-e2845a6c.md),
 both native binding logs and operator evidence separately. Do not
 substitute the 193-file diagnostic SDK for the original product build.

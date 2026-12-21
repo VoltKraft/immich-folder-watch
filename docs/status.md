@@ -1,5 +1,28 @@
 # Project Status
 
+## Private SDK evidence at 27ec376e
+
+The [MSI supplement](rust/recipient-sdk-e2845a6c.md) checks the original
+26-file public record, nine or eleven SDK inputs, the effective source
+digest, native handoff, compiler package and both linked files. Both
+network-isolated input profiles passed on Python 3.12 and 3.13. We
+reused all 486 cached inputs and original program files. A control with
+a different historical SDK receipt passed the hash comparison. Check
+independent access and build logs separately. No fresh native MSI,
+independent recipient or delivery has been verified.
+
+The [hosted repeat](rust/wix-sdk-notices.md#hosted-repeat-at-f88811dc)
+verified both corrected SDK layouts and synthetic targets. Both jobs
+used the full TAR. Only the two JSON reports per job were supplied.
+Neither corrected receipt qualified for the historical product.
+
+Each interpreter ran 458 offline tests (six skipped), 694 MSI tests
+and 11 pxfm tests. Windows tooling ran 298 (three skipped), workflow
+checks 34 and portable tests 29. Frozen Cloud checks passed with
+existing warnings. The [native acceptance](rust/acceptance.md#acceptance-at-e2845a6c),
+operator decisions and actual recipient trial remain open. Keep all
+four `e2845a6c` packages unchanged. No release candidate.
+
 ## Selected SDK inputs at 802b7a85 and installation checks at 05312b29
 
 The [isolated managed comparison](rust/wix-sdk-selected.md) reproduced
