@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+from itertools import combinations
 from pathlib import Path
 import re
 import sys
@@ -28,6 +29,18 @@ TOOLS = {
     'project.pack': public.PACK,
     'recipient_msi.py': public.BIND[0]['recipient_msi.py'],
     'wix_sdk_offline.py': '8f2cc9bd7c2b608690acf7d5cec4c358a57f40b6c80c9fecacc1d04a713eddde',
+}
+# Independent pins for the texts kept beside either authorized set of inputs.
+NOTICES = {
+    'LICENSE': public.PUBLIC_LINUX['kit/LICENSE'],
+    'source-notices/LICENSE.TXT': 'dfdf2048787635215a6baf3b9d461dee89a2904d246787258a44f072a98d4786',
+    'source-notices/OSMFEULA.txt': 'a992056365937ddea181a39c8204dfdc0ae664be356a00a0746df79d7b64283e',
+    'source-notices/SimpleJson.txt': '1e3f04dc8eeee0f139a152dfe12d2c06d4596121859a214a6ce023913b4961e3',
+}
+WEB = {
+    'source-notices/Apache-2.0.txt': 'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30',
+    'source-notices/bootstrap-3.4.1.txt': 'f2bc4d83a3c6e3733a229ff8039eba3ef481ea097323c5d0642107df857db4dc',
+    'source-notices/bootstrap-4.3.1.txt': 'eaf003ef9d4321de625381657eaa69e0093fa6ab00c0201e3fd4847dd9878461',
 }
 SELECTION = {
     'wix_sources.py': 'c1982874f0ee19fdb19ccf48cd3d4228c163b4dade81c75642ebcf1d04862d1e',
@@ -57,9 +70,23 @@ def directory(path):
     return path
 
 
+def separate(*paths):
+    roots = [directory(path).resolve(strict=True) for path in paths]
+    for left, right in combinations(roots, 2):
+        require(not left.is_relative_to(right) and not right.is_relative_to(left),
+                'Keep public, SDK and binding trees separate')
+    return roots
+
+
+def notices(route):
+    return NOTICES | WEB if route == 'whole' else NOTICES
+
+
 def inputs_for(route, area):
     tools = TOOLS | (SELECTION if route == 'selected' else {})
     directory(area)
+    directory(area / 'source-notices')
+    require(all(digest(area / name) == pin for name, pin in notices(route).items()), 'Different source notices')
     require(all(digest(area / name) == pin for name, pin in tools.items()), 'Different SDK recipe')
     files = {p.name: digest(p) for p in directory(area / 'inputs').iterdir()}
     require(sha(encode(files)) == INPUTS[route], 'Unexpected SDK inputs')
@@ -100,8 +127,13 @@ def sdk_record(raw, effective):
 
 
 def public_record(record, log):
-    notes = digest(log)
-    require(notes not in {MSI, SDK, *public.PUBLIC[ID].values()}, 'Keep trial notes separate')
+    raw = regular(log)
+    text = raw.decode('utf-8-sig')
+    require(text.strip() and '\0' not in text, 'Expected reviewed UTF-8 notes')
+    notes = sha(raw)
+    require(notes not in {MSI, SDK, TAR, *NOTICES.values(), *WEB.values(),
+                          *TOOLS.values(), *SELECTION.values(),
+                          *public.PUBLIC[ID].values()}, 'Keep trial notes separate')
     expected = dict(artifactId=ID, revision=public.REVISION, member='prototype.msi',
                     inputSha256=public.PUBLIC[ID], receivedSha256=MSI, rebuiltSha256=MSI, logSha256=notes)
     require(regular(record) == encode(expected), 'Expected a matching public MSI record and log')
@@ -112,13 +144,15 @@ def supplement(route, record_hash, source, raw):
     source_identity(route, source)
     packs = sdk_record(raw, source)
     return dict(artifactId=ID, revision=public.REVISION, route=route, publicRecordSha256=record_hash,
-                sdkInputMapSha256=INPUTS[route], sdkPreviewWithoutArchiveSha256=PREVIEW[route],
+                sdkInputMapSha256=INPUTS[route], sourceNoticeSha256=notices(route),
+                sdkPreviewWithoutArchiveSha256=PREVIEW[route],
                 effectiveSourceSha256=source, sdkReceiptSha256=sha(raw), rawPackSha256=packs,
                 normalizedSdkSha256=SDK, linkedReceiptSha256=public.BIND[0]['build.json'], linkedMsiSha256=MSI,
                 independentRecipientVerified=False, accessVerified=False, distributionApproved=False)
 
 
 def preflight(route, inputs, area, report):
+    separate(inputs, area)
     public.public_files(inputs, public.PUBLIC[ID])
     files = inputs_for(route, area)
     source = preview(route, regular(report), False)
@@ -127,19 +161,22 @@ def preflight(route, inputs, area, report):
 
 
 def observe(route, inputs, area, private, record, log, output):
-    parent = output.parent.resolve(strict=True)
-    require(all(not parent.is_relative_to(p.resolve(strict=True)) for p in (inputs, area, private)),
-            'Keep the supplement outside the input and build trees')
+    roots = separate(inputs, area, private)
+    for path in (record, log, output):
+        parent = path.parent.resolve(strict=True)
+        require(all(not parent.is_relative_to(root) for root in roots),
+                'Keep the evidence outside the input and build trees')
     public.public_files(inputs, public.PUBLIC[ID])
     record_hash = public_record(record, log)
-    inputs_for(route, area)
+    files = inputs_for(route, area)
     before, after = ('preview.json', 'selected.json') if route == 'selected' else ('inputs.json', 'local.json')
     source = preview(route, regular(area / before), False)
     require(source == preview(route, regular(area / after), True), 'Different preflight and build inputs')
     folder = directory(area / 'sdk')
     require(digest(folder / 'private.nupkg') == SDK, 'Different SDK package')
     data = supplement(route, record_hash, source, regular(folder / 'sdk.json'))
-    directory(private)
+    reports = (area / before, area / after, folder / 'sdk.json')
+    require(digest(log) not in {*files.values(), *(digest(p) for p in reports)}, 'Keep trial notes separate')
     for name, pin in public.BIND[0].items():
         require(digest(private / name) == pin, 'Different native binding input')
     linked = directory(private / 'linked')
@@ -152,7 +189,7 @@ def observe(route, inputs, area, private, record, log, output):
         stream.write(encode(data))
 
 
-def check(route, inventory, archive, record, log, evidence):
+def check(route, inventory, archive, record, log, evidence, prior_sdk=()):
     record_hash = public_record(record, log)
     result = public.check(inventory, archive, record, log, public=True)
     require(result['recordSha256'] == record_hash, 'Different public record')
@@ -162,14 +199,25 @@ def check(route, inventory, archive, record, log, evidence):
     # The authenticated original ZIP supplies every other field. No SDK binary leaves the VM.
     with ZipFile(archive) as z:
         original = z.read('sdk.json')
-    sdk_record(original, TAR)
+    original_packs = sdk_record(original, TAR)
     expected = json.loads(original)
     expected['sourceSha256'] = source
     expected['package']['rawPackSha256'] = data['rawPackSha256']
     reconstructed = encode(expected).replace(b'\n', b'\r\n')
     require(raw == encode(supplement(route, record_hash, source, reconstructed)), 'Different SDK supplement')
+    require(digest(log) not in {sha(original), sha(reconstructed), sha(raw)}, 'Keep trial notes separate')
+
+    # Changing the source archive changes the receipt even if the two raw packs were reused.
+    def matches(packs):
+        return [value in packs for value in data['rawPackSha256']]
+
+    prior = []
+    for path in prior_sdk:
+        receipt = regular(path)
+        prior.append(dict(receiptSha256=sha(receipt), rawPackMatches=matches(sdk_record(receipt, TAR))))
     return dict(result, route=route, supplementSha256=sha(raw), sdkReceiptMatched=True,
-                sameAsOriginalSdkReceipt=original == reconstructed)
+                sameAsOriginalSdkReceipt=original == reconstructed, originalRawPackMatches=matches(original_packs),
+                priorSdkComparisons=prior)
 
 
 if __name__ == '__main__':
@@ -179,6 +227,9 @@ if __name__ == '__main__':
                          ('check', 'inventory archive record log evidence')]:
         command = modes.add_parser(mode)
         command.add_argument('route', choices=INPUTS)
+        if mode == 'check':
+            command.add_argument('--prior-sdk', type=Path, action='append', default=[],
+                                 help='Compare raw packs with another verified historical whole-TAR sdk.json')
         for name in fields.split():
             command.add_argument(name, type=Path)
     options = vars(parser.parse_args())

@@ -24,6 +24,15 @@ class SdkRecord(unittest.TestCase):
         self.area, self.inputs, self.private = (self.root / name for name in ('area', 'public', 'native'))
         for p in (self.area / 'inputs', self.area / 'sdk', self.inputs / 'binding', self.private / 'linked'):
             p.mkdir(parents=True)
+        (self.area / 'source-notices').mkdir()
+        notices = {key: sha(key.encode()) for key in trial.NOTICES}
+        for key in notices:
+            (self.area / key).write_bytes(key.encode())
+        self.enterContext(patch.object(trial, 'NOTICES', notices))
+        web = {key: sha(key.encode()) for key in trial.WEB}
+        for key in web:
+            (self.area / key).write_bytes(key.encode())
+        self.enterContext(patch.object(trial, 'WEB', web))
         handoff = {'build.json': sha(b'receipt'), 'project.pack': sha(b'pack')}
         for path in (self.inputs / 'binding', self.private):
             (path / 'build.json').write_bytes(b'receipt')
@@ -163,6 +172,62 @@ class SdkRecord(unittest.TestCase):
         self.sdk.write_bytes(self.receipt(trial.TAR, [sha(b'old')]*2))
         self.observe()
         self.assertTrue(self.check()['sameAsOriginalSdkReceipt'])
+
+    def test_selected_and_swapped_pack_matches_are_reported_individually(self):
+        self.route('selected')
+        prior = self.root / 'prior'
+        old, earlier = sha(b'old'), sha(b'earlier')
+        prior.write_bytes(self.receipt(trial.TAR, [earlier, old]))
+        for first, second in [(old, old), (old, earlier), (earlier, old), self.packs]:
+            self.output = self.root / (first + second)
+            self.sdk.write_bytes(self.receipt(self.source, [first, second]))
+            self.observe()
+            result = trial.check(self.mode, self.inventory, self.archive, self.record, self.log, self.output, [prior])
+            self.assertFalse(result['sameAsOriginalSdkReceipt'])
+            self.assertEqual(result['originalRawPackMatches'], [first == old, second == old])
+            self.assertEqual(result['priorSdkComparisons'], [dict(
+                receiptSha256=trial.digest(prior), rawPackMatches=[first in (old, earlier), second in (old, earlier)])])
+            self.assertFalse(result['independentRecipientVerified'])
+        prior.write_bytes(self.receipt(self.source, self.packs))
+        with self.assertRaisesRegex(ValueError, 'receipt or source'):
+            trial.check(self.mode, self.inventory, self.archive, self.record, self.log, self.output, [prior])
+
+    def test_disjoint_roots_required(self):
+        for left, right in [(self.inputs, self.inputs), (self.area, self.area / 'sdk'),
+                            (self.private / 'linked', self.private)]:
+            with self.subTest(root=left), self.assertRaisesRegex(ValueError, 'trees separate'):
+                trial.separate(left, right)
+        self.private = self.area
+        with self.assertRaisesRegex(ValueError, 'trees separate'):
+            self.observe()
+        with self.assertRaisesRegex(ValueError, 'trees separate'):
+            trial.preflight(self.mode, self.inputs, self.inputs, self.before)
+        self.assertFalse(self.output.exists())
+
+    def test_project_and_source_terms_are_required_on_both_routes(self):
+        for route in ('whole', 'selected'):
+            self.route(route)
+            for key in trial.notices(route):
+                path = self.area / key
+                raw = path.read_bytes()
+                path.write_bytes(b'changed')
+                with self.subTest(route=route, path=key), self.assertRaisesRegex(ValueError, 'source notices'):
+                    trial.preflight(route, self.inputs, self.area, self.before)
+                with self.assertRaisesRegex(ValueError, 'source notices'):
+                    self.observe()
+                path.write_bytes(raw)
+        self.assertFalse(self.output.exists())
+
+    def test_log_cannot_be_an_input_or_an_sdk_report(self):
+        for data in (b'PK\x03\x04\x00', b'\xff', b'   ', self.before.read_bytes(), self.after.read_bytes(),
+                     self.sdk.read_bytes(), (self.area / 'inputs/test').read_bytes()):
+            self.log.write_bytes(data)
+            self.record.unlink()
+            trial.public.observe(trial.ID, self.inputs, self.root / 'received', self.program, self.log,
+                                 self.record, public=True)
+            with self.assertRaises(ValueError):
+                self.observe()
+        self.assertFalse(self.output.exists())
 
     def test_linked_receipt_must_be_distinct(self):
         target = self.private / 'linked/build.json'

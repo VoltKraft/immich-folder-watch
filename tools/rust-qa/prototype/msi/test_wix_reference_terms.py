@@ -2,6 +2,7 @@
 from io import BytesIO
 import json
 from pathlib import Path
+import tarfile
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -94,6 +95,79 @@ class ReferenceTermsTests(unittest.TestCase):
         (self.area / self.sdk).write_bytes(b'wrong')
         with self.assertRaisesRegex(ValueError, 'Different ref'):
             terms.collect('linux-sdk', self.area)
+
+
+class SourceTermsTests(unittest.TestCase):
+    def setUp(self):
+        self.area = Path(self.enterContext(TemporaryDirectory()))
+        inputs = self.area / 'inputs'
+        inputs.mkdir()
+        header = b'The Outercurve Foundation\r\n'
+        mit = b'Permission is hereby granted ...\r\n'
+        self.files = {'LICENSE.TXT': b'MS-RL', 'OSMFEULA.txt': b'OSMF', 'SimpleJson.txt': header + mit}
+        self.enterContext(patch.object(terms, 'SOURCE_TERMS', {k: terms.digest(v) for k, v in self.files.items()}))
+        (inputs / 'SimpleJson.txt').write_bytes(header + mit)
+        standard = package({'LICENSE.TXT': b'MIT License\r\n' + mit})
+        (self.area / terms.STANDARD).write_bytes(standard)
+        self.enterContext(patch.dict(terms.SUPPORT, {terms.STANDARD: terms.digest(standard)}))
+        originals = dict(self.files)
+        del originals['SimpleJson.txt']
+        originals[terms.SIMPLE] = header + b'// VERSION: 1.0'
+        originals['other.exe'] = b'synthetic'
+        self.apache = b'Apache License'
+        (self.area / 'terms').mkdir()
+        (self.area / 'terms/Apache-2.0.txt').write_bytes(self.apache)
+        self.enterContext(patch.object(terms, 'WEB_TERMS', {'Apache-2.0.txt': terms.digest(self.apache)}))
+        buffer = BytesIO()
+        with tarfile.open(fileobj=buffer, mode='w:gz') as archive:
+            full = originals | {k: originals[terms.SIMPLE] for k in terms.EXTRA_SIMPLE}
+            for key, raw in full.items():
+                item = tarfile.TarInfo(terms.WIX_PREFIX + key)
+                item.size = len(raw)
+                archive.addfile(item, BytesIO(raw))
+        for route, data in [('whole', buffer.getvalue()), ('selected', package(originals))]:
+            name, _ = terms.SOURCES[route]
+            (inputs / name).write_bytes(data)
+            self.enterContext(patch.dict(terms.SOURCES, {route: (name, terms.digest(data))}))
+        self.output = self.area / 'source-notices'
+
+    def verify(self, route):
+        expected = self.files.copy()
+        if route == 'whole':
+            expected['Apache-2.0.txt'] = self.apache
+        self.assertEqual(terms.source_terms(route, self.area), len(expected))
+        self.assertEqual({p.name: p.read_bytes() for p in self.output.iterdir()}, expected)
+        with self.assertRaises(FileExistsError):
+            terms.source_terms(route, self.area)
+
+    def test_whole_derives_notice_without_existing_copy(self):
+        (self.area / 'inputs/SimpleJson.txt').unlink()
+        self.verify('whole')
+
+    def test_only_whole_needs_web_fixture_license(self):
+        (self.area / 'terms/Apache-2.0.txt').unlink()
+        with self.assertRaisesRegex(ValueError, 'Missing'):
+            terms.source_terms('whole', self.area)
+        self.verify('selected')
+
+    def test_selected_compares_existing_copy(self):
+        self.verify('selected')
+
+    def test_refuses_different_terms_before_writing(self):
+        (self.area / 'inputs/SimpleJson.txt').write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError, 'Different SimpleJson'):
+            terms.source_terms('selected', self.area)
+        with patch.dict(terms.SOURCE_TERMS, {'LICENSE.TXT': '0' * 64}):
+            with self.assertRaisesRegex(ValueError, 'Different WiX'):
+                terms.source_terms('whole', self.area)
+        self.assertFalse(self.output.exists())
+
+    def test_authenticates_both_archives_before_reading(self):
+        for route, (name, _) in terms.SOURCES.items():
+            (self.area / 'inputs' / name).write_bytes(b'invalid')
+            with self.assertRaisesRegex(ValueError, 'Different ' + name):
+                terms.source_terms(route, self.area)
+        self.assertFalse(self.output.exists())
 
 
 if __name__ == '__main__':

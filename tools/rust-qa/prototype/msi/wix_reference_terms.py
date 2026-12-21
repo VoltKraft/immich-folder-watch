@@ -1,9 +1,10 @@
-"""Retain the original Microsoft reference notices for a private WiX comparison, offline."""
+"""Retain the WiX source terms and Microsoft reference notices for a private WiX comparison, offline."""
 import argparse
 from hashlib import sha256
 from io import BytesIO
 import json
 from pathlib import Path
+import tarfile
 from zipfile import ZipFile, ZipInfo
 
 # Product inputs at e2845a6c and the two optional Linux comparison routes.
@@ -45,6 +46,26 @@ NOTICES = {
 }
 
 
+WIX_PREFIX = 'wix-b3f340393117094a75ea8ced77f2357e4aa095e7/'
+SOURCES = {
+    'whole': ('wix.tar.gz', '9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30'),
+    'selected': ('texts-originals.zip', '4177110fafde8b6c805b6243bb638d585350322a43b0a62e25642768fedaa162'),
+}
+SIMPLE = 'src/api/wix/WixToolset.Data/Json/SimpleJson.cs'
+EXTRA_SIMPLE = ('src/internal/MessagesToMessages/SimpleJson.cs', 'src/internal/TablesAndTuples/SimpleJson.cs')
+WEB_TERMS = {
+    'Apache-2.0.txt': 'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30',
+    'bootstrap-3.4.1.txt': 'f2bc4d83a3c6e3733a229ff8039eba3ef481ea097323c5d0642107df857db4dc',
+    'bootstrap-4.3.1.txt': 'eaf003ef9d4321de625381657eaa69e0093fa6ab00c0201e3fd4847dd9878461',
+}
+STANDARD = 'inputs/netstandard.library.2.0.3.nupkg'
+SOURCE_TERMS = {
+    'LICENSE.TXT': 'dfdf2048787635215a6baf3b9d461dee89a2904d246787258a44f072a98d4786',
+    'OSMFEULA.txt': 'a992056365937ddea181a39c8204dfdc0ae664be356a00a0746df79d7b64283e',
+    'SimpleJson.txt': '1e3f04dc8eeee0f139a152dfe12d2c06d4596121859a214a6ce023913b4961e3',
+}
+
+
 def digest(raw):
     return sha256(raw).hexdigest()
 
@@ -56,6 +77,43 @@ def checked(path, expected):
     if digest(raw) != expected:
         raise ValueError('Different ' + path.name)
     return raw
+
+
+def source_terms(route, area):
+    """Preserve the terms before compilation. Never unpack the upstream tree."""
+    name, pin = SOURCES[route]
+    raw = BytesIO(checked(area / 'inputs' / name, pin))
+    members = ('LICENSE.TXT', 'OSMFEULA.txt', SIMPLE)
+    if route == 'whole':
+        with tarfile.open(fileobj=raw, mode='r:gz') as tree:
+            files = {key: tree.extractfile(WIX_PREFIX + key).read() for key in members + EXTRA_SIMPLE}
+    else:
+        with ZipFile(raw) as tree:
+            files = {key: tree.read(key) for key in members}
+    with ZipFile(BytesIO(checked(area / STANDARD, SUPPORT[STANDARD]))) as package:
+        mit = package.read('LICENSE.TXT')
+    header, marker, _ = files.pop(SIMPLE).partition(b'// VERSION:')
+    if not marker or b'The Outercurve Foundation' not in header:
+        raise ValueError('Missing SimpleJson attribution')
+    if route == 'whole':
+        for key in EXTRA_SIMPLE:
+            if not files.pop(key).startswith(header + marker):
+                raise ValueError('Different internal SimpleJson attribution')
+    files['SimpleJson.txt'] = header + mit[mit.index(b'Permission is hereby granted'):]
+    if {key: digest(data) for key, data in files.items()} != SOURCE_TERMS:
+        raise ValueError('Different WiX source terms')
+    if route == 'selected':
+        checked(area / 'inputs/SimpleJson.txt', SOURCE_TERMS['SimpleJson.txt'])
+    else:
+        # The web test fixtures are absent from the selected profile.
+        for key, pin in WEB_TERMS.items():
+            files[key] = checked(area / 'terms' / key, pin)
+    output = area / 'source-notices'
+    output.mkdir(mode=0o700)
+    for key, data in files.items():
+        with (output / key).open('xb') as stream:
+            stream.write(data)
+    return len(files)
 
 
 def package_texts(raw, name, upstream):
@@ -110,7 +168,10 @@ def retain(profile, area):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('profile', choices=['windows', *NOTICES])
+    parser.add_argument('profile', choices=['windows', *NOTICES, *SOURCES])
     parser.add_argument('area', type=Path)
     args = parser.parse_args()
-    print(*retain(args.profile, args.area))
+    if args.profile in SOURCES:
+        print(source_terms(args.profile, args.area), 'WiX source notices')
+    else:
+        print(*retain(args.profile, args.area))
