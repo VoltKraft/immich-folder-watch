@@ -89,6 +89,72 @@ effect of restoring the original configuration notice. Preserve both
 the upstream source and the modifications. This check cannot establish
 what was actually supplied to previous recipients.
 
+## Correction to the packaged source directions
+
+**For `e2845a6c` use the [Linux public preparation](linux-public-e2845a6c.md#prepare-without-producer-access)
+and [disconnected relink](linux-public-e2845a6c.md#disconnected-ubuntu-vm),
+or the [Windows x64 source preparation](windows-installer-public-e2845a6c.md#prepare-and-repeat)
+and [native binding](windows-recipient-e2845a6c.md#repeat-native-binding-without-earlier-commits).**
+Use the product commit and the observer versions in those instructions.
+Preserve the [recipient evidence](recipient-record-e2845a6c.md). Never
+replace a historical guide inside an authenticated archive.
+
+The four portable guides match the [product guide](https://github.com/VoltKraft/immich-folder-watch/blob/e2845a6cfe4b4f342c2170cfa41317ab2933a243/docs/rust/prototype.md#L8-L17)
+after link expansion, with additional platform notes where applicable.
+The guides link to two changing branch documents. Both documents at
+the product commit still refer to `6860e960`. The [first update](https://github.com/VoltKraft/immich-folder-watch/commit/6fec45cbe3223a5e02d5b8c45da14d248e5b1654)
+has a commit time of 19:39:21 UTC on December 20, 2026, after the
+recorded package creation times. Git dates cannot establish the time
+or contents of any hosted page seen by a recipient.
+
+- The [standalone relink command](../../tools/rust-qa/prototype/offline/README.md#relink-the-desktop-with-changed-library-sources)
+  assumes an Ubuntu kit. Each original Linux input ZIP has 20 files,
+  including `candidate/project.pack` and `candidate/originals.tar`.
+  Neither supplies standalone `kit.json`, `rebuild.py` or `relink.py`.
+  The historical Flatpak example, native relink page and archive
+  workflow reference `a531bdfd`, `d0e8d92e` and `01bab378` respectively.
+  The [corrected replay](https://github.com/VoltKraft/immich-folder-watch/blob/424a31d4b768688830b1225de0f2e408f1e74ce1/.github/workflows/rust-linux-archive-replay.yaml)
+  agrees with both updated pages on `e2845a6c`. For the original x64
+  comparison verify source ZIP `17382729170` against the [pinned list](candidate-e2845a6c.sha256).
+- Each Windows MSI companion records the corresponding portable guide
+  hash in `installer.spdx.json`. Both package download locations are
+  `NOASSERTION`. The separate Windows x64 source ZIP includes two
+  compiler ZIPs. These checks cannot show that matching sources,
+  relink materials or directions were visible beside any binary.
+  Check the service and recipient records separately.
+
+The [revised portable guide](prototype.md#find-the-matching-build-inputs)
+distinguishes these inputs for later builds. A regenerated package
+would require new hashes and checks. No historical package was changed.
+
+### Repeat the private guide comparison
+
+Use Linux, Bash, Info-ZIP, GNU coreutils, Git with the historical
+commits, Python 3.12 or 3.13 and a verified LF checkout at
+`622f1861ab504f3a99d720ec1c6dc665de05de06`. Set `proof` to
+`IFW-622f1861-source-checks.zip` and `transfer` to the original
+`IFW-e2845a6c-private-qa.zip` using absolute paths. From the repository
+root with a private temporary directory and at least 512 MiB of free RAM
+run the following.
+
+```bash
+set -euo pipefail
+umask 077
+echo "b131f1c3439f5edc14ee6bdcdf27847efbbf1ce6dc4ca3e8244f96ea77be160a  $proof" | sha256sum --strict -c -
+audit=$(mktemp -d)
+unzip -q "$proof" -d "$audit"
+(cd "$audit" && sha256sum --quiet --strict -c SHA256SUMS)
+python3 -IB -m unittest discover -s tools/rust-qa/prototype -p test_package_guide.py
+python3 -IB "$audit/read_guides.py" "$transfer" > "$audit/repeated.json"
+cmp "$audit/guides.json" "$audit/repeated.json"
+```
+
+Expect four tests and a silent comparison of nine original ZIPs,
+four guides, two MSI metadata records and the referenced Git files.
+Both Python versions passed. The evidence ZIP also records the
+[WiX header comparison](wix-header-comments.md). No native installation,
+recipient access or network delivery was tested.
+
 ## Who could obtain a copy
 
 GitHub reported repository ID `1152889808` as public during this review.

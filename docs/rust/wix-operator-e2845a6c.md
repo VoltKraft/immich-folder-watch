@@ -9,6 +9,11 @@ permit this without the binary agreement. Installing the [resulting
 application](https://docs.firegiant.com/wix/osmf/faq/#do-our-customers-pay-when-they-install-software-we-built-with-wix)
 also incurs no maintenance fee. Neither finding resolves previous use.
 
+Review [Microsoft header comments in two WiX sources](wix-header-comments.md)
+before supplying source copies. The managed comparison matched after
+omitting 51 comments. The [native object check](wix-header-comments.md#local-windows-object-comparison)
+remains pending.
+
 The [direct CLI library check](wix-mingw-e2845a6c.md#compare-the-21-support-dlls)
 confirms identical support libraries for the original compiler and
 the LLVM-MinGW trial with Windows support. Keep the 19 Windows SDK files and two matching NuGet files

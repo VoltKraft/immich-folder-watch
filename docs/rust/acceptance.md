@@ -93,7 +93,9 @@ uploads open until investigated.
    [managed source acquisition](wix-dtf-trial.md#acquire-only-the-managed-originals) and
    [empty DTF table on Windows](wix-dtf-trial.md#local-windows-test-still-required)
    separately. Check the [source of the 396 installer messages](wix-dtf-history.md)
-   before any transfer. Both managed comparisons matched the 33 common
+   before any transfer. Check [SDK header references](wix-header-comments.md)
+   and run the [local DUtil comparison](wix-header-comments.md#local-windows-object-comparison)
+   when assessing the edited source variant. Both managed comparisons matched the 33 common
    x64 files. Neither modified library qualifies for the historical
    product build on that basis.
    Keep the MS-RL sources and notices for distributed WiX code separate

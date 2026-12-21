@@ -1,5 +1,27 @@
 # Project Status
 
+## Source directions and WiX header comparisons through 622f1861
+
+All four portable guides and both MSI file lists matched their original
+archives. The [historical source directions](rust/source-duties-e2845a6c.md#correction-to-the-packaged-source-directions)
+point to a separate Ubuntu relink kit and older examples. The revised
+guide names the matching native archives. Two new tests failed on the
+old wording and passed after correction. Keep the `e2845a6c` packages
+unchanged. No new packages were built.
+
+The [WiX source review](rust/wix-header-comments.md) located 48 exact
+comment matches with Microsoft headers in two source files. The
+managed comparison reproduced the restored DTF report after removing
+51 ordinary comments. The x64 object comparison for three native
+comments has only synthetic controls. Verify the applicable source
+rights and any prior deliveries separately.
+
+Python 3.12 and 3.13 each ran 486 offline (six skipped), 745 MSI,
+11 pxfm and four portable guide tests. Also ran 298 Windows tooling
+(three skipped), 35 workflow and 29 portable tests. No failures.
+Operator evidence, independent source delivery and rebuild, Windows
+x64 and GNOME acceptance remain open. No distribution approval.
+
 ## Historical copies and recipient notes through ae723beb
 
 The [private inventory](rust/operator-inventory.md) reconciles 22,484

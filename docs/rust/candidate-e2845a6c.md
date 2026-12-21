@@ -9,6 +9,9 @@ inventory. Exclude `c8d37c87`, `56a25007`, `e21ffcf5` and `df6299b1`
 as well. Never install a fixture, intermediate link or package from
 an incomplete run.
 
+Read the [correction to the packaged source directions](source-duties-e2845a6c.md#correction-to-the-packaged-source-directions)
+before reconstructing `e2845a6c`. Keep the original guides intact.
+
 Check [actual access and previous uploads](candidate-access-e2845a6c.md)
 before transferring data. The QA archive contains test programs and
 acquisition inputs. Keep it separate from any recipient source delivery.

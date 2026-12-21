@@ -6,6 +6,11 @@ The following decisions cover the exact [candidate](candidate-e2845a6c.md).
 Keep the [MSI license assessments](msi-decisions-e2845a6c.md) separate
 from host entitlement, previous builds and the rights to convey QA tools.
 
+Review [Microsoft header comments in two WiX sources](wix-header-comments.md)
+before supplying source copies. The managed comparison matched after
+omitting 51 comments. The [native object check](wix-header-comments.md#local-windows-object-comparison)
+remains pending.
+
 The [direct reconstruction](recipient-direct-e2845a6c.md#operator-decisions)
 authenticated the complete Windows .NET 10.0.401 ZIP and matched all
 19 support DLLs, both license records and the six NuGet archives.

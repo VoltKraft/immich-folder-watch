@@ -17,6 +17,9 @@ Use the [current acceptance and parity tables](acceptance.md#acceptance-at-e2845
 to record the results. The [recipient GNOME run](linux-recipient-e2845a6c.md#gnome-checks-after-reconstruction)
 starts from the recipient’s Ubuntu build in a separate test account.
 
+Read the [correction to the packaged source directions](source-duties-e2845a6c.md#correction-to-the-packaged-source-directions)
+before reconstructing `e2845a6c`. Keep the original guides intact.
+
 For RI-AC09 check [access to earlier downloads](candidate-access-e2845a6c.md)
 before transferring anything. Review [source duties](source-duties-e2845a6c.md),
 [Microsoft](microsoft-operator-e2845a6c.md) and [WiX](wix-operator-e2845a6c.md)
