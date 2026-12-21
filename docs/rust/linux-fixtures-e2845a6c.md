@@ -29,7 +29,7 @@ cp "$qa"/{linux-fixtures.patch,rebuild_filtered.sh} "$kit/"
 cp "$qa"/windows/{fixture-recipient.patch,recipient_inventory.patch} "$kit/"
 (cd "$kit" && sha256sum --strict -c -) <<'SUMS'
 bd05c9b9f8aaf95576fc3deca72cd9af89f0216c3c742c225a97bfa39d92de4a  projected.tar
-ebd1f58e9620c9c77d0594bce66cb7ad20a0cbd42a88a4026f4fd87be80be92f  rebuild_filtered.sh
+68efa7796ee9fc54bc8448587a1dd99af9cda5d0fc33de1842c185ffd15c4f63  rebuild_filtered.sh
 SUMS
 ```
 
@@ -79,3 +79,16 @@ for each original member. Verify ordinary access and independent work
 separately. Follow the [modified-editor session](linux-recipient-e2845a6c.md#standalone-filtered-reconstruction)
 on GNOME. The hosted [archive replay](../../.github/workflows/rust-linux-archive-replay.yaml)
 uploads no files and cannot establish those external facts.
+
+## Accessibility notice lookup
+
+The first local package build at `62bcc557` compiled both applications
+and Job Notebook. Notice assembly then tried to read the AccessKit
+checksum file under the new digest instead of the original path.
+The corrected reader calls the same registry validator as the compiler
+before checking each accessibility crate. It verifies the reduced
+catalog and preserves the stable path. Separate regressions exercise
+AccessKit, AT-SPI and a rejected registry. The repeated Debian build
+reused the local Cargo target. Its portable archive matched the
+[earlier Debian comparison](base64-projection-e2845a6c.md#compile-package-and-relink-the-filtered-inputs).
+Keep this comparison separate from Ubuntu.

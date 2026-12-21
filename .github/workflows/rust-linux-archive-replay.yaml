@@ -41,12 +41,12 @@ jobs:
               "repos/$GITHUB_REPOSITORY/contents/tools/rust-qa/prototype/offline/$name?ref=$GITHUB_SHA" > "$name"
           done
           sha256sum --strict --check - <<'FILTER'
-          ebd1f58e9620c9c77d0594bce66cb7ad20a0cbd42a88a4026f4fd87be80be92f  rebuild_filtered.sh
+          68efa7796ee9fc54bc8448587a1dd99af9cda5d0fc33de1842c185ffd15c4f63  rebuild_filtered.sh
           ccb5e0432fd96fa150cf9fa9b83fafadbca44c7fdea029eea249fceab1b56af1  fixture_projection.py
           227a539abcaf562023c1ab4a133d5d4e3f550c12614aa73fa9dca524a7ba5ef3  windows/fixture_archives.py
           02104fd6c7c377111972a0f5d6a73b2e492a83b0e8f622b3ec26953b13765e40  windows/fixture-recipient.patch
           dd82a11e80a49694b783d100849b6a2c8bb6478f3bd230d970b04de3e9871ac2  windows/recipient_inventory.patch
-          903d8901be08ea0215db4eec7cd68e1e0c4093f00c752fad49518a9a5e432e25  linux-fixtures.patch
+          b18b9a5a4c0f7c932a1668508a0afb9f92e71dccdea7ff3dc0bb3cd19193c353  linux-fixtures.patch
           6baaf8565525760f607c9917fb75206192dc5334ee189a40d0387bb2f0d899cd  base64_projection.py
           f94e459327b1ad9375db34792a3a1cdeb6578f651a668cd2db325d1f9aab142b  base64-recipient.patch
           FILTER

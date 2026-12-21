@@ -158,7 +158,7 @@ set -euo pipefail
 umask 077
 python3 -IB -m unittest discover -s "$offline" -p test_recipient_trials.py
 python3 -IB "$offline/recipient_trials.py" "$stage/sources" "$stage/trials"
-(cd "$stage/trials" && echo '2b2d5e424a1971b4b09552a81b6b50f774c0a4c58600d1e9eb38ba090ec79c01  SHA256SUMS' |
+(cd "$stage/trials" && echo '0637d70d8a4d94dbce0300aa09e28b6167c8bea107f3c3d034b3dd640ed18f12  SHA256SUMS' |
   sha256sum --strict -c - && sha256sum --strict -c SHA256SUMS)
 ```
 

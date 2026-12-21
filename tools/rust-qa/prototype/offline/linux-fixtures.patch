@@ -49,3 +49,16 @@
          outputs = list(receipt['executables'])
          if not args.host_only:
              platform = LINUX_PLATFORMS[args.arch]
+--- a/tools/rust-qa/prototype/portable_notices.py
++++ b/tools/rust-qa/prototype/portable_notices.py
+@@ -195,5 +195,9 @@
+         crate = name + "-" + row["version"]
+         lock = sbom.sha(sbom.blob(revision, "tools/rust-qa/gui/Cargo.lock"))
+-        directory = CACHE / "gui-registry" / vendor.GUI_LOCK_RECEIPTS[lock] / "registry/src/reviewed"
++        # Use the same authenticated registry as Cargo. Its historical path
++        # remains fixed even though the reduced catalog has its own digest.
++        sbom.require(vendor.GUI_LOCK_RECEIPTS[lock] == vendor.CORRECTED_RECEIPT_SHA256,
++                     "Unexpected source lock for reduced notices")
++        directory = vendor.compiler_directory(CACHE / "assessment-cache/registry")
+         vendor.verify_sources(directory, {(name, row["version"]): row["archiveSha256"]}, {crate: row["compilerTree"]})
+         if not atspi:

@@ -164,7 +164,7 @@ Obtain the expected script digest independently. Run from a new directory.
 ```bash
 set -euo pipefail
 umask 077
-echo "ebd1f58e9620c9c77d0594bce66cb7ad20a0cbd42a88a4026f4fd87be80be92f  $kit/rebuild_filtered.sh" | sha256sum --strict -c -
+echo "68efa7796ee9fc54bc8448587a1dd99af9cda5d0fc33de1842c185ffd15c4f63  $kit/rebuild_filtered.sh" | sha256sum --strict -c -
 mkdir "$HOME/trial"
 cd "$HOME/trial"
 bash "$kit/rebuild_filtered.sh" "$kit" "$rust"

@@ -48,7 +48,7 @@ digest independently with the operator.
 Use Python 3.12 or 3.13. Verify the standalone observer against the
 reviewed copy obtained separately. The observer supporting both Linux
 variants has SHA-256
-`8e3da006e367b0ab25716e9e0213c2eb888fba43df8d729d8da5395b11777ef5`.
+`2930f6e2d13f26284f89398a16aee6796c00e991b2599ef37b66e28f65fa6f55`.
 Earlier records from `2b58ddc5` cannot establish the absence of unused
 Linux patches. Retain the originals and repeat that check with the
 current observer when the original input directory is available.

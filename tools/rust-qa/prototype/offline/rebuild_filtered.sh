@@ -39,7 +39,7 @@ case "$projection" in
             sha256sum --strict --check - <<'READERS'
 02104fd6c7c377111972a0f5d6a73b2e492a83b0e8f622b3ec26953b13765e40  fixture-recipient.patch
 dd82a11e80a49694b783d100849b6a2c8bb6478f3bd230d970b04de3e9871ac2  recipient_inventory.patch
-903d8901be08ea0215db4eec7cd68e1e0c4093f00c752fad49518a9a5e432e25  linux-fixtures.patch
+b18b9a5a4c0f7c932a1668508a0afb9f92e71dccdea7ff3dc0bb3cd19193c353  linux-fixtures.patch
 READERS
         )
         reduced=yes ;;

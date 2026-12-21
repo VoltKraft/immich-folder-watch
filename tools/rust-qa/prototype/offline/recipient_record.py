@@ -18,7 +18,7 @@ LINUX = [PROJECTED, PROJECTED | {
     'projected.tar': 'bd05c9b9f8aaf95576fc3deca72cd9af89f0216c3c742c225a97bfa39d92de4a',
     'fixture-recipient.patch': '02104fd6c7c377111972a0f5d6a73b2e492a83b0e8f622b3ec26953b13765e40',
     'recipient_inventory.patch': 'dd82a11e80a49694b783d100849b6a2c8bb6478f3bd230d970b04de3e9871ac2',
-    'linux-fixtures.patch': '903d8901be08ea0215db4eec7cd68e1e0c4093f00c752fad49518a9a5e432e25',
+    'linux-fixtures.patch': 'b18b9a5a4c0f7c932a1668508a0afb9f92e71dccdea7ff3dc0bb3cd19193c353',
 }]
 FACTS = {
     'facts/arm64/desktop.json': '6dddfdc4280b89e5bab4552a394d884c489a04b7be71b79e4add62c00572ee3d',

@@ -1,5 +1,6 @@
 """Constrain the private offline build to the original archive and measured outputs."""
 from pathlib import Path
+import ast
 import hashlib
 import json
 import platform
@@ -9,6 +10,7 @@ import subprocess
 import tempfile
 import textwrap
 import unittest
+from unittest.mock import Mock
 
 if __package__:
     from .linux_replay_pins import ARCHIVED, INPUTS, OUTPUTS, checksum_block
@@ -106,6 +108,38 @@ class ArchivedLinuxBuildTests(unittest.TestCase):
         self.assertLess(block.index('recipient-trees.json'), block.index('build_linux.py'))
         for name in ('recipient-compiler.json', 'recipient-consumer-compiler.json'):
             self.assertLess(block.index(name), block.index('flatpak/build.py'))
+
+    @unittest.skipUnless(shutil.which('git'), 'requires Git')
+    def test_accessibility_notices_use_the_compiler_directory_even_when_the_digest_changed(self):
+        # Apply the real change to the matching reader, then exercise only the notice lookup.
+        path = Path('tools/rust-qa/prototype/portable_notices.py')
+        with tempfile.TemporaryDirectory() as work:
+            target = Path(work) / path
+            target.parent.mkdir(parents=True)
+            shutil.copyfile(ROOT / path, target)
+            subprocess.run(['git', 'apply', '--include=' + path.as_posix(), SCRIPT.parent / 'linux-fixtures.patch'],
+                           cwd=work, check=True)
+            module = ast.parse(target.read_text(encoding='utf-8'))
+        function, = [f for f in module.body if isinstance(f, ast.FunctionDef) and f.name == 'patched_inputs']
+        vendor = Mock(CORRECTED_RECEIPT_SHA256='new', GUI_LOCK_RECEIPTS={'lock': 'new'})
+        directory = Path('cache/gui-registry/original-path/registry/src/reviewed')
+        vendor.compiler_directory.return_value = directory
+        sbom = Mock()
+        sbom.require.side_effect = self.assertTrue
+        sbom.blob.return_value = b'{"archiveSha256":"crate","files":{}}'
+        sbom.sha.return_value = 'lock'
+        adapter = Mock()
+        adapter.correction.return_value = adapter.atspi_correction.return_value = 'correction'
+        scope = dict(vendor=vendor, CACHE=Path('cache'), json=json, sbom=sbom, unix_adapter=adapter)
+        exec(compile(ast.Module(body=[function], type_ignores=[]), str(path), 'exec'), scope)
+        for name in ('accesskit_unix', 'atspi-common'):
+            row = dict(name=name, version='1', registryCorrection='correction', archiveSha256='crate',
+                       supplementalNotices={}, notices={}, compilerTree={})
+            scope['patched_inputs'](row, ARCHIVED, {}, {})
+            vendor.verify_sources.assert_called_with(directory, {(name, '1'): 'crate'}, {name + '-1': {}})
+        vendor.compiler_directory.side_effect = ValueError('Different registry')
+        with self.assertRaisesRegex(ValueError, 'Different registry'):
+            scope['patched_inputs'](row, ARCHIVED, {}, {})
 
     def test_rebuild_uses_the_archived_sources_and_independent_output_pins(self):
         block = BUILD.split("<<'OFFLINE'\n", 1)[1].split('\nOFFLINE', 1)[0]
