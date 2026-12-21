@@ -404,13 +404,39 @@ class SdkRecord(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'separate'):
                     self.check()
 
-    def test_earlier_receipt_rejected_as_notes_on_operator_host(self):
-        prior = self.root / 'prior'
-        prior.write_bytes(self.receipt(trial.TAR, [sha(b'older')] * 2))
-        self.replace_notes(prior.read_bytes())
-        self.observe()
+    def reject_copied_notes(self, data):
+        self.replace_notes(data)
         with self.assertRaisesRegex(ValueError, 'separate'):
-            trial.check(self.mode, self.inventory, self.archive, self.record, self.log, self.output, [prior])
+            self.observe()
+        self.assertFalse(self.output.exists())
+        # Also test an earlier observer's otherwise consistent capture.
+        old = trial.supplement(self.mode, trial.digest(self.record), self.source, self.sdk.read_bytes())
+        self.output.write_bytes(encode(old))
+        with self.assertRaisesRegex(ValueError, 'separate'):
+            self.check()
+        self.output.unlink()
+
+    def test_reformatted_guest_reports_are_not_notes(self):
+        for kind in ('dotnet', 'vs'):
+            report = dict(fileCount=7338, entitlementVerified=False)
+            with self.subTest(kind=kind), patch.dict(trial.HOST_CHECKS, {kind: sha(encode(report))}):
+                self.reject_copied_notes(b'\xef\xbb\xbf' + trial.json.dumps(report).encode())
+                self.reject_copied_notes(crlf(report))
+
+    def test_previous_sdk_receipt_is_not_notes_even_without_an_archive_argument(self):
+        for route in ('whole', 'selected', 'edited'):
+            self.route(route)
+            for source in (trial.TAR, sha(b'other staging')):
+                raw = self.receipt(source, [sha(b'older')] * 2)
+                for data in (raw, trial.json.dumps(trial.json.loads(raw)).encode()):
+                    with self.subTest(route=route, source=source):
+                        self.reject_copied_notes(data)
+
+    def test_recipient_can_quote_a_receipt_in_actual_notes(self):
+        raw = self.receipt(trial.TAR, [sha(b'older')] * 2)
+        self.replace_notes('Separate observations on the receiving host\n'.encode() + raw)
+        self.observe()
+        self.assertTrue(self.check()['sdkReceiptMatched'])
 
     def test_linked_receipt_must_be_distinct(self):
         target = self.private / 'linked/build.json'

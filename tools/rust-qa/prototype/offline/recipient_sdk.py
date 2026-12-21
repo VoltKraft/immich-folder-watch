@@ -52,6 +52,7 @@ SELECTION = {
 EDITED_READER = 'ebb390801d4aa3e99ad1a00621b7e5709234fa03351e6d5407bffbc478ceeb64'
 # Deny only as trial notes. Verify archived evidence with the readers from its own checkout.
 RETIRED_READERS = {
+    'df61c1278f46fa1beee5646c2cc6fb92274d8a498d1c5fea4c314f54d86d1e86',  # 195eb3f4 recipient_sdk.py
     'bb9872e8559a35fbc7c09f9bacc2b194ec89610292b3d9e75065f029d3c462a8',  # 0c4496bc wix_sdk_selected.py
     '7e8961faa4b4f46b4686e8fe6cc0e5722f82053215b55d5166a0a392f7332b06',  # 0c4496bc recipient_sdk.py
     'c0d72259cdd90e11c35dca4d4de7d03a034bee360c6afb97123e2c6c6dbde344',  # 9d516c65 wix_sdk_selected.py
@@ -176,7 +177,16 @@ def copied_report(log):
         return False
     try:
         data = json.loads(raw.decode('utf-8-sig'))
-        if not isinstance(data, dict) or type(data.get('sdkBuilt')) is not bool:
+        if not isinstance(data, dict):
+            return False
+        # The guest checks emit LF JSON. A BOM, CRLF or different pretty printing
+        # must not turn a complete host report into independent trial notes.
+        if sha(encode(data)) in (HOST_CHECKS['dotnet'], HOST_CHECKS['vs']):
+            return True
+        if 'package' in data and valid(data.get('sourceSha256')):
+            sdk_record(encode(data).replace(b'\n', b'\r\n'), data['sourceSha256'])
+            return True
+        if type(data.get('sdkBuilt')) is not bool:
             return False
         if 'effectiveSourceSha256' in data:
             route, source = data['route'], data['effectiveSourceSha256']
