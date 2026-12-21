@@ -155,6 +155,33 @@ observation. ARM64 runtime failures remain diagnostic.
   also keep it in their respective source ZIPs. Replaying previous
   source selections requires their own observer revisions.
 
+### Project license in private desktop archives
+
+The 18-file ARM64 ZIP in run 735 contained a byte-identical copy of
+the separately listed 27-file eframe ZIP. Both eframe copies had SHA-256
+`ddbaab283411432742f812412af34cbe80dca1350957a8f96c083e05cf5c32e3`.
+The five notices for Cargo home, eframe and winit accompany the upstream
+materials. The project scripts, patches and YAML sources also need the
+project license. This comparison applies to this particular run only.
+
+The [desktop workflow](../../.github/workflows/rust-desktop-assessment.yaml)
+now reads the license from the job's Git object, verifies the LF digest
+and requires successful staging before the final private upload, even
+when a trial fails. The Linux test with Git, Bash and GNU coreutils
+exercises the exact staging script. From the repository root run
+
+```bash
+python3 -IB -m unittest discover -s tools/tests -p test_workflow_security.py -k private_assessment_requires_original_project_license
+```
+
+Expect one pass covering changed, missing and occupied paths as well as
+the original license. A separate in-memory trial added the `89770be3`
+license at the root and preserved all 1,297 existing names and member
+digests. No hosted private upload was tested. No old listing or pinned
+nested archive changed. Keep the license alongside any separately
+extracted project material. Verify actual source delivery, changes and
+third-party rights for each recipient independently.
+
 ### Private verification
 
 From the LF observer checkout with commit `89770be3` available,

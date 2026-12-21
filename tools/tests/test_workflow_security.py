@@ -475,6 +475,43 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
             self.assertEqual(guarded, source.count("uses: actions/upload-artifact@"))
             self.assertGreater(guarded, 0)
 
+    @unittest.skipUnless(all(map(shutil.which, ("bash", "git", "sha256sum"))), "requires Bash, Git and sha256sum")
+    def test_private_assessment_requires_original_project_license(self):
+        source = (WORKFLOWS / "rust-desktop-assessment.yaml").read_text()
+        step, upload = source.split("        id: project_notice\n", 1)[1].split(
+            "      - name: Retain native assessment evidence\n", 1)
+        self.assertIn("if: ${{ github.event.repository.visibility == 'private' && always() }}", step)
+        self.assertIn("if: ${{ github.event.repository.visibility == 'private' && always()"
+                      " && steps.project_notice.outcome == 'success' }}", upload)
+        self.assertIn("          path: |\n            artifacts/rust/LICENSE\n", upload)
+        script = step.split("        run: |\n", 1)[1]
+        original = (ROOT / "LICENSE").read_bytes().replace(b"\r\n", b"\n")
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            target = root / "artifacts/rust/LICENSE"
+            target.parent.mkdir(parents=True)
+            env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+
+            def git(*args):
+                return subprocess.check_output(["git", *args], cwd=root, env=env, text=True).strip()
+
+            git("init", "--quiet", "--template=", "-b", "rewrite/rust")
+            missing = git("write-tree")
+            (root / "LICENSE").write_bytes(original)
+            git("add", "LICENSE")
+            tree = git("write-tree")
+            (root / "LICENSE").write_bytes(b"changed")
+            git("add", "LICENSE")
+            changed = git("write-tree")
+            for revision, success in ((missing, False), (changed, False), (tree, True), (tree, False)):
+                env["GITHUB_SHA"] = revision
+                result = subprocess.run(["bash", "-c", script], cwd=root, env=env, capture_output=True)
+                self.assertEqual(result.returncode == 0, success, result.stderr)
+                if revision == tree:
+                    self.assertEqual(target.read_bytes(), original)
+                else:
+                    target.unlink(missing_ok=True)
+
     @unittest.skipUnless(shutil.which("bash") and shutil.which("sha256sum"), "requires Bash and sha256sum")
     def test_notice_receipt_digest_for_both_upload_modes(self):
         source = (WORKFLOWS / "rust-desktop-assessment.yaml").read_text()

@@ -935,12 +935,23 @@ jobs:
         if: ${{ always() && runner.os == 'Linux' }}
         run: bash tools/rust-qa/hosted-linux-namespace.sh cleanup
 
-      - name: Retain native assessment evidence
+      - name: Stage the project license for the private assessment
+        id: project_notice
         if: ${{ github.event.repository.visibility == 'private' && always() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set -o noclobber
+          git cat-file blob "$GITHUB_SHA:LICENSE" > artifacts/rust/LICENSE
+          echo '8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  artifacts/rust/LICENSE' | sha256sum --strict -c -
+
+      - name: Retain native assessment evidence
+        if: ${{ github.event.repository.visibility == 'private' && always() && steps.project_notice.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-desktop-storage-${{ matrix.target }}-${{ github.sha }}
           path: |
+            artifacts/rust/LICENSE
             artifacts/rust/storage-native/
             artifacts/rust/storage-faults/${{ matrix.target }}/
             !artifacts/rust/storage-faults/${{ matrix.target }}/build/**
