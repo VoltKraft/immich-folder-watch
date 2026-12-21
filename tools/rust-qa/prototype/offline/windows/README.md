@@ -1,5 +1,10 @@
 # Portable Windows x64 sources
 
+For new private runs first check the [shared project download](../candidate-project.md).
+The [separate recipient instructions](../../../../../docs/rust/windows-project-recovery.md)
+cover the Microsoft and WiX input comparison and the x64 compiler. The
+mixed x64 kit below still contains programs.
+
 For [current private candidates](../../msi/README.md#compile-a-current-x64-and-experimental-arm64-pair)
 the workflow assembles `windows-x64-sources.tar` with
 `--candidate-revision "$GITHUB_SHA"` from the exact checkout, the two

@@ -57,6 +57,10 @@ excludes it from both sides of the upgrade.
 ### Operator and recipient evidence
 
 Keep contracts, access records and recipient confirmations private.
+The [95cd12f8 trial](windows-project-recovery.md) checked a single-commit
+restore, the Microsoft import and WiX comparisons and offline x64
+compilation in Cloud. Request independent evidence for the actual
+delivery and compare that build to its own receipts.
 Use the [93-revision comparison](candidate-source-clocks.md) to prioritize
 the 56 Windows listings with no matching candidate input at their start.
 A later public fetch cannot resolve historical access.

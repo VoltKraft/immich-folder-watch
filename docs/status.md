@@ -10,6 +10,24 @@ The workflow is guarded on public repositories. No private run, new
 package, independent third-party delivery or historical remediation
 is claimed. Keep `e2845a6c` for local tests and RI-AC09 open.
 
+Two disconnected [x64 builds at 95cd12f8](rust/windows-project-recovery.md)
+matched the editor, worker and both compiler records after fresh
+upstream retrieval. Both used the pre-provisioned toolchain. Eight
+Microsoft imports and both notices matched upstream. The project
+carried the WiX MS-RL and no identical standalone copy of the four
+Merge DLLs or two validation databases from the WiX TAR. Resolve the
+[historical and host grants](rust/microsoft-operator-e2845a6c.md),
+[WiX obligations](rust/wix-operator-e2845a6c.md), actual source access
+and the independent recipient and native checks separately.
+
+The private report `IFW-95cd12f8-windows-recovery.zip` has SHA-256
+`e19947531d18a8f3a97bb027da7d56118ffe179037c74d87c74f0a4a98cc8c51`. It contains no programs
+or dependency archives. The legacy 22 ZIP receipt matched. Disconnected
+tests ran 511 offline (six skipped), 800 MSI, 11 pxfm and 21 compiler
+and VM checks each under Python 3.12 and 3.13. Windows tools ran 304
+(three skipped), workflow checks 37 and portable tests 29. The frozen
+Cloud check passed with the existing hyper-util and egui warnings.
+
 ## Historical Windows sources and the Notebook compiler after 2b5db408
 
 **Keep the product at `e2845a6c`. RI-AC09 remains open.** Anonymous

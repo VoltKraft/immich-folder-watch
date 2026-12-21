@@ -381,7 +381,7 @@ order within jobs, requested days and private visibility.
 python3 -IB -m unittest discover -s tools/tests -p test_workflow_security.py
 ```
 
-For an authorized private run, use GitHub CLI with read access and
+For an authorized private run, use GitHub CLI with read access, jq and
 Bash. Set `run` to the numeric ID of each new candidate workflow.
 Keep results outside the checkout. Verify the branch, SHA, first
 attempt and repository visibility against the original access logs.
@@ -393,19 +393,22 @@ area=$(mktemp -d)
 repository=VoltKraft/immich-folder-watch
 gh api "repos/$repository/actions/runs/$run" \
   --jq '[.path,.head_branch,.head_sha,.run_attempt,.conclusion]|@tsv' > "$area/run.tsv"
-gh api --paginate "repos/$repository/actions/runs/$run/artifacts?per_page=100" \
-  --jq '.artifacts[]|[.id,.name,.size_in_bytes,.digest,.created_at,.expires_at,.expired,.workflow_run.head_sha]|@tsv' \
-  > "$area/$run.tsv"
+gh api "repos/$repository/actions/runs/$run/artifacts?per_page=100" > "$area/$run.json"
+jq -e '.total_count == (.artifacts | length)' "$area/$run.json"
+jq -r '.artifacts[]|[.id,.name,.size_in_bytes,.digest,.created_at,.expires_at,.expired,.workflow_run.head_sha]|@tsv' \
+  "$area/$run.json" > "$area/$run.tsv"
 ```
 
-On a complete run expect twelve Windows and ten Linux listings across
+On a complete new run expect thirteen Windows and ten Linux listings across
 both architectures. Check each `expires_at` against the correct input
 listing. Expect the program expiry to be earlier. Investigate missing,
 early or late downloads independently and include nested programs.
 Verify the actual source location, access period, equivalent permissions,
 notices and relink inputs with an ordinary recipient. Check unsuccessful
 runs too. A requested period, remaining listing or clean preflight
-cannot establish actual availability or authority.
+cannot establish actual availability or authority. Keep both original
+JSON responses for the receipt check. For larger inventories retrieve
+every page separately before proceeding.
 
 ### Check the historical clocks and companion sources
 

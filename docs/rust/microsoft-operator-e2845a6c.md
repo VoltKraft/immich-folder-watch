@@ -11,6 +11,11 @@ to host and copy rights separately from the hosted jobs. The
 [FireGiant action](wix-ui-history.md) has linker metadata but no
 verified build-specific runtime inventory.
 
+The [95cd12f8 project check](windows-project-recovery.md#verify-the-microsoft-and-wix-inputs)
+compares all eight windows-rs imports and both notices. Check the six
+files in the original WiX acquisition separately from the project
+tree and the five in a full diagnostic SDK. Keep past grants open.
+
 Record [historical action sources](wix-action-documents.md) against
 the actual downloads. Three matched debug records leave the FireGiant
 UI, generated inputs, runtime grants and prior delivery open.

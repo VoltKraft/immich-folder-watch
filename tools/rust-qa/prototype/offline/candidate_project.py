@@ -30,12 +30,14 @@ def sums(root):
     return ''.join(f'{digest((root / name).read_bytes())}  {name}\n' for name in FILES).encode()
 
 
-def inspect(root):
+def inspect(root, revision=None):
     require(not root.is_symlink() and root.is_dir()
             and {p.name for p in root.iterdir()} == {*FILES, 'SHA256SUMS'}
             and all(p.is_file() and not p.is_symlink() for p in root.iterdir()), 'Unexpected project files')
     require((root / 'SHA256SUMS').read_bytes() == sums(root), 'Different project manifest')
-    revision = head()
+    if revision is None:
+        revision = head()
+    require(re.fullmatch('[a-f0-9]{40}', revision), 'Expected a full project revision')
     require((root / 'REVISION.txt').read_bytes() == (revision + '\n').encode(), 'Different project revision')
     for file, path in [('LICENSE', 'LICENSE'), ('README.md', GUIDE)]:
         require((root / file).read_bytes() == input_set.git_blob(revision, path), 'Different ' + file)

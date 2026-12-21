@@ -62,7 +62,10 @@ inputs still include import libraries and object code. Review those
 separately. Do not redistribute an acquisition cache as a source offer.
 
 Use tools/rust-qa/prototype/msi/README.md in the restored tree for
-current build stages. Obtain the first-parent build number separately
+current build stages. For the offline x64 application build follow
+docs/rust/windows-project-recovery.md in the same project tree.
+Compare against your actual revision and authenticated producer records.
+Obtain the first-parent build number separately
 from verified full history. Preserve the mixed x64 kit separately.
 The frozen procedures in docs/rust/windows-public-e2845a6c.md and
 docs/rust/windows-installer-public-e2845a6c.md apply only to that

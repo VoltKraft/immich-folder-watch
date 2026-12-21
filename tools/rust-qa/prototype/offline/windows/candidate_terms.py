@@ -1,0 +1,115 @@
+"""Compare the early project, windows-rs imports and WiX source terms offline."""
+import argparse
+from hashlib import sha256
+import io
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tarfile
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+if __name__ == '__main__':
+    sys.path.insert(0, str(HERE))
+import recipient_imports as imports
+sys.path.insert(0, str(HERE.parents[1] / 'msi'))
+import wix_license as wix
+sys.path.insert(0, str(HERE.parent))
+import candidate_project as project
+from candidate_project import require
+
+
+def microsoft(records, cache, upstream):
+    require(imports.inputs.sha(upstream) == imports.UPSTREAM, 'Different windows-rs archive')
+    reference = imports.references(upstream)
+    libraries = {}
+    for target in imports.TARGETS:
+        crate = f'windows_{target}-0.52.6'
+        filename = crate + '.crate'
+        expected, = (value[1] for key, value in records.items() if Path(key).name == filename)
+        package = cache / filename
+        require(not package.is_symlink() and package.is_file(), 'Expected regular crate')
+        raw = project.checked(package.read_bytes(), expected, filename)
+        files = {}
+        with tarfile.open(fileobj=io.BytesIO(raw), mode='r:gz') as archive:
+            for item in archive:
+                if item.isdir():
+                    continue
+                path = item.name.removeprefix(crate + '/')
+                require(item.isfile() and item.name != path and path not in files, 'Unexpected import member')
+                files[path] = archive.extractfile(item).read()
+        libraries[target] = imports.compare(target, files, reference)
+    return dict(libraries=libraries, notices={name: imports.sha(reference[name])
+                for name in ('license-mit', 'license-apache-2.0')})
+
+
+def tree(revision):
+    paths = {}
+    for row in project.kit.git('ls-tree', '-rz', revision).split(b'\0')[:-1]:
+        fields, path = row.split(b'\t', 1)
+        mode, kind, oid = fields.split()
+        require(kind == b'blob' and mode in (b'100644', b'100755'), 'Unexpected project entry')
+        paths[path.decode()] = oid
+    data = subprocess.check_output(['git', 'cat-file', '--batch'], cwd=project.kit.ROOT,
+                                   input=b'\n'.join(paths.values()) + b'\n')
+    stream = io.BytesIO(data)
+    for path, oid in paths.items():
+        name, kind, size = stream.readline().split()
+        require(name == oid and kind == b'blob', 'Different project blob')
+        content = stream.read(int(size))
+        require(stream.read(1) == b'\n', 'Incomplete project blob')
+        yield path, content
+    require(not stream.read(), 'Unexpected extra blobs')
+
+
+def wix_inputs(path):
+    original = wix.source_inputs(path)
+    # The full source also carries two architectures outside the two candidate targets.
+    with tarfile.open(fileobj=wix.original(path, wix.WIX_SOURCE), mode='r:gz') as archive:
+        for folder in ('Win32', 'ARM'):
+            name = f'src/wix/wixnative/{folder}/mergemod.dll'
+            original[name] = archive.extractfile(f'wix-{wix.WIX_REVISION}/{name}').read()
+    return original
+
+
+def compare(files, original):
+    seen = set()
+    nontext = {}
+    copied = {sha256(raw).hexdigest() for name, raw in original.items() if name.endswith(('.dll', '.cub'))}
+    terms = 'tools/rust-qa/prototype/msi/WiX-6.0.2-LICENSE.txt'
+    workflow = '.github/workflows/rust-candidate-windows.yaml'
+    for name, data in files:
+        require(name not in seen, 'Duplicate path')
+        seen.add(name)
+        digest = sha256(data).hexdigest()
+        require(digest not in copied and not data.startswith(b'MZ'), 'Review binary ' + name)
+        if b'\0' in data:
+            nontext[name] = digest
+        if name == terms:
+            require(data == original['LICENSE.TXT'], 'Changed MS-RL')
+        if name == workflow:
+            require(wix.WIX_SOURCE.encode() in data and wix.WIX_REVISION.encode() in data,
+                    'Review WiX source acquisition')
+    require({terms, workflow} <= seen, 'Incomplete project')
+    return dict(paths=len(seen), nulContainingFiles=nontext, msRl=wix.MS_RL,
+                wixSource=wix.WIX_SOURCE, checkedMergeAndValidationFiles=len(copied))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('revision')
+    for name in ('early', 'downloads', 'windows_rs', 'wix'):
+        parser.add_argument(name, type=Path)
+    args = parser.parse_args()
+    revision = args.revision
+    records = project.inspect(args.early, revision)
+    with tempfile.TemporaryDirectory() as tmp:
+        project.check_pack(args.early / 'project.pack', revision, Path(tmp) / 'restored')
+    report = dict(revision=revision, project=compare(tree(revision), wix_inputs(args.wix)),
+                  windowsRs=microsoft(records, args.downloads, args.windows_rs), distributionApproved=False)
+    print(json.dumps(report, indent=2, sort_keys=True))
+
+
+if __name__ == '__main__':
+    main()

@@ -7,6 +7,8 @@ results. The shipping .NET application stays on `main`.
 
 For a new authorized private Windows run follow the [isolated project recovery](../../tools/rust-qa/prototype/offline/candidate-project.md).
 Keep the dependency cache private. A public push must skip the candidate jobs.
+Repeat the [two-program trial](windows-project-recovery.md#rebuild-two-windows-x64-applications)
+from a new disposable tree.
 
 ## Start a task in the saved environment
 

@@ -218,7 +218,8 @@ check the first attempt, shared Windows clock and actual source and
 program listing times. Include intermediate copies after failures.
 For new Windows candidates verify the [early project](tools/rust-qa/prototype/offline/candidate-project.md)
 before the mixed x64 kit. Check both architectures and keep the upstream
-cache out of the upload.
+cache out of the upload. Check the [restored project](docs/rust/windows-project-recovery.md)
+with the exact revision and preserve all four x64 compiler results separately.
 For [recipient trials](docs/rust/source-duties-e2845a6c.md)
 distinguish the original archive, the [filtered inputs](docs/rust/base64-projection-e2845a6c.md)
 and any additional history. For [public Linux inputs](docs/rust/linux-public-e2845a6c.md)
