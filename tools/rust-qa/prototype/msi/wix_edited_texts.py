@@ -57,7 +57,7 @@ def prepare(archive, output, crate):
                   originalSelectionSha256=upstream.cli.TEXTS, changes=changes, editedBeforeBuild=True,
                   changeDate='2026-12-21', change='Remove ordinary comments from two WiX source files. '
                   'Remove an access mask diagram, key and table rows in a third file. '
-                  'Regenerate eight API values from windows-sys 0.61.2. '
+                  'Omit five XML summary lines. Regenerate 40 API values from windows-sys 0.61.2. '
                   'Preserve header references and license notices. Retain MS-RL for WiX code.',
                   independentRecipient=False)
     with TemporaryDirectory(dir=output.parent) as work:

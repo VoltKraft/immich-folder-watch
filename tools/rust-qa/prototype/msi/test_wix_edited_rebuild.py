@@ -21,7 +21,7 @@ class EditedRebuild(unittest.TestCase):
     def setUp(self):
         self.texts = {f'{i}.cs': b'cs' for i in range(708)}
         self.cpp = {f'{i}.h': b'cpp' for i in range(143)}
-        self.info = dict(changes={}, bindingsSource={}, changeDate='today', change='edits')
+        self.info = dict(changes={}, managedChanges={}, sourceRevision='commit', bindingsSource={}, changeDate='today', change='edits')
         self.base = {f'{i}.cs': b'cs' for i in range(853)}
         self.base['build.py'] = b'example'
         self.bundle = self.enterContext(patch.object(trial.stage, 'bundle', side_effect=lambda *args: self.base.copy()))

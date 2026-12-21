@@ -15,9 +15,9 @@ from license_review import encode
 
 net = stage.net
 bindings = edited.bindings
-MANAGED = '971b1c50f5b99e742cc75898aac94e521b0307eaba651cf22f2778f688a234e9'
-NATIVE = 'a15aa510a8298f102d7156094bf77ff40c22c76a740b17ed46a8ba4efb6906ba'
-MANIFEST = 'a21d96b8cdddd2e84b00139780fb707fffd192f729e0284e04b7ef7b11665d03'
+MANAGED = '7d70b5cd09e72f4469f26ba0f65fd5c66649f24b5e111b40d8bee7994e89dab9'
+NATIVE = '8f2b28460ab5e9d1faf86546831f162f0022b50450a647f3d31d8bc1f97198fa'
+MANIFEST = 'df97df5ad6a0990445af79ca26ca8ef07d0f9514aa4e82bef832484f6eaafbff'
 
 
 def inputs(archive):
@@ -32,6 +32,11 @@ def inputs(archive):
         native = root / 'native'
         _, changes = stage.native.prepare(archive, native)
         cpp = {p.relative_to(native).as_posix(): p.read_bytes() for p in native.rglob('*') if p.is_file()}
+    record['managedChanges'] = {
+        'managed/' + name: dict(source='src/' + name, originalSha256=sha(files['src/' + name]),
+                                editedSha256=sha(texts[name]))
+        for name in (net.PROGRAM, net.sdk.text.GENERATOR)
+    }
     return texts, cpp, files[bindings.NOTICE], record, changes
 
 
@@ -42,10 +47,12 @@ def combine(texts, cpp, notice, record, changes):
     files = stage.bundle(texts, cpp)
     files[bindings.NOTICE] = notice
     files['changes.json'] = encode(dict(
-        selectionSha256=edited.EDITED, changes=record['changes'], bindingsSource=record['bindingsSource'],
+        selectionSha256=edited.EDITED, sourceRevision=record['sourceRevision'],
+        changes=record['changes'], bindingsSource=record['bindingsSource'],
         changeDate=record['changeDate'], change=record['change'], nativeChanges=changes,
-        managedChanges=['Program.cs without extension cache', 'Adapted database generator',
-                        'Attributes.cs', 'SomeVerInfo.cs'], distributionApproved=False, independentRecipient=False))
+        managedChanges=record['managedChanges'], generated=['managed/Attributes.cs', 'managed/SomeVerInfo.cs',
+                                                          'native/dutil/inc/compat.h'],
+        distributionApproved=False, independentRecipient=False))
     require(len(files) == 856 and sha(stage.manifest(files)) == MANIFEST, 'Unexpected edited source manifest')
     return files
 

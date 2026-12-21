@@ -12,7 +12,7 @@ from inventory import require, sha
 sdk = notices.sdk
 upstream = producer.upstream
 selected = producer.selected
-FULL = '1abdaf07fcb424e5ce1dd562247fc14ee9f37585d7977335db7559d927ad6b7d'
+FULL = '5f05f9116c18e4f100ac85382ee45b44420dc92cdbdf5ab0cdee10f425b1ea39'
 
 
 def contents(reduced):

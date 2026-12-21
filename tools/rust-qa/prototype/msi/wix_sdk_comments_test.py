@@ -22,7 +22,7 @@ class CommentTrial(unittest.TestCase):
         spec = ('example.h', 1, 1, 1, trial.sha(self.original), trial.sha(self.edited))
         self.enterContext(patch.dict(trial.headers.RANGES, dict.fromkeys(trial.headers.RANGES, spec)))
         self.sources = ('locutil.cpp', 'inc/dpiutil.h', 'path2utl.cpp', 'thmutil.cpp')
-        keys = [trial.headers.PATCH, *(trial.mask.DUTIL + path for path in self.sources[1:])]
+        keys = [trial.headers.PATCH, trial.bindings.SYMBOL, *(trial.mask.DUTIL + path for path in self.sources)]
         self.enterContext(patch.dict(trial.bindings.ORIGINAL, dict.fromkeys(keys, trial.sha(self.original))))
         self.enterContext(patch.dict(trial.bindings.EDITED, dict.fromkeys(keys, trial.sha(self.edited))))
         self.baseline = dict.fromkeys(trial.native_inputs(), self.original)
@@ -39,7 +39,7 @@ class CommentTrial(unittest.TestCase):
         self.managed = ['dotnet.exe', 'csc.dll', '@build.rsp']
         self.rsp = self.root / 'build.rsp'
         self.rsp.write_text(f'"-out:{self.assembly}"\n"{trial.CS}"\n', encoding='utf-8')
-        for source, _ in set(trial.managed_inputs().values()):
+        for source in {p for files in trial.managed_inputs().values() for p in files}:
             trial.sdk.put(self.root / source, self.edited)
         self.expected = {'assemblies': {n: {'sha256': trial.sha(b'assembly')} for n in trial.managed_inputs()}}
 
@@ -68,9 +68,9 @@ class CommentTrial(unittest.TestCase):
     def test_fresh_compilations_and_complete_receipt(self):
         def fake(*args):
             self.assertEqual(trial.sdk.WIX_SOURCE, self.pin)
-            for name, (source, _) in trial.managed_inputs().items():
+            for name, sources in trial.managed_inputs().items():
                 self.assembly = self.root / name
-                self.rsp.write_text(f'"-out:{self.assembly}"\n"{source}"\n', encoding='utf-8')
+                self.write_response(self.assembly, sources)
                 trial.sdk.subprocess.run(self.managed, cwd=self.root, check=True)
             for arch in trial.sdk.ARCHES:
                 trial.sdk.native.subprocess.run(self.native, cwd=self.folder(arch), check=True)
@@ -91,7 +91,7 @@ class CommentTrial(unittest.TestCase):
                                ('editedTextsSha256', trial.sha(b'old')), ('sourceFiles', 1034)]:
                 with self.subTest(key=key), patch.dict(edits, {key: value}), self.assertRaises(ValueError):
                     trial.verify(report, True)
-            self.assertEqual(edits['windowsSys']['constants'], 8)
+            self.assertEqual(edits['windowsSys']['constants'], 40)
             self.assertEqual(edits['windowsSys']['editedSha256'], trial.bindings.EDITED)
             for key in ('mitSha256', 'crateSha256', 'editedSha256', 'constants'):
                 with patch.dict(edits['windowsSys'], {key: None}), self.assertRaises(ValueError):
@@ -170,12 +170,20 @@ class CommentTrial(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'subset'):
             trial.build_prepared(self.subset, trial.sha(b'other'), self.baseline, None, None, False)
 
+    def write_response(self, output, sources):
+        self.rsp.write_text(f'"-out:{output}"\n' + ''.join(f'"{p}"\n' for p in sources), encoding='utf-8')
+
     def test_check_edited_input_for_each_framework(self):
-        for name, (source, _) in trial.managed_inputs().items():
-            (self.root / source).write_bytes(self.original)
-            self.rsp.write_text(f'"-out:{self.root / name}"\n"{source}"\n', encoding='utf-8')
-            with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'Unexpected'):
-                self.runner.run(self.managed, cwd=self.root, check=True)
+        for name, sources in trial.managed_inputs().items():
+            for source in sources:
+                self.write_response(self.root / name, sources)
+                (self.root / source).write_bytes(self.original)
+                with self.subTest(name=name, path=source), self.assertRaisesRegex(ValueError, 'Unexpected'):
+                    self.runner.run(self.managed, cwd=self.root, check=True)
+                (self.root / source).write_bytes(self.edited)
+                self.write_response(self.root / name, sources.keys() - {source})
+                with self.assertRaisesRegex(ValueError, 'Unexpected'):
+                    self.runner.run(self.managed, cwd=self.root, check=True)
 
     def test_failed_baseline_restores_edited_input(self):
         folder = self.folder('x64')

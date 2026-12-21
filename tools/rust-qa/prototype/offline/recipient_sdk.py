@@ -49,15 +49,18 @@ SELECTION = {
     'wix_sources.py': 'c1982874f0ee19fdb19ccf48cd3d4228c163b4dade81c75642ebcf1d04862d1e',
     'wix_sdk_selected.py': 'bc5ea2bb1b3b819cbfdbfc4b3e1877c61b14010796e4835ccaeba6c10c3f05f8',
 }
-EDITED_READER = 'bb9872e8559a35fbc7c09f9bacc2b194ec89610292b3d9e75065f029d3c462a8'
+EDITED_READER = 'ebb390801d4aa3e99ad1a00621b7e5709234fa03351e6d5407bffbc478ceeb64'
 # Deny only as trial notes. Verify archived evidence with the readers from its own checkout.
 RETIRED_READERS = {
+    'bb9872e8559a35fbc7c09f9bacc2b194ec89610292b3d9e75065f029d3c462a8',  # 0c4496bc wix_sdk_selected.py
+    '7e8961faa4b4f46b4686e8fe6cc0e5722f82053215b55d5166a0a392f7332b06',  # 0c4496bc recipient_sdk.py
     'c0d72259cdd90e11c35dca4d4de7d03a034bee360c6afb97123e2c6c6dbde344',  # 9d516c65 wix_sdk_selected.py
     'e19307bbd7ae87bc42c4a2cc1af7f3649eb035f2ebad13ff4a1aab2a3d279f65',  # 9d516c65 recipient_sdk.py
     'a3ea221cc5763dfcae15e529ce305bb1c6688baf8a8a584b1ccc5d957558d60e',  # wix_sdk_selected.py
     'a14bc6062368e4733a1cfad6494f09cfa3cfb1fadb7a4d80bbf83774e7c75a2a',  # recipient_sdk.py
 }
 RETIRED_EDITED_PREVIEWS = {
+    'a2c2685ef89f0cb52db560fe2a3e155a6bd0bff5d76431d2f025b1974eb76c35',
     '8f6e5ed03c7a895980295a509f8ba11c1d92ea757bc1a10efc731ef995e63e77',
     '6d6d2d4847de4247e4e7a75152cd2a9510a2f66f72d404c03f0ae39587573729',
 }
@@ -69,13 +72,13 @@ HOST_CHECKS = {
     'vs': '1128ba1cba8ad6b8818abca35a35da4f7601dd4ca95cea3f0225d8ba9b892c56',
 }
 INPUTS = {
-    'edited': '930ed490c769cbf6800f970f5435b665a3f16d9a3b8acd1cdbcc5ccbfae0651e',
+    'edited': 'f7a2146c79ae633c38ed627c0bc924e64b6427086ffceb75469be39956945b69',
     'whole': '229e23b941f6c47252019ec47573d4cbe37f6a87a09071035f75fb42cd94ef17',
     'selected': 'ffaaf2a882c5e825fe0f590380319ae635f6eda2a59aa5a2ac079df27fa6d435',
 }
 # SDK preflights without the per-host source compression digest.
 PREVIEW = {
-    'edited': 'a2c2685ef89f0cb52db560fe2a3e155a6bd0bff5d76431d2f025b1974eb76c35',
+    'edited': '3951a323097f326db1449c14a097f1dc004670c7709642c0dd63ba7dc44e8149',
     'whole': '341944427e8a16ecced2a398f7149ee5c8d88603b58b64e242abc4b5f42999c0',
     'selected': '046dcd481dfff910886ade45e866247b4c629b2e7a8610283685853ee7f586fc',
 }

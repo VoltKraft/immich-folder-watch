@@ -26,16 +26,17 @@ OBJECTS = ('locutil.obj', 'dpiutil.obj', 'path2utl.obj', 'thmutil.obj')
 
 
 def native_inputs():
-    pins = {headers.LOCALE: headers.RANGES[headers.LOCALE][4:6]}
-    for key in (bindings.DPI, bindings.PATH, bindings.THEME):
-        pins[key] = bindings.ORIGINAL[key], bindings.EDITED[key]
-    return pins
+    return {key: (bindings.ORIGINAL[key], bindings.EDITED[key])
+            for key in (headers.LOCALE, bindings.DPI, bindings.PATH, bindings.THEME)}
 
 
 def managed_inputs():
-    inputs = {ASSEMBLY: (CS, bindings.EDITED[headers.PATCH])}
+    inputs = {ASSEMBLY: {CS: bindings.EDITED[headers.PATCH]}}
     for target in ('standard', 'net6.0', 'net472'):
-        inputs[target + '/WixToolset.Data.dll'] = (Path(mask.MASK.removeprefix('src/')), mask.EDITED)
+        inputs[target + '/WixToolset.Data.dll'] = {
+            Path(mask.MASK.removeprefix('src/')): mask.EDITED,
+            Path(bindings.SYMBOL.removeprefix('src/')): bindings.EDITED[bindings.SYMBOL],
+        }
     return inputs
 
 
@@ -46,6 +47,7 @@ def evidence(assemblies, objects, reduced, digest):
                               diagramLinesRemoved=11, tableLinesRemoved=len(mask.ROWS))
     for key, pin in bindings.EDITED.items():
         changes.setdefault(key, dict(originalSha256=bindings.ORIGINAL[key]))['editedSha256'] = pin
+    changes[bindings.SYMBOL]['summaryLinesRemoved'] = len(bindings.SUMMARIES)
     locale_objects = {arch: entries['locutil.obj'] for arch, entries in objects.items()}
     native = {arch: {name: entries[name] for name in OBJECTS[1:]} for arch, entries in objects.items()}
     return dict(changes=changes, assemblies=assemblies, localeObjects=locale_objects, nativeObjects=native,
@@ -99,12 +101,14 @@ class Compilers:
         cwd = Path(options['cwd']) if 'cwd' in options else None
         if cwd and args[-1] == '@build.rsp':
             rsp = (cwd / 'build.rsp').read_text(encoding='utf-8').splitlines()
-            for name, (source, pin) in managed_inputs().items():
+            for name, sources in managed_inputs().items():
                 output = cwd / name
                 if f'"-out:{output}"' in rsp:
-                    require(name not in self.assemblies and not output.exists() and rsp.count(f'"{source}"') == 1,
+                    require(name not in self.assemblies and not output.exists()
+                            and all(rsp.count(f'"{p}"') == 1 for p in sources),
                             'Unexpected managed input or previous assembly')
-                    headers.checked(cwd / source, pin)
+                    for source, pin in sources.items():
+                        headers.checked(cwd / source, pin)
                     result = subprocess.run(args, **options)
                     self.assemblies[name] = sha(output.read_bytes())
                     return result

@@ -20,10 +20,10 @@ bindings = producer.bindings
 cli = direct.cli
 native = direct.native
 BASE = 'e52099d7133a925ddc0265bb5a6331b2c5f8a57d08f1f7ae63d5373fb36fa4da'
-EDITED = 'e42d42ac1b4ebc771a8b12497497de3fd684f426a7267ae396850acda5679ce3'
+EDITED = 'cd8f863825623cec9741dd72d05e551f9c4077e1467f100d0c7be30a4299fd5a'
 # Predicted by changing only the authenticated selection and path2utl.cpp adaptation hashes.
 ORIGINAL_REPORT = '5a52a91d3d7d5a189d281f24e474729f9cf4c285dc1512b38d9cce5999c18d62'
-REPORT = '63d00d88f4aa088e4d92519ec73eeb0409648121764da5aded183859e1065bdc'
+REPORT = 'fc5b7a5faffea9c87a636173ad42274ffe3370aa818b47ce17721d69419d0f34'
 
 
 def check_scope(files):
@@ -46,7 +46,7 @@ def prepare(archive, crate, output):
     record.update(textFiles=len(edited), baseCliSha256=BASE, changes=changes, changeDate='2026-12-21',
                   bindingsSource=dict(source=bindings.URL, sha256=bindings.CRATE, license='MIT',
                                       notice=bindings.NOTICE, noticeSha256=bindings.MIT),
-                  independentRecipient=False, change='Omit comments, diagram and table rows. Regenerate eight '
+                  independentRecipient=False, change='Omit comments, diagram and table rows. Omit five XML summary lines. Regenerate 40 '
                   'constants from windows-sys 0.61.2. Preserve notices and MS-RL for WiX code.')
     with TemporaryDirectory(dir=output.parent) as temp:
         path = Path(temp) / 'selection.zip'
