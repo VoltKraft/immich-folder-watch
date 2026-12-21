@@ -211,10 +211,18 @@ preferred sources, build data and scripts for any required portions.
   lacks the draft supplement. The desktop notice manifest still describes
   the editor and worker.
 - The [51 Windows test alternatives](microsoft-operator-e2845a6c.md#replacement-options-for-all-51-programs)
-  need their own notices and build inputs. The [44-program ZIP](windows-workspace-kit-e2845a6c.md)
-  contains executables and receipts only. Keep both compiler streams,
-  reviewed sources, tools, build recipes and [guest checks](windows-workspace-guest-e2845a6c.md)
-  with the trial. A new build cannot correct access to an older copy.
+  have separate private records. The [44-program ZIP](windows-workspace-kit-e2845a6c.md)
+  and [six-tool ZIP](windows-vm-kit-e2845a6c.md) contain executables and
+  receipts only. Preserve the [notice supplement](windows-vm-notices-e2845a6c.md)
+  and [Notebook's own package](windows-notebook-e2845a6c.md#stage-the-private-windows-test-zip).
+  Supply matching preferred sources and build scripts for any authorized
+  transfer. Include the test-specific sources and endpoint, realtime and
+  Notebook entry points. Keep the original compiler streams for review.
+  The static comparisons currently rely on private historical binaries.
+  Do not assume a recipient can access those or has rights to use them.
+  Repeat the compilation and modified build without the originals, then
+  compare received hashes separately. A new build cannot correct access
+  to an older copy.
 
 **Terms on copies.** Apply [AGPL §§4–6 and 10](../../LICENSE) to project
 copies. Preserve copyright, license and warranty notices, identify

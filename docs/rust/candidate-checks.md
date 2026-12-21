@@ -27,6 +27,11 @@ Repeat the [SQLite bootstrap reconstruction](sqlite-helpers-e2845a6c.md#repeat-t
 and the [filtered build and refusal controls](sqlite-variant-e2845a6c.md).
 Prepare the [44 alternative workspace programs](windows-workspace-kit-e2845a6c.md)
 and [verify their guest logs](windows-workspace-guest-e2845a6c.md) separately.
+Keep the [notice supplement](windows-vm-notices-e2845a6c.md) with those
+programs and the [six VM tools](windows-vm-kit-e2845a6c.md). Run the
+[private transport, worker and endpoint checks](windows-vm-guest-e2845a6c.md)
+and the [two Notebook sessions](windows-notebook-e2845a6c.md#optional-replacement-trial-on-local-windows-x64)
+on separate disposable snapshots.
 Keep [Linux Notebook relinking](notebook-recipient-e2845a6c.md),
 the [51 Windows test alternatives](microsoft-operator-e2845a6c.md#replacement-options-for-all-51-programs)
 and the [separate WiX helper and fixture tests](wix-mingw-e2845a6c.md#local-windows-x64-check-still-required)

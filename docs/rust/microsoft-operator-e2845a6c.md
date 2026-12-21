@@ -124,8 +124,11 @@ direct VC runtime imports and 95 UCRT imports. All 39 retained native
 objects match those of the product editor by name, origin and digest.
 This supplies an alternative for one of the 51 programs in future
 trials. It leaves the original test ZIP and its rights unchanged.
-Qualify the new compiler receipt, notices and native behavior before
-changing the VM procedure. No alternative runtime DLL is supplied.
+The [new Notebook ZIP](windows-notebook-e2845a6c.md#stage-the-private-windows-test-zip)
+binds the compiler receipt, sources, Noto font and notices. The different
+Microsoft import packages at 0.52.6 carry the same MIT and Apache texts.
+This establishes no grant for VC startup objects. No alternative runtime
+DLL is supplied.
 
 ### Replacement options for all 51 programs
 
@@ -143,10 +146,13 @@ terms and the distinct third-party notices for the chosen test tools.
 For the 44 workspace images the [private ZIP](windows-workspace-kit-e2845a6c.md)
 now binds the five matching graphs, target, toolchain inputs, sources
 and TLS test selection. The [guest procedure](windows-workspace-guest-e2845a6c.md)
-checks this exact build. Complete the separate receipt and guest work
-for the other seven programs. Verify notices, source coverage and
-actual loaded modules for all alternatives before adoption. Keep the
-original images and rights review separate. The prototype worker
+checks this exact build. The [six-tool ZIP](windows-vm-kit-e2845a6c.md)
+adds the separate transport graph and two verified source forms. Keep
+the [50-program supplement](windows-vm-notices-e2845a6c.md) with both
+archives. Run the [six-tool guest trials](windows-vm-guest-e2845a6c.md)
+and [Notebook comparison](windows-notebook-e2845a6c.md#optional-replacement-trial-on-local-windows-x64)
+separately. Check displayed notices, test-only code and actual loaded
+modules before adoption. Keep the original rights review separate. The prototype worker
 has its own hash in all three sets. Never substitute it for the
 installed worker. No Windows execution or downstream transfer occurred.
 

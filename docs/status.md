@@ -1,5 +1,50 @@
 # Project Status
 
+## Private tools and earlier WiX downloads at e2845a6c
+
+**Check prior access and source delivery now.** On December 21 UTC all
+127 entries from the [first 13 Windows runs](rust/wix-operator-e2845a6c.md#timing-of-the-first-13-windows-runs)
+matched the preserved records. The 50 intermediate and final installer
+archives have scheduled expiries 56–157 seconds after their respective
+x64 source ZIPs. The earliest of these 50 is due December 26 at
+14:49:20 UTC. Verify the actual delivery, Util rights and source
+coverage separately. The [operator agreements](rust/microsoft-operator-e2845a6c.md#hosted-use-and-local-reproduction)
+and [WiX history](rust/wix-operator-history.md) remain open.
+
+All 51 Windows x64 test programs with original VC imports now have
+private LLVM-MinGW builds, notice comparisons and local test procedures.
+These trials cannot settle the rights to earlier MSVC copies.
+
+- `00c703ec` reproduced the [Notebook package](rust/windows-notebook-e2845a6c.md#stage-the-private-windows-test-zip)
+  twice. The source checks covered 6,622 external files, 35 project
+  files, the font and both Windows import package license texts.
+- `2290e681` reproduced the [six-tool ZIP](rust/windows-vm-kit-e2845a6c.md)
+  from two separate offline builds. The [private notice supplement](rust/windows-vm-notices-e2845a6c.md)
+  for those and the [44 workspace images](rust/windows-workspace-kit-e2845a6c.md)
+  matched across both builds, with 7,497 external source files and
+  887 referenced notices. Keep the product SPDX values unchanged.
+- `ffb54ce5` added [guest checks and replay](rust/windows-vm-guest-e2845a6c.md)
+  for both source forms. Linux passed 52 HTTP tests, one realtime unit
+  test, 17 access cases, 76 wire cases and eight worker scenarios.
+  The first network namespace lacked local name resolution. The repeat
+  used a private localhost entry. Windows behavior remains untested.
+
+The Cloud check and [portable regressions](rust/codex-cloud.md#portable-regression-tests)
+passed with the existing `hyper-util` and `egui` warnings. Python 3.12
+and 3.13 each passed 536 MSI tests and ran 363 offline tests with six
+skips. All eleven pxfm cases passed separately. The Windows host suite
+ran 260 tests on Python 3.13, including the VM and Notebook controls,
+with three historical comparisons skipped. The documented offline
+VM replay passed all 48 controls. All five changed PowerShell blocks
+parsed. No product files changed. The full Rust suite was not repeated.
+
+**Still pending** are independent [recipient access and reproduction](rust/source-duties-e2845a6c.md),
+native [WiX checks](rust/wix-mingw-e2845a6c.md#local-windows-x64-check-still-required),
+the alternative guest trials and the [original Windows and GNOME
+x64 acceptances](rust/candidate-e2845a6c.md). The temporary executable
+ZIPs were removed after comparison. The reproduction scripts and
+digests remain. No transfer, tag, publication or merge.
+
 ## Private Windows VM preparation and SQLite contract at e2845a6c
 
 **Operator follow-up is time-sensitive.** The [first four VM listings](rust/vm-access-e2845a6c.md#first-observed-expiry)

@@ -152,6 +152,65 @@ Resolve exact rights and remedies for earlier copies. Do not send that
 TAR as a general source supplement. The new text selection targets the
 reduced compiler and cannot supply historical Util sources.
 
+### Timing of the first 13 Windows runs
+
+On December 21, 2026 at 00:45 UTC the GitHub API still returned
+**all 127 recorded entries** for those 13 runs, with the same IDs,
+names, sizes, digests, timestamps, expiry flags and revisions. The
+first scheduled expiry among the 50 installer-related entries is
+December 26 at 14:49:20 UTC. Review source availability promptly.
+
+| Installer-related entries | Count | Scheduled expiry after the same run's x64 source archive |
+| --- | ---: | ---: |
+| Intermediate x64 links | 13 | 56–123 seconds |
+| Intermediate ARM64 links | 13 | 57–72 seconds |
+| Final x64 MSI archives | 12 | 94–157 seconds |
+| Final experimental ARM64 MSI archives | 12 | 91–157 seconds |
+
+These differences are **scheduled**, not measured downtime. No separate
+ARM64 source archive was listed. The x64 listing is a timing reference.
+It cannot establish coverage of ARM64 inputs or of the Util action for
+either target. Review the [original workflow](https://github.com/VoltKraft/immich-folder-watch/blob/182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d/.github/workflows/rust-candidate-windows.yaml#L131-L245)
+and actual companion contents. The later inventory job fetched the WiX
+source TAR separately. Check availability from the first intermediate
+copy through the last applicable delivery and preserve any independent
+source location, recipient instructions, access records and corrective
+action. No historical binary was retrieved.
+
+After the [private inventory replay](candidate-access-e2845a6c.md#private-evidence-archive),
+keep `review` and run the following in Bash with Python 3.13. It checks
+the frozen rows independently of subsequent GitHub expiry.
+
+```bash
+set -euo pipefail
+python3.13 -IB - "$review/history" <<'PY'
+from datetime import datetime
+import hashlib, pathlib, sys
+root = pathlib.Path(sys.argv[1])
+rows = []
+keys = ['windows-linked-x64', 'windows-linked-arm64', 'private-rust-msi-x64',
+        'private-rust-msi-arm64-experimental']
+gaps = {key: [] for key in keys}
+for entry in (root / 'windows.tsv').read_text().splitlines():
+    number, run, attempt, rev, result = entry.split('\t')
+    if int(number) > 13:
+        continue
+    expiry = {}
+    for line in (root / (run + '.tsv')).read_text().splitlines():
+        rows.append(run + '\t' + line)
+        fields = line.split('\t')
+        expiry[fields[1].removesuffix('-' + rev)] = datetime.fromisoformat(fields[5])
+    for key in keys:
+        if key in expiry:
+            gaps[key].append(int((expiry[key] - expiry['windows-x64-sources']).total_seconds()))
+data = ('\n'.join(sorted(rows)) + '\n').encode()
+assert len(rows) == 127
+assert hashlib.sha256(data).hexdigest() == 'e149a0b346be65494e8f4f0e1e7b16bf875c5b53612100d7bbaf3b5178c9b11c'
+for key, seconds in gaps.items():
+    print(key, len(seconds), min(seconds), max(seconds))
+PY
+```
+
 ### Repeat the historical metadata check
 
 Use curl, jq and the verified `ledger` from the [prior Git replay](wix-operator-history.md#repeat-from-git)
