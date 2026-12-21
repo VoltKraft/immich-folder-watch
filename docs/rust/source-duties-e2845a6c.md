@@ -193,8 +193,10 @@ preferred sources, build data and scripts for any required portions.
   and supplement them with [editable inputs and generators](sqlite-recipient-e2845a6c.md).
   The [separate bootstrap trial](sqlite-helpers-e2845a6c.md) preserves Jim
   Tcl notices, includes the GPL and TclTLS text and reproduces all three
-  files with the original source ID. Confirm coverage of the remaining
-  SQLite helpers and four Teaish files before supplying them. Omitting
+  files with the original source ID. Retain the [Teaish license](sqlite-helpers-e2845a6c.md#teaish-originals)
+  alongside the three generic templates. Confirm the [SQLite-specific
+  helper rights](sqlite-helpers-e2845a6c.md#sqlite-specific-helpers)
+  including the Tcl discovery patch before any delivery. Omitting
   all 38 configuration files changes the source ID. The [persistence
   trial](sqlite-variant-e2845a6c.md) demonstrates why a filtered copy
   alone does not reproduce the original product contract. Keep the

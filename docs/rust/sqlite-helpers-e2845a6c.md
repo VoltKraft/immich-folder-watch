@@ -86,7 +86,8 @@ check-in `deb5994bb1c7`. Two later ports changed what ships.
 | `Makefile.msc` | From the complete root, `tclsh tool/mkmsvcmin.tcl Makefile.msc trial.msc` reproduced the file at SHA-256 `73d22fb77762b5df63d5c6f2d39e0a5b8aada29b33d7b1df6771def26c641e89`. Both originals are in the trial. |
 | `tea/license.terms` | SQLite blessing, unchanged across all five releases. Preserve it with the Tcl extension. |
 | `tea/README.txt`, `tea/teaish.tcl`, `tea/teaish.test.tcl` | SQLite extension instructions, customization and tests. Preserve the TEA references and the accompanying blessing. |
-| `tea/Makefile.in`, `tea/auto.def`, `tea/configure`, `tea/_teaish.tester.tcl.in` | Teaish template, entry point, wrapper and test driver. Keep the Autosetup and Teaish sources. The three `autosetup/teaish/*.tcl` modules carry explicit blessings. The four wrapper and template files have no individual grants. |
+| `tea/Makefile.in`, `tea/auto.def`, `tea/_teaish.tester.tcl.in` | The [original Teaish distribution](#teaish-originals) pairs these three unchanged files with its own copyright disclaimer. |
+| `tea/configure` | SQLite's wrapper differs from Teaish. Its [three SQLite changes](#sqlite-specific-helpers) account for every line. |
 | `tea/pkgIndex.tcl.in` | Unchanged since the checked 3.50.0 release. Line 8 credits TclTLS. Include the separate Matt Newman and other parties' grant verbatim as `TclTLS-license.terms`. |
 
 For the last entry compare [TclTLS at Fossil 8019cf96](https://core.tcl-lang.org/tcltls/info/8019cf96ed3346b6b2b2b4fcbe648861b535f5eeaa0749b9328f699f675c8ac9)
@@ -114,13 +115,92 @@ also pinned by the checker. The four earlier trees are optional evidence.
 | [3.49.0](https://www.sqlite.org/2025/sqlite-src-3490000.zip) | `bec0262d5b165b133d6f3bdb4339c0610f4ac3d50dee53e8ad148ece54a129d0` |
 | [3.50.0](https://www.sqlite.org/2025/sqlite-src-3500000.zip) | `af673f28f69b572b49bb1558c4f191fd66e31acb949468ad2b01b2b6ed8043a2` |
 
-**Scope still to confirm.** The [SQLite dedication](https://www.sqlite.org/copyright.html)
-distinguishes build scripts from deliverable SQLite. The file history
-narrows the legacy warning but does not assign individual grants to
-every current script. Confirm coverage of the SQLite-specific helpers
-and the four generic Teaish files before transfer. The
-[Teaish project](https://fossil.wanderinghorse.net/r/teaish) returned
-a browser verification page during this review.
+## Teaish originals
+
+The [Teaish repository](https://fossil.wanderinghorse.net/r/teaish)
+directs automated readers to clone with Fossil. The public clone
+succeeded with Fossil 2.26. The cloud proxy returned HTTP 426 to the
+client directly, so a local adapter forwarded the unchanged clone
+messages over HTTPS. The server received no project artifacts.
+
+The [November 5, 2025 manifest](https://fossil.wanderinghorse.net/r/teaish/info/8177fad2e098b5e6a63f34e3f7782f1d70fc7fbcb09150d09029e517ebdf5db6)
+has SHA3-256 `8177fad2e098b5e6a63f34e3f7782f1d70fc7fbcb09150d09029e517ebdf5db6`.
+The [root LICENSE](https://fossil.wanderinghorse.net/r/teaish/file?name=LICENSE&ci=8177fad2e098b5e6a63f34e3f7782f1d70fc7fbcb09150d09029e517ebdf5db6)
+dated April 7, 2025 explicitly disclaims copyright. The README repeats
+the blessing. Crucially, [make-dist.sh](https://fossil.wanderinghorse.net/r/teaish/file?name=make-dist.sh&ci=8177fad2e098b5e6a63f34e3f7782f1d70fc7fbcb09150d09029e517ebdf5db6)
+lines 18–24 copy that license beside the templates. The author's
+`update-sqlite.sh` also maps the template, extension and module paths
+into SQLite. Keep the distinct TclTLS and Autosetup notices.
+
+For a private repeat, set `PRIVATE` to an empty directory and `TREE` to
+the extracted `sqlite-src-3540100` directory. Only the clone needs
+network access. Keep the dated license as a companion to the original
+source receipt. It is absent from the trial ZIP below.
+
+```bash
+set -euo pipefail
+umask 077
+repo="$PRIVATE/teaish.fossil"
+rev=8177fad2e098b5e6a63f34e3f7782f1d70fc7fbcb09150d09029e517ebdf5db6
+fossil clone --no-open https://fossil.wanderinghorse.net/r/teaish "$repo"
+test "$(fossil artifact "$rev" -R "$repo" | openssl dgst -sha3-256 | awk '{print $NF}')" = "$rev"
+teaish_file() { fossil cat -R "$repo" -r "$rev" "$1"; }
+teaish_file LICENSE > "$PRIVATE/Teaish-LICENSE"
+echo "66b2473de6d906a3cdc0c2d1abe0891fbce4c703e70b547ea428c0aada25b514  $PRIVATE/Teaish-LICENSE" | sha256sum -c
+for name in Makefile.in auto.def _teaish.tester.tcl.in pkgIndex.tcl.in; do
+  teaish_file "teaish/$name" | cmp - "$TREE/autoconf/tea/$name"
+done
+for name in teaish.tcl teaish.test.tcl; do
+  teaish_file "teaish/example/sqlite/$name" | cmp - "$TREE/autoconf/tea/$name"
+done
+for name in core.tcl feature.tcl tester.tcl; do
+  teaish_file "teaish/autosetup/teaish/$name" | cmp - "$TREE/autosetup/teaish/$name"
+done
+```
+
+All nine files matched the pinned Teaish manifest and SQLite bytes.
+The April 7 license contains 268 bytes. SQLite's existing
+`autoconf/tea/license.terms` has the same blessing without the date
+or list markers. Keep the original text of each.
+
+## SQLite-specific helpers
+
+- **Extension wrapper.** The 20-line `autoconf/tea/configure` in
+  3.54.1 has SHA-256 `e7816e8e34687c64227d507d350d03864ec80dab04ca4ed11dac7bc90603d96e`.
+  Teaish's `teaish/configure` has `296354841c65b5e261c435e266825a42d789cfcccc60494cb1cac76d6f538424`.
+  Replaying the SQLite mirror's [initial port](https://github.com/sqlite/sqlite/commit/19b070108749bb548e03c0b3aef850bd51486cb1),
+  [out-of-tree correction](https://github.com/sqlite/sqlite/commit/71b7e44869b5cb42d2299bd13247a9c52357d1e6)
+  and [canonical-tree support](https://github.com/sqlite/sqlite/commit/fdd37e9637f86aef6642bbadca235bb418e7413f)
+  reproduced the SQLite file exactly. Preserve the SQLite extension
+  blessing, wrapper and WorkWare terms together.
+- **Driver and utility files.** SQLite's `autosetup/README.md` lines
+  38–58 identify `sqlite-config.tcl` as extracted from its own
+  `auto.def` and describe the two drivers. `proj.tcl` has its own
+  dedication. Keep the SQLite and WorkWare notices together with the
+  originals and the generated makefile inputs described above.
+- **Tcl discovery.** The [Autosetup maintainer](https://github.com/msteveb/autosetup/issues/88#issuecomment-5322436134)
+  explicitly excludes `find_tclconfig.tcl` from Autosetup. SQLite
+  [moved it from tool/](https://github.com/sqlite/sqlite/commit/8d80ca2d1cab1f42a2430e249adcee28c19fd587)
+  unchanged. Its old Fossil digest
+  `e64886ffe3b982d4df42cd28ed91fe0b5940c2c5785e126c1821baf61bc86a7e`
+  matches the Teaish copy. Applying the [August 18, 2026 change](https://sqlite.org/src/info/2df4fe72f74afb650e23c3643e61ec5bf8a3f1d163af9adbc4ce8ba4c1f895ec)
+  reproduced SQLite's file at SHA-256
+  `3fb29a5f2e59fb1512d2fc841169c894cfca1147de3278005fd1ab7505fd5679`.
+  Preserve the credit to [Dan Shearer's submitted patch](https://sqlite.org/bugs/forumpost/778223d22549a1a1).
+  The public thread confirms acceptance but contains no separate grant.
+
+**Decision for the operator.** The original Teaish terms account for
+the three generic templates. For the complete source layout, record
+the SQLite-specific helper coverage, including the accepted Tcl
+discovery change, with the operator's rights evidence. SQLite describes
+an [affidavit policy](https://sqlite.org/copyright.html#notopencontrib)
+and separately qualifies the scope of its dedication for build scripts.
+Obtain confirmation of the applicable grant where the available records
+do not establish it. WorkWare's license alone cannot cover the Tcl
+discovery patch. Pending that decision, the [filtered trial](sqlite-variant-e2845a6c.md)
+avoids all 38 helper files but changes the source ID. It cannot replace
+the exact-source reconstruction for e2845a6c. No one was contacted and
+no source package was changed or supplied.
 
 ## Repeat the private trial
 

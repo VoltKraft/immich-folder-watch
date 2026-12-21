@@ -9,7 +9,8 @@ inputs and generators for review alongside it.
 
 The [Jim Tcl and TclTLS trial](sqlite-helpers-e2845a6c.md) restores
 the exact source ID by regenerating the attribution-stripped bootstrap
-from original inputs. Review the remaining SQLite and Teaish scope
+from original inputs. Preserve the [Teaish originals](sqlite-helpers-e2845a6c.md#teaish-originals)
+and check [SQLite-specific helper rights](sqlite-helpers-e2845a6c.md#sqlite-specific-helpers)
 before any distribution. The [filtered trial](sqlite-variant-e2845a6c.md)
 checks both successful reads and refusals under the original contract.
 
