@@ -270,6 +270,14 @@ The optional `--require-unexpired` checks the saved service flags only.
 Omit it for an archival readback after expiry. Never treat a stale
 snapshot as proof of availability today.
 
+For products containing `060f42a1` verify `windowsBinaries` on
+both targets. At `9e158880` the report also requires `windowsKit`.
+Compare the original notices, all seven nested program and build
+files and the three x64 input hashes using the [Windows source
+checks](windows-support-recovery.md). Keep all 23 ZIPs. The standalone
+kit import uses records from the complete import and needs access to
+the local workflow blob at that product revision.
+
 The new receipt command checks all four packs before printing the
 receipt. Both Linux input ZIPs must also reproduce the exact SHA-256
 of `candidate/originals.tar` required by the Linux workflow at the

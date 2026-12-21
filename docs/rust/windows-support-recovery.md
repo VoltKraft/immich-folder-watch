@@ -1,9 +1,10 @@
 # Windows support and compiler source checks
 
 The private [Windows workflow](../../.github/workflows/rust-candidate-windows.yaml)
-at `060f42a164fc653a02de3868ca976b7e0019c5dc` adds evidence next to
-the separate program downloads. It keeps the original compiler folders,
-portable ZIP, MSI and 23-download layout. The [private build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50925892147)
+at `060f42a1` adds evidence next to the separate program downloads.
+At `9e158880694c74e4f23a9021814806e53184bfd9` it also covers the
+mixed x64 source kit. It keeps the original compiler folders,
+portable ZIP, MSI and 23-download layout. The [private build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50927566420)
 was skipped on the public repository. Keep the existing visibility
 guards. No new native package or independent delivery is claimed.
 
@@ -94,7 +95,7 @@ product checks. Do not copy previous package approvals or identities.
 
 Use a fresh private Linux x64 guest with Git, Bash, Python 3.13,
 curl, coreutils, tar, xz, a C compiler and 5 GiB of disposable space.
-For the control set `REVISION=636d162bb1aacbab71e9cfb4df880365055d7bfb`.
+For the control set `REVISION=9e158880694c74e4f23a9021814806e53184bfd9`.
 For an actual product require its independently verified revision
 containing this build check. Follow the [public retrieval instructions](../../tools/rust-qa/prototype/offline/candidate-project.md#separate-public-availability-test)
 through checkout or use a clean, authenticated one-commit tree. Start at
@@ -166,3 +167,96 @@ if sorted(actual) != sorted(expected):
 print('All twelve support links match')
 PY
 ```
+
+## Results for 9e158880
+
+Two separate anonymous single-commit checkouts through the Cloud
+HTTPS proxy yielded tree `a7d5e62609340cf052f3c47ab7a2bcd6d666b501`.
+One obtained the three pinned Rust archives. After disconnecting it
+reproduced the twelve local results and all six original Windows
+support images from `e2845a6c`. A missing line failed the comparison.
+The earlier `636d162b` rehearsal gave the same twelve lines.
+
+In the private offline control we verified ten historical ZIPs
+against the [original manifest](candidate-e2845a6c.sha256) for
+both targets and the separate eleventh x64 kit ZIP. We kept the
+historical inputs intact. In temporary copies we simulated the
+project reference with a license-only ZIP, service IDs, attachments
+and updated installer sums. Both payload and companion checks passed.
+The standalone x64 test selected the new workflow layout for a copy
+of the old kit. Its original TAR, portable ZIP and package receipt
+hashes matched the unmodified historical import. An initial fixture
+used the wrong project ID when restaging the kit. The import refused
+it and passed after the fixture preserved the ID. The six-file
+extraction command also passed on synthetic support ZIPs. These
+tests exercise the component checks. They do not authenticate a
+new project, service listing, current product or recipient.
+
+The other guest acquired the matching early project, 1,028 WiX
+paths from 1,025 distinct Git blobs and the .NET Standard MIT text.
+Repeat the [managed build](wix-candidate-rebuild.md#recheck-at-the-recovery-commit)
+using the commit above and its workflow digest
+`f335793ed29a471c87b1af3afc410bd00b6f0d6bd6d874a05b59d1bbee49c848`.
+The offline build used retained SDK media, packages and icon.
+The two reference profiles, 113 preview paths and 161 managed
+paths agreed with the previous rehearsal. Only the revision, Git
+tree and project pack digest in the preview and managed reports
+changed. The 26 assemblies and five binding checks agreed. Retain
+warnings CS0108, CS1701, SYSLIB0012 and SYSLIB0021.
+
+| Private record | SHA-256 |
+| --- | --- |
+| Twelve lines, in build order | `496a22041c32d090ca4a0b802a4c07decf291ba131f93d0ea4a2334dff2e0617` |
+| Microsoft and WiX operator check | `7d0dafa7589e45122ef0bfaf3f3bc739bcfe9ca4460cb22614f4221eb890a288` |
+| Preview | `66a72a5c50d0916da9c2d6dd03a4e1f821750537b2cf00ebb63a771fccb6ed9a` |
+| Managed comparison | `9e92eca9063efd1b6ec62abde653bbf3cecddd527a576ce0c800209fef7e6761` |
+
+The isolated regression log covers 3,467 test cases counting
+repeated interpreter runs. Fifteen were skipped. These include six
+offline skips per interpreter and three Windows helper skips. The
+837 MSI cases on each interpreter and 40 workflow checks passed.
+
+## Operator decisions before providing a copy
+
+1. **Microsoft.** These three helpers per architecture can be built
+   from the project and pinned Rust archives on Linux without Windows
+   SDK libraries, message compiler or resource compiler. Preserve
+   [the generation scripts and named imports](msi-operator-obligations.md#regular-packaging).
+   The separate [operator comparison](windows-project-recovery.md#verify-the-microsoft-and-wix-inputs)
+   matched all eight windows-rs imports and both license texts.
+   Apply the MIT selection to those imports only. None of the 3,677
+   project files matched a complete Merge DLL or validation database.
+   This comparison cannot exclude embedded portions. Keep all six
+   files, raw SDKs and tools outside the recipient selection.
+   Record the actual Windows, Visual Studio, .NET, VM and automation
+   terms by licensee, host, user, date and channel. For any retained
+   Microsoft code check the exact applicable list and downstream
+   conditions, including [earlier uses and separate MSVC applications](microsoft-operator-e2845a6c.md#which-conditions-to-verify).
+2. **WiX.** Preserve independent compilation evidence for the 179-file
+   route and [resolve previous use of prebuilt files](wix-operator-e2845a6c.md#evidence-only-the-operator-can-supply)
+   by entity, dates, revenue and applicable support agreement. Keep
+   the 193-file diagnostic SDK separate. For distributed files with
+   WiX code provide matching source, MS-RL and notices. Independently
+   review [the actual modified generator and its inputs](wix-operator-e2845a6c.md#two-different-source-obligations)
+   with the project's build and installation scripts. Recheck the
+   actual cabinets and actions before drawing MSI license conclusions.
+3. **Source delivery.** For the download route make complete
+   Corresponding Source equally accessible at no extra charge.
+   Include editable changes, required dependency sources, instructions
+   and Linux relinking materials. Preserve notices and [review files
+   included only for acquisition](source-duties-e2845a6c.md#what-the-actual-archives-supply).
+   Record who could obtain each copy, when and under what terms.
+   Test access through the recipient's account and remedy past gaps.
+   The Actions link expires. The early project ZIP by itself lacks
+   the complete dependency and modified tool sources. Keep a working
+   source route for the required period.
+4. **Still untested.** Obtain the actual paired private packages on
+   one corrected revision. Arrange a [separate recipient trial](recipient-record-e2845a6c.md)
+   with fresh inputs, independently provisioned tools and measured
+   access, edits, rebuilds, installation and relinking. Keep historical
+   receipt pins separate. Run the [18 native WiX paths](wix-candidate-rebuild.md#native-comparison-still-required),
+   [double product binding](candidate-project-receipts.md#disconnected-windows-x64-binding)
+   and [Windows x64 and signed GNOME checks](candidate-checks.md).
+   Reassess the files and both installers. No operator entitlement,
+   independent delivery or distribution approval was established.
+   ARM64 remains experimental with package checks only.

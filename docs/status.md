@@ -1,5 +1,23 @@
 # Project Status
 
+## Windows source and notice checks
+
+The [updated downloads](rust/windows-support-recovery.md) at `9e158880`
+carry the license and source directions with both support and compiler
+downloads. The compiler and mixed x64 source kit also carry the
+portable notice archive. The importer checks both embedded program
+ZIPs and their attachments before replay. A clean anonymous Linux
+trial matched six historical Windows images twice. The separate WiX
+comparison matched 161 managed paths. Keep the 15-file private report
+`IFW-9e158880-support-checks.zip` with SHA-256
+`51ba1e3fe5d3880deb8cab38c0c4cca5b8361c20dbe2574705565f4d7aa8fbe9`.
+
+**No new candidate.** The private workflow skipped on the public
+repository. Historical files with simulated attachments were used for
+the import. Operator agreements, complete source access, an independent
+recipient, 18 native WiX paths, both current MSI reviews and Windows
+x64 and GNOME acceptance remain open.
+
 ## Source access and private installer checks
 
 Two [anonymous single-commit trials](rust/public-project-dabdd611.md)

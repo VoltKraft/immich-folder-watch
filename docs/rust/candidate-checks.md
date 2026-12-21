@@ -2,13 +2,18 @@
 
 **Pending on both native systems.** Start with the [new product
 requirements](recovery-9694c2ee.md). Keep revision-specific commands
-and digests below with their original controls. Use observer `dabdd611` or a
+and digests below with their original controls. Use observer `9e158880` or a
 reviewed descendant. Record the observer and product commits separately.
 Verify the [complete private downloads](candidate-project-receipts.md#verify-a-new-private-candidate)
 and both source archive pins first. Use the [Debian trial](linux-recovery-9694c2ee.md)
 for comparison only. The standalone [MSVC desktop](../../tools/rust-qa/prototype/offline/desktop-gui.md)
 and [Notebook](notebook-downloads.md#separate-windows-x64-gui-download)
 have their own download checks. No native results are inferred from them.
+
+For new packages use the [support and compiler checks](windows-support-recovery.md)
+on the original downloads. Verify the seven-member mixed kit and
+all twelve Linux links. Keep the six support files in a separate
+directory for the historical WiX receipt verifier.
 
 For products containing `dabdd611` use the [MSI source and version checks](candidate-project-receipts.md#verify-both-msi-downloads-and-the-x64-recipe)
 on both downloads and repeat the x64 binding in the licensed VM.

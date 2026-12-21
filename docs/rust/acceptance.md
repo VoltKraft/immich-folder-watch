@@ -8,6 +8,13 @@ This record owns the evidence matrix. A planned test, compiled artifact or exist
 C# test name does not establish a Rust/native pass. Only synthetic isolated data
 is permitted. The C# oracle is development tooling, never a candidate runtime.
 
+The [Windows download check](windows-support-recovery.md) at
+`9e158880` covers both architectures and the mixed x64 source
+kit. The six helper hashes matched historical Windows files.
+The new attachments and service references were simulated.
+The separate [Windows x64 and GNOME checks](candidate-checks.md)
+remain pending on new packages.
+
 RI-AC09 remains open after the [public retrieval trial](public-project-dabdd611.md).
 Both private MSI stages have synthetic source checks and an x64 recipe
 control. The [new native binding](candidate-project-receipts.md#disconnected-windows-x64-binding),

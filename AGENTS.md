@@ -224,6 +224,12 @@ For [source receipts](docs/rust/candidate-project-receipts.md) keep both
 raw service listings and use the exact workflow revision. Check the
 Linux architecture, program windows and all embedded project packs.
 Keep the original ZIPs, receipts and private operator records outside Git.
+For [Windows support and compiler recovery](docs/rust/windows-support-recovery.md)
+check the program downloads against the early project, portable
+notices and both MSI stages. Verify the three attachments on the
+mixed x64 kit before extracting its original inputs. Give the
+historical WiX reader only its six support inputs in a separate
+directory. Preserve the complete downloads elsewhere.
 For the [single-commit trial](docs/rust/public-project-dabdd611.md)
 keep anonymous recovery distinct from authenticated ZIP delivery.
 Verify [both MSI download stages](docs/rust/candidate-project-receipts.md#verify-both-msi-downloads-and-the-x64-recipe)
