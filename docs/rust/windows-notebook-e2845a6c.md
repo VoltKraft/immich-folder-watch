@@ -58,6 +58,69 @@ cargo rustc --frozen --target "$target" --release --message-format=json-render-d
 sha256sum "$CARGO_TARGET_DIR/$target/release/job-notebook.exe"
 ```
 
+## Change a label from the filtered source kit
+
+Use a fresh offline Linux x64 build with 4 GiB free in `/scratch`.
+Provide only `/inputs/filtered.tar`, both cross archives in `/inputs` and
+the host Rust installation at `/host` alongside system tools. Set
+`filtered=/inputs/filtered.tar` and `host=/host`. Verify and unpack
+[the filtered TAR](windows-filtered-e2845a6c.md#cross-build-offline)
+through the `kit/replay.py` checksum. Follow [the compile setup](#reproduce-the-isolated-compile)
+through the final `RUSTFLAGS` export, skipping `graph.py`. In the same
+Bash shell use the commands below for this disposable checkout.
+They change and restore one checkbox label.
+
+```bash
+source=tools/rust-qa/desktop-consumer/src/main.rs
+image="$CARGO_TARGET_DIR/$target/release/job-notebook.exe"
+compile_notebook() {
+  cargo rustc --frozen --target "$target" --release \
+    --manifest-path tools/rust-qa/desktop-consumer/Cargo.toml --bin job-notebook \
+    --config 'source.crates-io.replace-with="reviewed-gui"' \
+    --config "source.reviewed-gui.directory=\"$registry\"" -- \
+    -Clink-arg=-Wl,-s,--no-insert-timestamp,--build-id=none
+}
+compile_notebook
+cp "$image" "$work/baseline.exe"
+echo "3b37b3429cf359380425830d85e24017df4e69cc7ee16c7e425bfa0e6700dd5c  $work/baseline.exe" | sha256sum --strict -c -
+echo "f8ac911ce7881b86d00b0a0f5629fa740231755dd2391c0d4aa15c24fa355758  $source" | sha256sum --strict -c -
+sed -i 's/"Use long batches"/"Use 40 batches (local test)"/' "$source"
+echo "53201e48a6a9ae1dc08a2c87859c4935130cc214a659044ec50af976a4aeccef  $source" | sha256sum --strict -c -
+compile_notebook
+cp "$image" "$work/edited.exe"
+echo "88385f71c1af553d3cfb384a63e146602350da7b0668ef376385e47802c0910f  $work/edited.exe" | sha256sum --strict -c -
+python3.13 -IB - "$work/baseline.exe" "$work/edited.exe" <<'PYTHON'
+from pathlib import Path
+import sys
+for i, path in enumerate(sys.argv[1:]):
+    raw = Path(path).read_bytes()
+    labels = [b'Use long batches', b'Use 40 batches (local test)']
+    assert [raw.count(t) for t in labels] == [1 - i, i]
+    assert raw.index(labels[i]) == 8654400
+PYTHON
+sed -i 's/"Use 40 batches (local test)"/"Use long batches"/' "$source"
+compile_notebook
+cmp "$work/baseline.exe" "$image"
+git diff --exit-code -- tools/rust-qa/desktop-consumer
+```
+
+**Executed in a fresh Linux x64 Bubblewrap namespace with only loopback.**
+No original MSVC Notebook, observer checkout, compiler transcript or
+existing Cargo cache was available. The filtered TAR includes the product
+reference records. Both builds produced AMD64 images of 15,872,000 bytes.
+Each had only the intended label, once in `.rdata` at file offset
+8,654,400. Restoring the source reproduced the original LLVM-MinGW image
+byte for byte. The final Notebook source diff was empty.
+
+**Not run.** An independent recipient has yet to confirm access and
+repeat the trial. The static check leaves the rendered label unverified.
+Keep `edited.exe` outside the test ZIP. Use a separate
+[offline Windows snapshot](#optional-replacement-trial-on-local-windows-x64).
+Set `$edited` to the verified modified image and `$emptyDirectory` to
+a fresh empty test directory. Run `& $edited --profile $emptyDirectory`.
+Select **Use 40 batches (local test)**, save and start the job.
+Expect a completed long job with result 22140 and a clean tray quit.
+
 ## Inspect the images and replay the link
 
 On the isolated Linux host, supply the [observer](../../tools/rust-qa/prototype/offline/windows/notebook_gnullvm.py)

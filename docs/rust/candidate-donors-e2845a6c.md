@@ -8,6 +8,15 @@ Git checkout for each failed build. Never substitute a later build,
 project pack, notices, vendor tree or compiler receipt. The source
 comparison establishes neither recipient access nor binary equivalence.
 
+On December 21, 2026 at 01:04 UTC the GitHub API still returned all
+74 listings for these six runs and the four preferred kits' runs.
+IDs, names, sizes, digests, creation and expiry times and expiry flags
+matched the private inventory. The 28 entries for the six failed runs
+had scheduled expiries from January 2 at 20:12:31 UTC through January 3
+at 19:10:38 UTC, 2027. These times say nothing about actual downloads.
+Use the [original inventory procedure](candidate-access-e2845a6c.md#repeat-the-inventory)
+for any new observations and keep the original snapshot.
+
 ## Adjacent archives and tracked changes
 
 The next listed kit gives the smaller tracked difference in each pair.
@@ -69,8 +78,8 @@ Obtain or verify the pinned Rust host and target components, any required
 program. The Windows recipes pin the same WiX source TAR, independently
 of these cache files. Verify architecture-specific inputs, build
 commands, actual programs and notices against each historical delivery.
-No rebuild, ARM64 replay, license clearance or availability check was
-performed here. These revisions remain excluded from acceptance.
+No binary rebuild, ARM64 replay, license clearance or actual download
+test was performed here. These revisions remain excluded from acceptance.
 
 ## Reproduce the comparison
 
