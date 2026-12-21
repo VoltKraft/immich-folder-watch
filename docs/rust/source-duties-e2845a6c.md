@@ -13,7 +13,10 @@ specific source ZIP, dated changes and complete terms independently
 of the original product sources. Check that a recipient can acquire
 and use all required inputs with ordinary permissions. A matching
 compiler output alone cannot establish access to editable sources,
-installation information or the right to provide them.
+installation information or the right to provide them. The
+[additional source trial](wix-mask-review.md) preserves attribution
+while omitting a diagram and tables. Neither previously prepared
+source selection contains that further edit.
 
 Use the [operator worksheet](operator-inventory.md#complete-a-private-working-copy)
 to distinguish workflow revisions from actual package sources. Check

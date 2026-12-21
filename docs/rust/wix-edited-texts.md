@@ -1,7 +1,7 @@
 # WiX 6.0.2 with two source edits before the build
 
 **Private Linux comparison passed. No transfer, independent receipt,
-native SDK build or product binding was tested with these sources.**
+native SDK build or product binding was tested from this ZIP.**
 Keep the original `e2845a6c` products, receipts and sources unchanged.
 Use the LF checkout `3bec7a73d7ad5e2d6446f048503bd66660605cee` for
 the additional readers. Use Linux x64, Bash, Python 3.12 or 3.13, GNU
@@ -55,6 +55,12 @@ rights](microsoft-operator-e2845a6c.md) and the actual channel. Retain
 the project license and the source notices. A later edited selection
 does not establish delivery of [matching product sources](source-duties-e2845a6c.md)
 or settle earlier transfers of tools, unedited sources or binaries.
+
+The [hosted diagnostic](wix-sdk-notices.md#hosted-comment-comparison)
+tests the two edits in a separate configuration using the original TAR.
+The [access mask experiment](wix-mask-review.md) is an additional
+Linux comparison only. This ZIP retains the diagram and tables. Review
+those and the fallback definitions before relying on this selection.
 
 ## Before disconnection
 

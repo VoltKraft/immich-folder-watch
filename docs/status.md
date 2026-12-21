@@ -1,5 +1,34 @@
 # Project Status
 
+## Windows WiX edits and Linux source review through d680cefc
+
+[Both Windows diagnostics](rust/wix-sdk-notices.md#results-at-8d719ad9)
+compiled the staged edits to PatchInterop.cs and locutil.cpp at
+`8d719ad9`. All six original and edited object pairs matched within
+their jobs. Object digests varied across jobs for unknown reasons.
+Both normalized SDKs and synthetic MSI results matched `95b9a891`.
+Only JSON reports were uploaded. The original product is unchanged.
+
+The [additional review](rust/wix-mask-review.md) checked 37 rows against
+five Windows headers and identified a diagram attributed to Microsoft.
+The default Learn document terms do not establish permission for
+distribution of a modified illustration. Omitting the diagram and tables
+in a separate Linux build preserved the managed comparison. The earlier
+edited ZIP retains these materials. Native compilation from that ZIP,
+product binding, independent delivery and reconstruction, operator rights,
+local Windows x64 and GNOME acceptance remain open. No release approval.
+
+On Linux at `d680cefc` each of Python 3.12 and 3.13 ran 760 MSI,
+493 offline (six skipped) and 11 pxfm tests. Windows tooling ran 298
+(three skipped), workflow checks 35 and portable checks 29. Two namespace
+errors under sandbox restrictions passed on repeat with user namespaces.
+Rust formatting, Clippy and the Cloud suite passed with 788 ordinary test
+passes. Separate checks covered both TLS cases, the private portal, the
+four deferred socket tests and the Job Notebook bind mount. All six
+synthetic loopback scenarios passed including `trash_edit`. The original
+host root ownership still requires the documented socket deferral for
+the ordinary run. The separate namespace had a trusted root.
+
 ## Hosted WiX diagnostics at 95b9a891
 
 The [two Windows jobs](rust/wix-sdk-notices.md#hosted-repeat-at-95b9a891)

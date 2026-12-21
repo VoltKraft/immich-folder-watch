@@ -26,7 +26,10 @@ authorship or determine copyright in a phrase. Assess API constants
 and signatures separately. Other explicit references include WinError.h
 in PatchInterop.cs, WinNT.h in LockPermissionsSymbol.cs, WinUser.h in
 dpiutil.h, PathCch.h in path2utl.cpp and CommCtrl.h in thmutil.cpp.
-No blanket permission or infringement finding follows from a match.
+The [five additional comparisons](wix-mask-review.md) distinguish
+constant values from verbatim definitions and a separately attributed
+access mask diagram. No blanket permission or infringement finding
+follows from a match.
 
 The Linux comparison rebuilt the managed code after the first edit.
 The entire report matched the [regenerated DTF control](wix-dtf-history.md),
@@ -41,7 +44,10 @@ header comments in either installed product.
 
 For a private comparison without staging those 54 comments on the
 build host use the [edited source archive](wix-edited-texts.md).
-Its native results remain pending.
+Native compilation from that ZIP remains pending. The [hosted Windows
+comparison](wix-sdk-notices.md#results-at-8d719ad9) verified identical
+objects per target after applying the same two edits to staged originals.
+It used a different source route and the corrected configuration.
 
 ## Repeat on Linux
 

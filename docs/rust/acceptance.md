@@ -102,6 +102,9 @@ uploads open until investigated.
    comparison without either original archive. Repeat its [native SDK
    build](wix-edited-texts.md#native-build), product binding and capture
    on a licensed host before relying on it. All three are pending.
+   Keep the [hosted comparison](wix-sdk-notices.md#hosted-comment-comparison)
+   with its original TAR and the separate [diagram experiment](wix-mask-review.md)
+   distinct from the edited ZIP.
    Keep the MS-RL sources and notices for distributed WiX code separate
    from the [AGPL build and installation materials](wix-operator-e2845a6c.md#two-different-source-obligations).
 3. Match each binary with the [preferred editable sources, changes,

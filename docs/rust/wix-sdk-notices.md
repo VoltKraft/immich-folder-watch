@@ -207,6 +207,38 @@ It cannot demonstrate acquisition of the [edited ZIP](wix-edited-texts.md),
 the original product configuration, receipt by an independent party,
 rights to earlier downloads or an authorized local product build.
 
+### Results at 8d719ad9
+
+[Both Windows jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50804043586)
+passed. Python 3.12 and 3.13 verified both downloads against GitHub's
+artifact digests. Each ZIP contained only `host.json` and `sdk.json`.
+
+| Layout | Job ID | Artifact ID | ZIP SHA-256 |
+| --- | --- | --- | --- |
+| Full | 156785141906 | 17439071935 | `1cb0ba4cf5e1d9f9fc7914d76c1786e2345e8e7d5bee2a1adb881db265389395` |
+| Reduced | 156785141539 | 17439722628 | `20bf6d28099a855a7395a83761060fda55318036504cefd3741c8f9e055f4bea` |
+
+The assembly SHA-256 was
+`20d1df1e1dea0ff49bb92031b6f311e3e0eb03b6ef30be0f8cd7338a70a36005`
+in both runs. All six pairs of original and edited locutil.obj hashes
+matched within their own jobs. The three object hashes differed between
+jobs. The reports retain only digests. They cannot identify which bytes
+changed or establish object reproducibility across hosts. Compare within
+each target and working directory. Preserve the separate object hashes.
+
+All 193 and 179 normalized files, the packages, compiler tools and
+host values matched `95b9a891`. Apart from the new comparison record,
+only the two raw pack hashes per SDK changed. The reduced job omitted
+the 14 merge and validation entries, changed only the corresponding
+dependency list among the remaining files and reproduced the two
+synthetic MSI builds per target. The full job stopped before executing
+the SDK. The historical product observer rejected both receipts.
+
+Record both [host uses and acquisitions](microsoft-operator-e2845a6c.md#hosted-use-and-local-reproduction)
+separately. The private `IFW-8d719ad9-wix-comments.zip` also includes
+the separate [Linux mask comparison](wix-mask-review.md). Archive
+SHA-256 `4a3d6ad06a93825457ce90dd5ee213dc84b54ba15930c0ba4e390de86c45b134`.
+
 ## Repeat and verify
 
 Use the pinned WiX TAR, authorized Windows x64 build host, Visual Studio

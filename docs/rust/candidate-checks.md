@@ -52,7 +52,10 @@ before disconnection. Build the SDK once and pass that same output to
 before disconnection. Record the actual source route, including any
 [edited texts](wix-edited-texts.md). Review matching raw packs even
 when the effective source digest differs. Native qualification of
-the edited route and independent acquisition remain pending.
+the edited route and independent acquisition remain pending. Check
+the [other header references and diagram](wix-mask-review.md) before
+any transfer. Use [the hosted records](wix-sdk-notices.md#hosted-comment-comparison)
+only for the full TAR diagnostic.
 Use the [strict import check](linux-public-e2845a6c.md#check-a-rebuilt-flatpak-without-the-actions-archives)
 for the rebuilt Linux files. Check [Linux run 1](candidate-access-e2845a6c.md#bundled-sources-in-linux-run-1)
 as a mixed download.

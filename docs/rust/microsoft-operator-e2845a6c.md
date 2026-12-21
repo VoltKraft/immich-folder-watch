@@ -9,10 +9,13 @@ from host entitlement, previous builds and the rights to convey QA tools.
 Review [Microsoft header comments in two WiX sources](wix-header-comments.md)
 before supplying source copies. A [private edited selection](wix-edited-texts.md)
 omits all 54 reviewed comments before the build host receives the files.
-The managed comparison matched. The [native object check](wix-header-comments.md#local-windows-object-comparison),
-native SDK build, actual access and rights to the remaining materials
-still require separate evidence. Preserve the original record of any
-earlier deliveries.
+The [hosted diagnostic](wix-sdk-notices.md#hosted-comment-comparison)
+compares the two edits using the full TAR. The [additional diagram
+and constant review](wix-mask-review.md) applies to both source selections.
+The [local object check](wix-header-comments.md#local-windows-object-comparison),
+native build from the edited selection, actual access and rights to
+the remaining materials still require separate evidence. Preserve the
+original record of any earlier deliveries.
 
 The [direct reconstruction](recipient-direct-e2845a6c.md#operator-decisions)
 authenticated the complete Windows .NET 10.0.401 ZIP and matched all

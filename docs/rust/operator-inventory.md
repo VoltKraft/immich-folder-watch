@@ -53,7 +53,8 @@ to ten distinct hashes.
 ## Check the WiX reports
 
 The [later pair at 95b9a891](wix-sdk-notices.md#hosted-repeat-at-95b9a891)
-adds two report-only downloads outside the frozen inventory. Include
+and [two at 8d719ad9](wix-sdk-notices.md#results-at-8d719ad9)
+add four report-only downloads outside the frozen inventory. Include
 them separately when assessing access and hosted tool use.
 
 All 16 ZIPs across eight runs in the snapshot contained only `host.json` and `sdk.json`.
