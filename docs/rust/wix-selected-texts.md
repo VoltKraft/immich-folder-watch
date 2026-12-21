@@ -11,7 +11,7 @@ native compilation or MSI binding was tested by this comparison.
 | Profile | Original WiX texts | Recreated ZIP | Outstanding scope |
 | --- | ---: | --- | --- |
 | `cli` | 857 | 860 texts and two records, including 142 native source files among the texts | Rehearse the direct binder. No DTF error corpus or full SDK projects. |
-| `texts` | 1,028 | 1,032 texts and two records | Review rights to the 396 DTF messages and the [additional SDK inputs](wix-sdk-offline-e2845a6c.md) before any transfer. |
+| `texts` | 1,028 | 1,032 texts and two records | Review rights to the [396 DTF messages](wix-dtf-history.md) and the [additional SDK inputs](wix-sdk-offline-e2845a6c.md) before any transfer. |
 
 The [separate managed build](wix-dtf-trial.md#acquire-only-the-managed-originals)
 can now fetch 787 original texts without the DTF message list. It changes one library. The direct

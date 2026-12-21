@@ -14,7 +14,9 @@ recipe and all four `e2845a6c` products remain unchanged.
 ## Why keep an empty resource
 
 The [historical configuration](wix-operator-e2845a6c.md#what-the-text-selection-establishes)
-includes 396 messages of unresolved provenance. The [DTF lookup](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/dtf/WixToolset.Dtf.WindowsInstaller/InstallerUtils.cs#L80-L99)
+includes 396 messages. The [separate restoration](wix-dtf-history.md)
+traces them to at least the WiX 3.0 RTM import and verifies the
+regenerated resource. Review the actual grant. The [DTF lookup](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/dtf/WixToolset.Dtf.WindowsInstaller/InstallerUtils.cs#L80-L99)
 calls `ResourceManager.GetString` before trying `msimsg.dll`. Removing
 the manifest entirely risks a missing-manifest exception. The
 [trial](../../tools/rust-qa/prototype/msi/wix_dtf_trial.py) generates a

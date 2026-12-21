@@ -32,7 +32,8 @@ as well. Resolve the [Burn debug runtime, older bundle sources and
 CustomActionFail](wix-burn-fixtures.md) for past copies. Keep the full
 TAR private. Include the [embedded validation code](wix-cub.md)
 and the [MVC 3 design-time file](wix-mvc3.md) in the historical
-Microsoft review. Keep the recipient's [locally acquired .NET files](wix-dotnet-inputs.md)
+Microsoft review. Verify the [two web sample channels](wix-web-channels.md)
+separately. Keep the recipient's [locally acquired .NET files](wix-dotnet-inputs.md)
 separate from any source handoff. The [selected SDK trial](wix-sdk-selected.md)
 allows a separate comparison of all 1,029 actual build inputs without
 those databases or test programs on the recipient side. Retain the
@@ -48,6 +49,9 @@ as separate copies. The [direct Git selection](wix-dtf-trial.md#acquire-only-the
 can omit all 396 messages for the empty-resource experiment. It cannot
 supply the historical compiler's original message catalog or establish
 that its recipients obtained the required sources and license texts.
+The [archived DTF comparison](wix-dtf-history.md) reproduces the intact
+resource from editable text. For past copies preserve the effective
+historical byte conversion and actual grants as well.
 The external trial and source delivery
 remain open. The [19 diagnostic ZIPs](assessment-access-e2845a6c.md#the-19-wix-reports)
 contained reports only and cannot supply the action sources.

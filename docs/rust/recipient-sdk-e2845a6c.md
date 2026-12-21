@@ -25,7 +25,9 @@ The SDK area and the public record directory both have a use for
 `recipient_msi.py` and `wix_sdk_offline.py`. The selected route also
 needs `wix_sources.py` and `wix_sdk_selected.py`. Retain licenses
 alongside the preparation. Stage the [Microsoft reference texts](wix-reference-terms.md#before-disconnection)
-before disconnecting. Verify their separate ZIP on the preparation
+before disconnecting. Stage the [.NET reader](wix-dotnet-inputs.md#linux-preparation)
+and [Visual Studio reader](wix-vs-inputs.md#before-disconnection)
+at the same time. Verify the reference texts in their separate ZIP on the preparation
 host. Use the separately verified SDK recipes for
 the chosen route. Leave the 26 public files unchanged. Do not send
 the full WiX TAR, SDK package, compiler tools, log or supplement to CI.
@@ -106,7 +108,8 @@ support DLLs on the preparation host. Set `$proof` to the verified absolute path
 `recipient_sdk.py` beside the verified public reader and project license. Set `$area` and
 `$inputs` as above, `$route` to the chosen value and `$dotnet` to
 the Windows x64 .NET root. [Check the temporary path and SDK files](wix-dotnet-inputs.md#windows-guest)
-before starting. Keep the same shell and root for the preview and build.
+and [Visual Studio defaults](wix-vs-inputs.md#windows-guest)
+before starting. Keep the same shell and roots for the preview and build.
 Review any installation differences separately from the SDK receipt.
 
 ```powershell

@@ -154,7 +154,9 @@ The two additional ZIP members are `selection.json` and `SHA256SUMS`.
   `Errors.txt` gave 31,432 bytes. Expanding 29 LF bytes to CRLF exactly
   reproduced the 31,461-byte upstream binary. The extra bytes invalidate
   offsets in the original table. Preserve its digest for the old build.
-  Test a regenerated table and resource lookup before relying on DTF.
+  The [reconstructed table](wix-dtf-history.md) now matches four
+  CodePlex snapshots. A .NET reader verified all 396 messages in the
+  rebuilt library. Native Windows use remains untested.
   This assembly sits outside the direct CLI and the two MSI payloads.
 - The ZIP excludes the binary resource and the original Burn icon.
   No PE, cabinet, validation database or tool is included. This is a

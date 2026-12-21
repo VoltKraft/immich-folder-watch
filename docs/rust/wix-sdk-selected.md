@@ -262,7 +262,9 @@ Python files under the same authority. Keep `source-notices` beside
 `inputs` and retain the Microsoft notices separately. Omit the
 Linux patch. Set `$area` to that new directory,
 `$vs` to the authorized Visual Studio root. Follow the
-[guest comparison](wix-dotnet-inputs.md#windows-guest) in the same shell.
+[.NET comparison](wix-dotnet-inputs.md#windows-guest) and
+[Visual Studio comparison](wix-vs-inputs.md#windows-guest) once
+in the same shell before the preview and build.
 Keep `$dotnet` and the same short case-insensitive NTFS directory for
 `TMPDIR`, `TEMP` and `TMP`. Use PowerShell 7.4+ with guest adapters
 disabled. Verify the observer independently.

@@ -1,5 +1,32 @@
 # Project Status
 
+## WiX message sources and compiler defaults through d2e8bc70
+
+The [396 DTF messages](rust/wix-dtf-history.md) reproduced the intact
+31,432-byte table in four archived WiX revisions back to the 2010
+WiX 3.0 RTM import. A .NET metadata reader verified every embedded
+value after compilation. With both the regenerated and empty tables,
+25 other assemblies and 33 common x64 CLI files matched. Neither
+trial replaces the historical SDK. Both ran offline on Linux x64
+under Python 3.12 and 3.13 with the known compiler warnings.
+
+All ten [Core sample library files](rust/wix-web-channels.md)
+matched the ASP.NET Core 5.0.0 template. The Fx sample names NuGet
+3.2.11. Resolve the dated grants for the respective channels and
+the earlier full TARs. Both interpreters also matched the
+[Visual Studio defaults recorded by 14 hosted builds](rust/wix-vs-inputs.md).
+Stage that reader and the .NET diagnostic before disconnecting.
+The private `IFW-d2e8bc70-catalog-comparisons.zip` contains reports,
+SHA-256 `8fd4a46918f7235b8f2ea49271d71a6da7eec942db9a347588287d2898f04de7`.
+
+Each Python version ran 739 MSI, 476 offline (six skipped) and eleven
+pxfm tests. Windows tooling ran 298 (three skipped), workflow checks
+35 and portable tests 29. Frozen checks passed with existing warnings.
+No Windows program ran. The four products remain at `e2845a6c`.
+[Operator grants and source delivery](rust/acceptance.md#operator-and-recipient-evidence),
+the native Windows tool comparison, independent SDK and MSI rebuild,
+and Windows and GNOME x64 acceptance remain open. No release candidate.
+
 ## MVC 3 terms and Windows SDK files through a9afb485
 
 The [two MVC 3 licenses](rust/wix-mvc3.md) address JavaScript included

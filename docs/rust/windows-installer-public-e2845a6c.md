@@ -78,7 +78,7 @@ name=node-v24.22.3-linux-x64
 export PATH="$area/node/$name/bin:$PATH"
 ```
 
-For native MSI binding, prepare two more inputs **before disconnecting**.
+For native MSI binding, prepare the following **before disconnecting**.
 
 1. From the product shell use the Linux block in the [Windows Rust
    setup](windows-recipient-e2845a6c.md#prepare-native-rust-from-two-public-files)
@@ -92,9 +92,17 @@ For native MSI binding, prepare two more inputs **before disconnecting**.
    `area` and `d5bf5cea` observer.
    Provision the licensed guest tools and the two evidence readers
    before taking the VM offline. Keep the compiler media private.
+3. Stage the [Windows .NET comparison](wix-dotnet-inputs.md#linux-preparation)
+   and [Visual Studio reader](wix-vs-inputs.md#before-disconnection)
+   from their own verified revisions. The preceding observers predate
+   these tools. Keep the readers with their licenses in separate
+   private directories outside the product, SDK and evidence trees.
+   Keep both original Windows .NET ZIPs on the preparation host.
 
-Return to the product shell. Disconnect the disposable machine and finish the offline source
-preparation from the Linux guide. Use private, absolute paths for
+After disconnecting, run the .NET media comparison separately.
+Retain the result for the Windows guest. Return to the product shell
+and finish the offline source preparation from the Linux guide. Use
+private, absolute paths for
 `area`, `kit`, `host` and `std` as defined in the preparation guide.
 For the whole TAR route now [copy and verify the product pack](wix-sdk-offline-e2845a6c.md#add-the-product-pack-offline)
 in the separate SDK shell. For selected inputs use the separately

@@ -36,9 +36,11 @@ follows from the samples. Prefer the selected inputs for a new build.
   and the tagged NuSpec both require acceptance and refer to a Microsoft
   .NET Library EULA. On December 21, 2026 the URL redirected to
   [Windows web documentation](https://learn.microsoft.com/en-us/windows/web/).
-  The npm metadata also uses a mutable URL. Verify the actual channel,
+  [Compare the two projects separately](wix-web-channels.md).
+  Fx declares that NuGet dependency. All ten retained Core library
+  files match an ASP.NET Core template. Verify the actual channel,
   dated terms and any [service obligations](wix-nuget-e2845a6c.md#service-and-package-terms).
-  Byte matches cannot identify which channel the sample author used.
+  Neither match establishes the sample author's acquisition history.
   This check read metadata only for the Microsoft package.
 
 ## Additional notices

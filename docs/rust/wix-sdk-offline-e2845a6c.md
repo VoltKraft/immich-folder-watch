@@ -303,7 +303,9 @@ Stage the [Windows Rust tools](windows-recipient-e2845a6c.md#prepare-native-rust
 for the later MSI comparison. Disable all guest adapters. In a fresh
 PowerShell set `$area` to the verified directory and `$vs` to the exact
 licensed installation root. Follow the
-[guest comparison](wix-dotnet-inputs.md#windows-guest) in the same shell.
+[.NET comparison](wix-dotnet-inputs.md#windows-guest) and
+[Visual Studio comparison](wix-vs-inputs.md#windows-guest) once
+in the same shell before the preview and build.
 Keep `$dotnet` and the same short case-insensitive NTFS directory for
 `TMPDIR`, `TEMP` and `TMP`.
 
