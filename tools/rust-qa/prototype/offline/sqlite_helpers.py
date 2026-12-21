@@ -1,5 +1,6 @@
 """Private SQLite source trial with the original Jim Tcl bootstrap inputs."""
 import argparse
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -24,6 +25,23 @@ CREDITS = 'd2503461031a3811f11cd30ab4bbb70cdd7d5746ab33012cf3ea15b92f74818f'
 BOOTSTRAP = sqlite.ROOT + 'autosetup/jimsh0.c'
 GENERATED = 'd6ca32738df8d690b74c103d770661c689184333ea4ab21df03cf15bc2cc186d'
 KIT = 'e7e8187691d6f27a5594aed4b71dd78def899432ea5df2960327fea126dd68c4'
+SPLIT_KIT = '6925c6a7cb49d59c1d74e492ae15b924c4f9d8d4518b14e35764d1136a41bddc'
+TEAISH = '66b2473de6d906a3cdc0c2d1abe0891fbce4c703e70b547ea428c0aada25b514'
+SEPARATE = """
+autoconf/Makefile.fallback autoconf/Makefile.in autoconf/Makefile.msc
+autoconf/README.first autoconf/README.txt autoconf/auto.def
+autoconf/tea/README.txt autoconf/tea/configure
+autosetup/README.md autosetup/find_tclconfig.tcl autosetup/sqlite-config.tcl
+autosetup/teaish/README.txt
+""".split()
+SPLIT_NOTICE = b"""
+This trial also omits twelve SQLite configuration files. Retrieve each
+original from the SQLite Fossil URL in helper-sources.tsv before offline
+replay. The columns give the relative path, SHA-256 and source URL.
+The Tcl discovery file includes Dan Shearer's August 2026 patch.
+Keep Teaish-LICENSE with the templates from Teaish check-in 8177fad2e098.
+This separate acquisition test does not establish redistribution rights.
+"""
 # make-bootstrap-jim with the default regular expression extension.
 INPUTS = """
 make-bootstrap-jim auto.def
@@ -103,6 +121,37 @@ def prepare(source, jim, gpl, notices, tcltls):
     return output.getvalue()
 
 
+def helper_sources(files):
+    return ''.join(f'{name}\t{sqlite.sha(files[name])}\thttps://sqlite.org/src/raw/'
+                   f'{hashlib.sha3_256(files[name]).hexdigest()}\n' for name in SEPARATE).encode()
+
+
+def split_kit(data, teaish):
+    verify(data, KIT, 'SQLite helper kit')
+    verify(teaish, TEAISH, 'Teaish notice')
+    output = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(data)) as original, zipfile.ZipFile(output, 'w') as archive:
+        files = {name: original.read(sqlite.ROOT + name) for name in SEPARATE}
+        for entry in original.infolist():
+            if entry.filename.startswith(sqlite.ROOT) and entry.filename[len(sqlite.ROOT):] in files:
+                continue
+            raw = original.read(entry)
+            if entry.filename == 'README.txt':
+                raw += SPLIT_NOTICE
+            archive.writestr(entry, raw)
+        write_file(archive, 'Teaish-LICENSE', teaish)
+        write_file(archive, 'helper-sources.tsv', helper_sources(files))
+    return output.getvalue(), files
+
+
+def check_separate(archive, files):
+    if set(files) != set(SEPARATE) or archive.read('helper-sources.tsv') != helper_sources(files):
+        raise ValueError('Unexpected separate SQLite sources')
+    if any(sqlite.ROOT + name in archive.namelist() for name in SEPARATE):
+        raise ValueError('Unexpected embedded SQLite helper')
+    verify(archive.read('Teaish-LICENSE'), TEAISH, 'Teaish notice')
+
+
 def bootstrap(data):
     # The generator sees only its checked inputs. No checked-in bootstrap,
     # product source, Cargo archive or writable host directory is available.
@@ -118,7 +167,9 @@ def bootstrap(data):
                           env={}, timeout=60).stdout
 
 
-def restore(archive):
+def restore(archive, separate=None):
+    if separate is not None:
+        check_separate(archive, separate)
     inputs = io.BytesIO()
     with zipfile.ZipFile(inputs, 'w') as output:
         for name in INPUTS:
@@ -127,34 +178,53 @@ def restore(archive):
     result = io.BytesIO()
     with zipfile.ZipFile(result, 'w') as output:
         copy_sqlite(archive, output)
+        if separate is not None:
+            for name in SEPARATE:
+                write_file(output, sqlite.ROOT + name, separate[name], name == 'autoconf/tea/configure')
         write_file(output, BOOTSTRAP, generated)
     return result.getvalue()
 
 
-def replay(data, crate):
-    verify(data, KIT, 'SQLite helper kit')
+def replay(data, crate, separate=None):
+    digest = SPLIT_KIT if separate is not None else KIT
+    verify(data, digest, 'SQLite helper kit')
     files = sqlite.crate_files(crate)
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        restored = restore(archive)
+        restored = restore(archive, separate)
     with zipfile.ZipFile(io.BytesIO(restored)) as tree:
         count, _ = sqlite.verify_manifest(tree, False)
     hashes = {name: sqlite.sha(files[name]) for name in sqlite.FILES}
     if sqlite.regenerate(restored) != ''.join(f'{hashes[name]}  {name}\n' for name in sqlite.FILES).encode():
         raise ValueError('SQLite generator output differs from crate')
-    return dict(kitSha256=KIT, jimInputs=len(INPUTS), bootstrapSha256=GENERATED,
-                fossilFiles=count, crateMatch=hashes)
+    report = dict(kitSha256=digest, jimInputs=len(INPUTS), bootstrapSha256=GENERATED,
+                  fossilFiles=count, crateMatch=hashes)
+    if separate is not None:
+        report.update(teaishSha256=TEAISH, separateFiles=len(separate),
+                      separateBytes=sum(map(len, separate.values())))
+    return report
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('kit', type=Path)
     parser.add_argument('crate', type=Path)
-    parser.add_argument('--prepare', type=Path, nargs=5,
-                        metavar=('SQLITE', 'JIM', 'GPL', 'NOTICES', 'TCLTLS'))
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--split-from', type=Path, nargs=2, metavar=('FULL_KIT', 'TEAISH_LICENSE'))
+    mode.add_argument('--helpers', type=Path, help='Directory of separately acquired helper files')
+    mode.add_argument('--prepare', type=Path, nargs=5,
+                      metavar=('SQLITE', 'JIM', 'GPL', 'NOTICES', 'TCLTLS'))
     args = parser.parse_args()
-    data = prepare(*(path.read_bytes() for path in args.prepare)) if args.prepare else args.kit.read_bytes()
-    report = replay(data, args.crate.read_bytes())
+    separate = None
     if args.prepare:
+        data = prepare(*(path.read_bytes() for path in args.prepare))
+    elif args.split_from:
+        data, separate = split_kit(*(path.read_bytes() for path in args.split_from))
+    else:
+        data = args.kit.read_bytes()
+        if args.helpers:
+            separate = {name: (args.helpers / name).read_bytes() for name in SEPARATE}
+    report = replay(data, args.crate.read_bytes(), separate)
+    if args.prepare or args.split_from:
         with args.kit.open('xb') as output:
             output.write(data)
     print(json.dumps(report, indent=2))

@@ -199,7 +199,11 @@ preferred sources, build data and scripts for any required portions.
   files with the original source ID. Retain the [Teaish license](sqlite-helpers-e2845a6c.md#teaish-originals)
   alongside the three generic templates. Confirm the [SQLite-specific
   helper rights](sqlite-helpers-e2845a6c.md#sqlite-specific-helpers)
-  including the Tcl discovery patch before any delivery. Omitting
+  including the Tcl discovery patch before any delivery. The
+  [separate downloads](sqlite-helpers-e2845a6c.md#separate-sqlite-helper-downloads)
+  also reproduced the original source ID. If relying on this route,
+  check equivalent access to the twelve exact files and plan for loss
+  of the upstream links. Omitting
   all 38 configuration files changes the source ID. The [persistence
   trial](sqlite-variant-e2845a6c.md) demonstrates why a filtered copy
   alone does not reproduce the original product contract. Keep the

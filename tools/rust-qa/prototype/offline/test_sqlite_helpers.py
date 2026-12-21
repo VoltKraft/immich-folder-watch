@@ -98,6 +98,44 @@ class HelperTests(unittest.TestCase):
                 helpers.replay(self.kit(), b'crate')
             run.assert_not_called()
 
+    def split_fixture(self):
+        full = self.kit()
+        name = 'autosetup/autosetup-config.sub'
+        self.enterContext(patch.multiple(helpers, KIT=helpers.sqlite.sha(full),
+                                         TEAISH=helpers.sqlite.sha(b'Teaish grant'), SEPARATE=[name]))
+        return full, name
+
+    def test_split_sources_are_disjoint_and_teaish_is_preserved(self):
+        full, name = self.split_fixture()
+        data, files = helpers.split_kit(full, b'Teaish grant')
+        self.assertEqual({name: self.shared[name]}, files)
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            self.assertNotIn(helpers.sqlite.ROOT + name, archive.namelist())
+            self.assertEqual(b'Teaish grant', archive.read('Teaish-LICENSE'))
+            line = archive.read('helper-sources.tsv').decode().strip().split('\t')
+            self.assertEqual([name, helpers.sqlite.sha(self.shared[name])], line[:2])
+            self.assertTrue(line[2].startswith('https://sqlite.org/src/raw/'))
+            with patch.object(helpers, 'bootstrap', return_value=b'generated'):
+                restored = helpers.restore(archive, files)
+        with zipfile.ZipFile(io.BytesIO(restored)) as tree:
+            self.assertEqual(self.shared[name], tree.read(helpers.sqlite.ROOT + name))
+
+    def test_missing_extra_or_changed_separate_file_stops_before_generation(self):
+        full, name = self.split_fixture()
+        data, files = helpers.split_kit(full, b'Teaish grant')
+        with zipfile.ZipFile(io.BytesIO(data)) as archive, patch.object(helpers, 'bootstrap') as build:
+            for alternative in ({}, {name: b'wrong'}, {**files, 'extra': b'unreviewed'}):
+                with self.subTest(files=alternative), self.assertRaisesRegex(ValueError, 'separate'):
+                    helpers.restore(archive, alternative)
+            build.assert_not_called()
+
+    def test_split_requires_the_original_notice_and_complete_kit(self):
+        full, _ = self.split_fixture()
+        with self.assertRaisesRegex(ValueError, 'Teaish notice'):
+            helpers.split_kit(full, b'other notice')
+        with self.assertRaisesRegex(ValueError, 'helper kit'):
+            helpers.split_kit(full + b'edit', b'Teaish grant')
+
     def test_jim_build_is_network_isolated(self):
         with patch.object(helpers.subprocess, 'run') as run:
             helpers.bootstrap(b'input')

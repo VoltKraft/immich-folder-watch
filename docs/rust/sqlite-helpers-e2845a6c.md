@@ -135,7 +135,8 @@ into SQLite. Keep the distinct TclTLS and Autosetup notices.
 For a private repeat, set `PRIVATE` to an empty directory and `TREE` to
 the extracted `sqlite-src-3540100` directory. Only the clone needs
 network access. Keep the dated license as a companion to the original
-source receipt. It is absent from the trial ZIP below.
+source receipt. The base ZIP omits it. The separate-download trial
+includes it.
 
 ```bash
 set -euo pipefail
@@ -189,6 +190,23 @@ or list markers. Keep the original text of each.
   Preserve the credit to [Dan Shearer's submitted patch](https://sqlite.org/bugs/forumpost/778223d22549a1a1).
   The public thread confirms acceptance but contains no separate grant.
 
+### The second copy of the Tcl patch
+
+On August 16, 2026 Shearer also posted the patch to [Autosetup issue
+88](https://github.com/msteveb/autosetup/issues/88). Applying that hunk
+to the older Teaish copy independently reproduced all 671 bytes served
+by both the [SQLite artifact](https://sqlite.org/src/raw/3394bcd1aad45d6af48262f50808d4f0ac4f1088ba8fa9d08f6b8b6cff80d219)
+and the [3.54.1 path](https://sqlite.org/src/raw/autosetup/find_tclconfig.tcl?ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76).
+The [Autosetup license at the time](https://github.com/msteveb/autosetup/blob/ec1a00c5f5774850d55eca0026f146b1c6593b9a/LICENSE)
+matched the WorkWare text inside SQLite at SHA-256
+`679b9208e67df09977456d1d2ae4d885b9badf02c47b45a28cf95ee27c14cb18`.
+
+[GitHub terms effective April 27, 2026, sections D.5–6](https://github.com/github/docs/blob/de34d5d495d1cd6e7e843075faae2d8f34e8fbb7/content/site-policy/github-terms/github-terms-of-service.md#6-contributions-under-repository-license)
+distinguish public viewing from licensing contributions under repository
+terms. The issue concerns a file the maintainer explicitly excludes from
+Autosetup. The public evidence does not settle how D.6 applies to this
+misdirected patch or whether a separate agreement supersedes it.
+
 **Decision for the operator.** The original Teaish terms account for
 the three generic templates. For the complete source layout, record
 the SQLite-specific helper coverage, including the accepted Tcl
@@ -197,10 +215,10 @@ an [affidavit policy](https://sqlite.org/copyright.html#notopencontrib)
 and separately qualifies the scope of its dedication for build scripts.
 Obtain confirmation of the applicable grant where the available records
 do not establish it. WorkWare's license alone cannot cover the Tcl
-discovery patch. Pending that decision, the [filtered trial](sqlite-variant-e2845a6c.md)
-avoids all 38 helper files but changes the source ID. It cannot replace
-the exact-source reconstruction for e2845a6c. No one was contacted and
-no source package was changed or supplied.
+discovery patch. The [filtered trial](sqlite-variant-e2845a6c.md)
+avoids all 38 helper files but changes the source ID. For an exact
+reconstruction, compare the two private layouts below. Neither changed
+the historical packages or supplied anything to recipients.
 
 ## Repeat the private trial
 
@@ -254,10 +272,77 @@ The ZIP contains 2,289 SQLite files, 33 Jim files, a README, the GPL,
 the TclTLS notice and the SQLite supplemental notices. The ZIP preserves
 file contents and normalizes timestamps and modes, retaining the executable flags.
 The separate Python 3.13 replay produced the same JSON with 31 Jim
-inputs, 2,287 matching Fossil files and three crate matches. All thirteen
-SQLite tests passed on both interpreters.
+inputs, 2,287 matching Fossil files and three crate matches.
 
 **Still open.** This was a same-host reconstruction. No independent
 person received the files. There was no application relink, package
 change, historical remedy or distribution. Keep this trial separate from
 the regular source kits and the [operator's delivery review](source-duties-e2845a6c.md).
+
+## Separate SQLite helper downloads
+
+The second ZIP includes `Teaish-LICENSE` and `helper-sources.tsv`.
+It omits six files at the root of `autoconf/`, the Tcl extension README
+and wrapper, and four files under `autosetup/`, including Tcl discovery.
+Each row pins a path, SHA-256 and SQLite Fossil URL using the file's
+SHA3-256 identifier. The selection identifies files for further review.
+Whether each file requires a separate grant remains open.
+
+**Producer.** From the review checkout use the base trial ZIP as `FULL`
+and the [original license](#teaish-originals) as `TEAISH`. Set `PRIVATE`
+to a new private directory and `CRATE` as above. The checker verifies
+the complete inputs before writing the new ZIP.
+
+```bash
+set -euo pipefail
+umask 077
+qa=tools/rust-qa/prototype/offline
+mkdir "$PRIVATE/recipient"
+python3 -IB "$qa/sqlite_helpers.py" "$PRIVATE/recipient/split.zip" "$CRATE" \
+  --split-from "$FULL" "$TEAISH" > "$PRIVATE/producer.json"
+cp "$qa/sqlite_helpers.py" "$qa/sqlite_recipient.py" "$PRIVATE/recipient/"
+cp "$CRATE" "$PRIVATE/recipient/libsqlite3-sys-0.40.0.crate"
+```
+
+**Source acquisition.** In the separate directory verify the ZIP
+before using its file list. This step requires HTTPS access to SQLite,
+Bash, curl, unzip and GNU coreutils. Keep the downloads private.
+
+```bash
+set -euo pipefail
+umask 077
+cd "$PRIVATE/recipient"
+echo "6925c6a7cb49d59c1d74e492ae15b924c4f9d8d4518b14e35764d1136a41bddc  split.zip" | sha256sum -c
+mkdir helpers
+unzip -p split.zip helper-sources.tsv |
+while IFS=$'\t' read -r name digest url; do
+  mkdir -p "helpers/$(dirname "$name")"
+  curl -fsSL --max-filesize 100000 --max-time 60 "$url" -o "helpers/$name"
+  echo "$digest  helpers/$name" | sha256sum -c
+done
+```
+
+**Offline replay.** From `$PRIVATE/recipient` run the following command.
+The checker verifies the separate bytes and both hashes against the
+pinned list before running the bootstrap. It restores the helpers in
+memory and rechecks every Fossil file before regenerating SQLite.
+
+```sh
+env -i PATH=/usr/bin:/bin LC_ALL=C /usr/bin/python3.13 -IB \
+  sqlite_helpers.py split.zip libsqlite3-sys-0.40.0.crate \
+  --helpers helpers > recipient.json
+```
+
+The two interpreters produced the same 113,724,033-byte ZIP. All twelve
+upstream files matched, totaling 158,181 bytes. The Python 3.12 producer
+and separate Python 3.13 replay yielded identical JSON, including 2,287
+Fossil records, the original source ID through the three crate matches,
+and the Teaish license digest. All 23 SQLite regression tests passed on
+both interpreters.
+
+**Delivery limit.** Under the [source delivery review](source-duties-e2845a6c.md)
+the operator needs equivalent access, clear directions alongside the
+binary and continued availability. A successful download today cannot
+establish future availability or past access. Confirm the delivery route
+and a lawful fallback before relying on the upstream server. This trial
+does not authorize copying the twelve files into a distribution.
