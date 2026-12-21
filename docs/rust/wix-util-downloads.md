@@ -116,7 +116,8 @@ for each native build. No compilation, complete source audit, rights
 clearance or prior source delivery is established by these matches.
 The [separate UI comparison](wix-candle-sources.md#firegiant-distribution-comparison)
 traces all six graphics and three credit strings. Verify actual rights
-for those assets and assess Burn test binaries separately.
+for those assets. Review [Burn and CustomActionFail](wix-burn-fixtures.md)
+separately, especially the debug runtime evidence in the test engine.
 
 ### Repeat the nested comparison
 

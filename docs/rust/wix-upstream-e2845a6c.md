@@ -23,6 +23,9 @@ been rebuilt here. The [product SDK trial](wix-sdk-offline-e2845a6c.md)
 separately checks the 161 paths outside the native build. It requires
 additional inputs, including separately authorized support packages.
 
+For a recipient without the complete TAR, use the [selected originals](wix-selected-texts.md).
+The following procedure requires private operator access to the raw archive.
+
 ## Prepare on Linux x64
 
 Use a verified LF checkout of the review revision, Bash, GNU coreutils,

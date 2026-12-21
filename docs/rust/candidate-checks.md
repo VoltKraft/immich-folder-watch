@@ -48,6 +48,9 @@ in separate disposable copies. For historical gaps check
 [Util sources](wix-util-sources-e2845a6c.md) against the original records.
 Use the [50-download check](wix-util-downloads.md#recheck-privately)
 for original links, final companions and both older Candle compilers.
+Run the [Burn comparison](wix-burn-fixtures.md#repeat-the-archive-checks)
+privately and the [selected text reconstruction](wix-selected-texts.md#disconnected-recipient-check)
+without any historical TAR on the recipient system.
 Repeat the [historical archive comparison](wix-candle-sources.md#repeat-the-archive-checks)
 and the [separate generator trial](wix-candle-sources.md#generator-check-on-windows)
 only in disposable profiles.

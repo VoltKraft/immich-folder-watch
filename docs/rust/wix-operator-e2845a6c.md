@@ -26,7 +26,9 @@ project and WiX terms separately. No trial authorizes shipping the tools.
 
 The [upstream reconstruction](wix-upstream-e2845a6c.md) now reproduces
 both text ZIPs from public inputs and pinned recipes without requiring
-a product archive or NuGet package. Preserve the original evidence,
+a product archive or NuGet package. The [separate recipient trial](wix-selected-texts.md)
+also removed the raw WiX TAR from the receiving side. Check the
+[debug runtime evidence](wix-burn-fixtures.md) for historical copies. Preserve the original evidence,
 including the exact generator changes, for each earlier artifact.
 
 The [direct CLI source trial](wix-recipient-e2845a6c.md) now avoids the

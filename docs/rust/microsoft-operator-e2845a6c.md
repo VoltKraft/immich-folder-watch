@@ -197,6 +197,15 @@ complete Windows 8.1 update. Verify its separate redistribution basis
 and the actual access records. Keep this item outside the review of
 linked runtime code and the SDK list.
 
+## Historical Burn debug runtime
+
+Keep the [24 copies of the test engine](wix-burn-fixtures.md#debug-runtime-decision)
+outside any further distribution. Check the actual static link and any
+specific authorization separately from the release runtime below. The
+external .NET Framework installer named by the other engine was absent.
+Preserve access records for these full TARs. The current product SDK
+omits these fixtures.
+
 ## Historical Util runtime rights
 
 **Keep the two historical DLL conclusions at `NOASSERTION`.**

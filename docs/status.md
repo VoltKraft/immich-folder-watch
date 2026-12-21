@@ -1,5 +1,32 @@
 # Project Status
 
+## WiX text reconstruction at 81caf17b and Burn evidence at d4482ffc
+
+The [two isolated recipient simulations](rust/wix-selected-texts.md)
+recreated the known CLI and SDK source selections byte for byte using
+857 and 1,028 original WiX texts respectively, plus the pinned project
+recipes and MIT text. Both Python versions passed with no network,
+producer tree, WiX TAR or prior selection available to the reconstruction.
+Only the larger profile requires the DTF error corpus. The operator
+still needs the full archive for the documented preparation.
+
+The [six historical test images](rust/wix-burn-fixtures.md) include a
+Burn engine with strong evidence of static debug runtime code in each
+of 24 historical TARs. Hold those archives back. Check the original
+link, permissions and actual access. Two older nested binaries match
+WiX 3.11.2 exactly. The .NET Framework installer named in a separate
+engine is absent. The later CustomActionFail source reproduces the
+return value. Original source provision and grants remain open.
+
+Python 3.12 and 3.13 each ran 665 MSI, 449 offline (six skipped)
+and 11 pxfm tests. The Windows tooling suite ran 298 (three skipped),
+workflow checks 34 and portable tests 29. Frozen Cloud checks passed
+with existing dependency warnings. No historical program executed.
+No new SDK, MSI or native trial. Keep all four `e2845a6c` products
+unchanged. [Operator evidence](rust/acceptance.md#acceptance-at-e2845a6c),
+actual source provision, independent recipient builds and local x64
+Windows and GNOME acceptance remain open. No release candidate.
+
 ## FireGiant evidence and earlier Linux uploads at 6cea6a85
 
 The [public distribution file](rust/wix-candle-sources.md#firegiant-distribution-comparison)

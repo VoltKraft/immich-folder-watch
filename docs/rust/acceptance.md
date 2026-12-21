@@ -65,6 +65,9 @@ products. The QA transfer is not a source distribution.
    for each relevant period. Resolve [both historical Candle sources](wix-candle-sources.md).
    Use the [partial FireGiant source match](wix-candle-sources.md#firegiant-distribution-comparison)
    and confirm the complete sources and terms of all [four nested actions](wix-util-downloads.md#actions-inside-the-historical-test-packages).
+   Resolve the [debug engine and other test files](wix-burn-fixtures.md)
+   in the 24 earlier TARs. Repeat the [two source checks](wix-selected-texts.md)
+   without the raw archive on the receiving side.
    Keep the MS-RL sources and notices for distributed WiX code separate
    from the [AGPL build and installation materials](wix-operator-e2845a6c.md#two-different-source-obligations).
 3. Match each binary with the [preferred editable sources, changes,
