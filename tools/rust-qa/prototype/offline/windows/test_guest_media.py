@@ -390,6 +390,23 @@ class LocalCompilerMediaTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Original input differs'):
                 package_from_build(REVISION, root, root, root, root, {})
 
+    def test_dvd_readback_names_a_regular_file_even_under_dev(self):
+        def run(args, **kwargs):
+            nonlocal image
+            if '-indev' in args:
+                self.assertEqual(args[args.index('-indev') + 1], f'stdio:{image}')
+                Path(args[-1]).mkdir()
+            else:
+                image = Path(args[args.index('-o') + 1]).resolve()
+                image.write_bytes(b'fixture')
+
+        image = None
+        with tempfile.TemporaryDirectory() as name, patch.object(guest_media.subprocess, 'run', run):
+            root = Path(name)
+            (root/'stage').mkdir()
+            write_iso(root/'stage', root/'test.iso')
+            self.assertEqual((root/'test.iso').read_bytes(), b'fixture')
+
     @unittest.skipUnless(shutil.which('xorriso'), 'requires the DVD mastering tool')
     def test_iso_is_stable_across_independent_staging_directories(self):
         with tempfile.TemporaryDirectory() as name:

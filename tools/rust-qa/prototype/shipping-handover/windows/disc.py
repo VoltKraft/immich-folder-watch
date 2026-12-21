@@ -44,7 +44,7 @@ def main():
         else:
             original_inputs.append(worker)
         for name in original_inputs:
-            subprocess.run(["xorriso", "-osirrox", "on", "-indev", args.checkpoint / "inputs.iso",
+            subprocess.run(["xorriso", "-osirrox", "on", "-indev", "stdio:" + str((args.checkpoint / "inputs.iso").resolve()),
                             "-extract", "/" + name, dvd / name], stdout=subprocess.DEVNULL,
                            stderr=subprocess.DEVNULL, check=True)
             assert sha(dvd / name) == cert["files"][name]

@@ -1303,7 +1303,7 @@ import subprocess, sys, tempfile
 root = Path(sys.argv[1])
 with tempfile.TemporaryDirectory(dir=root) as scratch:
     tree = Path(scratch) / 'disc'
-    subprocess.run(['xorriso', '-osirrox', 'on', '-indev', root / 'msi-inputs.iso',
+    subprocess.run(['xorriso', '-osirrox', 'on', '-indev', 'stdio:' + str((root / 'msi-inputs.iso').resolve()),
                     '-extract', '/', tree], check=True)
     subprocess.run(['diff', '-qr', '--no-dereference', root / 'files', tree], check=True)
 PY

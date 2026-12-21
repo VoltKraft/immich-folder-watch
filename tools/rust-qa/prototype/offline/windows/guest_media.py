@@ -859,7 +859,7 @@ def write_iso(media, output):
                         '--modification-date=2000010100000000', '--set_all_file_dates', '2000010100000000',
                         '-V','IFWCOLD','-o',image,media], check=True, env=env)
         restored = Path(tmp)/'dvd'
-        subprocess.run(['xorriso','-osirrox','on','-indev',image,'-extract','/',restored],
+        subprocess.run(['xorriso','-osirrox','on','-indev',f'stdio:{image.resolve()}','-extract','/',restored],
                        check=True, stdout=subprocess.DEVNULL, env=env)
         if ({p.name:sha(p) for p in restored.iterdir()} != {p.name:sha(p) for p in media.iterdir()}):
             raise ValueError('The completed Windows DVD differs from its stage')
