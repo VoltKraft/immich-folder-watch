@@ -560,6 +560,20 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         self.assertEqual(set(jobs), {"window", "compile", "payload", "link", "inventory"})
         self.assertIn('started: ${{ steps.clock.outputs.started }}', jobs["window"])
         self.assertIn('echo "started=$(date -u +%s)" >> "$GITHUB_OUTPUT"', jobs["window"])
+        early = jobs["window"]
+        self.check_candidate_window(early, "windows")
+        self.assertIn("WINDOW_START: ${{ steps.clock.outputs.started }}", early)
+        self.assertNotIn("continue-on-error", windows)
+        self.assertNotIn("always()", windows)
+        self.assertEqual(early.count("uses: actions/upload-artifact@"), 1)
+        self.assertIn("if-no-files-found: error", early)
+        self.assertIn("name: windows-project-sources-${{ github.sha }}", early)
+        expected = ["LICENSE", "README.md", "REVISION.txt", "inputs.json", "project.pack", "SHA256SUMS"]
+        self.assertEqual(early.split("          path: |\n")[1].split("          if-no-files-found:")[0].splitlines(),
+                         ["            ${{ runner.temp }}/project/" + name for name in expected])
+        checks = ["candidate_window.py windows", 'prepare "$GITHUB_SHA"', '"$reader" fetch',
+                  '"$reader" verify', "uses: actions/upload-artifact@"]
+        self.assertEqual(sorted(checks, key=early.index), checks)
         for job, needs in (("compile", "window"), ("payload", "[window, compile]"),
                            ("link", "[window, payload]"), ("inventory", "[window, link]")):
             self.assertIn(f"    needs: {needs}\n", jobs[job])
@@ -619,9 +633,9 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
 
     def test_candidate_programs_request_less_time_than_their_inputs(self):
         for workflow, kit, programs in (
-            (WINDOWS_CANDIDATE, "windows-x64-sources", [
+            (WINDOWS_CANDIDATE, "windows-project-sources", [
                 "windows-support", "desktop-consumer-windows-x64", "windows-compiler",
-                "windows-payload", "windows-linked", "private-rust-msi"]),
+                "windows-payload", "windows-linked", "private-rust-msi", "windows-x64-sources"]),
             ("rust-candidate-linux.yaml", "rust-linux-inputs", [
                 "rust-portable", "rust-flatpak", "desktop-consumer-linux-x64"]),
         ):
@@ -640,7 +654,7 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
                 self.assertEqual(set(periods) - {kit, *programs},
                                  set() if workflow == WINDOWS_CANDIDATE else {"rust-immich-linux-x64", "rust-gnome"})
                 names = list(periods)
-                for name in programs[2:] if workflow == WINDOWS_CANDIDATE else programs:
+                for name in programs:
                     self.assertLess(names.index(kit), names.index(name))
 
     def test_candidate_window_rejects_late_jobs_and_reused_runs(self):

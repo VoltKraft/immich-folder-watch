@@ -64,6 +64,38 @@ class OriginalDownloads(unittest.TestCase):
         self.assertEqual(len(self.read()), 22)
         self.assertFalse(receipt.complete([*map(str, range(20)), 'windows-support-other', 'windows-support-x64']))
 
+    def test_project_must_cover_all_twelve_windows_listings(self):
+        lines = []
+        for run, kinds in zip(self.runs, (receipt.LINUX, receipt.WINDOWS)):
+            template = run['artifacts'][0]
+            rows = run['artifacts'] = []
+            for kind in sorted(kinds):
+                name = kind + '-' + REVISION
+                data = name.encode()
+                sha = hashlib.sha256(data).hexdigest()
+                (self.root / (name + '.zip')).write_bytes(data)
+                lines.append(f'{sha}  {name}.zip')
+                rows.append(dict(template, id=len(lines), name=name, size_in_bytes=len(data),
+                                 digest='sha256:' + sha, created_at='2026-12-01T10:00:00Z',
+                                 expires_at='2026-12-14T10:00:00Z'))
+                if kind == receipt.PROJECT:
+                    rows[-1].update(created_at='2026-12-01T09:00:00Z', expires_at='2026-12-15T09:00:00Z')
+            run['total_count'] = len(rows)
+        self.manifest.write_text('\n'.join(lines) + '\n')
+        self.assertEqual(len(self.read()), 23)
+        self.assertFalse(receipt.complete((receipt.LINUX | receipt.WINDOWS) - {'windows-x64-sources'}))
+        self.assertFalse(receipt.complete(receipt.LINUX | receipt.WINDOWS - {receipt.PROJECT} | {'unknown'}))
+        for row in rows:
+            if row['name'].startswith(receipt.PROJECT):
+                continue
+            for key, value in [('created_at', '2026-12-01T08:59:59Z'), ('expires_at', '2026-12-15T09:00:00Z'),
+                               ('expires_at', '2026-12-01T10:00:00Z'), ('created_at', None), ('created_at', 'bad')]:
+                with self.subTest(name=row['name'], key=key, value=value):
+                    previous, row[key] = row[key], value
+                    with self.assertRaises(ValueError):
+                        self.read()
+                    row[key] = previous
+
     def test_reject_substitution_or_partial_listing(self):
         for row, changes in (
                 (self.entry, dict(id=11, name='../escape-' + REVISION, size_in_bytes=0, digest='sha256:' + '0'*64)),

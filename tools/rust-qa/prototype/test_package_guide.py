@@ -40,6 +40,7 @@ class PackageGuide(unittest.TestCase):
     def test_native_inputs_are_not_the_standalone_ubuntu_kit(self):
         for label in ("x86_64", "aarch64-experimental"):
             self.assertIn(f"`rust-linux-inputs-{label}-<sha>`", self.guide)
+        self.assertIn("`windows-project-sources-<sha>`", self.guide)
         self.assertIn("`windows-x64-sources-<sha>`", self.guide)
         self.assertIn("`candidate/project.pack`", self.guide)
         self.assertIn("`candidate/originals.tar`", self.guide)
@@ -48,7 +49,7 @@ class PackageGuide(unittest.TestCase):
 
     def test_build_instructions_are_pinned_independently_of_live_verification_lists(self):
         root = "https://github.com/VoltKraft/immich-folder-watch/blob/" + "a" * 40 + "/tools/rust-qa/prototype/"
-        for target in ("flatpak/README.md", "msi/README.md", "offline/native-relink.md",
+        for target in ("flatpak/README.md", "msi/README.md", "offline/native-relink.md", "offline/candidate-project.md",
                        "offline/README.md#relink-the-desktop-with-changed-library-sources"):
             with self.subTest(target=target):
                 self.assertIn(root + target, self.links)

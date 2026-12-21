@@ -1,0 +1,72 @@
+# Verify the early Windows project download
+
+Use only in an authorized private trial. A new complete pair of Linux
+and Windows runs has 23 downloads. For Windows obtain the original
+`windows-project-sources-<sha>` ZIP and check its byte count and SHA-256
+against the authenticated listing and a separately trusted candidate
+manifest. Record run ID, attempt, recipient access, creation and expiry.
+Check for duplicate names and unexpected members before extraction.
+Extract the six regular files into a fresh private directory. Keep the
+ZIP itself outside. Obtain the full trusted product commit separately.
+
+## Restore one project tree
+
+Use an isolated Ubuntu 24.04 x64 guest with Git, Bash, coreutils,
+Python 3.12 and curl. Set PROJECT to the absolute extracted directory
+and REVISION to the trusted 40-character commit. Start with a new
+account, no Git alternates, prior checkout, Actions credentials, Cargo
+registry or producer cache. Allow HTTPS to the upstreams for fetch only.
+Use a private temporary volume with at least 2 GiB free.
+
+```bash
+set -euo pipefail
+umask 077
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+[[ $REVISION =~ ^[a-f0-9]{40}$ && $PROJECT = /* ]]
+(cd "$PROJECT" && sha256sum --strict -c SHA256SUMS)
+cmp "$PROJECT/REVISION.txt" <(printf '%s\n' "$REVISION")
+work=$(mktemp -d)
+git init -q --template= "$work/project"
+cd "$work/project"
+printf '%s\n' "$REVISION" > .git/shallow
+git index-pack --stdin < "$PROJECT/project.pack"
+git checkout -q --detach "$REVISION"
+git fsck --full --no-dangling
+test "$(git rev-list --count HEAD)" = 1
+reader=tools/rust-qa/prototype/offline/candidate_project.py
+/usr/bin/python3 -IB "$reader" fetch "$PROJECT" "$work/downloads"
+```
+
+Disconnect the guest network and continue in the same shell.
+
+```bash
+/usr/bin/python3 -IB "$reader" verify "$PROJECT" "$work/downloads"
+```
+
+Expect the product commit, 486 inputs, 14 changes and reduced TAR SHA-256
+`bd05c9b9f8aaf95576fc3deca72cd9af89f0216c3c742c225a97bfa39d92de4a`.
+The plan covers 485 HTTPS inputs and one patch in this tree. Its SHA-256
+is `168db92d7537aa04508c75c64dfe2247619aa9a99fcf1eb822d32b41c4eef80d`.
+Keep the private cache separate. The verifier deletes its temporary TAR.
+Retain the result and failures. Recheck availability throughout access.
+
+## What still needs to accompany a program
+
+The pack includes the project tree, tracked test data, fonts, licenses
+and scripts. No generated program ZIP, fetched archive or reconstructed
+TAR is uploaded here. The plan alone cannot supply missing upstream
+bytes. Verify authorized access to all corresponding modified sources,
+target tools and libraries, build and installation scripts, relink
+materials and notices before allowing any program downloads. The reduced
+inputs still include import libraries and object code. Review those
+separately. Do not redistribute an acquisition cache as a source offer.
+
+Use tools/rust-qa/prototype/msi/README.md in the restored tree for
+current build stages. Obtain the first-parent build number separately
+from verified full history. Preserve the mixed x64 kit separately.
+The frozen procedures in docs/rust/windows-public-e2845a6c.md and
+docs/rust/windows-installer-public-e2845a6c.md apply only to that
+historical product. Record independently rebuilt and modified programs,
+installation and access evidence separately for each delivery. This
+check alone establishes neither a successful rebuild nor permission to
+operate Microsoft tools or distribute WiX, Microsoft or project files.

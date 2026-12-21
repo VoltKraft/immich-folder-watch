@@ -342,11 +342,9 @@ or transferred build inputs. The earlier product remains `e2845a6c`.
 
 The [Windows](../../.github/workflows/rust-candidate-windows.yaml)
 and [Linux](../../.github/workflows/rust-candidate-linux.yaml) workflows
-request 13 days for separate program uploads and 14 days for source
-inputs and Linux JSON reports. This shortens program access without
-extending access to the two program ZIPs in the Windows source listing
-or the unfiltered acquisition inputs. Existing downloads and older
-workflow definitions keep their original settings.
+request 13 days for programs including the mixed x64 source kit and
+14 days for the early Windows project, Linux inputs and Linux JSON
+reports. Existing downloads keep their original settings.
 
 The [preflight](../../tools/rust-qa/candidate_window.py) checks the
 runner's `GITHUB_RUN_ATTEMPT` and `GITHUB_RETENTION_DAYS` before
@@ -359,14 +357,20 @@ Each Linux architecture uploads inputs before programs in one job
 limited to 90 minutes. Dependent jobs require successful prerequisites.
 This prevents linking an ARM64 MSI after a failed x64 source job.
 
-These controls address scheduled expiry. Windows support files and
-Notebook still precede the kit. The ARM64 compiler and portable payload
-may also arrive first or survive a failed x64 job. The separate x64
-compiler upload now follows the mixed kit. Never use these temporary
+The Windows prerequisite checks the [project download](../../tools/rust-qa/prototype/offline/candidate-project.md)
+and reconstructs all 486 dependency inputs before uploading six
+files. Neither native job may start until that upload succeeds.
+The mixed x64 kit still follows support and Notebook and may be
+absent after a failure. The [receipt check](../../tools/rust-qa/prototype/offline/candidate_receipt.py)
+requires the exact 13 Windows and ten Linux names on a complete new
+run. All twelve later Windows listings must start at or after project
+creation and expire strictly before it. Preserve raw timestamps even
+after failure. Historical 20 and 22 ZIP receipts retain their original
+checks. Never use these temporary
 listings as a standing source offer. Before enabling access, verify
 [operator and source obligations](source-duties-e2845a6c.md#who-could-obtain-a-copy)
 including an independently available source location where needed.
-The x64 listing is only a clock reference for Windows ARM64.
+Check ARM64-specific inputs separately from this shared project tree.
 
 Run the following offline from a clean checkout with Python 3.12 or
 3.13 and PowerShell 7 on PATH. The workflow tests exercise late and

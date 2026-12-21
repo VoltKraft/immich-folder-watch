@@ -8,6 +8,11 @@ CI outputs. Neither an official release nor a verified download count
 is a prerequisite for this review. No transfer or publication is authorized
 by this assessment.
 
+For subsequent authorized builds, verify [project recovery](../../tools/rust-qa/prototype/offline/candidate-project.md)
+before both native jobs and compare the [actual download intervals](candidate-access-e2845a6c.md#retention-for-new-candidate-runs).
+Retain the complete corresponding sources separately. Neither upstream URLs
+nor a short-lived internal download establish continuing recipient access.
+
 For the [351 Windows listings](operator-inventory.md#match-windows-installer-listings-to-sources-and-media)
 record how the corresponding sources remained available over the
 actual access period. In particular inspect the latest x64 final

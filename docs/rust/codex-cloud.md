@@ -5,6 +5,9 @@ Use one Linux x64 environment for `VoltKraft/immich-folder-watch` on
 defines the work and the [status](../status.md) records the last verified
 results. The shipping .NET application stays on `main`.
 
+For a new authorized private Windows run follow the [isolated project recovery](../../tools/rust-qa/prototype/offline/candidate-project.md).
+Keep the dependency cache private. A public push must skip the candidate jobs.
+
 ## Start a task in the saved environment
 
 Select **Cloud** and **immich-folder-watch-rust** for a new task. Compare

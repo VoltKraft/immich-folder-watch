@@ -18,12 +18,40 @@ jobs:
   window:
     if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 60
     outputs:
       started: ${{ steps.clock.outputs.started }}
     steps:
       - id: clock
         run: echo "started=$(date -u +%s)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Check both architectures' project and reconstruct the dependency inputs
+        env:
+          WINDOW_START: ${{ steps.clock.outputs.started }}
+        run: |
+          /usr/bin/python3 -IB tools/rust-qa/candidate_window.py windows
+          reader=tools/rust-qa/prototype/offline/candidate_project.py
+          /usr/bin/python3 -IB "$reader" prepare "$GITHUB_SHA" "$RUNNER_TEMP/project"
+          /usr/bin/python3 -IB "$reader" fetch "$RUNNER_TEMP/project" "$RUNNER_TEMP/downloads"
+          /usr/bin/python3 -IB "$reader" verify "$RUNNER_TEMP/project" "$RUNNER_TEMP/downloads"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-project-sources-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/project/LICENSE
+            ${{ runner.temp }}/project/README.md
+            ${{ runner.temp }}/project/REVISION.txt
+            ${{ runner.temp }}/project/inputs.json
+            ${{ runner.temp }}/project/project.pack
+            ${{ runner.temp }}/project/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
 
   compile:
     needs: window
@@ -216,7 +244,7 @@ jobs:
             artifacts/desktop.zip
             artifacts/worker.zip
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 13
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

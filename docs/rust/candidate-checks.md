@@ -1,5 +1,9 @@
 # Private x64 candidate checks
 
+For future private builds compare the [early project](../../tools/rust-qa/prototype/offline/candidate-project.md) with both
+architectures and verify the [listing times](candidate-access-e2845a6c.md#retention-for-new-candidate-runs).
+Do not expect this additional ZIP for the frozen candidate.
+
 For builds with [named support imports](msi-operator-obligations.md#regular-packaging)
 verify the new compiler receipts and run the [native export check](msi-operator-obligations.md#native-checks-still-outstanding)
 before the installer tests. Keep each product with its own revision.

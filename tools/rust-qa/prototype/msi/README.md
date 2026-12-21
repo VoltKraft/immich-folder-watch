@@ -27,9 +27,12 @@ the shipping version or upgrade the published WPF product.
 
 For each successful run retain the original Actions digests and artifacts
 with the run ID and full commit. The [private upload checks](../../../../docs/rust/candidate-access-e2845a6c.md#retention-for-new-candidate-runs)
-request 13 days for separate program listings and 14 for the mixed
-x64 source kit. Use a fresh run ID. Review early support and Notebook
-uploads even if packaging fails.
+request 14 days for the first project upload and 13 for all twelve
+later downloads including the mixed x64 kit. Use a fresh run ID.
+Check actual access even after a failure.
+
+- `windows-project-sources-<sha>` carries the [project tree and plan](../offline/candidate-project.md)
+  before either native job starts. Recheck all dependencies independently.
 
 - `windows-support-<arch>-<sha>` contains the native starter, event
   resource and guard with their receipts.

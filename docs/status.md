@@ -1,5 +1,15 @@
 # Project Status
 
+## Windows project recovery after c16af7bb
+
+The private Windows prerequisite now verifies one Git tree and 486
+inputs before either native build. Check the [recovery procedure](../tools/rust-qa/prototype/offline/candidate-project.md)
+and [actual listing times](rust/candidate-access-e2845a6c.md#retention-for-new-candidate-runs).
+Keep the 23-file receipt separate from historical 20 and 22 ZIP sets.
+The workflow is guarded on public repositories. No private run, new
+package, independent third-party delivery or historical remediation
+is claimed. Keep `e2845a6c` for local tests and RI-AC09 open.
+
 ## Historical Windows sources and the Notebook compiler after 2b5db408
 
 **Keep the product at `e2845a6c`. RI-AC09 remains open.** Anonymous

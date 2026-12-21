@@ -53,7 +53,10 @@ are unavailable, record the gap with the operator before proceeding.
   Check the example's revision before using its archive or hashes.
   Only a separate Ubuntu kit with `kit.json` and a verified build
   directory supports the [standalone relink commands](../../tools/rust-qa/prototype/offline/README.md#relink-the-desktop-with-changed-library-sources).
-- Windows x64 uses `windows-x64-sources-<sha>`. Follow the
+- For new Windows builds on both architectures first verify
+  `windows-project-sources-<sha>` using the [project recovery procedure](../../tools/rust-qa/prototype/offline/candidate-project.md).
+  Check availability of the matching third-party sources separately.
+  Windows x64 also uses `windows-x64-sources-<sha>`. Follow the
   [MSI input list](../../tools/rust-qa/prototype/msi/README.md)
   for the matching support, compiler and payload files. Obtain the
   authorized compiler tools and modified WiX sources separately.

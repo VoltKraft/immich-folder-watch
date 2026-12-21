@@ -8,6 +8,10 @@ This record owns the evidence matrix. A planned test, compiled artifact or exist
 C# test name does not establish a Rust/native pass. Only synthetic isolated data
 is permitted. The C# oracle is development tooling, never a candidate runtime.
 
+RI-AC09 remains open. Test the [early Windows download](../../tools/rust-qa/prototype/offline/candidate-project.md) separately
+from historical source access, actual recipient rebuilds and native checks.
+There is no new paired package or hosted private receipt.
+
 ## Experimental ARM64 builds
 
 The user's decision of 2026-12-12 applies to every work package and
