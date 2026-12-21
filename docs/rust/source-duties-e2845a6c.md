@@ -158,7 +158,7 @@ set -euo pipefail
 umask 077
 python3 -IB -m unittest discover -s "$offline" -p test_recipient_trials.py
 python3 -IB "$offline/recipient_trials.py" "$stage/sources" "$stage/trials"
-(cd "$stage/trials" && echo '08ab7571b61395bd68625f978d987a250e90592e801723bdfd63eb9a5af68cda  SHA256SUMS' |
+(cd "$stage/trials" && echo '2b2d5e424a1971b4b09552a81b6b50f774c0a4c58600d1e9eb38ba090ec79c01  SHA256SUMS' |
   sha256sum --strict -c - && sha256sum --strict -c SHA256SUMS)
 ```
 
@@ -187,9 +187,9 @@ proposed copy on its own terms.
 
 The [additional Windows projection](windows-fixtures-e2845a6c.md)
 omits twelve copies of six files across two crates and the desktop
-vendor tree. It preserves the original license texts. This separate
-trial does not change the joint staging commands above or the Linux
-relink evidence.
+vendor tree. It preserves the original license texts. The [Linux variant](linux-fixtures-e2845a6c.md)
+removes one copy of each file. The joint staging commands above
+remain the preparation step for both variants.
 
 - The [eight windows-rs imports](windows-imports-e2845a6c.md) and
   their paired license texts matched Microsoft. Three GNU LLVM

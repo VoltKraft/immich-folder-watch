@@ -9,9 +9,17 @@ from zipfile import ZipFile
 REVISION = 'e2845a6cfe4b4f342c2170cfa41317ab2933a243'
 SNAPSHOT = '421a22c0b2f191851dc931967d01101b86851ba5c223b00ff1e1a5f5368eceb2'
 PACK = 'c9362f7900073ea3c9831a36e040575d1704c58735600c3a1982d3ae09d594ca'
-LINUX = [{'project.pack': PACK,
-          'projected.tar': 'ea33fe3cb60640bcd7306bb6c80e68868c318432c08007b9696402f51d90513e',
-          'base64-recipient.patch': 'f94e459327b1ad9375db34792a3a1cdeb6578f651a668cd2db325d1f9aab142b'}]
+PROJECTED = {
+    'project.pack': PACK,
+    'projected.tar': 'ea33fe3cb60640bcd7306bb6c80e68868c318432c08007b9696402f51d90513e',
+    'base64-recipient.patch': 'f94e459327b1ad9375db34792a3a1cdeb6578f651a668cd2db325d1f9aab142b',
+}
+LINUX = [PROJECTED, PROJECTED | {
+    'projected.tar': 'bd05c9b9f8aaf95576fc3deca72cd9af89f0216c3c742c225a97bfa39d92de4a',
+    'fixture-recipient.patch': '02104fd6c7c377111972a0f5d6a73b2e492a83b0e8f622b3ec26953b13765e40',
+    'recipient_inventory.patch': 'dd82a11e80a49694b783d100849b6a2c8bb6478f3bd230d970b04de3e9871ac2',
+    'linux-fixtures.patch': '903d8901be08ea0215db4eec7cd68e1e0c4093f00c752fad49518a9a5e432e25',
+}]
 FACTS = {
     'facts/arm64/desktop.json': '6dddfdc4280b89e5bab4552a394d884c489a04b7be71b79e4add62c00572ee3d',
     'facts/arm64/message.json': '942057b57a41f717af96c1d3dbcf0ab9b65449a49e43233a903e640a8cf43f98',
@@ -55,7 +63,14 @@ def encode(record):
 def observe(artifact, inputs, received, rebuilt, log, output):
     """Preserve differing hashes too. Do not copy any programs or host paths into the record."""
     _, member, profiles = TRIALS[artifact]
-    sources = {name: digest(inputs / name) for name in profiles[0]}
+    names = profiles[0].keys()
+    if 'projected.tar' in names:
+        # Keep all patch names visible, including dangling links left by a different trial.
+        names = names | {path.name for path in inputs.iterdir() if path.name.endswith('.patch')}
+        require(any(names == profile.keys() for profile in profiles), 'Unexpected Linux patch selection')
+    sources = {name: digest(inputs / name) for name in names}
+    if 'projected.tar' in names:
+        require(sources in profiles, 'Mismatched Linux source inputs')
     record = dict(artifactId=artifact, revision=REVISION, member=member, inputSha256=sources,
                   receivedSha256=digest(received), rebuiltSha256=digest(rebuilt), logSha256=digest(log))
     require(not received.samefile(rebuilt), 'Use distinct received and rebuilt files')

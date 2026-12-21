@@ -15,7 +15,7 @@ TRIALS = {
     'wix-x64': ('LICENSE', 'project.pack', 'cli.zip', 'recipient_msi.py', 'wix_recipient.py', 'wix_sources.py'),
 }
 OBSERVERS = {
-    'rebuild_filtered.sh': (HERE, 'f538479764da8e9c99d878bb60b1a044bd09df4bc53603833e974590b8dde436'),
+    'rebuild_filtered.sh': (HERE, 'ebd1f58e9620c9c77d0594bce66cb7ad20a0cbd42a88a4026f4fd87be80be92f'),
     'wix_recipient.py': (HERE.parent / 'msi', 'ba3531aa2667283e1ab923db2fb95969f75455af4f710d77cf839d0575589608'),
     'wix_sources.py': (HERE.parent / 'msi', 'c1982874f0ee19fdb19ccf48cd3d4228c163b4dade81c75642ebcf1d04862d1e'),
 }

@@ -68,7 +68,7 @@ class ArchivedLinuxBuildTests(unittest.TestCase):
         self.assertIn('observer=f6ce0b79d273bb1fb6c2184d42cec4617347fc8d', fetch)
         self.assertIn('offline/$name?ref=$observer', fetch)
         self.assertIn('for name in base64_projection.py base64-recipient.patch; do', fetch)
-        self.assertIn('offline/rebuild_filtered.sh?ref=$GITHUB_SHA', fetch)
+        self.assertIn('offline/$name?ref=$GITHUB_SHA', fetch)
         for name in ('base64_projection.py', 'base64-recipient.patch', SCRIPT.name):
             data = (ROOT / 'tools/rust-qa/prototype/offline' / name).read_bytes()
             self.assertIn(f'{hashlib.sha256(data).hexdigest()}  {name}\n', fetch)
@@ -86,6 +86,26 @@ class ArchivedLinuxBuildTests(unittest.TestCase):
         offline = BUILD.split("<<'OFFLINE'\n")[1].split('\nOFFLINE')[0]
         self.assertLess(offline.index('f98e315e204ba42c76f2cec6d4e75c76f8c10fdb506bcf678549ff72263464d2'),
                         offline.index('build_linux.py'))
+
+    def test_reduced_archive_and_all_readers_are_pinned_before_use(self):
+        fetch, restore = SOURCE.split('      - name: Restore one Git commit')
+        for name in ('fixture_projection.py', 'windows/fixture_archives.py', 'windows/fixture-recipient.patch',
+                     'windows/recipient_inventory.patch', 'linux-fixtures.patch'):
+            digest = hashlib.sha256((SCRIPT.parent / name).read_bytes()).hexdigest()
+            with self.subTest(name=name):
+                self.assertIn(f'{digest}  {name}\n', fetch)
+                if name.endswith('.patch'):
+                    self.assertIn(f'{digest}  {Path(name).name}\n', BUILD.split('git init')[0])
+                    self.assertIn(Path(name).name, restore)
+        reduced = 'bd05c9b9f8aaf95576fc3deca72cd9af89f0216c3c742c225a97bfa39d92de4a'
+        self.assertIn(reduced, BUILD.split('git init')[0])
+        self.assertLess(restore.index('fixture_projection.py'), restore.index(reduced))
+        self.assertLess(restore.index(reduced), restore.index('bash "$RUNNER_TEMP/rebuild_filtered.sh"'))
+        self.assertNotIn('cp "$RUNNER_TEMP/projected.tar"', restore)
+        block = BUILD.split("<<'OFFLINE'\n")[1].split('\nOFFLINE')[0]
+        self.assertLess(block.index('recipient-trees.json'), block.index('build_linux.py'))
+        for name in ('recipient-compiler.json', 'recipient-consumer-compiler.json'):
+            self.assertLess(block.index(name), block.index('flatpak/build.py'))
 
     def test_rebuild_uses_the_archived_sources_and_independent_output_pins(self):
         block = BUILD.split("<<'OFFLINE'\n", 1)[1].split('\nOFFLINE', 1)[0]

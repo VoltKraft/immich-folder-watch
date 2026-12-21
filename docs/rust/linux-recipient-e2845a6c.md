@@ -130,6 +130,11 @@ comparison, use the recipe pinned in [the VM procedure](#repeat-without-actions)
 
 ## Standalone filtered reconstruction
 
+For the [additional reduction](linux-fixtures-e2845a6c.md) use its
+nine-file input set instead of the six-file selection below.
+The current hosted job checks the reduced variant. The earlier
+standalone Ubuntu observations below concern the six-file set.
+
 Use the VM prerequisites [above](#repeat-without-actions). Start with a
 fresh unprivileged user, default Git settings and an empty VM home.
 Use an administrator-approved Bubblewrap installation that permits the
@@ -159,7 +164,7 @@ Obtain the expected script digest independently. Run from a new directory.
 ```bash
 set -euo pipefail
 umask 077
-echo "f538479764da8e9c99d878bb60b1a044bd09df4bc53603833e974590b8dde436  $kit/rebuild_filtered.sh" | sha256sum --strict -c -
+echo "ebd1f58e9620c9c77d0594bce66cb7ad20a0cbd42a88a4026f4fd87be80be92f  $kit/rebuild_filtered.sh" | sha256sum --strict -c -
 mkdir "$HOME/trial"
 cd "$HOME/trial"
 bash "$kit/rebuild_filtered.sh" "$kit" "$rust"

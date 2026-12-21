@@ -16,8 +16,15 @@ review outside Git and CI. Check authorization before any transfer.
 | 17382778345 | windows-payload-x64 | immich-folder-watch-windows-x64.zip | Windows kit |
 | 17383916296 | private-rust-msi-x64 | prototype.msi | Native binding inputs |
 
-- Use the [standalone Linux build](linux-recipient-e2845a6c.md#standalone-filtered-reconstruction).
-  The observer hashes `project.pack`, `projected.tar` and `base64-recipient.patch`.
+- For all three Linux outputs use a separate input directory per trial.
+  The [original Linux build](linux-recipient-e2845a6c.md#standalone-filtered-reconstruction)
+  uses `project.pack`, `projected.tar` and `base64-recipient.patch`.
+  The [reduced Linux build](linux-fixtures-e2845a6c.md) uses the same pack
+  and base64 patch, a different `projected.tar` and three extra files
+  alongside it, `fixture-recipient.patch`, `recipient_inventory.patch`
+  and `linux-fixtures.patch`. Keep unrelated patches outside the kit.
+  Capture rejects mixed or incomplete sets before writing a record.
+  The operator checks the entire recorded set against the same pins.
 - For the [Windows payload](windows-payloads-e2845a6c.md#rebuild-and-compare)
   the observer hashes `filtered.tar` and the [seven packaging records](windows-payloads-e2845a6c.md#select-the-seven-additional-records)
   under `facts/`. It records the exact TAR variant. Compare the portable
@@ -39,8 +46,12 @@ nonempty text file as `log` and confirm its contents and the record
 digest independently with the operator.
 
 Use Python 3.12 or 3.13. Verify the standalone observer against the
-reviewed copy obtained separately. Its SHA-256 for this trial was
-`4aa185cc8510c0b3d23f8be5ad4a387c462f431c14b3c09439fffaccacc2e66a`.
+reviewed copy obtained separately. The observer supporting both Linux
+variants has SHA-256
+`8e3da006e367b0ab25716e9e0213c2eb888fba43df8d729d8da5395b11777ef5`.
+Earlier records from `2b58ddc5` cannot establish the absence of unused
+Linux patches. Retain the originals and repeat that check with the
+current observer when the original input directory is available.
 
 Set `inputs` to the appropriate directory, `received` and `rebuilt` to the
 two distinct files from the same row, and `record` to a new private path.
@@ -62,7 +73,7 @@ if ($LASTEXITCODE) { throw 'Failed to capture private evidence' }
 Get-FileHash $record
 ```
 
-Preserve failures. Capture also records unequal hashes. An optional
+Preserve failures. Capture also records unequal program hashes. An optional
 freshness check uses a label chosen after delivery in a separate
 [modified build](windows-modifications-e2845a6c.md). Confirm the label
 in the changed output and record both hashes separately. Keep the
@@ -94,7 +105,7 @@ Access, independence and distribution approval remain unverified even
 on a match. Keep the [other source obligations](source-duties-e2845a6c.md)
 and native acceptance separate.
 
-Eleven controls passed on Python 3.12 and 3.13. The five original
+Sixteen controls passed on Python 3.12 and 3.13. The five original
 ZIPs matched the pinned inventory. Their selected members and the seven
 additional Windows records were read and hashed locally.
 No external recipient or native installation was tested by these checks.

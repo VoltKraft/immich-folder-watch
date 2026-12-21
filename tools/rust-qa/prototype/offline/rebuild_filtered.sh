@@ -21,11 +21,31 @@ workspace=/home/runner/work/immich-folder-watch/immich-folder-watch
     sha256sum --strict --check - <<'INPUTS'
 c9362f7900073ea3c9831a36e040575d1704c58735600c3a1982d3ae09d594ca  project.pack
 f94e459327b1ad9375db34792a3a1cdeb6578f651a668cd2db325d1f9aab142b  base64-recipient.patch
-ea33fe3cb60640bcd7306bb6c80e68868c318432c08007b9696402f51d90513e  projected.tar
 1b3e9c8e521f95bd4265dd1f93029e635aa5407b666a7e33333c7ca7b713cd41  native-x86_64.txt
 8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  LICENSE
 INPUTS
 )
+# The archive selects the only valid set of additional readers.
+projection=$(sha256sum "$kit/projected.tar" | cut -d' ' -f1)
+patches=(fixture-recipient.patch recipient_inventory.patch linux-fixtures.patch)
+case "$projection" in
+    ea33fe3cb60640bcd7306bb6c80e68868c318432c08007b9696402f51d90513e)
+        for file in "${patches[@]}"; do [[ ! -e $kit/$file && ! -L $kit/$file ]]; done
+        reduced=no ;;
+    bd05c9b9f8aaf95576fc3deca72cd9af89f0216c3c742c225a97bfa39d92de4a)
+        (
+            cd "$kit"
+            for file in "${patches[@]}"; do [[ -f $file && ! -L $file ]]; done
+            sha256sum --strict --check - <<'READERS'
+02104fd6c7c377111972a0f5d6a73b2e492a83b0e8f622b3ec26953b13765e40  fixture-recipient.patch
+dd82a11e80a49694b783d100849b6a2c8bb6478f3bd230d970b04de3e9871ac2  recipient_inventory.patch
+903d8901be08ea0215db4eec7cd68e1e0c4093f00c752fad49518a9a5e432e25  linux-fixtures.patch
+READERS
+        )
+        reduced=yes ;;
+    *) echo 'Different projected source archive' >&2; exit 1 ;;
+esac
+echo "Linux source TAR $projection"
 echo "98ee6bec240e1cfe944f17e7092412dc5ef6e008484bb668c6936d35a7d15acd  $rust" | sha256sum --strict --check
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 git init --quiet --template=
@@ -36,6 +56,11 @@ git fsck --full --no-dangling
 git diff --exit-code HEAD
 git apply --check "$kit/base64-recipient.patch"
 git apply "$kit/base64-recipient.patch"
+if [[ $reduced == yes ]]; then
+    git apply --exclude=tools/rust-qa/prototype/gnullvm.py "$kit/fixture-recipient.patch"
+    git apply "$kit/recipient_inventory.patch"
+    git apply "$kit/linux-fixtures.patch"
+fi
 tar -xf "$kit/projected.tar"
 echo "2f882cd974de201e9015dfef84513ac3eb3c240c377b983fb08dee23352d9a2b  artifacts/rust/cargo-home/registry/cache/reviewed/base64-0.23.1.crate" | sha256sum --strict --check
 test ! -e "$REVIEW"
@@ -64,8 +89,8 @@ bwrap --unshare-all --clearenv --die-with-parent --new-session \
   --setenv HOME /tmp/home --setenv TMPDIR /tmp --setenv LANG C.UTF-8 \
   --setenv PATH "$workspace/artifacts/rust/toolchain/bin:/usr/bin:/bin" \
   --setenv CARGO_HOME "$workspace/artifacts/rust/cargo-home" --setenv CARGO_NET_OFFLINE true \
-  --chdir "$workspace" -- /bin/bash -euo pipefail -s -- "$REVISION" "$REVIEW" "$OUT" <<'OFFLINE'
-revision=$1 review=$2 out=$3
+  --chdir "$workspace" -- /bin/bash -euo pipefail -s -- "$REVISION" "$REVIEW" "$OUT" "$reduced" <<'OFFLINE'
+revision=$1 review=$2 out=$3 reduced=$4
 umask 022
 /usr/bin/python3 -B -c 'import socket; assert {name for _, name in socket.if_nameindex()} == {"lo"}'
 /usr/bin/python3 -B tools/rust-qa/workspace_sources.py x86_64-unknown-linux-gnu > /dev/null
@@ -73,10 +98,21 @@ umask 022
 /usr/bin/python3 -B tools/rust-qa/native-notice-input.py cache
 /usr/bin/python3 -B tools/rust-qa/combined-profile/run.py --output "$review"
 echo "f98e315e204ba42c76f2cec6d4e75c76f8c10fdb506bcf678549ff72263464d2  $review/inventory.json" | sha256sum --strict --check
+if [[ $reduced == yes ]]; then
+    echo "d64631b3ce4e9cd1b1ddc1f2b88472e2115e6d91826c2095ca5659f3f8f56db4  $review/recipient-trees.json" | sha256sum --strict --check
+fi
 proto=tools/rust-qa/prototype
 /usr/bin/python3 -B "$proto/build_linux.py" "$revision" --arch x86_64 --consumer \
   --replay-stage "ifw-prototype-build-${revision:0:8}" \
   --notices "$review/inventory.json" --output "$out/portable"
+if [[ $reduced == yes ]]; then
+    # Derived from the original reports by changing only the reviewed registry digest.
+    (cd "$out/portable" && sha256sum --strict --check - <<'RECEIPTS'
+65ee75b2d07eabd19480b47eae7dde41e31d1ec70391b505b750bbce9ddb53ca  recipient-compiler.json
+ad9e0bed1ab5bb8563c26251890a69e198750f5358ba5afe80131c01adea368a  recipient-consumer-compiler.json
+RECEIPTS
+    )
+fi
 archive="$out/portable/immich-folder-watch-linux-x64.tar.gz"
 read -r digest _ < <(sha256sum "$archive")
 /usr/bin/python3 -B "$proto/flatpak/build.py" --revision "$revision" --arch x86_64 \

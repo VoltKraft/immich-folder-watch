@@ -35,10 +35,18 @@ jobs:
             gh api -H 'Accept: application/vnd.github.raw+json' \
               "repos/$GITHUB_REPOSITORY/contents/tools/rust-qa/prototype/offline/$name?ref=$observer" > "$name"
           done
-          gh api -H 'Accept: application/vnd.github.raw+json' \
-            "repos/$GITHUB_REPOSITORY/contents/tools/rust-qa/prototype/offline/rebuild_filtered.sh?ref=$GITHUB_SHA" > rebuild_filtered.sh
+          mkdir windows
+          for name in rebuild_filtered.sh fixture_projection.py windows/fixture_archives.py windows/fixture-recipient.patch windows/recipient_inventory.patch linux-fixtures.patch; do
+            gh api -H 'Accept: application/vnd.github.raw+json' \
+              "repos/$GITHUB_REPOSITORY/contents/tools/rust-qa/prototype/offline/$name?ref=$GITHUB_SHA" > "$name"
+          done
           sha256sum --strict --check - <<'FILTER'
-          f538479764da8e9c99d878bb60b1a044bd09df4bc53603833e974590b8dde436  rebuild_filtered.sh
+          ebd1f58e9620c9c77d0594bce66cb7ad20a0cbd42a88a4026f4fd87be80be92f  rebuild_filtered.sh
+          ccb5e0432fd96fa150cf9fa9b83fafadbca44c7fdea029eea249fceab1b56af1  fixture_projection.py
+          227a539abcaf562023c1ab4a133d5d4e3f550c12614aa73fa9dca524a7ba5ef3  windows/fixture_archives.py
+          02104fd6c7c377111972a0f5d6a73b2e492a83b0e8f622b3ec26953b13765e40  windows/fixture-recipient.patch
+          dd82a11e80a49694b783d100849b6a2c8bb6478f3bd230d970b04de3e9871ac2  windows/recipient_inventory.patch
+          903d8901be08ea0215db4eec7cd68e1e0c4093f00c752fad49518a9a5e432e25  linux-fixtures.patch
           6baaf8565525760f607c9917fb75206192dc5334ee189a40d0387bb2f0d899cd  base64_projection.py
           f94e459327b1ad9375db34792a3a1cdeb6578f651a668cd2db325d1f9aab142b  base64-recipient.patch
           FILTER
@@ -69,7 +77,12 @@ jobs:
             > "$RUNNER_TEMP/projection.json"
           echo "ea33fe3cb60640bcd7306bb6c80e68868c318432c08007b9696402f51d90513e  $RUNNER_TEMP/projected.tar" | sha256sum --strict --check
           mkdir "$RUNNER_TEMP/recipient"
-          cp LICENSE "$kit/project.pack" "$RUNNER_TEMP"/{projected.tar,base64-recipient.patch} "$RUNNER_TEMP/recipient/"
+          dest="$RUNNER_TEMP/recipient"
+          /usr/bin/python3 -IB "$RUNNER_TEMP/fixture_projection.py" "$RUNNER_TEMP/projected.tar" \
+            "$dest/projected.tar" > "$RUNNER_TEMP/reduction.json"
+          echo "bd05c9b9f8aaf95576fc3deca72cd9af89f0216c3c742c225a97bfa39d92de4a  $dest/projected.tar" | sha256sum --strict --check
+          cp LICENSE "$kit/project.pack" "$RUNNER_TEMP"/{base64-recipient.patch,linux-fixtures.patch} "$dest/"
+          cp "$RUNNER_TEMP"/windows/{fixture-recipient.patch,recipient_inventory.patch} "$dest/"
           cp "$kit/native-packages.txt" "$RUNNER_TEMP/recipient/native-x86_64.txt"
 
       - name: Install native build tools
