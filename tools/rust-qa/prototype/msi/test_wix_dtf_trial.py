@@ -38,8 +38,29 @@ class DtfTrial(unittest.TestCase):
                 trial.stage(path, root)
             reader.assert_not_called()
 
+    def test_only_request_managed_texts_after_checking_mit_and_destination(self):
+        with TemporaryDirectory() as folder, patch('wix_git_texts.acquire') as fetch:
+            root = Path(folder)
+            mit = root / 'license'
+            mit.write_bytes(b'Permission is hereby granted\n')
+            output = root / 'managed.zip'
+            with self.assertRaisesRegex(ValueError, 'SHA-256'):
+                trial.acquire(mit, output)
+            output.touch()
+            with self.assertRaisesRegex(ValueError, 'new private ZIP'):
+                trial.acquire(mit, output)
+            fetch.assert_not_called()
+            fetch.return_value = {trial.upstream.SIMPLE: b'// VERSION:'}
+            with patch.object(trial.upstream, 'MIT', trial.sha(mit.read_bytes())):
+                with self.assertRaisesRegex(ValueError, 'SimpleJson attribution'):
+                    trial.acquire(mit, root / 'new.zip')
+            self.assertEqual(fetch.call_args.args[1], 'managed')
+            self.assertFalse((root / 'new.zip').exists())
+            self.assertFalse((root / 'SimpleJson.txt').exists())
+
     def test_notice_required_before_staging(self):
-        with TemporaryDirectory() as folder, patch.object(trial, 'ZipFile'), patch.object(trial.source, 'check_texts') as check:
+        with (TemporaryDirectory() as folder, patch.object(trial, 'ZipFile'),
+              patch.object(trial.source, 'check_texts') as check):
             root = Path(folder)
             archive = root / 'managed.zip'
             archive.write_bytes(b'fixture')

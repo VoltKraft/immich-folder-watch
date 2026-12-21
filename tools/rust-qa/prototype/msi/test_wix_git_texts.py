@@ -17,12 +17,22 @@ class OriginalTexts(unittest.TestCase):
                     self.assertFalse(source.wanted(name, profile))
 
     def test_separate_profiles(self):
-        for name in ('OSMFEULA.txt', 'LICENSE.TXT', 'src/wix/wix/app.config', 'src/wix/wixnative/main.cpp'):
+        for name in ('OSMFEULA.txt', 'LICENSE.TXT', 'src/wix/wix/app.config'):
             self.assertTrue(all(source.wanted(name, p) for p in source.PATHS))
         for name in ('src/dtf/WixToolset.Dtf.WindowsInstaller/Errors.txt', 'src/burn/stub/stub.rc',
                      'src/wix/WixToolset.Sdk/tools/wix.targets'):
             self.assertFalse(source.wanted(name, 'cli'))
             self.assertTrue(source.wanted(name, 'texts'))
+
+    def test_managed_omits_native_code_and_message_files(self):
+        for name in ('src/wix/wixnative/main.cpp', 'src/burn/stub/stub.rc',
+                     'src/dtf/WixToolset.Dtf.WindowsInstaller/Errors.txt'):
+            self.assertFalse(source.wanted(name, 'managed'))
+            self.assertTrue(source.wanted(name, 'texts'))
+        self.assertTrue(source.wanted('src/wix/wixnative/main.cpp', 'cli'))
+        for name in ('src/dtf/WixToolset.Dtf.WindowsInstaller/InstallerUtils.cs',
+                     'src/wix/WixToolset.Sdk/tools/wix.targets'):
+            self.assertTrue(source.wanted(name, 'managed'))
 
     def test_pin_both_tree_and_requested_paths_before_fetching_contents(self):
         name = 'src/wix/wix/entry.cs'

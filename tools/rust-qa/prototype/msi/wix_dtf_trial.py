@@ -60,7 +60,32 @@ def prepare(archive, selection, output):
         notice = index.read('notices/SimpleJson.txt')
     with tarfile.open(fileobj=sdk.original(archive, sdk.WIX_SOURCE), mode='r:gz') as tree:
         files = upstream.originals(tree, paths)
+    return publish(files, notice, output)
+
+
+def acquire(license_file, output):
+    """Fetch the managed originals directly, without the DTF messages or operator archives."""
+    import wix_git_texts
+
+    require(not output.exists() and not output.is_symlink(), 'Expected a new private ZIP path')
+    mit = sdk.original(license_file, upstream.MIT).read()
+    with TemporaryDirectory(dir=output.parent) as folder:
+        files = wix_git_texts.acquire(Path(folder), 'managed')
+    header, marker, _ = files[upstream.SIMPLE].partition(b'// VERSION:')
+    require(marker and b'The Outercurve Foundation' in header, 'Missing SimpleJson attribution')
+    body = mit[mit.index(b'Permission is hereby granted'):]
+    result = publish(files, header + body.replace(b'\n', b'\r\n'), output)
+    return dict(result, revision=wix_git_texts.REVISION, distinctBlobs=len(set(files.values())),
+                simpleJson=NOTICE, distributionApproved=False, independentRecipient=False, sdkBuilt=False)
+
+
+def validate(files):
     source.check_texts(files)
+    require(len(files) == 787 and all(map(selected, files)), 'Unexpected WiX input')
+
+
+def publish(files, notice, output):
+    validate(files)
     with TemporaryDirectory(dir=output.parent) as folder:
         path = Path(folder) / 'inputs.zip'
         write(path, files)
@@ -74,8 +99,7 @@ def stage(originals, root):
     with ZipFile(sdk.original(originals, ORIGINALS)) as archive:
         check_notice(originals)
         files = {k: archive.read(k) for k in archive.namelist()}
-    source.check_texts(files)
-    require(len(files) == 787 and all(map(selected, files)), 'Unexpected WiX input')
+    validate(files)
     layout = root / 'layout'
     for name, raw in files.items():
         if name.endswith('.cs'):
@@ -218,7 +242,7 @@ def managed_trial(originals, inputs, windows, host, framework, shells=()):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(required=True)
-    for func, names in [(prepare, 'archive selection output'),
+    for func, names in [(prepare, 'archive selection output'), (acquire, 'license_file output'),
                         (build, 'originals inputs windows linux framework'),
                         (guest, 'originals inputs dotnet vs pwsh'), (compare_direct, 'managed direct')]:
         command = commands.add_parser(func.__name__)
