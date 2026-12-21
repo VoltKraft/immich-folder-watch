@@ -118,7 +118,8 @@ MSBuild packages beside those archives and obtain [Linux 10.0.401](https://build
 as `linux.tar.gz`. Compare [6.0](https://github.com/dotnet/core/blob/main/release-notes/6.0/releases.json)
 and [10.0](https://github.com/dotnet/core/blob/main/release-notes/10.0/releases.json)
 release metadata. Prepare the [external reference notices](wix-reference-terms.md#before-disconnection)
-in a separate shell. Use `linux-packages` for the managed trial or
+in a separate shell with the same `area` and `route=whole`. Keep it
+open. Use `linux-packages` for the managed trial or
 `windows` for just the native route. Disconnect before processing
 the inputs. [Verify the notices](wix-reference-terms.md#after-disconnection)
 after extraction and before the managed compiler.
@@ -160,6 +161,11 @@ ac5a4f378ce03ca55644c6c0eb96b7b820281e12ed0a3dbc170d3e3b6d513017  inputs/system.
 SUMS
 ```
 
+In the reference shell [verify the Windows media and notices](wix-reference-terms.md#windows-support-and-notices).
+For `windows` also extract the support DLLs there, verify the reference
+ZIP and continue directly to the [recipient preview](recipient-sdk-e2845a6c.md#read-the-inputs-on-linux).
+Skip the managed comparison.
+
 ## Repeat the Linux managed comparison
 
 In the same directory run
@@ -188,6 +194,12 @@ unzip -q sdk10.zip 'sdk/10.0.401/Roslyn/bincore/Microsoft.CodeAnalysis.dll' \
   'sdk/10.0.401/Sdks/Microsoft.NET.Sdk/tools/net472/*.dll' -d windows
 unzip -p microsoft.build.framework.nupkg lib/net472/Microsoft.Build.Framework.dll > framework/Microsoft.Build.Framework.dll
 unzip -p microsoft.build.utilities.core.nupkg lib/net472/Microsoft.Build.Utilities.Core.dll > framework/Microsoft.Build.Utilities.Core.dll
+```
+
+In the separate reference shell [verify the reference ZIP](wix-reference-terms.md#after-disconnection).
+Require the recorded digest before resuming in the SDK shell.
+
+```bash
 python3.13 -IB wix_sdk_offline.py project.pack inputs windows > inputs.json
 export DOTNET_ROOT="$PWD/linux" DOTNET_CLI_HOME="$PWD" DOTNET_NOLOGO=1
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=1

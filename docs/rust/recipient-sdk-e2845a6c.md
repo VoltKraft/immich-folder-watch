@@ -37,13 +37,21 @@ LF observer checkout above. Use the matching `ef8ff37a` reader for
 the selected route. Keep the original public preparation revision as documented in the [public record](recipient-record-e2845a6c.md).
 Set `inputs` to the 26-file directory and `area` to a fresh SDK
 preparation. Set `route` to `selected` or `whole`. Disconnect first.
-Use the extraction steps for that route through the second `unzip`.
+For a Windows-only preflight use `profile=windows` in the separate
+reference shell. Finish the following steps in order.
 
-- [Selected](wix-sdk-selected.md#disconnected-linux-build) uses the
-  three archives under `media` and the Linux SDK reference pair.
-- [Whole](wix-sdk-offline-e2845a6c.md#repeat-the-linux-managed-comparison)
-  uses archives under `area`. Complete the [offline pack step](wix-sdk-offline-e2845a6c.md#add-the-product-pack-offline)
-  first. The two separate MSBuild packages are for its managed build.
+1. For `selected` complete [offline preparation](wix-sdk-selected.md#prepare-offline)
+   using the two Windows ZIPs under `media`. For `whole` run [both
+   offline blocks](wix-sdk-offline-e2845a6c.md#add-the-product-pack-offline)
+   with those ZIPs under `area`. Include both byte ranges.
+2. In the reference shell run the [Windows extraction](wix-reference-terms.md#windows-support-and-notices)
+   and [reference check](wix-reference-terms.md#after-disconnection) once.
+   No Linux SDK or additional MSBuild package is needed for this check.
+   Keep the Windows notices and reference ZIP outside `inputs`.
+
+For an already verified managed comparison, reuse its extracted
+`windows` directory and corresponding reference ZIP instead. Keep the
+historical preview separately before repeating the preview below.
 
 Return to the observer root. Stage both readers with the project
 license in a separate private directory. Preserve this directory and
@@ -165,6 +173,17 @@ Keep [source delivery](source-duties-e2845a6c.md) and redistribution
 review open until the evidence supports a decision.
 
 ## Cloud controls
+
+On December 21 the Windows-only preparation passed in a disconnected
+Linux namespace with both Python versions. It used the original Windows
+SDK ZIPs, six locally held packages, the historical TAR or previously
+acquired Git objects and icon, and the existing public inputs. The
+selected route rebuilt the one-commit pack. Both routes checked all four
+Windows notice files and produced the same 18-file reference ZIP. Only
+the 30 listed SDK DLLs were extracted for the preview. The Linux SDK and
+MSBuild packages were absent. The 26 public inputs and nine or eleven
+SDK inputs passed. All build, approval and independent receipt flags
+remained false.
 
 The corrected observer repeated both SDK preflights. Both Python
 versions rejected hard links to all three original receipts for both

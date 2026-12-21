@@ -20,7 +20,7 @@ have their own version of that notice. Keep all original line endings.
 ## Before disconnection
 
 Check [access and service terms](wix-nuget-e2845a6c.md#service-and-package-terms)
-before any acquisition. Use Bash, curl, GNU coreutils and Python 3.12
+before any acquisition. Use Bash, curl, Info-ZIP, GNU coreutils and Python 3.12
 or 3.13 on the Linux preparation host. Set `area` to the absolute SDK
 working directory already prepared for one route. Set `profile` to one
 of the following values. Run in a separate shell so the original
@@ -50,12 +50,13 @@ cp LICENSE "$m/wix_reference_terms.py" "$reader/"
 SUMS
 )
 printf '%s\n' "$reader"
-````
+```
 
 Expect five tests and both hashes to match. Obtain the following
 original texts in a new `terms` directory alongside `inputs`.
 If already held, copy the corresponding originals with these names.
-The offline reader checks the actual contents in both cases.
+The offline reader checks the actual contents in both cases. Use
+regular files for the texts and packages. Symbolic links are refused.
 
 ```bash
 set -euo pipefail
@@ -78,6 +79,58 @@ if [ "$profile" != windows ]; then
 fi
 ```
 
+## Windows support and notices
+
+After disconnection and preparation of the two ranges, run this block
+once for **every** profile in the reference shell. Set `route=whole`
+for the full TAR or `route=selected` with the absolute `media` directory
+for selected files. Use the same `area` as before. Keep these four
+originals beside the reference material, outside the ZIP and `inputs`.
+The [Windows SDK terms](wix-microsoft.md#windows-net-and-nuget) are
+distinct from the MIT reference text. Retaining them does not authorize
+transfer of the archives, DLLs or tools.
+
+```bash
+set -euo pipefail
+umask 077
+case "$route" in
+  whole) media=$area ;;
+  selected) : "${media:?}" ;;
+  *) exit 2 ;;
+esac
+(cd "$media" && sha512sum --strict -c - <<'SUMS'
+c027cb47b264a13e529f8c7f3ba33ac91152b56749c8681fede1d6cd48723ae1e5f04a43bac1302ee81e35a5383f3e169654e5bb7c1d331dc11cce5a95052e32  sdk6.zip
+24b670ad3d923bfcf47df6c3b034152398b42f6dbc388e10d783aee1cfb5e5817d399fc0ae2a12cfa822a55e61d34830ccb15c50ef6efee437ab874bb7c79430  sdk10.zip
+SUMS
+)
+mkdir "$area/terms/6.0.428" "$area/terms/10.0.401"
+unzip -q "$media/sdk6.zip" LICENSE.txt ThirdPartyNotices.txt -d "$area/terms/6.0.428"
+unzip -q "$media/sdk10.zip" LICENSE.txt ThirdPartyNotices.txt -d "$area/terms/10.0.401"
+(cd "$area/terms" && sha256sum --strict -c - <<'SUMS'
+7f6839a61ce892b79c6549e2dc5a81fdbd240a0b260f8881216b45b7fda8b45d  6.0.428/LICENSE.txt
+d5db0ed54363e40717ae09e746dec99ad5b09223cc1273bb870703176dd226b7  6.0.428/ThirdPartyNotices.txt
+7f6839a61ce892b79c6549e2dc5a81fdbd240a0b260f8881216b45b7fda8b45d  10.0.401/LICENSE.txt
+deb4427a295e1ed474b0d81c5a0d972c1b550b9a715cda939cdfa9236b1b418f  10.0.401/ThirdPartyNotices.txt
+SUMS
+)
+```
+
+Only for `profile=windows`, use the same shell to extract the 30
+support DLLs read by the [SDK preview](../../tools/rust-qa/prototype/msi/wix_sdk_offline.py).
+Leave them on the private preparation host. The Windows VM uses its
+own authorized installations. Managed trials use the larger extraction
+in their respective build recipes instead.
+
+```bash
+test "$profile" = windows
+mkdir "$area/windows"
+six=(sdk/6.0.428/{NuGet.{Common,Configuration,Credentials,Frameworks,Packaging,Packaging.Core,Protocol,Versioning},Newtonsoft.Json,System.Security.Cryptography.{Pkcs,ProtectedData}}.dll)
+ten=(sdk/10.0.401/Sdks/Microsoft.NET.Sdk/tools/net472/{NuGet.{Versioning,Packaging,Protocol,Credentials,Frameworks,Configuration,Common},System.{Memory,Runtime.CompilerServices.Unsafe,Buffers,Numerics.Vectors,Text.Encodings.Web,Text.Json,Threading.Tasks.Extensions,Collections.Immutable,Reflection.Metadata,IO.Pipelines},Newtonsoft.Json,Microsoft.Bcl.AsyncInterfaces}.dll)
+unzip -q "$media/sdk6.zip" "${six[@]}" -d "$area/windows"
+unzip -q "$media/sdk10.zip" "${ten[@]}" -d "$area/windows"
+test "$(find "$area/windows" -type f | wc -l)" -eq 30
+```
+
 ## After disconnection
 
 Use the original verified NuGet archives. For either Linux comparison,
@@ -93,6 +146,13 @@ set -euo pipefail
 umask 077
 python3 -IB "$reader/wix_reference_terms.py" "$profile" "$area"
 unzip -tq "$area/reference-terms-$profile.zip"
+case "$profile" in
+  windows) digest=a7db1a43b643ca740672d7b1d702e8e162799ee1eb1be140ec1c2ef116debee3 ;;
+  linux-sdk) digest=c78c37c2c42cb412256e622bdf1ef4025bb94a4d22edba459b8a10b8cd17847d ;;
+  linux-packages) digest=256631faa9994f8d8314a4ce31ab5e2a2c8d8656006a0d5154fdda19178877e2 ;;
+  *) exit 2 ;;
+esac
+(cd "$area" && echo "$digest  reference-terms-$profile.zip" | sha256sum --strict -c -)
 ```
 
 The disconnected checks with both Python versions produced these exact
@@ -119,3 +179,14 @@ or permission to transfer the tools. Keep the [WiX and project source
 obligations](wix-operator-e2845a6c.md#two-different-source-obligations)
 and [Windows host evidence](wix-host-rights.md) separate. A build-only
 reference does not by itself impose an additional MSI notice requirement.
+
+## Regression checks
+
+Run the synthetic checks from the checkout containing these instructions
+on Linux with the tools above. The four tests substitute fixture digests
+and verify extraction on both routes, including rejection of altered
+media, a changed notice, missing DLLs and an occupied destination.
+
+```bash
+python3 -IB -m unittest discover -s tools/rust-qa/prototype/msi -p test_wix_windows_media.py
+```

@@ -216,6 +216,8 @@ the actual received MSI to the output of that rebuild.
 Keep the [private SDK supplement](docs/rust/recipient-sdk-e2845a6c.md)
 with the corresponding public record. Preserve both raw pack hashes
 and the effective source archive identity. Check access separately.
+Repeat the [Windows support and notice checks](docs/rust/wix-reference-terms.md#windows-support-and-notices)
+without Linux build media for both Windows-only preflights.
 For [Windows source edits](docs/rust/windows-modifications-e2845a6c.md)
 use the product's fixed staging path and keep the VM worker separate.
 For [both Windows payloads](docs/rust/windows-payloads-e2845a6c.md)

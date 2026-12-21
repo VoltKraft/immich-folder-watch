@@ -55,10 +55,11 @@ Keep the recipient's own provisioned tools separate from the operator's
 files. Record channel, identity, authority, dates, location and actual
 terms. Only proceed through an authorized route.
 
-- Set `media` to the directory of the three complete [official
-  archives](wix-sdk-offline-e2845a6c.md#prepare-private-inputs)
-  named `sdk6.zip`, `sdk10.zip` and `linux.tar.gz`. Compare the
-  versions and SHA-512 with the release metadata. Retain the notices.
+- Set `media` to the absolute directory containing both [official
+  Windows archives](wix-sdk-offline-e2845a6c.md#prepare-private-inputs)
+  named `sdk6.zip` and `sdk10.zip`. Add `linux.tar.gz` only for the
+  managed comparison. Compare versions and SHA-512 with the release
+  metadata. Retain the notices.
 - Set `support` to a separate directory of six authenticated `.nupkg`
   files. For an authorized NuGet.org acquisition use only the
   [six-package loop](wix-framework-probe.md#repeat-on-debian-13-x64)
@@ -72,6 +73,8 @@ set -euo pipefail
 umask 077
 observer=$PWD
 work=$(mktemp -d)
+sdk_area=$(mktemp -d)
+printf '%s\n' "$sdk_area"
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0
 product=e2845a6cfe4b4f342c2170cfa41317ab2933a243
 git init --quiet --template= -b rewrite/rust "$work/project"
@@ -83,7 +86,13 @@ curl -fsSL --proto '=https' --proto-redir '=https' \
 profile=texts
 ```
 
-Now run the [two public Git blocks](wix-selected-texts.md#acquire-selected-originals-directly-from-git)
+In a separate reference shell set `area` to the printed absolute path
+of `sdk_area`. Set `route=selected` and use the same absolute `media`.
+Set `profile=windows` for the Windows route alone or `profile=linux-sdk`
+for the managed comparison. Run [both connected blocks](wix-reference-terms.md#before-disconnection)
+there before disconnecting. Keep that shell open.
+
+In the original shell run the [two public Git blocks](wix-selected-texts.md#acquire-selected-originals-directly-from-git)
 for `profile=texts`. **Disconnect between them** after acquiring the
 1,028 originals and MIT terms. The second block reconstructs the adapted
 sources and SimpleJson notice. Remain offline. Leave `area` pointing
@@ -100,7 +109,8 @@ go into the source selection. The observer checks their names and bytes.
 set -euo pipefail
 umask 077
 stage=$area
-area=$(mktemp -d)
+area=$sdk_area
+test -s "$area/terms/framework-MIT.txt"
 cd "$work/project"
 git fsck --full --no-dangling "$product"
 {
@@ -140,11 +150,10 @@ ac5a4f378ce03ca55644c6c0eb96b7b820281e12ed0a3dbc170d3e3b6d513017  inputs/system.
 SUMS
 ```
 
-Prepare the [separate reference notices](wix-reference-terms.md#before-disconnection)
-now. Use `linux-sdk` for the managed trial or `windows` for just the
-native route. Run the [offline check](wix-reference-terms.md#after-disconnection)
-after extraction and before the managed compiler. Keep its ZIP outside
-`inputs`.
+In the reference shell [verify the Windows media and notices](wix-reference-terms.md#windows-support-and-notices).
+For `windows` also extract the support DLLs there, verify the reference
+ZIP and continue directly to the [recipient preview](recipient-sdk-e2845a6c.md#read-the-inputs-on-linux).
+Skip the managed comparison.
 
 Use the [six-package signature check](wix-nuget-e2845a6c.md#the-six-original-sdk-packages)
 with the full Linux SDK outside this build if available.
@@ -187,6 +196,12 @@ unzip -q "$media/sdk6.zip" 'packs/Microsoft.NETCore.App.Ref/6.0.36/ref/net6.0/*.
   'sdk/6.0.428/Microsoft.Build.Framework.dll' 'sdk/6.0.428/Microsoft.Build.Utilities.Core.dll' -d windows
 unzip -q "$media/sdk10.zip" 'sdk/10.0.401/Roslyn/bincore/Microsoft.CodeAnalysis.dll' \
   'sdk/10.0.401/Sdks/Microsoft.NET.Sdk/tools/net472/*.dll' -d windows
+```
+
+In the separate reference shell [verify the reference ZIP](wix-reference-terms.md#after-disconnection).
+Require the recorded digest before resuming in the SDK shell.
+
+```bash
 export DOTNET_ROOT="$area/linux" DOTNET_CLI_HOME=$(mktemp -d)
 export DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_PROCESSOR_COUNT=3
 export DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=1
