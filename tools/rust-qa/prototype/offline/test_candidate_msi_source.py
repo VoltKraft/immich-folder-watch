@@ -1,4 +1,5 @@
 """Exercise the two installer uploads with inert files and a disposable Git history."""
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,18 @@ from unittest.mock import patch
 from zipfile import ZipFile, ZipInfo
 
 import candidate_msi_source as msi
+
+
+def encoded(data):
+    return (json.dumps(data, sort_keys=True) + '\n').encode()
+
+
+def companion_zip(files):
+    output = BytesIO()
+    with ZipFile(output, 'w') as archive:
+        for name, data in files.items():
+            archive.writestr(name, data)
+    return output.getvalue()
 
 
 class InstallerDirections(unittest.TestCase):
@@ -43,8 +56,8 @@ class InstallerDirections(unittest.TestCase):
         self.records[name] = dict(archive=path.name, run=789, id=321 + len(self.records),
                                   sha256=msi.digest(path.read_bytes()), bytes=path.stat().st_size)
 
-    def inputs(self, arch, **change):
-        directory = self.root / arch
+    def inputs(self, arch, *, parent=None, **change):
+        directory = (parent or self.root) / arch
         directory.mkdir(exist_ok=True)
         image = b'inert ' + arch.encode()
         build = dict(revision=self.revision, architecture=arch, experimental=arch == 'arm64', version='0.2.2',
@@ -55,14 +68,57 @@ class InstallerDirections(unittest.TestCase):
             (directory / name).write_bytes(b'{}')
         return directory
 
-    def downloads(self, *, change=None, bad_manifest=False, link=None):
+    def artifacts(self, arch, directory):
+        path = directory / 'build.json'
+        facts = json.loads(path.read_bytes())
+        target = ('x86_64' if arch == 'x64' else 'aarch64') + '-pc-windows-'
+        name = 'immich-folder-watch-windows-' + arch
+        image, guard, event = name.encode(), b'guard', b'event'
+        files = {'LICENSE': msi.digest(b'project terms\n'), 'SHA256SUMS': msi.digest(b'sums')}
+        native = dict(revision=self.revision, target=target + 'msvc')
+        resource = dict(**native, dll=dict(name=msi.MESSAGE, sha256=msi.digest(event)),
+                        source=dict(sha256=msi.digest(b'messages')))
+        receipt = dict(**native, architecture=arch, name=msi.GUARD, sha256=msi.digest(guard),
+                       repeatedSha256=msi.digest(guard), builderSha256=msi.digest(b'builder'),
+                       sourceSha256=msi.digest(b'source'))
+        facts.update(**native, applicationTarget=target + 'gnullvm', files=files,
+                     archiveSha256=msi.digest(image), processGuard=receipt,
+                     eventMessages=dict(**resource['dll'], compilerSha256=msi.digest(encoded(resource))))
+        path.write_bytes(encoded(facts).replace(b'\n', b'\r\n'))
+        payload = {name + '.zip': image, 'process-guard/compiler.json': encoded(receipt),
+                   'process-guard/' + msi.GUARD: guard, 'message-resource/compiler.json': encoded(resource),
+                   'message-resource/' + msi.MESSAGE: event}
+        if arch == 'x64':
+            payload['windows-package.json'] = encoded(dict(
+                revision=self.revision, packageSha256=msi.digest(image), repeatSha256=msi.digest(image),
+                entries={'LICENSE': files['LICENSE']}))
+        installed = files | {msi.MESSAGE: msi.digest(event)}
+        inventory = dict(revision=self.revision, msiSha256=facts['sha256'], portableSha256=msi.digest(image),
+                         installed={k: dict(sha256=v) for k, v in installed.items()},
+                         installerAction=dict(sha256=msi.digest(guard), sourceCommit=self.revision,
+                                              receiptSha256=msi.digest(encoded(receipt))))
+        installer = dict(name=name + '-msi', versionInfo=facts['version'],
+                         checksums=[dict(algorithm='SHA256', checksumValue=facts['sha256'])])
+        companion = {'inventory.json': encoded(inventory), 'installer.spdx.json': encoded(dict(packages=[installer])),
+                     'portable.spdx.json': encoded(dict(packages=[dict(name=name, versionInfo=self.revision)])),
+                     'project/message-compiler.json': encoded(resource), 'project/Messages.mc': b'messages',
+                     'project/process-guard.json': encoded(receipt), 'project/process_guard.py': b'builder',
+                     'project/process_guard.rs': b'source'}
+        return payload, companion
+
+    def downloads(self, *, change=None, bad_manifest=False, link=None, mutate=None):
+        parent = Path(tempfile.mkdtemp(dir=self.root)) if mutate else self.root
         for arch, label in msi.LABELS.items():
-            directory = self.inputs(arch)
+            directory = self.inputs(arch, parent=parent)
+            payload, companion = self.artifacts(arch, directory)
+            if mutate:
+                mutate(arch, payload, companion)
+            self.package('windows-payload-' + arch, payload)
             msi.stage('stage', arch, directory)
             msi.stage('verify', arch, directory)
             linked = {p.name: p.read_bytes() for p in directory.iterdir()}
             self.package('windows-linked-' + arch, linked, link)
-            final = {**linked, 'companion.zip': b'companion', **(change or {})}
+            final = {**linked, 'companion.zip': companion_zip(companion), **(change or {})}
             sums = ''.join(f'{msi.digest(final[name])}  {name}\n' for name in msi.FINAL)
             final['SHA256SUMS'] = (sums.split('  SOURCE.txt')[0] if bad_manifest else sums).encode()
             self.package('private-rust-msi-' + label, final)
@@ -116,6 +172,46 @@ class InstallerDirections(unittest.TestCase):
             self.check()
         with patch.dict(self.records['windows-linked-arm64'], run=999), self.assertRaisesRegex(ValueError, 'run'):
             self.check()
+        with patch.dict(self.records['windows-payload-x64'], run=999), self.assertRaisesRegex(ValueError, 'run'):
+            self.check()
+
+    def test_reject_different_payload_despite_valid_outer_digests(self):
+        for target in msi.LABELS:
+            for name, error in [(f'immich-folder-watch-windows-{target}.zip', 'portable payload'),
+                                ('process-guard/process-guard.dll', 'process guard'),
+                                ('message-resource/ImmichFolderWatchMessages.dll', 'message resource')]:
+                def change(arch, payload, companion):
+                    if arch == target:
+                        payload[name] += b'changed'
+                self.downloads(mutate=change)
+                with self.subTest(target=target, name=name), self.assertRaisesRegex(ValueError, error):
+                    self.check()
+
+    def test_reject_changed_x64_package_record(self):
+        def change(arch, payload, companion):
+            if arch == 'x64':
+                record = json.loads(payload['windows-package.json'])
+                payload['windows-package.json'] = encoded(record | dict(entries={}))
+        self.downloads(mutate=change)
+        with self.assertRaisesRegex(ValueError, 'portable receipt'):
+            self.check()
+
+    def test_reject_mixed_companion_with_updated_final_manifest(self):
+        for name, error in [('inventory.json', 'inventory'), ('project/process_guard.rs', 'sources'),
+                            ('installer.spdx.json', 'SPDX'), ('portable.spdx.json', 'SPDX')]:
+            swapped = {}
+
+            def change(arch, payload, companion):
+                if arch == 'x64':
+                    swapped.update(companion)
+                elif name == 'project/process_guard.rs':
+                    companion[name] = b'changed source'
+                else:
+                    companion[name] = swapped[name]
+
+            self.downloads(mutate=change)
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, error):
+                self.check()
 
     def test_reject_changed_receipt_before_inventory(self):
         root = self.inputs('arm64')

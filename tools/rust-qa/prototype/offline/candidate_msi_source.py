@@ -1,6 +1,7 @@
 """Keep exact project directions and the license beside each private Windows installer."""
 import argparse
 import hashlib
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -8,6 +9,7 @@ import re
 import stat
 import subprocess
 import sys
+from zipfile import ZipFile
 
 if __name__ == '__main__':
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -18,6 +20,8 @@ LABELS = {'x64': 'x64', 'arm64': 'arm64-experimental'}
 LINKED = ('prototype.msi', 'build.json', 'sdk.json', 'host.json')
 ATTACHED = ('SOURCE.txt', 'LICENSE')
 FINAL = ('prototype.msi', 'companion.zip', 'build.json', 'sdk.json', 'host.json', *ATTACHED)
+MESSAGE = 'ImmichFolderWatchMessages.dll'
+GUARD = 'process-guard.dll'
 
 
 def digest(data):
@@ -103,6 +107,81 @@ def stage(mode, arch, root):
             require((root / name).read_bytes() == data, 'Different linked MSI ' + name)
 
 
+def members(package, names, message='Unexpected MSI download members'):
+    require(len(package.namelist()) == len(names) and set(package.namelist()) == names and all(
+        item.orig_filename == item.filename and stat.S_IFMT(item.external_attr >> 16) in (0, stat.S_IFREG)
+        and not item.external_attr & (0x08 | 0x10 | 0x40 | 0x400) for item in package.infolist()),
+        message)
+
+
+def check_payload(payload, facts):
+    """Bind the matching portable ZIP and both native compiler receipts to this MSI."""
+    from candidate_packs import member
+
+    arch, revision = facts['architecture'], facts['revision']
+    portable = f'immich-folder-watch-windows-{arch}.zip'
+    names = {portable, 'message-resource/' + MESSAGE, 'message-resource/compiler.json',
+             'process-guard/' + GUARD, 'process-guard/compiler.json'}
+    if arch == 'x64':
+        names.add('windows-package.json')
+    members(payload, names)
+    target = {'x64': 'x86_64', 'arm64': 'aarch64'}[arch] + '-pc-windows-'
+    require(facts['target'] == target + 'msvc' and facts['applicationTarget'] == target + 'gnullvm'
+            and member(payload, portable) == facts['archiveSha256'], 'Different MSI portable payload')
+    if arch == 'x64':
+        record = json.loads(payload.read('windows-package.json'))
+        require(record['revision'] == revision
+                and record['packageSha256'] == record['repeatSha256'] == facts['archiveSha256']
+                and record['entries'] == {k: v for k, v in facts['files'].items() if k != 'SHA256SUMS'},
+                'Different x64 portable receipt')
+    guard = facts['processGuard']
+    require(guard == json.loads(payload.read('process-guard/compiler.json'))
+            and guard['revision'] == revision and guard['architecture'] == arch
+            and guard['target'] == facts['target'] and guard['name'] == GUARD
+            and guard['sha256'] == guard['repeatedSha256'] == member(payload, 'process-guard/' + GUARD),
+            'Different MSI process guard')
+    raw = payload.read('message-resource/compiler.json')
+    event = json.loads(raw)
+    require(event['revision'] == revision and event['target'] == facts['target']
+            and event['dll']['name'] == MESSAGE
+            and event['dll']['sha256'] == member(payload, 'message-resource/' + MESSAGE)
+            and facts['eventMessages'] == dict(name=MESSAGE, sha256=event['dll']['sha256'], compilerSha256=digest(raw)),
+            'Different MSI message resource')
+
+
+def check_companion(archive, facts):
+    """Check the final inventory against the same build and compiler inputs as the linked installer."""
+    from candidate_packs import member
+
+    members(archive, {'inventory.json', 'installer.spdx.json', 'portable.spdx.json', 'project/Messages.mc',
+                      'project/message-compiler.json', 'project/process-guard.json',
+                      'project/process_guard.py', 'project/process_guard.rs'})
+    report = json.loads(archive.read('inventory.json'))
+    installed = facts['files'] | {MESSAGE: facts['eventMessages']['sha256']}
+    require(report['revision'] == facts['revision'] and report['msiSha256'] == facts['sha256']
+            and report['portableSha256'] == facts['archiveSha256']
+            and {k: v['sha256'] for k, v in report['installed'].items()} == installed,
+            'Different MSI companion inventory')
+    guard = facts['processGuard']
+    action = report['installerAction']
+    raw = archive.read('project/process-guard.json')
+    event = archive.read('project/message-compiler.json')
+    require(json.loads(raw) == guard and action['receiptSha256'] == digest(raw)
+            and action['sourceCommit'] == facts['revision'] and action['sha256'] == guard['sha256']
+            and member(archive, 'project/process_guard.py') == guard['builderSha256']
+            and member(archive, 'project/process_guard.rs') == guard['sourceSha256']
+            and digest(event) == facts['eventMessages']['compilerSha256']
+            and member(archive, 'project/Messages.mc') == json.loads(event)['source']['sha256'],
+            'Different MSI companion sources')
+    name = 'immich-folder-watch-windows-' + facts['architecture']
+    installer = json.loads(archive.read('installer.spdx.json'))['packages'][0]
+    portable = json.loads(archive.read('portable.spdx.json'))['packages'][0]
+    require(installer['name'] == name + '-msi' and installer['versionInfo'] == facts['version']
+            and installer['checksums'] == [dict(algorithm='SHA256', checksumValue=facts['sha256'])]
+            and portable['name'] == name and portable['versionInfo'] == facts['revision'],
+            'Different MSI companion SPDX package')
+
+
 def check(directory, records, revision):
     """Compare both stages to the verified early project from candidate_receipt."""
     from candidate_packs import archive, member
@@ -113,13 +192,11 @@ def check(directory, records, revision):
     result = {}
     for arch, label in LABELS.items():
         linked, final = records['windows-linked-' + arch], records['private-rust-msi-' + label]
-        require(linked['run'] == final['run'] == source['run'], 'Different MSI workflow run')
+        payload = records['windows-payload-' + arch]
+        require(linked['run'] == final['run'] == payload['run'] == source['run'], 'Different MSI workflow run')
         with archive(directory, linked) as first, archive(directory, final) as last:
-            for package, names in ((first, {*LINKED, *ATTACHED}), (last, {*FINAL, 'SHA256SUMS'})):
-                require(set(package.namelist()) == names and all(
-                    item.orig_filename == item.filename and stat.S_IFMT(item.external_attr >> 16) in (0, stat.S_IFREG)
-                    and not item.external_attr & (0x08 | 0x10 | 0x40 | 0x400) for item in package.infolist()),
-                    'Unexpected MSI download members')
+            members(first, {*LINKED, *ATTACHED})
+            members(last, {*FINAL, 'SHA256SUMS'})
             hashes = {name: member(last, name) for name in FINAL}
             sums = ''.join(f'{value}  {name}\n' for name, value in hashes.items()).encode()
             require(last.read('SHA256SUMS') == sums, 'Different final MSI manifest')
@@ -130,9 +207,14 @@ def check(directory, records, revision):
             require(extra['LICENSE'] == license_text and all(digest(data) == hashes[name]
                                                              for name, data in extra.items()),
                     'Different MSI source directions or license')
+            facts = json.loads(build)
+            with archive(directory, payload) as package:
+                check_payload(package, facts)
+            with ZipFile(BytesIO(last.read('companion.zip'))) as companion:
+                check_companion(companion, facts)
             result[arch] = dict(revision=revision, sourceId=source['id'], msiSha256=hashes['prototype.msi'],
                                 buildSha256=hashes['build.json'],
-                                version=json.loads(build)['version'], directionsSha256=hashes['SOURCE.txt'],
+                                version=facts['version'], directionsSha256=hashes['SOURCE.txt'],
                                 licenseSha256=hashes['LICENSE'])
     return result
 
