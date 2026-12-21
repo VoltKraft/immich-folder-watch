@@ -151,17 +151,16 @@ the archived `workspace-sources.json` at `target`, `graph`,
 `normalBuildGraph`, `realtimeGraph` and `yamlInputs`. The last difference
 is the hash of `tools/rust-qa/yaml/prepare.py`. The Linux host
 projection does not certify the new Windows target graph.
-[Source verification](../../tools/rust-qa/workspace_sources.py) needs
-a reviewed graph for this target. The [VM consumer](../../tools/rust-qa/windows-local/workspace.py)
-requires MSVC and checks the manifest, compiler streams and source
-receipt. Bind the new target, paths, compiler, sources and `applyPeer`
-to their own verified receipt before using it. Preserve all original
+The [private producer](windows-workspace-kit-e2845a6c.md) now measures
+all five Windows graphs and binds the new target, paths, compiler,
+sources and `applyPeer` to its own receipts. The original [VM consumer](../../tools/rust-qa/windows-local/workspace.py)
+still requires MSVC and checks its manifest, compiler streams and source
+receipt. Preserve all original
 [Microsoft checks](microsoft-operator-e2845a6c.md#windows-test-files)
 and [source duties](source-duties-e2845a6c.md).
 
 **Not run** on Windows were DLL resolution, the 43 harnesses, the TLS
 peer, short-name cases and the release snapshot reader. Use the
-[Windows x64 procedure](candidate-e2845a6c.md#windows-x64) on a
-licensed isolated VM with synthetic inputs after the new receipt and
-runner are ready. The current procedure still expects the original
-ZIP. No transfer or redistribution is approved by this comparison.
+[separate guest runner](windows-workspace-guest-e2845a6c.md) on a
+licensed isolated VM with synthetic inputs. The [Windows x64 acceptance](candidate-e2845a6c.md#windows-x64)
+still expects the original ZIP. No transfer or redistribution is approved by this comparison.

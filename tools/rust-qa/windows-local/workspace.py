@@ -179,10 +179,14 @@ def build(output):
     build_harnesses(output, "workspace", ["cargo", "test", "--workspace", "--all-targets", "--frozen"], env)
 
 
-def run(archive, expected, output, suite="workspace", disposable_windows_user=False):
+def require_guest():
     native_architecture = runpy.run_path(str(ROOT / "tools/rust-qa/check-toolchain.py"))["native_architecture"]
     if os.environ.get("GITHUB_ACTIONS") or sys.platform != "win32" or native_architecture() != "x86_64":
         raise ValueError("Run the harnesses on the local Windows x64 VM")
+
+
+def run(archive, expected, output, suite="workspace", disposable_windows_user=False):
+    require_guest()
     expected = expected.removeprefix("sha256:")
     if not re.fullmatch("[0-9a-f]{64}", expected) or digest(archive) != expected:
         raise ValueError("The archive differs from the supplied Actions digest")
@@ -251,71 +255,85 @@ def run(archive, expected, output, suite="workspace", disposable_windows_user=Fa
                 shutil.copyfileobj(src, dst)
             if digest(root / name) != entry["sha256"]:
                 raise ValueError("The archived test binary does not match its receipt")
-        env = dict(os.environ, TEMP=tmp, TMP=tmp)
-        if suite == "workspace":
-            env["IFW_RUST_REQUIRE_WINDOWS_SHORT_NAME"] = "1"
-        results = {}
-        short_names = []
-        for name in rows:
-            log = output / (name + ".log")
-            handles = suite == "workspace" and rows[name]["target"] == "handles" and rows[name]["kind"] == ["test"]
-            with log.open("xb") as test_log:
-                try:
-                    rc = subprocess.run([root / name, *(["--show-output"] if handles else [])], cwd=root, env=env, stdout=test_log,
-                                        stderr=subprocess.STDOUT, timeout=300).returncode
-                except subprocess.TimeoutExpired:
-                    rc = 124
-            results[name] = {"exit": rc, "logSha256": digest(log), "counts": test_counts(log.read_bytes())}
-            if handles:
-                short_names.append(short_name_observations(log.read_text(encoding="utf-8", errors="replace")))
-        passed = (all(row["exit"] == 0 and row["counts"] is not None and row["counts"]["failed"] == 0
-                      for row in results.values())
-                  and any(row["counts"]["passed"] for row in results.values()))
-        result = {"revision": manifest["revision"], "archiveSha256": expected, "target": TARGET, "suite": suite,
-                  "platform": platform.platform(), "host": "local-vm", "passed": passed, "tests": results}
-        if suite == "workspace":
-            if len(short_names) != 1:
-                raise ValueError("Expected one native safe-fs handles test executable")
-            result["windowsDistinctShortName"] = short_names[0]
-            passed = passed and short_names[0]["verified"]
-            report = output / "product-snapshot.json"
-            log = output / "product-snapshot.log"
-            with log.open("xb") as snapshot_log:
-                try:
-                    rc = subprocess.run([sys.executable, "-B", ROOT / "tools/rust-qa/storage/product_snapshot.py",
-                                         "--reader", reader, "--output", report], env=env, stdout=snapshot_log,
-                                        stderr=subprocess.STDOUT, timeout=300).returncode
-                except subprocess.TimeoutExpired:
-                    rc = 124
-            result["productSnapshot"] = {"exit": rc, "logSha256": digest(log)}
-            if rc == 0:
-                result["productSnapshot"]["reportSha256"] = digest(report)
-            passed = passed and rc == 0
-            if "applyPeer" in manifest or any(row["target"] == "native_http" for row in rows.values()):
-                program = apply_program(stream)
-                if manifest.get("applyPeer") != {"program": program, "sources": apply_sources()}:
-                    raise ValueError("Application TLS sources differ from the native compiler checkout")
-                trials = [("applyHttpUntrusted", "apply-http-untrusted", "--system-untrusted")]
-                if disposable_windows_user:
-                    trials.append(("applyHttp", "apply-http", "--disposable-windows-user"))
-                else:
-                    result["applyHttp"] = "Deferred until the disposable Windows user can confirm trust."
-                peer = ROOT / "tools/rust-qa/config-validation/apply-connection/check.py"
-                for key, name, mode in trials:
-                    report_dir = output / name
-                    log_path = output / (name + ".log")
-                    with log_path.open("xb") as log:
-                        rc = subprocess.run([sys.executable, "-B", peer, "--binary", root / program,
-                                             "--sha256", manifest["binaries"][program]["sha256"],
-                                             "--output", report_dir, mode], env=env, stdout=log,
-                                            stderr=subprocess.STDOUT).returncode
-                    result[key] = {"exit": rc, "logSha256": digest(log_path)}
-                    if rc == 0:
-                        result[key]["reportSha256"] = digest(report_dir / "result.json")
-                    passed = passed and rc == 0
-            result["passed"] = passed
+        peer_program = None
+        if suite == "workspace" and ("applyPeer" in manifest or any(row["target"] == "native_http" for row in rows.values())):
+            program = apply_program(stream)
+            if manifest.get("applyPeer") != {"program": program, "sources": apply_sources()}:
+                raise ValueError("Application TLS sources differ from the native compiler checkout")
+            peer_program = program, manifest["binaries"][program]["sha256"]
+        result = exercise(root, output, rows, suite=suite, revision=manifest["revision"], expected=expected,
+                          target=TARGET, project=ROOT, peer_program=peer_program,
+                          disposable_windows_user=disposable_windows_user)
         (output / "result.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-    return 0 if passed else 1
+    return 0 if result["passed"] else 1
+
+
+def exercise(root, output, rows, *, suite, revision, expected, target, project, peer_program,
+             disposable_windows_user):
+    """Run verified harnesses in the local VM. Each archive format has its own admission checks."""
+    require_guest()
+    env = dict(os.environ, TEMP=str(root), TMP=str(root))
+    if suite == "workspace":
+        env["IFW_RUST_REQUIRE_WINDOWS_SHORT_NAME"] = "1"
+    results = {}
+    short_names = []
+    for name in rows:
+        log = output / (name + ".log")
+        handles = suite == "workspace" and rows[name]["target"] == "handles" and rows[name]["kind"] == ["test"]
+        with log.open("xb") as test_log:
+            try:
+                rc = subprocess.run([root / name, *(["--show-output"] if handles else [])], cwd=root, env=env, stdout=test_log,
+                                    stderr=subprocess.STDOUT, timeout=300).returncode
+            except subprocess.TimeoutExpired:
+                rc = 124
+        results[name] = {"exit": rc, "logSha256": digest(log), "counts": test_counts(log.read_bytes())}
+        if handles:
+            short_names.append(short_name_observations(log.read_text(encoding="utf-8", errors="replace")))
+    passed = (all(row["exit"] == 0 and row["counts"] is not None and row["counts"]["failed"] == 0
+                  for row in results.values())
+              and any(row["counts"]["passed"] for row in results.values()))
+    result = {"revision": revision, "archiveSha256": expected, "target": target, "suite": suite,
+              "platform": platform.platform(), "host": "local-vm", "passed": passed, "tests": results}
+    if suite == "workspace":
+        if len(short_names) != 1:
+            raise ValueError("Expected one native safe-fs handles test executable")
+        result["windowsDistinctShortName"] = short_names[0]
+        passed = passed and short_names[0]["verified"]
+        report = output / "product-snapshot.json"
+        log = output / "product-snapshot.log"
+        with log.open("xb") as snapshot_log:
+            try:
+                rc = subprocess.run([sys.executable, "-B", project / "tools/rust-qa/storage/product_snapshot.py",
+                                     "--reader", root / "snapshot_rows.exe", "--output", report], env=env, stdout=snapshot_log,
+                                    stderr=subprocess.STDOUT, timeout=300).returncode
+            except subprocess.TimeoutExpired:
+                rc = 124
+        result["productSnapshot"] = {"exit": rc, "logSha256": digest(log)}
+        if rc == 0:
+            result["productSnapshot"]["reportSha256"] = digest(report)
+        passed = passed and rc == 0
+        if peer_program:
+            program, program_sha256 = peer_program
+            trials = [("applyHttpUntrusted", "apply-http-untrusted", "--system-untrusted")]
+            if disposable_windows_user:
+                trials.append(("applyHttp", "apply-http", "--disposable-windows-user"))
+            else:
+                result["applyHttp"] = "Deferred until the disposable Windows user can confirm trust."
+            peer = project / "tools/rust-qa/config-validation/apply-connection/check.py"
+            for key, name, mode in trials:
+                report_dir = output / name
+                log_path = output / (name + ".log")
+                with log_path.open("xb") as log:
+                    rc = subprocess.run([sys.executable, "-B", peer, "--binary", root / program,
+                                         "--sha256", program_sha256,
+                                         "--output", report_dir, mode], env=env, stdout=log,
+                                        stderr=subprocess.STDOUT).returncode
+                result[key] = {"exit": rc, "logSha256": digest(log_path)}
+                if rc == 0:
+                    result[key]["reportSha256"] = digest(report_dir / "result.json")
+                passed = passed and rc == 0
+        result["passed"] = passed
+    return result
 
 
 if __name__ == "__main__":
