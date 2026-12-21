@@ -114,3 +114,31 @@ echo 'e44879d2e5f071c66aed132aff3fd7bdf9c286869d3080a3497514aa3026816e  mask.jso
 Native Windows compilation, binding and recipient use of this additional
 change have **not run**. Preserve actual modifications and notices for
 any authorized transfer under the [separate source obligations](wix-operator-e2845a6c.md#two-different-source-obligations).
+
+## Regenerate the remaining definitions
+
+The [generator](../../tools/rust-qa/prototype/msi/wix_sdk_bindings.py)
+obtains all eight names and values from Microsoft's published
+[windows-sys 0.61.2](https://github.com/microsoft/windows-rs/tree/32c3144490c016fe496a0aed769bce60987a2e9d/crates/libs/sys/src/Windows/Win32)
+under the [reviewed MIT option](cargo-license-decisions.md#fifth-review-of-13-archives).
+Authenticate the entire crate before reading the four Rust modules.
+The generator checks for a single decimal literal at each identifier,
+then emits the WiX compatibility declarations with the required types.
+It reads no Microsoft SDK header. Keep the upstream WiX credits, original
+header references and MS-RL. Retain the exact 1,141-byte Microsoft
+permission text alongside the changes and for any applicable copies.
+This use of the Rust bindings does not resolve prior transfers of SDK
+header text or license any other Microsoft tool, binary or resource.
+
+| Module under Win32 | Rust line | Input | WiX use |
+| --- | ---: | --- | --- |
+| System/Diagnostics/Debug | 1713 | FACILITY_WIN32 | Keep the unsigned 16-bit field in PatchInterop.cs metadata |
+| UI/WindowsAndMessaging | 3506, 3656 | USER_DEFAULT_SCREEN_DPI, WM_DPICHANGED | Preserve the dpiutil.h fallbacks for both DUtil and Burn |
+| UI/Shell | 4532 | PATHCCH_ALLOW_LONG_PATHS | Retain the path2utl.cpp guard. A preprocessor test cannot detect an enum member |
+| UI/Controls | 349, 350, 426, 2929 | BCM_SETNOTE, BCM_SETSHIELD, BS_COMMANDLINK, LWS_NOPREFIX | Keep the four thmutil.cpp guards and the long integer type for the button style |
+
+The reference header gates WM_DPICHANGED on WINVER at least 0x0601.
+Keep the existing 0x0600 compilation target. A matching SDK on one
+machine does not justify removing fallback behavior on another. Verify
+the edited inputs before compiling and compare actual object pairs
+and final images in the [diagnostic](wix-sdk-notices.md#hosted-comment-comparison).

@@ -22,10 +22,11 @@ HELPERS = {
 }
 UPSTREAM = '9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30'
 TEXTS = '4177110fafde8b6c805b6243bb638d585350322a43b0a62e25642768fedaa162'
-EDITED = '95bf699b541f2af1b78152db076ff74cbaee9d53a6ad312fb806b53ed8b402d7'
-# Independently computed over the original TAR members with only the three reviewed edits.
-EDITED_CONTENTS = 'cd28cae3715b7c4c47af574ca7ed61694a8165cf9c586c22bcc94c345bb047cd'
+EDITED = '929fa953f707ce462f7a176fc30223f52a5788e303dc426b579002dbd60f726c'
+# Independently computed over the original TAR members with only the six reviewed file edits.
+EDITED_CONTENTS = '79687a62b536e2e2d8ff01867ca7c29a5bbccda535065cdd8c8d1cc814007b48'
 NOTICE = '1e3f04dc8eeee0f139a152dfe12d2c06d4596121859a214a6ce023913b4961e3'
+WINDOWS_MIT = 'c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383'
 ICON = '141e7f84586d0fcf987560ed5d5aa5985caa4316d63886998d9c4c807509ad58'
 RESOURCE = 'eaa880aa657c889822aa74d0faefcd4c530bb3bc3de294c1f0c4ea8382559edc'
 # Computed separately over the original 1,029 TAR members, including the historical binary resource.
@@ -84,6 +85,8 @@ def selection(source, folder, edited=False):
             require(terms.is_dir() and not terms.is_symlink() and not terms.is_junction(), 'Missing source notices')
             for name in ('LICENSE.TXT', 'OSMFEULA.txt', 'SimpleJson.txt'):
                 checked(terms / name, NOTICE if name == 'SimpleJson.txt' else digest(z.read(name)))
+            require(checked(terms / 'windows-sys-MIT.txt', WINDOWS_MIT) == z.read('notices/windows-sys-MIT.txt'),
+                    'Different embedded windows-sys notice')
             files = {k: z.read(k) for k in z.namelist() if k.startswith('src/') or k in ('LICENSE.TXT', 'OSMFEULA.txt')}
         else:
             files = {name: z.read(name) for name in z.namelist()}

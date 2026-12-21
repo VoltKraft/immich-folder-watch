@@ -124,8 +124,9 @@ For [configuration notice diagnostics](docs/rust/wix-sdk-notices.md)
 check the three Framework configurations and both synthetic targets
 with `wix_sdk_notices.py`. For the [hosted comment comparison](docs/rust/wix-sdk-notices.md#hosted-comment-comparison)
 use `wix_sdk_comments.py` to reconstruct the [edited ZIP](docs/rust/wix-edited-texts.md)
-from public inputs, verify the three edits at compilation and compare
-fresh DUtil objects on all three targets. Keep the five additional
+from public inputs. Verify all six edited files, the [eight API values](docs/rust/wix-mask-review.md#regenerate-the-remaining-definitions)
+from windows-sys and its exact MIT notice. Compare four fresh DUtil
+objects on all three targets. Keep the five additional
 Microsoft inputs confined to the full layout. Distinguish the upstream
 TAR and both temporary subsets. Review the [remaining declarations](docs/rust/wix-mask-review.md)
 separately. Preserve the product builder and its pins

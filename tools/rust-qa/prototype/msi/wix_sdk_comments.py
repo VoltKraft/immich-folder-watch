@@ -12,6 +12,7 @@ if __name__ == '__main__':
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 import wix_header_trial as headers
 import wix_locale_trial as locale
+import wix_sdk_bindings as bindings
 import wix_sdk_notices as notices
 import wix_sdk_selection_trial as selection_trial
 from inventory import require, sha
@@ -20,11 +21,19 @@ sdk = notices.sdk
 mask = selection_trial.producer.mask
 ASSEMBLY = 'standard/WixToolset.Core.Native.dll'
 CS = Path(headers.PATCH.removeprefix('src/'))
-CPP = 'locutil.cpp'
+# dpiutil.h affects both dpiutil.cpp and thmutil.cpp. Burn is checked via its pinned final image.
+OBJECTS = ('locutil.obj', 'dpiutil.obj', 'path2utl.obj', 'thmutil.obj')
+
+
+def native_inputs():
+    pins = {headers.LOCALE: headers.RANGES[headers.LOCALE][4:6]}
+    for key in (bindings.DPI, bindings.PATH, bindings.THEME):
+        pins[key] = bindings.ORIGINAL[key], bindings.EDITED[key]
+    return pins
 
 
 def managed_inputs():
-    inputs = {ASSEMBLY: (CS, headers.RANGES[headers.PATCH][5])}
+    inputs = {ASSEMBLY: (CS, bindings.EDITED[headers.PATCH])}
     for target in ('standard', 'net6.0', 'net472'):
         inputs[target + '/WixToolset.Data.dll'] = (Path(mask.MASK.removeprefix('src/')), mask.EDITED)
     return inputs
@@ -35,7 +44,13 @@ def evidence(assemblies, objects, reduced, digest):
                for key, spec in headers.RANGES.items()}
     changes[mask.MASK] = dict(originalSha256=mask.ORIGINAL, editedSha256=mask.EDITED,
                               diagramLinesRemoved=11, tableLinesRemoved=len(mask.ROWS))
-    return dict(changes=changes, assemblies=assemblies, localeObjects=objects,
+    for key, pin in bindings.EDITED.items():
+        changes.setdefault(key, dict(originalSha256=bindings.ORIGINAL[key]))['editedSha256'] = pin
+    locale_objects = {arch: entries['locutil.obj'] for arch, entries in objects.items()}
+    native = {arch: {name: entries[name] for name in OBJECTS[1:]} for arch, entries in objects.items()}
+    return dict(changes=changes, assemblies=assemblies, localeObjects=locale_objects, nativeObjects=native,
+                windowsSys=dict(crateSha256=bindings.CRATE, mitSha256=bindings.MIT, constants=sum(map(len, bindings.SITES.values())),
+                                editedSha256=bindings.EDITED.copy()),
                 upstreamSha256=selection_trial.selected.UPSTREAM, editedTextsSha256=selection_trial.selected.EDITED,
                 contentsSha256=selection_trial.contents(reduced), sourceFiles=1029 if reduced else 1034,
                 subsetSha256=digest, editedArchiveUsed=True, productMsiBuilt=False, independentRecipient=False,
@@ -48,23 +63,32 @@ def verify(report, reduced):
     with selection_trial.selected.subset_identity(sdk, digest):
         files = notices.verify(report, reduced)
     edits = report['commentTrial']
-    objects = edits['localeObjects']
-    require(set(objects) == set(sdk.ARCHES), 'Expected all DUtil targets')
-    for pair in objects.values():
-        require(set(pair) == {'original', 'edited'} and notices.is_digest(pair['original'])
-                and pair['original'] == pair['edited'], 'Different DUtil objects')
-    require(len({p['edited'] for p in objects.values()}) == len(objects), 'Repeated target object')
+    locale_objects, native = edits['localeObjects'], edits.get('nativeObjects', {})
+    require(set(locale_objects) == set(native) == set(sdk.ARCHES), 'Expected all DUtil targets')
+    objects = {}
+    seen = set()
+    for arch in sdk.ARCHES:
+        require(set(native[arch]) == set(OBJECTS[1:]), 'Expected all DUtil object names')
+        objects[arch] = {'locutil.obj': locale_objects[arch], **native[arch]}
+        for pair in objects[arch].values():
+            require(set(pair) == {'original', 'edited'} and notices.is_digest(pair['original'])
+                    and pair['original'] == pair['edited'], 'Different DUtil objects')
+            require(pair['edited'] not in seen, 'Repeated target object')
+            seen.add(pair['edited'])
     outputs = {name: report['managed']['assemblies'][name]['sha256'] for name in managed_inputs()}
     expected = evidence(outputs, objects, reduced, digest)
-    require(notices.canonical(edits) == notices.canonical(expected), 'Different comment trial')
+    require(notices.canonical(edits) == notices.canonical(expected), 'Different source edit trial')
     return files
 
 
 class Compilers:
     """Observe the affected compiler calls in the pinned builder, without changing subprocess globally."""
     def __init__(self, baseline):
-        require(sha(baseline) == headers.RANGES[headers.LOCALE][4], 'Different DUtil baseline')
-        self.baseline = baseline
+        pins = native_inputs()
+        require(isinstance(baseline, dict) and baseline.keys() == pins.keys()
+                and all(sha(baseline[k]) == original for k, (original, _) in pins.items()),
+                'Different DUtil baseline')
+        self.baseline = baseline.copy()
         self.assemblies = {}
         self.objects = {}
 
@@ -90,26 +114,36 @@ class Compilers:
 
     def dutil(self, cwd, args, options):
         arch = cwd.parent.name.removeprefix('native-')
-        require(arch in sdk.ARCHES and arch not in self.objects and args.count(CPP) == 1
-                and '/c' in args and '/Brepro' in args and options['check'], 'Unexpected DUtil invocation')
-        source = cwd / CPP
-        obj = cwd / 'locutil.obj'
-        require(not obj.exists() and not obj.is_symlink(), 'Previous DUtil object')
-        edited_source = headers.checked(source, headers.RANGES[headers.LOCALE][5])
+        require(arch in sdk.ARCHES and arch not in self.objects
+                and all(args.count(name.replace('.obj', '.cpp')) == 1 for name in OBJECTS)
+                and '/Iinc' in args and '/D_WIN32_WINNT=0x0600' in args and '/c' in args
+                and '/Brepro' in args and options['check'], 'Unexpected DUtil invocation')
+        objects = {name: cwd / name for name in OBJECTS}
+        require(all(not p.exists() and not p.is_symlink() for p in objects.values()), 'Previous DUtil object')
+        pins = native_inputs()
+        paths = {k: cwd / k.removeprefix(mask.DUTIL) for k in pins}
+        edited = {k: headers.checked(path, pins[k][1]) for k, path in paths.items()}
         # Run the identical DUtil command twice at the same path. Only the second set goes to lib.exe.
         try:
-            source.write_bytes(self.baseline)
-            headers.checked(source, headers.RANGES[headers.LOCALE][4])
+            for key, path in paths.items():
+                path.write_bytes(self.baseline[key])
+                headers.checked(path, pins[key][0])
             subprocess.run(args, **options)
         finally:
-            source.write_bytes(edited_source)
-        original = locale.object_digest(obj.read_bytes(), arch)
-        obj.unlink()
-        headers.checked(source, headers.RANGES[headers.LOCALE][5])
+            for key, path in paths.items():
+                path.write_bytes(edited[key])
+        original = {name: locale.object_digest(obj.read_bytes(), arch) for name, obj in objects.items()}
+        for obj in objects.values():
+            obj.unlink()
+        for key, path in paths.items():
+            headers.checked(path, pins[key][1])
         result = subprocess.run(args, **options)
-        edited = locale.object_digest(obj.read_bytes(), arch)
-        require(original == edited, 'Different locutil.obj for ' + arch)
-        self.objects[arch] = dict(original=original, edited=edited)
+        pairs = {}
+        for name, obj in objects.items():
+            digest = locale.object_digest(obj.read_bytes(), arch)
+            require(original[name] == digest, 'Different ' + name + ' for ' + arch)
+            pairs[name] = dict(original=original[name], edited=digest)
+        self.objects[arch] = pairs
         return result
 
 

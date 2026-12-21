@@ -188,25 +188,29 @@ reconstructs the [edited ZIP](wix-edited-texts.md) in both disposable
 jobs. The [staging helper](../../tools/rust-qa/prototype/msi/wix_sdk_selection_trial.py)
 uses the pinned WiX TAR, LF reference and the MIT text from the same
 authenticated NETStandard.Library package used for compilation. It
-rechecks the original archives, the new ZIP and the three source notices.
+rechecks the original archives, the new ZIP and four source notices.
+It downloads the pinned [windows-sys crate](wix-mask-review.md#regenerate-the-remaining-definitions)
+from static.crates.io to regenerate eight compatibility constants.
 No QA archive or private transfer is an input.
 
 - Check the actual 1,029 compiler inputs including the separate icon
   and regenerated historical DTF resource. Only the full job adds five
   upstream paths for the three merge DLLs and two cubes. Its canonical
   path to SHA-256 map must hash to
-  `acb84dcae660558e1761a92aa118ce1071e79171c8bd2f5cea7bd797d59a1cbb`.
+  `1abdaf07fcb424e5ce1dd562247fc14ee9f37585d7977335db7559d927ad6b7d`.
   The top-level source digest identifies the temporary compressed subset.
   Require the separate `commentTrial` record with both archive identities,
   path count, content map and compiler observations.
 - Check the Roslyn response files and staged hashes for PatchInterop.cs
   in Core.Native and LockPermissionsSymbol.cs in all three Data builds.
   Match each fresh output to the pinned managed report.
-- For x86, x64 and ARM64 first substitute the original locutil.cpp
-  for a baseline DUtil compilation. Restore the edited input, check the
-  machine and code section of locutil.obj and delete the object. Repeat
-  with the same command in place. Require a fresh byte-identical object
-  before library creation. Record both hashes per target.
+- For x86, x64 and ARM64 first substitute the original locutil.cpp,
+  dpiutil.h, path2utl.cpp and thmutil.cpp for a baseline DUtil build.
+  Restore the edited inputs. Check the machine and code sections of
+  locutil.obj, dpiutil.obj, path2utl.obj and thmutil.obj. Delete these
+  objects and repeat the same command in place. Require four fresh
+  byte-identical objects before library creation. Record all pairs.
+  Verify Burn through the existing final image check.
 - Keep the configuration correction and existing SDK and fixture checks.
   Only two JSON files may leave each job. Never install the fixtures.
 

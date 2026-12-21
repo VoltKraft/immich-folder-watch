@@ -34,6 +34,9 @@ class SdkRecord(unittest.TestCase):
         for key in web:
             (self.area / key).write_bytes(key.encode())
         self.enterContext(patch.object(trial, 'WEB', web))
+        self.windows = 'source-notices/windows-sys-MIT.txt'
+        (self.area / self.windows).write_bytes(self.windows.encode())
+        self.enterContext(patch.object(trial, 'EDITED_NOTICES', {self.windows: sha(self.windows.encode())}))
         handoff = {'build.json': sha(b'receipt'), 'project.pack': sha(b'pack')}
         for path in (self.inputs / 'binding', self.private):
             (path / 'build.json').write_bytes(b'receipt')
@@ -228,7 +231,35 @@ class SdkRecord(unittest.TestCase):
             trial.preflight(self.mode, self.inputs, self.inputs, self.before)
         self.assertFalse(self.output.exists())
 
-    def test_project_and_source_terms_are_required_on_both_routes(self):
+    def test_windows_notice_required_only_for_edited_and_bound_to_supplement(self):
+        path = self.area / self.windows
+        path.unlink()
+        for route in ('whole', 'selected'):
+            self.route(route)
+            self.assertNotIn(self.windows, trial.notices(route))
+            trial.preflight(route, self.inputs, self.area, self.before)
+        self.route('edited')
+        with self.assertRaisesRegex(ValueError, 'regular file'):
+            trial.preflight('edited', self.inputs, self.area, self.before)
+        with self.assertRaisesRegex(ValueError, 'regular file'):
+            self.observe()
+        path.write_bytes(self.windows.encode())
+        self.observe()
+        self.assertTrue(self.check()['sdkReceiptMatched'])
+        with patch.object(trial, 'EDITED_NOTICES', {}), self.assertRaisesRegex(ValueError, 'supplement'):
+            self.check()
+
+    def test_windows_notice_cannot_serve_as_trial_notes_on_either_host(self):
+        self.replace_notes((self.area / self.windows).read_bytes())
+        for route in ('whole', 'selected', 'edited'):
+            self.route(route)
+            with self.subTest(route=route), self.assertRaisesRegex(ValueError, 'separate'):
+                self.observe()
+            with self.assertRaisesRegex(ValueError, 'separate'):
+                self.check()
+        self.assertFalse(self.output.exists())
+
+    def test_project_and_source_terms_are_required_on_all_routes(self):
         for route in ('whole', 'selected', 'edited'):
             self.route(route)
             for key in trial.notices(route):

@@ -125,7 +125,9 @@ class SourceTermsTests(unittest.TestCase):
                 item = tarfile.TarInfo(terms.WIX_PREFIX + key)
                 item.size = len(raw)
                 archive.addfile(item, BytesIO(raw))
-        edited = originals | {'notices/SimpleJson.txt': header + mit}
+        self.windows = b'Windows bindings MIT notice\n'
+        self.enterContext(patch.object(terms, 'EDITED_TERMS', {'windows-sys-MIT.txt': terms.digest(self.windows)}))
+        edited = originals | {'notices/SimpleJson.txt': header + mit, 'notices/windows-sys-MIT.txt': self.windows}
         for route, data in [('whole', buffer.getvalue()), ('selected', package(originals)), ('edited', package(edited))]:
             name, _ = terms.SOURCES[route]
             (inputs / name).write_bytes(data)
@@ -136,6 +138,8 @@ class SourceTermsTests(unittest.TestCase):
         expected = self.files.copy()
         if route == 'whole':
             expected['Apache-2.0.txt'] = self.apache
+        if route == 'edited':
+            expected['windows-sys-MIT.txt'] = self.windows
         self.assertEqual(terms.source_terms(route, self.area), len(expected))
         self.assertEqual({p.name: p.read_bytes() for p in self.output.iterdir()}, expected)
         with self.assertRaises(FileExistsError):
@@ -155,13 +159,27 @@ class SourceTermsTests(unittest.TestCase):
         name, _ = terms.SOURCES['edited']
         original = (self.area / 'inputs' / name).read_bytes()
         bad = package({**{k: b'bad' for k in ('LICENSE.TXT', 'OSMFEULA.txt', terms.SIMPLE)},
-                       'notices/SimpleJson.txt': b'wrong'})
+                       'notices/SimpleJson.txt': b'wrong', 'notices/windows-sys-MIT.txt': self.windows})
         (self.area / 'inputs' / name).write_bytes(bad)
         with patch.dict(terms.SOURCES, edited=(name, terms.digest(bad))):
             with self.assertRaisesRegex(ValueError, 'embedded'):
                 terms.source_terms('edited', self.area)
         (self.area / 'inputs' / name).write_bytes(original)
         self.verify('edited')
+
+    def test_edited_refuses_missing_or_changed_windows_notice_before_writing(self):
+        name, _ = terms.SOURCES['edited']
+        path = self.area / 'inputs' / name
+        member = 'notices/windows-sys-MIT.txt'
+        with ZipFile(path) as tree:
+            remaining = {key: tree.read(key) for key in tree.namelist() if key != member}
+        for change, error in [({}, 'Missing'), ({member: self.windows.rstrip()}, 'Different WiX')]:
+            data = package(remaining | change)
+            path.write_bytes(data)
+            with self.subTest(error=error), patch.dict(terms.SOURCES, edited=(name, terms.digest(data))):
+                with self.assertRaisesRegex(ValueError, error):
+                    terms.source_terms('edited', self.area)
+                self.assertFalse(self.output.exists())
 
     def test_selected_compares_existing_copy(self):
         self.verify('selected')

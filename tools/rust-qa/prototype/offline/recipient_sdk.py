@@ -37,6 +37,9 @@ NOTICES = {
     'source-notices/OSMFEULA.txt': 'a992056365937ddea181a39c8204dfdc0ae664be356a00a0746df79d7b64283e',
     'source-notices/SimpleJson.txt': '1e3f04dc8eeee0f139a152dfe12d2c06d4596121859a214a6ce023913b4961e3',
 }
+EDITED_NOTICES = {
+    'source-notices/windows-sys-MIT.txt': 'c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383',
+}
 WEB = {
     'source-notices/Apache-2.0.txt': 'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30',
     'source-notices/bootstrap-3.4.1.txt': 'f2bc4d83a3c6e3733a229ff8039eba3ef481ea097323c5d0642107df857db4dc',
@@ -46,13 +49,16 @@ SELECTION = {
     'wix_sources.py': 'c1982874f0ee19fdb19ccf48cd3d4228c163b4dade81c75642ebcf1d04862d1e',
     'wix_sdk_selected.py': 'bc5ea2bb1b3b819cbfdbfc4b3e1877c61b14010796e4835ccaeba6c10c3f05f8',
 }
-EDITED_READER = 'c0d72259cdd90e11c35dca4d4de7d03a034bee360c6afb97123e2c6c6dbde344'
-# Deny only as trial notes. Verify 3bec7a73 evidence with that checkout's own readers.
+EDITED_READER = 'bb9872e8559a35fbc7c09f9bacc2b194ec89610292b3d9e75065f029d3c462a8'
+# Deny only as trial notes. Verify archived evidence with the readers from its own checkout.
 RETIRED_READERS = {
+    'c0d72259cdd90e11c35dca4d4de7d03a034bee360c6afb97123e2c6c6dbde344',  # 9d516c65 wix_sdk_selected.py
+    'e19307bbd7ae87bc42c4a2cc1af7f3649eb035f2ebad13ff4a1aab2a3d279f65',  # 9d516c65 recipient_sdk.py
     'a3ea221cc5763dfcae15e529ce305bb1c6688baf8a8a584b1ccc5d957558d60e',  # wix_sdk_selected.py
     'a14bc6062368e4733a1cfad6494f09cfa3cfb1fadb7a4d80bbf83774e7c75a2a',  # recipient_sdk.py
 }
 RETIRED_EDITED_PREVIEWS = {
+    '8f6e5ed03c7a895980295a509f8ba11c1d92ea757bc1a10efc731ef995e63e77',
     '6d6d2d4847de4247e4e7a75152cd2a9510a2f66f72d404c03f0ae39587573729',
 }
 # The two staged guest readers and their exact media or installed reports.
@@ -63,13 +69,13 @@ HOST_CHECKS = {
     'vs': '1128ba1cba8ad6b8818abca35a35da4f7601dd4ca95cea3f0225d8ba9b892c56',
 }
 INPUTS = {
-    'edited': '700c4c28e316be290a3a5b0a64755f57e0a37b0314e69774996435f9e22d702e',
+    'edited': '930ed490c769cbf6800f970f5435b665a3f16d9a3b8acd1cdbcc5ccbfae0651e',
     'whole': '229e23b941f6c47252019ec47573d4cbe37f6a87a09071035f75fb42cd94ef17',
     'selected': 'ffaaf2a882c5e825fe0f590380319ae635f6eda2a59aa5a2ac079df27fa6d435',
 }
 # SDK preflights without the per-host source compression digest.
 PREVIEW = {
-    'edited': '8f6e5ed03c7a895980295a509f8ba11c1d92ea757bc1a10efc731ef995e63e77',
+    'edited': 'a2c2685ef89f0cb52db560fe2a3e155a6bd0bff5d76431d2f025b1974eb76c35',
     'whole': '341944427e8a16ecced2a398f7149ee5c8d88603b58b64e242abc4b5f42999c0',
     'selected': '046dcd481dfff910886ade45e866247b4c629b2e7a8610283685853ee7f586fc',
 }
@@ -97,6 +103,8 @@ def separate(*paths):
 
 
 def notices(route):
+    if route == 'edited':
+        return NOTICES | EDITED_NOTICES
     return NOTICES | WEB if route == 'whole' else NOTICES
 
 
@@ -184,7 +192,7 @@ def copied_report(log):
 def public_record(record, log):
     notes = public.notes_digest(log)
     require(not copied_report(log), 'Keep trial notes separate from SDK reports')
-    require(notes not in {MSI, SDK, TAR, *NOTICES.values(), *WEB.values(),
+    require(notes not in {MSI, SDK, TAR, *NOTICES.values(), *WEB.values(), *EDITED_NOTICES.values(),
                           *TOOLS.values(), *SELECTION.values(), EDITED_READER, *RETIRED_READERS,
                           *HOST_CHECKS.values(), digest(Path(__file__)),
                           *public.PUBLIC[ID].values()}, 'Keep trial notes separate')

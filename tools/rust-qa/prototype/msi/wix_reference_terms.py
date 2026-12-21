@@ -49,7 +49,7 @@ NOTICES = {
 WIX_PREFIX = 'wix-b3f340393117094a75ea8ced77f2357e4aa095e7/'
 SOURCES = {
     'whole': ('wix.tar.gz', '9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30'),
-    'edited': ('texts-edited.zip', '95bf699b541f2af1b78152db076ff74cbaee9d53a6ad312fb806b53ed8b402d7'),
+    'edited': ('texts-edited.zip', '929fa953f707ce462f7a176fc30223f52a5788e303dc426b579002dbd60f726c'),
     'selected': ('texts-originals.zip', '4177110fafde8b6c805b6243bb638d585350322a43b0a62e25642768fedaa162'),
 }
 SIMPLE = 'src/api/wix/WixToolset.Data/Json/SimpleJson.cs'
@@ -60,6 +60,9 @@ WEB_TERMS = {
     'bootstrap-4.3.1.txt': 'eaf003ef9d4321de625381657eaa69e0093fa6ab00c0201e3fd4847dd9878461',
 }
 STANDARD = 'inputs/netstandard.library.2.0.3.nupkg'
+EDITED_TERMS = {
+    'windows-sys-MIT.txt': 'c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383',
+}
 SOURCE_TERMS = {
     'LICENSE.TXT': 'dfdf2048787635215a6baf3b9d461dee89a2904d246787258a44f072a98d4786',
     'OSMFEULA.txt': 'a992056365937ddea181a39c8204dfdc0ae664be356a00a0746df79d7b64283e',
@@ -91,8 +94,14 @@ def source_terms(route, area):
     else:
         with ZipFile(raw) as tree:
             files = {key: tree.read(key) for key in members}
-            if route == 'edited' and digest(tree.read('notices/SimpleJson.txt')) != SOURCE_TERMS['SimpleJson.txt']:
-                raise ValueError('Different embedded SimpleJson notice')
+            if route == 'edited':
+                for key in ('SimpleJson.txt', *EDITED_TERMS):
+                    member = 'notices/' + key
+                    if tree.namelist().count(member) != 1:
+                        raise ValueError('Missing or repeated embedded notice ' + key)
+                    files[key] = tree.read(member)
+                if digest(files['SimpleJson.txt']) != SOURCE_TERMS['SimpleJson.txt']:
+                    raise ValueError('Different embedded SimpleJson notice')
     with ZipFile(BytesIO(checked(area / STANDARD, SUPPORT[STANDARD]))) as package:
         mit = package.read('LICENSE.TXT')
     header, marker, _ = files.pop(SIMPLE).partition(b'// VERSION:')
@@ -103,7 +112,8 @@ def source_terms(route, area):
             if not files.pop(key).startswith(header + marker):
                 raise ValueError('Different internal SimpleJson attribution')
     files['SimpleJson.txt'] = header + mit[mit.index(b'Permission is hereby granted'):]
-    if {key: digest(data) for key, data in files.items()} != SOURCE_TERMS:
+    expected = SOURCE_TERMS | EDITED_TERMS if route == 'edited' else SOURCE_TERMS
+    if {key: digest(data) for key, data in files.items()} != expected:
         raise ValueError('Different WiX source terms')
     if route in ('selected', 'edited'):
         checked(area / 'inputs/SimpleJson.txt', SOURCE_TERMS['SimpleJson.txt'])

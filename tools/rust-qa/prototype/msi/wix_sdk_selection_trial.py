@@ -12,7 +12,7 @@ from inventory import require, sha
 sdk = notices.sdk
 upstream = producer.upstream
 selected = producer.selected
-FULL = 'acb84dcae660558e1761a92aa118ce1071e79171c8bd2f5cea7bd797d59a1cbb'
+FULL = '1abdaf07fcb424e5ce1dd562247fc14ee9f37585d7977335db7559d927ad6b7d'
 
 
 def contents(reduced):
@@ -32,19 +32,21 @@ def prepare(source, standard, root, reduced):
         upstream.recover(source, root / 'MIT.txt', root / 'originals')
     folder = root / 'inputs'
     edited = folder / 'texts-edited.zip'
-    producer.prepare(root / 'originals/texts.zip', edited)
+    with sdk.urlopen(producer.bindings.URL, timeout=90) as response:
+        producer.prepare(root / 'originals/texts.zip', edited, response.read())
     with ZipFile(edited) as archive:
         sdk.put(folder / 'SimpleJson.txt', archive.read('notices/SimpleJson.txt'))
     terms.source_terms('edited', root)
 
-    paths = {upstream.source.ICON, producer.headers.LOCALE}
+    originals = {producer.headers.LOCALE, producer.bindings.DPI, producer.bindings.PATH, producer.bindings.THEME}
+    paths = originals | {upstream.source.ICON}
     if not reduced:
         paths.add('src/wix/wixnative/Win32/mergemod.dll')
         for arch in sdk.ARCHES:
             paths.update(sdk.copied_inputs(arch).values())
     with tarfile.open(fileobj=sdk.original(source, selected.UPSTREAM), mode='r:gz') as tree:
         extra = upstream.originals(tree, paths)
-    baseline = extra.pop(producer.headers.LOCALE)
+    baseline = {name: extra.pop(name) for name in originals}
     sdk.put(folder / 'stub.ico', extra.pop(upstream.source.ICON))
     files = selected.selection(upstream.source, folder, True)
     require(len(extra) == (0 if reduced else 5) and not extra.keys() & files.keys(), 'Unexpected SDK extras')
