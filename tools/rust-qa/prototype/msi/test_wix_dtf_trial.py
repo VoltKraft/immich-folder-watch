@@ -25,6 +25,29 @@ class DtfTrial(unittest.TestCase):
         self.assertEqual(struct.unpack_from('<III', data, 157), (2, 0, 0))
         self.assertEqual(struct.unpack_from('<I', data, 176), (len(data),))
 
+    def test_restoration_requires_original_source_and_exact_table(self):
+        with patch.object(trial.source, 'error_table') as encode:
+            with self.assertRaisesRegex(ValueError, 'message source'):
+                trial.restored_table(b'changed')
+            encode.assert_not_called()
+            with patch.object(trial, 'MESSAGES', trial.sha(b'fixture')), patch.object(trial, 'RESTORED', trial.sha(b'table')):
+                for result in [(395, b'table'), (396, b'changed')]:
+                    encode.return_value = result
+                    with self.assertRaisesRegex(ValueError, 'regenerated DTF table'):
+                        trial.restored_table(b'fixture')
+                encode.return_value = (396, b'table')
+                self.assertEqual(trial.restored_table(b'fixture'), b'table')
+
+    def test_regenerated_table_cannot_enter_guest_trial(self):
+        with self.assertRaisesRegex(ValueError, 'offline comparison only'):
+            trial.managed_trial(None, None, None, None, None, ('shell',), messages=Path('Errors.txt'))
+
+    def test_regenerated_and_empty_assembly_pins_are_separate(self):
+        for value, restored in [(trial.ASSEMBLY, True), (trial.RESTORED_ASSEMBLY, False)]:
+            data = {'assemblies': {'standard/' + trial.DTF: {'sha256': value}}}
+            with self.assertRaisesRegex(ValueError, 'Different DTF assembly'):
+                trial.compare(data, {}, restored=restored)
+
     def test_guest_refuses_non_windows_host(self):
         with patch.object(trial.sys, 'platform', 'linux'), self.assertRaisesRegex(ValueError, 'VM'):
             trial.guest(None, None, None, None, None)
@@ -171,9 +194,12 @@ class DtfTrial(unittest.TestCase):
                 run.assert_not_called()
                 self.assertEqual((trial.offline.FRAMEWORK, trial.offline.CROSS_REFERENCES), old)
                 (refs / names[1]).write_bytes(b'other')
-                run.side_effect = lambda *args: trial.offline.CROSS_REFERENCES
+                run.side_effect = lambda *args, **kwargs: trial.offline.CROSS_REFERENCES
                 self.assertEqual(trial.build_sdk(None, None, None, root), selected.LINUX_REFERENCE_MAP)
                 self.assertEqual(run.call_args.args[-1], refs)
+                self.assertIsNone(run.call_args.kwargs['messages'])
+                trial.restore_sdk(None, None, None, root, Path('Errors.txt'))
+                self.assertEqual(run.call_args.kwargs['messages'], Path('Errors.txt'))
                 self.assertEqual((trial.offline.FRAMEWORK, trial.offline.CROSS_REFERENCES), old)
 
     def test_corrected_cli_rejects_different_manifest(self):

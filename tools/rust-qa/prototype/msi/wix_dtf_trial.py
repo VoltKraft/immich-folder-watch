@@ -1,4 +1,4 @@
-"""Rebuild only managed WiX components with an empty DTF message table. Optional DTF tests on the local VM."""
+"""Rebuild only managed WiX components with an empty or regenerated DTF message table. Optional DTF tests on the local VM."""
 import argparse
 import json
 import os
@@ -22,6 +22,10 @@ canonical = sdk.binding.canonical
 ORIGINALS = '754425a1acf925b20bcd9ad8f3575802c640b73689b2ba4164bcddff0d31be4b'
 NOTICE = '1e3f04dc8eeee0f139a152dfe12d2c06d4596121859a214a6ce023913b4961e3'
 EMPTY = 'a3237a994521c1904b0367691fdafc8b4b309371b845157bd149f27b53849d76'
+MESSAGES = '82a682a5a264995dbcaae7562d76ae7abd9e8a6b2c1e8e15b7cea089faf0bb64'
+RESTORED = '5bd6452df9025f25a41a908aabc1aad49daaafdd1aa8d36584a0c86f381ea769'
+RESTORED_ASSEMBLY = 'dd0b4962c3a2db12ad657667801cdfa08724ec7bfc8d0bb83a8a646f85211779'
+RESTORED_LAYOUT = '335a7535b0acc56cefb39136baed5345a08e4026d7fd8ed57ba98e18bff771c5'
 DTF = 'WixToolset.Dtf.WindowsInstaller.dll'
 ASSEMBLY = '15bc73a9b4bc4ecc88fdc296b009570c10308947e9c41522edd7dd6b1d3235df'
 CORRECTED = '761cd4fe9d4d48fdea36db548f2473b8a4d2021d202c520580aaf9fdba3a8b4e'
@@ -95,7 +99,14 @@ def publish(files, notice, output):
     return dict(texts=len(files), sha256=ORIGINALS)
 
 
-def stage(originals, root):
+def restored_table(text):
+    require(sha(text) == MESSAGES, 'Different DTF message source')
+    count, table = source.error_table(text)
+    require(count == 396 and sha(table) == RESTORED, 'Different regenerated DTF table')
+    return table
+
+
+def stage(originals, root, messages=None):
     with ZipFile(sdk.original(originals, ORIGINALS)) as archive:
         check_notice(originals)
         files = {k: archive.read(k) for k in archive.namelist()}
@@ -114,8 +125,13 @@ def stage(originals, root):
     sdk.text.prepare(root)
     sdk.put(root / 'wix.exe.config', files[source.CONFIG])
     sdk.put(root / 'wix.exe.manifest', files[cli.MANIFEST])
-    count, table = source.error_table(b'')
-    require(count == 0 and sha(table) == EMPTY, 'Unexpected empty resource')
+    if messages is None:
+        count, table = source.error_table(b'')
+        require(count == 0 and sha(table) == EMPTY, 'Unexpected empty resource')
+    else:
+        text = messages.read_bytes()
+        table = restored_table(text)
+        sdk.put(root / 'Errors.txt', text)
     sdk.put(root / 'Errors.resources', table)
     return files[source.CONFIG]
 
@@ -141,10 +157,10 @@ def sdk_notices(inputs, layout):
     require(not spans, 'Missing SDK notice reads')
 
 
-def compare(report, files, references=offline.CROSS_REFERENCES):
+def compare(report, files, references=offline.CROSS_REFERENCES, *, restored=False):
     assemblies = report['assemblies'].copy()
     changed = assemblies.pop('standard/' + DTF)['sha256']
-    require(changed == ASSEMBLY, 'Different DTF assembly')
+    require(changed == (RESTORED_ASSEMBLY if restored else ASSEMBLY), 'Different DTF assembly')
     require(len(assemblies) == 25 and canonical(assemblies) == ASSEMBLIES, 'Other managed outputs changed')
     require(canonical(report['references']) == references
             and canonical(report['bindings']) == offline.BINDINGS, 'Different references or bindings')
@@ -155,7 +171,7 @@ def compare(report, files, references=offline.CROSS_REFERENCES):
     return changed
 
 
-def check_resources(root, dotnet):
+def check_resources(root, dotnet, *, restored=False):
     """Compile a metadata reader with the same references as the pinned SDK inspection tool."""
     host = dotnet / ('dotnet.exe' if os.name == 'nt' else 'dotnet')
     compiler = dotnet / 'sdk/10.0.401/Roslyn/bincore/csc.dll'
@@ -163,12 +179,14 @@ def check_resources(root, dotnet):
     subprocess.run([host, compiler, '-nologo', '-noconfig', '-nostdlib+', '-target:exe', '-out:check.dll',
                     '@refs.rsp', helper], cwd=root, check=True, stdout=sys.stderr, timeout=120)
     sdk.put(root / 'check.runtimeconfig.json', (root / 'refs.runtimeconfig.json').read_bytes())
-    subprocess.run([host, 'check.dll', root / 'standard' / DTF, root / 'Errors.resources'],
-                   cwd=root, check=True, timeout=60)
+    args = [host, 'check.dll', root / 'standard' / DTF, root / 'Errors.resources']
+    if restored:
+        args.append(root / 'Errors.txt')
+    subprocess.run(args, cwd=root, check=True, timeout=60)
 
 
-def check_direct(files):
-    require(canonical(files) == CORRECTED, 'Different corrected managed layout')
+def check_direct(files, *, restored=False):
+    require(canonical(files) == (RESTORED_LAYOUT if restored else CORRECTED), 'Different corrected managed layout')
     prefix = 'tools/net472/x64/'
     host = {k.removeprefix(prefix): v for k, v in files.items() if k.startswith(prefix)}
     reference = json.load(sdk.original(upstream.REFERENCE, upstream.PIN))['originalHost']
@@ -186,19 +204,27 @@ def compare_direct(managed, direct):
     return dict(matched=len(alternative), excluded='wixnative.exe', independentRecipient=False)
 
 
-def build(originals, inputs, windows, linux, framework):
+def build(originals, inputs, windows, linux, framework, *, messages=None):
     require(sys.platform == 'linux', 'Use the Linux managed comparison host')
     for name, expected in offline.FRAMEWORK.items():
         require(offline.digest(framework / name) == expected, 'Different framework reference')
-    return managed_trial(originals, inputs, windows, linux, framework)
+    return managed_trial(originals, inputs, windows, linux, framework, messages=messages)
 
 
 def build_sdk(originals, inputs, windows, linux):
+    return linux_trial(originals, inputs, windows, linux, None)
+
+
+def restore_sdk(originals, inputs, windows, linux, messages):
+    return linux_trial(originals, inputs, windows, linux, messages)
+
+
+def linux_trial(originals, inputs, windows, linux, messages):
     """Use the verified Linux reference pair without separate MSBuild packages."""
     from wix_sdk_selected import LINUX_REFS, LINUX_REFERENCE_MAP
 
     with patch.multiple(offline, FRAMEWORK=LINUX_REFS, CROSS_REFERENCES=LINUX_REFERENCE_MAP):
-        result = build(originals, inputs, windows, linux, linux / 'sdk/10.0.401/ref')
+        result = build(originals, inputs, windows, linux, linux / 'sdk/10.0.401/ref', messages=messages)
     print('Linux SDK reference map SHA-256', LINUX_REFERENCE_MAP, file=sys.stderr)
     return result
 
@@ -211,11 +237,13 @@ def guest(originals, inputs, dotnet, vs, pwsh):
     return managed_trial(originals, inputs, dotnet, dotnet, vs / 'MSBuild/Current/Bin', (desktop, pwsh))
 
 
-def managed_trial(originals, inputs, windows, host, framework, shells=()):
+def managed_trial(originals, inputs, windows, host, framework, shells=(), *, messages=None):
+    restored = messages is not None
+    require(not restored or not shells, 'Regenerated messages are for offline comparison only')
     with TemporaryDirectory() as temp:
         root = Path(temp)
         layout = root / 'layout'
-        config = stage(originals, root)
+        config = stage(originals, root, messages)
         sdk_notices(inputs, layout)
         if not shells:
             sdk.put(root / 'default.manifest', offline.default_manifest(windows))
@@ -225,15 +253,19 @@ def managed_trial(originals, inputs, windows, host, framework, shells=()):
             return {p.relative_to(layout).as_posix(): offline.digest(p) for p in layout.rglob('*') if p.is_file()}
 
         files = inventory()
-        changed = compare(report, files, WINDOWS_REFS if shells else offline.CROSS_REFERENCES)
-        check_resources(root, host)
+        changed = compare(report, files, WINDOWS_REFS if shells else offline.CROSS_REFERENCES, restored=restored)
+        check_resources(root, host, restored=restored)
         notices.restore(layout, config)
         corrected = inventory()
         require({k for k in files if files[k] != corrected[k]} == set(notices.CONFIGS), 'Unexpected notice changes')
-        result = dict(originals=ORIGINALS, cliFiles=check_direct(corrected), emptyResource=EMPTY,
+        result = dict(originals=ORIGINALS, cliFiles=check_direct(corrected, restored=restored),
                       dtf=changed, unchangedAssemblies=25, unchangedPathsBeforeNoticeRepair=159,
                       correctedLayout=canonical(corrected), sdkBuilt=False, independentRecipient=False,
                       productMsiBuilt=False, distributionApproved=False)
+        if restored:
+            result.update(messageSource=MESSAGES, restoredResource=RESTORED, verifiedMessages=396)
+        else:
+            result['emptyResource'] = EMPTY
         if shells:
             script = Path(__file__).with_name('wix_dtf_guest.ps1').resolve()
             observations = []
@@ -254,6 +286,7 @@ if __name__ == '__main__':
     commands = parser.add_subparsers(required=True)
     for func, names in [(prepare, 'archive selection output'), (acquire, 'license_file output'),
                         (build, 'originals inputs windows linux framework'), (build_sdk, 'originals inputs windows linux'),
+                        (restore_sdk, 'originals inputs windows linux messages'),
                         (guest, 'originals inputs dotnet vs pwsh'), (compare_direct, 'managed direct')]:
         command = commands.add_parser(func.__name__)
         command.set_defaults(run=func)

@@ -22,5 +22,16 @@ if (!bytes.SequenceEqual(File.ReadAllBytes(args[1])))
     throw new InvalidDataException("Embedded resource differs");
 
 using var entries = new ResourceSet(new MemoryStream(bytes));
-if (entries.GetEnumerator().MoveNext() || entries.GetString("2864") != null || entries.GetString("0000") != null)
-    throw new InvalidDataException("Unexpected message");
+if (args.Length == 2)
+{
+    if (entries.GetEnumerator().MoveNext() || entries.GetString("2864") != null || entries.GetString("0000") != null)
+        throw new InvalidDataException("Unexpected message");
+}
+else
+{
+    var messages = File.ReadLines(args[2]).Where(line => line.Length > 0 && !line.StartsWith(';'))
+        .Select(line => line.Split('=', 2)).ToDictionary(pair => pair[0], pair => pair[1]);
+    if (messages.Count != 396 || entries.Cast<System.Collections.DictionaryEntry>().Count() != messages.Count ||
+        entries.GetString("0000") != null || messages.Any(pair => entries.GetString(pair.Key) != pair.Value))
+        throw new InvalidDataException("Different regenerated messages");
+}
