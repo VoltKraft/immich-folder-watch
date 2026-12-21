@@ -47,7 +47,12 @@ original SDK. Preserve its modified source recipe and third-party
 requirements. The expected MSI digest is supplied externally. The
 [recipient comparison](recipient-record-e2845a6c.md#public-reconstruction-records)
 checks the public payload independently of the original seven records.
-Keep the SDK identity, native binding and operator evidence separate.
+The MSI profile also checks the four binding inputs and compares the
+received installer with the reported output. Neither the 26-file
+profile nor the original MSI digest identifies the SDK actually run.
+Keep the [179-file SDK comparison](wix-sdk-offline-e2845a6c.md),
+both native binding logs and operator evidence separately. Do not
+substitute the 193-file diagnostic SDK for the original product build.
 
 The [offline reconstruction of the product SDK](wix-sdk-offline-e2845a6c.md)
 reproduced all 26 managed results and 161 of 179 payload paths.

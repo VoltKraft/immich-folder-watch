@@ -170,7 +170,16 @@ access or hosting changes and at the expiry of each binary and source.
 Keep [actual recipient records](recipient-record-e2845a6c.md) private.
 For public reconstruction [capture the full input profile](recipient-record-e2845a6c.md#public-reconstruction-records)
 including acquisition records and the fresh Windows compiler receipts.
-No independent third-party trial or historical cure is recorded here.
+An x64 MSI recipient needs no separate portable download. Reconstruct
+the payload from source, keep all 26 comparison files and record the
+actual native build. Retain the [WiX inputs and changes](wix-operator-e2845a6c.md#two-different-source-obligations),
+[compiler preparation](windows-recipient-e2845a6c.md#prepare-native-rust-from-two-public-files)
+and [host permissions](microsoft-operator-e2845a6c.md#hosted-use-and-local-reproduction)
+separately. A matched record omits these and cannot serve as a source
+offer. A fresh anonymous checkout of `af3ba14e` and `e2845a6c` passed
+Git integrity checks, the internal MSI control and the disconnected
+Flatpak import. No independent third-party trial or historical cure is
+recorded here.
 
 ## Stage the filtered inputs together
 
