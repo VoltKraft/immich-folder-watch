@@ -42,12 +42,16 @@ def checked(path, expected):
     return data
 
 
-def member(data, kind, name):
+def extract(data, kind, name):
     # Explicit Compound mode keeps 7-Zip from silently descending into an MSI cabinet.
     with tempfile.TemporaryDirectory() as area:
         file = Path(area) / 'input.bin'
         file.write_bytes(data)
-        result = subprocess.check_output(['7z', 'x', '-so', '-spd', '-t' + kind, file, '--', name], timeout=60)
+        return subprocess.check_output(['7z', 'x', '-so', '-spd', '-t' + kind, file, '--', name], timeout=60)
+
+
+def member(data, kind, name):
+    result = extract(data, kind, name)
     require(result.startswith(b'MZ'), f'Expected action image in {name}')
     return result
 
