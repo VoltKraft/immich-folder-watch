@@ -59,8 +59,8 @@ including 25 unchanged assemblies, 396 verified DTF messages and
 warnings remained. No source ZIP, product, hosted build or historical
 record changed in that trial.
 
-The subsequent [edited archive](wix-edited-texts.md) at `9d516c65`
-integrates this omission alongside both earlier edits. It keeps all
+The three-file archive at `9d516c65` integrated this omission alongside
+both earlier edits. It kept all
 eight other reviewed rows, including the three identical definitions.
 Review their scope, the remaining declarations and all earlier copies
 separately. Its [Windows diagnostic](wix-sdk-notices.md#hosted-comment-comparison)

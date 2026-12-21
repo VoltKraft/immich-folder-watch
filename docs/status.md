@@ -1,5 +1,36 @@
 # Project Status
 
+## WiX Windows definitions and direct compiler through 331c52a1
+
+The [six-file edit](rust/wix-edited-texts.md) now regenerates eight
+Windows declarations from Microsoft's MIT-licensed bindings and checks
+the fourth source notice. [Both Windows diagnostics](rust/wix-sdk-notices.md#results-at-0c4496bc)
+at `0c4496bc` reproduced the 193 and 179 normalized SDK files. All
+24 DUtil pairs matched within their jobs. Intermediate hashes varied
+across jobs for unknown reasons. Only the reduced job built synthetic
+MSIs, twice per target. Neither job uploaded software.
+
+Two anonymous Git rehearsals recovered the 1,028 and 857 original
+text selections offline. The [smaller build](rust/wix-edited-cli.md)
+omits the Burn icon and 396 installer messages. Linux reproduced all
+34 files of the alternative LLVM-MinGW compiler. The original product
+uses a different helper and configuration. No product change or
+distribution approval follows from these checks.
+
+Use the [eight-row supplement](rust/operator-inventory.md#check-the-wix-reports)
+for these four WiX runs. Verify Microsoft account and publisher
+rights, earlier WiX coverage, actual deliveries and corresponding
+[source access](rust/source-duties-e2845a6c.md). The [independent recipient](rust/recipient-sdk-e2845a6c.md)
+still needs to rebuild the historical SDK and product on an authorized
+offline Windows host. Native Windows x64 and GNOME acceptance remain open.
+
+Python 3.12 and 3.13 each ran 773 MSI, 497 offline (six skipped) and
+11 pxfm tests. Windows tooling ran 298 (three skipped), workflow checks
+35 and portable checks 29. All three source preparations and 24 modeled
+comparisons passed. Both Linux managed builds matched 26 outputs,
+five binding groups and 161 layout paths with warnings. Cloud checks
+passed with warnings. The full local Rust suite was not repeated.
+
 ## WiX source delivery and Windows diagnostics at 9d516c65
 
 The [edited selection](rust/wix-edited-texts.md) now removes an access

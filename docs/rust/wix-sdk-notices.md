@@ -218,21 +218,63 @@ This tests the source transformation and corrected configuration.
 The two networked jobs do not demonstrate independent acquisition,
 rights to earlier downloads or an authorized local product build.
 
+### Results at 0c4496bc
+
+[Both Windows jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50866138211)
+passed on December 21. Use the LF checkout
+`0c4496bc1fdfa8671b22865b998ab58471c2e50b` for these reports.
+Each download matched GitHub's digest and contained only `host.json`
+and `sdk.json`.
+
+| Layout | Job ID | Artifact ID | ZIP SHA-256 |
+| --- | --- | --- | --- |
+| Full | 157000584263 | 17466638250 | `2f7402dff4fdd23f7e9fcb403c48e482732a8b55a37a226ca6048244e920b741` |
+| Reduced | 157000585001 | 17466846748 | `6acc43ef109dfd8a121b2035b87ca05885ec4fee4f257f9f4955d68bc2b1020f` |
+
+Both jobs recovered the same [six-file edit](wix-edited-texts.md)
+as the anonymous Git rehearsal. ZIP SHA-256 was
+`929fa953f707ce462f7a176fc30223f52a5788e303dc426b579002dbd60f726c`.
+The compressed subsets matched Linux staging with Python 3.12 and 3.13.
+
+| Input | Paths | SHA-256 |
+| --- | ---: | --- |
+| Full | 1,034 | `e4230b181fcca65c6606a334d77973b013dfe52cd076f4c95a02b7b68338ad5a` |
+| Reduced | 1,029 | `e587fec0f2cb5d981d6f8f85630e1d3a5b2c27e6af2668722e81b80132c35f7c` |
+
+All four managed hashes matched between jobs. All 24 original and
+edited DUtil pairs matched within their respective jobs and targets.
+The twelve intermediate object hashes differed between jobs. The
+cause is unverified. Both interpreters matched the host records and
+all 193 and 179 normalized files against `9d516c65`. Apart from source
+and comparison records only the two raw pack hashes per job changed.
+
+The full job stopped before SDK execution. The reduced job reproduced
+the synthetic x64 and ARM64 MSI hashes twice per target. The historical
+product reader rejected both diagnostic reports. No product MSI was
+built or installed. Neither job was an independent recipient trial.
+
+The private `IFW-331c52a1-wix-bindings.zip` contains the two downloads,
+comparisons, acquisition summaries, Linux and [direct compiler](wix-edited-cli.md)
+reports and the [eight-row worksheet](operator-inventory.md#check-the-wix-reports).
+Archive SHA-256
+`bda6adff03f68fae9008c7d72e39de2e55d0672ff656fc9f2022b3a02790fcf4`.
+
 ### Results at 9d516c65
 
 [Both Windows jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50808484286)
 passed on December 21. Use the LF checkout
 `9d516c65c92957126e183276ad77702cf0f042d1` to verify these two receipts.
 Each ZIP contained only `host.json` and `sdk.json`. Both downloads
-matched GitHub's digests.
+matched GitHub's digests. This version used the three-file edit.
+Keep its original observer and the corresponding source digests together.
 
 | Layout | Job ID | Artifact ID | ZIP SHA-256 |
 | --- | --- | --- | --- |
 | Full | 156800215471 | 17441640680 | `1c5e6c4acfa1ec8e4922b5e88efc01484c4322790ce46e2ff7d712606524e9d7` |
 | Reduced | 156800215987 | 17442175762 | `67b4a401e9892140586903af4c6d1a1318860d56d4f400f8cefa6892f75f1192` |
 
-Both produced the [same edited ZIP](wix-edited-texts.md#operator-preparation)
-as the Git rehearsal. The actual compressed input hashes matched
+Both produced the same three-file ZIP as that revision's Git rehearsal
+(SHA-256 `95bf699b541f2af1b78152db076ff74cbaee9d53a6ad312fb806b53ed8b402d7`). The actual compressed input hashes matched
 separate Linux staging runs with Python 3.12 and 3.13.
 
 | Input | Paths | SHA-256 |

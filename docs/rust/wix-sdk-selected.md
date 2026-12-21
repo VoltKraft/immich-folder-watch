@@ -7,7 +7,7 @@ at `802b7a85` uses the original `e2845a6c` builder and only the
 The [full TAR procedure](wix-sdk-offline-e2845a6c.md) remains the
 historical control. No product, build workflow or package pin changed.
 
-For a separate trial with three files edited before acquisition by the
+For a separate trial with six files edited before acquisition by the
 build host, see [edited sources](wix-edited-texts.md). Use the original
 reader pinned below for the unchanged `selected` profile.
 

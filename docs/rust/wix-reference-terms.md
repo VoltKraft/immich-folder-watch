@@ -34,7 +34,7 @@ checkout and working directory remain unchanged.
 | `linux-packages` | Whole TAR, managed Linux check | Six packages and both MSBuild 17.3.2 packages beside `inputs` |
 
 Obtain the reader from the LF checkout of `rewrite/rust` at
-`9d516c65c92957126e183276ad77702cf0f042d1`. Keep this copy separate
+`0c4496bc1fdfa8671b22865b998ab58471c2e50b`. Keep this copy separate
 from the older SDK observer. Run the first block at that checkout's
 root. Retain the printed directory as `reader` across disconnection.
 
@@ -47,13 +47,13 @@ reader=$(mktemp -d)
 cp LICENSE "$m/wix_reference_terms.py" "$reader/"
 (cd "$reader" && sha256sum --strict -c - <<'SUMS'
 8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  LICENSE
-b9aace9317827d40362307f9ce64ff3240cd7d84694ffab8d1882688169f7472  wix_reference_terms.py
+be4a6df6aee268dafd77cb2477627cb1255de3801c3c1a6714c7de551cb7b2ed  wix_reference_terms.py
 SUMS
 )
 printf '%s\n' "$reader"
 ```
 
-Expect eleven tests and both hashes to match. Set `route=whole` for
+Expect twelve tests and both hashes to match. Set `route=whole` for
 the original TAR, `route=selected` for the selected Git originals
 or `route=edited` for the [edited sources](wix-edited-texts.md).
 Use `whole` only for an authorized local control. Its additional
@@ -100,7 +100,7 @@ fi
 After disconnecting, once the SDK inputs are staged, run this once in
 the reference shell. Keep all originals. Never move the operator's TAR
 to a recipient. For the edited comparison keep the original ZIP on
-the operator host.
+the separate preparation host.
 
 ```bash
 set -euo pipefail
@@ -109,13 +109,15 @@ python3 -IB "$reader/wix_reference_terms.py" "$route" "$area"
 (cd "$area" && sha256sum LICENSE source-notices/*)
 ```
 
-Expect three files under `source-notices` for `selected` or `edited` and six for
+Expect three files under `source-notices` for `selected`, four for `edited` and six for
 `whole`. All preserve WiX `LICENSE.TXT`, `OSMFEULA.txt` and the complete
 SimpleJson notice. The reader combines the Outercurve header with the
 permission and warranty text from the authenticated NETStandard.Library
 2.0.3 package. It compares the separate notice and any embedded edited copy or
-checks the two additional header copies in the full TAR. Only `whole`
-adds the Apache and Bootstrap texts. The separate root `LICENSE` covers
+checks the two additional header copies in the full TAR. Only `edited`
+adds the [Microsoft MIT notice](wix-mask-review.md#regenerate-the-remaining-definitions)
+from `notices/windows-sys-MIT.txt`. Keep the 1,141 bytes unchanged
+under `source-notices/windows-sys-MIT.txt`. Only `whole` adds the Apache and Bootstrap texts. The separate root `LICENSE` covers
 the project. Keep these files beside `inputs` during the authorized
 local test, including in the guest. The [recipient observer](recipient-sdk-e2845a6c.md)
 checks them again. Original headers and any change history remain

@@ -53,8 +53,10 @@ before disconnection. Record the actual source route, including any
 [edited texts](wix-edited-texts.md). Review matching raw packs even
 when the effective source digest differs. The disconnected historical SDK and
 independent acquisition remain pending. Record the ZIP origin and
-check the [remaining references and earlier diagram copies](wix-mask-review.md)
-before any transfer. Use [the hosted records](wix-sdk-notices.md#hosted-comment-comparison)
+check the [eight generated declarations](wix-mask-review.md#regenerate-the-remaining-definitions)
+and the fourth source notice for `edited`. Review earlier header and
+diagram copies separately. Keep the [857-text direct build](wix-edited-cli.md)
+outside the historical SDK comparison. Use [the hosted records](wix-sdk-notices.md#hosted-comment-comparison)
 only for the corrected diagnostic builds. Both recreate the edited ZIP
 from the full TAR.
 Use the [strict import check](linux-public-e2845a6c.md#check-a-rebuilt-flatpak-without-the-actions-archives)

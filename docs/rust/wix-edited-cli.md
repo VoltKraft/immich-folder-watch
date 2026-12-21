@@ -11,7 +11,10 @@ table, merge components, Windows SDK or Visual Studio. The 19 Microsoft
 support DLLs from the Windows .NET SDK, the Linux .NET SDK and the
 NuGet packages still need separate authorization.
 
-Both Python versions matched all 34 files of the earlier
+A separate anonymous fetch on December 21 obtained 856 distinct Git
+blobs for the 857 original paths. Offline recovery and editing matched
+the selection below. The build comparison used a separately verified
+copy of the same original selection. Both Python versions matched all 34 files of the earlier
 [LLVM-MinGW alternative](wix-mingw-e2845a6c.md), including the newly
 compiled native helper. The helper and corrected configuration still
 differ from the original product compiler. Do not substitute this
@@ -20,7 +23,7 @@ selection in a historical SDK receipt.
 ## Reproduce the comparison
 
 Use a fresh private Linux x64 directory, Bash, GNU coreutils, tar, xz,
-Info-ZIP, Python 3.12 or 3.13 and an LF observer checkout containing
+Info-ZIP, Python 3.12 or 3.13 and the LF observer checkout at `331c52a1` containing
 the complete `tools/rust-qa` tree. Provision the following separately.
 
 1. Complete [public Git acquisition](wix-selected-texts.md#acquire-selected-originals-directly-from-git)
@@ -30,7 +33,7 @@ the complete `tools/rust-qa` tree. Provision the following separately.
    to set `crate`. Skip the larger WiX profile.
 2. Provision [LLVM-MinGW](windows-notebook-e2845a6c.md#reproduce-the-isolated-compile)
    as `llvm_archive`, the [Linux SDK, six reference packages and
-   Windows support directory](wix-recipient-e2845a6c.md#repeat-the-offline-checks-on-linux)
+   Windows support directory](wix-recipient-e2845a6c.md#repeat-the-offline-checks-on-linux-x64)
    as `dotnet`, `downloads` and `windows_support`. Use absolute paths.
    Keep the [source and tool notices](wix-reference-terms.md).
 3. Disconnect the network. From the observer root run the following

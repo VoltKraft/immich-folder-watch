@@ -15,7 +15,10 @@ and use all required inputs with ordinary permissions. A matching
 compiler output alone cannot establish access to editable sources,
 installation information or the right to provide them. The
 [third edit](wix-mask-review.md) preserves attribution while omitting
-the diagram, key and tables. Record the route separately.
+the diagram, key and tables. The [six-file variant](wix-mask-review.md#regenerate-the-remaining-definitions)
+also generates API constants from the reviewed MIT bindings. Retain
+the exact version, generator, complete Microsoft notice, change record
+and WiX terms. Record the route separately.
 
 - If the recipient [creates the ZIP](wix-edited-texts.md#operator-preparation),
   record the public revisions, actual fetch and offline transformation.
@@ -30,6 +33,11 @@ the diagram, key and tables. Record the route separately.
   with the exact distributed revision. Keep the corrected configuration
   diagnostics outside this comparison. A later recipe or upstream
   link alone cannot demonstrate fulfillment of a past source obligation.
+- For the [direct compiler comparison](wix-edited-cli.md) account for
+  the smaller original Git selection and LLVM-MinGW adaptations. This
+  test eliminates the need to obtain the Burn icon or installer message
+  catalog. It cannot establish that the alternative compiler reproduces
+  the product MSI or that a historical recipient received matching sources.
 
 Use the [operator worksheet](operator-inventory.md#complete-a-private-working-copy)
 to distinguish workflow revisions from actual package sources. Check

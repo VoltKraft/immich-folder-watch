@@ -52,11 +52,30 @@ to ten distinct hashes.
 
 ## Check the WiX reports
 
+Use `wix-reports.tsv` from the [latest comparison](wix-sdk-notices.md#results-at-0c4496bc)
+in place of the earlier six-row supplement. The first six rows are
+unchanged. Both Python versions checked the two new IDs against those
+six and the frozen inventory, verified both report downloads and
+reproduced the eight-row worksheet with SHA-256
+`dcf29126fa94cc6234d18557343b9fbd03d03aa25d679dbb815e9b2faa87338c`.
+Preserve existing private answers by artifact ID. All seven evidence
+fields are blank in the supplied copy. These eight rows cover four
+additional diagnostic runs only.
+
+For both new jobs include the original WiX TAR, windows-sys 0.61.2,
+Visual Studio, Windows SDK, .NET and NuGet inputs in the operator
+review. Retain the [fourth source notice](wix-reference-terms.md)
+with any authorized copy of the edited selection. The two report
+downloads do not establish host entitlement, rights to redistribute
+inputs or fulfillment of earlier source obligations.
+
+### Previous supplement
+
 The [later pair at 95b9a891](wix-sdk-notices.md#hosted-repeat-at-95b9a891),
 [two at 8d719ad9](wix-sdk-notices.md#results-at-8d719ad9) and
 [two at 9d516c65](wix-sdk-notices.md#results-at-9d516c65) add six
 report-only downloads outside the frozen inventory. The private
-`wix-reports.tsv` in the last comparison uses the same 22 columns.
+`wix-reports.tsv` in the 9d516c65 comparison uses the same 22 columns.
 Both Python versions checked the IDs against the 22,484 original rows,
 matched archive sizes and digests to the three run listings, verified
 the two JSON members, host and corrected SDK in each and reproduced

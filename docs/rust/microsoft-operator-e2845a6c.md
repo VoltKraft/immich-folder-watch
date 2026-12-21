@@ -9,16 +9,20 @@ from host entitlement, previous builds and the rights to convey QA tools.
 Review [Microsoft header comments in two WiX sources](wix-header-comments.md)
 before supplying source copies. A [private edited selection](wix-edited-texts.md)
 omits 54 ordinary comments, the [diagram, key and table rows](wix-mask-review.md).
-An offline guest can use this selection without receiving the original
-texts. Both
-[hosted diagnostics](wix-sdk-notices.md#hosted-comment-comparison)
-acquire the full TAR to recreate the selection. Count those acquisitions
-even for the reduced SDK. Only the full layout stages the five merge
+The [new definitions](wix-mask-review.md#regenerate-the-remaining-definitions)
+come from Microsoft's MIT option for windows-sys 0.61.2. Keep the
+exact notice and changes with the selection. Historical header copies
+still need separate review. An offline guest can receive only the
+edited texts. Both [hosted jobs](wix-sdk-notices.md#hosted-comment-comparison)
+acquire the original TAR and the crate. Record both acquisitions even
+for the reduced SDK. Only the full layout stages the five merge
 and validation inputs. Neither job grants redistribution rights.
 The [local object check](wix-header-comments.md#local-windows-object-comparison),
 historical disconnected build, actual receipt and rights to the
-remaining definitions, messages and icon still need separate evidence.
-Preserve the original record of earlier deliveries.
+remaining material, messages and icon still need separate evidence.
+The [direct Linux comparison](wix-edited-cli.md) omits both the icon
+and installer catalog. It cannot replace either historical product
+receipt or resolve past transfers.
 
 The [direct reconstruction](recipient-direct-e2845a6c.md#operator-decisions)
 authenticated the complete Windows .NET 10.0.401 ZIP and matched all
