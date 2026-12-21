@@ -130,6 +130,30 @@ six package reads and two .NET SDK inputs in the operator review.
 The [private comparison](recipient-sdk-e2845a6c.md#cloud-controls)
 rejects both diagnostic receipts for the original product.
 
+## Hosted repeat at 584d3421
+
+The [two jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50772214941)
+matched the path filter for the Linux observer. They used the historical
+full TAR and the corrected configurations. The [Linux SDK option](wix-sdk-selected.md#disconnected-linux-build)
+does not run on these Windows hosts.
+
+| Layout | Job ID | Artifact ID | ZIP SHA-256 |
+| --- | --- | --- | --- |
+| Full | 156677452921 | 17425312157 | `60fc3e160cd0f2a45a1e2d10731dc932b1f20c43e93e87777b8f4ad9dd401649` |
+| Reduced | 156677452605 | 17426215331 | `830771199540967477ec1183cc3214e1df3e5b64f6052049aef3115a4a09c50b` |
+
+Both authenticated ZIPs contained only `host.json` and `sdk.json`.
+Python 3.12 and 3.13 checked all 193 and 179 paths, the 14 exclusions
+and the repeated synthetic bindings on the reduced SDK. All host
+values matched the `f88811dc` run. Both SDK records matched after
+excluding only the two raw pack hashes per report. The product
+observer rejected both diagnostic receipts as expected. Record both
+host uses and package acquisitions separately in the [operator
+history](microsoft-operator-e2845a6c.md#hosted-use-and-local-reproduction).
+The hosted checks cover neither product binding nor independent
+recipient access. The private `IFW-584d3421-wix-diagnostics.zip`
+has SHA-256 `c4b5d93b610f05be326c3e08fde77ba18ce2be002d38577854cf2e18e14d2b7c`.
+
 ## Repeat and verify
 
 Use the pinned WiX TAR, authorized Windows x64 build host, Visual Studio

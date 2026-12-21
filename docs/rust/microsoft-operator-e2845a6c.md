@@ -359,7 +359,7 @@ copies of VC tools, SDK libraries and resource compilers in local staging.
 The [offline managed comparison](wix-sdk-offline-e2845a6c.md) accounted
 for all 68 copies of DLLs from the two Windows .NET SDKs, six DLL
 copies from two NuGet packages and the versioned license texts.
-Use the original Windows receipts for the actual builds. The Linux
+Use the original Windows receipts for the actual builds. The first Linux
 comparison used separate Microsoft.Build.Framework and
 Microsoft.Build.Utilities.Core 17.3.2 references. Their MIT declarations
 and client flags concern those packages. Check [service conditions](wix-nuget-e2845a6c.md#service-and-package-terms)
@@ -411,6 +411,36 @@ transitive inputs. Keep those notices for review. Neither complete
 `lib/net472` DLL matched any of the 179 SDK entries in either product
 record. Both were build references for the Linux trial. The original
 Visual Studio references remain subject to their own terms.
+
+The [offline signature check](wix-nuget-e2845a6c.md#the-six-original-sdk-packages)
+also passed separately for both 17.3.2 packages. Each had a Microsoft
+Corporation author signature, a NuGet.org repository signature and
+the owners `dotnetframework` and `Microsoft`. Both have
+`requireLicenseAcceptance=true`. Preserve the original service and
+package decisions even when using the following replacement.
+
+### References from the Linux SDK
+
+The [selected source comparison](wix-sdk-selected.md#disconnected-linux-build)
+uses two `.NETStandard,Version=v2.0` reference DLLs already in the
+Linux SDK. Both report `18.9.11.42413` and identify `dotnet/dotnet`
+at `e34a38d2ae1fc26406a317517196e55c68ff83ab`. The [source
+manifest](https://github.com/dotnet/dotnet/blob/e34a38d2ae1fc26406a317517196e55c68ff83ab/src/source-manifest.json)
+maps MSBuild to `b44cdcec4c79c50c67560876707d57d4f635fa3b`.
+Neither complete file matched any of the 179 entries in either
+original product SDK. No replacement tool is supplied to the recipient.
+
+The [SDK source tree](https://github.com/dotnet/dotnet/tree/e34a38d2ae1fc26406a317517196e55c68ff83ab/src/msbuild)
+and [mapped revision](https://github.com/dotnet/msbuild/tree/b44cdcec4c79c50c67560876707d57d4f635fa3b)
+matched byte for byte for `LICENSE`, `THIRDPARTYNOTICES.txt` and
+the Framework and Utilities project files. The MIT text matched the
+17.3.2 source above. Only trailing spaces and the final separator
+differed in the [third-party notices](https://github.com/dotnet/msbuild/blob/b44cdcec4c79c50c67560876707d57d4f635fa3b/THIRDPARTYNOTICES.txt).
+Keep the version-specific file with SHA-256
+`cf828c217178e21c3da418193a49f4f2aaabf038524f53cabb14e8f45c400b3b`
+and the [Linux SDK terms](wix-net10-e2845a6c.md#inputs-and-obligations).
+This identifies the source records. Neither reference DLL was rebuilt
+from source. Review included material before transferring tools.
 
 ## Repeat the binary comparison
 

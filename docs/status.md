@@ -18,12 +18,19 @@ six NuGet packages came from the verified cache.
 identified Microsoft among the owners of all six. Verify publisher,
 authority and actual service terms for each. Keep the [Windows .NET
 use and transfer assessment](rust/wix-microsoft.md#windows-net-and-nuget)
-with the operator records. No new feed access or online revocation
-check was performed. The first batch check stalled in a minimal
+with the operator records. The Linux trial used no feed and did not check
+online revocation status. The first batch check stalled in a minimal
 namespace without an account entry. The repeat with the account
 entry passed with a workload verification warning. All six individual
 checks passed. Private reports in `IFW-ef8ff37a-sdk-reference-checks.zip`
 have SHA-256 `2d19f92af7f944bb1c87d5e8087b6b72f4048d82f2635450af7b865a8968d4cf`.
+
+The [Windows jobs at 584d3421](rust/wix-sdk-notices.md#hosted-repeat-at-584d3421)
+separately reproduced the corrected diagnostic layouts from the
+full WiX TAR. Both returned JSON only. Include both hosted acquisitions
+in the operator review. The [MSBuild comparison](rust/microsoft-operator-e2845a6c.md#references-from-the-linux-sdk)
+ties the replacement references to the SDK source manifest and checks
+the original notices. Neither complete DLL appears in the product SDKs.
 
 Each Python version ran 702 MSI tests, 465 offline tests (six skipped)
 and eleven pxfm tests. Windows tooling ran 298 (three skipped), workflow
