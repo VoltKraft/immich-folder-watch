@@ -302,8 +302,10 @@ The Linux patch and MSBuild substitute packages are unnecessary.
 Stage the [Windows Rust tools](windows-recipient-e2845a6c.md#prepare-native-rust-from-two-public-files)
 for the later MSI comparison. Disable all guest adapters. In a fresh
 PowerShell set `$area` to the verified directory and `$vs` to the exact
-licensed installation root. Set `$env:TEMP` and `$env:TMP` to a short
-empty directory owned by the test account.
+licensed installation root. Follow the
+[guest comparison](wix-dotnet-inputs.md#windows-guest) in the same shell.
+Keep `$dotnet` and the same short case-insensitive NTFS directory for
+`TMPDIR`, `TEMP` and `TMP`.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -311,7 +313,7 @@ Set-Location $area
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = '1'
 $env:DOTNET_NOLOGO = '1'
-$dotnet = Split-Path (Get-Command dotnet.exe).Source
+if ((Get-Command dotnet.exe -CommandType Application | Select-Object -First 1).Source -ne (Join-Path $dotnet 'dotnet.exe')) { throw 'Different x64 .NET root' }
 if ((Get-FileHash wix_sdk_offline.py).Hash -ne '8f2cc9bd7c2b608690acf7d5cec4c358a57f40b6c80c9fecacc1d04a713eddde') { throw 'Wrong verifier' }
 if (!(Test-Path "$vs\Common7\Tools\VsDevCmd.bat")) { throw 'Expected Visual Studio' }
 py -3.13 -IB wix_sdk_offline.py project.pack inputs $dotnet > inputs.json

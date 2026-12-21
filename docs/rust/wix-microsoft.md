@@ -185,7 +185,9 @@ Keep both [full ZIP hashes](wix-sdk-selected.md#prepare-offline), the
 three distinct text hashes above and the actual installed versions.
 The [SDK supplement](recipient-sdk-e2845a6c.md) records the two notice
 ranges and tests the resulting build. It cannot prove the original
-acquisition channel or authenticate every installed file. Local use
+acquisition channel or authenticate every installed file. The
+[separate SDK comparison](wix-dotnet-inputs.md) checks the shared
+host and eight versioned directories against the Windows ZIPs. Local use
 under these clauses alone identifies no obligation to offer the .NET
 SDK sources. Resolve [WiX and application source delivery](wix-operator-e2845a6c.md#two-different-source-obligations)
 separately. Supply the actual modifications, build and installation

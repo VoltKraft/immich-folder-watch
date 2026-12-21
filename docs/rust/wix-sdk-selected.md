@@ -261,8 +261,10 @@ Provision the eleven files under `inputs`, the pack, license and four
 Python files under the same authority. Keep `source-notices` beside
 `inputs` and retain the Microsoft notices separately. Omit the
 Linux patch. Set `$area` to that new directory,
-`$vs` to the authorized Visual Studio root and `TEMP` and `TMP` to
-an empty short NTFS directory. Use PowerShell 7.4+ with guest adapters
+`$vs` to the authorized Visual Studio root. Follow the
+[guest comparison](wix-dotnet-inputs.md#windows-guest) in the same shell.
+Keep `$dotnet` and the same short case-insensitive NTFS directory for
+`TMPDIR`, `TEMP` and `TMP`. Use PowerShell 7.4+ with guest adapters
 disabled. Verify the observer independently.
 
 ```powershell
@@ -271,7 +273,7 @@ Set-Location $area
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = '1'
 $env:DOTNET_NOLOGO = '1'
-$dotnet = Split-Path (Get-Command dotnet.exe).Source
+if ((Get-Command dotnet.exe -CommandType Application | Select-Object -First 1).Source -ne (Join-Path $dotnet 'dotnet.exe')) { throw 'Different x64 .NET root' }
 if ((Get-FileHash wix_sdk_selected.py).Hash -ne 'bc5ea2bb1b3b819cbfdbfc4b3e1877c61b14010796e4835ccaeba6c10c3f05f8') { throw 'Different observer' }
 py -3.13 -IB wix_sdk_selected.py project.pack inputs $dotnet --build $vs sdk > selected.json
 if ($LASTEXITCODE) { throw 'Subset SDK comparison failed' }

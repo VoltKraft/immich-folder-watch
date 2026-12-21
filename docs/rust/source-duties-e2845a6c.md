@@ -31,7 +31,9 @@ and the [FireGiant UI and Candle source comparison](wix-candle-sources.md#firegi
 as well. Resolve the [Burn debug runtime, older bundle sources and
 CustomActionFail](wix-burn-fixtures.md) for past copies. Keep the full
 TAR private. Include the [embedded validation code](wix-cub.md)
-in the historical Microsoft review. The [selected SDK trial](wix-sdk-selected.md)
+and the [MVC 3 design-time file](wix-mvc3.md) in the historical
+Microsoft review. Keep the recipient's [locally acquired .NET files](wix-dotnet-inputs.md)
+separate from any source handoff. The [selected SDK trial](wix-sdk-selected.md)
 allows a separate comparison of all 1,029 actual build inputs without
 those databases or test programs on the recipient side. Retain the
 original provenance and the effective subset digest separately.

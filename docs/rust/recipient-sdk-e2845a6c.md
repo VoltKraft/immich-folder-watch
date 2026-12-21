@@ -50,6 +50,8 @@ reference shell. Finish the following steps in order.
    and [reference check](wix-reference-terms.md#after-disconnection) once.
    No Linux SDK or additional MSBuild package is needed for this check.
    Keep the Windows notices and reference ZIP outside `inputs`.
+   For a separate [comparison of installed SDK files](wix-dotnet-inputs.md#linux-preparation)
+   prepare the diagnostic reader from its own pinned revision.
 
 For an already verified managed comparison, reuse its extracted
 `windows` directory and corresponding reference ZIP instead. Keep the
@@ -75,10 +77,11 @@ SUMS
 python3 -IB "$qa/test_recipient_sdk.py"
 cp LICENSE "$qa"/{recipient_sdk,recipient_record}.py "$readers/"
 case "$route" in
-  whole) reader=wix_sdk_offline.py; preview=inputs.json ;;
-  selected) reader=wix_sdk_selected.py; preview=preview.json ;;
+  whole) reader=wix_sdk_offline.py; preview=inputs.json; pin=8f2cc9bd7c2b608690acf7d5cec4c358a57f40b6c80c9fecacc1d04a713eddde ;;
+  selected) reader=wix_sdk_selected.py; preview=preview.json; pin=bc5ea2bb1b3b819cbfdbfc4b3e1877c61b14010796e4835ccaeba6c10c3f05f8 ;;
   *) exit 2 ;;
 esac
+echo "$pin  $area/$reader" | sha256sum --strict -c -
 python3 -IB "$area/$reader" "$area/project.pack" "$area/inputs" "$windows" > "$area/$preview"
 python3 -IB "$readers/recipient_sdk.py" preflight "$route" "$inputs" "$area" "$area/$preview"
 ```
@@ -102,7 +105,9 @@ files under `source-notices` beside the SDK inputs. Leave the Windows
 support DLLs on the preparation host. Set `$proof` to the verified absolute path of
 `recipient_sdk.py` beside the verified public reader and project license. Set `$area` and
 `$inputs` as above, `$route` to the chosen value and `$dotnet` to
-the Windows x64 .NET root. Generate the preview again in this VM.
+the Windows x64 .NET root. [Check the temporary path and SDK files](wix-dotnet-inputs.md#windows-guest)
+before starting. Keep the same shell and root for the preview and build.
+Review any installation differences separately from the SDK receipt.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -110,10 +115,12 @@ if ((Get-FileHash (Join-Path (Split-Path $proof) 'LICENSE')).Hash -ne '8486a10c4
 if ((Get-FileHash $proof).Hash -ne 'a8d58dfc55ad1b9fce827d2d9822ef772b576a18675526e99a95e3ff35c3ff26') { throw 'Changed observer' }
 Set-Location $area
 switch ($route) {
-    'whole' { $reader = 'wix_sdk_offline.py'; $preview = 'inputs.json' }
-    'selected' { $reader = 'wix_sdk_selected.py'; $preview = 'preview.json' }
+    'whole' { $reader = 'wix_sdk_offline.py'; $preview = 'inputs.json'; $pin = '8f2cc9bd7c2b608690acf7d5cec4c358a57f40b6c80c9fecacc1d04a713eddde' }
+    'selected' { $reader = 'wix_sdk_selected.py'; $preview = 'preview.json'; $pin = 'bc5ea2bb1b3b819cbfdbfc4b3e1877c61b14010796e4835ccaeba6c10c3f05f8' }
     default { throw 'Unknown SDK route' }
 }
+if ((Get-FileHash $reader).Hash -ne $pin) { throw 'Different SDK reader' }
+if ((Get-Command dotnet.exe -CommandType Application | Select-Object -First 1).Source -ne (Join-Path $dotnet 'dotnet.exe')) { throw 'Different x64 .NET root' }
 py -3.13 -IB $reader project.pack inputs $dotnet > $preview
 if ($LASTEXITCODE) { throw 'SDK preview failed' }
 py -3.13 -IB $proof preflight $route $inputs $area $preview

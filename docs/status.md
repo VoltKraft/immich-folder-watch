@@ -1,5 +1,32 @@
 # Project Status
 
+## MVC 3 terms and Windows SDK files through a9afb485
+
+The [two MVC 3 licenses](rust/wix-mvc3.md) address JavaScript included
+in the licensee's own ASP.NET programs. After excluding headers and
+XML documentation and normalizing line endings, the WiX sample script
+matches the Tools Update version. The complete files differ. Check
+the actual grant for the later file in the 24 historical WiX TARs.
+The selected source route omits this sample.
+
+Both Python versions matched [7,338 Windows .NET files](rust/wix-dotnet-inputs.md)
+across original ZIPs and separate temporary trees on Linux. Both
+[SDK previews](rust/recipient-sdk-e2845a6c.md) checked the reader before
+use and matched the 26 public files with nine or eleven SDK inputs.
+The private `IFW-a9afb485-host-comparisons.zip` records these checks,
+SHA-256 `196a40e9f579126bd5db1ee36a3a167ea2aa54b3e6511e963e7307eb2652e131`.
+
+Python 3.12 and 3.13 each ran 730 MSI, 476 offline (six skipped)
+and eleven pxfm tests. Windows tooling ran 298 (three skipped),
+workflow tests 35 and portable tests 29. Frozen checks passed with
+existing dependency warnings. PowerShell examples passed syntax checks
+only. No Windows program ran. The four products remain at `e2845a6c`.
+[Operator evidence](rust/acceptance.md#operator-and-recipient-evidence)
+for Microsoft rights, WiX coverage, earlier access and source delivery
+remains open. The installed Windows comparison, native WiX and MSI
+rebuild by an independent recipient and local Windows and GNOME x64
+acceptance have not run here. No release candidate or publication.
+
 ## WiX source notices and recipient controls through 04936479
 
 The [whole WiX TAR review](rust/wix-web-fixtures.md) found a Microsoft

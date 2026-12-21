@@ -16,9 +16,10 @@ follows from the samples. Prefer the selected inputs for a new build.
   **5.2.7** and jQuery.Validation 1.17.0. The latter NuGet archive
   reproduces all three validation scripts after line-ending conversion.
   Its NuSpec says `requireLicenseAcceptance=false`. Neither that flag
-  nor the adjacent MIT notice resolves the MVC 3 grant. Obtain the
-  applicable terms, evidence of the actual acquisition and authority
-  for the specific copy and use before relying on redistribution rights.
+  nor the adjacent MIT notice resolves the MVC 3 grant. The
+  [two MVC 3 texts](wix-mvc3.md#what-the-operator-needs-to-verify)
+  describe JavaScript in the licensee's ASP.NET programs. Confirm the
+  actual acquisition and authority for the later file in this archive.
   The separate `jquery-3.4.1.intellisense.js` matches the jQuery 3.4.1
   package's `Tools` entry. Do not apply the vsdoc header to it by analogy.
 - Both unminified copies of Microsoft.jQuery.Unobtrusive.Validation

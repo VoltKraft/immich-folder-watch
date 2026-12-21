@@ -72,14 +72,17 @@ products. The QA transfer is not a source distribution.
    Resolve the [debug engine and other test files](wix-burn-fixtures.md)
    in the 24 earlier TARs, including [four icon copies per TAR](wix-burn-icon.md)
    inside test programs. Verify the [web application sample terms](wix-web-fixtures.md),
-   including MVC 3 and the actual Unobtrusive Validation acquisition
+   including [MVC 3 JavaScript rights](wix-mvc3.md#what-the-operator-needs-to-verify)
+   and the actual Unobtrusive Validation acquisition
    channel. Review [source in earlier build instructions](wix-operator-e2845a6c.md#source-copies-in-build-instructions).
    Check permission for the [embedded
    validation DLLs and scripts](wix-cub.md) as well. The [selected
    historical inputs](wix-sdk-selected.md) reproduced 161 of 179 SDK
    paths. The [Linux SDK references](wix-sdk-selected.md#disconnected-linux-build)
    gave the same outputs without separate MSBuild packages. Test
-   the remaining six native programs at 18 paths locally.
+   the remaining six native programs at 18 paths locally. Use the
+   [guest checks](wix-dotnet-inputs.md#windows-guest) to diagnose
+   differences in .NET files and temporary directory behavior.
    Repeat the [two source checks](wix-selected-texts.md)
    from [public Git objects](wix-selected-texts.md#acquire-selected-originals-directly-from-git)
    on the recipient's own system. Both Cloud profiles matched. Verify the
