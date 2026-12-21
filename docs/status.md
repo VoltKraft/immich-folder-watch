@@ -1,5 +1,65 @@
 # Project Status
 
+## Current x64 handoff and preflight at e2845a6c
+
+The [acceptance matrix](rust/acceptance.md#acceptance-at-e2845a6c)
+now separates all ten current criteria and parity comparisons from the
+excluded `56a25007` observations. The [four products](rust/candidate-artifacts.md#named-imports-at-e2845a6c)
+and `6860e960` upgrade controls are unchanged. **No release candidate.**
+
+**RI-AC02 passed.** An independent static review compared both
+twelve-file cabinets, the embedded guards, both Flatpak payloads,
+ten application images, eight compiler roles and both Cargo locks.
+PE imports including delay imports showed no CLR, WebView or
+VCRUNTIME dependency. Linux needed libc, libm, libgcc_s and where
+applicable the loader. The first-party programs use Rust. Native
+dependencies include ring and SQLite. The review did not exercise
+runtime loading. Python 3.12 and 3.13 produced the same private log,
+SHA-256 `7dec092ef5ca56e5b756e172cea4d8c3efbff7945cba20b5c3178dae847a9140`.
+
+Both [Job Notebook graphs](rust/candidate-e2845a6c.md#check-both-job-notebook-graphs)
+matched the original compiler reports, 253 packages on Linux and 162
+on Windows. All 35 first-party inputs matched the product commit for
+each target. Linux x64 passed the offline workspace boundary check
+and eight synthetic tests. Native coexistence remains open.
+
+From observer base `3ade0f70` the [transfer checks](rust/candidate-e2845a6c.md#verify-the-transfer)
+passed in a disposable Linux namespace without network access. All
+22 originals, both MSI companions and the products, font, notice and
+Flatpak reports matched. The x64 MSI recipe matched without rebuilding
+the MSI. The first run could not find OSTree. Supplying
+OSTree and Flatpak on the inventory's fixed path resolved the failure.
+Both support and SPDX comparisons passed. The notice audit returned
+269 Cargo keys with unresolved SPDX fields, eleven modified inputs and
+38 occurrences. Keep that original record with the separate decisions.
+
+The [Windows batch](../tools/rust-qa/windows-local/desktop-connection/README.md#additional-offline-and-immich-tests-from-a-cold-snapshot)
+now checks all selected historical workers before provisioning and
+rechecks them during staging. Previously three missing controls and
+two damaged member digests passed preflight. The regression rejected
+all five. The original Windows x64 ZIP, predecessor MSI archive and
+Job Notebook matched. The twelve-case subset and three additional
+desktop cases passed input checks with the transfer as the control
+directory. Six mixed cases and the separate clock trial still need
+additional files. No VM was started.
+
+The packaged Linux x64 worker passed four stop and four disconnect
+cases again. The [GNOME recipient procedure](rust/linux-recipient-e2845a6c.md#gnome-checks-after-reconstruction)
+uses the recipient's own build. It verifies the changed editor, unchanged
+worker and modified XML before launch. Synthetic substitutions of each
+failed as expected. The actual Ubuntu outputs on GNOME remain untested.
+
+Python 3.12 and 3.13 each ran 321 desktop driver tests with nine skips.
+The separate 12 MiB disk reserve test passed. Six archived recovery
+and two Btrfs tests remain [unexecuted](rust/candidate-e2845a6c.md#conditional-observer-checks).
+All 29 portable and 34 workflow tests passed. Cloud check passed with
+existing warnings in hyper-util and egui.
+
+**Open.** Follow the [Windows and GNOME instructions](rust/candidate-e2845a6c.md)
+and retain separate [operator and recipient evidence](rust/acceptance.md#operator-and-recipient-evidence).
+No additional rights, access, actual delivery or external reproduction
+were established by these internal checks.
+
 ## Microsoft update and Candle in the early WiX companions
 
 **The 24 original companions include a [Windows 8.1 update](rust/wix-update.md).**

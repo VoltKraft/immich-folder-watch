@@ -28,6 +28,75 @@ report a runtime pass from a build result. Both x64 targets still require
 native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-tests)
 remain available for follow-up.
 
+## Acceptance at e2845a6c
+
+**No release candidate yet.** Use this table with the [package evidence](#candidate-build-evidence).
+Record the product and observer revisions separately. The [earlier
+criterion results](#earlier-criterion-results) retain useful controls.
+Do not transfer runtime results or the VCRUNTIME requirement from
+`56a25007`. Its [committed-upload stop failure](../status.md#stop-during-a-committed-upload-after-56a25007)
+excludes it from both sides of the upgrade.
+
+| Criterion | Evidence and remaining action |
+| --- | --- |
+| RI-AC01 | Open. Complete the [ten comparisons](#parity-at-e2845a6c) and remaining RW-01 through RW-07 exit checks. |
+| RI-AC02 | Passed at `e2845a6c`. [Independent runtime review](../status.md#current-x64-handoff-and-preflight-at-e2845a6c) and [all four builds](candidate-artifacts.md#named-imports-at-e2845a6c) agree. The Windows applications use LLVM-MinGW and system UCRT. Check the [Rust starter, guard and event resource](candidate-e2845a6c.md#check-the-windows-support-programs-and-spdx-generators) separately from build tools. |
+| RI-AC03 | Open. Repeat [both profile directions](candidate-checks.md#both-x64-desktops) with WAL, casing differences, repairs, power loss and full storage. Check originals after restart. |
+| RI-AC04 | Open. [Worker tests](../status.md#private-products-and-msi-conclusions-at-e2845a6c) covered settings races, late edits and rollback refusal. Complete independent review and native NTFS, portal and transport cases. |
+| RI-AC05 | Open. [Linux stop and editor disconnect](candidate-e2845a6c.md#gnome-x64) passed. Check sign-out, [cross-session ownership](rw02-cross-session.md), old/new writers, login and tray on the two local systems. |
+| RI-AC06 | Open. [Hosted GNOME](../status.md#private-products-and-msi-conclusions-at-e2845a6c) passed. Verify accessibility, graphics recovery, portal denial and same-machine resource budgets locally. |
+| RI-AC07 | Open for this pair. [Windows Job Notebook inputs](../../tools/rust-qa/windows-local/desktop-connection/README.md#job-notebook-on-a-separate-cold-desktop) matched and [Linux rebuilt](linux-public-e2845a6c.md#build-observations). [Both graphs](candidate-e2845a6c.md#check-both-job-notebook-graphs) matched. Run Job Notebook beside the product on each x64 desktop. |
+| RI-AC08 | Open. [Transfer and companion checks](candidate-e2845a6c.md#check-the-product-without-installing-it) passed. Repeat offline binding, installation, upgrade from `6860e960`, repair, removal, rollback and [signed Linux return](candidate-checks.md#signed-update-at-e2845a6c). |
+| RI-AC09 | Open. [Both MSI assessments](msi-decisions-e2845a6c.md) cover the files and package. Complete [operator and recipient evidence](#operator-and-recipient-evidence) and inspect installed notices after repair. |
+| RI-AC10 | Open. Independent migration and final integration reviews require all unresolved failures, missing evidence and actual native results. |
+
+### Operator and recipient evidence
+
+Keep contracts, access records and recipient confirmations private.
+Perform these checks separately for historical downloads and the present
+products. The QA transfer is not a source distribution.
+
+1. Establish who could obtain each [copy](candidate-access-e2845a6c.md),
+   when, through which service and on what terms. Check the [Microsoft
+   build entitlements](microsoft-operator-e2845a6c.md#hosted-use-and-local-reproduction),
+   historical [Util runtime](microsoft-operator-e2845a6c.md#historical-util-runtime-rights)
+   and [Windows update](wix-update.md) redistribution grants separately.
+2. Record [WiX 6 coverage or exemption](wix-operator-e2845a6c.md#evidence-only-the-operator-can-supply)
+   for each relevant period. Resolve [both historical Candle sources](wix-candle-sources.md).
+   Keep the MS-RL sources and notices for distributed WiX code separate
+   from the [AGPL build and installation materials](wix-operator-e2845a6c.md#two-different-source-obligations).
+3. Match each binary with the [preferred editable sources, changes,
+   generators, scripts and notices](source-duties-e2845a6c.md#what-still-needs-to-accompany-the-work).
+   Verify the actual route, dates, costs and equivalent access. A successful
+   download today does not prove what accompanied a previous copy.
+4. On independently supplied systems follow the [Linux reconstruction](linux-public-e2845a6c.md#disconnected-ubuntu-vm)
+   and [modified editor check](linux-recipient-e2845a6c.md#gnome-checks-after-reconstruction),
+   [Windows reconstruction](windows-public-e2845a6c.md) and [offline MSI binding](windows-recipient-e2845a6c.md#repeat-native-binding-without-earlier-commits).
+   Retain the recipient's own logs and [compare all five outputs](recipient-record-e2845a6c.md).
+   The [restored notice trial](recipient-notices-e2845a6c.md) changes the
+   SDK and cannot qualify an original installer.
+
+### Parity at e2845a6c
+
+All rows still require local evidence. Start with the [Windows](candidate-e2845a6c.md#windows-x64)
+and [GNOME](candidate-e2845a6c.md#gnome-x64) commands. Use the [paired
+exchange](candidate-checks.md#both-x64-desktops) and synthetic C# controls
+for the [plan requirements](../rust-rewrite-plan.md#product-parity-matrix).
+Record both x64 results separately with the first failure and any repeat.
+
+| Requirement | Comparison and expected result |
+| --- | --- |
+| PAR-01 | Add and edit several roots. Compare startup, new files and legacy mode fallback for uploadNew, uploadAll and sync. |
+| PAR-02 | Compare exact membership for named and folder albums, duplicate names and unassigned media. Verify guarded rename, local deletion, trash and recovery. |
+| PAR-03 | Check exclusions, recursion, readiness, native watches and batching. First attempts precede retries and reordering preserves active transfers. |
+| PAR-04 | Reopen after interruption. Unchanged files require no new transfer, repairs and tombstones survive and Last Sync never regresses. |
+| PAR-05 | Compare HTTPS, explicit HTTP, permissions, fallback and reconnect. A changed address without a new key sends nothing. An incomplete inventory cannot authorize removal. |
+| PAR-06 | Check drafts, validation, Save, Apply, update link and logs. A rejected draft leaves saved values intact and failed restart remains visible. |
+| PAR-07 | Verify DE and EN, keyboard, screen readers, IME, scaling and contrast. Display paths must preserve portal identity. |
+| PAR-08 | Check launch aliases, competing writers, tray restart, Quit and logout during upload. Confirm one late arrival and no duplicates after two restarts. |
+| PAR-09 | Test both x64 upgrade paths and repair. Preserve files, grants and history across rollback and verify remote side effects independently. |
+| PAR-10 | Check native warning replacement, completion, denial and activation of the intended profile on each desktop. |
+
 ## Candidate build evidence
 
 Use [e2845a6c](candidate-artifacts.md#named-imports-at-e2845a6c)
@@ -6878,7 +6947,12 @@ At `e2f161b` both Ubuntu desktops passed all eleven resource checks. The
 GUI answered all 117 x64 and 184 ARM64 requests issued during observed
 file reads. [Ubuntu desktop evidence](rw02-native-gui.md#ubuntu-native-results-at-e2f161b).
 
-| Criteria | Current result | Evidence needed for completion |
+### Earlier criterion results
+
+These rows preserve previous evaluations, including excluded packages.
+Use [the current criteria](#acceptance-at-e2845a6c) for the decision.
+
+| Criteria | Earlier result | Evidence and gaps at the time |
 | --- | --- | --- |
 | RI-AC01 / PAR-01…10 | Open | The [candidate parity matrix](candidate-56a25007-parity.md) separates verified results from outstanding native comparisons for each requirement. |
 | RI-AC02 | Passed at `56a25007` | [Four builds](candidate-artifacts.md#application-paths-at-56a25007) and [independent runtime review](../status.md#verified-package-inputs-at-56a25007) passed. The Windows portable package needs VCRUNTIME140.dll. Linux uses Freedesktop 26.08. ARM64 is experimental. |

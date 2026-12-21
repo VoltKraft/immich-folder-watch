@@ -36,6 +36,7 @@ Check each outer ZIP, extract in a new private directory and verify
 | `IFW-e2845a6c-msi-decisions.zip` | `d061e31e801e996e17839865935b28979987acc88db36ae40a474496d6c92ee0` |
 | `verified.json` | `b59d3d6fee8210a8ff173421a82721d8e1e2cfcd83e9d51ee0f69acb68df609c` |
 | `independent.json` | `32570b4d2011473f21a0bbd12c343530295a922f949fe28251da3fbe0c6c8929` |
+| `fonts.json` | `1dde2423d6a6422e3d1c7f2df7754cae521902586c36e6babef36161cdfb17c4` |
 | `products.json` | `521e588ceaccda4aab86b8af38296a28057931493eed0917e70a497ea9ac9229` |
 | `tree.json` | `c1c40e0d9fef1d302ec2de72d8e69f8314a1355624b444e6e94857443d0f066d` |
 | `notices.json` | `cec2056ae84533b9b9a36b14b3d48f794fe2e9da67db29ab36e30536d8ad3cab` |

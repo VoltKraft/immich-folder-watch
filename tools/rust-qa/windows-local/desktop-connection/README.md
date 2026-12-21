@@ -258,7 +258,8 @@ from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 import verify_snapshot_batch as replay
 pin, entries = replay.package(Path(sys.argv[3]), Path(sys.argv[4]))
-if pin["revision"] != replay.batch.candidate_pair.REVISION:
+if (pin["revision"] != replay.batch.candidate_pair.REVISION
+        or pin["packageSha256"] != replay.batch.candidate_pair.PACKAGE):
     raise ValueError("Expected the current Windows candidate")
 print(pin["revision"], replay.batch.consumer_build(Path(sys.argv[2]), pin, entries))
 PY
@@ -302,10 +303,43 @@ the RDP display test and SMB setup also require separate installations.
 
 ### Additional offline and Immich tests from a cold snapshot
 
-The standard setup can combine all [offline cases](snapshot_batch.py)
-with four private Immich comparisons. Use the original worker kit, its [in-place
-input check](#migrate-the-original-windows-service-profile), the archived
-`b6435a0` control and the shared [synthetic clip](#upload-an-original-video-over-https).
+The full batch combines fourteen [offline cases](snapshot_batch.py)
+and four private Immich comparisons. Six need additional inputs outside
+the [e2845a6c transfer](../../../../docs/rust/candidate-e2845a6c.md#windows-x64).
+For each archived revision keep `windows-x64/immich-folder-watch-windows-x64.zip`
+and `checks/windows-package.json` under `artifacts/rust/prototype/<revision>`.
+Preflight checks the revision, ZIP, repeat hash, worker and revision
+marker of each selected control before provisioning the guest.
+
+| Trial | Extra input |
+| --- | --- |
+| `offline-membership` | `76d04ef` |
+| `membership-interruption` | `5ec834d` |
+| `log-target` | `1e88621` |
+| `offline-connection` | `b6435a0` |
+| `upload-new-in-place` | Original `3a7713c` worker kit and [in-place input check](#migrate-the-original-windows-service-profile) |
+| `real-immich-video` | [Synthetic clip](#upload-an-original-video-over-https) and `video.json` |
+
+If those inputs are unavailable, use this twelve-case subset. Set
+`windows_package` and `windows_receipt` to the verified product ZIP and
+receipt, `new_evidence` to a fresh path and `windows_iso` and `python_zip`
+to the same original installation inputs. Require all twelve results
+and replay. Leave the six omitted cases open. Keep this evidence separate
+when repeating the full batch in another fresh directory.
+
+```bash
+set -euo pipefail
+umask 077
+vm=tools/rust-qa/windows-local/desktop-connection
+inputs=("$windows_package" "$windows_receipt" "$new_evidence")
+cases=(pipe-loss ntfs-unchanged no-tray connection-history connection-details
+       cleanup-permissions tray-restart screen-reader build-language
+       real-immich album-selection real-immich-https --ram 3072)
+python3 -B "$vm/immich_snapshot.py" "$windows_iso" "$python_zip" "${inputs[@]}" "${cases[@]}"
+python3 -B "$vm/immich_snapshot_verify.py" "${inputs[@]}" "${cases[@]}"
+```
+
+For the full batch use all six additional inputs.
 Keep `video.json` beside the clip. Run from the repository root in Bash
 after creating the private `checks` directory for this candidate. The input check
 records the selected ZIP, worker and original kit in a new directory.

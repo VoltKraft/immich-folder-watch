@@ -185,9 +185,7 @@ Compare `native-observed.txt` privately when package lists differ.
 Stop and preserve a failed trial if any required digest differs.
 
 The separate `modified` directory contains the modified XML and stripped
-editor. For the [GNOME checks](candidate-e2845a6c.md#gnome-x64), use a copy
-of the extracted portable directory, replace just the editor and verify
-the original worker. Keep the unmodified package for the ordinary tests.
+editor for the [GNOME checks](#gnome-checks-after-reconstruction).
 The hosted [workflow](../../.github/workflows/rust-linux-archive-replay.yaml)
 runs this same script and checks the original six-file manifest separately.
 **Passed on Ubuntu 24.04** in the [standalone run at 55732aac](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50695414250/job/156431951063).
@@ -196,28 +194,78 @@ including the separate Notebook and its compiler record. The package
 lists differed again. Both files retained for the modified trial passed
 readback on the runner. No downloadable artifacts were produced.
 
-**Not run on GNOME.** From the same working directory on a disposable
-machine with the [GNOME prerequisites](candidate-e2845a6c.md#gnome-x64),
-set `observer` to the absolute review checkout. Run this additional
-check with a fresh account and synthetic profiles.
+## GNOME checks after reconstruction
+
+**Not run on GNOME.** After either the filtered or the [public Ubuntu
+build](linux-public-e2845a6c.md#disconnected-ubuntu-vm), copy these six
+files privately from `artifacts/rust/candidate` to a disposable x64
+machine with the [GNOME prerequisites](candidate-e2845a6c.md#gnome-x64).
+Keep the relative paths, including the receipt beside the Flatpak.
+
+- `portable/immich-folder-watch-linux-x64.tar.gz`
+- `flatpak/immich-folder-watch.flatpak` and `flatpak/build.json`
+- `relink.json`, `modified/immich-folder-watch` and `modified/modified.xml`
+
+Use a fresh test account, synthetic profiles and a private home that
+allows execution. Set `out` to the absolute directory containing those
+paths on the GNOME host. Set `observer_dir` to the absolute path of a
+clean review checkout and `review` to its independently verified full
+commit ID. Use the same observer version as for preparation. Start
+each session with this block in Bash.
 
 ```bash
 set -euo pipefail
 umask 077
-trial=$(mktemp -d)
-tar -xzf "$out/portable/immich-folder-watch-linux-x64.tar.gz" -C "$trial"
-app="$trial/immich-folder-watch-linux-x64"
+test "$(git -C "$observer_dir" rev-parse HEAD)" = "$review"
+revision=e2845a6cfe4b4f342c2170cfa41317ab2933a243
+qa="$observer_dir/tools/rust-qa/prototype"
+portable_tar="$out/portable/immich-folder-watch-linux-x64.tar.gz"
+bundle="$out/flatpak/immich-folder-watch.flatpak"
+results=$(mktemp -d "$HOME/gnome-XXXXXXXX")
+(
+  cd "$out"
+  sha256sum --strict -c - <<'SUMS'
+3dbf1289448fd81513c9a674582526973a0a8cace5555c10b3078ecc4952dd08  portable/immich-folder-watch-linux-x64.tar.gz
+33452c892a73844b012d4e565f8b6dace97222bf3f5dec8f62c200431a7b4bb8  flatpak/build.json
+307239585e618e20ad6657d302e8837bb1495e55fcb9dd705c0526fb10346713  flatpak/immich-folder-watch.flatpak
+5421c93d3399ffe116ad2da2192cfff47cbb4079604f5e18aa0a6fadb1891298  relink.json
+SUMS
+)
+```
+
+For the original packages, run the [GNOME x64 block](candidate-e2845a6c.md#gnome-x64)
+starting at `mkdir "$results/linux"`. Skip the private archive setup.
+Keep the baseline results. For the modified editor, repeat the setup
+above in a fresh session and run the following with Python 3.11 or later.
+
+```bash
+tar -xzf "$portable_tar" -C "$results"
+app="$results/immich-folder-watch-linux-x64"
 (cd "$app" && sha256sum --strict -c SHA256SUMS)
+test "$(cat "$app/REVISION.txt")" = "$revision"
 install -m 700 "$out/modified/immich-folder-watch" "$app/immich-folder-watch"
-cmp "$out/portable/immich-folder-watch-worker" "$app/immich-folder-watch-worker"
-/usr/bin/python3 -B "$observer/tools/rust-qa/prototype/gnome_desktop.py" \
-  --exe "$app/immich-folder-watch" --output "$trial/modified-session" \
+/usr/bin/python3 -IB - "$out" "$app" <<'PY'
+import hashlib, json, sys
+from pathlib import Path
+out, app = map(Path, sys.argv[1:])
+receipt = json.loads((out / 'relink.json').read_bytes())
+for path, field in [(app / 'immich-folder-watch', 'relinkedDesktopSha256'),
+                    (app / 'immich-folder-watch-worker', 'workerSha256'),
+                    (out / 'modified/modified.xml', 'modifiedXml')]:
+    with path.open('rb') as src:
+        digest = hashlib.file_digest(src, 'sha256').hexdigest()
+    if digest != receipt[field]:
+        raise SystemExit(f'Unexpected digest for {path.name}')
+    print(digest, path.name)
+PY
+/usr/bin/python3 -B "$qa/gnome_desktop.py" \
+  --exe "$app/immich-folder-watch" --output "$results/modified-session" \
   --check-chooser --check-tray
 ```
 
 Verify chooser access, job handling, hide, reopen and quit. Preserve
 the modified session evidence apart from the baseline. The original
-manifest applies only before the substitution. Record the new hash
-against `relink.json` and repeat the [Notebook relink](notebook-recipient-e2845a6c.md#rebuild-and-relink)
+manifest applies only before the substitution. Keep the three hashes
+with `relink.json` and repeat the [Notebook relink](notebook-recipient-e2845a6c.md#rebuild-and-relink)
 independently. Hosted success does not establish independent access, native execution,
 source completeness or permission to distribute the files.

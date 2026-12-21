@@ -131,15 +131,17 @@ umask 077
 mkdir "$HOME/trial"
 cd "$HOME/trial"
 bash "$kit/rebuild_public.sh" "$kit" "$rust"
-out=artifacts/rust/candidate
-sha256sum "$out"/{portable/*.tar.gz,flatpak/*.flatpak,portable/job-notebook,relink.json,modified/*}
+out="$PWD/artifacts/rust/candidate"
+sha256sum "$out"/{portable/*.tar.gz,flatpak/*.flatpak,flatpak/build.json,portable/job-notebook,relink.json,modified/*}
 ```
 
 Expect the [Ubuntu package and modified Wayland results](linux-recipient-e2845a6c.md#standalone-filtered-reconstruction)
 and all [reduced source receipts](linux-fixtures-e2845a6c.md#recipient-procedure).
-Keep the actual native package list and any mismatch. Use the [separate
-GNOME trial](candidate-e2845a6c.md#gnome-x64) for the original and changed
-editor. Record dates, access, costs, permissions and assistance separately.
+Keep `native-observed.txt` and any mismatch. The public kit omits the
+historical package list. After the build, follow the [GNOME handoff](linux-recipient-e2845a6c.md#gnome-checks-after-reconstruction)
+for the original packages and the changed editor. Keep the review
+checkout off the build VM. Record dates, access, costs, permissions
+and assistance separately.
 
 ## Remaining responsibilities
 

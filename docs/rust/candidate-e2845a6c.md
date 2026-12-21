@@ -106,10 +106,10 @@ file.
 
 ## Check the product without installing it
 
-Use `msitools`, 7-Zip, OSTree, Flatpak and binutils. Put both original
-SDK receipt ZIPs from [0e3c3fb4](wix-sdk-build.md#private-database-generator)
-under `extra`. Each
-contains `host.json` and `sdk.json`. These are records only. Use the
+Use `msitools`, 7-Zip, binutils and system-installed OSTree and Flatpak.
+The inventory checks use `/usr/bin:/bin`. The transfer already includes
+both original SDK receipt ZIPs from [0e3c3fb4](wix-sdk-build.md#private-database-generator)
+under `extra`. Each contains `host.json` and `sdk.json`. These are records only. Use the
 current observer for the cross-checks, and a separate full package
 checkout for code that derives its version from Git history.
 
@@ -296,6 +296,42 @@ common inputs and three Linux-only inputs match the reviewed source
 archives, compiled trees and additional notices. A source worksheet
 decision alone does not close the downstream license review.
 
+### Check both Job Notebook graphs
+
+From the observer root, keep the verified transfer layout and prepare
+the [offline compiler and GUI registry](codex-cloud.md#prepare-the-environment).
+Use the same graph inputs as the product. This check uses Cargo metadata
+on Linux. It does not run either desktop.
+
+```bash
+(
+  export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH"
+  registry="$PWD/artifacts/rust/gui-registry/5beb13199662f9f654c636124bbb149feac3a723ef7c0e2d035f479f2e55de02/registry/src/reviewed"
+  for os in linux windows; do
+    target=x86_64-unknown-linux-gnu
+    program=job-notebook
+    receipt=consumer-compiler.json
+    if test "$os" = windows; then
+      target=x86_64-pc-windows-msvc
+      program=job-notebook.exe
+      receipt=compiler.json
+    fi
+    folder="$area/desktop-consumer-$os-x64"
+    graph="$results/notebook-$os.json"
+    python3 -IB tools/rust-qa/desktop-consumer/graph.py "$target" --registry "$registry" > "$graph"
+    jq -e --arg rev "$revision" --slurpfile actual "$graph" \
+      '.revision == $rev and .dependencies == $actual[0]' "$folder/$receipt"
+    printf '%s  %s\n' "$(jq -er .executableSha256 "$folder/$receipt")" "$folder/$program" | sha256sum --strict -c -
+    jq '.packages' "$graph"
+  done
+)
+```
+
+Expect 253 packages for Linux and 162 for Windows. Both independent
+programs use the same five first-party crates. Keep the [GNOME
+coexistence test](../../tools/rust-qa/desktop-consumer/README.md)
+and Windows snapshot trial separate from this check.
+
 ## Windows x64
 
 Use the [local VM guide](../../tools/rust-qa/windows-local/README.md)
@@ -314,9 +350,12 @@ extracting. Each test requires a fresh evidence path.
 
 ```bash
 vm=tools/rust-qa/windows-local/desktop-connection
+driver="$vm/install.py"
 product_zip="$area/windows-payload-x64/immich-folder-watch-windows-x64.zip"
 package_receipt="$area/windows-payload-x64/windows-package.json"
 notebook_compiler_output="$area/desktop-consumer-windows-x64"
+windows_package="$product_zip"
+windows_receipt="$package_receipt"
 old="$area/predecessor"
 previous=private-rust-msi-x64-6860e9607a6d1a4e52ca5ead4f8699ad35b927c0.zip
 previous_list="$PWD/docs/rust/candidate-6860e960.sha256"
@@ -325,6 +364,14 @@ mkdir "$old"
 unzip -q "$area/previous/$previous" -d "$old"
 (cd "$old" && sha256sum --strict --check SHA256SUMS)
 new="$area/private-rust-msi-x64"
+```
+
+Run the [Job Notebook input check](../../tools/rust-qa/windows-local/desktop-connection/README.md#job-notebook-on-a-separate-cold-desktop)
+before creating a VM. Require `e2845a6c`, the original portable ZIP and
+the expected Job Notebook digest. Historical replay supports older
+revisions. Keep them out of this trial.
+
+```bash
 # First use a clean VM without the older installer or the VC redistributable.
 python3 -B "$vm/install.py" "$windows_iso" "$python_zip" "$product_zip" "$package_receipt" \
   "$results/clean-ucrt" --trial three-folders --storage encrypted-local --system-ucrt
@@ -338,7 +385,10 @@ python3 -B "$vm/prototype_msi_disc.py" "$msi_evidence"
 ```
 
 - For [the clean launch](../../tools/rust-qa/windows-local/desktop-connection/README.md#portable-start-on-a-fresh-windows-desktop)
-  check explicit and default profile selection, both sibling files, six
+  start the [three-folder peer](candidate-checks.md#current-windows-procedure)
+  in a second terminal with the absolute path of `$results/clean-ucrt` as
+  `new_evidence`. Skip the alternative setup that creates `$results/clean`.
+  Check explicit and default profile selection, both sibling files, six
   synthetic transfers and normal shutdown. Check system UCRT loading in
   the editor and watcher, matching pre/post hashes and absent Visual C++
   redistributable registration. Test the missing sibling warning on a
@@ -359,7 +409,9 @@ python3 -B "$vm/prototype_msi_disc.py" "$msi_evidence"
 - Use separate VMs for the [portable login and standalone 0.1.4 control](candidate-checks.md#current-windows-procedure)
   and the [disconnected x64 rebuild](../../tools/rust-qa/prototype/msi/offline-msi.md#disconnected-windows-x64-comparison).
   Set `new_evidence="$results/portable-login"` and
-  `consumer_evidence="$results/consumer"` for the portable commands.
+  use its absolute path in the peer terminal. Use step 2 of the linked
+  procedure with `driver` from above. Step 3 also needs the archived
+  standalone MSI and its `build.json` outside this transfer.
   Verify the [native compiler replay](../../tools/rust-qa/prototype/offline/windows/README.md)
   and [retained library inputs](mingw-rights.md).
   Report differing files and digests before considering a rebuild a match.
@@ -375,9 +427,17 @@ echo "e813cfb20badcaa613a648345aeb04ec06522108f440238712ac90e0ace821c1  $peer" |
 mkdir "$area/peer"
 unzip -q "$peer" -d "$area/peer"
 export IFW_NTFS_PEER_CONTROL="$area/peer"
+new_evidence="$results/ntfs"
 python3 -B "$vm/install.py" "$windows_iso" "$python_zip" "$product_zip" \
-  "$package_receipt" "$results/ntfs" --storage encrypted-local --guest-ram-mib 4096 \
+  "$package_receipt" "$new_evidence" --storage encrypted-local --guest-ram-mib 4096 \
   --trial ntfs-unlink --unlink-workspace "$workspace_zip" "$actions_sha256"
+```
+
+After shutdown run the [NTFS replay](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md)
+with these variables and require 19 verified tests. Select the cold
+snapshot cases according to clock availability below before starting.
+
+```bash
 cases=(session-end clock-notifications album-names desktop-consumer)
 inputs=("$product_zip" "$package_receipt" "$results/windows-desktop")
 python3 -B "$vm/snapshot_batch.py" "$windows_iso" "$python_zip" "${inputs[@]}" \
@@ -405,7 +465,10 @@ recovery and independent application settings. Run the separate
 [18 cold trials](../../tools/rust-qa/windows-local/desktop-connection/README.md#additional-offline-and-immich-tests-from-a-cold-snapshot)
 with `windows_package=$product_zip`, `windows_receipt=$package_receipt`
 and `new_evidence="$results/mixed"`, including both 320,000-row histories
-and all interrupted saves. Run the [new device loss diagnostic](device-recovery-e2845a6c.md)
+and all interrupted saves. Six of the 18 cases need additional archived
+inputs outside the transfer. The same guide gives the command for the
+other twelve. Report each omitted trial as **not run**.
+Run the [new device loss diagnostic](device-recovery-e2845a6c.md)
 in a separate guest. The fixture at `2507487f` is limited to its old control. Repeat [WPF return, retired service import, SMB,
 IME and RDP](../../tools/rust-qa/windows-local/desktop-connection/README.md)
 and [writer exclusion](rw02-cross-session.md) in separate clean guests.
@@ -413,19 +476,28 @@ and [writer exclusion](rw02-cross-session.md) in separate clean guests.
 ## GNOME x64
 
 Use a fresh GNOME Wayland test account with Shell 51, Mutter, PipeWire,
-WirePlumber, AT-SPI, Python GObject bindings, user namespaces, Flatpak,
-OSTree, the signed Freedesktop 26.08 runtime and GL extension, Documents,
-Nautilus, journald and D-Bus monitoring. Run the trials in separate fresh
-test sessions. Preserve failures and record missing prerequisites.
+WirePlumber, AT-SPI, GObject bindings and Pillow for `/usr/bin/python3`,
+unprivileged user namespaces, Bubblewrap, `/dev/fuse`, Flatpak, OSTree,
+Documents, Nautilus, journald and D-Bus monitoring. Install the signed
+Freedesktop Platform and GL.default extension system-wide under
+`/var/lib/flatpak`. The `menu-repair` trial needs local Docker with
+Compose and the [private Immich 3.4.2 images](../../tools/rust-qa/prototype/immich_server.py).
+Run the trials in separate fresh test sessions. Preserve failures and
+record missing prerequisites. For [recipient builds](linux-recipient-e2845a6c.md#gnome-checks-after-reconstruction)
+use the verified recipient inputs instead of the two QA paths below.
 
 ```bash
-mkdir "$area/linux"
-tar -xzf "$area/rust-portable-x86_64/immich-folder-watch-linux-x64.tar.gz" -C "$area/linux"
-package="$area/linux/immich-folder-watch-linux-x64"
+portable_tar="$area/rust-portable-x86_64/immich-folder-watch-linux-x64.tar.gz"
+bundle="$area/rust-flatpak-x86_64/immich-folder-watch.flatpak"
+mkdir "$results/linux"
+for ref in org.freedesktop.Platform org.freedesktop.Platform.GL.default; do
+  flatpak --system info --show-location "runtime/$ref/x86_64/26.08"
+done
+tar -xzf "$portable_tar" -C "$results/linux"
+package="$results/linux/immich-folder-watch-linux-x64"
 (cd "$package" && sha256sum --strict --check SHA256SUMS)
 test "$(cat "$package/REVISION.txt")" = "$revision"
 fp=$qa/flatpak
-bundle="$area/rust-flatpak-x86_64/immich-folder-watch.flatpak"
 worker="$package/immich-folder-watch-worker"
 python3 -IB "$qa/editor_stop_boundary.py" "$worker" > "$results/stop.json"
 python3 -B "$qa/editor_disconnect.py" "$worker" > "$results/disconnect.json"
@@ -478,7 +550,7 @@ refusal of the changed mount both at admission and after opening.
 ## Both x64 systems
 
 Repeat the [two-way exchange](candidate-checks.md#both-x64-desktops)
-and [full parity matrix](candidate-07e3a7ef-parity.md#both-x64-systems)
+and [full parity matrix](acceptance.md#parity-at-e2845a6c)
 with this pair. Include WAL recovery, exhausted storage, malformed and
 changed donors, both database casing rules, migration refusal before
 registration, original file comparison and a second restart. Retain

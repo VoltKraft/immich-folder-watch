@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import runpy
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -79,6 +80,35 @@ class ExtraSnapshots(unittest.TestCase):
         self.assertEqual(replay.read(root/'job.iso'), install.manifest(inputs, inputs['files']))
         replay.extra_inventory(inputs, {}, self.pin, self.hashes, ntfs_inputs)
         return inputs
+
+    def test_selected_worker_controls_are_checked_before_provisioning(self):
+        args = SimpleNamespace(controls=self.root)
+        for trial, (argument, selection) in batch.CONTROLS.items():
+            with self.subTest(trial=trial):
+                package, receipt = batch.options(trial, self.root)[argument]
+                with self.assertRaises(FileNotFoundError):
+                    batch.check_offline(args, [trial])
+                package.parent.mkdir(parents=True)
+                receipt.parent.mkdir()
+                pin, _ = archive(package, receipt, install.CONTROL_REVISIONS[selection])
+                with self.assertRaises(ValueError):
+                    batch.check_offline(args, [trial])
+                with patch.dict(install.CONTROL_PACKAGES, {selection: pin['packageSha256']}):
+                    batch.check_offline(args, [trial])
+                    original = replay.read(receipt)
+                    for key in ('revision', 'repeatSha256', 'worker', 'marker'):
+                        changed = replay.read(receipt)
+                        if key in ('worker', 'marker'):
+                            member = replay.WORKER if key == 'worker' else 'REVISION.txt'
+                            changed['entries'][member] = '0'*64
+                        else:
+                            changed[key] = '0'*len(changed[key])
+                        receipt.write_text(json.dumps(changed))
+                        with self.subTest(field=key), self.assertRaises(ValueError):
+                            batch.check_offline(args, [trial])
+                        receipt.write_text(json.dumps(original))
+        # A batch without historical comparisons needs no original ZIPs.
+        batch.check_offline(SimpleNamespace(controls=self.root/'empty'), ['build-language'])
 
     def test_presealed_language_and_detached_folder(self):
         old_zip, old_receipt = batch.options('offline-connection', self.root)['connection_control']

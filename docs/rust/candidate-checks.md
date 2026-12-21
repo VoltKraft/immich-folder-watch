@@ -13,6 +13,10 @@ older MSVC control. Exclude `162a2286`, `c8d37c87`, `56a25007`, `e21ffcf5` and `
 Verify the [division notice](windows-division-notice.txt) in both x64
 generations and in the current x64 notice archive after repair.
 
+Use the [current acceptance and parity tables](acceptance.md#acceptance-at-e2845a6c)
+to record the results. The [recipient GNOME run](linux-recipient-e2845a6c.md#gnome-checks-after-reconstruction)
+starts from the recipient’s Ubuntu build in a separate test account.
+
 For RI-AC09 check [access to earlier downloads](candidate-access-e2845a6c.md)
 before transferring anything. Review [source duties](source-duties-e2845a6c.md),
 [Microsoft](microsoft-operator-e2845a6c.md) and [WiX](wix-operator-e2845a6c.md)

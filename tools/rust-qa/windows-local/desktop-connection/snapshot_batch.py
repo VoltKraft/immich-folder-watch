@@ -302,11 +302,10 @@ def check_offline(args, trials):
     if ntfs.MODE in trials:
         ntfs_inventory(args.ntfs_inputs, package_pin(args.package, args.receipt),
                        json.loads(args.receipt.read_bytes())['entries'])
-    if 'offline-connection' in trials:
-        previous = package_pin(*options('offline-connection', args.controls)['connection_control'])
-        if (previous['revision'] != install.CONTROL_REVISIONS['connection-control']
-                or previous['packageSha256'] != install.CONTROL_PACKAGES['connection-control']):
-            raise ValueError('Expected the original detached-folder control.')
+    for trial in trials:
+        if trial in CONTROLS:
+            argument, selection = CONTROLS[trial]
+            install.read_worker_control(selection, *options(trial, args.controls)[argument])
 
 
 def run(args, requested):

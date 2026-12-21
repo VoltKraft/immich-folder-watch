@@ -382,27 +382,37 @@ def manifest(inputs, files):
                                  'photoSha256','consumerSha256','installedProfile','serviceProfileGuards','serviceRdpGuard','wpfRdpGuard','checkUploadNewReplacement','ntfsInputs','unlinkWorkspace','smbWorkspace','etwControllerSha256') if key in inputs})
 
 
-def add_worker_control(job, dirname, package, receipt_file, files, *, version=None):
+def read_worker_control(selection, package, receipt_file):
     receipt = json.loads(receipt_file.read_bytes())
-    selection = version or dirname
     revision = CONTROL_REVISIONS[selection]
     if (receipt['revision'] != revision or bootstrap.digest(package) != receipt['packageSha256']
             or receipt['packageSha256'] != receipt['repeatSha256']
             or selection in CONTROL_PACKAGES and receipt['packageSha256'] != CONTROL_PACKAGES[selection]):
-        raise ValueError(f'{dirname} requires the original double-built {revision[:7]} Windows package.')
-    old = job/dirname
-    old.mkdir()
+        raise ValueError(f'{selection} requires the original double-built {revision[:7]} Windows package.')
     worker = 'immich-folder-watch-worker.exe'
     with zipfile.ZipFile(package) as archive:
-        for name in (worker, 'REVISION.txt'):
-            (old/name).write_bytes(archive.read('immich-folder-watch-windows-x64/' + name))
-            sha = bootstrap.digest(old/name)
-            if sha != receipt['entries'][name]:
-                raise ValueError(f'Unexpected member in {dirname}: {name}')
-            files[dirname + '/' + name] = sha
-    if (old/'REVISION.txt').read_text(encoding='ascii').strip() != revision:
-        raise ValueError(f'Unexpected commit marker in {dirname}.')
-    return dict(revision=revision, packageSha256=receipt['packageSha256'], workerSha256=files[dirname + '/' + worker])
+        members = {name: archive.read('immich-folder-watch-windows-x64/' + name)
+                   for name in (worker, 'REVISION.txt')}
+    for name, data in members.items():
+        if hashlib.sha256(data).hexdigest() != receipt['entries'][name]:
+            raise ValueError(f'Unexpected member in {selection}: {name}')
+    if members['REVISION.txt'].decode('ascii').strip() != revision:
+        raise ValueError(f'Unexpected commit marker in {selection}.')
+    return receipt, members
+
+
+def add_worker_control(job, dirname, package, receipt_file, files, *, version=None):
+    receipt, members = read_worker_control(version or dirname, package, receipt_file)
+    old = job/dirname
+    old.mkdir()
+    for name, data in members.items():
+        (old/name).write_bytes(data)
+        sha = bootstrap.digest(old/name)
+        if sha != receipt['entries'][name]:
+            raise ValueError(f'Unexpected staged member in {dirname}: {name}')
+        files[dirname + '/' + name] = sha
+    return dict(revision=receipt['revision'], packageSha256=receipt['packageSha256'],
+                workerSha256=files[dirname + '/immich-folder-watch-worker.exe'])
 
 
 def add_rollback_control(job, control, files):
