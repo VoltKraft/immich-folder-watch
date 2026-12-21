@@ -1,5 +1,13 @@
 # Project Status
 
+## Hosted WiX diagnostics at 95b9a891
+
+The [two Windows jobs](rust/wix-sdk-notices.md#hosted-repeat-at-95b9a891)
+reproduced the corrected 193-file and 179-file SDKs from the original
+TAR. The reduced SDK repeated the synthetic x64 and ARM64 bindings.
+Both verified downloads contained only reports. The edited selection,
+product MSI and independent recipient trial remain separate.
+
 ## Private WiX source comparison through 3bec7a73
 
 The [edited source selection](rust/wix-edited-texts.md) removes 54

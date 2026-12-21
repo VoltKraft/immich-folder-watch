@@ -154,6 +154,32 @@ The hosted checks cover neither product binding nor independent
 recipient access. The private `IFW-584d3421-wix-diagnostics.zip`
 has SHA-256 `c4b5d93b610f05be326c3e08fde77ba18ce2be002d38577854cf2e18e14d2b7c`.
 
+## Hosted repeat at 95b9a891
+
+The [two Windows 2025 jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50800953612)
+used the complete upstream TAR and corrected configuration. The path
+filter matched the selected SDK reader. Neither job used the
+[edited archive](wix-edited-texts.md) or built a product MSI.
+
+| Layout | Job ID | Artifact ID | ZIP SHA-256 |
+| --- | --- | --- | --- |
+| Full | 156774660214 | 17438441921 | `8158f2c8b8506ba75ac8c32a4add12265790b04c53d8adfc3fb469ab19aa4a04` |
+| Reduced | 156774660838 | 17438232464 | `c409a2064879416966694d84f098ecdea19a43ba445aa3ad0e59fbbcd10c18f1` |
+
+Both ZIPs contained only `host.json` and `sdk.json`. Python 3.12 and
+3.13 verified both layouts, the 14 exclusions and the changed native
+dependency list. The 193-file job stopped before SDK execution.
+The 179-file job repeated both x64 and ARM64 synthetic bindings with
+identical output per target. Both normalized packages and the complete
+host values matched `584d3421`. Only the two raw pack digests per SDK
+changed. The [Visual Studio receipt](wix-vs-inputs.md) matched for
+both jobs. The product observer rejected both diagnostic receipts.
+
+Keep both host uses and package acquisitions in the [operator review](microsoft-operator-e2845a6c.md#hosted-use-and-local-reproduction).
+This evidence establishes no right to transfer the tools or host
+software. Private `IFW-95b9a891-wix-diagnostics.zip` has SHA-256
+`b184ce647da740ea895ccf52bfe3865fefbfd17ed8bace5c0266246d4eff3dc9`.
+
 ## Repeat and verify
 
 Use the pinned WiX TAR, authorized Windows x64 build host, Visual Studio

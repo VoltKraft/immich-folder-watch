@@ -52,7 +52,11 @@ to ten distinct hashes.
 
 ## Check the WiX reports
 
-All 16 ZIPs across eight runs contained only `host.json` and `sdk.json`.
+The [later pair at 95b9a891](wix-sdk-notices.md#hosted-repeat-at-95b9a891)
+adds two report-only downloads outside the frozen inventory. Include
+them separately when assessing access and hosted tool use.
+
+All 16 ZIPs across eight runs in the snapshot contained only `host.json` and `sdk.json`.
 This extends the [Visual Studio comparison](wix-vs-inputs.md) to both
 reports from [run 50756117063](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50756117063).
 The compiler and SDK selection produced the same receipt digest
