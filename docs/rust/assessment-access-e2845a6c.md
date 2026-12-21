@@ -328,3 +328,65 @@ echo "ff51474aaf55147d7af1cac8d783abba5aad3c8c2ce692acd949cf537803d9b3  $private
 Both Python versions produced the same 14-row table. A changed report,
 digest or job extract requires a new assessment. This check does not
 rerun an old GNOME session or validate the x64 product at `e2845a6c`.
+
+### Matching sources for the 14 uploads
+
+On December 21 we obtained nine original ZIPs from the separate candidate
+workflow under the Cloud account. All nine sizes and digests matched the
+December 20 inventory. Each archived source checksum file matched the
+three source members, portable archive, Flatpak receipt and Flatpak.
+All 14 retained replay reports contained the same receipt bytes and
+three output hashes as their respective candidate build. The comparison
+includes the failed x64 job at `5d0ff8ae`. Twelve of the fourteen
+packages used a different product commit from the workflow commit.
+
+| Product | Source ID | Portable ID | Flatpak ID | Tracked files |
+| --- | ---: | ---: | ---: | ---: |
+| `cf96c667` | 16625766743 | 16625693050 | 16625678188 | 2,454 |
+| `5d0ff8ae` | 16628152739 | 16627723374 | 16628112922 | 2,459 |
+| `182d21a4` | 16629250490 | 16629020869 | 16628627478 | 2,461 |
+
+Each isolated Git pack contained exactly the product commit and its
+trees and blobs. Each TAR held 580 files for 489 distinct inputs,
+including 91 byte-identical copies across the two registry caches.
+All 335 external package names, versions and archive hashes in each
+notice manifest matched the sources. The eleven remaining packages
+matched the historical project manifests. Each imported Flatpak matched
+the portable programs, compiler record, license and notice ZIP. The
+[reader](../../tools/rust-qa/prototype/flatpak/verify_inventory.py)
+checked all 1,809 original notices, five fonts, ELF dependencies and
+the SPDX graph. The three portable guides link to project documents.
+We found no direct instructions in them for obtaining the corresponding
+input ZIP. Check directions at the actual download point separately.
+
+The 14 expired outer ZIPs remain unavailable. Preserve the contemporaneous
+upload, access and delivery records. The check did not establish their
+complete contents, historical source access, legal sufficiency of the
+notices, an independent rebuild or a remedy. Review the [source obligations](source-duties-e2845a6c.md)
+before sharing anything, including a raw source kit.
+
+#### Repeat the package comparison
+
+Continue with `review`, `replay` and `private` from the private replay
+above. Supply the nine retained ZIPs named `<artifact-id>.zip` under
+`sources` and `products` according to the table. Use the complete local
+branch history, Git 2.47.3, Python 3.12 or 3.13, GNU readelf, Flatpak
+1.16.6 and OSTree 2025.2 on an isolated offline Linux x64 host with
+writable private temporary storage. The reader uses `/usr/bin:/bin` for
+the Flatpak checks and requires a clean import without critical messages.
+
+```bash
+set -euo pipefail
+umask 077
+qa=tools/rust-qa/prototype/offline
+python3 -IB "$qa/test_replay_sources.py"
+python3 -IB "$qa/replay_sources.py" "$review/index/candidate-access.json" \
+  "$private/rechecked.tsv" "$replay/zips" "$sources" "$products" "$private/matched.tsv"
+echo "55c68a6619de19862f262e93a000e7ebb33b1fd9c9e5a50a3b21fd8efd3f4687  $private/matched.tsv" | sha256sum --strict -c -
+```
+
+Both interpreters passed seven controls and produced the same 14 rows.
+Import as text. Keep the [original worksheet](candidate-access-e2845a6c.md#private-operator-worksheet)
+unchanged. Complete the last seven columns on a private copy. The CI
+download field records jobs only. The upload confirmation time and
+requested retention period cannot establish actual availability dates.

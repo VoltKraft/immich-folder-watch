@@ -1,5 +1,29 @@
 # Project Status
 
+## Historical source and operator checks at 09494138
+
+All [14 Linux replay reports](rust/assessment-access-e2845a6c.md#matching-sources-for-the-14-uploads)
+matched the receipts and package hashes from three separate candidate
+builds. Nine original ZIPs passed verification. Each Git tree and all
+489 distinct source inputs matched. Flatpak imports, program hashes and
+1,809 notices per package matched offline. The 14 outer replay ZIPs
+remain unavailable. Source directions at delivery and independent
+recipient access remain unverified.
+
+The [local media comparison](rust/wix-operator-history.md#historical-msi-discs)
+connects 43 historical MSI disc records to the original payloads,
+precompiled WiX and compiler inputs. We found four reports of local
+guest builds. No new VM session, disc readback, transfer verification
+or entitlement review with the operator's agreements took place.
+
+Python 3.12 and 3.13 produced identical private worksheets. Each ran
+465 offline tests (six skipped), 694 MSI and eleven pxfm tests.
+Windows tooling ran 298 (three skipped), workflow checks 34 and portable
+tests 29. Frozen Cloud checks passed with existing dependency warnings.
+Keep the four `e2845a6c` packages unchanged. [Native acceptance](rust/acceptance.md#acceptance-at-e2845a6c),
+operator evidence and independent reconstruction remain open. No release
+candidate.
+
 ## Private SDK evidence at 27ec376e
 
 The [MSI supplement](rust/recipient-sdk-e2845a6c.md) checks the original

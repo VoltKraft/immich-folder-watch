@@ -310,7 +310,9 @@ Do not infer its selected edition from another job. Both [WiX link jobs](wix-ope
 use the Enterprise toolchain for the private SDK including native tools
 and Burn. Preserve the [.NET and SDK distinctions](wix-microsoft.md).
 Keep the compiler, SDK, helper binaries, validation databases and test
-media on authorized systems.
+media on authorized systems. Review the [43 historical MSI disc
+records](wix-operator-history.md#historical-msi-discs) for the separate
+copies of VC tools, SDK libraries and resource compilers in local staging.
 
 The [offline managed comparison](wix-sdk-offline-e2845a6c.md) accounted
 for all 68 copies of DLLs from the two Windows .NET SDKs, six DLL

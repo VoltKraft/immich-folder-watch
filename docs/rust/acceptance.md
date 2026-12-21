@@ -59,6 +59,7 @@ products. The QA transfer is not a source distribution.
 1. Establish who could obtain each [copy](candidate-access-e2845a6c.md),
    when, through which service and on what terms. Check the [Microsoft
    build entitlements](microsoft-operator-e2845a6c.md#hosted-use-and-local-reproduction),
+   [historical local discs](wix-operator-history.md#historical-msi-discs),
    historical [Util runtime](microsoft-operator-e2845a6c.md#historical-util-runtime-rights)
    and [Windows update](wix-update.md) redistribution grants separately.
 2. Record [WiX 6 coverage or exemption](wix-operator-e2845a6c.md#evidence-only-the-operator-can-supply)
@@ -80,7 +81,9 @@ products. The QA transfer is not a source distribution.
 3. Match each binary with the [preferred editable sources, changes,
    generators, scripts and notices](source-duties-e2845a6c.md#what-still-needs-to-accompany-the-work).
    Include the [14 historical Linux uploads](assessment-access-e2845a6c.md#linux-replay-packages-missing-from-the-later-inventory).
-   Verify the actual route, dates, costs and equivalent access. A successful
+   The [three matched source sets](assessment-access-e2845a6c.md#matching-sources-for-the-14-uploads)
+   cover their recorded outputs. Verify the actual route, dates, costs
+   and equivalent access. A successful
    download today does not prove what accompanied a previous copy.
 4. On independently supplied systems follow the [Linux reconstruction](linux-public-e2845a6c.md#disconnected-ubuntu-vm)
    and [modified editor check](linux-recipient-e2845a6c.md#gnome-checks-after-reconstruction),

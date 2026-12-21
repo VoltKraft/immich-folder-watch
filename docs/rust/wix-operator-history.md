@@ -198,6 +198,78 @@ caches and any transfers to other parties. Record preparation separately from
 guest execution. Verify [source and notice
 duties](wix-license-07e3a7ef.md#which-terms-apply) before any transfer.
 
+### Historical MSI discs
+
+**Check the operator's own copies separately from hosted outputs.**
+At `b2165d0f` we matched 43 distinct x64 DVD and input-manifest hash
+pairs from [the guest supervisor](../../tools/rust-qa/prototype/offline/windows/guest_vm.py)
+to 43 archived preparation scripts and their original payload listings.
+All 43 scripts copy the vendor SDK 6.0.2 as `wix.nupkg`, `python.zip`
+and `tools.zip`. The previously retained vendor SDK matched its expected
+SHA-256. The final 41 controls pin MC, RC and rust-lld separately.
+The extra recipe at `07e3a7ef` has no MSI disc hash in this set.
+
+The [compiler stage](https://github.com/VoltKraft/immich-folder-watch/blob/b95fb13b6157ba0d0b7d4c0d98b9eb1d81fe1ff9/tools/rust-qa/prototype/offline/windows/guest_media.py#L91-L134)
+selects VC tools, SDK headers and libraries plus `mc.exe`, `rc.exe`,
+`rcdll.dll` and the matching `ServicingCommon.dll`. The [combined tools ZIP](https://github.com/VoltKraft/immich-folder-watch/blob/b95fb13b6157ba0d0b7d4c0d98b9eb1d81fe1ff9/tools/rust-qa/prototype/offline/windows/guest_media.py#L199-L240)
+also uses Rust and MinGit. Check permission to stage and use these tools
+under the actual host and guest agreements. For any transfer, obtain the
+basis for each copied file, including Python, MinGit and their dependencies.
+The [linked library provision](wix-microsoft.md#windows-sdk-and-visual-studio-rights)
+does not cover shipping this compiler cache. Review the separate
+[WiX vendor terms](wix-operator-e2845a6c.md#evidence-only-the-operator-can-supply)
+even for access without redistribution. Keep the discs, including Git
+history, out of recipient source kits.
+
+The [preparation record](https://github.com/VoltKraft/immich-folder-watch/blob/b2165d0f8e55d341a20063404e61bd91a916d909/tools/rust-qa/prototype/msi/offline-msi.md#L164-L1280)
+tabulates 42 ISO and manifest pairs and 41 driver hashes. All matched.
+It describes repeated preparation and extraction for 41 revisions.
+For `dab7a4d5` it reports a comparison with staged files. For `77569b9f`
+the disc hashes come from the supervisor alone. The 29 media report
+hashes identify earlier records. We did not read back the ISOs again.
+
+Include at least the following four local MSI build records in the
+operator review. The first three specify original installer hashes
+matching the controls. The last records byte identity and removal of
+the two remaining generated DVDs. Retain the earlier failed, repeated
+and preparation-only activities separately.
+
+| Historical record | Version | Evidence to recover privately |
+| --- | --- | --- |
+| [77569b9f](https://github.com/VoltKraft/immich-folder-watch/blob/b2165d0f8e55d341a20063404e61bd91a916d909/docs/status.md#L4493-L4508) | 0.2.1948 | Original installer and receipt comparison, guest verification |
+| [00ef48f4](https://github.com/VoltKraft/immich-folder-watch/blob/b2165d0f8e55d341a20063404e61bd91a916d909/docs/status.md#L15963-L15977) | 0.2.2237 | Installer hash, message comparison and shutdown records |
+| [bc7b7918](https://github.com/VoltKraft/immich-folder-watch/blob/b2165d0f8e55d341a20063404e61bd91a916d909/docs/status.md#L22787-L22802) | 0.2.2335 | Guest inputs, verification, shutdown and disk records |
+| [56a25007](https://github.com/VoltKraft/immich-folder-watch/blob/b2165d0f8e55d341a20063404e61bd91a916d909/docs/status.md#L27088-L27139) | 0.2.2420 | Separate ZIP and MSI guest reports and removal records. Excluded from acceptance |
+
+#### Check the private media worksheet
+
+Use Bash, Git 2.56.1 with the full local branch history, Python 3.12 or
+3.13, Info-ZIP and GNU coreutils in an offline Linux account. Set
+`sheets` to the absolute path of `IFW-09494138-operator-worksheets.zip`
+and `prior` to `IFW-e2845a6c-operator-evidence.zip`. Run from the
+observer checkout. No historical script, compiler or installer runs.
+
+```bash
+set -euo pipefail
+umask 077
+echo "d39e8e7b3770cb522badf1a6a157ea6563a74b5c4b806897b013994638d4c2df  $sheets" | sha256sum --strict -c -
+work=$(mktemp -d)
+unzip -q "$sheets" -d "$work"
+(cd "$work" && sha256sum --strict -c SHA256SUMS)
+python3 -IB "$work/media/check_media.py" "$PWD" "$prior"
+python3 -IB "$work/media/media.py" "$PWD" "$prior" "$work/repeat.tsv"
+cmp "$work/media/dvd-pins.tsv" "$work/repeat.tsv"
+```
+
+Both interpreters reproduced 43 rows and rejected five changed pins
+and four invalid invocations. The optional `--sdk` argument takes a
+previously authorized SDK package to check its digest only. Use the
+eleven blank fields on a private copy. Reference actual custody, dates,
+access, copies, transfers, terms, sources, notices, disposal and remedies.
+Reconcile the original logs and agreements. A DVD digest cannot identify
+users or count copies. The [14 Linux rows](assessment-access-e2845a6c.md#matching-sources-for-the-14-uploads)
+in the same private supplement use a separate worksheet.
+
 ## Historical workflow inventory
 
 The [historical catalog](https://github.com/VoltKraft/immich-folder-watch/blob/2ca494d9690ead87f2a7639e922d987f0d394b7f/docs/rust/candidate-artifacts.md) identifies 73 distinct
