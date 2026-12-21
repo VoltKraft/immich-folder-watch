@@ -39,6 +39,13 @@ Keep the actual compiler's changes and source materials for the original
 packages. The [one-commit rehearsal](wix-recipient-e2845a6c.md#restore-the-compiler-trial-without-an-observer-checkout)
 reproduced the managed results without a producer checkout.
 
+The [x64 input reconstruction](windows-installer-public-e2845a6c.md)
+recreated the original payload, Windows template digest and package
+identity without invoking WiX. This confirms the steps up to the
+binder. It supplies no new evidence of the right to use or convey the
+original SDK. Preserve its modified source recipe and third-party
+requirements. The expected MSI digest is supplied externally.
+
 ## Two different source obligations
 
 - **Code from WiX.** Under [MS-RL §§2–3](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/LICENSE.TXT#L17-L28)

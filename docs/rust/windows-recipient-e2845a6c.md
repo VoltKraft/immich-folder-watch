@@ -16,7 +16,9 @@ has yet to obtain the materials and repeat the work. No Windows program,
 installer or fixture ran here. No source or binary was published.
 
 To repeat the image checks with no producer transfer use the
-[public reconstruction](windows-public-e2845a6c.md). Keep this earlier
+[public reconstruction](windows-public-e2845a6c.md). The [public
+installer inputs](windows-installer-public-e2845a6c.md) also supply
+the matching payload and a reconstruction of the historical receipt. Keep this earlier
 archive trial for the original compiler and packaging evidence.
 
 ## Cross-build from the portable kit

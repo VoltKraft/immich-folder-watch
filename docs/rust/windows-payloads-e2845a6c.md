@@ -20,6 +20,12 @@ For the [variant without the six prebuilt files](windows-fixtures-e2845a6c.md)
 start there before selecting the records. The launcher authenticates
 both variants separately. Never mix their fresh compiler reports.
 
+For x64 alone the [public input procedure](windows-installer-public-e2845a6c.md)
+now regenerates the portable archive and outer ZIP with the original
+link path. It needs no original JSON file. Keep the seven records
+for this separate two-architecture comparison and preserve the actual
+build evidence.
+
 ## Select the seven additional records
 
 On the source host, [verify the original transfer](candidate-e2845a6c.md#verify-the-transfer)

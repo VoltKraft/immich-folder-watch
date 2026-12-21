@@ -69,6 +69,11 @@ these five x64 images without mounting any Windows SDK, Visual Studio,
 WiX or previous payload. Keep that result with the static link evidence.
 It covers neither authority to use the original build hosts nor the
 right to supply their tools, historical Util files or MSVC test programs.
+The [x64 packaging trial](windows-installer-public-e2845a6c.md)
+recreated Windows compiler metadata from the sources, tool pins and
+historical values. No Windows linker executable was required for this
+comparison. Keep the real Windows tool records for the original jobs
+and verify the local VM's licenses before binding.
 
 The [windows-rs source comparison](windows-imports-e2845a6c.md)
 also covers variants supplied in the source kit. Keep its MIT selection

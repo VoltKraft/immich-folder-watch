@@ -1,5 +1,42 @@
 # Project Status
 
+## Windows x64 installer inputs reproduced from public sources
+
+**The [offline build](rust/windows-installer-public-e2845a6c.md) reproduced
+the portable ZIP, the full installer input ZIP and the historical MSI
+recipe for product `e2845a6c`.** No original package or compiler record
+was mounted during compilation or packaging. Repeating the original
+work path reproduced the worker record exactly. The fresh editor
+record differs only in the registry hash. We restored that field in
+memory for packaging and retained both fresh records. The two Node.js
+installations gave identical results. The official checksum signature
+verified against the upstream keyring without independent certification.
+
+The separate four-file check matched the template and package identity.
+We supplied the expected MSI hash and historical metadata. **No MSI was
+built.** A first path control ended with a shell error after compiling.
+Two subsequent builds with fixed scripts passed. The outer wrapper
+for the official Node trial returned an error after verification. Another
+fresh checkout, recipe check and comparison passed with exit zero.
+Readback covered all 1,649 notice entries and all 32 files in the private
+`IFW-e2845a6c-public-installer-evidence.zip`. Its SHA-256 is
+`9f27e7bbd4566d6934bf96402e4806943bd835abe4b733228e37f8e03afccb8f`.
+
+The [Cloud launcher](rust/codex-cloud.md) now skips temporary parents
+too long for test sockets. Three new path tests passed. The complete
+isolated run passed 792 Rust tests, both TLS checks and six scenarios.
+The separate portal, mount and socket checks passed. Cloud checks retained
+the egui and hyper-util warnings. All 29 portable regressions passed.
+Python 3.12 and 3.13 each ran 424 offline tests with six skips, 582 MSI
+tests and eleven separate pxfm tests. Three of 298 Windows host tests
+and four historical offline cases lacked inputs.
+
+**Still open** are [native binding](rust/windows-recipient-e2845a6c.md#repeat-native-binding-without-earlier-commits),
+[Windows and GNOME acceptance](rust/candidate-e2845a6c.md), an external
+[recipient check](rust/source-duties-e2845a6c.md#check-the-route-available-to-the-recipient)
+and operator evidence for [Microsoft](rust/microsoft-operator-e2845a6c.md)
+and [WiX](rust/wix-operator-e2845a6c.md). No delivery or release approval.
+
 ## Public sources reproduced Linux x64 packages and Windows x64 images
 
 **The [Ubuntu 24.04 run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50723895039/job/156522168786)

@@ -5,9 +5,9 @@ source preparation also supplies the Windows application sources.
 **All five x64 images matched the [original image digests](windows-recipient-e2845a6c.md#rebuild-the-support-files).**
 The December 21 Cloud build had no previous Windows source kit,
 compiler receipt, payload, MSI or Windows installation. No target
-program ran. The separate [payload](windows-payloads-e2845a6c.md)
-and [installer](windows-recipient-e2845a6c.md#single-commit-x64-installer-recipe)
-checks still need additional inputs.
+program ran. The [x64 installer procedure](windows-installer-public-e2845a6c.md)
+extends this check through packaging without an original QA archive.
+For both architectures keep the separate [payload checks](windows-payloads-e2845a6c.md).
 
 ## Prepare the tools
 
@@ -81,7 +81,9 @@ every attempt. Keep the new records separate from packaging records.
 | `prototype-worker/immich-folder-watch-worker.exe` | `9444853429e7428a52d0312e5ec0cdff3b7176eb0f0edbea686812d401008f33` |
 
 The two image digests are mandatory. The JSON hashes above identify
-this run only. After the build we checked all five output hashes against
+the earlier `e14886e9` observer with `/scratch/work`. The current
+launcher uses the [original hosted path](windows-installer-public-e2845a6c.md#what-changed-in-the-application-build).
+Use its new record hashes for current runs. After the build we checked all five output hashes against
 [compiler archive 17383142075](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456759/artifacts/17383142075)
 using the private inventory. Both applications passed the original
 [normalized comparison](windows-payloads-e2845a6c.md#what-is-reproducible)
@@ -94,8 +96,9 @@ hashes agreed. The editor recorded the reduced registry digest.
 Of 184 worker inputs only `libring-dd52fd1e0f98fbed.rlib` differed.
 Twelve of 61 object hashes differed, all in that library. The object
 names, owning archives and mapped byte counts matched throughout.
-These observations repeat the earlier comparison. They do not explain
-every intermediate difference. Preserve both sets of records.
+Those differences were observed in the earlier path control. Using
+the original work path reproduced all intermediate hashes and both
+object lists. Preserve both sets of records.
 
 ## Check the support files separately
 

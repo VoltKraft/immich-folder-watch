@@ -189,6 +189,10 @@ and [Windows rebuild](docs/rust/windows-recipient-e2845a6c.md) separately.
 For the [Windows x64 public trial](docs/rust/windows-public-e2845a6c.md)
 verify the five tool archives and all image digests. Keep regenerated
 compiler records separate from the original MSI binding inputs.
+For [installer input reconstruction](docs/rust/windows-installer-public-e2845a6c.md)
+retain the original working path inside the namespace. Verify both
+portable assemblies and the independent four-file comparison. The
+historical MSI hash is an input until the authorized native rebuild.
 For [Windows source edits](docs/rust/windows-modifications-e2845a6c.md)
 use the product's fixed staging path and keep the VM worker separate.
 For [both Windows payloads](docs/rust/windows-payloads-e2845a6c.md)

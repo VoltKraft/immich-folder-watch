@@ -27,6 +27,23 @@ class PublicPair(unittest.TestCase):
             self.assertIn('File exists', result.stderr)
             self.assertEqual(list(Path(tmp).iterdir()), [])
 
+    def test_payload_requires_all_four_regular_inputs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / 'out'
+            cmd = ['bash', SCRIPT, '--payload', root, root, root, root, target]
+            for name in ('prototype-desktop/immich-folder-watch.exe', 'prototype-desktop/compiler.json',
+                         'prototype-worker/immich-folder-watch-worker.exe'):
+                path = root / name
+                path.parent.mkdir(exist_ok=True)
+                path.write_bytes(b'inert')
+            missing = root / 'prototype-worker/build.json'
+            for linked in (False, True):
+                if linked:
+                    missing.symlink_to(path)
+                self.assertNotEqual(subprocess.run(cmd, capture_output=True).returncode, 0)
+                self.assertFalse(target.exists())
+
     def test_wrong_argument_count(self):
         result = subprocess.run(['bash', SCRIPT], text=True, capture_output=True)
         self.assertEqual(result.returncode, 2)
