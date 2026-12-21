@@ -550,6 +550,11 @@ compiler archive must include `Start-Immich-Folder-Watch.exe` and
 source hash and revision before adding it. Older compiler archives can
 still reproduce their original two-program ZIP using the matching guide.
 
+For [resumed uploads](../../../docs/rust/recovery-9694c2ee.md#two-data-integrity-regressions)
+check a live same-size replacement with restored modification time at
+inventory, on another stop and while another transfer is active. Keep
+the offline replacement control separate.
+
 To check pending `uploadNew` work, run the [normal stop and restart trial](upload_new_stop.py)
 with the extracted worker path. It observes four new files in a running watch,
 requests Stop after the first attempted transfer and counts the original bytes

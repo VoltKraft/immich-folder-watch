@@ -8,6 +8,13 @@ This record owns the evidence matrix. A planned test, compiled artifact or exist
 C# test name does not establish a Rust/native pass. Only synthetic isolated data
 is permitted. The C# oracle is development tooling, never a candidate runtime.
 
+**Package qualification must restart.** The [two recovery fixes](recovery-9694c2ee.md)
+are required on both x64 platforms. The following `e2845a6c` table and
+ARM64 results describe the historical packages only. Repeat RI-AC01
+through RI-AC10 for the new product. Linux development tests extend
+RI-AC04 and RI-AC05 evidence. Keep the two original MSIs with their
+own assessments. A new pair needs its own file and package review.
+
 RI-AC09 remains open. Test the [early Windows download](../../tools/rust-qa/prototype/offline/candidate-project.md) separately
 from historical source access, actual recipient rebuilds and native checks.
 There is no new paired package or hosted private receipt.
@@ -34,7 +41,7 @@ Windows and independent access remain open. Historical imports and
 the [complete Linux readback](candidate-project-receipts.md#readback-of-all-34-late-linux-program-listings)
 do not establish recipient delivery.
 
-Use `f9414b2f` or a reviewed descendant for the [local evidence
+Use `9dfd5c07` or a reviewed descendant for the [local evidence
 checks](candidate-checks.md#private-x64-candidate-checks). The regression
 tests cover two ways RI-AC08 could incorrectly pass. Recheck the
 native evidence with assertions enabled for MSI and the complete
@@ -49,7 +56,7 @@ build result and artifact for each. A failed or missing package build
 blocks release. A compiler probe or a previous .NET package cannot
 establish that the Rust release package built successfully.
 
-| Experimental target | Required build | Rust release evidence |
+| Experimental target | Required build | Historical evidence |
 | --- | --- | --- |
 | Windows ARM64 | ARM64 MSI | [Built 0.2.2526](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456759/artifacts/17382824138) at `e2845a6c` |
 | Linux ARM64 | aarch64 Flatpak | [Built](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456778/artifacts/17382578806) at `e2845a6c`. [Both package digests](candidate-artifacts.md#named-imports-at-e2845a6c) matched |

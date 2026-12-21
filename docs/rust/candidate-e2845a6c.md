@@ -1,5 +1,10 @@
 # Private x64 acceptance at e2845a6c
 
+**Historical control only.** This product predates the [WAL and
+upload fixes](recovery-9694c2ee.md). Its package identifiers and
+commands below are specific to this historical trial. Keep all
+results separate from the next candidate.
+
 Use `e2845a6cfe4b4f342c2170cfa41317ab2933a243` for the four private
 packages and a current `rewrite/rust` checkout for the observers. Record
 both commits. Use `6860e960` for both x64 upgrades and explicitly

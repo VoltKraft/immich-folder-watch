@@ -283,6 +283,13 @@ and the other native targets. Final application adoption requires primary-agent
 integration of the approved manifest/lock/build-input policy, independent review
 and the remaining [acceptance gates](acceptance.md).
 
+## Damaged commits in a stopped private profile
+
+When both WAL and SHM are present, verify [the committed prefix](recovery-9694c2ee.md#two-data-integrity-regressions)
+before private startup, account clock reads and Linux source rebind.
+Run the stopped profile tests with no other connection in the process.
+Keep the separate live backup and schema tests below.
+
 ## Schema version in a quiescent WAL
 
 After the writer stops, the main SQLite header can still advertise version 1

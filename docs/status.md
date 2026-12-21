@@ -1,5 +1,53 @@
 # Project Status
 
+## Recovery and source checks at 9694c2ee
+
+**The next candidate needs new packages.** This supersedes earlier
+handoffs naming `e2845a6c` for acceptance. Keep it as a historical
+control with `6860e960`. Exclude `56a25007` entirely. Starting from
+`a78367a2`, two independent reviews reproduced a lost live replacement
+of a resumed `uploadNew` file and a silent return to an older account
+clock after WAL damage. Both fixes and their regression tests are in
+`9694c2ee`. The [recovery checks and local commands](rust/recovery-9694c2ee.md)
+cover both predecessor queues, normal stop, a blocked report after
+commit, editor disconnect and the exact source trial.
+
+The clean Linux x64 build passed check, formatting, Clippy, 793 Rust
+tests and six process trials. Four socket tests, the bind mount, private
+D-Bus portal and four TLS cases passed separately. The existing hyper-util
+and egui warnings remain. Run [Cloud checks](rust/codex-cloud.md)
+with the namespace and D-Bus follow-ups. Python 3.12 and 3.13 each ran
+575 offline tests with six skips, 832 MSI, 11 pxfm, 22 compiler and VM,
+46 desktop observer, five YAML and four transport tests. The Windows
+tools ran 304 tests with three skips. Workflow controls (38) and
+portable tests (29) passed.
+
+**Recipient rehearsal only.** After memory pressure killed the first
+desktop compilation, a fresh guest reconstructed the 486 inputs and
+rebuilt and relinked the LLVM-MinGW x64 worker and editor offline.
+The eight windows-rs imports and both texts matched. The WiX MS-RL
+matched and six Microsoft files from the original WiX TAR had no
+complete standalone match in the project pack. Keep previous host
+and vendor rights under review.
+
+From `71e3c9ce` standalone transport copies have their own notice ZIP.
+At `9dfd5c07` the [source records](rust/operator-inventory.md#missing-local-source-hashes)
+also include six previously unrecorded Rust files. The 19 historical
+revisions were accessible anonymously and all 1,957 originally recorded
+paths matched. The Linux x64 repeat matched 116 source files against
+Git, checked the 215-member archive and passed 53 unit tests, 17
+connection checks and 76 sessions. Retain the private 41-member
+`IFW-9694c2ee-recovery-checks.zip` with
+SHA-256 `2f8b04d8e494ab7fc807e4f417be7dab4dc371830171665b322d37f7355d6a67`.
+
+**Still open for M-RUST-IMPLEMENTATION-20261114.** No new paired MSI or
+Flatpak build, Windows execution, native GNOME acceptance, independent
+recipient or operator clearance. The repository is public. Keep the
+candidate upload guards. Complete the [six outstanding checks](rust/recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence)
+and record the new [acceptance results](rust/acceptance.md) separately.
+Both experimental ARM64 packages need a successful build from the same
+product revision. No release, merge or tag.
+
 ## Operator evidence and x64 test readers at f9414b2f
 
 **The [three worksheets](rust/operator-inventory.md#later-windows-uploads-and-five-msi-copies)

@@ -118,12 +118,16 @@ python3 -B tools/rust-qa/yaml/test_prepare.py
 python3 -B tools/rust-qa/realtime/test_project_license.py
 ```
 
-Expect five tests and one test respectively. The transport test
-stops before acquisition. On the next authorized private native build
+Expect five tests and four tests respectively. Two transport tests
+stop before acquisition and verify the project license and [local
+sources](operator-inventory.md#missing-local-source-hashes). The other two
+check the [standalone notice archive](../../tools/rust-qa/realtime/README.md#standalone-transport-notices)
+and reject changed inputs. On the next authorized private native build
 compare the two license files in their respective outputs with the
 checkout and the source and output manifests. The simulated YAML kit
-accepted the original and refused a changed copy. No new native build
-or external delivery was performed for these checks.
+accepted the original and refused a changed copy. The later
+[Linux transport run](operator-inventory.md#notice-evidence-for-later-transport-builds)
+was separate. No external delivery occurred.
 
 ## Run 735 after completion
 

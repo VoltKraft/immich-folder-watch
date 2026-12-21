@@ -13,6 +13,85 @@ additional rows separately. Their IDs are disjoint. All nine additional
 desktop runs already had other entries. This remains a lower bound on
 listings. The count cannot establish downloads or recipients.
 
+### Notice evidence for later transport builds
+
+From `71e3c9ce` retain [transport-notices.zip](../../tools/rust-qa/realtime/README.md#standalone-transport-notices)
+with every copy, including the later desktop upload. Two reconstructions
+per target on each of Python 3.12 and 3.13 matched for all four graphs.
+The Windows graphs had 206 x64 and 212 ARM64 crate notices, the Linux
+graphs 210 each. Two extra decoder texts accompanied each. The native
+Linux x64 run verified 215 members including the project license, source
+directions and graph. It passed 53 unit tests, 17 connection checks and
+76 loopback sessions. No Windows or ARM probe was compiled for this test.
+
+Preserve each recorded source revision, modifications, license and
+compiler inputs. Check the HTTP workspace test, native credits and
+[Microsoft test program rights](microsoft-operator-e2845a6c.md#windows-test-files)
+separately. This does not supply missing files to earlier recipients
+or change the historical worksheet counts.
+
+### Missing local source hashes
+
+At `9dfd5c07` the transport receipt also records `ifw-legacy/src`.
+The HTTP adapter uses its timestamp code. The regression test compares
+all local project crates in Cargo.lock with the receipt before any
+acquisition. Hyper-util has its own reconstruction record.
+
+For the first nine programs, run 737 and the nine additions below,
+the original reports named the manifest but omitted **six source
+paths** each. The 19 runs had 103 recorded files apiece. A fresh
+anonymous Git acquisition matched all 1,957 entries offline, including
+the two CRLF conversions per checkout. In every tree the six additional
+files agreed. Five belong to the library source tree and one is the
+separate legacy probe. Both Python 3.12 and 3.13 reproduced the same
+report from local Git objects. These source comparisons do not identify
+retained machine code or establish what accompanied each transfer.
+
+Preserve each original receipt. Use the private
+`IFW-9694c2ee-recovery-checks.zip` verified against the
+[status entry](../status.md#recovery-and-source-checks-at-9694c2ee).
+In an isolated guest with a trusted full LF checkout on `rewrite/rust`,
+Git, Python 3.13 and Info-ZIP, set `evidence` to the absolute archive
+path. From the repository root run
+
+```bash
+set -euo pipefail
+umask 077
+proof=$(mktemp -d)
+unzip -q "$evidence" -d "$proof"
+(cd "$proof" && sha256sum --strict --quiet -c SHA256SUMS)
+python3.13 -IB "$proof/history/legacy.py" > "$proof/check.json"
+cmp "$proof/history/all-legacy.json" "$proof/check.json"
+```
+
+Expect 19 records and a silent comparison. The script uses Git objects
+already present. To repeat the availability check, use a fresh temporary
+directory as HOME with no credentials, then fetch the listed revisions
+before running the Python command inside that repository offline.
+
+```bash
+export HOME=$(mktemp -d)
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0
+git init -q --template= -b rewrite/rust "$HOME/observer"
+cd "$HOME/observer"
+git -c credential.helper= -c http.extraHeader= -c http.followRedirects=false \
+  fetch --no-tags --no-recurse-submodules --depth=1 --no-write-fetch-head \
+  --stdin https://github.com/VoltKraft/immich-folder-watch.git < "$proof/history/revisions"
+git fsck --full --no-dangling $(cat "$proof/history/revisions")
+```
+
+On Linux with the pinned compiler, verified offline Rust workspace,
+reconstructed hyper-util and the standalone Cargo cache prepared by
+the [native runner](../../tools/rust-qa/realtime/README.md#running-the-native-assessment),
+set `CARGO_HOME` to that cache. From the matching checkout root run
+`bash "$proof/check-http"`. On all four targets the HTTP unit-test
+tree including development and build dependencies matched every package
+name and version in the standalone graph except the probe itself.
+All registry checksums agreed. Expect 121 packages on Windows x64,
+124 on Windows ARM64 and 122 on each Linux target. Check the actual
+compiler units, features, native inputs and credits independently.
+A shared Cargo notice set does not establish a grant for MSVC.
+
 ### Nine more transport programs
 
 At 22:00:23–22:00:59 UTC all 102 [previously unfinished runs](delayed-assessments.md)

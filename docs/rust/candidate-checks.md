@@ -1,6 +1,8 @@
 # Private x64 candidate checks
 
-**Pending on both native systems.** Use observer `f9414b2f` or a
+**Pending on both native systems.** Start with the [new product
+requirements](recovery-9694c2ee.md). Keep revision-specific commands
+and digests below with their original controls. Use observer `9dfd5c07` or a
 reviewed descendant. Record the observer and product commits separately.
 Before the [Windows VM](candidate-e2845a6c.md#windows-x64) and
 [signed GNOME update](#signed-update-at-e2845a6c), run these synthetic
@@ -59,17 +61,17 @@ For builds with [named support imports](msi-operator-obligations.md#regular-pack
 verify the new compiler receipts and run the [native export check](msi-operator-obligations.md#native-checks-still-outstanding)
 before the installer tests. Keep each product with its own revision.
 
-Use [e2845a6c](candidate-e2845a6c.md) for private Windows x64 and
-GNOME x64 acceptance. Both local runs are **pending**. Verify the
+Keep [e2845a6c](candidate-e2845a6c.md) for historical Windows x64 and
+GNOME x64 comparisons. Verify the
 [original files](candidate-artifacts.md#named-imports-at-e2845a6c)
 and record the observer checkout separately. Use [6860e960](candidate-6860e960.md)
-for both x64 upgrades. Keep [0caf8165](candidate-0caf8165.md) for the
+for both historical x64 upgrades. Keep [0caf8165](candidate-0caf8165.md) for the
 older MSVC control. Exclude `162a2286`, `c8d37c87`, `56a25007`, `e21ffcf5` and `df6299b1`.
 Verify the [division notice](windows-division-notice.txt) in both x64
 generations and in the current x64 notice archive after repair.
 
-Use the [current acceptance and parity tables](acceptance.md#acceptance-at-e2845a6c)
-to record the results. The [recipient GNOME run](linux-recipient-e2845a6c.md#gnome-checks-after-reconstruction)
+Use the [historical acceptance and parity tables](acceptance.md#acceptance-at-e2845a6c)
+as a checklist. Record new results separately. The [recipient GNOME run](linux-recipient-e2845a6c.md#gnome-checks-after-reconstruction)
 starts from the recipient’s Ubuntu build in a separate test account.
 
 Read the [correction to the packaged source directions](source-duties-e2845a6c.md#correction-to-the-packaged-source-directions)
