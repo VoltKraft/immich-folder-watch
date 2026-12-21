@@ -1,5 +1,29 @@
 # Project Status
 
+## WiX source reconstruction at dde66eac
+
+**Both [WiX text selections](rust/recipient-sdk-e2845a6c.md#reconstruct-the-source-archive)
+now require local regeneration of the archive at preflight and capture.**
+The standalone reader checks all 1,029 files, including the resource
+rebuilt from 396 messages, without importing the staged build scripts.
+Use `--replay-area` to repeat this comparison with the operator's own
+inputs. Keep old evidence with the appropriate readers.
+
+Both Python versions matched the two historical archives and the
+level 1, 6 and 9 controls for each route. All 16 modeled text cases
+passed the additional operator check. The eight whole TAR controls
+remain separate. The private `IFW-dde66eac-wix-subsets.zip` has SHA-256
+`6ce4dbd8f19d76c815e8bb1bb78b98a2f466e0b438f00f78c8dc28ca6b7e222e`.
+Each interpreter ran 575 offline tests with six skips, 832 MSI tests,
+11 pxfm tests and 22 compiler and VM checks. The Windows tools ran
+304 tests with three skips. Workflow controls (38), portable checks
+(29), script syntax and Cloud checks passed with existing warnings.
+
+RI-AC09 remains open for real source access, Microsoft tool rights,
+WiX operator evidence and independent recipient trials. No new
+Windows SDK build, MSI binding or native acceptance. Retain
+`e2845a6c` for [Windows x64 and GNOME](rust/candidate-checks.md).
+
 ## Windows recipient evidence at 07ab0d00
 
 **New [WiX supplements](rust/recipient-sdk-e2845a6c.md) require both

@@ -61,8 +61,11 @@ to confirm the builder's missing imports and their recovery from the
 matching project pack. Keep the complete Windows build and a separate
 recipient's results with the actual handoff.
 
-For new recipient evidence use the [paired observers](recipient-record-e2845a6c.md#stage-the-evidence-readers)
-from `07ab0d00`. Keep the two guest JSON files with the
+For new recipient evidence use the [evidence readers](recipient-record-e2845a6c.md#stage-the-evidence-readers)
+from `dde66eac`. Include `recipient_subset.py` beside the other
+scripts. For selected and edited WiX inputs repeat the
+[local archive comparison](recipient-sdk-e2845a6c.md#operator-verification)
+with `--replay-area`. Keep the two guest JSON files with the
 [SDK supplement](recipient-sdk-e2845a6c.md#capture-after-a-fresh-native-build).
 Require both host reports again at operator review.
 

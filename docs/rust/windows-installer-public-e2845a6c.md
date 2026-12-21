@@ -38,9 +38,9 @@ Follow [tool preparation](windows-public-e2845a6c.md#prepare-the-tools)
 through the tool archive hashes. Stay online for the Node.js download.
 Use the [public observer](../../tools/rust-qa/prototype/offline/windows/public_payload.py)
 at `d5bf5ceaab7a69d464d5cd0e4a97841bb3cbb0a2` for the payload
-and MSI build inputs. Before disconnecting, stage the [two evidence
+and MSI build inputs. Before disconnecting, stage the [evidence
 readers](recipient-record-e2845a6c.md#stage-the-evidence-readers) from
-`07ab0d00` separately for capture and review. Keep the two checkouts separate.
+`dde66eac` separately for capture and review. Keep the two checkouts separate.
 The earlier `e14886e9` launcher used another work path and cannot
 supply these compiler records. Use Python 3.13 and keep the original
 downloads separate. The outer ZIP also needs a standalone Linux Node.js
@@ -96,7 +96,7 @@ For native MSI binding, prepare the following **before disconnecting**.
    stage only the verified recipes and media while online. The product
    pack does not exist yet. Retain the product shell and its original
    `area` and `d5bf5cea` observer.
-   Provision the licensed guest tools and the two evidence readers
+   Provision the licensed guest tools and the three evidence scripts
    before taking the VM offline. Keep the compiler media private.
 3. Stage the [Windows .NET comparison](wix-dotnet-inputs.md#linux-preparation)
    and [Visual Studio reader](wix-vs-inputs.md#before-disconnection)

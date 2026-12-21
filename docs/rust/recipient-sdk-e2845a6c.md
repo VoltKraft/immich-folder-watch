@@ -2,7 +2,7 @@
 
 **All three input profiles passed on Linux. The independent Windows rebuild
 and capture have not run.** The [observer](../../tools/rust-qa/prototype/offline/recipient_sdk.py)
-at `07ab0d0072d46c717cf87eb485f3624262ff6138` checks how the SDK
+at `dde66eac9b3dce54a83cafb65c28d8f29a4632bc` checks how the SDK
 evidence fits the [26-file public MSI record](recipient-record-e2845a6c.md#public-reconstruction-records)
 for `e2845a6c`. It neither builds nor installs programs. The public
 record format is unchanged. Use a private supplement for a successful
@@ -32,7 +32,10 @@ at the same time. Verify the reference texts in their separate ZIP on the prepar
 host. Use the separately verified SDK recipes for
 the chosen route. Leave the 26 public files unchanged. Do not send
 the full WiX TAR, SDK package, compiler tools, log or supplement to CI.
-For new trials use both readers from `07ab0d00`. The earlier pair
+For new trials stage all three Python files from `dde66eac` with the
+project license. The previous `07ab0d00` text selection supplements
+lack the member map and reconstruction script digests. Review old
+records with their own version. The earlier pair
 at `94aac32f` is for inspecting previous records without the
 two host digests. Preserve those originals. A later attachment of
 matching files cannot establish their presence at capture.
@@ -76,7 +79,8 @@ umask 077
 windows="$area/windows"
 (cd "$readers" && sha256sum --strict -c - <<'SUMS'
 8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  LICENSE
-d04a0bd5873c5a05696255e1d49d7a4dfbf8a74a8dabbe6127cefb3113e5aa27  recipient_sdk.py
+e39b8038c1c250d649031d2623036ba216363fbcdd29a9af4e2b0214feb6c589  recipient_sdk.py
+d5041e5cdc3723dcfcf791d2f53c601f5e092e170f3d702840d5fd05aeff9f9a  recipient_subset.py
 d8fd36e25a861864d73b4de635b09e3cbeef1c37d0e98894c754ebdcf2cbcfac  recipient_record.py
 SUMS
 )
@@ -101,6 +105,28 @@ are distinct. A reported compressed digest alone cannot distinguish
 them. Compare the actual prepared files and commands. The original TAR always uses
 SHA-256 `9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30`.
 
+## Reconstruct the source archive
+
+For `selected` and `edited` use the same Python executable and
+compression library for the preview, SDK build and capture. The
+[standalone reader](../../tools/rust-qa/prototype/offline/recipient_subset.py)
+uses only the standard library. It reads the pinned text ZIP and
+icon again, recreates the 396 DTF entries without loading any
+resource, and repeats the historical line ending conversion. It
+compares the sorted path and digest map for all 1,029 files with
+the selected or edited reference. It then builds the sorted GNU
+TAR and gzip stream in memory. It never imports a staged recipe,
+runs a compiler or exports that archive.
+
+Both `preflight` and `observe` require this local digest to match
+the preview. Capture also requires the same source digest in the
+build report and SDK receipt. The supplement includes
+`subsetContentsSha256` and `subsetReaderSha256`. On a difference
+preserve the reports, compare the Python and zlib versions on the
+two hosts and repeat on the original build host. Leave the reported
+digest unchanged. The separate `whole` check uses the exact upstream
+TAR pin. Never add that TAR to the two text kits.
+
 ## Capture after a fresh native build
 
 **Not run.** In the licensed disconnected Windows Server 2025 x64 VM
@@ -112,7 +138,7 @@ all adapters. Keep the three working directories separate, with none
 inside another. Keep the root project `LICENSE` and the three, four or six
 files under `source-notices` beside the SDK inputs. Leave the Windows
 support DLLs on the preparation host. Set `$proof` to the verified absolute path of
-`recipient_sdk.py` beside the verified public reader and project license. Set `$area` and
+`recipient_sdk.py` beside `recipient_subset.py`, the public reader and project license. Set `$area` and
 `$inputs` as above, `$route` to the chosen value and `$dotnet` to
 the Windows x64 .NET root. [Check the temporary path and SDK files](wix-dotnet-inputs.md#windows-guest)
 and [Visual Studio defaults](wix-vs-inputs.md#windows-guest)
@@ -122,7 +148,7 @@ Review any installation differences separately from the SDK receipt.
 ```powershell
 $ErrorActionPreference = 'Stop'
 if ((Get-FileHash (Join-Path (Split-Path $proof) 'LICENSE')).Hash -ne '8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef') { throw 'Changed project license' }
-if ((Get-FileHash $proof).Hash -ne 'd04a0bd5873c5a05696255e1d49d7a4dfbf8a74a8dabbe6127cefb3113e5aa27') { throw 'Changed observer' }
+if ((Get-FileHash $proof).Hash -ne 'e39b8038c1c250d649031d2623036ba216363fbcdd29a9af4e2b0214feb6c589') { throw 'Changed observer' }
 Set-Location $area
 $options = @()
 switch ($route) {
@@ -227,7 +253,27 @@ can yield an unfamiliar subset digest. If
 `sourceArchiveMatchesReference` is false, independently repeat
 the selected or edited preparation with the recipient's compression
 tools and verify the 1,029 inputs and effective digest before relying
-on that result. The operator
+on that result. The command above checks the evidence only and
+returns `subsetReplayedLocally=false`.
+
+For either text route, set `area` to the operator's own verified
+SDK preparation with the matching recipes, source notices, pack and
+eleven inputs. Use an isolated offline guest with the corresponding
+compressor and run the stronger comparison below. No SDK package,
+native tools or program execution are needed for this readback.
+Use the operator's separately authenticated historical ZIP.
+
+```bash
+set -euo pipefail
+case "$route" in selected|edited) ;; *) exit 2 ;; esac
+python3 -IB "$qa/recipient_sdk.py" check "$route" "$review/candidate-access.json" "$archive" "$record" "$log" "$supplement" \
+    --dotnet-report "$report" --vs-report "$vsReport" --replay-area "$area"
+```
+
+Require `subsetReplayedLocally=true`. This means the operator could
+reproduce the claimed source archive. It cannot establish that the
+recipient actually compiled from it. Check the recipient's commands,
+tools, source rights and actual access separately. The operator
 recreates the exact CRLF SDK receipt from the authenticated original
 using the reported source archive digest and two raw NuGet pack hashes.
 Every other field including native tools, managed references, synthetic
@@ -252,6 +298,26 @@ Keep [source delivery](source-duties-e2845a6c.md) and redistribution
 review open until the evidence supports a decision.
 
 ## Cloud controls
+
+At `dde66eac` Python 3.12 and 3.13 verified the original inputs
+and the edited inputs with their respective historical writers.
+Each comparison used the complete selection and gzip levels 1, 6
+and 9. Each route yielded three different archive hashes with a
+single uncompressed TAR digest. Both ordinary defaults reproduced
+the level 9 hashes. The corresponding compression settings matched
+in the detached reader. A different compressor setting or an
+unexplained digest prevented the comparison. The raw TAR SHA-256
+values in this test were as follows.
+
+| Route | Decompressed TAR |
+| --- | --- |
+| `selected` | `128a744a4fc8f1a216165f3fcf7d4ee9c26521011eaba28c3536c0634bca85d0` |
+| `edited` | `d476b18efcc31ff10838d66fb2351c31ce4a9607b38df494f5aeecd6f69fc1cf` |
+
+The operator CLI also repeated the previous 24 modeled receipt
+comparisons. All 16 text selection cases used `--replay-area`.
+The other eight used the historical TAR pin. No independent recipient
+or Windows compilation was involved.
 
 At `07ab0d00` both interpreter versions passed 34 record and
 33 SDK tests. Each verified all three Linux preflights using the

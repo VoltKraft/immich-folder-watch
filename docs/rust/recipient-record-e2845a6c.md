@@ -39,7 +39,7 @@ review outside Git and CI. Check authorization before any transfer.
 ## Stage the evidence readers
 
 Before disconnecting, start in a separate verified LF checkout at
-`07ab0d0072d46c717cf87eb485f3624262ff6138`. Use Bash, GNU coreutils and
+`dde66eac9b3dce54a83cafb65c28d8f29a4632bc`. Use Bash, GNU coreutils and
 Python 3.12 or 3.13. No product files or SDK inputs are needed.
 
 ```bash
@@ -49,16 +49,18 @@ qa=tools/rust-qa/prototype/offline
 readers=$(mktemp -d)
 sha256sum --strict -c - <<'SUMS'
 8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  LICENSE
-d04a0bd5873c5a05696255e1d49d7a4dfbf8a74a8dabbe6127cefb3113e5aa27  tools/rust-qa/prototype/offline/recipient_sdk.py
+e39b8038c1c250d649031d2623036ba216363fbcdd29a9af4e2b0214feb6c589  tools/rust-qa/prototype/offline/recipient_sdk.py
+d5041e5cdc3723dcfcf791d2f53c601f5e092e170f3d702840d5fd05aeff9f9a  tools/rust-qa/prototype/offline/recipient_subset.py
 d8fd36e25a861864d73b4de635b09e3cbeef1c37d0e98894c754ebdcf2cbcfac  tools/rust-qa/prototype/offline/recipient_record.py
 SUMS
 python3 -IB "$qa/test_recipient_record.py"
 python3 -IB "$qa/test_recipient_sdk.py"
-cp LICENSE "$qa"/{recipient_sdk,recipient_record}.py "$readers/"
+python3 -IB tools/rust-qa/prototype/msi/test_recipient_subset.py
+cp LICENSE "$qa"/{recipient_sdk,recipient_subset,recipient_record}.py "$readers/"
 printf '%s\n' "$readers"
 ```
 
-Expect 34 record and 33 SDK tests to pass. Retain the printed absolute
+Expect 34 record, 36 SDK and five subset tests to pass. Retain the printed absolute
 directory as `readers`. Keep it separate from public inputs and SDK
 files. Use the same verified readers for capture and operator review.
 
@@ -86,12 +88,12 @@ Use Python 3.12 or 3.13. Verify the standalone observer against the
 reviewed copy obtained separately. Use observer commit
 `d5bf5ceaab7a69d464d5cd0e4a97841bb3cbb0a2` for the public preparation
 only. Before disconnecting, stage the evidence reader and tests from
-`07ab0d0072d46c717cf87eb485f3624262ff6138` separately. Use this newer
+`dde66eac9b3dce54a83cafb65c28d8f29a4632bc` separately. Use this newer
 reader on both hosts for capture and review. Require `recipient_record.py` SHA-256
 `d8fd36e25a861864d73b4de635b09e3cbeef1c37d0e98894c754ebdcf2cbcfac`.
 When moving the reader separately, keep the project `LICENSE` beside
 it outside the input directory. See [reader preparation](#stage-the-evidence-readers)
-for both reader hashes and the license check. Keep the output outside
+for the three file hashes and license check. Keep the output outside
 the public input directory, including through
 aliases. This reader also rejects directory junctions and extra
 directories with different capitalization. These Windows cases were
