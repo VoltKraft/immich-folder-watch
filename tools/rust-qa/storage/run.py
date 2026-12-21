@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -46,7 +47,7 @@ def isolated_path(value: Path) -> Path:
 
 def first_party_paths(fixtures: Path, extra_inputs: list[Path]) -> list[Path]:
     paths = [ROOT / name for name in
-             ("global.json", "NuGet.Config", "Directory.Build.props", "Directory.Build.targets", "rust/Cargo.toml",
+             ("LICENSE", "global.json", "NuGet.Config", "Directory.Build.props", "Directory.Build.targets", "rust/Cargo.toml",
               "rust/toolchain-inputs.json", "tools/rust-qa/check-toolchain.py",
               "tools/rust-qa/legacy/InvariantUppercaseProfile.cs")]
     paths.extend(extra_inputs)
@@ -69,6 +70,13 @@ def archive_first_party(output: Path, fixtures: Path, extra_inputs: list[Path]) 
         hashes[relative.as_posix()] = sha256(destination)
     write_json(output / "first-party-source-hashes.json", hashes)
     return hashes
+
+
+def copy_project_license(output: Path, compiler: Path, archived: dict) -> None:
+    notice = (output / "first-party-sources/LICENSE").read_bytes()
+    if hashlib.sha256(notice).hexdigest() != archived["LICENSE"]:
+        raise ValueError("The archived project license changed before transfer")
+    (compiler / "LICENSE").write_bytes(notice)
 
 
 def confirm_sources(fixtures: Path, extra_inputs: list[Path], archived: dict) -> None:
@@ -236,7 +244,7 @@ def main() -> int:
         "format": "ifw-rw02-storage-native-v1", "status": "running", "target": args.target,
         "source": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
         "modifiedSources": subprocess.check_output([
-            "git", "status", "--porcelain", "--", str(HERE), "rust/crates/ifw-legacy", "rust/Cargo.toml",
+            "git", "status", "--porcelain", "--", "LICENSE", str(HERE), "rust/crates/ifw-legacy", "rust/Cargo.toml",
             "src/ImmichFolderWatch.Core", "Directory.Build.props", "Directory.Build.targets", "global.json", "NuGet.Config",
             "rust/tests/fixtures/legacy", "tools/rust-qa/check-toolchain.py",
             "tools/rust-qa/legacy/InvariantUppercaseProfile.cs",
@@ -456,6 +464,7 @@ def main() -> int:
             shutil.copytree(assembly.parent, kit / "dotnet")
             compiler = kit / "compiler"
             compiler.mkdir()
+            copy_project_license(output, compiler, archived)
             for name in ("first-party-source-hashes.json", "native-graph.json", "native-compiler.log", "build.log",
                          "csharp-build.log", "product-sources.log", "product-build.log", "app-storage-build.log",
                          "worker-backup-build.log", "activity-reference-build.log"):

@@ -3,8 +3,9 @@ from pathlib import Path
 import struct
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from backup_build import TARGETS, image_receipt, verify_image, sha
+from backup_build import TARGETS, sources, image_receipt, verify_image, sha
 
 
 class ImageReceiptTests(unittest.TestCase):
@@ -27,6 +28,10 @@ class ImageReceiptTests(unittest.TestCase):
                     path.write_bytes(header + b"different executable body")
                     with self.assertRaises(ValueError):
                         verify_image(image, target, sha(path))
+
+    def test_backup_archive_requires_the_project_license(self):
+        with patch("backup_build.subprocess.check_output", return_value=b""):
+            self.assertIn("LICENSE", sources("1" * 40))
 
     def test_incomplete_headers_cannot_qualify_a_build(self):
         with tempfile.TemporaryDirectory() as tmp:

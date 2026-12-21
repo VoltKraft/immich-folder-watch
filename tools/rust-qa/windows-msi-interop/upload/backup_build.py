@@ -17,7 +17,7 @@ EXE = "installed_upload_backup.exe"
 ARCHIVE = "installed-backup-build.zip"
 RECEIPTS = {"result.json", "evidence-hashes.json", "first-party-source-hashes.json",
             "native-graph.json", "native-compiler.log", "installed-backup-build.log"}
-CHECKOUT_TEXT = {"rust/toolchain-inputs.json", "tools/rust-qa/check-toolchain.py"}
+CHECKOUT_TEXT = {"LICENSE", "rust/toolchain-inputs.json", "tools/rust-qa/check-toolchain.py"}
 
 
 def sources(revision):

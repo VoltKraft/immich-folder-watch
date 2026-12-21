@@ -26,7 +26,7 @@ from assess import (EXPECTED_WORKER, FEDORA_45_WORKER, HOSTED_WORKERS, PROFILE_L
                     SETTINGS_RESERVATION_HOSTED_WORKERS, SETTINGS_STAGE_HOSTED_WORKERS,
                     UPLOAD_NEW_WATCH_HOSTED_WORKERS, WINDOWS_SETTINGS_APPLY_HOSTED_WORKERS, gui_source_snapshot,
                     inventory_inputs, verify_paths, verify_siblings, worker_digest)
-from installed_backup import build_input, open_database_handle, snapshot
+from installed_backup import backup_sources, build_input, open_database_handle, snapshot
 from shipping_upload import empty_permission_probe, endpoint_tuple, FILENAME, IMAGE, multipart_image, verify_asset_posts
 
 
@@ -232,6 +232,12 @@ class ConfiguredUploadTests(unittest.TestCase):
             con.close()
             with self.assertRaisesRegex(RuntimeError, 'Unexpected shipping tables'):
                 snapshot(db, standalone=True)
+
+    def test_backup_source_selection_keeps_the_license(self):
+        with patch('installed_backup.subprocess.check_output', return_value='rust/crates/ifw-legacy/src/lib.rs\n'):
+            files = backup_sources(Path('/synthetic'), '1' * 40)
+            self.assertIn('LICENSE', files)
+            self.assertIn('rust/crates/ifw-legacy/src/lib.rs', files)
 
     def test_installed_backup_rejects_another_target_and_online_acquisition(self):
         with TemporaryDirectory() as tmp:

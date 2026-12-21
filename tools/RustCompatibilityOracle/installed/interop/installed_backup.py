@@ -21,6 +21,15 @@ NEW_IMAGE = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADE
 NEW_ID = '07902e81-208e-4989-ac89-f3a61debaef2'
 
 
+def backup_sources(root, revision):
+    sources = ['LICENSE', 'rust/Cargo.toml', 'rust/toolchain-inputs.json', 'tools/rust-qa/check-toolchain.py',
+               *('tools/rust-qa/storage/' + n for n in ('Cargo.toml', 'Cargo.lock', 'src/lib.rs', 'inputs.json',
+                 'examples/installed_upload_backup.rs', 'run.py', 'evidence.py'))]
+    sources.extend(subprocess.check_output(['git', 'ls-tree', '-r', '--name-only', revision, '--', 'rust/crates/ifw-legacy'],
+                                          cwd=root, text=True).splitlines())
+    return sources
+
+
 def build_input(build, root, revision, out, target):
     directory = build.absolute()
     require(directory.resolve(strict=True) == directory and directory.parent == root / 'artifacts/rust/storage-native',
@@ -37,11 +46,7 @@ def build_input(build, root, revision, out, target):
             storage['steps']['installed-backup-build']['exitCode'] == 0 and sha(executable) == binary and
             executable.resolve(strict=True) == executable, 'Rust backup executable or audited build receipt differs')
     hashes = json.loads((directory / 'first-party-source-hashes.json').read_bytes())
-    sources = ['rust/Cargo.toml', 'rust/toolchain-inputs.json', 'tools/rust-qa/check-toolchain.py',
-               *('tools/rust-qa/storage/' + n for n in ('Cargo.toml', 'Cargo.lock', 'src/lib.rs', 'inputs.json',
-                 'examples/installed_upload_backup.rs', 'run.py', 'evidence.py'))]
-    sources.extend(subprocess.check_output(['git', 'ls-tree', '-r', '--name-only', revision, '--', 'rust/crates/ifw-legacy'],
-                                          cwd=root, text=True).splitlines())
+    sources = backup_sources(root, revision)
     with ZipFile(out / 'installed-backup-build.zip', 'x', ZIP_DEFLATED) as archive:
         for name in sorted(sources):
             path = directory / 'first-party-sources' / name
