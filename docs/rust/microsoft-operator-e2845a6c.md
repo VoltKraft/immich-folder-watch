@@ -180,6 +180,12 @@ keeps the Windows .NET SDK libraries out of the new CLI. That
 decision applies only to its own compiler digest. Historical copies
 still require the original terms and records.
 
+For [earlier independently listed programs](early-windows.md#rights-evidence-by-role)
+separate compiled target libraries, Notebook resolution, generated
+imports and SDK hashes. The earlier x64 worker imports 211 names
+found in the MSVC crate without a target library unit for that
+crate. Preserve the compiler evidence for each appearance.
+
 ## Windows test files
 
 The 53 additional executable and DLL entries below include **51 distinct

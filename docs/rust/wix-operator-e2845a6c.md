@@ -427,6 +427,11 @@ done | LC_ALL=C sort > "$history"
 echo "1344901c41c41bac17e4caaf240c09f17c24ff82a04ca1f09f23b179a4b84b4a  $history" | sha256sum --strict -c -
 ```
 
+The [56 early Windows ZIPs](early-windows.md#rights-evidence-by-role)
+contain no MSI or SDK. Assess actual tool use in later jobs separately,
+including Util on run 13. Keep the recorded link recipes distinct
+from completed jobs and recipient downloads.
+
 ## Evidence only the operator can supply
 
 Use the [WiX 6 v1.0 terms](https://docs.firegiant.com/wix/osmf/#available-eula-ids)

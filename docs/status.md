@@ -1,5 +1,30 @@
 # Project Status
 
+## Original Windows downloads at e42291e0
+
+**All [56 early or unpaired program archives](rust/early-windows.md)
+matched.** The 39-revision comparison identified 183 program
+appearances and 79 distinct images. Only the run 45 payload contained
+a separate notice archive. Both Microsoft texts matched, but two
+historical guide links had no packaged destination. The current guide
+already handles detached downloads. The x64 worker compiler records
+exclude a target MSVC import crate present in their locks.
+
+Two offline Python versions and a separate empty guest using public
+Git and crate inputs reproduced the same report. The private
+`IFW-e42291e0-early-windows.zip` has SHA-256
+`2527f5343e6cfb6a6535d0f0a1084067f78f206b939a2bf8b2094a6360b03eb4`.
+The 560 offline tests per interpreter had six skips. The 827 MSI,
+11 pxfm, 22 compiler and VM checks per interpreter passed. The Windows
+tools ran 304 tests with three skips. Workflow controls (38), portable
+checks (29) and the Cloud check passed with existing compiler warnings.
+
+RI-AC09 remains open. Complete the private operator records with
+actual grants, source directions, recipient access and any corrections.
+No independent recipient build, native acceptance, product binding
+or new package pair. Keep `e2845a6c` for local Windows x64 and GNOME
+[acceptance](rust/candidate-checks.md).
+
 ## WiX notice package and reversible generator edit at 572f750b
 
 **The [private Linux NuGet comparison](rust/wix-candidate-trial.md)

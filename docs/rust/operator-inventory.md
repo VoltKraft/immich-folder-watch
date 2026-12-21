@@ -30,7 +30,9 @@ installer listings without a Windows kit. Compare the source locations
 available when each intermediate and final upload was made.
 
 For [all 818 Windows program listings](candidate-source-clocks.md)
-check the 50 early uploads and six missing references first. Combining
+check the 50 early uploads and six missing references first. Use
+[the verified ZIP index](early-windows.md#repeat-with-private-records)
+to locate the program and compiler records by artifact ID. Combining
 multiple partial time intervals does not demonstrate actual access.
 
 For the [476 Linux programs](candidate-project-receipts.md#which-copies-need-attention)

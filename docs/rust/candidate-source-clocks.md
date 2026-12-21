@@ -4,7 +4,9 @@
 candidate input listing at that revision had started when the program
 was listed. Six have no such listing at all. The [operator worksheet](operator-inventory.md)
 remains the place for private evidence of access, permissions, notices,
-actual delivery and any remedy. This comparison adds no permissions.
+actual delivery and any remedy. The [original download check](early-windows.md)
+covers all 56 ZIPs, including the portable notices and detached
+directions in run 45. This comparison adds no permissions.
 
 ## Compare the correct time intervals
 

@@ -53,7 +53,8 @@ before reconstructing `e2845a6c`. Keep the original guides intact.
 For later native Notebook builds run the [two-path Windows test](../../tools/rust-qa/desktop-consumer/README.md#repeat-the-windows-compiler-check)
 on the local VM. Retain the original `e2845a6c` Notebook for acceptance.
 For the [56 early or missing input listings](candidate-source-clocks.md)
-record the actual download and source locations separately.
+[verify each archived ZIP](early-windows.md#repeat-with-private-records)
+and record the actual download and source locations separately.
 
 Repeat the [private companion comparison](candidate-access-e2845a6c.md#repeat-with-private-records)
 to confirm the builder's missing imports and their recovery from the

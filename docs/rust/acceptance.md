@@ -85,7 +85,10 @@ compilation in Cloud. Request independent evidence for the actual
 delivery and compare that build to its own receipts.
 Use the [93-revision comparison](candidate-source-clocks.md) to prioritize
 the 56 Windows listings with no matching candidate input at their start.
-A later public fetch cannot resolve historical access.
+The [56 original ZIPs](early-windows.md) matched the listings at
+`e42291e0`. A fresh comparison reproduced the report from 39 public
+Git revisions and four Microsoft crates. Historical access, actual
+grants and independent recipient builds remain open.
 Review the [34 Linux cases](candidate-project-receipts.md#which-copies-need-attention)
 and recheck the 21 embedded projects against the [seven retained transfers](candidate-project-receipts.md#check-the-contents-independently).
 The new 23-archive workflow still lacks a real private delivery record.
