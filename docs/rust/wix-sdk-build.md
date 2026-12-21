@@ -11,6 +11,8 @@ can provide the 34 files used to bind an MSI.
 
 The [synthetic MSI qualification](#synthetic-msi-qualification) extends
 the earlier compile-only diagnostic described below.
+Use the [current notice-preserving diagnostic](wix-sdk-notices.md)
+for both new SDK checks. The commands below refer to the historical builder.
 
 ## Private database generator
 

@@ -1,0 +1,105 @@
+# WiX 6.0.2 diagnostic packages with the original configuration notice
+
+**Keep these diagnostics separate from the two product bindings.**
+The [SDK workflow](../../.github/workflows/rust-wix-sdk-source.yaml)
+now uses the [notice-preserving entry point](../../tools/rust-qa/prototype/msi/wix_sdk_notices.py).
+The [e2845a6c product receipts](wix-sdk-offline-e2845a6c.md)
+and their pinned 179-file package remain unchanged. The diagnostic
+cannot export the package. Its only persistent outputs are two JSON
+files per job. Never install the synthetic targets.
+
+## Change and expected results
+
+The historical XML writer preserves comments inside the document
+element. The .NET Foundation copyright and MS-RL reference precede
+that element in [app.config](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/wix/app.config).
+The writer dropped them when applying seven redirects. The diagnostic
+checks the complete upstream bytes and all three serialized results
+before changing any file. It copies the original prolog unchanged and
+keeps the previously checked body, including the redirects. The result
+must match the [recipient configuration](wix-recipient-e2845a6c.md)
+before packaging.
+
+Both original [hosted receipts](wix-sdk-offline-e2845a6c.md#hosted-windows-control-at-999ba07d)
+were compared offline using Python 3.12 and 3.13. The checked source
+TAR and the Windows line endings of the serialized XML reproduced all
+six earlier hashes. Applying the repair to those files produced these
+expected SHA-256 values. The layout values refer to the canonical
+JSON file maps, not the NuGet containers.
+
+| Scope | Expected digest |
+| --- | --- |
+| Each x86, x64 and ARM64 Framework configuration | `2cc078dd1a2ea157fa74dc618ef618a43aa0b3bf7ccf4902cd2a36b1f16c07a3` |
+| 193 files, compile only | `45e5254805a2f44087bee2a4b35b138bb90e226cc21872130c9051185d21f60f` |
+| 179 files, synthetic fixture binding | `b9794ef0e7810cee21e8a9e8bc5b8b9b79cd3c4e2f636698ffc09285e8df3628` |
+| 34-file isolated x64 compiler | `044eba89baab93f5dd26ba00ab903aa34f8baee601c6a482bde09c09fbc7382f` |
+
+Only the three configuration entries may change per layout. The
+compiler digest determines the synthetic PackageCode. Expect
+`{554F6234-B0CC-5B38-984C-A5F94595BA94}` on x64 and
+`{7D290770-918F-5CC0-87F0-05C29AC48014}` on ARM64. These values
+use the Windows template bytes including CRLF. Both fixture bindings
+must repeat exactly for their architecture. All other recorded fixture
+inputs, cabinet and guard hashes, transaction order, 106 validation rows,
+empty descriptions and summary checks remain tied to the earlier run.
+
+## Repeat and verify
+
+Use the pinned WiX TAR, authorized Windows x64 build host, Visual Studio
+Enterprise, .NET SDKs 10.0.401 and 6.0.428, and the network prerequisites
+of the [original build](wix-sdk-build.md). Use a disposable profile and
+the same tools and package versions as the hosted control. Review
+[host rights](microsoft-operator-e2845a6c.md#hosted-use-and-local-reproduction)
+and [acquisition terms](wix-nuget-e2845a6c.md#service-and-package-terms)
+before use. In PowerShell set `$tar` to the upstream file, `$dotnet`
+and `$vs` to the installation roots and `$out` to a new private
+directory. Run from the checkout root.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$qa = 'tools/rust-qa/prototype/msi'
+New-Item -ItemType Directory -Path $out | Out-Null
+python -IB -m unittest discover -s $qa -p 'wix_*test.py'
+if ($LASTEXITCODE) { throw 'Diagnostic controls' }
+python -IB "$qa/wix_sdk_notices.py" $tar $dotnet $vs > "$out/full.json"
+if ($LASTEXITCODE) { throw 'Full SDK' }
+python -IB "$qa/wix_sdk_notices.py" $tar $dotnet $vs --bind-fixtures > "$out/fixture.json"
+if ($LASTEXITCODE) { throw 'Reduced SDK' }
+```
+
+To check an authenticated pair from Actions, verify each downloaded
+ZIP against its GitHub artifact digest first. Use private subdirectories
+`full` and `fixture` of `reports`, each containing only `host.json`
+and `sdk.json`. From the matching LF observer checkout on Linux use
+Bash and Python 3.12 or 3.13. The verifier requires both hosted tool
+records and rejects old receipts, mixed layouts or different compiler
+inputs.
+
+```bash
+set -euo pipefail
+python3 -IB - tools/rust-qa/prototype/msi "$reports" <<'PY'
+import json, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import private_receipts as control
+import wix_sdk_notices as trial
+layouts = []
+for name in ('full', 'fixture'):
+    folder = Path(sys.argv[2]) / name
+    if set(p.name for p in folder.iterdir()) != {'host.json', 'sdk.json'}:
+        raise ValueError('Unexpected evidence')
+    report = json.loads((folder / 'sdk.json').read_bytes())
+    control.hosted_build(json.loads((folder / 'host.json').read_bytes()), report)
+    layouts.append(trial.verify(report, name == 'fixture'))
+    print(name, len(layouts[-1]), report['package']['sha256'])
+print(len(control.compare_layouts(*layouts)), 'merge and validation entries omitted')
+PY
+```
+
+Expect 193 and 179 files with 14 exclusions and one changed native
+dependency list between them. Verify receipt and artifact digests
+independently. These checks do not establish operator agreements,
+rights to redistribute MSVC or Windows SDK files, access by earlier
+recipients or corrective delivery. Do not transfer either SDK.
+The [independent trial](recipient-record-e2845a6c.md) and native
+Windows and GNOME x64 acceptance are separate.

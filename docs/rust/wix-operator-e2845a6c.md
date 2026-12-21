@@ -102,9 +102,10 @@ The two additional ZIP members are `selection.json` and `SHA256SUMS`.
   [XML serialization](../../tools/rust-qa/prototype/msi/wix_sdk_build.py#L121-L130)
   lost the copyright and MS-RL comment preceding the document element.
   The selection restores it in `adapted/src/wix/wix/app.config` and
-  retains the upstream file. This repairs the review copy only. Before
-  any proposed SDK transfer preserve the comment in the writer, requalify
-  the changed SDK and verify all other third-party rights.
+  retains the upstream file. The [new SDK diagnostic](wix-sdk-notices.md)
+  also restores the prolog before packaging and checks all three hosts.
+  Keep earlier copies separate. Review the corrected receipts and verify
+  all other third-party rights before any proposed transfer.
 - The [DTF project](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/dtf/WixToolset.Dtf.WindowsInstaller/WixToolset.Dtf.WindowsInstaller.csproj)
   embeds `Errors.resources`. Regenerating all 396 numbered messages from
   `Errors.txt` gave 31,432 bytes. Expanding 29 LF bytes to CRLF exactly

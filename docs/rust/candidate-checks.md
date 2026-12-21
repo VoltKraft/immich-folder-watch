@@ -41,6 +41,8 @@ for original links, final companions and both older Candle compilers.
 Repeat the [historical archive comparison](wix-candle-sources.md#repeat-the-archive-checks)
 and the [separate generator trial](wix-candle-sources.md#generator-check-on-windows)
 only in disposable profiles.
+Compare the [notice-preserving SDK diagnostics](wix-sdk-notices.md)
+separately from the original product receipts.
 For the historical Symbolizer reference repeat the [managed build](wix3-library.md#repeat-without-product-access)
 and the [comparison with the archived library](wix3-library.md#compare-with-the-original-release).
 Use the [joint source preparation](source-duties-e2845a6c.md#stage-the-filtered-inputs-together)
