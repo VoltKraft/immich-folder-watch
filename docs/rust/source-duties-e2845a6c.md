@@ -11,6 +11,9 @@ by this assessment.
 The [two-workflow inventory](candidate-access-e2845a6c.md) extends the
 observations below to earlier runs. Compare the [base64 trial](base64-projection-e2845a6c.md)
 with the unmodified acquisition inputs before choosing a delivery layout.
+For the [six Windows gaps](candidate-donors-e2845a6c.md), pair each
+historical Git tree with its authenticated external inputs. Include the
+[separate Util review](wix-util-sources-e2845a6c.md) for earlier releases.
 
 ## Who could obtain a copy
 
@@ -222,9 +225,11 @@ preferred sources, build data and scripts for any required portions.
   Notebook entry points. Keep the original compiler streams for review.
   The static comparisons currently rely on private historical binaries.
   Do not assume a recipient can access those or has rights to use them.
-  Repeat the compilation and modified build without the originals, then
-  compare received hashes separately. A new build cannot correct access
-  to an older copy.
+  The [standalone trial](windows-modifications-e2845a6c.md) and
+  [Notebook change](windows-notebook-e2845a6c.md#change-a-label-from-the-filtered-source-kit)
+  can run without these MSVC programs. Repeat them on the independent
+  recipient's host and compare received hashes separately. A new build
+  cannot correct access to an older copy.
 
 **Terms on copies.** Apply [AGPL §§4–6 and 10](../../LICENSE) to project
 copies. Preserve copyright, license and warranty notices, identify

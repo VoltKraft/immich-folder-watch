@@ -19,6 +19,11 @@ before transferring anything. Review [source duties](source-duties-e2845a6c.md),
 separately. Repeat the [Linux reconstruction and relink](linux-recipient-e2845a6c.md)
 and [Windows source trial](windows-recipient-e2845a6c.md) on independent
 hosts. Preserve the difference between original and filtered inputs.
+Repeat the [Windows edits](windows-modifications-e2845a6c.md)
+and [Notebook label change](windows-notebook-e2845a6c.md#change-a-label-from-the-filtered-source-kit)
+in separate disposable copies. For historical gaps check
+[the six incomplete runs](candidate-donors-e2845a6c.md) and
+[Util sources](wix-util-sources-e2845a6c.md) against the original records.
 Use the [joint source preparation](source-duties-e2845a6c.md#stage-the-filtered-inputs-together)
 and [three private trial folders](source-duties-e2845a6c.md#separate-the-three-x64-trials)
 for [Windows](windows-filtered-e2845a6c.md), [Linux](linux-recipient-e2845a6c.md#standalone-filtered-reconstruction)

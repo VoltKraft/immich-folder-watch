@@ -233,6 +233,29 @@ All 205 listed files passed readback. The inventory reproduced exactly.
 Use the archive as a historical snapshot. Verify current availability
 separately and record any subsequent changes.
 
+### Private follow-up records
+
+The separate `IFW-e2845a6c-operator-evidence.zip` preserves the blank
+worksheet, coverage and donor reports, [single-commit tree checks](candidate-donors-e2845a6c.md#recover-the-exact-tracked-sources-separately),
+74 rechecked metadata entries, the [WiX text selection receipt](wix-util-sources-e2845a6c.md)
+and [Windows rebuild outputs](windows-modifications-e2845a6c.md).
+It contains no tools, product binaries, sources or agreements. Keep it
+private and retain the original inventory separately. Set `records` to
+the absolute path of this supplement.
+
+```bash
+set -euo pipefail
+umask 077
+echo "1d8294fdae16a383afb1f7abce35ee54e1731064ea337920543b0cd7894415cc  $records" | sha256sum --strict -c -
+fresh=$(mktemp -d)
+unzip -q "$records" -d "$fresh"
+(cd "$fresh" && sha256sum --strict -c SHA256SUMS)
+```
+
+Both local archive writes matched. All nine entries in the checksum
+list passed readback. This is a private review record. It supplies
+neither source access nor proof of independent reproduction.
+
 ## Limits on new uploads
 
 For Windows and Linux candidate builds, the earlier Linux candidate

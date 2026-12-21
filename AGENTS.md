@@ -183,7 +183,11 @@ A skipped build supplies no package evidence. For [recipient trials](docs/rust/s
 distinguish the original archive, the [filtered inputs](docs/rust/base64-projection-e2845a6c.md)
 and any additional history. Compare the [Linux relink](docs/rust/linux-recipient-e2845a6c.md)
 and [Windows rebuild](docs/rust/windows-recipient-e2845a6c.md) separately.
-Keep actual agreements and the detailed access inventory outside Git.
+For [Windows source edits](docs/rust/windows-modifications-e2845a6c.md)
+use the product's fixed staging path and keep the VM worker separate.
+Check [historical Util sources](docs/rust/wix-util-sources-e2845a6c.md)
+separately from retained symbols. Keep agreements, the [operator worksheet](docs/rust/candidate-access-e2845a6c.md#private-operator-worksheet)
+and the detailed access inventory outside Git.
 
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check
