@@ -1,5 +1,56 @@
 # Project Status
 
+## Recovering earlier sources and testing modifications at e2845a6c
+
+**Check previous delivery now.** The [private operator worksheet](rust/candidate-access-e2845a6c.md#private-operator-worksheet)
+lists 1,843 original candidate entries by expiry. GitHub still reported a
+public repository on December 21 UTC. The first scheduled candidate expiry
+is December 26 at 14:41:52 UTC. The separate [VM](rust/vm-access-e2845a6c.md)
+and [assessment](rust/assessment-access-e2845a6c.md) inventories include
+earlier expiries. Preserve actual access and delivery evidence privately.
+
+- `1a45f576`, `3a05b680` and `e72a97c8` identified 28 entries from
+  [six incomplete Windows builds](rust/candidate-donors-e2845a6c.md)
+  without separate x64 source listings. All six single-commit trees
+  passed strict Git checks. The same 486 external inputs matched all
+  six sets of pins. All 74 rechecked listings matched. Actual source
+  access, equivalence to the historical binaries and corrective action
+  remain unverified.
+- `77d00357` and `4129d214` distinguished [static VC and SDK terms](rust/microsoft-operator-e2845a6c.md#historical-util-runtime-rights)
+  and preserved a [245-file Util selection](rust/wix-util-sources-e2845a6c.md).
+  The four Microsoft document digests matched. Verify the vendor's
+  actual grant, retained symbols, [previous WiX use](rust/wix-operator-history.md)
+  and the operator's agreements. Keep the historical action at `NOASSERTION`.
+- `d9144ff3` matched [nine Teaish originals](rust/sqlite-helpers-e2845a6c.md#teaish-originals)
+  and the original license for three templates. Confirm the remaining
+  SQLite helpers, particularly the Tcl discovery patch.
+- `63fd0417` and [the offline Windows trial](rust/windows-modifications-e2845a6c.md)
+  reproduced all 51 alternative Windows test programs without the MSVC
+  originals. Two tool builds had identical reports. The modified
+  snapshot reader, session endpoint and [Notebook](rust/windows-notebook-e2845a6c.md#change-a-label-from-the-filtered-source-kit)
+  contained the expected text. The Notebook's original digest returned
+  after reverting the edit.
+- `9de2656c` reproduced both original product programs, changed them
+  and restored their exact hashes offline. The first worker comparison
+  rejected a different source path. Optimized builds then split the
+  test literal. The [corrected trial](rust/windows-modifications-e2845a6c.md#check-the-application-pair)
+  preserves the complete argument. The [private evidence supplement](rust/candidate-access-e2845a6c.md#private-follow-up-records)
+  passed all nine readback checks.
+
+The Cloud check, portable regressions and all 34 workflow controls passed.
+The initial restricted run blocked two namespace tests. With isolated
+Linux namespaces, Python 3.12 and 3.13 each passed 544 MSI tests and ran
+378 offline tests with six skips. All eleven pxfm cases passed separately.
+The Python 3.13 Windows host suite ran 273 tests with three unavailable
+historical comparisons skipped. No product files changed. The full
+Rust suite was not repeated.
+
+**Still open** are [independent recipient access and reconstruction](rust/source-duties-e2845a6c.md),
+the [WiX command and binding trials](rust/wix-mingw-e2845a6c.md#local-windows-x64-check-still-required),
+the [alternative VM checks](rust/windows-vm-guest-e2845a6c.md)
+and [original Windows and GNOME x64 acceptance](rust/candidate-e2845a6c.md).
+No transfer, publication, merge or tag.
+
 ## Private tools and earlier WiX downloads at e2845a6c
 
 **Check prior access and source delivery now.** On December 21 UTC all
