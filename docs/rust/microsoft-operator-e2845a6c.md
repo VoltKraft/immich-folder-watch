@@ -125,8 +125,32 @@ objects match those of the product editor by name, origin and digest.
 This supplies an alternative for one of the 51 programs in future
 trials. It leaves the original test ZIP and its rights unchanged.
 Qualify the new compiler receipt, notices and native behavior before
-changing the VM procedure. Keep the remaining 50 test executables
-under their existing checks. No alternative runtime DLL is supplied.
+changing the VM procedure. No alternative runtime DLL is supplied.
+
+### Replacement options for all 51 programs
+
+Linux x64 also built the [44 workspace images](windows-workspace-e2845a6c.md)
+and [six additional VM programs](windows-vm-tools-e2845a6c.md) twice
+using LLVM-MinGW. With Job Notebook all 51 have a build alternative
+without direct VC runtime imports. The system UCRT is still required.
+The 50 additional images matched between unobserved and observed
+builds. Across those 50 links, 4,451 inputs and 582,691 archive entries
+counting repeats did not match the 34 known VC reference objects.
+Only the [MinGW isnan member](windows-workspace-e2845a6c.md#link-evidence-and-limits)
+added an object basename to the product comparison. Preserve the MinGW
+terms and the distinct third-party notices for the chosen test tools.
+
+Before adopting any alternative, verify the new target's dependency
+graphs, source coverage, compiler receipts and guest checks. Keep
+the original images and rights review separate. The prototype worker
+has its own hash in all three sets. Never substitute it for the
+installed worker. No Windows execution or downstream transfer occurred.
+
+Separately, the [WiX helper experiment](wix-mingw-e2845a6c.md)
+replaces the native MSVC link in a future direct compiler. It leaves
+the managed SDK files and any use of Visual Studio, Windows SDK or
+Microsoft runtime files in the original jobs to be assessed on their
+own terms.
 
 ## Hosted use and local reproduction
 
