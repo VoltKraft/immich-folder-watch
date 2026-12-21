@@ -71,6 +71,77 @@ compares creation and expiry fields for each run. These are nominal times.
 Other delivery routes, same-time availability, actual content, grant
 coverage and historical access require independent evidence.
 
+### Intermediate program archives
+
+**Include the first compiler and support copies in the access review.**
+All 87 Windows runs with an x64 source listing had at least one x64
+program listed 117–859 seconds earlier and one with an expiry 62–922
+seconds later. At `e2845a6c` the offsets were 504 and 435 seconds.
+The six failed runs without an x64 source listing retained 28 archives,
+including ARM64 MSIs in runs 83 and 85. The first Windows expiry was
+scheduled for December 26 at 14:44:51 UTC for run 1’s x64 compiler
+output. That failed run also retained both
+[intermediate WiX links](wix-operator-e2845a6c.md#timing-of-the-first-13-windows-runs).
+
+The table uses **the same run's x64 source listing as a clock reference**
+for both targets. ARM64 still has no separate Windows source listing.
+Counts in the last two columns include only rows with a reference.
+Five ARM64 payloads crossed both boundaries. Count those copies once.
+
+| Windows archive | Listed | From failed runs | No reference | Listed earlier | Expiry later |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| x64 support | 9 | 4 | 4 | 5 (504–760 s) | 0 |
+| ARM64 support | 9 | 4 | 4 | 5 (680–918 s) | 0 |
+| x64 compiler output | 90 | 4 | 3 | 87 (117–859 s) | 0 |
+| ARM64 compiler output | 90 | 4 | 3 | 87 (123–1,020 s) | 0 |
+| x64 payload | 87 | 1 | 0 | 0 | 87 (10–32 s) |
+| ARM64 payload | 90 | 4 | 3 | 80 (2–420 s) | 12 (1–210 s) |
+| x64 link | 87 | 1 | 0 | 0 | 87 (56–636 s) |
+| ARM64 link | 90 | 4 | 3 | 0 | 87 (57–690 s) |
+| ARM64 final MSI | 88 | 2 | 2 | 0 | 86 (91–912 s) |
+
+The Windows inventory contains 818 separate program listings and 87
+source listings. The [first recipe](https://github.com/VoltKraft/immich-folder-watch/blob/4137b47b97a04eaf24254fc44ae43c8b206c3e7e/.github/workflows/rust-candidate-windows.yaml#L123-L128)
+selected the TAR alone. The other 86 source listings also selected
+[`desktop.zip` and `worker.zip`](https://github.com/VoltKraft/immich-folder-watch/blob/37792dcd63acd0cdd717cceeb0415035063c357a/.github/workflows/rust-candidate-windows.yaml#L138-L146).
+Check those nested programs and their [accompanying terms](source-duties-e2845a6c.md)
+even where the outer archive was labelled as sources.
+
+Linux had 476 program listings, 190 separate input listings and 272
+GNOME or Immich JSON reports. The [first Linux recipe](https://github.com/VoltKraft/immich-folder-watch/blob/4137b47b97a04eaf24254fc44ae43c8b206c3e7e/.github/workflows/rust-candidate-linux.yaml#L84-L96)
+selected `project.pack`, `originals.tar`, a portable TAR and the Flatpak
+together. Its sole ARM64 listing therefore warrants checking bundled
+sources. The other 95 runs with programs each had a last scheduled
+expiry 5–16 seconds beyond the x64 inputs and 4–8 seconds beyond the
+ARM64 inputs for that target. The comparison excludes JSON reports.
+Workflow selections describe intended uploads. Verify
+actual ZIP members, availability and rights independently.
+
+### Repeat the extended comparison
+
+After the [private inventory replay](#private-evidence-archive), keep
+`review` and use the full local `rewrite/rust` history. The [reader](../../tools/rust-qa/prototype/offline/candidate_coverage.py)
+requires Python 3.11+ and Git with `--no-lazy-fetch`. It checks the
+original report digest, reads the historical workflow files and writes
+a new private report. It refuses to overwrite an existing report.
+No network or artifact download is required.
+
+```bash
+set -euo pipefail
+umask 077
+qa=tools/rust-qa/prototype/offline
+python3 -IB "$qa/test_candidate_coverage.py"
+python3 -IB "$qa/candidate_coverage.py" "$review/candidate-access.json" "$review/coverage.json"
+echo "08b28872240f3338a3aed2498741983aeeb6ee44461342be85637eeca410462c  $review/coverage.json" | sha256sum --strict -c -
+```
+
+Both Python 3.12 and 3.13 passed all eight new tests and produced the
+same report for 191 runs, 190 workflow revision and path pairs and
+1,843 listings. Linux runs 34 and 35 shared a commit. Their failed and
+successful attempts have distinct run IDs. Use `listings` for counts,
+`details` for individual IDs and offsets and `spans` for each target's
+first and last program comparisons. Keep the original inventories intact.
+
 ## Repeat the inventory
 
 Use Bash, Python 3.11+, GitHub CLI with read access and a new private
