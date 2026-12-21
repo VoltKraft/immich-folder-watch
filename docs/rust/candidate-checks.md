@@ -23,9 +23,12 @@ Use the [joint source preparation](source-duties-e2845a6c.md#stage-the-filtered-
 and [three private trial folders](source-duties-e2845a6c.md#separate-the-three-x64-trials)
 for [Windows](windows-filtered-e2845a6c.md), [Linux](linux-recipient-e2845a6c.md#standalone-filtered-reconstruction)
 and [WiX](wix-recipient-e2845a6c.md#restore-the-compiler-trial-without-an-observer-checkout).
-Keep [Linux Notebook relinking](notebook-recipient-e2845a6c.md)
-and the [Windows Notebook alternative](windows-notebook-e2845a6c.md)
-separate from the original application checks. Review the
+Repeat the [SQLite bootstrap reconstruction](sqlite-helpers-e2845a6c.md#repeat-the-private-trial).
+Keep [Linux Notebook relinking](notebook-recipient-e2845a6c.md),
+the [51 Windows test alternatives](microsoft-operator-e2845a6c.md#replacement-options-for-all-51-programs)
+and the [separate WiX helper and fixture tests](wix-mingw-e2845a6c.md#local-windows-x64-check-still-required)
+apart from the original application checks. **None of the Windows alternatives
+has run in the VM.** Review the
 [expanded archive inventory](assessment-access-e2845a6c.md) promptly.
 The [single-commit recipe](windows-recipient-e2845a6c.md#single-commit-x64-installer-recipe)
 avoids a transfer of Git history for the x64 installer comparison.

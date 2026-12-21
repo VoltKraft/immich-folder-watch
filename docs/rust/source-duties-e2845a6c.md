@@ -191,15 +191,24 @@ preferred sources, build data and scripts for any required portions.
   full crate. The matching generators already accompany the worker inputs.
 - Keep the original [SQLite files](cargo-native-followup.md#sqlite-bindings-and-the-fossil-import)
   and supplement them with [editable inputs and generators](sqlite-recipient-e2845a6c.md).
-  The full source regenerated all three files exactly. Resolve the
-  configuration helper terms before supplying it. The smaller trial
-  changes the runtime source ID and cannot replace the original
-  amalgamation for exact reproduction.
+  The [separate bootstrap trial](sqlite-helpers-e2845a6c.md) preserves Jim
+  Tcl notices, includes the GPL and TclTLS text and reproduces all three
+  files with the original source ID. Confirm coverage of the remaining
+  SQLite helpers and four Teaish files before supplying them. Omitting
+  all 38 configuration files changes the source ID.
+- For future compiler trials the [alternative WiX CLI](wix-mingw-e2845a6c.md)
+  can be rebuilt from the one-commit project plus two more recipes,
+  the selected sources and separately obtained tools. Keep the actual
+  compiler inputs with each corresponding build. The new recipe cannot
+  account for past MSVC or vendor use.
 - Check the separate [Linux Notebook](notebook-recipient-e2845a6c.md)
   against its own dependency and notice record. Include relink materials
   and the KWin blur notice with any authorized copy. Its historical ZIP
   lacks the draft supplement. The desktop notice manifest still describes
   the editor and worker.
+- The [51 Windows test alternatives](microsoft-operator-e2845a6c.md#replacement-options-for-all-51-programs)
+  also need separate target, source and notice checks. Replacing a test
+  program in a future build cannot correct access to an older copy.
 
 **Terms on copies.** Apply [AGPL §§4–6 and 10](../../LICENSE) to project
 copies. Preserve copyright, license and warranty notices, identify

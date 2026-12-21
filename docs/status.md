@@ -1,5 +1,57 @@
 # Project Status
 
+## Alternative Windows builds and SQLite source checks at e2845a6c
+
+**Operator action is still required on earlier downloads.** On
+December 21 UTC, before the first listed VM expiry, the [first affected
+run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47720870333)
+still listed all four archives at the recorded IDs and expiry times.
+Keep the [preserved records](rust/vm-access-e2845a6c.md), reconcile
+[actual access and source delivery](rust/candidate-access-e2845a6c.md#priority-for-the-operator),
+confirm the [Microsoft agreements](rust/microsoft-operator-e2845a6c.md#hosted-use-and-local-reproduction)
+and document coverage or exemption for [past WiX use](rust/wix-operator-history.md).
+These facts remain outside the compiler checks.
+
+- **WiX.** A disconnected Linux x64 restore produced the [alternative
+  34-file compiler](rust/wix-mingw-e2845a6c.md). Only the restored
+  configuration and LLVM-MinGW helper differ from the product compiler.
+  Both Python versions matched on the native receipt and combined report.
+  Six Clang warnings and CS1701 remain. The original MSVC helper, new
+  command comparisons and synthetic MSI binding still need Windows
+  checks for the direct source selection.
+- **Test programs.** The [44 workspace images](rust/windows-workspace-e2845a6c.md)
+  and [six VM tools](rust/windows-vm-tools-e2845a6c.md) matched between
+  two independent build directories. With [Job Notebook](rust/windows-notebook-e2845a6c.md)
+  all 51 have a cross-build without direct VC runtime imports. Keep
+  their separate source, notice, compiler and guest checks open.
+  No replacement has run on Windows.
+- **SQLite.** The [private trial](rust/sqlite-helpers-e2845a6c.md) now
+  retains the TclTLS grant and regenerates the Jim Tcl bootstrap from
+  credited sources. All 2,287 manifest entries and three crate files
+  matched. Confirm SQLite helper and Teaish coverage. An independent
+  recipient still needs to verify access and repeat the builds.
+- **Offline activation comparison.** The [three ARM64 runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50695833406)
+  failed to resolve `serde-saphyr` before application startup.
+  The empty-cache test reproduced missing registry packages on both
+  Windows targets. At `d9b93d8d` the two comparisons use the same
+  reviewed directory. The [repeat](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50698398035)
+  was in progress. The earlier optional [source frames](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50695833445)
+  and [notification banners](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50695833489)
+  lacked physical evidence. These three earlier workflows listed zero
+  artifacts. Both experimental ARM64 package builds remain valid.
+
+On Python 3.12 and 3.13 the 531 MSI and ten activation tests passed.
+The offline suite ran 356 tests each with six skips. All eleven pxfm
+cases passed separately with the sources. The Python 3.13 Windows host
+suite ran 186 tests, with three historical guest comparisons skipped.
+The [portable tests](rust/codex-cloud.md#portable-regression-tests)
+passed. Repeat the activation comparison after restoring the GUI inputs
+and pinned compiler with `python3.13 -IB -m unittest discover -s tools/rust-qa/windows-msi-interop -p test_msi_interop.py`.
+Expect ten passes with neither a network lookup nor an activation skip.
+No Rust application files changed. The full Rust suite was not repeated.
+The [two local x64 acceptances](rust/candidate-e2845a6c.md) remain open.
+Use the original packages and keep the separate tests private.
+
 ## Separate source trials and assessment archive access at e2845a6c
 
 **Check previous access immediately.** The [expanded snapshot](rust/assessment-access-e2845a6c.md)
