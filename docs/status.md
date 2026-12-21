@@ -1,5 +1,43 @@
 # Project Status
 
+## Linux rebuild and direct WiX support libraries at e2845a6c
+
+**The [fresh Ubuntu comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50713290847)
+passed.** Both OS source trials can omit two test DLLs and four
+WebAssembly files. The [Linux build](rust/linux-fixtures-e2845a6c.md)
+initially failed to find AccessKit notices after the registry digest
+changed. The fix at `be012887` validates the registry before resolving
+the path. The portable package, Flatpak, Notebook and modified Wayland
+link matched on Ubuntu. The import reported GLib and OSTree diagnostics.
+The imported commit and files verified. The Debian results matched
+the earlier Debian package and relink controls. The observer rejected
+all three Debian comparisons against the Ubuntu originals. Both hosted
+archive replay runs listed zero artifacts.
+
+Python 3.12 and 3.13 agreed on all [29 private trial files](rust/source-duties-e2845a6c.md#prepare-the-reduced-trial-directories).
+The alternative 34-file WiX CLI rebuilt from the six-file selection,
+two extra scripts and separately provisioned tools. The [new comparison](rust/wix-mingw-e2845a6c.md#compare-the-21-support-dlls)
+traced 19 support DLLs to Windows .NET SDK 10.0.401 and two to NuGet.
+Immutable and Metadata came from the SDK. Neither the alternative nor
+the selection replaces the 179-file SDK used by the two current MSIs.
+The [historical access](rust/candidate-access-e2845a6c.md), [Microsoft
+rights](rust/microsoft-operator-e2845a6c.md), [earlier WiX coverage](rust/wix-operator-e2845a6c.md#evidence-only-the-operator-can-supply)
+and [source delivery](rust/source-duties-e2845a6c.md) reviews remain open.
+
+Cloud checks, portable regressions and 34 workflow guards passed.
+Both Python versions passed 547 MSI and 22 Linux replay tests each
+and ran 417 offline tests with six skips. All eleven pxfm cases
+passed separately. Four historical Linux checks and three of 288
+Windows host tests lacked their inputs. All 33 members of the private
+`IFW-e2845a6c-linux-reduced-evidence.zip` verified. Its SHA-256 is
+`1c6d4002519a6c2c31329bcae228b560d696bd87fcd202eff00ed756a6f25634`.
+
+**Not run** in this review were the full Rust suite, independent
+recipient access and rebuild, Windows binding and [native x64
+acceptance](rust/candidate-e2845a6c.md) on Windows and GNOME.
+The product remains `e2845a6c`. ARM64 remains experimental. No new
+product package, release, transfer to a recipient, merge or tag.
+
 ## Windows rebuild without bundled DLL and Wasm fixtures
 
 **The private rebuild now omits twelve copies of six files.** At
@@ -30,7 +68,7 @@ workflow passed. Its desktop workflow was pending at the last check.
 [Microsoft grants](rust/wix-util-host-e2845a6c.md#what-to-check-with-the-operator),
 [prior WiX coverage](rust/wix-operator-e2845a6c.md#evidence-only-the-operator-can-supply)
 and [other source obligations](rust/source-duties-e2845a6c.md).
-The Linux source kits and earlier copies still contain the fixtures.
+The earlier Linux source kits still contain the fixtures.
 The full Rust suite, native MSI binding, independent recipient trial
 and [local Windows and GNOME x64 acceptance](rust/candidate-e2845a6c.md)
 were **not run** in this review. ARM64 remains experimental. No new

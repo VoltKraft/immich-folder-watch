@@ -9,6 +9,11 @@ permit this without the binary agreement. Installing the [resulting
 application](https://docs.firegiant.com/wix/osmf/faq/#do-our-customers-pay-when-they-install-software-we-built-with-wix)
 also incurs no maintenance fee. Neither finding resolves previous use.
 
+The [direct CLI library check](wix-mingw-e2845a6c.md#compare-the-21-support-dlls)
+confirms identical support libraries for the original and alternative
+compilers. Keep the 19 Windows SDK files and two matching NuGet files
+under their own terms. Neither trial authorizes shipping the tools.
+
 The [direct CLI source trial](wix-recipient-e2845a6c.md) now avoids the
 icon and DTF errors, restores the configuration notice and reproduces all
 32 managed files with the Windows support inputs. The [alternative

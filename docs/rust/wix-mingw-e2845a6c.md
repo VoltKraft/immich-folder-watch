@@ -201,3 +201,50 @@ The [five portable tests](../../tools/rust-qa/prototype/msi/test_wix_helper_comp
 passed under Linux with Python 3.12 and 3.13. They use synthetic
 transcripts, including wrong signatures, changed outputs and non-native
 or hosted guests. Neither Windows helper ran in the Cloud.
+
+## Compare the 21 support DLLs
+
+The [six WiX files in the new split](source-duties-e2845a6c.md#prepare-the-reduced-trial-directories)
+and two separately pinned scripts reproduced all three reports above
+in a fresh Linux namespace. No producer tree, .NET 6 SDK, Windows
+execution or MSI binding was used. The managed and native warnings
+listed above persisted.
+
+Repeat the comparison offline on the review host using Python 3.12
+or 3.13. Set `kit` to the six-file WiX directory and `work` to the
+completed direct compiler trial. Set `win10` to a separately authorized
+[Windows SDK ZIP for .NET 10.0.401 x64](wix-microsoft.md#windows-net-and-nuget)
+and `downloads` to the six pinned NuGet archives. From the review
+checkout use a new file for the report.
+
+```bash
+set -euo pipefail
+umask 077
+m=tools/rust-qa/prototype/msi
+python3 -IB -m unittest discover -s "$m" -p test_wix_cli_inputs.py
+report=$(mktemp)
+python3 -IB "$m/wix_cli_inputs.py" "$kit/cli.zip" "$work/combined.json" "$win10" "$downloads" > "$report"
+echo "2f4e96aa166b7bf20b910d98483918a3c13fdc5211a7cc6b7a7fae917a392df3  $report" | sha256sum --strict -c -
+```
+
+The [checker](../../tools/rust-qa/prototype/msi/wix_cli_inputs.py)
+pins the original and alternative file maps. It compares all 19 SDK
+support DLLs and the two Windows terms files by exact ZIP member,
+then checks the six entire NuGet archives and records their notice
+hashes. The local comparison used the [retained subset](wix-microsoft.md#repeat-the-offline-check)
+of those 21 Windows members. Both Python versions agreed. The check
+authenticates only those members. Provision the SDK independently.
+
+- The 19 Windows files include Immutable and Metadata. Their two
+  NuGet alternatives had different hashes. Keeping only the NuGet
+  notices for those libraries would miss the SDK replacements.
+- The other two DLLs come from the net461 files of FileSystem.AccessControl
+  and Encoding.CodePages. Keep their MIT texts and third-party notices.
+  Retain the reference package records separately.
+- The six-file selection contains no SDK support DLL. Neither the
+  Microsoft Windows terms nor authority to redistribute the compiler
+  can be inferred from a hash match. Keep the [Windows terms and
+  third-party conditions](wix-microsoft.md#windows-net-and-nuget) and
+  the [MS-RL source obligations](wix-operator-e2845a6c.md#two-different-source-obligations)
+  with the exact compiler. Confirm the operator's entitlement before
+  supplying any binary tool. This check grants no transfer rights.

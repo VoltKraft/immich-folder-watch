@@ -67,7 +67,13 @@ guard matched a complete file in the corresponding 179-file SDK.
 The [windows-rs source comparison](windows-imports-e2845a6c.md)
 also covers variants supplied in the source kit. Keep its MIT selection
 separate from Microsoft host and runtime grants. The [libloading DLLs](libloading-e2845a6c.md)
-inside that kit require a separate transfer decision.
+inside the original kit require a separate transfer decision.
+The [reduced trial layout](source-duties-e2845a6c.md#prepare-the-reduced-trial-directories)
+omits those copies and the Wasm fixtures from both program source
+sets. The [21 shared direct WiX libraries](wix-mingw-e2845a6c.md#compare-the-21-support-dlls)
+were provisioned separately. Retain the original Windows SDK terms
+and notices for the actual support DLLs even with the alternative
+native helper.
 
 ## Windows test files
 

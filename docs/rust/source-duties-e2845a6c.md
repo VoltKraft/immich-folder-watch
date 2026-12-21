@@ -178,6 +178,47 @@ changes and provenance from the original staging record. Supplement
 these experiments with the instructions, source and terms below before
 considering any offer.
 
+## Prepare the reduced trial directories
+
+Prefer this variant for the next private source trial. Use the same
+`stage`, `offline` and `transfer` as in [joint preparation](#stage-the-filtered-inputs-together).
+Allow another 3 GiB for working copies. Keep `sources` and the original
+QA ZIP on the operator's host. Use a new destination. The earlier
+14-file split is optional and still contains the six files.
+
+```bash
+set -euo pipefail
+umask 077
+export LC_ALL=C
+python3 -IB "$offline/recipient_trials.py" "$stage/sources" "$stage/reduced" --reduced-from "$transfer"
+(cd "$stage/reduced" && echo '8cdec442cd36944bcb94019e86f68c0d62c69958184b40bbac57a181ac006213  SHA256SUMS' |
+  sha256sum --strict -c - && sha256sum --strict -c SHA256SUMS)
+kit="$stage/reduced/windows-x64"
+(cd "$kit" && sha256sum LICENSE filtered.tar recipient_* facts/*/*.json > SHA256SUMS &&
+  echo '77d730d64b1efddaadab588265aaa856f57845989365deb7f2783162ce426631  SHA256SUMS' |
+  sha256sum --strict -c - && sha256sum --strict -c SHA256SUMS)
+```
+
+Python 3.12 and 3.13 produced the same 29 entries and top-level
+checksum list. The last command adds a separate Windows checklist.
+Retain both lists privately and verify them before adding any tools.
+
+| Directory | Checked files | Continue from |
+| --- | ---: | --- |
+| `linux-x64` | 9 | [Second Ubuntu VM](linux-fixtures-e2845a6c.md#recipient-procedure) with the reduced TAR and three additional patches |
+| `windows-x64` | 14 | [Disconnected cross-build](windows-payloads-e2845a6c.md#prepare-a-disconnected-linux-x64-build) with [reduced sources](windows-fixtures-e2845a6c.md) and seven original JSON records |
+| `wix-x64` | 6 | [Direct CLI trial](wix-recipient-e2845a6c.md#restore-the-compiler-trial-without-an-observer-checkout) with the same source ZIP as before |
+
+The reduced Linux and Windows trees omit six and twelve copies,
+respectively. The operator reads seven records from the pinned QA ZIP
+without supplying the ZIP to the builder. Keep the [Microsoft host and
+test rights](microsoft-operator-e2845a6c.md) separate. The WiX directory
+covers the direct CLI only. Preserve the actual modified SDK sources,
+build scripts and applicable terms under the [WiX source review](wix-operator-e2845a6c.md#two-different-source-obligations).
+These trials do not establish recipient access or discharge earlier
+obligations. Keep the original ZIPs, access history and actual recipient
+evidence separate from the [five file comparisons](recipient-record-e2845a6c.md).
+
 ## Prebuilt files in the source archives
 
 **Keep the filtered inputs private.** The base64 projection addresses

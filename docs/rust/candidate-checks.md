@@ -22,8 +22,10 @@ hosts. Preserve the difference between original and filtered inputs.
 Use the [Windows payload reconstruction](windows-payloads-e2845a6c.md)
 for both architectures and the [import reconstruction](windows-imports-e2845a6c.md)
 for the Microsoft metadata. Check [bundled fixtures](source-duties-e2845a6c.md#prebuilt-files-in-the-source-archives)
-before supplying any kit. Compare the [Windows variant without the
-six files](windows-fixtures-e2845a6c.md) separately. For the five x64
+before supplying any kit. Prepare the [29 checked files](source-duties-e2845a6c.md#prepare-the-reduced-trial-directories)
+and compare the [Windows](windows-fixtures-e2845a6c.md) and
+[Linux](linux-fixtures-e2845a6c.md) variants without the six files
+separately. For the five x64
 members supported by the [private recipient observer](recipient-record-e2845a6c.md)
 retain the receipt and actual access evidence outside Git.
 Repeat the [Windows edits](windows-modifications-e2845a6c.md)
@@ -35,6 +37,8 @@ Use the [joint source preparation](source-duties-e2845a6c.md#stage-the-filtered-
 and [three private trial folders](source-duties-e2845a6c.md#separate-the-three-x64-trials)
 for [Windows](windows-filtered-e2845a6c.md), [Linux](linux-recipient-e2845a6c.md#standalone-filtered-reconstruction)
 and [WiX](wix-recipient-e2845a6c.md#restore-the-compiler-trial-without-an-observer-checkout).
+Check the [21 support DLLs](wix-mingw-e2845a6c.md#compare-the-21-support-dlls)
+against both direct compilers before reviewing their rights.
 Repeat the [SQLite bootstrap reconstruction](sqlite-helpers-e2845a6c.md#repeat-the-private-trial)
 with [separate helpers](sqlite-helpers-e2845a6c.md#separate-sqlite-helper-downloads)
 and the [filtered build and refusal controls](sqlite-variant-e2845a6c.md).

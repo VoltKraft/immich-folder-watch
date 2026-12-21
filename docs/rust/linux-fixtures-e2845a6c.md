@@ -92,3 +92,39 @@ AccessKit, AT-SPI and a rejected registry. The repeated Debian build
 reused the local Cargo target. Its portable archive matched the
 [earlier Debian comparison](base64-projection-e2845a6c.md#compile-package-and-relink-the-filtered-inputs).
 Keep this comparison separate from Ubuntu.
+
+## Comparison with retained programs
+
+The [first Ubuntu run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50712695658)
+confirmed the AccessKit failure. On Debian the corrected notice
+lookup was applied to the existing trial tree. The earlier patch
+also had a comment referring to a ZIP instead of a package. The
+local build retained the same isolated Cargo target for the retry.
+Only the catalog digest differed between each new compiler record
+and its historical packaging copy.
+
+| Debian check | SHA-256 |
+| --- | --- |
+| Portable archive | `3b7cbe641b3fc880e99987a5f481565a91b4b495639b41b78e3733662e9fb38e` |
+| Flatpak after import check | `abff36f984d2bb7334070787830c32154dd57b9a2e8801d8b332712e77d53a5a` |
+| Job Notebook | `0b9bdb03c651dd9b366c31c9e2dd758e0afb43e96c7a4d2743588b0b069fd710` |
+| Wayland relink record | `438b170ee921481bac71a689be34a1525bedf03576084a185dac110c63c31ac3` |
+
+The portable package, Flatpak and relink record matched the earlier
+Debian controls. The marker changed only the editor. All 290 compiler
+units matched and the worker retained its original Debian hash.
+The private observer checked the three original ZIPs against the
+candidate inventory and rejected all three Debian program comparisons
+against Ubuntu. Preserve those mismatches as negative controls.
+
+The [fresh Ubuntu 24.04 run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50713290847)
+at `be012887` passed with the nine-file procedure. The original
+portable archive, Flatpak and build record, Job Notebook, compiler
+records, reduced trees, modified editor and XML all passed their
+checks. GitHub returned zero artifacts for each of the two runs.
+The first namespace probe required the [job-specific launcher](rw02-native-gui.md).
+Flatpak logged three GLib and OSTree critical diagnostics during
+import. The command returned success. The [builder](../../tools/rust-qa/prototype/flatpak/build.py)
+compared the imported commit to the exported one and checked its
+metadata and files. The hosted result does not establish a successful
+desktop session or access by an independent recipient.

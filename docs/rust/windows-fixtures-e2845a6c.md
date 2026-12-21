@@ -7,8 +7,10 @@ archives and the desktop vendor tree. It preserves the dependency
 sources, licenses and lock identities. This avoids having to supply
 these six files in this particular layout.
 
-The original source sets, earlier downloads and Linux inputs still
-require separate review. Neither this trial nor the [base64
+A [separate Linux rebuild](linux-fixtures-e2845a6c.md) omits one copy
+of each file. Use the [joint split](source-duties-e2845a6c.md#prepare-the-reduced-trial-directories)
+to prepare both trials together. Earlier downloads and original
+source archives still require separate review. Neither this trial nor the [base64
 projection](windows-filtered-e2845a6c.md) changes a published artifact,
 a production workflow or a license grant. The remaining
 [source obligations](source-duties-e2845a6c.md) include external tools,
