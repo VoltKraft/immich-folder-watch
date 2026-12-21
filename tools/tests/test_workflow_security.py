@@ -673,6 +673,21 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
                         reference = "needs.window.outputs.project_" + key
                     self.assertIn("SOURCE_" + key.upper() + ": ${{ " + reference + " }}", workflow.split(step)[0])
 
+    def test_candidate_msi_keeps_the_same_project_reference_in_both_downloads(self):
+        windows = (WORKFLOWS / WINDOWS_CANDIDATE).read_text()
+        link, inventory = windows.split("\n  link:\n", 1)[1].split("\n  inventory:\n")
+        for job, action, previous in ((link, "stage", "Move-Item sdk.json,host.json artifacts/linked/"),
+                                      (inventory, "verify", "path: artifacts/linked\n")):
+            step = f'tools/rust-qa/prototype/offline/candidate_msi_source.py {action} "$ARCH" artifacts/linked'
+            self.assertLess(job.index(previous), job.index(step))
+            self.assertLess(job.index(step), job.index("uses: actions/upload-artifact@"))
+            env = job.split(step)[0].rsplit("      - name:", 1)[1]
+            for key in ("id", "digest"):
+                self.assertIn("SOURCE_" + key.upper() + ": ${{ needs.window.outputs.project_" + key + " }}", env)
+        manifest = "sha256sum prototype.msi companion.zip build.json sdk.json host.json SOURCE.txt LICENSE | tee SHA256SUMS"
+        self.assertLess(inventory.index("candidate_msi_source.py verify"), inventory.index(manifest))
+        self.assertLess(inventory.index(manifest), inventory.index("uses: actions/upload-artifact@"))
+
     def test_candidate_programs_request_less_time_than_their_inputs(self):
         for workflow, kit, programs in (
             (WINDOWS_CANDIDATE, "windows-project-sources", [

@@ -157,6 +157,26 @@ class CandidatePacks(unittest.TestCase):
                 receipt.main()
             self.assertEqual(output.getvalue(), '')
 
+    def test_new_workflow_checks_installer_directions_even_without_output_options(self):
+        args, _, report = self.command()
+        marker = b'name: windows-project-sources- candidate_msi_source.py stage\n' + self.linux_workflow.read_bytes()
+        with patch.object(receipt, 'workflow', return_value=marker), \
+                patch('candidate_msi_source.check', side_effect=ValueError('bad MSI')), \
+                patch.object(sys, 'argv', args), patch.object(sys, 'stdout', io.StringIO()) as output:
+            with self.assertRaisesRegex(ValueError, 'bad MSI'):
+                receipt.main()
+            self.assertEqual(output.getvalue(), '')
+        rows = {arch: {'version': '0.2.1'} for arch in ('x64', 'arm64')}
+        with patch.object(receipt, 'workflow', return_value=marker), \
+                patch('candidate_msi_source.check', return_value=rows), \
+                patch.object(sys, 'argv', args + ['--project-report', str(report)]), \
+                patch.object(sys, 'stdout', io.StringIO()) as output:
+            receipt.main()
+            verified = json.loads(output.getvalue())
+        data = json.loads(report.read_bytes())
+        for arch in rows:
+            self.assertEqual(data['installers'][arch]['payloadSha256'], verified['windows-payload-' + arch]['sha256'])
+
     def test_first_private_manifest_needs_a_separate_digest_and_cannot_replace_the_repository_copy(self):
         command, listing, report = self.command()
         external = self.home / 'independent.sha256'

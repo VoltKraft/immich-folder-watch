@@ -17,6 +17,47 @@ python3 -IB tools/rust-qa/prototype/offline/candidate_project.py restore \
 Expect six regular files after a successful check. Keep the
 ZIP itself outside. Obtain the full trusted product commit separately.
 
+## Separate public availability test
+
+For a public commit containing this reader, an independent recipient
+can also regenerate all six files without the provider ZIP. Keep the
+original ZIP and its receipt separately for any delivery claim.
+Use a fresh guest as below, with no credentials or preconfigured Git
+remotes. Set REVISION from the independently authenticated product
+record. Stop on any error or missing upstream. Record the date,
+network conditions, Git version and both pack hashes. A successful
+probe cannot show that a past recipient could retrieve this source.
+
+```bash
+set -eu
+umask 077
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0
+[[ $REVISION =~ ^[a-f0-9]{40}$ ]]
+probe=$(mktemp -d)
+PROJECT=$probe/early
+git init -q --template= -b rewrite/rust "$probe/tree"
+(
+  cd "$probe/tree"
+  git -c credential.helper= -c http.extraHeader= -c http.followRedirects=false \
+    fetch --no-tags --no-recurse-submodules --depth=1 \
+    https://github.com/VoltKraft/immich-folder-watch.git "$REVISION"
+  test "$(git rev-parse FETCH_HEAD)" = "$REVISION"
+  git -c core.autocrlf=false checkout -q --detach "$REVISION"
+  git fsck --full --no-dangling
+  test "$(git rev-list --count HEAD)" = 1
+  test -z "$(git status --porcelain --ignored)"
+  git rev-parse HEAD HEAD^{tree}
+  /usr/bin/python3 -IB tools/rust-qa/prototype/offline/candidate_project.py \
+    prepare "$REVISION" "$PROJECT"
+  sha256sum "$PROJECT"/*
+)
+```
+
+Continue with PROJECT set to the regenerated directory. Compare
+the revision, tree, plan, license and guide to the authenticated
+download when available. Git may compress the same objects differently.
+Never replace the recorded digest of an original with a regenerated one.
+
 ## Restore one project tree
 
 Use an isolated Ubuntu 24.04 x64 guest with Git, Bash, coreutils,
@@ -100,7 +141,10 @@ current build stages. For the offline x64 application build follow
 docs/rust/windows-project-recovery.md in the same project tree.
 Compare against your actual revision and authenticated producer records.
 Obtain the first-parent build number separately
-from verified full history. Preserve the mixed x64 kit separately.
+from verified full history. For a new private x64 MSI use the observer's
+authenticated projects.json and tools/rust-qa/prototype/msi/recipient_candidate.py
+in a fresh one-commit checkout. See docs/rust/candidate-project-receipts.md
+for commands. Preserve the mixed x64 kit separately.
 The frozen procedures in docs/rust/windows-public-e2845a6c.md and
 docs/rust/windows-installer-public-e2845a6c.md apply only to that
 historical product. Record independently rebuilt and modified programs,

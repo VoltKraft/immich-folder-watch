@@ -194,6 +194,11 @@ def main():
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import candidate_packs
         report = candidate_packs.audit(args.revision, args.archives, records)
+        if b'candidate_msi_source.py stage' in definition:
+            import candidate_msi_source
+            report['installers'] = candidate_msi_source.check(args.archives, records, args.revision)
+            for arch, entry in report['installers'].items():
+                entry['payloadSha256'] = records['windows-payload-' + arch]['sha256']
         if args.project_report:
             with args.project_report.open('x', encoding='utf-8', newline='\n') as stream:
                 print(json.dumps(report, indent=2, sort_keys=True), file=stream)
