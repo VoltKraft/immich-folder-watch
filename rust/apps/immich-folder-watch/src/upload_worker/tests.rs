@@ -1488,6 +1488,118 @@ async fn stop_during_upload_publishes_the_late_arrival_without_an_empty_generati
 }
 
 #[tokio::test]
+async fn resumed_upload_accepts_a_live_replacement_after_the_first_inventory() {
+    resumed_upload_replacement(ReplacementTime::AfterResume).await;
+}
+
+#[tokio::test]
+async fn resumed_upload_preserves_a_live_replacement_on_a_second_stop() {
+    resumed_upload_replacement(ReplacementTime::BeforeStop).await;
+}
+
+#[tokio::test]
+async fn resumed_upload_rechecks_a_replacement_while_another_upload_is_active() {
+    resumed_upload_replacement(ReplacementTime::BeforeTransfer).await;
+}
+
+enum ReplacementTime {
+    AfterResume,
+    BeforeStop,
+    BeforeTransfer,
+}
+
+async fn resumed_upload_replacement(when: ReplacementTime) {
+    if restart_ran_in_child() {
+        return;
+    }
+    let fixture = Fixture::new();
+    let profile = fixture.0.join("profile");
+    let start = |sequence| {
+        let (mut worker, storage) = fixture.start("uploadNew", sequence);
+        worker
+            .resume_uploads(Directory::open_root(&profile).unwrap(), &profile, &[51; 32])
+            .unwrap();
+        (worker, storage)
+    };
+    let server = Server::default();
+    let live = fixture.0.join("media/live.jpg");
+    let offline = fixture.0.join("media/offline.jpg");
+    let modified = 1_720_000_000;
+    let staged = fixture.0.join("replacement.jpg");
+    let replace = move |path: &Path, bytes: &[u8]| {
+        write_upload_at(&staged, bytes, modified);
+        fs::rename(&staged, path).unwrap();
+    };
+    let (mut worker, storage) = start(1);
+    worker.scan_with(&server).await.unwrap();
+    write_upload_at(&live, b"AAAA", modified);
+    write_upload_at(&offline, b"BBBB", modified);
+    let gate = matches!(when, ReplacementTime::BeforeTransfer);
+    if gate {
+        write_upload_at(&fixture.0.join("media/gate.jpg"), b"gate", modified - 1);
+    }
+    worker.stop_signal().store(true, Ordering::Release);
+    worker.preserve_uploads_on_stop().unwrap();
+    assert_eq!(
+        worker.pending_uploads.as_ref().unwrap().entries.len(),
+        2 + usize::from(gate)
+    );
+    drop(worker);
+    storage.shutdown().unwrap();
+
+    // Both replacements preserve size and mtime. Only one was made while watching.
+    replace(&offline, b"CCCC");
+    let (mut worker, mut storage) = start(2);
+    worker.scan_with(&server).await.unwrap();
+    assert_eq!(
+        worker.pending_uploads.as_ref().unwrap().entries.len(),
+        1 + usize::from(gate)
+    );
+    assert!(server.uploads.borrow().is_empty());
+    match when {
+        ReplacementTime::AfterResume => {
+            // Even when the original has settled, the replacement has not.
+            advance(&mut worker);
+            replace(&live, b"DDDD");
+            let report = worker.scan_with(&server).await.unwrap();
+            assert_eq!((report.uploaded, report.pending), (0, 1));
+            assert!(server.uploads.borrow().is_empty());
+            assert!(fixture.mapping(&worker, "live.jpg").is_none());
+        }
+        ReplacementTime::BeforeStop => {
+            replace(&live, b"DDDD");
+            worker.stop_signal().store(true, Ordering::Release);
+            worker.preserve_uploads_on_stop().unwrap();
+            drop(worker);
+            storage.shutdown().unwrap();
+            (worker, storage) = start(3);
+            worker.scan_with(&server).await.unwrap();
+        }
+        ReplacementTime::BeforeTransfer => {
+            worker.oldest_first = true;
+            worker.batch = 2;
+            server
+                .on_upload
+                .replace(Some(Box::new(move || replace(&live, b"DDDD"))));
+            advance(&mut worker);
+            let report = worker.scan_with(&server).await.unwrap();
+            assert_eq!((report.uploaded, report.pending), (1, 1));
+            assert_eq!(server.uploads.take(), [b"gate".to_vec()]);
+            assert!(fixture.mapping(&worker, "live.jpg").is_none());
+        }
+    }
+    advance(&mut worker);
+    let report = worker.scan_with(&server).await.unwrap();
+    assert_eq!((report.uploaded, report.failed), (1, 0));
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 0);
+    assert_eq!(*server.uploads.borrow(), [b"DDDD".to_vec()]);
+    assert!(fixture.mapping(&worker, "live.jpg").is_some());
+    assert!(fixture.mapping(&worker, "offline.jpg").is_none());
+    assert!(!worker.has_pending_uploads().unwrap());
+    storage.shutdown().unwrap();
+}
+
+#[tokio::test]
 async fn final_inventory_preserves_filtered_arrivals_and_live_edits_only() {
     if restart_ran_in_child() {
         return;

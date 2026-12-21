@@ -383,8 +383,19 @@ struct Observation {
     // native modifications at this name. Persisted mappings use size and mtime.
     baseline_file: Option<Arc<FileBaseline>>,
     state: State,
-    from_previous_session: bool,
     queued: Option<QueuedUpload>,
+}
+
+impl Observation {
+    fn waiting_for_upload(&self) -> bool {
+        matches!(
+            self.state,
+            State::Waiting {
+                baseline_only: false,
+                ..
+            }
+        )
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -518,7 +529,6 @@ struct Candidate {
     cleanup_due: Option<Instant>,
     baseline_only: bool,
     pending_stamp: Option<(pending::Key, pending::Token)>,
-    from_previous_session: bool,
 }
 
 impl Candidate {
@@ -1269,12 +1279,19 @@ impl UploadWorker {
             };
             if !candidate.baseline_only
                 && let Some((key, _)) = &candidate.pending_stamp
-                && matches!(&result, Ok(Outcome::Uploaded(_) | Outcome::Unchanged))
                 && let Some(journal) = &mut self.pending_uploads
             {
-                journal.forget(key);
+                match &result {
+                    Ok(Outcome::Uploaded(_) | Outcome::Unchanged) => journal.forget(key),
+                    // This observation starts the stability window below. The next
+                    // inventory must see the same version before using its slot.
+                    Ok(Outcome::ChangedBeforeUpload(_, Some(stamp))) => {
+                        journal.remember(*key, *stamp)?;
+                    }
+                    _ => {}
+                }
             }
-            if !matches!(result, Ok(Outcome::ChangedBeforeUpload(_))) {
+            if !matches!(result, Ok(Outcome::ChangedBeforeUpload(..))) {
                 operation.processed = operation.processed.saturating_add(1);
             }
             // A pass containing only already synchronized mappings is idle.
@@ -1309,7 +1326,7 @@ impl UploadWorker {
                         State::Done
                     };
                 }
-                Ok(Outcome::ChangedBeforeUpload(fingerprint)) => {
+                Ok(Outcome::ChangedBeforeUpload(fingerprint, _)) => {
                     let due = Instant::now() + DEBOUNCE;
                     observation.fingerprint = fingerprint;
                     let mut attempts = 0;
@@ -1617,18 +1634,8 @@ impl Source {
                     );
             }
             let previous = self.files.get(&relative);
-            let changed = previous.is_some_and(|old| file.differs_from(old));
-            let waiting = previous.is_some_and(|o| {
-                !o.from_previous_session
-                    && matches!(
-                        o.state,
-                        State::Waiting {
-                            baseline_only: false,
-                            ..
-                        }
-                    )
-            });
-            let mut from_previous_session = false;
+            let mut changed = previous.is_some_and(|old| file.differs_from(old));
+            let waiting = previous.is_some_and(Observation::waiting_for_upload);
             if (previous.is_none() || changed || waiting)
                 && let (Some(journal), Some(key)) = (journal.as_deref_mut(), key)
             {
@@ -1636,14 +1643,20 @@ impl Source {
                 if !baseline_only || saved.is_some() {
                     match self.pending_stamp(&root, &relative) {
                         Ok(current) if baseline_only => {
+                            // Only the exact saved version can leave the startup baseline.
+                            // Once admitted, edits during this watch belong to the live queue,
+                            // including a replacement with unchanged length and mtime.
                             if saved == Some(current) {
                                 baseline_only = false;
-                                from_previous_session = true;
                             } else {
                                 journal.forget(&key);
                             }
                         }
-                        Ok(current) => journal.remember(key, current)?,
+                        Ok(current) => {
+                            // A same-size edit with restored mtime must also settle again.
+                            changed |= waiting && saved.is_some_and(|stamp| stamp != current);
+                            journal.remember(key, current)?;
+                        }
                         Err(e) => {
                             report.error(
                                 &self.path.join(&relative),
@@ -1669,7 +1682,6 @@ impl Source {
                 .or_insert_with(|| Observation {
                     fingerprint: file.fingerprint,
                     baseline_file: if baseline_only { baseline } else { None },
-                    from_previous_session,
                     queued: None,
                     state: State::Waiting {
                         due: now + DEBOUNCE,
@@ -1680,7 +1692,6 @@ impl Source {
             if changed {
                 observed.fingerprint = file.fingerprint;
                 observed.baseline_file = None;
-                observed.from_previous_session = false;
                 // A duplicate does not replace an admitted request, but the
                 // current bytes must settle again before using that place.
                 let attempts = match (&observed.state, observed.queued) {
@@ -1744,7 +1755,6 @@ impl Source {
                 baseline_only,
                 cleanup_due,
                 pending_stamp: key.and_then(|k| journal.as_ref()?.entries.get(&k).map(|s| (k, *s))),
-                from_previous_session: observed.from_previous_session,
             });
         }
         if self.upload_new && !self.baseline_changes.finish_initial() {
@@ -2017,7 +2027,7 @@ fn entry_present(root: &Directory, relative: &Path) -> io::Result<bool> {
 enum Outcome {
     Unchanged,
     Initial,
-    ChangedBeforeUpload(Fingerprint),
+    ChangedBeforeUpload(Fingerprint, Option<pending::Token>),
     ChangedAfterUpload,
     Uploaded(Option<String>),
 }
@@ -2298,23 +2308,22 @@ async fn process(
             .root
             .as_ref()
             .ok_or_else(|| io::Error::other("watch root is closed"))?;
-        if pending::stamp(
+        let current = pending::stamp(
             root.directory_identity()?,
             selected.identity(),
             selected.change_stamp()?,
-        ) != expected
-        {
-            // The object acknowledged by the private journal is no longer present.
-            return Ok(if item.from_previous_session {
-                Outcome::Unchanged
-            } else {
-                Outcome::ChangedBeforeUpload(Fingerprint::read(&selected)?)
-            });
+        );
+        if current != expected {
+            // A replacement since this inventory needs its own observation before transfer.
+            return Ok(Outcome::ChangedBeforeUpload(
+                Fingerprint::read(&selected)?,
+                Some(current),
+            ));
         }
     }
     let fingerprint = Fingerprint::read(&selected)?;
     if fingerprint != item.fingerprint || !selected.is_current_entry()? {
-        return Ok(Outcome::ChangedBeforeUpload(fingerprint));
+        return Ok(Outcome::ChangedBeforeUpload(fingerprint, None));
     }
     if retry_cleanup {
         // An open editor must not cause another full upload and download

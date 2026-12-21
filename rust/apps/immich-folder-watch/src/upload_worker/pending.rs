@@ -1,6 +1,6 @@
 //! Preserve observed uploadNew work through a normal Stop without waiting for the network.
 //! Digests select candidates from a fresh, filtered inventory. They never open a media path.
-use super::{InventoryFile, InventoryLimit, ScanReport, Source, State, UploadWorker};
+use super::{InventoryFile, InventoryLimit, ScanReport, Source, UploadWorker};
 use ifw_persistence::config_yaml::{DecodedConfig, RuntimeConfig};
 use safe_fs::{Directory, FileIdentity, VerifiedFile};
 use sha2::{Digest, Sha256};
@@ -309,47 +309,39 @@ impl Source {
         {
             return observed.map(|_| None);
         }
-        if let Some(previous) = self.files.get(relative) {
-            let waiting = !previous.from_previous_session
-                && matches!(
-                    previous.state,
-                    State::Waiting {
-                        baseline_only: false,
-                        ..
-                    }
-                );
-            if !waiting {
-                let observed = observed?;
-                let rebound_edit = previous.baseline_file.as_ref().is_some_and(|mark| {
-                    mark.needs_rebind(observed.parent, observed.identity)
-                        && self
-                            .baseline_changes
-                            .rebind(relative, observed.parent, observed.identity, mark)
-                            .was_modified(observed.parent, observed.identity)
-                });
-                if !rebound_edit && !observed.differs_from(previous) {
-                    return Ok(None);
-                }
-                // Bind a change to the same still-named version whose metadata distinguishes
-                // it from the baseline. A concurrent replacement must earn its own observation.
-                let name = relative
-                    .file_name()
-                    .ok_or_else(|| io::Error::other("invalid upload filename"))?;
-                let parent = self.parent(relative)?;
-                let file = parent.open_file(name)?;
-                let change = file.change_stamp()?;
-                if InventoryFile::read(&file, parent.directory_identity()?)? != observed
-                    || file.change_stamp()? != change
-                    || !file.is_current_entry()?
-                {
-                    return Err(io::Error::other("file changed during final inventory"));
-                }
-                return Ok(Some(stamp(
-                    root.directory_identity()?,
-                    file.identity(),
-                    change,
-                )));
+        if let Some(previous) = self.files.get(relative)
+            && !previous.waiting_for_upload()
+        {
+            let observed = observed?;
+            let rebound_edit = previous.baseline_file.as_ref().is_some_and(|mark| {
+                mark.needs_rebind(observed.parent, observed.identity)
+                    && self
+                        .baseline_changes
+                        .rebind(relative, observed.parent, observed.identity, mark)
+                        .was_modified(observed.parent, observed.identity)
+            });
+            if !rebound_edit && !observed.differs_from(previous) {
+                return Ok(None);
             }
+            // Bind a change to the same still-named version whose metadata distinguishes
+            // it from the baseline. A concurrent replacement must earn its own observation.
+            let name = relative
+                .file_name()
+                .ok_or_else(|| io::Error::other("invalid upload filename"))?;
+            let parent = self.parent(relative)?;
+            let file = parent.open_file(name)?;
+            let change = file.change_stamp()?;
+            if InventoryFile::read(&file, parent.directory_identity()?)? != observed
+                || file.change_stamp()? != change
+                || !file.is_current_entry()?
+            {
+                return Err(io::Error::other("file changed during final inventory"));
+            }
+            return Ok(Some(stamp(
+                root.directory_identity()?,
+                file.identity(),
+                change,
+            )));
         }
         // A newly arrived or already pending file can be busy. Its non-mutating identity
         // observation is sufficient for the normal, independent check after restart.
