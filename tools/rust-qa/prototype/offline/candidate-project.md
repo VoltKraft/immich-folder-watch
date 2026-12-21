@@ -75,6 +75,15 @@ Compare this file with third-party-notices.zip inside the verified
 standalone download. Check all remaining native inputs and access
 separately. Start other trials in new trees.
 
+## Separate WiX source trial
+
+For the private 179-file SDK comparison see docs/rust/wix-candidate-rebuild.md
+in the restored tree. Use the same revision, a fresh guest and the public
+WiX text selection with the separate MIT text. Acquire the icon, packages
+and authorized toolchains separately. The early project includes the
+scripts but does not contain the WiX tree or grant Microsoft host rights.
+Keep the source and build records separate from product installation tests.
+
 ## What still needs to accompany a program
 
 The pack includes the project tree, tracked test data, fonts, licenses

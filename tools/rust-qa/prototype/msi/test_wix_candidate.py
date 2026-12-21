@@ -20,6 +20,14 @@ class CandidateReplay(unittest.TestCase):
         with patch.object(candidate, 'SELECTOR', '0' * 64), self.assertRaisesRegex(ValueError, 'helpers'):
             candidate.verify_recipe(candidate.HERE.parents[3])
 
+    def test_linked_pack_is_rejected_before_indexing(self):
+        early = self.home / 'early'
+        early.mkdir()
+        (self.home / 'other').write_bytes(b'inert')
+        (early / 'project.pack').symlink_to(self.home / 'other')
+        with self.assertRaisesRegex(ValueError, 'regular project pack'):
+            candidate.restore(early, 'a' * 40, self.home / 'work', False)
+
     def test_no_full_tar_or_extra_inputs(self):
         support = self.home / 'support'
         support.mkdir()

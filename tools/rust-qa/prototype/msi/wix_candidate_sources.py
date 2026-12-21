@@ -77,9 +77,18 @@ def originals(raw):
     return files
 
 
-def supplements(files, standard, work):
-    with ZipFile(BytesIO(standard)) as package:
-        mit = package.read('LICENSE.TXT').replace(b'\r\n', b'\n')
+def selected_originals(raw):
+    """Use only the authenticated public Git selection. No icon or binary table required."""
+    with ZipFile(BytesIO(raw)) as archive:
+        files = {name: archive.read(name) for name in archive.namelist()}
+    selected.validate(files, 'texts')
+    require(files['LICENSE.TXT'] == pins.checked(LICENSE, paths.MS_RL), 'Different WiX license')
+    count, data = paths.error_table(files[paths.ERRORS + '.txt'])
+    require(count == 396 and sha(data.replace(b'\n', b'\r\n')) == pins.RESOURCE, 'Different DTF messages')
+    return files
+
+
+def supplements(files, mit, work):
     require(sha(mit) == upstream.MIT, 'Different MIT text')
     reference = json.loads(pins.checked(upstream.REFERENCE, upstream.PIN))
     changes = selected.adaptations(files, work, reference, mit)
@@ -118,12 +127,20 @@ def verify(output: Path) -> dict[str, bytes]:
     return files
 
 
-def prepare(source: Path, standard: Path, output: Path) -> dict:
+def prepare(source: Path, standard: Path, output: Path, *, original_texts=False) -> dict:
     require(not output.exists() and not output.is_symlink(), 'Use a new private directory')
-    files = originals(pins.checked(source, sdk.WIX_SOURCE))
+    if original_texts:
+        source_pin, standard_pin = pins.TEXTS, upstream.MIT
+        files = selected_originals(pins.checked(source, source_pin))
+        mit = pins.checked(standard, standard_pin)
+    else:
+        source_pin, standard_pin = sdk.WIX_SOURCE, STANDARD
+        files = originals(pins.checked(source, source_pin))
+        with ZipFile(BytesIO(pins.checked(standard, standard_pin))) as package:
+            mit = package.read('LICENSE.TXT').replace(b'\r\n', b'\n')
     with TemporaryDirectory(dir=output.parent) as temp:
         root = Path(temp)
-        changes = supplements(files, pins.checked(standard, STANDARD), root)
+        changes = supplements(files, mit, root)
         payload = files | changes | {'README.md': README}
         paths.check_texts(payload)
         sums = manifest(payload)
@@ -137,14 +154,18 @@ def prepare(source: Path, standard: Path, output: Path) -> dict:
         (stage / 'SHA256SUMS').write_bytes(sums)
         verify(stage)
         stage.rename(output)
-    return dict(originalTexts=len(files), adaptations=3, checkedInputs=len(files) + 1, dtfMessages=396,
-                manifestSha256=MANIFEST, sourceSha256=sdk.WIX_SOURCE, standardSha256=STANDARD,
-                contentsSha256=pins.CONTENTS, generatorSha256=sdk.text.MODIFIED,
+    return dict(originalTexts=len(files), adaptations=3, dtfMessages=396,
+                sourceProfile='texts' if original_texts else 'tar', iconChecked=not original_texts,
+                checkedInputs=len(files) if original_texts else len(files) + 1,
+                manifestSha256=MANIFEST, sourceSha256=source_pin, standardSha256=standard_pin,
+                contentsSha256=None if original_texts else pins.CONTENTS, generatorSha256=sdk.text.MODIFIED,
                 configNoticeRestoredInSelectionOnly=True, sdkBuilt=False, distributionApproved=False)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--original-texts', action='store_true',
+                        help='Use texts-originals.zip and dotnet/standard LICENSE.TXT instead of the TAR and NuGet package')
     for name in ('source', 'standard', 'output'):
         parser.add_argument(name, type=Path)
     print(json.dumps(prepare(**vars(parser.parse_args())), indent=2, sort_keys=True))

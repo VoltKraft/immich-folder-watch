@@ -68,6 +68,34 @@ class Sources(unittest.TestCase):
             self.assertIn(b'XML license comment', expected['README.md'])
             self.assertEqual(report['manifestSha256'], sha((self.output / 'SHA256SUMS').read_bytes()))
 
+            self.assertTrue(report['iconChecked'])
+            selection = self.home / 'texts-originals.zip'
+            license_file = self.home / 'LICENSE.TXT'
+            paths.write(selection, files)
+            license_file.write_bytes(b'grant\n')
+            target = self.home / 'from-git'
+            with patch.multiple(pins, TEXTS=sha(selection.read_bytes()), RESOURCE=sha(binary[paths.ERRORS + '.resources'])):
+                git = candidate.prepare(selection, license_file, target, original_texts=True)
+                self.assertEqual(candidate.verify(target), expected)
+                self.assertEqual(git['manifestSha256'], report['manifestSha256'])
+                self.assertEqual(git['checkedInputs'], 1028)
+                self.assertIsNone(git['contentsSha256'])
+                self.assertFalse(git['iconChecked'])
+                bad = self.home / 'invalid'
+                license_file.write_bytes(b'other')
+                with self.assertRaisesRegex(ValueError, 'Different LICENSE'):
+                    candidate.prepare(selection, license_file, bad, original_texts=True)
+                selection.write_bytes(b'incomplete')
+                with self.assertRaisesRegex(ValueError, 'Different texts-originals'):
+                    candidate.prepare(selection, license_file, bad, original_texts=True)
+                self.assertFalse(bad.exists())
+
+    def test_require_the_historical_dtf_messages_from_git(self):
+        files, _ = self.inputs()
+        paths.write(self.source, files)
+        with self.assertRaisesRegex(ValueError, 'DTF messages'):
+            candidate.selected_originals(self.source.read_bytes())
+
     def test_each_checked_binary_is_required_but_excluded_from_texts(self):
         files, binary = self.inputs()
         for key in binary:

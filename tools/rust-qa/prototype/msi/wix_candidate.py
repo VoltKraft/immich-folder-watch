@@ -29,6 +29,8 @@ def verify_recipe(project):
     require(digest(base / 'wix_sdk_selected.py') == SELECTOR
             and digest(base / 'wix_sdk_offline.py') == OFFLINE
             and digest(base / 'wix_sdk_linux.patch') == offline.PATCH, 'Different WiX comparison helpers')
+    for name in ('wix_candidate.py', 'wix_candidate_sources.py'):
+        require(digest(base / name) == digest(HERE / name), 'Use the matching candidate observer')
     workflow = (project / '.github/workflows/rust-candidate-windows.yaml').read_bytes()
     require(b'python -IB "$qa/wix_sdk_build.py" $tar $dotnet $env:VSROOT --bind-fixtures --save-private $sdk'
             in workflow, 'Review the current SDK build command')
@@ -40,7 +42,10 @@ def restore(early, revision, project, managed):
     sys.path.insert(0, str(HERE.parent / 'offline'))
     import candidate_project
     bare = project.parent / 'repository'
-    candidate_project.check_pack(early / 'project.pack', revision, bare)
+    pack = early / 'project.pack'
+    require(not early.is_symlink() and not early.is_junction() and pack.is_file() and not pack.is_symlink(),
+            'Expected an unpacked project with a regular project pack')
+    candidate_project.check_pack(pack, revision, bare)
     candidate_project.inspect(early, revision, repository=bare)
     project.mkdir()
     git = ['git', '-c', 'core.autocrlf=false', '-c', 'core.longpaths=true',
@@ -84,9 +89,9 @@ def compare_changes(work, texts, source):
 
 
 def run(args):
-    require(sys.flags.isolated and sys.dont_write_bytecode and not sys.flags.optimize, 'Use python -IB')
     if args.build:
         require(sys.platform == 'win32' and not os.environ.get('CI'), 'Local Windows VM required')
+    require(sys.flags.isolated and sys.dont_write_bytecode and not sys.flags.optimize, 'Use python -IB')
     with TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
         project = root / 'project'
