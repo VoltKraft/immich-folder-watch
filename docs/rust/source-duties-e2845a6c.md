@@ -16,7 +16,9 @@ historical Git tree with its authenticated external inputs. The [first
 Linux download](candidate-access-e2845a6c.md#bundled-sources-in-linux-run-1)
 already carried both programs and sources. Check its embedded Windows
 imports and fixtures even for a Linux-only recipient. Include the
-[separate Util review](wix-util-sources-e2845a6c.md) for earlier releases.
+[separate Util review](wix-util-sources-e2845a6c.md) and account for the
+[24 historical full TARs](wix-util-downloads.md) with two old Candle
+compilers each. Identify the actual source delivery for each compiler.
 
 The [disconnected WiX rehearsal](wix-upstream-e2845a6c.md) removes
 the need for the producer's text selection ZIPs. An [anonymous

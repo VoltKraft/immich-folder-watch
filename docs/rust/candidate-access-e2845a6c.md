@@ -84,6 +84,8 @@ Actual availability to a recipient remains open. The first Windows expiry was
 scheduled for December 26 at 14:44:51 UTC for run 1’s x64 compiler
 output. That failed run also retained both
 [intermediate WiX links](wix-operator-e2845a6c.md#timing-of-the-first-13-windows-runs).
+The [50 original WiX downloads](wix-util-downloads.md) confirm the
+Util action in both archive types and 24 full WiX source TAR copies.
 
 The table uses **the same run's x64 source listing as a clock reference**
 for both targets. ARM64 still has no separate Windows source listing.

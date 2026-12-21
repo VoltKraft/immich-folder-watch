@@ -51,7 +51,8 @@ digests across these categories. This includes a Windows update test
 fixture, two old Candle compilers, a WiX 3.11 library, Burn fixtures
 and four Microsoft merge DLLs. The [Symbolizer project](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/WixToolset.Converters.Symbolizer/WixToolset.Converters.Symbolizer.csproj)
 references the WiX 3 library. The [selected projects](../../tools/rust-qa/prototype/msi/wix_source_probe.py)
-omit Symbolizer. The [maintainers](https://docs.firegiant.com/wix/osmf/faq/#do-we-pay-to-keep-using-wix-v3-v4-or-v5)
+omit Symbolizer. Check the [two compiler manifests](wix-util-downloads.md#embedded-compiler-notices)
+before relying on any grant for copies of the full TAR. The [maintainers](https://docs.firegiant.com/wix/osmf/faq/#do-we-pay-to-keep-using-wix-v3-v4-or-v5)
 state that the maintenance fee started with WiX 6.
 
 The offline comparison records the distinct source archive members

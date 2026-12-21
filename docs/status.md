@@ -1,5 +1,36 @@
 # Project Status
 
+## Earlier WiX downloads and the Candle license notices
+
+**All [50 historical installer downloads](rust/wix-util-downloads.md)
+matched the private inventory.** Each of the 26 intermediate ZIPs had
+an MSI with a Util action and no companion. The 24 final ZIPs had
+identical installers and receipts to the corresponding links. Each
+included the full WiX TAR. The 24 copies included 144 merge and
+validation file occurrences, plus both historical Candle compilers.
+One embedded manifest names CPL-1.0 and references a missing `CPL.TXT`.
+The other names MS-RL. Both compilers are outside the 179-file SDK
+used by product `e2845a6c`.
+
+Both Python versions matched the same report. The initial layout
+check identified an extra checksum file from run 4. The final reader
+validates that file in all 20 applicable ZIPs. All 34 workflow controls
+passed with PowerShell. Python 3.12 and 3.13 each ran 595 MSI tests,
+438 offline cases with six skips and eleven separate pxfm checks.
+The Windows suite ran 298 cases with three skips. All 29 portable
+checks passed. The Cloud check retained its two dependency warnings.
+The private `IFW-early-wix-util-evidence.zip` passed readback for all
+eight files. SHA-256 is
+`6ad9b612b9d4a5710215ca2e06f909d78ae348ce5e8e100925c343e601a4f6e9`.
+It contains records only. The 50 original ZIPs were checked in
+temporary storage. Preserve authorized originals before expiry.
+
+**Still open** are actual [delivery and operator agreements](rust/wix-operator-e2845a6c.md#historical-util-copies),
+the matching compiler sources and grants, [Microsoft inputs](rust/microsoft-operator-e2845a6c.md#historical-util-runtime-rights),
+the [external trial](rust/recipient-record-e2845a6c.md) and [native x64 acceptance](rust/candidate-e2845a6c.md).
+No historical installer was run and no Windows or GNOME acceptance
+was performed. No change to the product or approval to distribute.
+
 ## Public recipient records and the first combined Linux archive
 
 **The [Windows x64 trial](rust/recipient-record-e2845a6c.md#public-reconstruction-records)

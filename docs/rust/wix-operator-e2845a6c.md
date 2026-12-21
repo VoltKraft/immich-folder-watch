@@ -175,9 +175,11 @@ obtained any particular ZIP.
 | Evidence | Operator action |
 | --- | --- |
 | The [link job](https://github.com/VoltKraft/immich-folder-watch/blob/182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d/tools/rust-qa/prototype/msi/candidate.py#L155-L157) copied the MSI and build record. All 13 heads used that same builder. | Check 26 intermediate archives containing the Util action without a companion. The 24 corresponding final archives appeared 26–101 seconds later. [Run 1](../status.md#native-build-results-and-repeat-checks-at-4137b47b) has records of local reconstruction. Neither final artifact appeared in its API listing. |
-| At run 7, archived [inner digests](candidate-artifacts.md#installer-files), the [independent replay](../status.md#private-x64-test-build-at-182d21a4) and [input review](../../tools/rust-qa/prototype/msi/linked-inputs.md#remaining-review) document the WiX TAR and both terms. The [generator](https://github.com/VoltKraft/immich-folder-watch/blob/182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d/tools/rust-qa/prototype/msi/inventory.py#L52-L63) is identical across runs 2–13. | Review 24 final archives for inclusion of the entire unfiltered WiX TAR. The generator and archived checks support that conclusion. No historical MSI ZIP was downloaded or re-extracted here. |
+| At run 7, archived [inner digests](candidate-artifacts.md#installer-files), the [independent replay](../status.md#private-x64-test-build-at-182d21a4) and [input review](../../tools/rust-qa/prototype/msi/linked-inputs.md#remaining-review) document the WiX TAR and both terms. The [generator](https://github.com/VoltKraft/immich-folder-watch/blob/182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d/tools/rust-qa/prototype/msi/inventory.py#L52-L63) is identical across runs 2–13. | The [direct comparison](wix-util-downloads.md) verified all 24 unfiltered TAR copies. Check the six Microsoft merge and validation files and both Candle compilers in each copy. |
 
-**Two distinct Microsoft issues remain.** For the Util action itself,
+**Resolve the action, SDK files and embedded compiler separately.**
+The older [Candle manifest](wix-util-downloads.md#embedded-compiler-notices)
+points to CPL-1.0. The referenced `CPL.TXT` is absent from the TAR. For the Util action itself,
 the [linked-input comparison](../../tools/rust-qa/prototype/msi/linked-inputs.md#observed-in-the-upstream-artifacts)
 records WiX sources and contributions from DUtil and WcaUtil. Trace the
 [MSVC 14.44.35207 and SDK 10.0.26100.0 libraries](microsoft-operator-e2845a6c.md#historical-util-runtime-rights), including
@@ -218,7 +220,8 @@ and actual companion contents. The later inventory job fetched the WiX
 source TAR separately. Check availability from the first intermediate
 copy through the last applicable delivery and preserve any independent
 source location, recipient instructions, access records and corrective
-action. No historical binary was retrieved.
+action. The [subsequent content comparison](wix-util-downloads.md)
+confirmed the files without measuring third-party access.
 
 After the [private inventory replay](candidate-access-e2845a6c.md#private-evidence-archive),
 keep `review` and run the following in Bash with Python 3.13. It checks

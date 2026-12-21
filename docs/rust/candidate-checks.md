@@ -36,6 +36,8 @@ and [Notebook label change](windows-notebook-e2845a6c.md#change-a-label-from-the
 in separate disposable copies. For historical gaps check
 [the six incomplete runs](candidate-recovery-e2845a6c.md) and
 [Util sources](wix-util-sources-e2845a6c.md) against the original records.
+Use the [50-download check](wix-util-downloads.md#recheck-privately)
+for original links, final companions and both older Candle compilers.
 Use the [joint source preparation](source-duties-e2845a6c.md#stage-the-filtered-inputs-together)
 and [three private trial folders](source-duties-e2845a6c.md#separate-the-three-x64-trials)
 for [Windows](windows-filtered-e2845a6c.md), [Linux](linux-recipient-e2845a6c.md#standalone-filtered-reconstruction)
