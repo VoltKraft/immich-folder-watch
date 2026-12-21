@@ -19,16 +19,21 @@ before transferring anything. Review [source duties](source-duties-e2845a6c.md),
 separately. Repeat the [Linux reconstruction and relink](linux-recipient-e2845a6c.md)
 and [Windows source trial](windows-recipient-e2845a6c.md) on independent
 hosts. Preserve the difference between original and filtered inputs.
+Use the [Windows payload reconstruction](windows-payloads-e2845a6c.md)
+for both architectures and the [import reconstruction](windows-imports-e2845a6c.md)
+for the Microsoft metadata. Check [bundled fixtures](source-duties-e2845a6c.md#prebuilt-files-in-the-source-archives)
+before supplying any kit.
 Repeat the [Windows edits](windows-modifications-e2845a6c.md)
 and [Notebook label change](windows-notebook-e2845a6c.md#change-a-label-from-the-filtered-source-kit)
 in separate disposable copies. For historical gaps check
-[the six incomplete runs](candidate-donors-e2845a6c.md) and
+[the six incomplete runs](candidate-recovery-e2845a6c.md) and
 [Util sources](wix-util-sources-e2845a6c.md) against the original records.
 Use the [joint source preparation](source-duties-e2845a6c.md#stage-the-filtered-inputs-together)
 and [three private trial folders](source-duties-e2845a6c.md#separate-the-three-x64-trials)
 for [Windows](windows-filtered-e2845a6c.md), [Linux](linux-recipient-e2845a6c.md#standalone-filtered-reconstruction)
 and [WiX](wix-recipient-e2845a6c.md#restore-the-compiler-trial-without-an-observer-checkout).
 Repeat the [SQLite bootstrap reconstruction](sqlite-helpers-e2845a6c.md#repeat-the-private-trial)
+with [separate helpers](sqlite-helpers-e2845a6c.md#separate-sqlite-helper-downloads)
 and the [filtered build and refusal controls](sqlite-variant-e2845a6c.md).
 Prepare the [44 alternative workspace programs](windows-workspace-kit-e2845a6c.md)
 and [verify their guest logs](windows-workspace-guest-e2845a6c.md) separately.

@@ -185,6 +185,11 @@ and any additional history. Compare the [Linux relink](docs/rust/linux-recipient
 and [Windows rebuild](docs/rust/windows-recipient-e2845a6c.md) separately.
 For [Windows source edits](docs/rust/windows-modifications-e2845a6c.md)
 use the product's fixed staging path and keep the VM worker separate.
+For [both Windows payloads](docs/rust/windows-payloads-e2845a6c.md)
+retain the seven additional records and separate the new compiler
+receipts from the packaged originals. Check the [embedded source
+fixtures](docs/rust/source-duties-e2845a6c.md#prebuilt-files-in-the-source-archives)
+and [Windows import sources](docs/rust/windows-imports-e2845a6c.md).
 Check [historical Util sources](docs/rust/wix-util-sources-e2845a6c.md)
 separately from retained symbols. Keep agreements, the [operator worksheet](docs/rust/candidate-access-e2845a6c.md#private-operator-worksheet)
 and the detailed access inventory outside Git.

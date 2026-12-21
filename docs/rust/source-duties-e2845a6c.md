@@ -34,6 +34,9 @@ saved API digests. The listings record these UTC times on December 20,
 
 The Windows support, compiler, Notebook and ARM64 payload uploads predate
 the Windows source artifact. No dedicated Windows ARM64 kit appears.
+The [private reconstruction](windows-payloads-e2845a6c.md) uses the x64
+source TAR for both targets, with additional original records. It
+does not show that these materials were offered together.
 The latest x64 MSI expiry is 435 seconds after the Windows source expiry.
 These are metadata comparisons. They cannot establish actual availability,
 visibility at upload time, prior recipients, alternate offers or compliance.

@@ -3,6 +3,10 @@
 **All five Windows x64 images matched.** A disconnected Linux simulation
 rebuilt the [original programs](windows-recipient-e2845a6c.md#rebuild-the-support-files)
 without the unfiltered base64 archive. No Windows program was executed.
+For the [complete Windows payload trial](windows-payloads-e2845a6c.md)
+use the same filtered TAR and seven extra records. Review the
+[remaining prebuilt inputs](source-duties-e2845a6c.md#prebuilt-files-in-the-source-archives)
+before any delivery.
 
 The [private staging tool](../../tools/rust-qa/prototype/offline/windows/filtered_sources.py)
 removes the promotional image and README passage from the archived
