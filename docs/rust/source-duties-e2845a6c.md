@@ -158,7 +158,7 @@ set -euo pipefail
 umask 077
 python3 -IB -m unittest discover -s "$offline" -p test_recipient_trials.py
 python3 -IB "$offline/recipient_trials.py" "$stage/sources" "$stage/trials"
-(cd "$stage/trials" && echo '0637d70d8a4d94dbce0300aa09e28b6167c8bea107f3c3d034b3dd640ed18f12  SHA256SUMS' |
+(cd "$stage/trials" && echo '4e4f165158a4729e7d00ca34b3879f5308704c71da623fab94dcce456cd599c9  SHA256SUMS' |
   sha256sum --strict -c - && sha256sum --strict -c SHA256SUMS)
 ```
 
@@ -191,7 +191,7 @@ set -euo pipefail
 umask 077
 export LC_ALL=C
 python3 -IB "$offline/recipient_trials.py" "$stage/sources" "$stage/reduced" --reduced-from "$transfer"
-(cd "$stage/reduced" && echo '8cdec442cd36944bcb94019e86f68c0d62c69958184b40bbac57a181ac006213  SHA256SUMS' |
+(cd "$stage/reduced" && echo '9f0d9420fcf088bb79db4e117eedce9e3dc911951b4c0a098f156c744775d390  SHA256SUMS' |
   sha256sum --strict -c - && sha256sum --strict -c SHA256SUMS)
 kit="$stage/reduced/windows-x64"
 (cd "$kit" && sha256sum LICENSE filtered.tar recipient_* facts/*/*.json > SHA256SUMS &&
@@ -199,6 +199,9 @@ kit="$stage/reduced/windows-x64"
   sha256sum --strict -c - && sha256sum --strict -c SHA256SUMS)
 ```
 
+The WiX reader changed for the [NuGet trial](wix-nuget-e2845a6c.md).
+Both split manifests above refer to this reader. Keep earlier
+manifests with their earlier scripts. Only the WiX reader entry changed.
 Python 3.12 and 3.13 produced the same 29 entries and top-level
 checksum list. The last command adds a separate Windows checklist.
 Retain both lists privately and verify them before adding any tools.
@@ -286,7 +289,10 @@ preferred sources, build data and scripts for any required portions.
   instructions with any approved supplement.
 - For future compiler trials the [alternative WiX CLI](wix-mingw-e2845a6c.md)
   can be rebuilt from the one-commit project plus two more recipes,
-  the selected sources and separately obtained tools. Keep the actual
+  the selected sources and separately obtained tools. The [stable
+  NuGet trial](wix-nuget-e2845a6c.md) uses a third recipe to remove
+  all Windows SDK support copies. Preserve its notice directory,
+  exact package versions and origin records. Keep the actual
   compiler inputs with each corresponding build. The new recipe cannot
   account for past MSVC or vendor use.
 - Check the separate [Linux Notebook](notebook-recipient-e2845a6c.md)

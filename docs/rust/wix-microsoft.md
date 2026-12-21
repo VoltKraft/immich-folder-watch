@@ -13,7 +13,9 @@ open.
 
 For a future direct build the [native cross-build](wix-mingw-e2845a6c.md)
 removes the need for MSVC and the Windows SDK for `wixnative.exe`.
-The 32 managed files still require their own support inputs. No operator
+The [separate managed trial](wix-nuget-e2845a6c.md) also replaces
+the 19 Windows SDK copies with NuGet inputs. Its runtime behavior
+and the two product links remain untested. No operator
 entitlement, original compiler qualification or product digest changed.
 
 ## What the installer actually uses

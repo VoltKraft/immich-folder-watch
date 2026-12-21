@@ -1,5 +1,41 @@
 # Project Status
 
+## WiX trial without Windows SDK support DLLs
+
+**The [stable NuGet trial](rust/wix-nuget-e2845a6c.md) built a
+34-file WiX 6.0.2 CLI in an isolated Linux namespace.** The product
+remains `e2845a6c`. This trial used the LLVM-MinGW helper and 21
+NuGet libraries. Thirteen support DLLs matched the product compiler.
+Eight changed, along with ExtensionCache, the native helper and the
+configuration credit. Seven pre-release libraries had empty strong-name
+signature fields. The final alternative uses stable NuGet.Client 7.9.0.
+The separate control with Windows support retained its earlier hash.
+
+From base `4c13642e` both the documented preparation and the
+disconnected rebuild passed. All 23 package signatures verified
+offline. Online revocation was **not checked**. The support review
+collected 41 texts and a report for 14 MIT and seven Apache-2.0
+libraries. The [operator checks](rust/wix-nuget-e2845a6c.md#operator-checks-before-use)
+include 12 package acceptance flags. Twelve flags alone cannot show
+actual acceptance. No operator agreement was made. All 61 entries
+in the private `IFW-e2845a6c-wix-nuget-evidence.zip` verified.
+SHA-256 is `8ea3030e8b6c0df1a32de40db38ffe24ca1cbc07c863f2bdde35bdb74a683017`.
+
+Both Python versions reproduced the [14 and 29 trial files](rust/source-duties-e2845a6c.md#separate-the-three-x64-trials)
+after updating the WiX reader. Python 3.12 and 3.13 each passed 556
+MSI tests and ran 417 offline tests with six skips. The eleven pxfm tests
+passed separately. Four historical Linux checks and three of 288
+Windows host tests lacked inputs. The Cloud check, portable regressions,
+34 workflow guards and PowerShell syntax check passed.
+
+**Not run** were the full Rust suite, WiX runtime, native binding,
+actual independent recipient access and rebuild, and [both x64 desktop
+acceptance runs](rust/candidate-e2845a6c.md). The historical [Microsoft](rust/microsoft-operator-e2845a6c.md)
+and [WiX](rust/wix-operator-e2845a6c.md) rights reviews, [past access](rust/candidate-access-e2845a6c.md)
+and [source provision](rust/source-duties-e2845a6c.md) remain open.
+No change to the original SDK or MSI pair. ARM64 remains experimental.
+No product upload, merge, tag or release.
+
 ## Linux rebuild and direct WiX support libraries at e2845a6c
 
 **The [fresh Ubuntu comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50713290847)

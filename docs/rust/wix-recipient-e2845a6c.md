@@ -9,6 +9,10 @@ The exact MSVC helper rebuild, execution and binding remain untested
 for this direct selection. The [179-file SDK](wix-sdk-build.md#product-binding)
 and [operator review](wix-operator-e2845a6c.md) still govern the candidate.
 
+For a separate build without any Windows SDK support DLLs use the
+[NuGet procedure](wix-nuget-e2845a6c.md#disconnected-linux-trial).
+Its compiler differs in eleven files.
+
 ## Which files the direct compiler needs
 
 The [selector](../../tools/rust-qa/prototype/msi/wix_recipient.py) verifies
@@ -112,7 +116,7 @@ umask 077
 (cd "$kit" && sha256sum --strict --check -) <<'SUMS'
 387916b2ef0f3353af63afe6c4e01b3bea7955cb122d045477e05376da5c3d40  recipient_msi.py
 8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  LICENSE
-ba3531aa2667283e1ab923db2fb95969f75455af4f710d77cf839d0575589608  wix_recipient.py
+dfdfa673953cd2cf33655c0e8ae85ab73af9521a7c943483274d6b125c0030dd  wix_recipient.py
 c1982874f0ee19fdb19ccf48cd3d4228c163b4dade81c75642ebcf1d04862d1e  wix_sources.py
 c9362f7900073ea3c9831a36e040575d1704c58735600c3a1982d3ae09d594ca  project.pack
 e52099d7133a925ddc0265bb5a6331b2c5f8a57d08f1f7ae63d5373fb36fa4da  cli.zip

@@ -7,6 +7,10 @@ attribution in `wix.exe.config`. All 32 managed files match. The
 receipts and all four product packages remain unchanged. No Windows
 code ran. The alternative has no binding or installation result.
 
+The [stable NuGet variant](wix-nuget-e2845a6c.md) also replaces
+the 19 support inputs from the Windows .NET SDK. Keep its separate
+compiler identity and binding procedure.
+
 ## What was compiled
 
 The [native recipe](../../tools/rust-qa/prototype/msi/wix_mingw.py)
@@ -87,7 +91,7 @@ cd "$work/project"
 m=tools/rust-qa/prototype/msi
 (cd "$extra" && sha256sum --strict -c -) <<'SUMS'
 e3e5464ab910ba4bda1b944ddec5ff4ad6e94c56b4b387ddb0761683314d43f9  wix_mingw.py
-e620f7b0b2fbd76aedac0ab842f6dee2eb4fdde0155ee5a13ab98dd40e1a00be  wix_mingw_cli.py
+77c1edffd16c0617b3bbb1f66bdc331b1befea87bf02226a031677b083259908  wix_mingw_cli.py
 SUMS
 echo "7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be  $llvm_archive" | sha256sum --strict -c -
 mkdir "$work/llvm"

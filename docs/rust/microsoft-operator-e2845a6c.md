@@ -73,7 +73,10 @@ omits those copies and the Wasm fixtures from both program source
 sets. The [21 shared direct WiX libraries](wix-mingw-e2845a6c.md#compare-the-21-support-dlls)
 were provisioned separately. Retain the original Windows SDK terms
 and notices for the actual support DLLs even with the alternative
-native helper.
+native helper. The [stable package trial](wix-nuget-e2845a6c.md)
+keeps the Windows .NET SDK libraries out of the new CLI. That
+decision applies only to its own compiler digest. Historical copies
+still require the original terms and records.
 
 ## Windows test files
 

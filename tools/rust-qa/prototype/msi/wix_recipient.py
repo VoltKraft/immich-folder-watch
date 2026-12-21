@@ -112,21 +112,7 @@ def compare(actual, expected, windows_inputs, native):
     return changed
 
 
-def managed(root, files, downloads, dotnet, folder, windows_support, expected):
-    """Cross-compile the x64 Framework CLI without MSBuild tasks, DTF installer or Burn stub."""
-    kit = dotnet / 'sdk/10.0.401'
-    host = dotnet / ('dotnet.exe' if os.name == 'nt' else 'dotnet')
-    compiler = kit / 'Roslyn/bincore/csc.dll'
-    require(sha(compiler.read_bytes()) == (sdk.WINDOWS_CSC_SHA if os.name == 'nt' else sdk.front.CSC_SHA),
-            'Unexpected Roslyn compiler')
-    for name, data in files.items():
-        if name.startswith('src/') and name.endswith('.cs'):
-            sdk.put(root / name[4:], data)
-    sdk.text.prepare(root)
-    require((root / sdk.text.GENERATOR).read_bytes() == files['adapted/' + source.GENERATOR],
-            'Different WiX database generator')
-    sdk.put(root / 'wix.exe.manifest', files[MANIFEST])
-    sdk.put(folder / 'wix.exe.config', files[source.CONFIG])
+def sdk_references(root, downloads, kit, folder, windows_support, expected):
     fx = sdk.framework.references(root, downloads, kit)
     tools = kit / 'Sdks/Microsoft.NET.Sdk/tools/net472'
     updates = [tools / f'System.{name}.dll' for name in ('Collections.Immutable', 'Reflection.Metadata', 'IO.Pipelines')]
@@ -141,6 +127,30 @@ def managed(root, files, downloads, dotnet, folder, windows_support, expected):
                 fx[i] = folder / p.name
             else:
                 sdk.put(folder / p.name, p.read_bytes())
+    return fx
+
+
+def managed(root, files, downloads, dotnet, folder, windows_support, expected, *, package_support=None):
+    """Cross-compile the x64 Framework CLI without MSBuild tasks, DTF installer or Burn stub."""
+    kit = dotnet / 'sdk/10.0.401'
+    host = dotnet / ('dotnet.exe' if os.name == 'nt' else 'dotnet')
+    compiler = kit / 'Roslyn/bincore/csc.dll'
+    require(sha(compiler.read_bytes()) == (sdk.WINDOWS_CSC_SHA if os.name == 'nt' else sdk.front.CSC_SHA),
+            'Unexpected Roslyn compiler')
+    for name, data in files.items():
+        if name.startswith('src/') and name.endswith('.cs'):
+            sdk.put(root / name[4:], data)
+    sdk.text.prepare(root)
+    require((root / sdk.text.GENERATOR).read_bytes() == files['adapted/' + source.GENERATOR],
+            'Different WiX database generator')
+    sdk.put(root / 'wix.exe.manifest', files[MANIFEST])
+    sdk.put(folder / 'wix.exe.config', files[source.CONFIG])
+    if package_support is None:
+        fx = sdk_references(root, downloads, kit, folder, windows_support, expected)
+    else:
+        import wix_nuget
+        require(windows_support is None, 'Mixed CLI support sources')
+        fx = wix_nuget.references(root, downloads, folder, package_support)
     std = ('api/wix/WixToolset.Data', 'wix/WixToolset.Core.Native', 'dtf/WixToolset.Dtf.Resources')
     projects = [p for p in sdk.front.PROJECTS if p not in std[1:]]
     (root / 'SomeVerInfo.cs').write_text(sdk.front.VERSION, encoding='utf-8')

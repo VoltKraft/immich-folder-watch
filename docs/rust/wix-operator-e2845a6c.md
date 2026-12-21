@@ -10,9 +10,11 @@ application](https://docs.firegiant.com/wix/osmf/faq/#do-our-customers-pay-when-
 also incurs no maintenance fee. Neither finding resolves previous use.
 
 The [direct CLI library check](wix-mingw-e2845a6c.md#compare-the-21-support-dlls)
-confirms identical support libraries for the original and alternative
-compilers. Keep the 19 Windows SDK files and two matching NuGet files
-under their own terms. Neither trial authorizes shipping the tools.
+confirms identical support libraries for the original compiler and
+the LLVM-MinGW trial with Windows support. Keep the 19 Windows SDK files and two matching NuGet files
+under their own terms. The [additional NuGet build](wix-nuget-e2845a6c.md)
+uses 14 MIT and seven Apache-2.0 library packages. Preserve the terms
+and verify operator acceptance. No trial authorizes shipping the tools.
 
 The [direct CLI source trial](wix-recipient-e2845a6c.md) now avoids the
 icon and DTF errors, restores the configuration notice and reproduces all

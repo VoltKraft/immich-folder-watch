@@ -17,7 +17,7 @@ TRIALS = {
 }
 OBSERVERS = {
     'rebuild_filtered.sh': (HERE, '68efa7796ee9fc54bc8448587a1dd99af9cda5d0fc33de1842c185ffd15c4f63'),
-    'wix_recipient.py': (HERE.parent / 'msi', 'ba3531aa2667283e1ab923db2fb95969f75455af4f710d77cf839d0575589608'),
+    'wix_recipient.py': (HERE.parent / 'msi', 'dfdfa673953cd2cf33655c0e8ae85ab73af9521a7c943483274d6b125c0030dd'),
     'wix_sources.py': (HERE.parent / 'msi', 'c1982874f0ee19fdb19ccf48cd3d4228c163b4dade81c75642ebcf1d04862d1e'),
 }
 

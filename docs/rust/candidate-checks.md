@@ -38,7 +38,10 @@ and [three private trial folders](source-duties-e2845a6c.md#separate-the-three-x
 for [Windows](windows-filtered-e2845a6c.md), [Linux](linux-recipient-e2845a6c.md#standalone-filtered-reconstruction)
 and [WiX](wix-recipient-e2845a6c.md#restore-the-compiler-trial-without-an-observer-checkout).
 Check the [21 support DLLs](wix-mingw-e2845a6c.md#compare-the-21-support-dlls)
-against both direct compilers before reviewing their rights.
+against the original compiler and the LLVM-MinGW build with Windows
+support. Keep the [NuGet compiler trial](wix-nuget-e2845a6c.md)
+and its [Windows binding checks](wix-nuget-e2845a6c.md#windows-binding-still-required)
+separate. The product packages still require their original compiler.
 Repeat the [SQLite bootstrap reconstruction](sqlite-helpers-e2845a6c.md#repeat-the-private-trial)
 with [separate helpers](sqlite-helpers-e2845a6c.md#separate-sqlite-helper-downloads)
 and the [filtered build and refusal controls](sqlite-variant-e2845a6c.md).
