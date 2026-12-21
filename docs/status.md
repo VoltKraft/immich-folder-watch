@@ -1,5 +1,38 @@
 # Project Status
 
+## WiX comparison with Linux SDK references at ef8ff37a
+
+The [disconnected Linux build](rust/wix-sdk-selected.md#disconnected-linux-build)
+now uses two MSBuild reference assemblies in the existing Linux
+10.0.401 SDK. No separate MSBuild packages are needed on this route.
+Against both original MSI receipts, 113 preview entries, 26 managed
+outputs, five binding groups and 161 of 179 paths matched. Only the
+two reference digests changed in the comparison with the historical
+Linux report. Both [SDK preflights](rust/recipient-sdk-e2845a6c.md)
+matched under Python 3.12 and 3.13. The [private preparation](rust/wix-sdk-selected.md#prepare-separate-inputs)
+retrieved the project commit, icon and original texts anonymously.
+All downloads precede disconnection. The three .NET archives and
+six NuGet packages came from the verified cache.
+
+[Offline signatures](rust/wix-nuget-e2845a6c.md#the-six-original-sdk-packages)
+identified Microsoft among the owners of all six. Verify publisher,
+authority and actual service terms for each. Keep the [Windows .NET
+use and transfer assessment](rust/wix-microsoft.md#windows-net-and-nuget)
+with the operator records. No new feed access or online revocation
+check was performed. The first batch check stalled in a minimal
+namespace without an account entry. The repeat with the account
+entry passed with a workload verification warning. All six individual
+checks passed. Private reports in `IFW-ef8ff37a-sdk-reference-checks.zip`
+have SHA-256 `2d19f92af7f944bb1c87d5e8087b6b72f4048d82f2635450af7b865a8968d4cf`.
+
+Each Python version ran 702 MSI tests, 465 offline tests (six skipped)
+and eleven pxfm tests. Windows tooling ran 298 (three skipped), workflow
+checks 34 and portable tests 29. Frozen checks passed with existing
+hyper-util and egui warnings. No packages changed. [Acceptance](rust/acceptance.md#operator-and-recipient-evidence)
+still requires the six native programs on Windows, recipient rebuild
+and access, operator evidence, source delivery and local x64 checks.
+No release candidate or distribution approval.
+
 ## Public WiX text acquisition at 324dd26d
 
 The [recipient procedure](rust/wix-selected-texts.md#acquire-selected-originals-directly-from-git)

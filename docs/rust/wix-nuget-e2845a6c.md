@@ -109,6 +109,49 @@ direct publication nor permission for this use. Check the applicable
 [Azure agreement](https://azure.microsoft.com/en-us/support/legal/)
 and provenance before changing feeds. No feed change was made.
 
+### The six original SDK packages
+
+The six authenticated archives used by the [selected WiX
+comparison](wix-sdk-selected.md#prepare-offline) all carry NuGet.org
+repository signatures. The repository service index attribute
+`1.3.6.1.4.1.311.84.2.1.1.1` identifies `https://api.nuget.org/v3/index.json`.
+The package owner attribute `1.3.6.1.4.1.311.84.2.1.1.2` lists
+`dotnetframework` and `Microsoft` in every case, and `aspnet` also
+for CodePages. Five archives also have a Microsoft Corporation author
+signature. NETStandard.Library 2.0.3 has only the repository signature.
+
+Include **all six** in the §3 review, even the two reference packages
+and two libraries replaced during assembly. These fields give stronger
+evidence of association than an author string alone. They identify
+neither the individual uploader nor the actual acquisition channel or
+the agreement governing this use. Check applicability with the operator.
+The [Linux SDK reference pair](wix-sdk-selected.md#disconnected-linux-build)
+avoids two further package acquisitions. Earlier use of the separate
+MSBuild packages still needs its own records.
+
+Repeat after checking the file hashes and rights. Use Bash, OpenSSL
+3, unzip and a full authorized Linux SDK 10.0.401 as `DOTNET_ROOT`
+on a disconnected host with a new private home. Set `support` to
+the absolute directory with exactly these six packages. This check
+is separate from the minimal SDK extraction used to compile WiX.
+
+```bash
+set -euo pipefail
+export NUGET_CERT_REVOCATION_MODE=offline DOTNET_CLI_TELEMETRY_OPTOUT=1
+for f in "$support"/*.nupkg;do
+  echo "${f##*/}"
+  "$DOTNET_ROOT/dotnet" exec "$DOTNET_ROOT/sdk/10.0.401/NuGet.CommandLine.XPlat.dll" verify --all "$f"
+  unzip -p "$f" .signature.p7s | openssl cms -inform DER -cmsout -print |
+    grep -E '311\.84\.2\.1\.1\.[12]|(IA5STRING|UTF8STRING).*:(https://api\.nuget\.org/v3/index\.json|dotnetframework|Microsoft|aspnet)$'
+done
+```
+
+The per-file NuGet checks succeeded on December 21 with offline
+revocation policy. The OpenSSL step displays the signed attributes
+for comparison. Expect the six service indexes, owner sets and
+signature types above. No new packages were downloaded in this check.
+Online revocation status remains unverified.
+
 ### Reference packs and client flags
 
 The [offline inventory](../../tools/rust-qa/prototype/msi/wix_package_terms.py)

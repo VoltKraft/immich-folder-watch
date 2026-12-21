@@ -16,7 +16,9 @@ this exact historical result. That trial does not build the product SDK.
 For the [selection of all 1,029 build inputs](wix-sdk-selected.md)
 the same 161 paths were reproduced without the complete WiX TAR
 on the receiving side. Keep its separate archive identity and test
-the 18 native paths in a different Windows run.
+the 18 native paths in a different Windows run. Its [Linux SDK
+reference option](wix-sdk-selected.md#disconnected-linux-build)
+avoids the two separate MSBuild packages used below.
 
 ## What was compared
 

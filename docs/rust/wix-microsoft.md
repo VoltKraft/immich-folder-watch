@@ -150,8 +150,15 @@ separately for package inputs.
 | 10.0.401 `ThirdPartyNotices.txt` | `deb4427a295e1ed474b0d81c5a0d972c1b550b9a715cda939cdfa9236b1b418f` |
 | 6.0.428 `ThirdPartyNotices.txt` | `d5db0ed54363e40717ae09e746dec99ad5b09223cc1273bb870703176dd226b7` |
 
-The Windows terms cover development and testing in section 1(a).
-Section 1(b) addresses included third-party programs. The notices
+For a recipient rebuilding the SDK, read the actual Windows terms
+before use. Use constitutes acceptance. Section 1(a) permits any
+number of installations for designing, developing and testing
+“your programs”. Record whose program is being developed or tested,
+which organization holds the rights and whether the recipient's
+independent reproduction is covered. Confirm a separate basis where
+needed. Check data processing under §2 and destination, user and end
+use under §7. Under §1(b) notices for included third-party programs
+licensed by Microsoft may be informational only. The notices
 identify, among others, [NuGet.Client](https://github.com/NuGet/NuGet.Client/blob/dev/LICENSE.txt)
 under Apache-2.0 and [Json.NET](https://github.com/JamesNK/Newtonsoft.Json/blob/13.0.3/LICENSE.md)
 under MIT. The references in those notices do not identify a complete
@@ -162,6 +169,27 @@ functionality, downstream protections, copyright and indemnity obligations.
 Review the restrictions on notices, branding, unlawful use and applying
 an excluded license to the source of distributable code. Do not assign
 the project license to these tools.
+
+Subject to applicable law and separate grants, §4 restricts publication
+for copying, rental, lending, transfers to third parties and commercial
+software hosting. Section 5 allows one backup for reinstallation only.
+Neither this permission nor the conditional §3(a) object-code grant
+establishes permission to mirror the SDK, provide a preloaded VM or
+supply the QA cache. Check prior providers, retained copies and their
+purpose, including images, snapshots and compiler discs. Use the
+recipient's independently authorized tools on its own preparation and
+offline systems. Preserve the acquisition record and terms separately
+from the software.
+
+Keep both [full ZIP hashes](wix-sdk-selected.md#prepare-offline), the
+three distinct text hashes above and the actual installed versions.
+The [SDK supplement](recipient-sdk-e2845a6c.md) records the two notice
+ranges and tests the resulting build. It cannot prove the original
+acquisition channel or authenticate every installed file. Local use
+under these clauses alone identifies no obligation to offer the .NET
+SDK sources. Resolve [WiX and application source delivery](wix-operator-e2845a6c.md#two-different-source-obligations)
+separately. Supply the actual modifications, build and installation
+scripts and required sources through an authorized route.
 
 The [SDK compilation](../../tools/rust-qa/prototype/msi/wix_sdk_build.py)
 uses different sources for the following sets. The audit reports each

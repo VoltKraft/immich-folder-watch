@@ -60,6 +60,8 @@ products. The QA transfer is not a source distribution.
    when, through which service and on what terms. Check the [Microsoft
    build entitlements](microsoft-operator-e2845a6c.md#hosted-use-and-local-reproduction),
    [local compiler usage](microsoft-operator-e2845a6c.md#local-compiler-media-and-build-tools-2026),
+   [Windows .NET use and transfer limits](wix-microsoft.md#windows-net-and-nuget),
+   [six signed package records](wix-nuget-e2845a6c.md#the-six-original-sdk-packages),
    [historical local discs](wix-operator-history.md#historical-msi-discs),
    historical [Util runtime](microsoft-operator-e2845a6c.md#historical-util-runtime-rights)
    and [Windows update](wix-update.md) redistribution grants separately.
@@ -71,7 +73,9 @@ products. The QA transfer is not a source distribution.
    in the 24 earlier TARs. Check permission for the [embedded
    validation DLLs and scripts](wix-cub.md) as well. The [selected
    historical inputs](wix-sdk-selected.md) reproduced 161 of 179 SDK
-   paths. Test the remaining six native programs at 18 paths locally.
+   paths. The [Linux SDK references](wix-sdk-selected.md#disconnected-linux-build)
+   gave the same outputs without separate MSBuild packages. Test
+   the remaining six native programs at 18 paths locally.
    Repeat the [two source checks](wix-selected-texts.md)
    from [public Git objects](wix-selected-texts.md#acquire-selected-originals-directly-from-git)
    on the recipient's own system. Both Cloud profiles matched. Verify the

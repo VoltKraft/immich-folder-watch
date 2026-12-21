@@ -39,37 +39,109 @@ files or the right to distribute the remaining inputs.
 
 ## Prepare separate inputs
 
-Use a private LF checkout at `324dd26d` or a verified successor,
-Linux x64, Bash, Git, GNU coreutils,
-Python 3.12 or 3.13, unzip and a new work directory. Allow 3 GiB for
-the Linux comparison. For a recipient use [direct Git acquisition](wix-selected-texts.md#acquire-selected-originals-directly-from-git)
-with `profile=texts`. Set `stage` to that completed directory and
-return to the observer root. The [operator preparation](wix-selected-texts.md#operator-preparation)
-remains a separate alternative. Retain the complete notice. Use the
-[verified one-commit project pack](linux-public-e2845a6c.md#prepare-without-producer-access)
-in `kit`. In an authorized internal exercise set `support` to the
-[eight supporting inputs](wix-sdk-offline-e2845a6c.md#prepare-private-inputs)
-obtained on the receiving side. Use the six pinned NuGet packages and
-two Windows .NET SDK notice ranges only. Omit the WiX TAR and its
-checksum line there. Obtain and verify both complete Windows .NET SDK
-ZIPs before extracting ranges. Set `icon` to a new private file path.
+Use the LF observer checkout `ef8ff37ae32b776c1f7874717be240f7c572526c`,
+a new Linux x64 profile, Git 2.56.1, Python 3.12 or 3.13, Bash,
+curl, tar, GNU coreutils, Info-ZIP, .NET runtime prerequisites and
+3 GiB free. Use short private absolute paths. Keep the same shell.
+The following prepares just the WiX comparison. The [product
+reconstruction](linux-public-e2845a6c.md#prepare-without-producer-access)
+still requires its own dependency set.
+
+### While connected
+
+First verify [Windows SDK use rights](wix-microsoft.md#windows-net-and-nuget)
+and [service and package terms](wix-nuget-e2845a6c.md#service-and-package-terms).
+Keep the recipient's own provisioned tools separate from the operator's
+files. Record channel, identity, authority, dates, location and actual
+terms. Only proceed through an authorized route.
+
+- Set `media` to the directory of the three complete [official
+  archives](wix-sdk-offline-e2845a6c.md#prepare-private-inputs)
+  named `sdk6.zip`, `sdk10.zip` and `linux.tar.gz`. Compare the
+  versions and SHA-512 with the release metadata. Retain the notices.
+- Set `support` to a separate directory of six authenticated `.nupkg`
+  files. For an authorized NuGet.org acquisition use only the
+  [six-package loop](wix-framework-probe.md#repeat-on-debian-13-x64)
+  with `downloads=$support` and the full Linux SDK as `DOTNET_ROOT`.
+  The two separate MSBuild 17.3.2 packages are unnecessary here.
+  Do not fetch the WiX TAR or copy the operator's build media.
+- Start in the observer root. Fetch just the product commit and icon.
 
 ```bash
 set -euo pipefail
 umask 077
-curl -fsSL 'https://raw.githubusercontent.com/wixtoolset/wix/b3f340393117094a75ea8ced77f2357e4aa095e7/src/burn/stub/stub.ico' -o "$icon"
-echo "141e7f84586d0fcf987560ed5d5aa5985caa4316d63886998d9c4c807509ad58  $icon" | sha256sum --strict -c -
-m=tools/rust-qa/prototype/msi
-area=$(mktemp -d)
-mkdir "$area/inputs"
-cp "$kit/project.pack" LICENSE "$area/"
-cp "$m"/{recipient_msi.py,wix_sources.py,wix_sdk_offline.py,wix_sdk_selected.py,wix_sdk_linux.patch} "$area/"
-cp "$stage"/{texts-originals.zip,SimpleJson.txt} "$area/inputs/"
-cp "$icon" "$area/inputs/stub.ico"
-cp "$support"/*.nupkg "$support"/*.range "$area/inputs/"
-echo "4cd04cac2cb32c6415f0c92005c5f75f24a181a6ad160a568c1a06b0b9af701b  $area/wix_sdk_selected.py" | sha256sum --strict -c -
-python3 -IB -m unittest discover -s "$m" -p test_wix_sdk_selected.py
+observer=$PWD
+work=$(mktemp -d)
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0
+product=e2845a6cfe4b4f342c2170cfa41317ab2933a243
+git init --quiet --template= -b rewrite/rust "$work/project"
+git -C "$work/project" -c credential.helper= -c http.extraHeader= -c http.followRedirects=false fetch \
+  --no-tags --no-recurse-submodules --depth=1 https://github.com/VoltKraft/immich-folder-watch.git "$product"
+test "$(git -C "$work/project" rev-parse FETCH_HEAD)" = "$product"
+curl -fsSL --proto '=https' --proto-redir '=https' \
+  https://raw.githubusercontent.com/wixtoolset/wix/b3f340393117094a75ea8ced77f2357e4aa095e7/src/burn/stub/stub.ico -o "$work/stub.ico"
+profile=texts
 ```
+
+Now run the [two public Git blocks](wix-selected-texts.md#acquire-selected-originals-directly-from-git)
+for `profile=texts`. **Disconnect between them** after acquiring the
+1,028 originals and MIT terms. The second block reconstructs the adapted
+sources and SimpleJson notice. Remain offline. Leave `area` pointing
+at the completed text directory.
+
+### Prepare offline
+
+Reproduce the [one-commit packing order](../../tools/rust-qa/prototype/offline/kit.py).
+Stop on any mismatch. The new `area` is the SDK directory. Keep the
+object list there for comparison. Only the eleven files below `inputs`
+go into the source selection. The observer checks their names and bytes.
+
+```bash
+set -euo pipefail
+umask 077
+stage=$area
+area=$(mktemp -d)
+cd "$work/project"
+git fsck --full --no-dangling "$product"
+{
+  echo "$product"
+  git rev-parse "$product^{tree}"
+  git ls-tree -r -t --format='%(objectname)' "$product"
+} | LC_ALL=C sort -u > "$area/objects"
+test "$(wc -l < "$area/objects")" = 3581
+git pack-objects --stdout --threads=1 --window=10 --depth=50 --compression=6 \
+  --no-reuse-delta --no-reuse-object < "$area/objects" > "$area/project.pack"
+echo "c9362f7900073ea3c9831a36e040575d1704c58735600c3a1982d3ae09d594ca  $area/project.pack" | sha256sum --strict -c -
+echo "141e7f84586d0fcf987560ed5d5aa5985caa4316d63886998d9c4c807509ad58  $work/stub.ico" | sha256sum --strict -c -
+cd "$observer"
+m=tools/rust-qa/prototype/msi
+cp LICENSE "$m"/{recipient_msi.py,wix_sources.py,wix_sdk_offline.py,wix_sdk_selected.py,wix_sdk_linux.patch} "$area/"
+echo "bc5ea2bb1b3b819cbfdbfc4b3e1877c61b14010796e4835ccaeba6c10c3f05f8  $area/wix_sdk_selected.py" | sha256sum --strict -c -
+python3 -IB -m unittest discover -s "$m" -p test_wix_sdk_selected.py
+cd "$area"
+mkdir inputs
+cp "$stage"/{texts-originals.zip,SimpleJson.txt} "$work/stub.ico" "$support"/*.nupkg inputs/
+(cd "$media" && sha512sum --strict -c - <<'SUMS'
+c027cb47b264a13e529f8c7f3ba33ac91152b56749c8681fede1d6cd48723ae1e5f04a43bac1302ee81e35a5383f3e169654e5bb7c1d331dc11cce5a95052e32  sdk6.zip
+24b670ad3d923bfcf47df6c3b034152398b42f6dbc388e10d783aee1cfb5e5817d399fc0ae2a12cfa822a55e61d34830ccb15c50ef6efee437ab874bb7c79430  sdk10.zip
+SUMS
+)
+dd if="$media/sdk6.zip" of=inputs/6.0.428.range bs=1 skip=67438 count=16263 status=none conv=excl
+dd if="$media/sdk10.zip" of=inputs/10.0.401.range bs=1 skip=61464 count=15882 status=none conv=excl
+sha256sum --strict -c - <<'SUMS'
+667b4847a66df46b3080192a02165d07fed5b0cfc50d5a2b63b5266411991f32  inputs/10.0.401.range
+410822af03e132e351d238d5cdfaa65334679f7bd82f3226439e5f5d2b6c06a3  inputs/6.0.428.range
+ffa0a5570a39f911399164d0581ffddef99b5e3dfbaa5f220e5ce22969bcf57c  inputs/microsoft.netframework.referenceassemblies.net472.1.0.3.nupkg
+3eb87644f79bcffb3c0331dbdac3c7837265f2cdf58a7bfd93e431776f77c9ba  inputs/netstandard.library.2.0.3.nupkg
+6c5ae1476bc513f1a027a78f0f61677ae787ea6ac7d81ee3ec0665d239854ab6  inputs/system.collections.immutable.6.0.1.nupkg
+73d3250ca25f8fadd846f97b6eb44136ce7da25ae66cbf86d40ea84d2f32b447  inputs/system.io.filesystem.accesscontrol.5.0.0.nupkg
+f4159fdd1c835e13938212d15f30cf5083d0fb797fdf094918ef691a78e767a8  inputs/system.reflection.metadata.6.0.2.nupkg
+ac5a4f378ce03ca55644c6c0eb96b7b820281e12ed0a3dbc170d3e3b6d513017  inputs/system.text.encoding.codepages.6.0.1.nupkg
+SUMS
+```
+
+Use the [six-package signature check](wix-nuget-e2845a6c.md#the-six-original-sdk-packages)
+with the full Linux SDK outside this build if available.
 
 Only on the operator system, use `wix` for the original pinned TAR.
 Run the following check on a separate private copy of the preparation.
@@ -82,46 +154,73 @@ echo "24de1a425712f8556ec1e12a18fba4b2ce11ee18368c579f9b05309b512b762a  $area/op
 
 ## Disconnected Linux build
 
-Use the [Linux extraction steps](wix-sdk-offline-e2845a6c.md#repeat-the-linux-managed-comparison)
-through the second MSBuild DLL extraction. Set `windows`, `linux`
-and `framework` to those absolute directories. Disconnect before
-building. The Linux patch is applied inside the temporary checkout.
+Run the following from the same disconnected shell. The Linux patch is
+applied inside a temporary checkout. `--managed-linux` reads both MSBuild
+reference assemblies from the Linux SDK and verifies the entire
+reference map. A missing file or mixed pair fails. This option cannot
+be combined with a native build or the original `--managed` option.
 
 ```bash
 set -euo pipefail
 umask 077
 cd "$area"
-export DOTNET_ROOT="$linux" DOTNET_CLI_HOME=$(mktemp -d)
+(cd "$media" && sha512sum --strict -c - <<'SUMS'
+51c8b999af9e8dd9998c9edc5944e19a90788862068acd38694e098889054ce8c23d4f0c5cccfa16bf187d044562359e5ee69a9f8ad0bbe913ba90311fbce25b  linux.tar.gz
+SUMS
+)
+mkdir windows linux
+tar -xzf "$media/linux.tar.gz" -C linux \
+  ./dotnet ./LICENSE.txt ./ThirdPartyNotices.txt ./host/fxr/10.0.12/ \
+  ./shared/Microsoft.NETCore.App/10.0.12/ ./sdk/10.0.401/Roslyn/bincore/ \
+  ./sdk/10.0.401/ref/Microsoft.Build.{Framework,Utilities.Core}.dll \
+  ./packs/Microsoft.NETCore.App.Ref/10.0.12/ref/net10.0/
+unzip -q "$media/sdk6.zip" 'packs/Microsoft.NETCore.App.Ref/6.0.36/ref/net6.0/*.dll' \
+  'sdk/6.0.428/NuGet.*.dll' 'sdk/6.0.428/Newtonsoft.Json.dll' \
+  'sdk/6.0.428/System.Security.Cryptography.Pkcs.dll' \
+  'sdk/6.0.428/System.Security.Cryptography.ProtectedData.dll' \
+  'sdk/6.0.428/Microsoft.Build.Framework.dll' 'sdk/6.0.428/Microsoft.Build.Utilities.Core.dll' -d windows
+unzip -q "$media/sdk10.zip" 'sdk/10.0.401/Roslyn/bincore/Microsoft.CodeAnalysis.dll' \
+  'sdk/10.0.401/Sdks/Microsoft.NET.Sdk/tools/net472/*.dll' -d windows
+export DOTNET_ROOT="$area/linux" DOTNET_CLI_HOME=$(mktemp -d)
 export DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_PROCESSOR_COUNT=3
 export DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=1
-python3 -IB wix_sdk_selected.py project.pack inputs "$windows" > preview.json
-python3 -IB wix_sdk_selected.py project.pack inputs "$windows" --managed "$linux" "$framework" > managed.json
+python3 -IB wix_sdk_selected.py project.pack inputs windows > preview.json
+python3 -IB wix_sdk_selected.py project.pack inputs windows --managed-linux linux > managed.json
 sha256sum preview.json managed.json
 ```
 
-On December 21 the [Git comparison](wix-selected-texts.md#acquire-selected-originals-directly-from-git)
-repeated the managed build with both interpreters. The WiX text archive,
-SimpleJson notice and icon came from fresh public inputs. The project
-pack, six NuGet packages, two SDK ranges and host tools came from the
-previously verified cache. Both preview and managed report hashes
-matched the table below. The receiving build had no full WiX TAR.
+The December 21 trial at `ef8ff37a` fetched the project commit, icon,
+WiX texts and MIT terms anonymously. The three complete .NET archives
+and six packages were available locally and authenticated again.
+Both isolated builds used temporary filesystems, only the listed SDK
+extractions and no network. Python 3.12 and 3.13 reproduced the pack
+and both reports. Compared with the original `--managed` report only
+the two `managed.references.net472` MSBuild digests changed. All 26
+managed outputs, five binding groups and 161 paths matched. No
+Windows program ran. Recipient access to the six packages and tools
+remains unverified.
 
-Two network-isolated Cloud sessions produced the same reports with
-Python 3.12 and 3.13. They shared inputs and a host. Both full Windows
-SDK downloads matched release SHA-512. Against **each** historical
-product SDK, all 113 preview entries, 26 managed outputs, five binding
-groups and 161 of 179 layout paths matched. The remaining 18 paths are
-six native programs. The same two MSBuild reference substitutes as in
-the full TAR comparison were needed. Per managed build we observed
-CS0108 once, CS1701 four times, SYSLIB0012 three times and SYSLIB0021
-four times. No Windows program ran.
+For the historical comparison use the [two MSBuild 17.3.2
+references](wix-sdk-offline-e2845a6c.md#repeat-the-linux-managed-comparison)
+in a separate directory. Set `framework` to the absolute directory
+with the two extracted DLLs. Replace `--managed-linux linux` with
+`--managed linux "$framework"` and retain the separate report.
+The original Python 3.13 comparison was repeated after the change.
+
+The [earlier Git comparison](wix-selected-texts.md#acquire-selected-originals-directly-from-git)
+used a cached project pack and separate MSBuild packages. Both
+Linux methods matched all 113 preview entries and 161 of 179 layout
+paths against **each** historical SDK. The remaining 18 paths are
+six native programs. Both methods reported CS0108 once, CS1701 four
+times, SYSLIB0012 three times and SYSLIB0021 four times per build.
 
 | Linux comparison | SHA-256 |
 | --- | --- |
 | Sorted compact JSON of original member names to SHA-256 | `e10b5cbefeb07dcbcfa621f5500f363a43a341ccccc750b30dafa16a5e8c05a9` |
 | Temporary TAR.GZ | `02a3176573cd4d41a8b88b076c816540d913ab3209448f09027fd30471afadeb` |
 | Preview | `a4612966511836c98668633cf14109e06abaf16773b844add88e7994965d4733` |
-| Managed | `b293b483843f9123d40f1304a4501cfaa09e5b1127c6da92c855f38b53bd4b2c` |
+| Managed with Linux 10.0.401 references | `5258cc501324fab8e84ab7c631681f98a352420167a12315cd4a3353581fdf80` |
+| Managed with separate 17.3.2 references | `b293b483843f9123d40f1304a4501cfaa09e5b1127c6da92c855f38b53bd4b2c` |
 
 Compression can change the temporary archive hash. If report hashes
 differ, compare all fields including the content pin and account for
@@ -136,8 +235,9 @@ generate `preview.json` in the same guest before the following build.
 **Not run.** Use the [licensed disconnected Windows Server 2025 x64 VM](wix-sdk-offline-e2845a6c.md#build-in-the-windows-vm)
 with the same VS, MSVC, Windows SDK, .NET and Python versions, external
 tool entitlement and private short paths. Use a fresh standard account.
-Take only the eleven files under `inputs`, the pack, license and four
-Python files. Omit the Linux patch. Set `$area` to that new directory,
+Provision the eleven files under `inputs`, the pack, license and four
+Python files under the same authority. Keep the notices. Omit the
+Linux patch. Set `$area` to that new directory,
 `$vs` to the authorized Visual Studio root and `TEMP` and `TMP` to
 an empty short NTFS directory. Use PowerShell 7.4+ with guest adapters
 disabled. Verify the observer independently.
@@ -149,7 +249,7 @@ $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = '1'
 $env:DOTNET_NOLOGO = '1'
 $dotnet = Split-Path (Get-Command dotnet.exe).Source
-if ((Get-FileHash wix_sdk_selected.py).Hash -ne '4cd04cac2cb32c6415f0c92005c5f75f24a181a6ad160a568c1a06b0b9af701b') { throw 'Different observer' }
+if ((Get-FileHash wix_sdk_selected.py).Hash -ne 'bc5ea2bb1b3b819cbfdbfc4b3e1877c61b14010796e4835ccaeba6c10c3f05f8') { throw 'Different observer' }
 py -3.13 -IB wix_sdk_selected.py project.pack inputs $dotnet --build $vs sdk > selected.json
 if ($LASTEXITCODE) { throw 'Subset SDK comparison failed' }
 $r = Get-Content -Raw selected.json | ConvertFrom-Json -AsHashtable

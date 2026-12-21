@@ -2,7 +2,7 @@
 
 **Both input profiles passed on Linux. The independent Windows rebuild
 and capture have not run.** The [observer](../../tools/rust-qa/prototype/offline/recipient_sdk.py)
-at `50b6df2640d555f088dfc40f3e128a9b4184e30c` checks how the SDK
+at `ef8ff37ae32b776c1f7874717be240f7c572526c` checks how the SDK
 evidence fits the [26-file public MSI record](recipient-record-e2845a6c.md#public-reconstruction-records)
 for `e2845a6c`. It neither builds nor installs programs. The public
 record format is unchanged. Use a private supplement for a successful
@@ -31,8 +31,8 @@ the full WiX TAR, SDK package, compiler tools, log or supplement to CI.
 ## Read the inputs on Linux
 
 With Bash, GNU coreutils and Python 3.12 or 3.13 use the verified
-LF observer checkout above. Keep the original public preparation
-revision as documented in the [public record](recipient-record-e2845a6c.md).
+LF observer checkout above. Use the matching `ef8ff37a` reader for
+the selected route. Keep the original public preparation revision as documented in the [public record](recipient-record-e2845a6c.md).
 Place `recipient_sdk.py` and `recipient_record.py` together when using
 them outside the checkout. Set `inputs` to the 26-file directory,
 `area` to the SDK preparation and `windows` to the [extracted Windows
@@ -45,7 +45,7 @@ set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline
 sha256sum --strict -c - <<'SUMS'
-c4657269a7c373bca887cc49de5973596dbdc79f31bdf0e7f7fabb8d6a7e70a2  tools/rust-qa/prototype/offline/recipient_sdk.py
+a40d095090efdd904e6a2672facf90f9afd8fd539209c682c7475cc9e3be0f32  tools/rust-qa/prototype/offline/recipient_sdk.py
 1006881ad58f14c21bd2544e1ecec94ac0020655f7e91f42850b115e025bb1cd  tools/rust-qa/prototype/offline/recipient_record.py
 SUMS
 python3 -IB "$qa/test_recipient_sdk.py"
@@ -78,7 +78,7 @@ the Windows x64 .NET root. Generate the preview again in this VM.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-if ((Get-FileHash $proof).Hash -ne 'c4657269a7c373bca887cc49de5973596dbdc79f31bdf0e7f7fabb8d6a7e70a2') { throw 'Changed observer' }
+if ((Get-FileHash $proof).Hash -ne 'a40d095090efdd904e6a2672facf90f9afd8fd539209c682c7475cc9e3be0f32') { throw 'Changed observer' }
 Set-Location $area
 switch ($route) {
     'whole' { $reader = 'wix_sdk_offline.py'; $preview = 'inputs.json' }
