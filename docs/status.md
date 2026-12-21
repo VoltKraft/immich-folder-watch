@@ -1,6 +1,6 @@
 # Project Status
 
-## Candidate retention and source recovery after 010a0564
+## Candidate retention and source recovery at f32bbba5
 
 **Keep the product at `e2845a6c`. RI-AC09 remains open.** Both
 [private candidate workflows](rust/candidate-access-e2845a6c.md#retention-for-new-candidate-runs)
@@ -31,7 +31,10 @@ Python 3.12 and 3.13 each ran 37 workflow, 800 MSI, 502 offline
 passed in a disconnected namespace with fresh temporary storage
 after sandbox and shared memory limits blocked two earlier attempts.
 The frozen Cloud check passed with the existing hyper-util and egui
-warnings. No private hosted build was attempted.
+warnings. GitHub skipped [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50878748170)
+and [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50878747760)
+at `f32bbba5` under the public repository guard. Both listed zero
+artifacts. The new private upload paths remain untested on hosted runners.
 
 ## Windows operator records and recipient controls through 94aac32f
 

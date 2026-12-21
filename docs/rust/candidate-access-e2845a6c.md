@@ -460,7 +460,7 @@ the [two operator archives](#private-evidence-archive) and
 outside the checkout. The last trial mounts the seven ZIPs, readers
 and system tools read-only. It has no project checkout or network.
 
-``bash
+```bash
 set -euo pipefail
 umask 077
 area=$(mktemp -d)
@@ -482,7 +482,7 @@ bwrap --unshare-all --die-with-parent --new-session --ro-bind /usr /usr \
   --proc /proc --dev /dev --tmpfs /tmp --ro-bind "$area" /proof "${media[@]}" \
   --chdir /tmp -- /usr/bin/python3.13 -IB /proof/restore.py /inputs /proof/candidate.tsv > "$area/trial.json"
 cmp "$area/restore.json" "$area/trial.json"
-``
+```
 
 Expect nine manifest entries and silent comparisons. The historical
 reader checks the seven transfer digests, six outer manifests and the
