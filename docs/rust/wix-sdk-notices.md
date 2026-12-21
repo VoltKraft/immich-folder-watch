@@ -83,6 +83,29 @@ uses the corrected reduced package within the temporary build
 directory on an authorized local VM. The hosted diagnostic still
 stops after the fixtures.
 
+## Hosted repeat at 53d3f29e
+
+The [two Windows jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50756117063)
+reproduced the corrected SDK controls. The full 193-file job packaged
+the tool. The 179-file job bound the two synthetic targets. Neither
+installed anything with the resulting MSIs or linked a product.
+Both original ZIPs contained only `host.json` and `sdk.json`.
+
+| Layout | Artifact ID | ZIP SHA-256 |
+| --- | --- | --- |
+| Full | 17418018655 | `bb1879a63cd567a677980fb0293dc328193055e0526c60aed3e85c02741da55f` |
+| Reduced | 17418502445 | `03cd3f256e9f5efe7bf810b3326940554eb7cb31e10fb35112c08132cb562a19` |
+
+The [verifier](#repeat-and-verify) passed with Python 3.12 and 3.13.
+Both host objects and both SDK reports matched the `db6a23e2` records
+after omitting only `package.rawPackSha256`. Neither SDK inventory
+matched a complete [historical test image](wix-burn-fixtures.md).
+Record both Visual Studio Enterprise 18.13.12503.80 builds and their
+acquisitions in the operator history. These two reports postdate
+the [19-report snapshot](assessment-access-e2845a6c.md#the-19-wix-reports).
+The private `IFW-53d3f29e-wix-diagnostics.zip` has SHA-256
+`bc34710e141223cd5f502ea88faf35050971bfaa7b362c781dcf277f17c9c9a4`.
+
 ## Repeat and verify
 
 Use the pinned WiX TAR, authorized Windows x64 build host, Visual Studio

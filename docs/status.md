@@ -22,7 +22,10 @@ Python 3.12 and 3.13 each ran 665 MSI, 449 offline (six skipped)
 and 11 pxfm tests. The Windows tooling suite ran 298 (three skipped),
 workflow checks 34 and portable tests 29. Frozen Cloud checks passed
 with existing dependency warnings. No historical program executed.
-No new SDK, MSI or native trial. Keep all four `e2845a6c` products
+The [subsequent hosted diagnostics](rust/wix-sdk-notices.md#hosted-repeat-at-53d3f29e)
+reproduced both corrected SDK layouts and both synthetic MSI targets.
+Only JSON reports were uploaded. No product binding, installation or
+independent recipient trial took place. Keep all four `e2845a6c` products
 unchanged. [Operator evidence](rust/acceptance.md#acceptance-at-e2845a6c),
 actual source provision, independent recipient builds and local x64
 Windows and GNOME acceptance remain open. No release candidate.
