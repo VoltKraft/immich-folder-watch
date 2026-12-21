@@ -7,6 +7,11 @@ record the omissions in a comment and change the source ID. Keep the
 original crate for exact builds. The filtered tree supplies editable
 inputs and generators for review alongside it.
 
+The [Jim Tcl and TclTLS trial](sqlite-helpers-e2845a6c.md) restores
+the exact source ID by regenerating the attribution-stripped bootstrap
+from original inputs. Review the remaining SQLite and Teaish scope
+before any distribution.
+
 ## Inputs and comparison
 
 The [SQLite release history](https://www.sqlite.org/changes.html#version_3_54_1)
