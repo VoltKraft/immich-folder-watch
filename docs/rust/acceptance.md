@@ -70,7 +70,9 @@ products. The QA transfer is not a source distribution.
    Use the [partial FireGiant source match](wix-candle-sources.md#firegiant-distribution-comparison)
    and confirm the complete sources and terms of all [four nested actions](wix-util-downloads.md#actions-inside-the-historical-test-packages).
    Resolve the [debug engine and other test files](wix-burn-fixtures.md)
-   in the 24 earlier TARs. Check permission for the [embedded
+   in the 24 earlier TARs, including [four icon copies per TAR](wix-burn-icon.md)
+   inside test programs. Review [source in earlier build instructions](wix-operator-e2845a6c.md#source-copies-in-build-instructions).
+   Check permission for the [embedded
    validation DLLs and scripts](wix-cub.md) as well. The [selected
    historical inputs](wix-sdk-selected.md) reproduced 161 of 179 SDK
    paths. The [Linux SDK references](wix-sdk-selected.md#disconnected-linux-build)
@@ -79,6 +81,7 @@ products. The QA transfer is not a source distribution.
    Repeat the [two source checks](wix-selected-texts.md)
    from [public Git objects](wix-selected-texts.md#acquire-selected-originals-directly-from-git)
    on the recipient's own system. Both Cloud profiles matched. Verify the
+   [managed source acquisition](wix-dtf-trial.md#acquire-only-the-managed-originals) and
    [empty DTF table on Windows](wix-dtf-trial.md#local-windows-test-still-required)
    separately. The 33 matching x64 files do not qualify the modified
    library for use in the historical product build.

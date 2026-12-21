@@ -39,6 +39,11 @@ agree on 33 x64 files without the DTF messages. Preserve the actual
 product recipe separately. The [direct compiler](recipient-direct-e2845a6c.md)
 passed private extraction by that builder. Supply the full SimpleJson
 notice alongside the selected source texts in any authorized handoff.
+Review [source excerpts in earlier recipes](wix-operator-e2845a6c.md#source-copies-in-build-instructions)
+as separate copies. The [direct Git selection](wix-dtf-trial.md#acquire-only-the-managed-originals)
+can omit all 396 messages for the empty-resource experiment. It cannot
+supply the historical compiler's original message catalog or establish
+that its recipients obtained the required sources and license texts.
 The external trial and source delivery
 remain open. The [19 diagnostic ZIPs](assessment-access-e2845a6c.md#the-19-wix-reports)
 contained reports only and cannot supply the action sources.

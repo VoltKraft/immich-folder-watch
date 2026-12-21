@@ -14,6 +14,9 @@ required corrective delivery still need separate evidence.
 
 Account separately for the [seven DLLs and four distinct scripts](wix-cub.md)
 inside the two validation databases in each historical full WiX TAR.
+The [icon copied into four historical test programs](wix-burn-icon.md)
+has a separate history dating to a Microsoft-credited resource script.
+Check the artwork and the embedded runtimes independently.
 The [selected SDK comparison](wix-sdk-selected.md) reproduced the
 managed outputs without those files. This leaves the original access
 and grant questions open.
@@ -420,6 +423,14 @@ the owners `dotnetframework` and `Microsoft`. Both have
 package decisions even when using the following replacement.
 
 ### References from the Linux SDK
+
+The [managed DTF trial](wix-dtf-trial.md#disconnected-linux-comparison)
+now also accepts this pair. A recipient using that route has no need
+to acquire either separate MSBuild 17.3.2 package. Preserve the
+evidence for earlier acquisitions. The six other NuGet packages and
+separate Windows .NET SDK inputs still require their own checks.
+Omitting the 396 messages from this trial does not establish rights
+to the [historical text](wix-operator-e2845a6c.md#what-the-text-selection-establishes).
 
 The [selected source comparison](wix-sdk-selected.md#disconnected-linux-build)
 uses two `.NETStandard,Version=v2.0` reference DLLs already in the

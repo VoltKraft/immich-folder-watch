@@ -327,10 +327,15 @@ remain untested.**
 
 ### Repeat native binding without earlier commits
 
-**Not run.** Follow the [one-commit SDK procedure](wix-sdk-offline-e2845a6c.md#build-in-the-windows-vm)
-to build the original 179-file SDK on the disconnected Windows x64 VM.
-Keep the SDK inputs outside the four-file comparison folder. Use the
-verified Windows Rust toolchain from the [two-file setup](#prepare-native-rust-from-two-public-files).
+**Not run.** Build the original 179-file SDK once on the disconnected
+Windows x64 VM using either [selected inputs](wix-sdk-selected.md#local-windows-comparison)
+or the [whole TAR](wix-sdk-offline-e2845a6c.md#build-in-the-windows-vm).
+If arriving from either successful build, continue with its output.
+For the [SDK supplement](recipient-sdk-e2845a6c.md#capture-after-a-fresh-native-build)
+keep the matching preview, inputs, route and build report. Leave
+`$area` set to that absolute SDK directory outside the four-file
+comparison folder. Complete the [two-file Rust setup](#prepare-native-rust-from-two-public-files)
+including the compiler and linker checks in this session.
 The separate full-history control needs earlier commits and archived
 host receipts. This one-commit comparison needs neither.
 The [direct CLI experiment](wix-recipient-e2845a6c.md) has a different
@@ -338,11 +343,12 @@ configuration and cannot replace that SDK. Use separate short NTFS paths
 for the test inputs, Rust toolchain, new checkout and output, with enough
 space for a second copy of the toolchain. In the native x64 developer
 PowerShell set `$private` to the four-file directory, `$rust` to the verified
-toolchain root containing `bin/rustc.exe` and `$sdk` to the original
-source-built package. Disable all guest adapters before the trial.
+toolchain root containing `bin/rustc.exe`. Disable all guest adapters before the trial.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
+$sdk = (Resolve-Path (Join-Path $area 'sdk/private.nupkg')).Path
+if ((Get-FileHash $sdk).Hash -ne '2e82a559aa68abc79d296e0640f0c284ca95f887e24b5356b80d9a4e451e9ce0') { throw 'Different SDK' }
 Set-Location $private
 if ((Get-FileHash recipient_msi.py).Hash -ne '387916b2ef0f3353af63afe6c4e01b3bea7955cb122d045477e05376da5c3d40') { throw 'Changed provider' }
 py -3.13 -IB recipient_msi.py project.pack payload.zip build.json native --rebuild $rust $sdk linked

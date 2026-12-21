@@ -42,7 +42,10 @@ For [public inputs](recipient-record-e2845a6c.md#public-reconstruction-records)
 use `--public` for capture and verification. For MSI recipients retain
 the four native binding inputs together with the 22 Windows files.
 For a matching public MSI record run the [SDK comparison](recipient-sdk-e2845a6c.md)
-before disposing of the guest. Check the recorded source route and
+before disposing of the guest. [Prepare the Windows tools](windows-installer-public-e2845a6c.md)
+before disconnection. Build the SDK once and pass that same output to
+[native binding](windows-recipient-e2845a6c.md#repeat-native-binding-without-earlier-commits).
+Check the recorded source route and
 any identical historical receipt separately.
 Use the [strict import check](linux-public-e2845a6c.md#check-a-rebuilt-flatpak-without-the-actions-archives)
 for the rebuilt Linux files. Check [Linux run 1](candidate-access-e2845a6c.md#bundled-sources-in-linux-run-1)
@@ -57,6 +60,9 @@ for original links, final companions and both older Candle compilers.
 Run the [Burn comparison](wix-burn-fixtures.md#repeat-the-archive-checks)
 privately and the [selected text reconstruction](wix-selected-texts.md#disconnected-recipient-check)
 without any historical TAR on the recipient system.
+For the [managed-only trial](wix-dtf-trial.md#acquire-only-the-managed-originals)
+fetch the originals and verify the separate SimpleJson notice before
+disconnection. Keep its results separate from the actual product SDK.
 Repeat the [historical archive comparison](wix-candle-sources.md#repeat-the-archive-checks)
 and the [separate generator trial](wix-candle-sources.md#generator-check-on-windows)
 only in disposable profiles.

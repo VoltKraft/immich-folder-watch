@@ -9,6 +9,10 @@ The [current SDK selections](wix-operator-scope.md#wix-source-acquisition)
 exclude all six images. Neither current MSI installs them. Use the
 [separate text reconstruction](wix-selected-texts.md) for private trials.
 
+The [icon comparison](wix-burn-icon.md) found the unchanged Burn
+bitmap in four of the six images. Review its terms separately from
+the program code and linked Microsoft libraries.
+
 ## Debug runtime decision
 
 The WiX 6.0.2 file `signed_bundle_engine.exe` has SHA-256

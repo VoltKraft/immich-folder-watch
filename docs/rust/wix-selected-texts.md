@@ -13,8 +13,8 @@ native compilation or MSI binding was tested by this comparison.
 | `cli` | 857 | 860 texts and two records, including 142 native source files among the texts | Rehearse the direct binder. No DTF error corpus or full SDK projects. |
 | `texts` | 1,028 | 1,032 texts and two records | Review rights to the 396 DTF messages and the [additional SDK inputs](wix-sdk-offline-e2845a6c.md) before any transfer. |
 
-The [separate managed build](wix-dtf-trial.md) uses 787 original texts
-without the DTF message list. It changes one library. The direct
+The [separate managed build](wix-dtf-trial.md#acquire-only-the-managed-originals)
+can now fetch 787 original texts without the DTF message list. It changes one library. The direct
 857-text trial produced the same 33 x64 CLI files in common.
 
 The [reader](../../tools/rust-qa/prototype/msi/wix_selected_texts.py)
@@ -49,8 +49,8 @@ Shared contents explain the difference between paths and Git objects.
 
 Use Linux x64, Python 3.12 or 3.13, Git 2.56.1 with partial fetch
 support, Bash, tar, curl, Info-ZIP and GNU coreutils. Use a verified
-LF checkout of `324dd26d4fe8dc1b1bd752b756627876f421bd07` or a
-successor with the same pins, HTTPS access to GitHub and a private
+LF checkout of `324dd26d4fe8dc1b1bd752b756627876f421bd07` for this
+two-profile recipe, HTTPS access to GitHub and a private
 filesystem supporting hard links. Set `profile` to `cli` or `texts`.
 Prepare a new directory for each. Only the project recipes and license
 are needed from this checkout. The 38-file recipe list is unchanged.

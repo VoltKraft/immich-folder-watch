@@ -78,7 +78,19 @@ name=node-v24.22.3-linux-x64
 export PATH="$area/node/$name/bin:$PATH"
 ```
 
-Disconnect the disposable machine and finish the offline source
+For native MSI binding, prepare two more inputs **before disconnecting**.
+
+1. From the product shell use the Linux block in the [Windows Rust
+   setup](windows-recipient-e2845a6c.md#prepare-native-rust-from-two-public-files)
+   with this `area/observer`. Retain `area/rust-setup` separately.
+2. In a separate shell prepare [one SDK route](recipient-sdk-e2845a6c.md#choose-the-actual-source-route).
+   Use the specified SDK observer and its own work directory. For
+   [selected inputs](wix-sdk-selected.md#while-connected) use `ef8ff37a`.
+   Retain the product shell and its original `area` and `d5bf5cea` observer.
+   Provision the licensed guest tools and the two evidence readers
+   before taking the VM offline. Keep the compiler media private.
+
+Return to the product shell. Disconnect the disposable machine and finish the offline source
 preparation from the Linux guide. Use private, absolute paths for
 `area`, `kit`, `host` and `std` as defined in the preparation guide.
 Choose new output directories each time.
@@ -186,7 +198,7 @@ test "$(git -C checkout rev-list --count HEAD)" = 1
 
 Expect `recipeMatched=true` and `rebuilt=false`. The licensed,
 disconnected Windows x64 VM still needs the [native double build](windows-recipient-e2845a6c.md#repeat-native-binding-without-earlier-commits)
-using the [original source-built 179-file SDK](wix-sdk-offline-e2845a6c.md). Keep the alternative WiX
+using the original 179-file SDK built once from the [chosen inputs](recipient-sdk-e2845a6c.md#choose-the-actual-source-route). Keep the alternative WiX
 compiler experiments separate. Use the same handoff for the
 [corrected configuration comparison](recipient-notices-e2845a6c.md#recipient-comparison-without-the-original-installer)
 in a separate disposable environment. No Windows execution, native binding,

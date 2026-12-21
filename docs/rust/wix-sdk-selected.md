@@ -23,7 +23,7 @@ files or the right to distribute the remaining inputs.
   The [known invalid offsets](wix-operator-e2845a6c.md#what-the-text-selection-establishes)
   remain. Do not load it to check message lookup. The [empty resource
   trial](wix-dtf-trial.md) addresses a different question.
-- Acquire the original `stub.ico` separately under applicable terms.
+- Acquire the [original `stub.ico`](wix-burn-icon.md) separately under applicable terms.
   The public file at the exact WiX revision matched the TAR. Neither
   its availability nor a digest establishes redistribution rights.
   Preserve original credits, changes, the complete MS-RL, SimpleJson

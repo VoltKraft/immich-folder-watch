@@ -97,9 +97,10 @@ umask 077
 m=tools/rust-qa/prototype/msi
 mkdir "$area/inputs"
 cp "$kit/project.pack" "$area/"
-cp "$m"/{recipient_msi.py,wix_sdk_offline.py,wix_sdk_linux.patch} "$area/"
+cp LICENSE "$m"/{recipient_msi.py,wix_sdk_offline.py,wix_sdk_linux.patch} "$area/"
 cd "$area"
 sha256sum --strict -c - <<'SUMS'
+8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  LICENSE
 c9362f7900073ea3c9831a36e040575d1704c58735600c3a1982d3ae09d594ca  project.pack
 387916b2ef0f3353af63afe6c4e01b3bea7955cb122d045477e05376da5c3d40  recipient_msi.py
 8f2cc9bd7c2b608690acf7d5cec4c358a57f40b6c80c9fecacc1d04a713eddde  wix_sdk_offline.py
@@ -257,8 +258,8 @@ tool availability and license separately. This route needs no original
 those historical proofs independently.
 
 Before disconnecting, provision your own authorized inputs. Use the
-nine files under `inputs`, `project.pack` and the two verified Python
-files. The Linux patch and MSBuild substitute packages are unnecessary.
+nine files under `inputs`, `project.pack`, the project `LICENSE` and the
+two verified Python files. The Linux patch and MSBuild substitute packages are unnecessary.
 Stage the [Windows Rust tools](windows-recipient-e2845a6c.md#prepare-native-rust-from-two-public-files)
 for the later MSI comparison. Disable all guest adapters. In a fresh
 PowerShell set `$area` to the verified directory and `$vs` to the exact

@@ -1,4 +1,36 @@
 # Project Status
+## WiX source checks through 5a0fa230
+
+The [managed DTF trial](rust/wix-dtf-trial.md#acquire-only-the-managed-originals)
+now retrieves 787 original paths directly from Git. It omits the Burn
+icon and all 396 installer messages. Both preparation routes produced
+the same original ZIP and full SimpleJson notice. The build now requires
+the separate notice. With Python 3.12 and 3.13, both the original
+MSBuild 17.3.2 references and the [Linux SDK pair](rust/microsoft-operator-e2845a6c.md#references-from-the-linux-sdk)
+reproduced the same report. The latter route avoids two separate
+package acquisitions. It still needs six NuGet packages and Windows
+SDK support files. The DTF library differs from the product compiler.
+
+At `a0f72018`, 49 [project files](rust/wix-net10-e2845a6c.md#anonymous-rehearsal)
+matched anonymously. The offline repeat reproduced the .NET 10 and
+DTF results with those copies. Review the [earlier source excerpts](rust/wix-operator-e2845a6c.md#source-copies-in-build-instructions)
+and actual provision of MS-RL separately. The [Burn icon](rust/wix-burn-icon.md)
+matches the 2010 source and four test images in each historical TAR.
+No exact bitmap matched in the eleven portable files per architecture.
+Individual rights and past access remain open.
+
+Each Python version ran 709 MSI, 465 offline (six skipped) and eleven
+pxfm tests. Windows tooling ran 298 (three skipped), workflow guards
+34 and portable tests 29. Frozen checks passed with existing hyper-util
+and egui warnings. Seven PowerShell blocks passed syntax checks only.
+The seven private evidence files in `IFW-5a0fa230-wix-source-checks.zip`
+have archive SHA-256 `e8f7f45221e27b7bb457b9ab1dd16a200fc1d8027e60c34b23a113c4e6710e36`.
+
+No product changed. Use the [same verified SDK output](rust/windows-recipient-e2845a6c.md#repeat-native-binding-without-earlier-commits)
+from one route for the local MSI comparison. [Operator records](rust/acceptance.md#operator-and-recipient-evidence),
+historical grants and source delivery, independent recipient access,
+native Windows binding and both local x64 desktop checks remain open.
+No distribution approval or release candidate.
 
 ## WiX comparison with Linux SDK references at ef8ff37a
 

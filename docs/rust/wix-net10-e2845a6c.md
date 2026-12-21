@@ -61,6 +61,14 @@ was the only ancestor license found for these paths. Use this as
 project-level evidence for the three files and preserve the originals.
 No individual copyright has been inferred.
 
+The Linux-only path check now takes its two diagnostic lines from
+the verified [original validator](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/WixToolset.Core/ExtensibilityServices/BundleValidator.cs#L170-L171)
+during the private build. Preserve the complete license with covered
+sources. Review the [earlier recipe](wix-operator-e2845a6c.md#source-copies-in-build-instructions)
+separately. With 42 project files, the earlier CLI selection, native
+helper and installed Linux SDK, both disconnected Python runs reproduced
+the managed ZIP and report hashes below.
+
 ## Anonymous rehearsal
 
 On December 21, 2026, a separate agent in the same Cloud retrieved
@@ -72,12 +80,22 @@ the managed ZIP, all 2,604 checksum rows and the 12-file compiler
 inventory verified. It did not cover the later runtime check, actual
 product builds or access from outside this Cloud.
 
+A second anonymous check at `a0f72018` retrieved 49 project files
+including the 38 listed files, their manifest, four .NET 10 additions
+and six DTF additions. All 503,664 bytes matched Git. With those copies,
+a previously fetched public CLI source set, the verified helper and
+local SDK inputs, Python 3.13 reproduced the two hashes below and the
+[managed DTF report](wix-dtf-trial.md#disconnected-linux-comparison).
+The DTF check used operator-prepared originals. The later direct Git
+check used the updated reader. Neither run involved an outside recipient.
+
 ## Repeat from original inputs
 
 Use a private Linux x64 workspace with at least 3 GiB free, Python 3.13,
 Bash and GNU tools. Use the [upstream preparation](wix-upstream-e2845a6c.md#prepare-on-linux-x64)
 including LLVM-MinGW. Obtain the [official Linux tarball](https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.401/dotnet-sdk-10.0.401-linux-x64.tar.gz)
-as `$area/dotnet.tar.gz`. From the same LF review checkout add three
+as `$area/dotnet.tar.gz`. Use the LF review checkout at
+`a0f72018629f01a3ab9e16b16ce88c2e10cc02bf` throughout. Add four
 files to the 38 already checked. The first preparation ends in
 `$area`. Return to the review checkout before this block, keeping
 `$area` set. Do this before disconnecting.
@@ -86,11 +104,12 @@ files to the 38 already checked. The first preparation ends in
 set -euo pipefail
 m=tools/rust-qa/prototype/msi
 (cd "$m" && sha256sum --strict -c -) <<'SUMS'
-5c22ccc5a7542a1cb7b13405eb277fbfc74be3a753ce233c58eaf6b04e764885  wix_net10.py
+4debdbc7cc6825e89cd502dce01fce026b081102dd42c3fe8dd8282068c0c008  wix_net10.py
+dfdf2048787635215a6baf3b9d461dee89a2904d246787258a44f072a98d4786  WiX-6.0.2-LICENSE.txt
 f0f8c0742f5bfa41c5f0ed593a5006e945f7bdfa6bc4b3ff67d8bc0e897ed229  Prototype.wxs
 f85f13fd4c46430cb9adcb869a561bc79c077737827ba3fc0704f03adb5f683f  NativeEventLog.wxs
 SUMS
-cp "$m"/{wix_net10.py,Prototype.wxs,NativeEventLog.wxs} "$area/project/$m/"
+cp "$m"/{wix_net10.py,Prototype.wxs,NativeEventLog.wxs,WiX-6.0.2-LICENSE.txt} "$area/project/$m/"
 cd "$area"
 ```
 

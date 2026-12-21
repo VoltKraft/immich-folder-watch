@@ -97,6 +97,31 @@ below. Do not supply that historical configuration as a corrected source.
   Apply the [delivery and prior access checks](source-duties-e2845a6c.md)
   to each copy.
 
+### Source copies in build instructions
+
+Include the build scripts themselves in the source review. The
+[initial .NET 10 experiment](https://github.com/VoltKraft/immich-folder-watch/blob/a37a165f2d8576b2e7eff5d9d5733efa1ed4ffd5/tools/rust-qa/prototype/msi/wix_net10.py#L118-L119)
+included two short [WiX diagnostic lines](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/wix/WixToolset.Core/ExtensibilityServices/BundleValidator.cs#L170-L171)
+with changed indentation. The recipe could be obtained before the
+separate WiX download. Its project checkout lacked a complete MS-RL
+copy. The terms inside a later build output cannot prove that they
+accompanied earlier copies of the script.
+
+- Review whether those lines qualify for protection, which copies
+  were accessible and what terms and notices actually accompanied them.
+  If MS-RL §3 applies, address the entire containing file, including
+  authority to supply it under those terms. Preserve dated evidence
+  of any necessary correction and recipient access. No finding of
+  infringement or retroactive cure follows from the match.
+- The [revised recipe](wix-net10-e2845a6c.md#repeat-from-original-inputs)
+  reads the original only during the build. Keep the [full MS-RL](../../tools/rust-qa/prototype/msi/WiX-6.0.2-LICENSE.txt)
+  with the .NET Foundation and contributor credit. Preserve the editable
+  source, headers and modifications of any covered outputs supplied.
+  Keep the [SimpleJson notice](wix-dtf-trial.md#operator-preparation)
+  with the original texts even before a build. Keep the project's
+  AGPL terms and modification history with its own scripts.
+  Neither experiment changes the two original installers.
+
 ## What the text selection establishes
 
 The [offline checker](../../tools/rust-qa/prototype/msi/wix_sources.py)
@@ -138,7 +163,7 @@ The two additional ZIP members are `selection.json` and `SHA256SUMS`.
   [selected SDK trial](wix-sdk-selected.md) acquired the original icon
   separately and regenerated the historical resource. All 1,029 inputs
   matched and the 26 managed outputs were reproduced. Windows native
-  checks remain open. Resolve icon rights,
+  checks remain open. Check the [icon history and rights](wix-burn-icon.md),
   the provenance of the English installer messages and the remaining
   [Microsoft inputs](wix-microsoft.md) before transferring those materials.
 
