@@ -85,9 +85,10 @@ class NamedImports(unittest.TestCase):
                 self.assertEqual(list(Path(work).iterdir()), [image])
 
 
-def cross_link(rust_std):
+def cross_link(rust_std, *, messages=False):
     """Optional Linux x64 build trial with both pinned target archives. Never run the outputs."""
     import json
+    import runpy
     import subprocess
     from rebuild_imports import HOST, LLD, ROOT, TARGETS, checked, digest, metadata
 
@@ -101,6 +102,9 @@ def cross_link(rust_std):
         checked(tools / path, pin)
     pins = json.loads(checked(ROOT / 'rust/toolchain-inputs.json',
                               '942619e0b7dc58c2e5439d5dd5f8bf4d185a25f799ba3f9010e809de8243b51c'))
+    if messages:
+        event = runpy.run_path(str(ROOT / 'tools/rust-qa/platform-logs/build_message_dll.py'))
+        source_bytes = (ROOT / event['SOURCE']).read_bytes()
     for arch, target in TARGETS.items():
         pin = pins['targets'][target]['rust-std']['sha256']
         with tempfile.TemporaryDirectory(prefix='named proof ') as work:
@@ -124,10 +128,22 @@ def cross_link(rust_std):
                             or receipt != named.hashes(table)):
                         raise ValueError('Different PE imports or definition hashes')
                     print(arch, name, repeat + 1, digest(image.read_bytes()))
+            if messages:
+                for repeat in range(2):
+                    folder = Path(work) / ('messages' + str(repeat))
+                    folder.mkdir()
+                    (folder / 'Messages.res').write_bytes(event['resource'](source_bytes))
+                    subprocess.run([tools / LLD, *event['command'](target)[1:]], cwd=folder,
+                                   env={'TMPDIR': str(folder)}, check=True)
+                    data = (folder / event['DLL']).read_bytes()
+                    event['inspect'](data, target)
+                    if digest(data) != event['IMAGES'][arch]:
+                        raise ValueError('Different linked message resource')
+                    print(arch, event['DLL'], repeat + 1, digest(data))
 
 
 if __name__ == '__main__':
-    if len(sys.argv) == 3 and sys.argv[1] == '--cross-link':
-        cross_link(Path(sys.argv[2]))
+    if len(sys.argv) == 3 and sys.argv[1] in ('--cross-link', '--cross-link-support'):
+        cross_link(Path(sys.argv[2]), messages=sys.argv[1] == '--cross-link-support')
     else:
         unittest.main()
