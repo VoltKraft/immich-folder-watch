@@ -193,6 +193,16 @@ def build(originals, inputs, windows, linux, framework):
     return managed_trial(originals, inputs, windows, linux, framework)
 
 
+def build_sdk(originals, inputs, windows, linux):
+    """Use the verified Linux reference pair without separate MSBuild packages."""
+    from wix_sdk_selected import LINUX_REFS, LINUX_REFERENCE_MAP
+
+    with patch.multiple(offline, FRAMEWORK=LINUX_REFS, CROSS_REFERENCES=LINUX_REFERENCE_MAP):
+        result = build(originals, inputs, windows, linux, linux / 'sdk/10.0.401/ref')
+    print('Linux SDK reference map SHA-256', LINUX_REFERENCE_MAP, file=sys.stderr)
+    return result
+
+
 def guest(originals, inputs, dotnet, vs, pwsh):
     require(sys.platform == 'win32', 'Only the disconnected Windows x64 VM')
     from offline_msi_private import check_guest
@@ -243,7 +253,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(required=True)
     for func, names in [(prepare, 'archive selection output'), (acquire, 'license_file output'),
-                        (build, 'originals inputs windows linux framework'),
+                        (build, 'originals inputs windows linux framework'), (build_sdk, 'originals inputs windows linux'),
                         (guest, 'originals inputs dotnet vs pwsh'), (compare_direct, 'managed direct')]:
         command = commands.add_parser(func.__name__)
         command.set_defaults(run=func)

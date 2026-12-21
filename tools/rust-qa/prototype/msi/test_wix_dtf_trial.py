@@ -151,6 +151,31 @@ class DtfTrial(unittest.TestCase):
                 self.assertEqual(read.call_args.args[1], Path('host'))
                 self.assertEqual(compare.call_args.args[2], references)
 
+    def test_linux_sdk_reference_pair_is_checked_and_scoped(self):
+        import wix_sdk_selected as selected
+
+        old = trial.offline.FRAMEWORK, trial.offline.CROSS_REFERENCES
+        with (TemporaryDirectory() as tmp, patch.object(trial.sys, 'platform', 'linux'),
+              patch.object(trial, 'managed_trial') as run, patch.object(trial.sys, 'stderr')):
+            root = Path(tmp)
+            refs = root / 'sdk/10.0.401/ref'
+            refs.mkdir(parents=True)
+            names = tuple(selected.LINUX_REFS)
+            for name in names:
+                (refs / name).write_bytes(name.encode())
+            pins = {name: trial.sha(name.encode()) for name in names}
+            pins[names[1]] = trial.sha(b'other')
+            with patch.object(selected, 'LINUX_REFS', pins):
+                with self.assertRaisesRegex(ValueError, 'framework reference'):
+                    trial.build_sdk(None, None, None, root)
+                run.assert_not_called()
+                self.assertEqual((trial.offline.FRAMEWORK, trial.offline.CROSS_REFERENCES), old)
+                (refs / names[1]).write_bytes(b'other')
+                run.side_effect = lambda *args: trial.offline.CROSS_REFERENCES
+                self.assertEqual(trial.build_sdk(None, None, None, root), selected.LINUX_REFERENCE_MAP)
+                self.assertEqual(run.call_args.args[-1], refs)
+                self.assertEqual((trial.offline.FRAMEWORK, trial.offline.CROSS_REFERENCES), old)
+
     def test_corrected_cli_rejects_different_manifest(self):
         with self.assertRaisesRegex(ValueError, 'corrected managed layout'):
             trial.check_direct({'tools/net472/x64/extra.dll': 'unexpected'})
