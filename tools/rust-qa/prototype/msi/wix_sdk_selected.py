@@ -22,6 +22,9 @@ HELPERS = {
 }
 UPSTREAM = '9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30'
 TEXTS = '4177110fafde8b6c805b6243bb638d585350322a43b0a62e25642768fedaa162'
+EDITED = 'bc26c820bb34fd64ece062e86c3c75796a9cee4964a833fbe6a6640d95118569'
+# Independently computed over the original TAR members with only the two reviewed edits.
+EDITED_CONTENTS = 'f665ab5fdbad4964292a520aaea7a71e37ea0fe265f7e6976aa8cf51273a53ec'
 NOTICE = '1e3f04dc8eeee0f139a152dfe12d2c06d4596121859a214a6ce023913b4961e3'
 ICON = '141e7f84586d0fcf987560ed5d5aa5985caa4316d63886998d9c4c807509ad58'
 RESOURCE = 'eaa880aa657c889822aa74d0faefcd4c530bb3bc3de294c1f0c4ea8382559edc'
@@ -58,16 +61,32 @@ def encode(value):
     return (json.dumps(value, indent=2, sort_keys=True) + '\n').encode()
 
 
-def check_contents(files):
+def check_contents(files, edited=False):
     hashes = {name: digest(raw) for name, raw in files.items()}
     compact = json.dumps(hashes, sort_keys=True, separators=(',', ':')).encode()
-    require(len(files) == 1029 and digest(compact) == CONTENTS, 'Different historical source files')
+    expected = EDITED_CONTENTS if edited else CONTENTS
+    require(len(files) == 1029 and digest(compact) == expected, 'Different historical or edited source files')
 
 
-def selection(source, folder):
-    checked(folder / 'SimpleJson.txt', NOTICE)
-    with ZipFile(BytesIO(checked(folder / 'texts-originals.zip', TEXTS))) as z:
-        files = {name: z.read(name) for name in z.namelist()}
+def text_archive(edited):
+    return ('texts-edited.zip', EDITED) if edited else ('texts-originals.zip', TEXTS)
+
+
+def selection(source, folder, edited=False):
+    notice = checked(folder / 'SimpleJson.txt', NOTICE)
+    filename, pin = text_archive(edited)
+    with ZipFile(BytesIO(checked(folder / filename, pin))) as z:
+        if edited:
+            # The authenticated ZIP also carries the change record and three adaptations.
+            # Keep them for review, outside the trees consumed by the historical compiler.
+            require(z.read('notices/SimpleJson.txt') == notice, 'Different embedded SimpleJson notice')
+            terms = folder.parent / 'source-notices'
+            require(terms.is_dir() and not terms.is_symlink() and not terms.is_junction(), 'Missing source notices')
+            for name in ('LICENSE.TXT', 'OSMFEULA.txt', 'SimpleJson.txt'):
+                checked(terms / name, NOTICE if name == 'SimpleJson.txt' else digest(z.read(name)))
+            files = {k: z.read(k) for k in z.namelist() if k.startswith('src/') or k in ('LICENSE.TXT', 'OSMFEULA.txt')}
+        else:
+            files = {name: z.read(name) for name in z.namelist()}
     source.check_texts(files)
     count, table = source.error_table(files.pop(source.ERRORS + '.txt'))
     # Reproduce the old CRLF conversion only for byte comparison. Never load this resource.
@@ -75,7 +94,7 @@ def selection(source, folder):
     require(count == 396 and digest(resource) == RESOURCE, 'Different historical DTF messages')
     files[source.ERRORS + '.resources'] = resource
     files[source.ICON] = checked(folder / 'stub.ico', ICON)
-    check_contents(files)
+    check_contents(files, edited)
     return files
 
 
@@ -152,7 +171,7 @@ def replay(args, root, source, checks, provider, offline, files):
     inputs = root / 'inputs'
     inputs.mkdir()
     support = {k + '.nupkg' for k in sdk.framework.PACKAGES} | {k + '.range' for k in sdk.SDK_TEXTS}
-    require({p.name for p in args.inputs.iterdir()} == support | {'SimpleJson.txt', 'texts-originals.zip', 'stub.ico'},
+    require({p.name for p in args.inputs.iterdir()} == support | {'SimpleJson.txt', text_archive(args.edited)[0], 'stub.ico'},
             'Expected only the eleven selected inputs')
     for name in support:
         path = args.inputs / name
@@ -175,14 +194,19 @@ def replay(args, root, source, checks, provider, offline, files):
                 receipt = json.loads((args.build[1] / 'sdk.json').read_bytes())
                 require(receipt['sourceSha256'] == subset, 'Different effective source archive')
                 report.update(sdkSha256=receipt['package']['sha256'])
+    if args.edited:
+        report.update(editedTextsSha256=EDITED, contentsSha256=EDITED_CONTENTS)
+    else:
+        report.update(originalTextsSha256=TEXTS, contentsSha256=CONTENTS)
     return dict(report, revision=provider.REVISION, inputs=cache.hashes, originalReferenceSha256=UPSTREAM,
-                originalTextsSha256=TEXTS, iconSha256=ICON, contentsSha256=CONTENTS,
+                iconSha256=ICON,
                 selectedPathsSha256=source.PATHS, historicalPreviewMatched=True, sdkBuilt=bool(args.build),
                 productMsiBuilt=False, independentRecipient=False, distributionApproved=False)
 
 
 def run(args):
     require(sys.flags.isolated and sys.dont_write_bytecode, 'Use python -IB')
+    require(not (args.edited and args.audit), 'The original TAR audit requires the unedited selection')
     for name, pin in HELPERS.items():
         checked(HERE / (name + '.py'), pin)
     sys.path.insert(0, str(HERE))
@@ -205,7 +229,7 @@ def run(args):
         require(checks.candidate.ROOT == project and checks.sdk is source.sdk and
                 Path(checks.sdk.__file__).parent == base and
                 all(Path(sys.modules[k].__file__).parent == HERE for k in HELPERS), 'Different recipe origin')
-        files = selection(source, args.inputs)
+        files = selection(source, args.inputs, args.edited)
         root = root / 'trial'
         root.mkdir()
         if args.audit:
@@ -219,6 +243,7 @@ if __name__ == '__main__':
     parser.add_argument('pack', type=Path)
     parser.add_argument('inputs', type=Path)
     parser.add_argument('dotnet', type=Path, nargs='?')
+    parser.add_argument('--edited', action='store_true', help='Use only the separately pinned texts-edited.zip')
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--audit', type=Path, metavar='OPERATOR_TAR')
     modes.add_argument('--managed-linux', type=Path, metavar='LINUX_DOTNET',

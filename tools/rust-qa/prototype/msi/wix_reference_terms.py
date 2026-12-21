@@ -49,6 +49,7 @@ NOTICES = {
 WIX_PREFIX = 'wix-b3f340393117094a75ea8ced77f2357e4aa095e7/'
 SOURCES = {
     'whole': ('wix.tar.gz', '9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30'),
+    'edited': ('texts-edited.zip', 'bc26c820bb34fd64ece062e86c3c75796a9cee4964a833fbe6a6640d95118569'),
     'selected': ('texts-originals.zip', '4177110fafde8b6c805b6243bb638d585350322a43b0a62e25642768fedaa162'),
 }
 SIMPLE = 'src/api/wix/WixToolset.Data/Json/SimpleJson.cs'
@@ -90,6 +91,8 @@ def source_terms(route, area):
     else:
         with ZipFile(raw) as tree:
             files = {key: tree.read(key) for key in members}
+            if route == 'edited' and digest(tree.read('notices/SimpleJson.txt')) != SOURCE_TERMS['SimpleJson.txt']:
+                raise ValueError('Different embedded SimpleJson notice')
     with ZipFile(BytesIO(checked(area / STANDARD, SUPPORT[STANDARD]))) as package:
         mit = package.read('LICENSE.TXT')
     header, marker, _ = files.pop(SIMPLE).partition(b'// VERSION:')
@@ -102,7 +105,7 @@ def source_terms(route, area):
     files['SimpleJson.txt'] = header + mit[mit.index(b'Permission is hereby granted'):]
     if {key: digest(data) for key, data in files.items()} != SOURCE_TERMS:
         raise ValueError('Different WiX source terms')
-    if route == 'selected':
+    if route in ('selected', 'edited'):
         checked(area / 'inputs/SimpleJson.txt', SOURCE_TERMS['SimpleJson.txt'])
     else:
         # The web test fixtures are absent from the selected profile.

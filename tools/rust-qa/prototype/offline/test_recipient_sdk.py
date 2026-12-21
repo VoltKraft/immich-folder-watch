@@ -77,17 +77,22 @@ class SdkRecord(unittest.TestCase):
 
     def route(self, name):
         self.mode = name
-        selected = name == 'selected'
+        selected = name != 'whole'
         self.source = sha(b'subset') if selected else trial.TAR
         self.sdk.write_bytes(self.receipt(self.source, self.packs))
         (self.area / 'inputs/test').write_bytes(name.encode())
         files = {'test': sha(name.encode())}
         p = dict(inputs=files, sdkBuilt=False)
+        if name == 'edited':
+            reader = self.area / 'wix_sdk_selected.py'
+            reader.write_bytes(b'edited reader')
+            self.enterContext(patch.object(trial, 'EDITED_READER', sha(reader.read_bytes())))
+            p['editedTextsSha256'] = sha(b'edited texts')
         self.enterContext(patch.dict(trial.INPUTS, {name: sha(encode(files))}))
         self.enterContext(patch.dict(trial.PREVIEW, {name: sha(encode(p))}))
         p['inputs']['wix.tar.gz'] = self.source
         self.before = self.area / ('preview.json' if selected else 'inputs.json')
-        self.after = self.area / ('selected.json' if selected else 'local.json')
+        self.after = self.area / (name + '.json' if selected else 'local.json')
         self.before.write_bytes(encode(p))
         if selected:
             p['sdkSha256'] = trial.SDK
@@ -105,6 +110,24 @@ class SdkRecord(unittest.TestCase):
     def test_selected_route(self):
         self.route('selected')
         self.roundtrip()
+
+    def test_edited_roundtrip(self):
+        self.route('edited')
+        self.roundtrip()
+
+    def test_edited_and_unedited_evidence_cannot_be_interchanged(self):
+        self.route('selected')
+        before = self.before.read_bytes()
+        self.route('edited')
+        self.observe()
+        with self.assertRaisesRegex(ValueError, 'supplement'):
+            trial.check('selected', self.inventory, self.archive, self.record, self.log, self.output)
+        self.before.write_bytes(before)
+        with self.assertRaisesRegex(ValueError, 'preview'):
+            trial.preflight('edited', self.inputs, self.area, self.before)
+        (self.area / 'wix_sdk_selected.py').write_bytes(b'previous reader')
+        with self.assertRaisesRegex(ValueError, 'recipe'):
+            trial.inputs_for('edited', self.area)
 
     def roundtrip(self):
         self.assertFalse(trial.preflight(self.mode, self.inputs, self.area, self.before)['sdkBuilt'])
@@ -206,7 +229,7 @@ class SdkRecord(unittest.TestCase):
         self.assertFalse(self.output.exists())
 
     def test_project_and_source_terms_are_required_on_both_routes(self):
-        for route in ('whole', 'selected'):
+        for route in ('whole', 'selected', 'edited'):
             self.route(route)
             for key in trial.notices(route):
                 path = self.area / key
@@ -235,13 +258,13 @@ class SdkRecord(unittest.TestCase):
 
     def test_both_hosts_reject_previews_build_reports_and_summaries_from_either_route(self):
         reports = {}
-        for route, count in [('whole', 9), ('selected', 11)]:
+        for route, count in [('whole', 9), ('selected', 11), ('edited', 11)]:
             self.route(route)
             reports[route + '-before'] = self.before.read_bytes()
             reports[route + '-after'] = self.after.read_bytes()
             summary = trial.preflight(route, self.inputs, self.area, self.before)
             reports[route + '-summary'] = encode(dict(summary, sdkInputs=count))
-        for route in ('whole', 'selected'):
+        for route in ('whole', 'selected', 'edited'):
             self.route(route)
             for name, raw in reports.items():
                 for data in (raw, b'\xef\xbb\xbf' + raw.replace(b'\n', b'\r\n')):
@@ -329,7 +352,7 @@ class SdkRecord(unittest.TestCase):
         target = self.private / 'linked/build.json'
         originals = (self.private / 'build.json', self.inputs / 'binding/build.json',
                      self.inputs / 'out/historical-build.json')
-        for route in ('whole', 'selected'):
+        for route in ('whole', 'selected', 'edited'):
             self.route(route)
             for original in originals:
                 with self.subTest(route=route, original=original):

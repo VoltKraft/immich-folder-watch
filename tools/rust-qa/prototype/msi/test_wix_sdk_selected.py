@@ -123,3 +123,41 @@ class SelectedSdk(unittest.TestCase):
             files['notices/SimpleJson.txt'] = 'changed'
             with self.assertRaisesRegex(ValueError, 'SimpleJson'):
                 trial.compare_preview(dict(files=files), inputs, 'project')
+
+    def test_edited_selection_verifies_sidecars_and_excludes_review_materials(self):
+        import wix_reference_terms as terms
+        self.assertEqual(trial.text_archive(True), terms.SOURCES['edited'])
+        folder = self.root / 'edited'
+        folder.mkdir()
+        notices = self.root / 'source-notices'
+        notices.mkdir()
+        for name in ('stub.ico', 'SimpleJson.txt'):
+            (folder / name).write_bytes((self.root / name).read_bytes())
+        files = {'src/' + str(i) + '.cs': str(i).encode() for i in range(1025)}
+        files.update({'LICENSE.TXT': b'terms one', 'OSMFEULA.txt': b'terms two'})
+        for name in ('LICENSE.TXT', 'OSMFEULA.txt', 'SimpleJson.txt'):
+            (notices / name).write_bytes(files.get(name, b'terms'))
+        archive = folder / 'texts-edited.zip'
+        with ZipFile(archive, 'w') as z:
+            for name, raw in files.items():
+                z.writestr(name, raw)
+            z.writestr('src/strings.txt', b'messages')
+            z.writestr('notices/SimpleJson.txt', b'terms')
+            z.writestr('selection.json', b'control')
+            z.writestr('adapted/src/test.cs', b'for review only')
+        self.source.ERRORS = 'src/strings'
+        files.update({'src/strings.resources': b'x\r\ny', 'test.ico': b'icon'})
+        hashes = {k: trial.digest(v) for k, v in files.items()}
+        content = json.dumps(hashes, sort_keys=True, separators=(',', ':')).encode()
+        with patch.multiple(trial, EDITED=trial.digest(archive.read_bytes()), EDITED_CONTENTS=trial.digest(content)):
+            self.assertEqual(trial.selection(self.source, folder, True), files)
+            with self.assertRaisesRegex(ValueError, 'texts-originals'):
+                trial.selection(self.source, folder)
+            with self.assertRaisesRegex(ValueError, 'historical'):
+                trial.check_contents(files)
+            (notices / 'LICENSE.TXT').write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError, 'LICENSE.TXT'):
+                trial.selection(self.source, folder, True)
+            archive.write_bytes(b'wrong')
+            with self.assertRaisesRegex(ValueError, 'texts-edited'):
+                trial.selection(self.source, folder, True)

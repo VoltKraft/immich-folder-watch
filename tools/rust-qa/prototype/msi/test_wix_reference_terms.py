@@ -125,7 +125,8 @@ class SourceTermsTests(unittest.TestCase):
                 item = tarfile.TarInfo(terms.WIX_PREFIX + key)
                 item.size = len(raw)
                 archive.addfile(item, BytesIO(raw))
-        for route, data in [('whole', buffer.getvalue()), ('selected', package(originals))]:
+        edited = originals | {'notices/SimpleJson.txt': header + mit}
+        for route, data in [('whole', buffer.getvalue()), ('selected', package(originals)), ('edited', package(edited))]:
             name, _ = terms.SOURCES[route]
             (inputs / name).write_bytes(data)
             self.enterContext(patch.dict(terms.SOURCES, {route: (name, terms.digest(data))}))
@@ -149,6 +150,18 @@ class SourceTermsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Missing'):
             terms.source_terms('whole', self.area)
         self.verify('selected')
+
+    def test_edited_requires_embedded_and_standalone_notices(self):
+        name, _ = terms.SOURCES['edited']
+        original = (self.area / 'inputs' / name).read_bytes()
+        bad = package({**{k: b'bad' for k in ('LICENSE.TXT', 'OSMFEULA.txt', terms.SIMPLE)},
+                       'notices/SimpleJson.txt': b'wrong'})
+        (self.area / 'inputs' / name).write_bytes(bad)
+        with patch.dict(terms.SOURCES, edited=(name, terms.digest(bad))):
+            with self.assertRaisesRegex(ValueError, 'embedded'):
+                terms.source_terms('edited', self.area)
+        (self.area / 'inputs' / name).write_bytes(original)
+        self.verify('edited')
 
     def test_selected_compares_existing_copy(self):
         self.verify('selected')

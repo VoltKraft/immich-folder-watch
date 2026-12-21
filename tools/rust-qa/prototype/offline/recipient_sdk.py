@@ -46,6 +46,7 @@ SELECTION = {
     'wix_sources.py': 'c1982874f0ee19fdb19ccf48cd3d4228c163b4dade81c75642ebcf1d04862d1e',
     'wix_sdk_selected.py': 'bc5ea2bb1b3b819cbfdbfc4b3e1877c61b14010796e4835ccaeba6c10c3f05f8',
 }
+EDITED_READER = 'a3ea221cc5763dfcae15e529ce305bb1c6688baf8a8a584b1ccc5d957558d60e'
 # The two staged guest readers and their exact media or installed reports.
 HOST_CHECKS = {
     'wix_dotnet_inputs.py': '0647fd2abbdbfbcf4e44927b86a67d34d93b590d50978cc8aa9c0b5f30bc3d1d',
@@ -54,11 +55,13 @@ HOST_CHECKS = {
     'vs': '1128ba1cba8ad6b8818abca35a35da4f7601dd4ca95cea3f0225d8ba9b892c56',
 }
 INPUTS = {
+    'edited': '55e6ba182a77532578e52bc3f6c2c41c56156365a7cf140a0741a43bd08915d8',
     'whole': '229e23b941f6c47252019ec47573d4cbe37f6a87a09071035f75fb42cd94ef17',
     'selected': 'ffaaf2a882c5e825fe0f590380319ae635f6eda2a59aa5a2ac079df27fa6d435',
 }
-# Both SDK preflights without the per-host source compression digest.
+# SDK preflights without the per-host source compression digest.
 PREVIEW = {
+    'edited': '6d6d2d4847de4247e4e7a75152cd2a9510a2f66f72d404c03f0ae39587573729',
     'whole': '341944427e8a16ecced2a398f7149ee5c8d88603b58b64e242abc4b5f42999c0',
     'selected': '046dcd481dfff910886ade45e866247b4c629b2e7a8610283685853ee7f586fc',
 }
@@ -90,7 +93,9 @@ def notices(route):
 
 
 def inputs_for(route, area):
-    tools = TOOLS | (SELECTION if route == 'selected' else {})
+    tools = TOOLS | (SELECTION if route != 'whole' else {})
+    if route == 'edited':
+        tools['wix_sdk_selected.py'] = EDITED_READER
     directory(area)
     directory(area / 'source-notices')
     require(all(digest(area / name) == pin for name, pin in notices(route).items()), 'Different source notices')
@@ -112,7 +117,7 @@ def regular(path):
 def preview(route, raw, built):
     report = json.loads(raw)
     require(raw == encode(report) and report['sdkBuilt'] is built, 'Different SDK build status or format')
-    if built and route == 'selected':
+    if built and route != 'whole':
         require(report.pop('sdkSha256') == SDK, 'Unexpected selected SDK')
     report['sdkBuilt'] = False
     effective = report['inputs'].pop('wix.tar.gz')
@@ -152,9 +157,11 @@ def copied_report(log):
         if 'effectiveSourceSha256' in data:
             route, source = data['route'], data['effectiveSourceSha256']
             source_identity(route, source)
-            expected = preflight_summary(route, {'whole': 9, 'selected': 11}[route], source)
+            expected = preflight_summary(route, {'whole': 9, 'selected': 11, 'edited': 11}[route], source)
             return encode(data) == encode(expected)
         route = 'whole' if data['inputs']['wix.tar.gz'] == TAR else 'selected'
+        if 'editedTextsSha256' in data:
+            route = 'edited'
         preview(route, encode(data), data['sdkBuilt'])
         return True
     except (ValueError, KeyError, TypeError, RecursionError):
@@ -165,7 +172,7 @@ def public_record(record, log):
     notes = public.notes_digest(log)
     require(not copied_report(log), 'Keep trial notes separate from SDK reports')
     require(notes not in {MSI, SDK, TAR, *NOTICES.values(), *WEB.values(),
-                          *TOOLS.values(), *SELECTION.values(), *HOST_CHECKS.values(), digest(Path(__file__)),
+                          *TOOLS.values(), *SELECTION.values(), EDITED_READER, *HOST_CHECKS.values(), digest(Path(__file__)),
                           *public.PUBLIC[ID].values()}, 'Keep trial notes separate')
     expected = dict(artifactId=ID, revision=public.REVISION, member='prototype.msi',
                     inputSha256=public.PUBLIC[ID], receivedSha256=MSI, rebuiltSha256=MSI, logSha256=notes)
@@ -201,7 +208,7 @@ def observe(route, inputs, area, private, record, log, output):
     public.public_files(inputs, public.PUBLIC[ID])
     record_hash, notes = public_record(record, log)
     files = inputs_for(route, area)
-    before, after = ('preview.json', 'selected.json') if route == 'selected' else ('inputs.json', 'local.json')
+    before, after = ('inputs.json', 'local.json') if route == 'whole' else ('preview.json', route + '.json')
     source = preview(route, regular(area / before), False)
     require(source == preview(route, regular(area / after), True), 'Different preflight and build inputs')
     folder = directory(area / 'sdk')
