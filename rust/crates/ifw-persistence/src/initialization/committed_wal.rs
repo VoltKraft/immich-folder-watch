@@ -18,7 +18,7 @@ fn native(bytes: &[u8]) -> u32 {
 // SQLite file format §4.2. The WAL magic selects the word order, while
 // checksums themselves are stored big-endian in the WAL and native in SHM.
 fn extend(sum: &mut [u32; 2], bytes: &[u8], big: bool) {
-    for pair in bytes.chunks_exact(8) {
+    for pair in bytes.as_chunks::<8>().0 {
         let word = |bytes: &[u8]| {
             let raw = bytes[..4].try_into().unwrap();
             if big {
