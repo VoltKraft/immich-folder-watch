@@ -233,6 +233,69 @@ class SdkRecord(unittest.TestCase):
                 self.observe()
         self.assertFalse(self.output.exists())
 
+    def test_both_hosts_reject_previews_build_reports_and_summaries_from_either_route(self):
+        reports = {}
+        for route, count in [('whole', 9), ('selected', 11)]:
+            self.route(route)
+            reports[route + '-before'] = self.before.read_bytes()
+            reports[route + '-after'] = self.after.read_bytes()
+            summary = trial.preflight(route, self.inputs, self.area, self.before)
+            reports[route + '-summary'] = encode(dict(summary, sdkInputs=count))
+        for route in ('whole', 'selected'):
+            self.route(route)
+            for name, raw in reports.items():
+                for data in (raw, b'\xef\xbb\xbf' + raw.replace(b'\n', b'\r\n')):
+                    with self.subTest(route=route, report=name, bom=data != raw):
+                        self.output = self.root / f'{route}-{name}-{data != raw}'
+                        self.replace_notes(data)
+                        with self.assertRaisesRegex(ValueError, 'separate'):
+                            self.observe()
+                        self.assertFalse(self.output.exists())
+                        # Model an old capture with all digests consistent, even for a copied report.
+                        supplement = trial.supplement(route, trial.digest(self.record), self.source,
+                                                      self.sdk.read_bytes())
+                        self.output.write_bytes(encode(supplement))
+                        with self.assertRaisesRegex(ValueError, 'separate'):
+                            self.check()
+
+    def test_copied_selected_report_with_another_compression_digest_is_rejected(self):
+        self.route('selected')
+        report = self.after.read_bytes().replace(self.source.encode(), sha(b'other archive').encode())
+        self.replace_notes(report)
+        with self.assertRaisesRegex(ValueError, 'separate'):
+            self.observe()
+        with self.assertRaisesRegex(ValueError, 'separate'):
+            self.check()
+
+    def test_escaped_key_in_complete_preflight_does_not_make_it_trial_notes(self):
+        self.replace_notes(self.before.read_bytes().replace(b'"sdkBuilt"', br'"sdk\u0042uilt"'))
+        with self.assertRaisesRegex(ValueError, 'separate'):
+            self.observe()
+
+    def test_narrative_and_unrelated_json_notes_remain_usable(self):
+        report = self.before.read_bytes()
+        for data in ('Empfängerprüfung, Teil 1\n'.encode() + report, b'{"sdkBuilt":false}',
+                     b'{"sdkBuilt": false, "inputs": []}', b'{"sdkBuilt": not JSON',
+                     b'{"sdkBuilt":true,"notes":' + b'['*2000 + b']'*2000 + b'}',
+                     b'{"sdkBuilt":false,"details":' + report + b'}',
+                     report.replace(b'{', b'{"notes":"separately verified",', 1)):
+            self.replace_notes(data)
+            self.observe()
+            self.assertTrue(self.check()['sdkReceiptMatched'])
+            self.output.unlink()
+
+    def test_large_notes_are_hashed_without_parsing_the_whole_log_as_json(self):
+        self.replace_notes(b'{"sdkBuilt":false,"notes":"' + b'x'*100000 + b'"}')
+        loads = trial.json.loads
+
+        def bounded(raw, *args, **kwargs):
+            self.assertLessEqual(len(raw), 65536)
+            return loads(raw, *args, **kwargs)
+
+        with patch.object(trial.json, 'loads', bounded):
+            self.observe()
+            self.assertTrue(self.check()['sdkReceiptMatched'])
+
     def test_guest_diagnostics_and_readers_cannot_replace_notes(self):
         msi = Path(__file__).resolve().parents[1] / 'msi'
         files = {name: (msi / name).read_bytes() for name in ('wix_dotnet_inputs.py', 'wix_vs_inputs.py')}

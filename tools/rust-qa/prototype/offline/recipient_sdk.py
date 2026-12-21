@@ -133,8 +133,37 @@ def sdk_record(raw, effective):
     return packs
 
 
+def preflight_summary(route, count, source):
+    return dict(route=route, publicFiles=len(public.PUBLIC[ID]), sdkInputs=count, effectiveSourceSha256=source,
+                sdkBuilt=False, productMsiBuilt=False, independentRecipientVerified=False, distributionApproved=False)
+
+
+def copied_report(log):
+    # Both pinned SDK reports are under 16 KiB. Allow pasted JSON with different formatting,
+    # but never parse an arbitrarily large log or treat a quoted excerpt as the whole report.
+    with log.open('rb') as stream:
+        raw = stream.read(65537)
+    if len(raw) > 65536:
+        return False
+    try:
+        data = json.loads(raw.decode('utf-8-sig'))
+        if not isinstance(data, dict) or type(data.get('sdkBuilt')) is not bool:
+            return False
+        if 'effectiveSourceSha256' in data:
+            route, source = data['route'], data['effectiveSourceSha256']
+            source_identity(route, source)
+            expected = preflight_summary(route, {'whole': 9, 'selected': 11}[route], source)
+            return encode(data) == encode(expected)
+        route = 'whole' if data['inputs']['wix.tar.gz'] == TAR else 'selected'
+        preview(route, encode(data), data['sdkBuilt'])
+        return True
+    except (ValueError, KeyError, TypeError, RecursionError):
+        return False
+
+
 def public_record(record, log):
     notes = public.notes_digest(log)
+    require(not copied_report(log), 'Keep trial notes separate from SDK reports')
     require(notes not in {MSI, SDK, TAR, *NOTICES.values(), *WEB.values(),
                           *TOOLS.values(), *SELECTION.values(), *HOST_CHECKS.values(), digest(Path(__file__)),
                           *public.PUBLIC[ID].values()}, 'Keep trial notes separate')
@@ -160,8 +189,7 @@ def preflight(route, inputs, area, report):
     public.public_files(inputs, public.PUBLIC[ID])
     files = inputs_for(route, area)
     source = preview(route, regular(report), False)
-    return dict(route=route, publicFiles=len(public.PUBLIC[ID]), sdkInputs=len(files), effectiveSourceSha256=source,
-                sdkBuilt=False, productMsiBuilt=False, independentRecipientVerified=False, distributionApproved=False)
+    return preflight_summary(route, len(files), source)
 
 
 def observe(route, inputs, area, private, record, log, output):

@@ -4,6 +4,7 @@ from io import BytesIO
 import json
 import os
 from pathlib import Path
+import struct
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -30,6 +31,44 @@ def sources(archive):
     return {k.removeprefix('dutil/'): v for k, v in files.items() if k.endswith('.h') or k == 'dutil/locutil.cpp'}
 
 
+def object_digest(raw):
+    """Expect ordinary x64 COFF with code, including the /Gy .text$ contributions."""
+    if len(raw) < 20:
+        raise ValueError('Truncated COFF object')
+    machine, count, _, symbols, entries, optional = struct.unpack_from('<HHIIIH', raw)
+    first = 20 + count * 40
+    if machine != native.MACHINES['x64'] or optional or first > len(raw):
+        raise ValueError('Invalid x64 COFF object header')
+    strings = b''
+    if symbols or entries:
+        start = symbols + entries * 18
+        if symbols < first or start + 4 > len(raw):
+            raise ValueError('Invalid COFF object symbols')
+        size, = struct.unpack_from('<I', raw, start)
+        if size < 4 or start + size > len(raw):
+            raise ValueError('Invalid COFF object strings')
+        strings = raw[start:start + size]
+    found = False
+    for offset in range(20, first, 40):
+        name, size, pos, flags = struct.unpack_from('<8s8xII12xI', raw, offset)
+        if not (flags & 0x20) or not size:  # IMAGE_SCN_CNT_CODE
+            continue
+        if not first <= pos <= (symbols or len(raw)) - size:
+            raise ValueError('Invalid COFF object code bounds')
+        name = name.rstrip(b'\0')
+        if name.startswith(b'/'):
+            index = int(name[1:]) if name[1:].isdigit() else 0
+            end = strings.find(b'\0', index)
+            if index < 4 or end <= index:
+                raise ValueError('Invalid COFF object section name')
+            name = strings[index:end]
+        if name.partition(b'$')[0] == b'.text' and any(raw[pos:pos + size]):
+            found = True
+    if not found:
+        raise ValueError('Missing COFF object code')
+    return trial.digest(raw)
+
+
 def compare(files, compile_one):
     original = files['locutil.cpp']
     edited, _ = trial.edit(original, trial.RANGES[trial.LOCALE])
@@ -49,8 +88,8 @@ def compare(files, compile_one):
             compile_one(root)
             if not obj.is_file() or obj.is_symlink() or not obj.stat().st_size:
                 raise ValueError('Missing object')
-            hashes.append(trial.digest(obj.read_bytes()))
-            obj.rename(root / str(len(hashes)))
+            hashes.append(object_digest(obj.read_bytes()))
+            obj.unlink()
         if hashes[0] != hashes[1]:
             raise ValueError('Different native objects')
     return dict(original=trial.digest(original), edited=trial.digest(edited), objectSha256=hashes[0],
