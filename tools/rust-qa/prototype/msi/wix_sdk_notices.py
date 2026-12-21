@@ -56,11 +56,16 @@ def check_files(files, reduced):
     require(sdk.audit.notices(files)['matchedVersions'] == sorted(sdk.audit.NOTICES), 'Missing SDK notices')
 
 
+def is_digest(value):
+    return isinstance(value, str) and re.fullmatch('[0-9a-f]{64}', value) is not None
+
+
 def check_package(package, reduced):
     require(package['id'] == sdk.ID and package['version'] == sdk.VERSION
             and package['nugetSha256'] == offline.PACKER, 'Different package identity or packer')
-    require(len(package['rawPackSha256']) == 2 and package['sha256'] == package['repeatedSha256']
-            and all(re.fullmatch('[0-9a-f]{64}', h) for h in [package['sha256'], *package['rawPackSha256']]),
+    raw = package.get('rawPackSha256')
+    require(isinstance(raw, list) and len(raw) == 2 and all(is_digest(item) for item in raw)
+            and is_digest(package['sha256']) and package['sha256'] == package['repeatedSha256'],
             'Inconsistent normalized SDK')
     require(package['sha256'] == PACKAGES[reduced], 'Unexpected normalized SDK')
     check_files(package['files'], reduced)
@@ -72,7 +77,7 @@ def check_targets(targets):
     for arch, info in targets.items():
         facts = dict(info)
         digest = facts.pop('sha256')
-        require(re.fullmatch('[0-9a-f]{64}', digest) and digest == facts.pop('repeatedSha256'),
+        require(is_digest(digest) and digest == facts.pop('repeatedSha256'),
                 'Inconsistent fixture hashes')
         package = binding.build.guid(canonical([facts['product'], binding.VERSION, facts['template'],
                                                 COMPILER, facts['inputs']]))

@@ -87,6 +87,16 @@ class SdkNotices(unittest.TestCase):
             with self.assertRaises(ValueError):
                 notices.check_package(dict(package, **change), True)
 
+    def test_raw_hashes_must_be_a_json_array_of_two_strings(self):
+        digest = notices.PACKAGES[False]
+        package = dict(id=notices.sdk.ID, version=notices.sdk.VERSION, nugetSha256=notices.offline.PACKER,
+                       sha256=digest, repeatedSha256=digest, files={})
+        with patch.object(notices, 'check_files'):
+            notices.check_package(dict(package, rawPackSha256=['1' * 64, '2' * 64]), False)
+            for raw in ({'1' * 64: None, '2' * 64: None}, None, 'ab', ['1' * 64, None], [False, 1]):
+                with self.subTest(raw=raw), self.assertRaisesRegex(ValueError, 'Inconsistent normalized SDK'):
+                    notices.check_package(dict(package, rawPackSha256=raw), False)
+
     def test_different_but_repeatable_sdk_is_rejected(self):
         package = dict(id=notices.sdk.ID, version=notices.sdk.VERSION, nugetSha256=notices.offline.PACKER,
                        sha256=notices.PACKAGES[False], repeatedSha256=notices.PACKAGES[False],

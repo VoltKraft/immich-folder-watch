@@ -13,12 +13,15 @@ compiler digest and Windows template bytes predicted both synthetic
 PackageCodes. All six entries of the private receipt archive passed
 readback.
 
-Each interpreter ran 624 MSI tests including twelve new controls, 438
+Each interpreter ran 625 MSI tests including thirteen new controls, 438
 offline tests with six skips and eleven additional pxfm checks. The
 Windows suite ran 298 with three skips. All 29 portable and 34 workflow
 checks passed. The Cloud check retained the hyper-util and egui warnings.
-The two new package digests and binding record are now pinned. No
-historical receipt, product build or installer was replaced. External
+The two new package digests and binding record are now pinned.
+The checker previously accepted an object with two hash keys in
+place of a list of raw package hashes. It now rejects that substitution.
+The original records passed and 14 modified copies failed as expected.
+No historical receipt, product build or installer was replaced. External
 delivery, rights review, independent recipient and native x64
 acceptance remain pending.
 
