@@ -31,7 +31,7 @@ TOOLS = {
 }
 SELECTION = {
     'wix_sources.py': 'c1982874f0ee19fdb19ccf48cd3d4228c163b4dade81c75642ebcf1d04862d1e',
-    'wix_sdk_selected.py': '4cd04cac2cb32c6415f0c92005c5f75f24a181a6ad160a568c1a06b0b9af701b',
+    'wix_sdk_selected.py': 'bc5ea2bb1b3b819cbfdbfc4b3e1877c61b14010796e4835ccaeba6c10c3f05f8',
 }
 INPUTS = {
     'whole': '229e23b941f6c47252019ec47573d4cbe37f6a87a09071035f75fb42cd94ef17',

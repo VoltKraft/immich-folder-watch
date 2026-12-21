@@ -29,6 +29,14 @@ RESOURCE = 'eaa880aa657c889822aa74d0faefcd4c530bb3bc3de294c1f0c4ea8382559edc'
 CONTENTS = 'e10b5cbefeb07dcbcfa621f5500f363a43a341ccccc750b30dafa16a5e8c05a9'
 PREFLIGHT = '645888d05a17e6f2f665b16afb34cd5c2052c5f5d4f2f281b098edaba65079ef'
 
+# Only for the disconnected Linux comparison. Both reference assemblies
+# are already in the Linux 10.0.401 SDK, separate from its runtime DLLs.
+LINUX_REFS = {
+    'Microsoft.Build.Framework.dll': 'ce746c4f60f8a01fd2203f9d46ac29d87fad8ba22d69fbaa38daa0f02342a971',
+    'Microsoft.Build.Utilities.Core.dll': '5feeacde632534bcbe78808816ae25b886325b9228a8a933ef528c7a6176757f',
+}
+LINUX_REFERENCE_MAP = '9dbc62975646bc74bd69a890f4ec07a4f9e3c8aed2c759fdaf469cafa20976f8'
+
 
 def require(ok, message):
     if not ok:
@@ -129,6 +137,13 @@ def compare_preview(report, inputs, revision):
     require(digest(encode(historical)) == PREFLIGHT, 'Different historical SDK inputs')
 
 
+def managed_linux(offline, sdk, root, inputs, windows, linux):
+    """Select the SDK reference pair together. Preserve every output and layout pin."""
+    framework = linux / 'sdk/10.0.401/ref'
+    with patch.multiple(offline, FRAMEWORK=LINUX_REFS, CROSS_REFERENCES=LINUX_REFERENCE_MAP):
+        return offline.cross_build(sdk, root, inputs, windows, linux, framework)
+
+
 def replay(args, root, source, checks, provider, offline, files):
     sdk = checks.sdk
     if args.build:
@@ -151,7 +166,9 @@ def replay(args, root, source, checks, provider, offline, files):
             compare_preview(report, cache.hashes, provider.REVISION)
             require(source.input_paths(root, inputs / 'wix.tar.gz', root / 'layout') == files.keys(),
                     'Different selector coverage')
-            if args.managed:
+            if args.managed_linux:
+                report.update(managed_linux(offline, sdk, root, inputs, args.dotnet, args.managed_linux))
+            elif args.managed:
                 report.update(offline.cross_build(sdk, root, inputs, args.dotnet, *args.managed))
             if args.build:
                 offline.compile_private(checks, cache, root, inputs / 'wix.tar.gz', args.dotnet, *args.build)
@@ -177,7 +194,7 @@ def run(args):
         env = provider.restore(args.pack, project)
         base = project / provider.BASE
         checked(base / 'wix_sdk_build.py', offline.BUILDER)
-        if args.managed:
+        if args.managed or args.managed_linux:
             require(sys.platform == 'linux', 'Linux comparison required')
             patch = HERE / 'wix_sdk_linux.patch'
             checked(patch, offline.PATCH)
@@ -204,6 +221,8 @@ if __name__ == '__main__':
     parser.add_argument('dotnet', type=Path, nargs='?')
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--audit', type=Path, metavar='OPERATOR_TAR')
+    modes.add_argument('--managed-linux', type=Path, metavar='LINUX_DOTNET',
+                       help='Use the two MSBuild reference assemblies from the Linux SDK')
     modes.add_argument('--managed', nargs=2, type=Path, metavar=('LINUX_DOTNET', 'FRAMEWORK'))
     modes.add_argument('--build', nargs=2, type=Path, metavar=('VS', 'NEW_OUTPUT'))
     sys.stdout.buffer.write(encode(run(parser.parse_args())))

@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
+import wix_sdk_offline as offline
 import wix_sdk_selected as trial
 
 
@@ -63,6 +64,39 @@ class SelectedSdk(unittest.TestCase):
                              {'prefix/' + k: v for k, v in files.items()})
         with self.assertRaises(FileExistsError):
             trial.write_subset(path, 'prefix/', files)
+
+    def test_linux_references_are_scoped_to_the_comparison(self):
+        original = offline.FRAMEWORK, offline.CROSS_REFERENCES
+
+        def build(sdk, root, inputs, windows, linux, framework):
+            self.assertEqual(framework, self.root / 'sdk/10.0.401/ref')
+            self.assertEqual(set(offline.FRAMEWORK), set(original[0]))
+            self.assertEqual(offline.FRAMEWORK, trial.LINUX_REFS)
+            self.assertEqual(offline.CROSS_REFERENCES, trial.LINUX_REFERENCE_MAP)
+            self.assertNotEqual(offline.CROSS_REFERENCES, original[1])
+            raise RuntimeError('interrupted')
+
+        with patch.object(offline, 'cross_build', build), self.assertRaisesRegex(RuntimeError, 'interrupted'):
+            trial.managed_linux(offline, None, None, None, None, self.root)
+        self.assertEqual((offline.FRAMEWORK, offline.CROSS_REFERENCES), original)
+
+    def test_linux_references_cannot_mix_versions_or_fall_back(self):
+        folder = self.root / 'sdk/10.0.401/ref'
+        folder.mkdir(parents=True)
+        for name in trial.LINUX_REFS:
+            (folder / name).write_bytes(name.encode())
+        pins = {p.name: offline.digest(p) for p in folder.iterdir()}
+        with patch.object(trial, 'LINUX_REFS', pins):
+            for name in pins:
+                path = folder / name
+                with self.subTest(name=name):
+                    path.write_bytes(b'other')
+                    with self.assertRaisesRegex(ValueError, 'Different framework reference'):
+                        trial.managed_linux(offline, None, None, None, None, self.root)
+                    path.unlink()
+                    with self.assertRaisesRegex(ValueError, 'Expected regular file'):
+                        trial.managed_linux(offline, None, None, None, None, self.root)
+                    path.write_bytes(name.encode())
 
     def test_source_identity_scope(self):
         native = SimpleNamespace(SOURCE=trial.UPSTREAM)
