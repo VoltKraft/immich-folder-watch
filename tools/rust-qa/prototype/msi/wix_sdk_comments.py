@@ -14,6 +14,7 @@ import wix_header_trial as headers
 import wix_locale_trial as locale
 import wix_sdk_bindings as bindings
 import wix_sdk_notices as notices
+import wix_sdk_paths as path_trial
 import wix_sdk_selection_trial as selection_trial
 from inventory import require, sha
 
@@ -77,8 +78,10 @@ def verify(report, reduced):
                     and pair['original'] == pair['edited'], 'Different DUtil objects')
             require(pair['edited'] not in seen, 'Repeated target object')
             seen.add(pair['edited'])
+    path_trial.verify(edits.get('pathControl'), objects)
     outputs = {name: report['managed']['assemblies'][name]['sha256'] for name in managed_inputs()}
     expected = evidence(outputs, objects, reduced, digest)
+    expected['pathControl'] = edits['pathControl']
     require(notices.canonical(edits) == notices.canonical(expected), 'Different source edit trial')
     return files
 
@@ -93,6 +96,7 @@ class Compilers:
         self.baseline = baseline.copy()
         self.assemblies = {}
         self.objects = {}
+        self.control = {}
 
     def __getattr__(self, name):
         return getattr(subprocess, name)
@@ -147,6 +151,7 @@ class Compilers:
             digest = locale.object_digest(obj.read_bytes(), arch)
             require(original[name] == digest, 'Different ' + name + ' for ' + arch)
             pairs[name] = dict(original=original[name], edited=digest)
+        self.control[arch] = path_trial.observe(cwd, args, options, arch, pairs)
         self.objects[arch] = pairs
         return result
 
@@ -158,6 +163,7 @@ def build_prepared(source, digest, baseline, dotnet, vs, reduced):
           patch.object(sdk.native, 'subprocess', compiler)):
         report = notices.build(source, dotnet, vs, reduced)
     report['commentTrial'] = evidence(compiler.assemblies, compiler.objects, reduced, digest)
+    report['commentTrial']['pathControl'] = compiler.control
     verify(report, reduced)
     return report
 

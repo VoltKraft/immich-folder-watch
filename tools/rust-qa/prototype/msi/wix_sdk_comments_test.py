@@ -16,7 +16,8 @@ def obj(arch, data=b'code'):
 
 class CommentTrial(unittest.TestCase):
     def setUp(self):
-        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.root = Path(self.enterContext(TemporaryDirectory())) / 'tmp12345678'
+        self.root.mkdir()
         self.original = b'int value; // example\r\n'
         self.edited = b'int value;\r\n'
         spec = ('example.h', 1, 1, 1, trial.sha(self.original), trial.sha(self.edited))
@@ -49,10 +50,12 @@ class CommentTrial(unittest.TestCase):
             self.assertEqual((cwd / trial.CS).read_bytes(), self.edited)
             trial.sdk.put(self.assembly, b'assembly')
         elif args == self.native:
-            expected = self.edited if len(self.calls) % 2 else self.original
+            control = cwd.parents[1].name == trial.path_trial.CONTROL
+            expected = self.edited if control or len(self.calls) % 2 else self.original
             for source in self.sources:
                 self.assertEqual((cwd / source).read_bytes(), expected)
-            self.calls.append(expected)
+            if not control:
+                self.calls.append(expected)
             for name in trial.OBJECTS:
                 self.assertFalse((cwd / name).exists())
                 trial.sdk.put(cwd / name, obj(cwd.parent.name.removeprefix('native-'), name.encode()))
@@ -96,6 +99,18 @@ class CommentTrial(unittest.TestCase):
             for key in ('mitSha256', 'crateSha256', 'editedSha256', 'constants'):
                 with patch.dict(edits['windowsSys'], {key: None}), self.assertRaises(ValueError):
                     trial.verify(report, True)
+            control = edits.pop('pathControl')
+            with self.assertRaisesRegex(ValueError, 'path targets'):
+                trial.verify(report, True)
+            edits['pathControl'] = control
+            group = control['arm64']['path2utl.obj']
+            with patch.dict(group, {}, clear=True), self.assertRaisesRegex(ValueError, 'path control'):
+                trial.verify(report, True)
+            with patch.dict(group['fixed'], {'bytes': True}), self.assertRaisesRegex(ValueError, 'observation'):
+                trial.verify(report, True)
+            with patch.dict(group['fixed']['parts'], {'code': trial.sha(b'other')}), self.assertRaisesRegex(
+                    ValueError, 'Inconsistent'):
+                trial.verify(report, True)
             objects = edits.pop('nativeObjects')
             with self.assertRaisesRegex(ValueError, 'targets'):
                 trial.verify(report, True)
@@ -205,3 +220,37 @@ class CommentTrial(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Unexpected'):
                 self.runner.run(self.managed, cwd=self.root, check=True)
         self.assertFalse(self.assembly.exists())
+
+    def test_refuse_occupied_control_directory(self):
+        path = self.root.parent / trial.path_trial.CONTROL
+        path.mkdir()
+        (path / 'keep').write_bytes(b'local')
+        with self.assertRaises(FileExistsError):
+            self.runner.run(self.native, cwd=self.folder('x64'), check=True)
+        self.assertEqual((path / 'keep').read_bytes(), b'local')
+        self.assertFalse(self.runner.objects)
+
+    def test_path_change_is_distinct_from_stamp_and_code(self):
+        first, second = self.root, self.root.with_name(trial.path_trial.CONTROL)
+        for enc in ('utf-8', 'utf-16le'):
+            def sample(folder, stamp):
+                raw = obj('x64') + str(folder).encode(enc)
+                return trial.path_trial.describe(raw[:4] + stamp + raw[8:], 'x64', folder)
+            a, b = sample(first, b'aaaa'), sample(second, b'bbbb')
+            self.assertNotEqual(a['maskedSha256'], b['maskedSha256'])
+            self.assertEqual(a['maskedWithoutStampSha256'], b['maskedWithoutStampSha256'])
+            self.assertEqual(a['parts']['code'], b['parts']['code'])
+            self.assertNotEqual(a['parts']['body'], b['parts']['body'])
+
+    def test_failed_control_cleans_only_its_copy(self):
+        folder = self.folder('x64')
+
+        def fail(args, **options):
+            if options['cwd'] != folder:
+                raise OSError('control failed')
+            self.compile(args, **options)
+
+        with patch.object(trial.subprocess, 'run', fail), self.assertRaisesRegex(OSError, 'control failed'):
+            self.runner.run(self.native, cwd=folder, check=True)
+        self.assertFalse((self.root.parent / trial.path_trial.CONTROL).exists())
+        self.assertTrue((folder / 'locutil.obj').is_file())
