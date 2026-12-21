@@ -9,7 +9,7 @@ import sys
 from zipfile import ZipFile
 
 HERE = Path(__file__).resolve().parent
-READER = '1006881ad58f14c21bd2544e1ecec94ac0020655f7e91f42850b115e025bb1cd'
+READER = '341f608d0c469092654e6d2193a4cd0fd4b6117cb018ae41eac185829ea98514'
 if hashlib.sha256((HERE / 'recipient_record.py').read_bytes()).hexdigest() != READER:
     raise ValueError('Different public observer')
 if __name__ == '__main__':
@@ -45,6 +45,13 @@ WEB = {
 SELECTION = {
     'wix_sources.py': 'c1982874f0ee19fdb19ccf48cd3d4228c163b4dade81c75642ebcf1d04862d1e',
     'wix_sdk_selected.py': 'bc5ea2bb1b3b819cbfdbfc4b3e1877c61b14010796e4835ccaeba6c10c3f05f8',
+}
+# The two staged guest readers and their exact media or installed reports.
+HOST_CHECKS = {
+    'wix_dotnet_inputs.py': '0647fd2abbdbfbcf4e44927b86a67d34d93b590d50978cc8aa9c0b5f30bc3d1d',
+    'dotnet': '8d926b3e7c147f78e12fedccaafbc110890173d315093a5c98e0971d079e32bb',
+    'wix_vs_inputs.py': '7ae05563c8ee427762c44060b6e0b3f868d5ed5532517aa3403a4c285bb54ef6',
+    'vs': '1128ba1cba8ad6b8818abca35a35da4f7601dd4ca95cea3f0225d8ba9b892c56',
 }
 INPUTS = {
     'whole': '229e23b941f6c47252019ec47573d4cbe37f6a87a09071035f75fb42cd94ef17',
@@ -127,17 +134,14 @@ def sdk_record(raw, effective):
 
 
 def public_record(record, log):
-    raw = regular(log)
-    text = raw.decode('utf-8-sig')
-    require(text.strip() and '\0' not in text, 'Expected reviewed UTF-8 notes')
-    notes = sha(raw)
+    notes = public.notes_digest(log)
     require(notes not in {MSI, SDK, TAR, *NOTICES.values(), *WEB.values(),
-                          *TOOLS.values(), *SELECTION.values(),
+                          *TOOLS.values(), *SELECTION.values(), *HOST_CHECKS.values(), digest(Path(__file__)),
                           *public.PUBLIC[ID].values()}, 'Keep trial notes separate')
     expected = dict(artifactId=ID, revision=public.REVISION, member='prototype.msi',
                     inputSha256=public.PUBLIC[ID], receivedSha256=MSI, rebuiltSha256=MSI, logSha256=notes)
     require(regular(record) == encode(expected), 'Expected a matching public MSI record and log')
-    return sha(encode(expected))
+    return sha(encode(expected)), notes
 
 
 def supplement(route, record_hash, source, raw):
@@ -167,7 +171,7 @@ def observe(route, inputs, area, private, record, log, output):
         require(all(not parent.is_relative_to(root) for root in roots),
                 'Keep the evidence outside the input and build trees')
     public.public_files(inputs, public.PUBLIC[ID])
-    record_hash = public_record(record, log)
+    record_hash, notes = public_record(record, log)
     files = inputs_for(route, area)
     before, after = ('preview.json', 'selected.json') if route == 'selected' else ('inputs.json', 'local.json')
     source = preview(route, regular(area / before), False)
@@ -176,7 +180,7 @@ def observe(route, inputs, area, private, record, log, output):
     require(digest(folder / 'private.nupkg') == SDK, 'Different SDK package')
     data = supplement(route, record_hash, source, regular(folder / 'sdk.json'))
     reports = (area / before, area / after, folder / 'sdk.json')
-    require(digest(log) not in {*files.values(), *(digest(p) for p in reports)}, 'Keep trial notes separate')
+    require(notes not in {*files.values(), *(digest(p) for p in reports)}, 'Keep trial notes separate')
     for name, pin in public.BIND[0].items():
         require(digest(private / name) == pin, 'Different native binding input')
     linked = directory(private / 'linked')
@@ -190,7 +194,7 @@ def observe(route, inputs, area, private, record, log, output):
 
 
 def check(route, inventory, archive, record, log, evidence, prior_sdk=()):
-    record_hash = public_record(record, log)
+    record_hash, notes = public_record(record, log)
     result = public.check(inventory, archive, record, log, public=True)
     require(result['recordSha256'] == record_hash, 'Different public record')
     raw = regular(evidence)
@@ -205,7 +209,7 @@ def check(route, inventory, archive, record, log, evidence, prior_sdk=()):
     expected['package']['rawPackSha256'] = data['rawPackSha256']
     reconstructed = encode(expected).replace(b'\n', b'\r\n')
     require(raw == encode(supplement(route, record_hash, source, reconstructed)), 'Different SDK supplement')
-    require(digest(log) not in {sha(original), sha(reconstructed), sha(raw)}, 'Keep trial notes separate')
+    require(notes not in {sha(original), sha(reconstructed), sha(raw)}, 'Keep trial notes separate')
 
     # Changing the source archive changes the receipt even if the two raw packs were reused.
     def matches(packs):
@@ -214,7 +218,9 @@ def check(route, inventory, archive, record, log, evidence, prior_sdk=()):
     prior = []
     for path in prior_sdk:
         receipt = regular(path)
-        prior.append(dict(receiptSha256=sha(receipt), rawPackMatches=matches(sdk_record(receipt, TAR))))
+        prior_hash = sha(receipt)
+        require(notes != prior_hash, 'Keep trial notes separate from prior SDK receipts')
+        prior.append(dict(receiptSha256=prior_hash, rawPackMatches=matches(sdk_record(receipt, TAR))))
     return dict(result, route=route, supplementSha256=sha(raw), sdkReceiptMatched=True,
                 sameAsOriginalSdkReceipt=original == reconstructed, originalRawPackMatches=matches(original_packs),
                 priorSdkComparisons=prior)

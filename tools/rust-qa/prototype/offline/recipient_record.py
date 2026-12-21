@@ -1,11 +1,13 @@
 """Bind a private x64 recipient's file observations to the e2845a6c inventory without executing programs."""
 import argparse
+import codecs
 import hashlib
 from io import BytesIO
 import json
 from pathlib import Path
 from zipfile import ZipFile
 
+OBSERVER = Path(__file__).resolve()
 REVISION = 'e2845a6cfe4b4f342c2170cfa41317ab2933a243'
 SNAPSHOT = '421a22c0b2f191851dc931967d01101b86851ba5c223b00ff1e1a5f5368eceb2'
 PACK = 'c9362f7900073ea3c9831a36e040575d1704c58735600c3a1982d3ae09d594ca'
@@ -85,6 +87,25 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def notes_digest(path):
+    """Validate the reviewed text while hashing the exact bytes, including any BOM and CRLF."""
+    require(not path.is_symlink() and path.is_file(), 'Expected regular trial notes')
+    digestor = hashlib.sha256()
+    decoder = codecs.getincrementaldecoder('utf-8-sig')()
+    content = False
+    with path.open('rb') as stream:
+        while chunk := stream.read(65536):
+            text = decoder.decode(chunk)
+            require('\0' not in text, 'Expected UTF-8 trial notes without NUL')
+            content |= bool(text.strip())
+            digestor.update(chunk)
+    decoder.decode(b'', final=True)
+    require(content, 'Expected nonempty UTF-8 trial notes')
+    value = digestor.hexdigest()
+    require(value != digest(OBSERVER), 'Keep trial notes separate from the observer')
+    return value
+
+
 def encode(record):
     return (json.dumps(record, sort_keys=True, indent=2) + '\n').encode()
 
@@ -135,7 +156,7 @@ def observe(artifact, inputs, received, rebuilt, log, output, public=False):
     else:
         sources = historical_files(inputs, profiles)
     record = dict(artifactId=artifact, revision=REVISION, member=member, inputSha256=sources,
-                  receivedSha256=digest(received), rebuiltSha256=digest(rebuilt), logSha256=digest(log))
+                  receivedSha256=digest(received), rebuiltSha256=digest(rebuilt), logSha256=notes_digest(log))
     require(not received.samefile(rebuilt), 'Use distinct received and rebuilt files')
     require(record['logSha256'] not in {record['receivedSha256'], record['rebuiltSha256'], *sources.values()},
             'Keep trial notes separate from programs and inputs')
@@ -172,7 +193,7 @@ def check(inventory, archive, record, log, public=False):
     else:
         profiles = TRIALS[artifact][2]
     require(data.get('inputSha256') in profiles, 'Unexpected source or binding inputs')
-    expected.update(inputSha256=data['inputSha256'], logSha256=digest(log))
+    expected.update(inputSha256=data['inputSha256'], logSha256=notes_digest(log))
     require(expected['logSha256'] not in {expected['receivedSha256'], *expected['inputSha256'].values()},
             'Keep trial notes separate from programs and inputs')
     require(raw == encode(expected), 'Unexpected record format or mismatched file digests')

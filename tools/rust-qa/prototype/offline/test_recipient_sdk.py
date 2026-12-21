@@ -1,6 +1,7 @@
 """Private SDK receipt controls with inert data, including the operator's independent check."""
 import os
 from pathlib import Path
+import runpy
 import sys
 import tempfile
 import unittest
@@ -218,16 +219,48 @@ class SdkRecord(unittest.TestCase):
                 path.write_bytes(raw)
         self.assertFalse(self.output.exists())
 
+    def replace_notes(self, data):
+        self.log.write_bytes(data)
+        self.record.unlink()
+        trial.public.observe(trial.ID, self.inputs, self.root / 'received', self.program, self.log,
+                             self.record, public=True)
+
     def test_log_cannot_be_an_input_or_an_sdk_report(self):
-        for data in (b'PK\x03\x04\x00', b'\xff', b'   ', self.before.read_bytes(), self.after.read_bytes(),
-                     self.sdk.read_bytes(), (self.area / 'inputs/test').read_bytes()):
-            self.log.write_bytes(data)
-            self.record.unlink()
-            trial.public.observe(trial.ID, self.inputs, self.root / 'received', self.program, self.log,
-                                 self.record, public=True)
+        for data in (self.before.read_bytes(), self.after.read_bytes(), self.sdk.read_bytes(),
+                     (self.area / 'inputs/test').read_bytes()):
+            self.replace_notes(data)
             with self.assertRaises(ValueError):
                 self.observe()
         self.assertFalse(self.output.exists())
+
+    def test_guest_diagnostics_and_readers_cannot_replace_notes(self):
+        msi = Path(__file__).resolve().parents[1] / 'msi'
+        files = {name: (msi / name).read_bytes() for name in ('wix_dotnet_inputs.py', 'wix_vs_inputs.py')}
+        dotnet = runpy.run_path(str(msi / 'wix_dotnet_inputs.py'))
+        vs = runpy.run_path(str(msi / 'wix_vs_inputs.py'))
+        files['dotnet'] = encode(dict(trees=dotnet['SDK6'] | dotnet['SDK10'], fileCount=7338,
+                                      dotnetExeSha256=dotnet['HOST'], installedBuildVerified=False,
+                                      entitlementVerified=False))
+        files['vs'] = encode(dict(nativeSha256=vs['NATIVE'], msbuildSha256=vs['MSBUILD'],
+                                  entitlementVerified=False, sdkBuilt=False))
+        self.assertEqual({key: sha(data) for key, data in files.items()}, trial.HOST_CHECKS)
+        files['observer'] = Path(trial.__file__).read_bytes()
+        for key, data in files.items():
+            with self.subTest(key=key):
+                self.replace_notes(data)
+                with self.assertRaisesRegex(ValueError, 'separate'):
+                    self.observe()
+                self.assertFalse(self.output.exists())
+                with self.assertRaisesRegex(ValueError, 'separate'):
+                    self.check()
+
+    def test_earlier_receipt_rejected_as_notes_on_operator_host(self):
+        prior = self.root / 'prior'
+        prior.write_bytes(self.receipt(trial.TAR, [sha(b'older')] * 2))
+        self.replace_notes(prior.read_bytes())
+        self.observe()
+        with self.assertRaisesRegex(ValueError, 'separate'):
+            trial.check(self.mode, self.inventory, self.archive, self.record, self.log, self.output, [prior])
 
     def test_linked_receipt_must_be_distinct(self):
         target = self.private / 'linked/build.json'

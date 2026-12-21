@@ -371,6 +371,32 @@ class RecipientRecordTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'nonempty'):
             self.capture()
 
+    def test_invalid_notes_fail_at_capture_and_review_even_with_matching_digests(self):
+        self.public_trial(module['PUBLIC_LINUX'])
+        reader = Path(__file__).with_name('recipient_record.py').read_bytes()
+        for capture, review in [(self.capture, self.review), (self.observe_public, self.review_public)]:
+            self.log.write_bytes(b'notes')
+            capture()
+            data = json.loads(self.record.read_bytes())
+            self.record.unlink()
+            for value in (b' ', b'\xef\xbb\xbf\r\n', b'bad\xff', b'log\x00', b'a' * 65536 + b'\xe2', reader):
+                with self.subTest(profile=capture.__name__, size=len(value)):
+                    self.log.write_bytes(value)
+                    with self.assertRaises(ValueError):
+                        capture()
+                    self.assertFalse(self.record.exists())
+                    self.record.write_bytes(module['encode'](dict(data, logSha256=sha(value))))
+                    with self.assertRaises(ValueError):
+                        review()
+                    self.record.unlink()
+
+    def test_utf8_notes_across_chunks_preserve_bom_and_line_endings(self):
+        notes = b'\xef\xbb\xbf' + b' ' * 65532 + 'Übung\r\n'.encode()
+        self.log.write_bytes(notes)
+        self.capture()
+        self.assertEqual(json.loads(self.record.read_bytes())['logSha256'], sha(notes))
+        self.assertTrue(self.review()['fileHashesMatched'])
+
     def test_wrong_edition_and_archive_are_rejected(self):
         self.capture()
         self.inventory.write_bytes(b'{}')
