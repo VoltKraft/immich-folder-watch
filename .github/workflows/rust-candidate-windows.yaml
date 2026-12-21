@@ -138,7 +138,8 @@ jobs:
           SOURCE_DIGEST: ${{ needs.window.outputs.project_digest }}
         run: |
           python -IB tools/rust-qa/prototype/offline/notebook_sources.py windows \
-            artifacts/rust/local-vm-inputs/desktop-consumer artifacts/rust/local-vm-inputs/notebook
+            artifacts/rust/local-vm-inputs/desktop-consumer artifacts/rust/local-vm-inputs/notebook \
+            --windows-cache artifacts/rust/assessment-cache/registry/cache
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.arch == 'x64'

@@ -9,6 +9,7 @@ from zipfile import ZipFile
 
 import notebook_receipt as receipt
 import notebook_sources
+import notebook_windows as windows
 
 
 REVISION = 'a' * 40
@@ -84,12 +85,35 @@ class NotebookReceipt(unittest.TestCase):
         self.records[name] = dict(id=len(self.records) + 1, run=12, archive=path.name,
                                   sha256=sha256(path.read_bytes()).hexdigest(), bytes=path.stat().st_size)
 
-    def verify(self, modern=True):
+    def verify(self, modern=True, *, notices=False):
         # Recompute the outer hashes even after mutation, to exercise the internal checks.
         for platform, (_, name, _, _) in receipt.TARGETS.items():
             files = {**self.files[platform], name: json.dumps(self.compilers[platform])}
             self.write(f'desktop-consumer-{platform}-x64', files)
-        return receipt.check(self.home, self.records, REVISION, modern)
+        return receipt.check(self.home, self.records, REVISION, modern, windows_notices=notices)
+
+    def test_msvc_notices_bound_to_program_sources_and_covered_packages(self):
+        compiler = self.compilers['windows']
+        compiler['registryReceiptSha256'] = windows.REGISTRY
+        units = compiler['compilerUnits']['units']
+        packages = sorted({u['package'] for u in units})
+        pin = sha256(json.dumps(packages, separators=(',', ':')).encode()).hexdigest()
+        bundle = b'checked third-party archive'
+        self.enterContext(patch.multiple(windows, LOCK=LOCK, PACKAGES=pin, BUNDLE=sha256(bundle).hexdigest()))
+        with self.assertRaisesRegex(ValueError, 'Missing Windows'):
+            self.verify(notices=True)
+        files = self.files['windows']
+        files.update(windows.supplements(compiler, bundle))
+        self.assertEqual(self.verify(notices=True)['windows']['sourceFiles'][windows.ARCHIVE], windows.BUNDLE)
+        with self.assertRaises(ValueError):
+            self.verify()  # A previous workflow must reject later additions.
+        for change in ({'NOTEBOOK-NOTICE.txt': b'other revision'}, {windows.ARCHIVE: bundle + b'changed'}):
+            with patch.dict(files, change), self.assertRaises(ValueError):
+                self.verify(notices=True)
+        with patch.dict(compiler, registryReceiptSha256='0' * 64), self.assertRaisesRegex(ValueError, 'coverage'):
+            self.verify(notices=True)
+        with patch.dict(windows.__dict__, PACKAGES='0' * 64), self.assertRaisesRegex(ValueError, 'coverage'):
+            self.verify(notices=True)
 
     def test_both_recipient_archives(self):
         result = self.verify()

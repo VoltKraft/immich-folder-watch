@@ -641,6 +641,9 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
                 self.assertEqual(workflow.count("        id: sources\n"), 1)
                 self.assertIn("        id: sources\n        with:\n          name: " + source + "-", workflow)
                 step = "tools/rust-qa/prototype/offline/notebook_sources.py " + platform
+                if platform == "windows":
+                    self.assertIn("--windows-cache artifacts/rust/assessment-cache/registry/cache",
+                                  workflow.split(step)[1].split("      - uses:")[0])
                 upload = "name: desktop-consumer-" + platform + "-x64-"
                 self.assertLess(workflow.index("id: sources"), workflow.index(step))
                 self.assertLess(workflow.index(step), workflow.index(upload))

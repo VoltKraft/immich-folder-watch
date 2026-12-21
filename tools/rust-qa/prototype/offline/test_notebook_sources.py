@@ -11,6 +11,7 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 import notebook_sources as stage
+import notebook_windows as windows
 
 REVISION = 'c' * 40
 DIGEST = 'd' * 64
@@ -35,23 +36,34 @@ class NotebookSources(unittest.TestCase):
         (self.home / receipt).write_text(json.dumps(self.record))
         return program
 
-    def test_windows_uses_early_project_and_exact_commit(self):
+    @patch.object(windows, 'build', return_value={windows.ARCHIVE: b'cargo', 'NOTEBOOK-NOTICE.txt': b'credits'})
+    def test_windows_uses_early_project_and_exact_commit(self, build):
         self.program('windows')
-        stage.stage('windows', self.home, self.out)
+        stage.stage('windows', self.home, self.out, self.home / 'cache')
         self.assertEqual({f.name for f in self.out.iterdir()},
-                         {*stage.COMMON, 'job-notebook.exe', 'compiler.json', 'SOURCE.txt'})
+                         {*stage.COMMON, 'job-notebook.exe', 'compiler.json', 'SOURCE.txt', *build.return_value})
+        build.assert_called_once_with(self.record, self.home / 'cache', stage.blob)
+        self.assertEqual((self.out / windows.ARCHIVE).read_bytes(), b'cargo')
         instructions = (self.out / 'SOURCE.txt').read_text()
         for value in (DIGEST, 'actions/runs/123/artifacts/456', 'windows-project-sources-' + REVISION + '.zip'):
             self.assertIn(value, instructions)
         self.assertEqual((self.out / 'LICENSE').read_text(), REVISION + 'LICENSE')
         self.assertIn('MSVC', instructions)
         with self.assertRaises(FileExistsError):
+            stage.stage('windows', self.home, self.out, self.home / 'cache')
+
+    def test_no_windows_download_without_verified_notices(self):
+        self.program('windows')
+        with self.assertRaisesRegex(ValueError, 'windows-cache'):
             stage.stage('windows', self.home, self.out)
+        with patch.object(windows, 'build', side_effect=ValueError('bad inputs')), self.assertRaises(ValueError):
+            stage.stage('windows', self.home, self.out, self.home)
+        self.assertFalse(self.out.exists())
 
     def test_reject_replaced_binary_before_copying(self):
         self.program('windows').write_bytes(b'different')
         with self.assertRaisesRegex(ValueError, 'executable'):
-            stage.stage('windows', self.home, self.out)
+            stage.stage('windows', self.home, self.out, self.home / 'cache')
         self.assertFalse(self.out.exists())
 
     def test_malformed_reference(self):

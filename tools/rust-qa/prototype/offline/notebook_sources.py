@@ -105,7 +105,8 @@ def linux_notices(stream, revision, compiler):
                 'blur.xml': notices.read(linux.BLUR)}
 
 
-def stage(platform, source, output):
+def stage(platform, source, output, windows_cache=None):
+    check((platform == 'windows') == (windows_cache is not None), 'Provide --windows-cache for Windows builds only')
     revision = os.environ['GITHUB_SHA']
     digest = os.environ['SOURCE_DIGEST'].removeprefix('sha256:')
     payload = files(revision, platform, int(os.environ['SOURCE_ID']), digest, int(os.environ['GITHUB_RUN_ID']))
@@ -118,6 +119,9 @@ def stage(platform, source, output):
     if platform == 'linux':
         with (source / (PORTABLE + '.tar.gz')).open('rb') as stream:
             payload.update(linux_notices(stream, revision, compiler))
+    else:
+        import notebook_windows
+        payload.update(notebook_windows.build(compiler, windows_cache, blob))
     output.mkdir()
     for name in (binary, receipt):
         shutil.copyfile(source / name, output / name)
@@ -132,5 +136,6 @@ if __name__ == '__main__':
     parser.add_argument('platform', choices=SOURCES)
     parser.add_argument('source', type=Path)
     parser.add_argument('output', type=Path)
+    parser.add_argument('--windows-cache', type=Path, help='Parent of the acquired Cargo archive directories')
     args = parser.parse_args()
-    stage(args.platform, args.source, args.output)
+    stage(args.platform, args.source, args.output, args.windows_cache)

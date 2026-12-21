@@ -32,6 +32,7 @@ LINUX_FEATURES = {
     '26d4acb81231a39fbe6036571dcaf0f58a4e178b1f152c9c00c74efff6b1a9d3':
         'c4a3594097ffb9cb4a07e6191cad667ded4e0526caa5b55d99118d9ebd27e636',
 }
+WINDOWS_LOCK = '26d4acb81231a39fbe6036571dcaf0f58a4e178b1f152c9c00c74efff6b1a9d3'
 WINDOWS_FEATURES = 'ab4523954bc9e00b70bd399e1c0ecc4ddb3ea2052ab1300c0121b89eec388558'
 # Normal/build packages in the reviewed x64 profiles, including the root.
 # See job-notebook-isolation.md and notebook-recipient-e2845a6c.md.
@@ -130,7 +131,7 @@ def windows_imports(archive, binary):
     return parser['pe_imports'](zipfile.Path(archive, binary), 0x8664)
 
 
-def check(directory, records, revision, modern):
+def check(directory, records, revision, modern, *, windows_notices=False):
     """Use authenticated candidate_receipt records. Verify new supplements only on the matching workflows."""
     import candidate_packs
 
@@ -161,6 +162,10 @@ def check(directory, records, revision, modern):
                     with candidate_packs.archive(directory, records['rust-portable-x86_64']) as portable:
                         with portable.open('immich-folder-watch-linux-x64.tar.gz') as stream:
                             extra.update(notebook_sources.linux_notices(stream, revision, compiler))
+                elif windows_notices:
+                    import notebook_windows
+                    require(notebook_windows.ARCHIVE in archive.namelist(), 'Missing Windows Notebook notices')
+                    extra.update(notebook_windows.supplements(compiler, archive.read(notebook_windows.ARCHIVE)))
             require(set(archive.namelist()) == {binary, receipt, *extra}, 'Unexpected Notebook ZIP members')
             for name, value in extra.items():
                 require(archive.read(name) == value, 'Different Notebook supplement ' + name)

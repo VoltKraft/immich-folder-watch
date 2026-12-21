@@ -162,11 +162,13 @@ def main():
     manifest = ROOT / 'docs/rust' / f'candidate-{args.revision[:8]}.sha256'
     records = verify(args.revision, manifest, args.archives, [json.loads(p.read_bytes()) for p in args.listings],
                      require_unexpired=args.require_unexpired)
-    modern = b'notebook_sources.py windows' in workflow(args.revision)
+    definition = workflow(args.revision)
+    modern = b'notebook_sources.py windows' in definition
     if modern or args.notebook_report:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import notebook_receipt
-        notebooks = notebook_receipt.check(args.archives, records, args.revision, modern)
+        notebooks = notebook_receipt.check(args.archives, records, args.revision, modern,
+                                           windows_notices=b'--windows-cache ' in definition)
     if PROJECT in records or args.project_report:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import candidate_packs
