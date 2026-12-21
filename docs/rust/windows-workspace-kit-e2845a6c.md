@@ -98,6 +98,10 @@ guest tests. The temporary archives were removed after comparison.
   remains a Linux projection. The comparison allows only the reviewed
   YAML reader change outside the target and graph fields.
 
+Use the [separate VM notice supplement](windows-vm-notices-e2845a6c.md)
+for this ZIP and the six other VM programs. Keep the original archive
+bytes and the corresponding source materials.
+
 ## Scope of the result
 
 Run the [separate VM procedure](windows-workspace-guest-e2845a6c.md)
