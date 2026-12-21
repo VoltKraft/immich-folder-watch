@@ -162,6 +162,74 @@ the managed SDK files and any use of Visual Studio, Windows SDK or
 Microsoft runtime files in the original jobs to be assessed on their
 own terms.
 
+## Historical Util runtime rights
+
+**Keep the two historical DLL conclusions at `NOASSERTION`.**
+The [original symbol comparison](../../tools/rust-qa/prototype/msi/linked-inputs.md#remaining-review)
+places MSVC 14.44.35207 and SDK 10.0.26100.0 inputs in the earlier
+WiX action. This concerns [50 installer listings](wix-operator-e2845a6c.md#historical-util-copies)
+in the Rust candidate inventory alone. Review the shipping installer
+and local builds separately. The [current pair](msi-decisions-e2845a6c.md)
+uses the Rust guard. The earlier component's compiler version gives no
+evidence of the vendor's actual edition, contract or permitted distributors.
+
+| Input or copy | What the public terms establish | Missing evidence |
+| --- | --- | --- |
+| `libucrt.lib` | Microsoft identifies the [static UCRT](https://learn.microsoft.com/en-us/cpp/c-runtime-library/crt-library-features?view=msvc-170). The [SDK list](https://learn.microsoft.com/en-us/legal/windows-sdk/redist#static-lib-files) includes unmodified libraries under `Windows Kits\10\Lib\<version>\ucrt\x64` and `arm64` for publicly released SDKs. SDK §2(a) limits delivery to linked results. | Match the vendor's actual library, path, servicing release and contributions to each action. Confirm its licensed use and the downstream conditions below. |
+| `libcmt.lib` and `libvcruntime.lib` | These are static VC startup and runtime libraries. The [Visual Studio 2022 list](https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution#visual-c-runtime-files) covers specified merge modules and unmodified files under `VC\Redist` with exclusions. It lists neither static library by name. | Establish the terms for those linked portions in the original build and for subsequent embedding in another program. A runtime installer or an SDK path for UCRT cannot establish this. |
+| `legacy_stdio_wide_specifiers.lib` | The same Visual Studio list does not name this file. | Require the actual origin and contribution. Apply the SDK directory rule only if that specific input qualifies. |
+| Util in a downstream MSI | [OSMF §4](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/OSMFEULA.txt#L38-L49) addresses onward distribution under the project's open-source license. Microsoft's third-party clauses separately allow a licensee to authorize distributors to distribute covered code as part of that licensee's applications. | Identify the application, granting party, actual permission for this distributor, included code and downstream terms. Verify embedding in the IFW installer is covered. Resolve the [WiX source obligation](wix-operator-e2845a6c.md#two-different-source-obligations) independently. |
+
+### Which conditions to verify
+
+1. Obtain the **upstream** license and distribution basis privately.
+   Under the [Community 2022](https://visualstudio.microsoft.com/license-terms/vs2022-ga-community/)
+   Distributable Code clause (§4 in its text) and
+   [Professional and Enterprise 2022](https://visualstudio.microsoft.com/license-terms/vs2022-ga-proenterprise/)
+   full-use clause (§5 in its text), verify listed code, significant
+   primary functionality and terms protecting the covered code agreed
+   to by distributors and external end users. Check the preview,
+   trademark and source restrictions. The latter edition's clause also
+   requires indemnity with an exception for claims based solely on the
+   Distributable Code. The [Build Tools](https://visualstudio.microsoft.com/license-terms/vs2022-ga-diagnosticbuildtools/)
+   dependency exception concerns building and supplies no independent
+   downstream grant here.
+2. For the [SDK terms](wix-microsoft.md#windows-sdk-and-visual-studio-rights)
+   check §2(a)(i)–(iii) independently. Include significant functionality,
+   linked results, setup integrity, consent to downstream protections,
+   valid program copyright notice, indemnity, preserved notices and
+   platform restrictions. Check the source restrictions against each
+   component. Avoid imposing further restrictions on the AGPL work.
+   A separate license for today's host cannot establish these historical
+   facts.
+3. For each architecture compare the original vendor link records,
+   hashes, paths and applicable REDIST files **on an authorized system**.
+   Use [the existing comparison](../../tools/rust-qa/prototype/msi/linked-inputs.md)
+   only with previously retained, authorized inputs. It verifies the
+   WiX library contributions and reports the Microsoft module counts.
+   It leaves exact Microsoft object matches open. Retain the actual
+   evidence and any corrective action privately. No new vendor binary
+   was obtained in this review.
+
+### Documents checked on December 21, 2026
+
+The public Microsoft pages above supplied the following English documents.
+Match the agreement in effect at the time even if a newer document has
+the same product name. From a private directory on Linux set `terms` to
+the directory containing these downloads under the names shown.
+Use GNU coreutils to compare the original document bytes.
+
+```bash
+set -euo pipefail
+cd "$terms"
+sha256sum --strict -c - <<'SUMS'
+41a207b10c8ab91d0d2f10a854715f73dca54509581692d2fe179aa3ffcb8540  Visual-Studio-2022-Community-License-EN-3-1.docx
+9c0cd52b20db9d081854c75bd1b50c75514b8f8cb09c8cad15e89d90b97b5bf3  Visual-Studio-2022-Enterprise-Professional-License-EN-2-1.docx
+2f66b86a00e8d9833789897ce23d05a4a2dbea370cf39c8c1098dbc17d0e7bdc  Visual-Studio-2022-Diagnostic-Build-Tools-Agent-License_Update-March-2024_EN-2-1.docx
+dd07eb178e00c6bba4148457fc00ff77cd4887eb521d504186fe59c9ec8bbe62  sdk_license.rtf
+SUMS
+```
+
 ## Hosted use and local reproduction
 
 Both link receipts identify GitHub-hosted `win25-vs2026` image

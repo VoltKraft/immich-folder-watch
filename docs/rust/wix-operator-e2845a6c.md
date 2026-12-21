@@ -142,7 +142,7 @@ obtained any particular ZIP.
 **Two distinct Microsoft issues remain.** For the Util action itself,
 the [linked-input comparison](../../tools/rust-qa/prototype/msi/linked-inputs.md#observed-in-the-upstream-artifacts)
 records WiX sources and contributions from DUtil and WcaUtil. Trace the
-remaining MSVC 14.44.35207 and SDK 10.0.26100.0 libraries, including
+[MSVC 14.44.35207 and SDK 10.0.26100.0 libraries](microsoft-operator-e2845a6c.md#historical-util-runtime-rights), including
 static runtime portions, to the actual applicable downstream grant.
 Keep the action at `NOASSERTION`. Separately, the full TAR includes four
 Microsoft merge DLLs and two validation databases with executable code.
