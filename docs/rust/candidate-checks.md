@@ -25,6 +25,11 @@ use `--edited` with the reviewed ZIP only. Check the four source
 notices, 40 generated values, all three credited configurations and
 the separate corrected package digest. Preserve the regular pins.
 
+Use the [extra notice and generator checks](wix-candidate-trial.md)
+only on disposable edited inputs. Verify 162 managed files on Linux
+and the 180-file comparison on the licensed Windows VM. Never use
+these packages to build a product.
+
 For builds with [named support imports](msi-operator-obligations.md#regular-packaging)
 verify the new compiler receipts and run the [native export check](msi-operator-obligations.md#native-checks-still-outstanding)
 before the installer tests. Keep each product with its own revision.

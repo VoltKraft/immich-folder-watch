@@ -172,6 +172,12 @@ version remains a private diagnostic. Keep the four source notices
 and complete change record with the edited copy. No current SDK
 distribution or remedy for prior transfers is established.
 
+The [binder edit at 572f750b](wix-candidate-trial.md) reached two
+assemblies and four layout copies. Restoring the source reproduced
+all 26 managed outputs and the credited control. Preserve the exact
+generator and scripts for the copy actually supplied. The marker
+exercise does not demonstrate recipient access or installation.
+
 ### Source copies in build instructions
 
 Include the build scripts themselves in the source review. The

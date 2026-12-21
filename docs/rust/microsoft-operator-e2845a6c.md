@@ -28,6 +28,13 @@ file match in the 161-path SDK comparison. This MIT choice applies
 only to the regenerated inputs. Keep original headers, host terms
 and object-code rights under separate review.
 
+The [162-file Linux comparison](wix-candidate-trial.md) packed the
+unchanged Microsoft MIT file and all 161 credited inputs. The earlier
+179-file and 193-file Windows maps lacked that separate file. Only
+the additional 180-file map was projected. Verify packaging and
+fixture binding in the disconnected local VM. Keep all four source
+notices with the edited sources regardless of the diagnostic result.
+
 The [thirteen Linux kits](candidate-project-receipts.md#microsoft-and-wix-files-in-these-linux-downloads)
 also carry Windows import libraries. Account for the original source
 copies separately from application payloads and tool installations.

@@ -356,6 +356,11 @@ diagnostic. Do not rely on the SDK alone to convey that notice.
 This comparison does not scan for embedded text or determine whether
 a particular API declaration is independently protectable.
 
+The [extra notice package](wix-candidate-trial.md) uses a separate
+copy at a later revision. It adds the exact MIT file and verifies
+every previous member. Its independent generator comparison changes
+and restores one source line in temporary build trees.
+
 ### Edited native diagnostic
 
 **Not run.** Use the [same isolated VM prerequisites](#native-comparison-still-required)

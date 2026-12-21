@@ -1,5 +1,29 @@
 # Project Status
 
+## WiX notice package and reversible generator edit at 572f750b
+
+**The [private Linux NuGet comparison](rust/wix-candidate-trial.md)
+retained all 161 input files and the exact windows-sys MIT notice.**
+Two packs per guest reproduced the normalized 162-entry result. The
+separate generator edit reached two assemblies and four layout files.
+Restoring the source reproduced all 26 managed outputs, 161 paths
+and five binding checks. Both Python versions agreed. The private
+`IFW-572f750b-wix-notice-trial.zip` has SHA-256
+`7261e462d94cde60b8cf1ecbf204eb487655617ad08e349932acfae7c61e65f5`.
+
+Both former Windows reports passed review. The extra 180-file
+diagnostic remains a projection pending the disconnected Windows
+VM. No change to product pins. No native build, product binding,
+independent recipient, Windows x64 or GNOME acceptance. Keep
+`e2845a6c` for local acceptance. RI-AC09 remains open for actual
+host rights, earlier use, transfers and source provision.
+
+Python 3.12 and 3.13 each ran 552 offline checks (six skipped), 827
+MSI, 11 pxfm and 22 focused checks. Windows tools ran 304 (three
+skipped), workflow checks 38 and portable checks 29. The Cloud
+check passed with existing hyper-util and egui warnings. Keep the
+offline workload and compiler warnings in the diagnostic logs.
+
 ## Edited WiX source and notice check at 7808b73a
 
 **The [private edited trial](rust/wix-candidate-rebuild.md#edited-source-and-credit-comparison)
