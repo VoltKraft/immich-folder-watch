@@ -132,6 +132,7 @@ jobs:
           cat SHA256SUMS
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: sources
         with:
           name: rust-linux-inputs-${{ matrix.label }}-${{ github.sha }}
           path: |
@@ -159,13 +160,20 @@ jobs:
           if-no-files-found: error
           retention-days: 13
 
+      - name: Include private Notebook source directions and notices
+        if: matrix.arch == 'x86_64'
+        env:
+          SOURCE_ID: ${{ steps.sources.outputs.artifact-id }}
+          SOURCE_DIGEST: ${{ steps.sources.outputs.artifact-digest }}
+        run: |
+          /usr/bin/python3 -IB tools/rust-qa/prototype/offline/notebook_sources.py linux \
+            "$OUT/portable" "$OUT/notebook"
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.arch == 'x86_64'
         with:
           name: desktop-consumer-linux-x64-${{ github.sha }}
-          path: |
-            artifacts/rust/candidate/portable/job-notebook
-            artifacts/rust/candidate/portable/consumer-compiler.json
+          path: artifacts/rust/candidate/notebook/
           if-no-files-found: error
           retention-days: 13
 

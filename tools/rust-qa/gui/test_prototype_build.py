@@ -35,15 +35,21 @@ class NotebookBuild(unittest.TestCase):
         struct.pack_into('<4sHHI', self.data, 128, b'PE\0\0', 0x8664, 1, 0)
         struct.pack_into('<H', self.data, 152, 0x20b)
 
-    def compile(self, data):
+    def compile(self, data, emitted='job-notebook.exe'):
         self.image.write_bytes(data)
         prepared = dict(self.env, CARGO_ENCODED_RUSTFLAGS='-Cdebuginfo=0')
         release = (prepared, {'linker': 'rust-lld.exe'}, [str(self.vendor), str(self.target)], None)
         with patch.object(build.windows_codegen, 'release', return_value=release) as select, \
                 patch.object(build.subprocess, 'run') as cargo:
+            path = str(self.image.with_name(emitted))
+            artifact = dict(reason='compiler-artifact', package_id='path+file:///fixture#job-notebook@0.0.0',
+                            target=dict(name='job-notebook', kind=['bin']), profile=dict(test=False),
+                            features=[], filenames=[path], executable=path)
+            cargo.return_value.stdout = (json.dumps(artifact) + '\n{"reason":"build-finished","success":true}\n').encode()
             build.compile_desktop(self.package, self.binary, self.arch, self.env, self.output, 'registry', 'commit')
             select.assert_called_once_with(self.env, target=self.arch, target_dir=self.target, gui_vendor=self.vendor)
             self.assertEqual(cargo.call_args.kwargs['env'], prepared)
+            self.assertIn('--message-format=json-render-diagnostics', cargo.call_args.args[0])
 
     def test_notebook_uses_verified_release_environment_and_records_codegen(self):
         self.compile(self.data)
@@ -51,7 +57,15 @@ class NotebookBuild(unittest.TestCase):
         receipt = json.loads((self.output / 'compiler.json').read_bytes())
         self.assertEqual(receipt['dependencies']['root'], 'job-notebook')
         self.assertEqual(receipt['codegen'], dict(linker='rust-lld.exe', coffTimestamp=0, debugDirectoryBytes=0))
-        self.assertNotIn('compilerUnits', receipt)
+        units = receipt['compilerUnits']
+        self.assertEqual(units['rootPackage'], 'job-notebook v0.0.0')
+        self.assertEqual(units['binary'], self.binary)
+        self.assertEqual(units['units'][0]['compiledFor'], [self.arch])
+
+    def test_refuse_another_compiler_output_before_staging(self):
+        with self.assertRaisesRegex(ValueError, 'unexpected executable'):
+            self.compile(self.data, emitted='other.exe')
+        self.assertFalse(self.output.exists())
 
     def test_editor_receipt_preserves_field_order(self):
         image = self.image.with_name('immich-folder-watch.exe')

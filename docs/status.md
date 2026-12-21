@@ -1,5 +1,29 @@
 # Project Status
 
+## Standalone Notebook evidence after 8a99ee18
+
+**Keep `e2845a6c` for native acceptance and RI-AC09 open.**
+The private candidate jobs now include [source directions and
+license texts](rust/notebook-downloads.md) with both x64 Notebook
+downloads. Linux checks compiled units against desktop and worker
+notices. Windows records the SDK, VC tools and imports. Independent
+delivery, Windows notice coverage and historical grants remain open.
+
+Seven original Windows Notebooks each import nine VC and 79 UCRT
+symbols. Twelve same-run MSI links used the 179-file WiX source
+build and two reference the vendor package. For the 34 Linux programs
+with late scheduled expiry, 22 original program ZIPs and four source
+kits were verified. Twelve programs and nine kits still need readback.
+The private report `IFW-8a99ee18-notebook-receipts.zip` has SHA-256
+`40f009a4dd73f1d80696cf0eeace744a474fe6b10293c3d220c18644b15882bb`.
+
+Both Python versions matched on the reports. Each ran 541 offline
+checks (six skipped), 800 MSI, 11 pxfm and 22 focused checks. The
+Windows tools ran 304 (three skipped), workflow checks 38 and portable
+checks 29. The Cloud check passed with the existing hyper-util and
+egui warnings. New hosted builds, an external recipient, native Windows
+and GNOME checks remain untested.
+
 ## Source receipts after 18d3aa6f
 
 **Keep `e2845a6c` for native acceptance and RI-AC09 open.**

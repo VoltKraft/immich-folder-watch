@@ -23,11 +23,8 @@ def compile_desktop(package, binary, target, env, output, registry_digest, revis
     directory = Path(config['source']['combined-review']['directory'])
     env, codegen, roots, _ = windows_codegen.release(
         env, target=target, target_dir=Path(env['CARGO_TARGET_DIR']), gui_vendor=directory)
-    if binary == 'job-notebook.exe':
-        subprocess.run(command, cwd=ROOT, env=env, check=True)
-    else:
-        units = portable_units.build(command, target, binary, cwd=ROOT,
-                                     env={**env, 'IFW_BUILD_REVISION': revision})
+    build_env = env if binary == 'job-notebook.exe' else {**env, 'IFW_BUILD_REVISION': revision}
+    units = portable_units.build(command, target, binary, cwd=ROOT, env=build_env)
     image = Path(env['CARGO_TARGET_DIR']) / target / 'release' / binary
     evidence = {'revision': revision, 'target': target,
                 'lockSha256': source_profile.sha(package / 'Cargo.lock'),
@@ -36,8 +33,7 @@ def compile_desktop(package, binary, target, env, output, registry_digest, revis
                 'registryReceiptSha256': registry_digest, 'executableSha256': source_profile.sha(image)}
     if binary == 'job-notebook.exe':
         evidence['dependencies'] = runpy.run_path(str(package/'graph.py'))['verify'](target, env)
-    else:
-        evidence['compilerUnits'] = units
+    evidence['compilerUnits'] = units
     evidence['codegen'] = {**codegen, **windows_codegen.verify_image(image, roots, target)}
     if binary != 'job-notebook.exe':
         shared = ROOT/'rust/desktop-tray'

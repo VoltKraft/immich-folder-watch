@@ -48,6 +48,12 @@ The [Linux](../../../.github/workflows/rust-candidate-linux.yaml) and
 jobs also compile the separate x64 programs at the exact package revision.
 Use `desktop-consumer-linux-x64-<commit>` or
 `desktop-consumer-windows-x64-<commit>` from the same run as the product.
+For the updated private candidate workflows, keep SOURCE.txt and the
+[standalone notices](../../../docs/rust/notebook-downloads.md) with each
+copy. Follow the source link while it works. Keep the matching ZIP and
+the separately verified digest. The other Windows GUI workflow and
+historical two-file downloads have different contents.
+
 Check the executable hash in the compiler record before restoring executable
 permission on a downloaded Linux copy. A native Linux checkout can add
 `--consumer` to the [package build](../prototype/flatpak/README.md#native-package-builds).
@@ -108,6 +114,10 @@ $r = Get-Content "$dir/compiler.json" -Raw | ConvertFrom-Json
 $hash = (Get-FileHash "$dir/job-notebook.exe" -Algorithm SHA256).Hash
 if ($r.revision -ne (git rev-parse HEAD) -or $r.target -ne $target -or
     $r.dependencies.root -ne 'job-notebook' -or $r.executableSha256 -ne $hash -or
+    $r.compilerUnits.binary -ne 'job-notebook.exe' -or
+    $r.compilerUnits.target -ne $target -or
+    @($r.compilerUnits.units.package | Sort-Object -Unique).Count -ne 138 -or
+    !$r.codegen.windowsSdk -or !$r.codegen.vcToolsVersion -or
     $r.codegen.linker -ne 'rust-lld.exe' -or $r.codegen.coffTimestamp -ne 0 -or
     $r.codegen.debugDirectoryBytes -ne 0) { throw 'Unexpected compiler record' }
 $hash

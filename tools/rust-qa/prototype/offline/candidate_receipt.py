@@ -155,12 +155,18 @@ def main():
     parser.add_argument('archives', type=Path)
     parser.add_argument('listings', nargs=2, type=Path)
     parser.add_argument('--project-report', type=Path, help='Also verify embedded project packs for historical runs')
+    parser.add_argument('--notebook-report', type=Path, help='Also verify historical standalone Notebook ZIPs')
     parser.add_argument('--require-unexpired', action='store_true',
                         help='Require expired=false in both fresh listings. This cannot prove access.')
     args = parser.parse_args()
     manifest = ROOT / 'docs/rust' / f'candidate-{args.revision[:8]}.sha256'
     records = verify(args.revision, manifest, args.archives, [json.loads(p.read_bytes()) for p in args.listings],
                      require_unexpired=args.require_unexpired)
+    modern = b'notebook_sources.py windows' in workflow(args.revision)
+    if modern or args.notebook_report:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import notebook_receipt
+        notebooks = notebook_receipt.check(args.archives, records, args.revision, modern)
     if PROJECT in records or args.project_report:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import candidate_packs
@@ -168,6 +174,9 @@ def main():
         if args.project_report:
             with args.project_report.open('x', encoding='utf-8', newline='\n') as stream:
                 print(json.dumps(report, indent=2, sort_keys=True), file=stream)
+    if args.notebook_report:
+        with args.notebook_report.open('x', encoding='utf-8', newline='\n') as stream:
+            print(json.dumps(notebooks, indent=2, sort_keys=True), file=stream)
     print(json.dumps(records, indent=2))
 
 

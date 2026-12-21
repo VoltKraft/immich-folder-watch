@@ -113,6 +113,12 @@ repeat still needs the licensed Windows guest. The test kept the original
 configuration for comparison, including the missing XML comment discussed
 below. Do not supply that historical configuration as a corrected source.
 
+The [seven retained transfers](notebook-downloads.md#what-the-original-transfers-show)
+pair twelve source-built link records and two vendor references with
+their respective Notebook runs. Check the original use dates against
+the operator records. A shared workflow run does not establish a
+shared host or grant.
+
 ## Two different source obligations
 
 - **Code from WiX.** Under [MS-RL §§2–3](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/LICENSE.TXT#L17-L28)

@@ -631,6 +631,27 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         check = body.index(" -IB tools/rust-qa/candidate_window.py " + platform)
         self.assertLess(check, body.index("uses: actions/upload-artifact@"))
 
+    def test_candidate_notebooks_reference_the_uploaded_sources_in_the_same_run(self):
+        for platform, source, output in (
+            ("windows", "windows-project-sources", "local-vm-inputs"),
+            ("linux", "rust-linux-inputs", "candidate"),
+        ):
+            with self.subTest(platform=platform):
+                workflow = (WORKFLOWS / f"rust-candidate-{platform}.yaml").read_text()
+                self.assertEqual(workflow.count("        id: sources\n"), 1)
+                self.assertIn("        id: sources\n        with:\n          name: " + source + "-", workflow)
+                step = "tools/rust-qa/prototype/offline/notebook_sources.py " + platform
+                upload = "name: desktop-consumer-" + platform + "-x64-"
+                self.assertLess(workflow.index("id: sources"), workflow.index(step))
+                self.assertLess(workflow.index(step), workflow.index(upload))
+                self.assertIn(f"path: artifacts/rust/{output}/notebook/", workflow.split(upload)[1].split("if-no-files")[0])
+                for key in ("id", "digest"):
+                    reference = "steps.sources.outputs.artifact-" + key
+                    if platform == "windows":
+                        self.assertIn("project_" + key + ": ${{ " + reference + " }}", workflow)
+                        reference = "needs.window.outputs.project_" + key
+                    self.assertIn("SOURCE_" + key.upper() + ": ${{ " + reference + " }}", workflow.split(step)[0])
+
     def test_candidate_programs_request_less_time_than_their_inputs(self):
         for workflow, kit, programs in (
             (WINDOWS_CANDIDATE, "windows-project-sources", [

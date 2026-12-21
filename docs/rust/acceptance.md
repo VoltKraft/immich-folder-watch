@@ -12,6 +12,10 @@ RI-AC09 remains open. Test the [early Windows download](../../tools/rust-qa/prot
 from historical source access, actual recipient rebuilds and native checks.
 There is no new paired package or hosted private receipt.
 
+Verify the [standalone x64 test programs](notebook-downloads.md)
+separately from both MSIs. Historical Windows compiler imports and
+Linux companion texts do not establish recipient delivery.
+
 ## Experimental ARM64 builds
 
 The user's decision of 2026-12-12 applies to every work package and

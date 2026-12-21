@@ -31,7 +31,7 @@ def command(root, bindings, cwd, argv):
 
 
 def compile(cache, work, source, target_dir, registry, source_inputs, options, revision, *, programs, consumer=False,
-            units=None):
+            units=None, consumer_units=None):
     origin = cache / 'gui-noble-native'
     archive = origin / 'ubuntu-base-24.04.5-amd64.tar.gz'
     packages = origin / 'root/var/cache/apt/compiler'
@@ -77,6 +77,8 @@ def compile(cache, work, source, target_dir, registry, source_inputs, options, r
                            '--config', 'patch.crates-io.epaint.path="/gui-text/epaint"'])
         if units is not None and manifest == 'rust/desktop/Cargo.toml':
             units['immich-folder-watch'] = portable_units.build(desktop, 'x86_64-unknown-linux-gnu', 'immich-folder-watch')
+        elif consumer_units is not None and manifest == 'tools/rust-qa/desktop-consumer/Cargo.toml':
+            consumer_units.update(portable_units.build(desktop, 'x86_64-unknown-linux-gnu', 'job-notebook'))
         else:
             subprocess.run(desktop, check=True)
     worker_bins = []

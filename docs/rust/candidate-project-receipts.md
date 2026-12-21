@@ -6,6 +6,10 @@ and what the service listed. They cannot establish who had access,
 the terms of a transfer, who built the programs or a right to redistribute
 anything. Keep the underlying downloads, account records and reports private.
 
+Check the [standalone Notebook records](notebook-downloads.md)
+separately. The 27 original Linux ZIPs in that additional readback
+include material from outside the seven transfers below.
+
 ## Which copies need attention
 
 The [Linux timing check](../../tools/rust-qa/prototype/offline/linux_source_clocks.py)

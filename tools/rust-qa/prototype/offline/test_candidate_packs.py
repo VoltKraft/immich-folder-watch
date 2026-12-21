@@ -127,6 +127,14 @@ class CandidatePacks(unittest.TestCase):
             receipt.main()
             self.assertEqual(set(json.loads(output.getvalue())), receipt.WINDOWS | receipt.LINUX)
         self.assertEqual(len(json.loads(report.read_bytes())['sources']), 4)
+        # A modern pair must fail before emitting even a basic receipt if a supplement is absent.
+        with patch.object(receipt, 'workflow', return_value=b'name: windows-project-sources- notebook_sources.py windows'), \
+                patch.object(sys, 'argv', command[:-2]), patch.object(sys, 'stdout', io.StringIO()) as output, \
+                patch('notebook_receipt.check', side_effect=ValueError('bad supplement')) as check:
+            with self.assertRaisesRegex(ValueError, 'bad supplement'):
+                receipt.main()
+            self.assertTrue(check.call_args.args[-1])
+            self.assertEqual(output.getvalue(), '')
         with patch.object(sys, 'argv', command[:-2]), patch.object(audit, 'audit', side_effect=ValueError('bad pack')), \
                 patch.object(sys, 'stdout', io.StringIO()) as output:
             with self.assertRaisesRegex(ValueError, 'bad pack'):

@@ -95,9 +95,13 @@ def build(args, source, work, revision, env):
     for unit, _ in programs:
         (args.target_dir / unit).mkdir(exist_ok=True)
     units = {} if not args.host_only and (qa / 'prototype/portable_units.py').is_file() else None
+    # Older revisions already recorded desktop and worker units but their
+    # separately hashed Notebook receipt predates the source supplement.
+    consumer_units = {} if args.consumer and (qa / 'prototype/offline/notebook_sources.py').is_file() else None
     if args.ubuntu:
         system = ubuntu_build.compile(CACHE, work, source, args.target_dir, registry, inputs, options, revision,
-                                      programs=programs, consumer=args.consumer, units=units)
+                                      programs=programs, consumer=args.consumer, units=units,
+                                      consumer_units=consumer_units)
     else:
         # Panic locations include the absolute path of each Cargo directory
         # source, including the randomly named staging directory. Keep both
@@ -112,7 +116,11 @@ def build(args, source, work, revision, env):
         if args.consumer:
             notebook = desktop.copy()
             notebook[notebook.index('--manifest-path') + 1] = str(qa / 'desktop-consumer/Cargo.toml')
-            run(notebook, source, {**env, 'CARGO_TARGET_DIR': str(args.target_dir / 'desktop')})
+            notebook_env = {**env, 'CARGO_TARGET_DIR': str(args.target_dir / 'desktop')}
+            if consumer_units is None:
+                run(notebook, source, notebook_env)
+            else:
+                consumer_units = portable_units.build(notebook, target, 'job-notebook', cwd=source, env=notebook_env)
         worker = [cargo, 'build', *options, '-p', 'immich-folder-watch', '--bin', 'immich-folder-watch-worker']
         for (unit, name), cmd, cwd in zip(programs, [desktop, worker], [source, rust], strict=True):
             build_env = {**env, 'CARGO_TARGET_DIR': str(args.target_dir / unit)}
@@ -164,6 +172,8 @@ def build(args, source, work, revision, env):
                     'compiler': receipt['compiler'], 'sources': inputs, 'executableSha256': sha(path),
                     'lockSha256': sha(source/'tools/rust-qa/desktop-consumer/Cargo.lock'),
                     'dependencies': consumer_graph}
+        if consumer_units is not None:
+            consumer['compilerUnits'] = consumer_units
         (work/'consumer-compiler.json').write_text(json.dumps(consumer, indent=2)+'\n', encoding='utf-8')
     (work / 'compiler.json').write_text(json.dumps(receipt, indent=2) + '\n', encoding='utf-8')
     return receipt

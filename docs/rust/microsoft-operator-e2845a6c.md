@@ -217,6 +217,11 @@ VC runtime even though their alternative cross-builds do not. Include
 the Windows SDK import libraries and message tools used in run 90.
 Keep both failed revisions outside product acceptance.
 
+All [seven retained Windows Notebook downloads](notebook-downloads.md#what-the-original-transfers-show)
+have the same VC and UCRT import sets. The Visual Studio records for
+twelve MSI link jobs identify their hosts. Obtain the actual compiler
+job assignment and rights separately for each test executable.
+
 ### Replacement check for Job Notebook
 
 The [separate Windows Notebook trial](windows-notebook-e2845a6c.md)
