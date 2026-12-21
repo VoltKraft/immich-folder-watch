@@ -19,7 +19,11 @@ The [disconnected WiX rehearsal](wix-upstream-e2845a6c.md) removes
 the need for the producer's text selection ZIPs. An [anonymous
 rehearsal](wix-upstream-e2845a6c.md#anonymous-retrieval-rehearsal)
 confirmed access to all 38 recipe files from this Cloud. It covers both source
-sets and the alternative native helper. The original SDK, recipient's
+sets and the alternative native helper. A [second rehearsal](wix-net10-e2845a6c.md#anonymous-rehearsal)
+added three files and the .NET SDK. For the alternative keep the
+[30 runtime source mappings](wix-runtime-e2845a6c.md) with the actual
+helper recipe. The diagnostic ZIP alone omits installed headers and
+build machinery. The original SDK, recipient's
 rights to [managed build inputs](wix-nuget-e2845a6c.md#service-and-package-terms)
 and independent product rebuild still need separate evidence.
 

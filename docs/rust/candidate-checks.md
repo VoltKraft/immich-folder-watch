@@ -38,7 +38,9 @@ and [three private trial folders](source-duties-e2845a6c.md#separate-the-three-x
 for [Windows](windows-filtered-e2845a6c.md), [Linux](linux-recipient-e2845a6c.md#standalone-filtered-reconstruction)
 and [WiX](wix-recipient-e2845a6c.md#restore-the-compiler-trial-without-an-observer-checkout).
 Recreate [both WiX text selections and the native helper](wix-upstream-e2845a6c.md#run-disconnected)
-without a prepared kit. Verify [package acquisition and authority](wix-nuget-e2845a6c.md#service-and-package-terms)
+without a prepared kit. Save the native receipt and [recompile all 30
+external objects](wix-runtime-e2845a6c.md#what-the-recipient-needs).
+Compare both hashes and retain the header evidence separately. Verify [package acquisition and authority](wix-nuget-e2845a6c.md#service-and-package-terms)
 before a managed build. Record [independent access](wix-upstream-e2845a6c.md#evidence-still-needed).
 Check the [21 support DLLs](wix-mingw-e2845a6c.md#compare-the-21-support-dlls)
 against the original compiler and the LLVM-MinGW build with Windows

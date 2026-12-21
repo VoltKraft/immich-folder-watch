@@ -46,13 +46,41 @@ are absent. Earlier acquisitions and rights remain separate.
   recipients with the original sources nor settles the [past access
   windows](source-duties-e2845a6c.md#who-could-obtain-a-copy).
 
+A [runtime source check](wix-runtime-e2845a6c.md) reproduced all
+30 non-WiX objects in the alternative helper twice. For the 703
+compiled C# paths, 699 carry the same MS-RL header. SimpleJson carries
+the Outercurve credit and a separate MIT notice. Three lack individual
+headers under `src/` in the original tree.
+
+- `api/wix/WixToolset.Data/IntermediateLevels.cs`
+- `api/wix/WixToolset.Data/WindowsInstaller/IntermediateLevels.cs`
+- `wix/WixToolset.Core.WindowsInstaller/Decompile/Names.cs`
+
+The [project MS-RL text](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/LICENSE.TXT)
+was the only ancestor license found for these paths. Use this as
+project-level evidence for the three files and preserve the originals.
+No individual copyright has been inferred.
+
+## Anonymous rehearsal
+
+On December 21, 2026, a separate agent in the same Cloud retrieved
+the [a37a165f instructions](https://github.com/VoltKraft/immich-folder-watch/blob/a37a165f2d8576b2e7eff5d9d5733efa1ed4ffd5/docs/rust/wix-net10-e2845a6c.md),
+both source lists and all 41 files plus four original inputs through
+the normal proxy without authentication. The disconnected trial used
+a fresh home and no producer cache. Both earlier selections, the helper,
+the managed ZIP, all 2,604 checksum rows and the 12-file compiler
+inventory verified. It did not cover the later runtime check, actual
+product builds or access from outside this Cloud.
+
 ## Repeat from original inputs
 
 Use a private Linux x64 workspace with at least 3 GiB free, Python 3.13,
 Bash and GNU tools. Use the [upstream preparation](wix-upstream-e2845a6c.md#prepare-on-linux-x64)
 including LLVM-MinGW. Obtain the [official Linux tarball](https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.401/dotnet-sdk-10.0.401-linux-x64.tar.gz)
 as `$area/dotnet.tar.gz`. From the same LF review checkout add three
-files to the 38 already checked. Do this before disconnecting.
+files to the 38 already checked. The first preparation ends in
+`$area`. Return to the review checkout before this block, keeping
+`$area` set. Do this before disconnecting.
 
 ```bash
 set -euo pipefail
@@ -63,6 +91,7 @@ f0f8c0742f5bfa41c5f0ed593a5006e945f7bdfa6bc4b3ff67d8bc0e897ed229  Prototype.wxs
 f85f13fd4c46430cb9adcb869a561bc79c077737827ba3fc0704f03adb5f683f  NativeEventLog.wxs
 SUMS
 cp "$m"/{wix_net10.py,Prototype.wxs,NativeEventLog.wxs} "$area/project/$m/"
+cd "$area"
 ```
 
 Run [both offline steps](wix-upstream-e2845a6c.md#run-disconnected)
@@ -126,7 +155,10 @@ a short private ASCII temp path, a clean observer checkout and the
 authorized [Windows x64 SDK 10.0.401](https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.401/dotnet-sdk-10.0.401-win-x64.zip)
 with .NET 10.0.12. Verify the SDK archive against SHA-512
 `24b670ad3d923bfcf47df6c3b034152398b42f6dbc388e10d783aee1cfb5e5817d399fc0ae2a12cfa822a55e61d34830ccb15c50ef6efee437ab874bb7c79430`.
-Use absolute paths for `$dotnet` (its extracted root), `$zip`
+The static ZIP comparison found all 167 Windows reference files
+byte-identical to Linux. The platform compilers differ and have separate
+pins. Use absolute paths for `$sdkZip` (the original Windows archive),
+`$dotnet` (its verified extracted root), `$zip`
 (`both/cli.zip`), `$helper` (`native/wixnative.exe`) and `$out`
 (a new directory). Use only the operator's own verified inputs.
 No Visual Studio, separate Windows development kit or NuGet restore
@@ -138,6 +170,11 @@ $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = '1'
 $env:DOTNET_NOLOGO = '1'
 $m = 'tools/rust-qa/prototype/msi'
+if ((Get-FileHash -LiteralPath $sdkZip -Algorithm SHA512).Hash -ne
+    '24b670ad3d923bfcf47df6c3b034152398b42f6dbc388e10d783aee1cfb5e5817d399fc0ae2a12cfa822a55e61d34830ccb15c50ef6efee437ab874bb7c79430') {
+    throw 'Wrong Windows SDK archive'
+}
+$env:DOTNET_ROOT = $dotnet
 New-Item -ItemType Directory -Path $out | Out-Null
 $env:DOTNET_CLI_HOME = $out
 py -3.13 -IB -m unittest discover -s $m -p test_wix_net10.py
@@ -147,6 +184,10 @@ foreach ($step in 'library','binding') {
     if ($step -eq 'binding') { $options += '--bind-fixtures' }
     $json = py -3.13 -IB "$m/wix_net10.py" $zip $helper $dotnet --private-sources "$out/$step.zip" @options
     if ($LASTEXITCODE) { throw "Compiler trial failed at $step" }
+    if ((Get-FileHash -LiteralPath "$out/$step.zip" -Algorithm SHA256).Hash -ne
+        'edb59e4eb15cdba1d486a10f0d4caf31302e5c3fad02659352e2b35846dcca3d') {
+        throw 'Changed Windows source ZIP'
+    }
     $r = $json | ConvertFrom-Json -AsHashtable
     if ($r.compilerSha256 -ne '09d8109002777f84fab9513f92bfa3edbe5e72495b0f4a10f169a32f4ad64fb5' -or
         $r.cliFiles.Count -ne 12 -or $r.diagnosticCoreSha256 -or $r.texts -ne 708 -or

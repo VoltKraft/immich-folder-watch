@@ -1,5 +1,38 @@
 # Project Status
 
+## WiX helper runtime sources and .NET 10 recipient trial
+
+**All [30 external runtime objects](rust/wix-runtime-e2845a6c.md) in
+the alternative x64 helper rebuilt byte for byte.** Both disconnected
+builds matched the original inputs, including debug data. The second
+succeeded without the contents of seven headers. The report traces
+374 inputs including 337 installed headers. Preserve the notices and
+review any actual header copies separately.
+
+An [anonymous trial](rust/wix-net10-e2845a6c.md#anonymous-rehearsal)
+by a separate agent in this Cloud reproduced the alternative compiler
+from 41 project files and four public inputs. All 2,604 source manifest
+rows and the 12-file inventory verified. A separate static comparison
+matched all 167 .NET reference DLLs between Linux and Windows x64.
+Keep the distinct compiler hashes. All nine entries in the private
+`IFW-e2845a6c-wix-runtime-evidence.zip` passed readback.
+SHA-256 is `539055c29d4849cecab8b58e3c84def6eb375c85590b6bbe6e32f88793f3a3ef`.
+
+The Cloud check, 29 portable regressions, 34 workflow guards and
+PowerShell syntax passed. Python 3.12 and 3.13 each passed 576 MSI
+tests and ran 417 offline tests with six skips. All eleven additional
+pxfm tests passed on both. Four historical Linux checks and three
+of 289 Windows host checks still lacked inputs.
+
+**Not run** were the full Rust suite, an external recipient rebuild,
+[Windows execution and binding](rust/wix-net10-e2845a6c.md#windows-x64-still-required),
+product builds and [native x64 acceptance](rust/candidate-e2845a6c.md).
+The 179-file product SDK and `e2845a6c` packages are unchanged.
+[Prior WiX use](rust/wix-operator-e2845a6c.md#evidence-only-the-operator-can-supply),
+[Microsoft entitlement](rust/wix-microsoft.md#windows-sdk-and-visual-studio-rights)
+and [past source access](rust/source-duties-e2845a6c.md#who-could-obtain-a-copy)
+still require operator records. No distribution approval.
+
 ## WiX .NET 10 experiment and anonymous retrieval
 
 **The [direct .NET 10 trial](rust/wix-net10-e2845a6c.md) built

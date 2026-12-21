@@ -59,8 +59,9 @@ redistribution rights.
 | 9 from `libmsvcrt.a` | This is the LLVM-MinGW UCRT archive at SHA-256 `55e5a0ed31e0664e8e9076466b98255b531d4adcb117ff84bbaae6dfcc6d2e0e`. In the [same runtime revision](https://github.com/mingw-w64/mingw-w64/tree/6bbf64ca2c67b4571e8bd46024f6cdfe2f9c4875/mingw-w64-crt) the additional `misc/__p___winitenv.c`, `misc/__winitenv.c`, `misc/ucrt__wgetmainargs.c` and `stdio/ucrt__vsnprintf.c` and `stdio/ucrt__vsnwprintf.c` all carry explicit public domain dedications. Keep the disclaimer. |
 | 1 LLVM compiler-rt | [chkstk.S](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/compiler-rt/lib/builtins/x86_64/chkstk.S) identifies Apache-2.0 WITH LLVM-exception. Retain the [full terms](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/compiler-rt/LICENSE.TXT), source credits and applicable notices. |
 
-This maps the observed names to the upstream sources. It does not
-recompile those libraries or resolve all inlined headers. Keep the
+The [runtime reconstruction](wix-runtime-e2845a6c.md) reproduced all 30
+external objects from the mapped sources. Whole libraries and the
+extent of inline header use remain outside that check. Keep the
 tool on an authorized build host. For any proposed distribution of
 the tool, provide the source for every file containing WiX code with
 MS-RL, including the actual changes, and address all linked inputs.

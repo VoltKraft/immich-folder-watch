@@ -14,7 +14,12 @@ open.
 For a future direct build the [native cross-build](wix-mingw-e2845a6c.md)
 removes the need for MSVC and the Windows SDK for `wixnative.exe`.
 The [separate managed trial](wix-nuget-e2845a6c.md) also replaces
-the 19 Windows SDK copies with NuGet inputs. Its runtime behavior
+the 19 Windows SDK copies with NuGet inputs. The [direct .NET 10
+trial](wix-net10-e2845a6c.md) also avoids those packages. It still
+requires an authorized .NET SDK. The [30 reproduced runtime objects](wix-runtime-e2845a6c.md)
+belong to the alternative helper. The nine `libmsvcrt.a` members
+matched MinGW sources. This says nothing about rights to supply
+Windows system DLLs or earlier Microsoft tools. Windows behavior
 and the two product links remain untested. No operator
 entitlement, original compiler qualification or product digest changed.
 
