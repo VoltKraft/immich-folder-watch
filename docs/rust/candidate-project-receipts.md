@@ -295,3 +295,128 @@ The 23-file comparison passed on synthetic inputs. The import restored
 the real `18d3aa6f` tree from a locally packaged ZIP with a synthetic
 receipt. No private hosted 23-file run, recipient account, native
 Windows installation or GNOME acceptance was exercised.
+
+## Verify both MSI downloads and the x64 recipe
+
+For products including `dabdd611` the [Windows workflow](../../.github/workflows/rust-candidate-windows.yaml)
+stages `SOURCE.txt` and the committed `LICENSE` next to each MSI before
+uploading `windows-linked-<arch>`. It checks them again before inventory.
+Each final `private-rust-msi-*` ZIP carries both unchanged, along with
+the companion and a seven-entry `SHA256SUMS`. Keep intermediate downloads
+even if inventory fails. These files are outside the installer. Preserve
+them with the download and verify access separately for an extracted MSI.
+
+Run [the full import](#verify-a-new-private-candidate) from a trusted
+full-history observer. At this workflow revision the [reader](../../tools/rust-qa/prototype/offline/candidate_msi_source.py)
+checks both architectures even without `--project-report`. Require
+identical build, SDK, host, installer, license and directions across
+both stages for each architecture. Check the original run ID, source
+artifact ID and ZIP hash and independently recompute the first-parent
+count. The [project report](../../tools/rust-qa/prototype/offline/candidate_receipt.py)
+also records both outer payload digests. Earlier workflows have no
+`installers` block. Keep their original readers and controls.
+
+On the Linux observer, continue in the same shell after a successful
+import. For the new x64 test copy only the verified project pack,
+project report, original outer payload ZIP and final `build.json`
+to a private directory. Compare every digest before sending and
+authenticate the revision and report SHA-256 separately to the recipient.
+
+```bash
+handoff=$area/recipe
+mkdir "$handoff"
+cp "$area/early/project.pack" "$area/projects.json" "$handoff/"
+cp "$archives/windows-payload-x64-$revision.zip" "$handoff/payload.zip"
+unzip -p "$archives/private-rust-msi-x64-$revision.zip" build.json > "$handoff/build.json"
+(cd "$handoff" && sha256sum project.pack projects.json payload.zip build.json)
+git --no-replace-objects rev-list --first-parent --count "$revision"
+```
+
+This subset tests the recipe. A recipient also needs the actual MSI,
+complete corresponding sources and independent tools for a full trial.
+Repeat the [application builds](windows-project-recovery.md#rebuild-two-windows-x64-applications)
+and compare each inner program against the verified payload. Check
+both stages' `SOURCE.txt` using the recipient account while programs
+are available. Keep originals and the separately generated files apart.
+
+### Offline x64 comparison
+
+**New product and Windows binding not run.** On a clean disposable
+Linux x64 guest with Git and Python 3.13, disconnect networking.
+Start in the four-file directory. Set `revision` and `report_sha256`
+from the independent channel, using full lowercase hex values.
+Verify the pack before executing restored code.
+
+```bash
+set -euo pipefail
+umask 077
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+[[ $revision =~ ^[a-f0-9]{40}$ && $report_sha256 =~ ^[a-f0-9]{64}$ ]]
+printf '%s  projects.json\n' "$report_sha256" | sha256sum --strict -c -
+python3.13 -IB - "$revision" <<'PY'
+import hashlib, json, pathlib, sys
+data = json.loads(pathlib.Path('projects.json').read_bytes())
+pin = data['sources']['windows-project-sources']['sha256']['project.pack']
+with open('project.pack', 'rb') as f:
+    if data['revision'] != sys.argv[1] or hashlib.file_digest(f, 'sha256').hexdigest() != pin:
+        raise SystemExit('Different product or pack')
+PY
+mkdir recipe
+git init -q --template= recipe
+cd recipe
+printf '%s\n' "$revision" > .git/shallow
+git index-pack --stdin < ../project.pack
+git -c core.autocrlf=false checkout -q --detach "$revision"
+git fsck --full --no-dangling
+python3.13 -IB tools/rust-qa/prototype/msi/recipient_candidate.py "$revision" \
+    ../projects.json ../payload.zip ../build.json --report-sha256 "$report_sha256"
+```
+
+Expect `recipeMatched=true`, `rebuilt=false` and the verified version,
+tree, package code and installer expectation. The [version provider](../../tools/rust-qa/prototype/msi/recipient_candidate.py)
+uses only the separately checked build number in place of Git history.
+It recalculates product and package identifiers with the unchanged
+builder and normalizes Windows XML through the existing recipe reader.
+
+### Disconnected Windows x64 binding
+
+**Not run.** Use a fresh copy of the four files on short local NTFS
+paths, an authorized x64 Windows VM, Git, 64-bit Python 3.13 and
+PowerShell 7.4 or newer. Disable all guest adapters. Prepare [native
+Rust](windows-recipient-e2845a6c.md#prepare-native-rust-from-two-public-files)
+and the [matching 179-file SDK](wix-candidate-rebuild.md#native-comparison-still-required)
+from the current candidate. Keep the diagnostic SDK separate.
+Use the [verified host session](wix-vs-inputs.md#windows-guest)
+without a developer prompt and allow space for a second Rust tree.
+Set `$rust` to the verified Rust root and `$sdk` to the absolute path
+to `private.nupkg`. From the four-file directory set `$revision` and
+`$reportSha256` independently as above. Use an isolated profile.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+if ($revision -cnotmatch '^[a-f0-9]{40}$' -or $reportSha256 -cnotmatch '^[a-f0-9]{64}$') { throw 'Missing pins' }
+if ((Get-FileHash projects.json).Hash -ne $reportSha256) { throw 'Different report' }
+$data = Get-Content projects.json -Raw | ConvertFrom-Json
+$pack = $data.sources.'windows-project-sources'.sha256.'project.pack'
+if ($data.revision -ne $revision -or (Get-FileHash project.pack).Hash -ne $pack) { throw 'Wrong project' }
+if ((Get-FileHash $sdk).Hash -ne '2e82a559aa68abc79d296e0640f0c284ca95f887e24b5356b80d9a4e451e9ce0') { throw 'Different SDK' }
+New-Item -ItemType Directory native | Out-Null
+git init -q --template= native
+Set-Location native
+Set-Content .git/shallow -Value ($revision + "`n") -NoNewline -Encoding ascii
+cmd.exe /d /c 'git index-pack --stdin < ..\project.pack'
+git -c core.autocrlf=false -c core.longpaths=true checkout -q --detach $revision
+git fsck --full --no-dangling
+py -3.13 -IB tools/rust-qa/prototype/msi/recipient_candidate.py $revision `
+    ../projects.json ../payload.zip ../build.json --report-sha256 $reportSha256 `
+    --rebuild $rust $sdk ../linked
+if ((Get-FileHash ../linked/prototype.msi).Hash -ne $data.installers.x64.msiSha256) { throw 'Different MSI' }
+if ((Get-FileHash ../linked/build.json).Hash -ne $data.installers.x64.buildSha256) { throw 'Different build' }
+Get-FileHash ../linked/prototype.msi, ../linked/build.json
+```
+
+Require `rebuilt=true`, two matching links and exact receipt and MSI
+hashes. Retain the output, warnings, failures and original downloaded
+MSI hash privately. The comparison never installs the MSI. Run the
+[separate acceptance tests](candidate-checks.md) on fresh snapshots.

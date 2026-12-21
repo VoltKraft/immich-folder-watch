@@ -8,6 +8,11 @@ This record owns the evidence matrix. A planned test, compiled artifact or exist
 C# test name does not establish a Rust/native pass. Only synthetic isolated data
 is permitted. The C# oracle is development tooling, never a candidate runtime.
 
+RI-AC09 remains open after the [public retrieval trial](public-project-dabdd611.md).
+Both private MSI stages have synthetic source checks and an x64 recipe
+control. The [new native binding](candidate-project-receipts.md#disconnected-windows-x64-binding),
+actual recipient evidence and grants are outstanding.
+
 **Package qualification must restart.** The [two recovery fixes](recovery-9694c2ee.md)
 are required on both x64 platforms. The following `e2845a6c` table and
 ARM64 results describe the historical packages only. Repeat RI-AC01

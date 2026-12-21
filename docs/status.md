@@ -1,5 +1,24 @@
 # Project Status
 
+## Source access and private installer checks
+
+Two [anonymous single-commit trials](rust/public-project-dabdd611.md)
+at `dabdd611` reproduced all six project files from the full observer.
+The offline build matched both TARs, both MSVC notice archives and
+161 managed WiX paths. The operator verified eight windows-rs imports,
+both license texts and the WiX terms. Keep the 15-file private report
+`IFW-dabdd611-public-project.zip` with SHA-256
+`a8530ee1b99bc6c62e7926daa7c07eb30d4c0b3ea4d36fdc07c2d2797138dfeb`.
+
+Both Windows architectures now stage the source directions and license
+with the intermediate and final MSI. The [recipient procedure](rust/candidate-project-receipts.md#verify-both-msi-downloads-and-the-x64-recipe)
+checks the full-history build number and supports the x64 recipe in a
+one-commit checkout. The historical control reproduced the original
+package code with a synthetic report. The public workflow skipped the
+private build. **No new MSI or release candidate.** Operator grants,
+source delivery, an independent recipient, 18 native WiX paths and
+the paired package and native x64 checks remain open.
+
 ## Offline source and operator checks for the corrected product
 
 At `dd4b966d` the [single-commit check](rust/recovery-9694c2ee.md#restore-the-updated-readers-without-an-overlay)

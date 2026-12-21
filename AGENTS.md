@@ -224,6 +224,12 @@ For [source receipts](docs/rust/candidate-project-receipts.md) keep both
 raw service listings and use the exact workflow revision. Check the
 Linux architecture, program windows and all embedded project packs.
 Keep the original ZIPs, receipts and private operator records outside Git.
+For the [single-commit trial](docs/rust/public-project-dabdd611.md)
+keep anonymous recovery distinct from authenticated ZIP delivery.
+Verify [both MSI download stages](docs/rust/candidate-project-receipts.md#verify-both-msi-downloads-and-the-x64-recipe)
+and recompute the version from full history before using the report
+in an isolated one-commit guest. Keep the regular builder unchanged.
+Run native binding only on the licensed disconnected Windows x64 VM.
 For the [regular Linux archive](docs/rust/linux-recovery-9694c2ee.md)
 compare both workflow TAR pins and keep the 14-change trial separate.
 Relink the editor and Notebook in a disposable build cache. Check the

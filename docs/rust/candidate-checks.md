@@ -2,13 +2,19 @@
 
 **Pending on both native systems.** Start with the [new product
 requirements](recovery-9694c2ee.md). Keep revision-specific commands
-and digests below with their original controls. Use observer `af6eac54` or a
+and digests below with their original controls. Use observer `dabdd611` or a
 reviewed descendant. Record the observer and product commits separately.
 Verify the [complete private downloads](candidate-project-receipts.md#verify-a-new-private-candidate)
 and both source archive pins first. Use the [Debian trial](linux-recovery-9694c2ee.md)
 for comparison only. The standalone [MSVC desktop](../../tools/rust-qa/prototype/offline/desktop-gui.md)
 and [Notebook](notebook-downloads.md#separate-windows-x64-gui-download)
 have their own download checks. No native results are inferred from them.
+
+For products containing `dabdd611` use the [MSI source and version checks](candidate-project-receipts.md#verify-both-msi-downloads-and-the-x64-recipe)
+on both downloads and repeat the x64 binding in the licensed VM.
+Compare the original and the [regenerated project](public-project-dabdd611.md).
+Record actual access by an independent person separately. Keep the
+native installer and signed desktop tests pending until performed.
 
 Before the [Windows VM](candidate-e2845a6c.md#windows-x64) and
 [signed GNOME update](#signed-update-at-e2845a6c), run these synthetic
