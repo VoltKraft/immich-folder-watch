@@ -48,8 +48,9 @@ support. Keep the [NuGet compiler trial](wix-nuget-e2845a6c.md)
 and its [Windows binding checks](wix-nuget-e2845a6c.md#windows-binding-still-required)
 separate. For the [direct .NET 10 variant](wix-net10-e2845a6c.md)
 repeat the [VM library and binding checks](wix-net10-e2845a6c.md#windows-x64-still-required)
-without a NuGet restore. The product packages still require their
-original compiler.
+without a NuGet restore. Separately [rebuild from editable inputs](wix-edit-e2845a6c.md#rebuild-without-producer-binaries)
+on Linux. Keep both modified outputs outside package builds. The
+product packages still require their original compiler.
 Repeat the [SQLite bootstrap reconstruction](sqlite-helpers-e2845a6c.md#repeat-the-private-trial)
 with [separate helpers](sqlite-helpers-e2845a6c.md#separate-sqlite-helper-downloads)
 and the [filtered build and refusal controls](sqlite-variant-e2845a6c.md).

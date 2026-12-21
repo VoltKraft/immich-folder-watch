@@ -20,7 +20,9 @@ omits the extension cache and all 23 packages. Preserve the [native
 runtime notices](wix-runtime-e2845a6c.md#source-and-license-boundaries)
 and the [managed source grants](wix-net10-e2845a6c.md#inputs-and-obligations)
 with any authorized transfer of covered material. Its Windows behavior
-remains untested. No trial authorizes shipping the tools.
+remains untested. The [offline modification trial](wix-edit-e2845a6c.md#scope-of-the-source-evidence)
+paired the adapted texts with an editable recipe and retained the
+project and WiX terms separately. No trial authorizes shipping the tools.
 
 The [upstream reconstruction](wix-upstream-e2845a6c.md) now reproduces
 both text ZIPs from public inputs and pinned recipes without requiring

@@ -1,5 +1,35 @@
 # Project Status
 
+## WiX compiler rebuilt and changed offline
+
+**The [standalone build](rust/wix-edit-e2845a6c.md) reproduced the
+experimental 12-file .NET 10 compiler from 856 manifest entries and
+two toolchains.** No checkout, prebuilt WiX component or upstream
+WiX archive was mounted during compilation. Two deliberate edits
+changed only `wix.dll` and `wixnative.exe`. The new managed flag
+ran successfully. The native string changed in the binary.
+
+A [separate agent](rust/wix-edit-e2845a6c.md#separate-recipient-trial)
+in the same Cloud verified the inputs and reproduced the original
+report. It independently added a runtime query. The unmodified CLI
+rejected the flag and the modified one reported .NET 10.0.12 on x64.
+Only `wix.dll` changed. All eleven entries of the private
+`IFW-e2845a6c-wix-edit-evidence.zip` passed readback.
+SHA-256 is `829d9fc5f8b53cad63d52d387d8d42f0c75baa060fa7794da7ddf41950228e81`.
+
+Python 3.12 and 3.13 each passed 582 MSI tests and eleven separate
+pxfm checks and ran 417 offline tests with six skips. Four historical
+Linux checks and three of 289 Windows host checks lacked inputs.
+The Cloud check, 29 portable regressions and 34 workflow tests passed.
+
+**Not run** were the full Rust suite, Windows execution and binding,
+an external recipient product rebuild, installation and [both native
+x64 acceptance runs](rust/candidate-e2845a6c.md). The product remains
+`e2845a6c` with its original 179-file SDK. Keep the [operator records](rust/wix-operator-e2845a6c.md#evidence-only-the-operator-can-supply),
+[Microsoft terms](rust/wix-microsoft.md) and [historical source
+access](rust/source-duties-e2845a6c.md) separate. No product build,
+transfer of the source tree, publication, merge or tag.
+
 ## WiX helper runtime sources and .NET 10 recipient trial
 
 **All [30 external runtime objects](rust/wix-runtime-e2845a6c.md) in

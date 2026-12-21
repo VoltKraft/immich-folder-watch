@@ -147,6 +147,10 @@ and its sequencing. The normalized hashes remove only the random
 library ID and verified source paths. They cover the remaining fields
 and line numbers. The Linux trial never invokes the Windows helper.
 
+For a second Linux trial, [rebuild from these texts and change the
+compiler](wix-edit-e2845a6c.md) without the original helper or ZIPs.
+The VM controls below still use the original verified inputs.
+
 ## Windows x64 still required
 
 **Not run.** Use the owner's disposable, disconnected and licensed

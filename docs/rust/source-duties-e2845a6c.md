@@ -23,7 +23,11 @@ sets and the alternative native helper. A [second rehearsal](wix-net10-e2845a6c.
 added three files and the .NET SDK. For the alternative keep the
 [30 runtime source mappings](wix-runtime-e2845a6c.md) with the actual
 helper recipe. The diagnostic ZIP alone omits installed headers and
-build machinery. The original SDK, recipient's
+build machinery. The [standalone source trial](wix-edit-e2845a6c.md)
+checks that the alternative compiler can be built and changed without
+the original archives. It uses a locally prepared tree. Preserve the
+build recipe and both toolchain requirements with those texts.
+The original SDK, recipient's
 rights to [managed build inputs](wix-nuget-e2845a6c.md#service-and-package-terms)
 and independent product rebuild still need separate evidence.
 
