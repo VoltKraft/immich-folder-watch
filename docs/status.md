@@ -1,5 +1,36 @@
 # Project Status
 
+## Windows SDK notices and desktop archives through 61a19c3d
+
+Both [Windows-only WiX previews](rust/recipient-sdk-e2845a6c.md#cloud-controls)
+passed offline with Python 3.12 and 3.13, the two original Windows SDK
+ZIPs, 30 support DLLs and no Linux SDK. Obtain the external reference
+texts **before** disconnection. Keep the four [Windows license and
+notice files](rust/wix-reference-terms.md#windows-support-and-notices)
+outside the 18-file reference ZIP. In separate Linux builds the full
+TAR and selected sources reproduced the previous managed reports and
+their 26- and 22-file reference ZIPs. A trial with symlinks to MSBuild
+packages failed as intended. Use regular files. The six native tools at
+18 paths still require the licensed Windows VM.
+
+The [private desktop archive](rust/delayed-assessments.md#project-license-in-private-desktop-archives)
+now requires the original project license. Adding it in memory left
+all 1,297 files of the final run 735 archive intact. A private hosted
+upload was not exercised. This does not change historical access or
+complete the source delivery review. No earlier jobs were cancelled.
+At `630c26fb` the [experimental WPF ARM64 trial](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50783149603)
+failed in the quit helper on the ordinary desktop. The private input
+desktop passed. This is a reference runtime result.
+
+Each Python version ran 718 MSI, 472 offline (six skipped) and eleven
+pxfm tests. Windows tooling ran 298 (three skipped), workflow checks
+35 and portable tests 29. Frozen checks passed with existing warnings.
+The four packages remain at `e2845a6c`. No independent recipient build,
+native MSI binding, Windows x64 or GNOME x64 acceptance ran here.
+Obtain the [operator records](rust/acceptance.md#operator-and-recipient-evidence)
+for Microsoft permissions, WiX coverage, prior access and actual source
+delivery. No distribution approval or release candidate.
+
 ## Microsoft reference checks and backup sources through 746f8e66
 
 The [offline reference check](rust/wix-reference-terms.md) now pairs
