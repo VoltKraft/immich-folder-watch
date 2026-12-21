@@ -118,8 +118,8 @@ The offline compilation retained an existing egui warning.
 recipient-side verification remain open. On the [local Windows x64 VM](candidate-e2845a6c.md#windows-x64)
 keep the original Notebook trial separate. Before adopting this
 alternative, run the [Notebook checks](../../tools/rust-qa/desktop-consumer/README.md)
-with a distinct private compiler record for the new target and verify
-the actual loaded images. A standalone delivery also needs the application
+with the separate [private test ZIP](#stage-the-private-windows-test-zip)
+and verify the actual loaded images. A standalone delivery also needs the application
 license, appropriate runtime and third-party notices, matching source and
 build instructions. The original MSVC ZIP and [prior access obligations](microsoft-operator-e2845a6c.md#windows-test-files)
 remain unchanged. No workflow or product file was replaced.
@@ -129,45 +129,155 @@ and tools reproduced both the graph and the executable byte for byte.
 Keep `check.json` and the compiler transcript separate from the MSVC
 receipt. Do not feed this alternative to the original VM supervisor.
 
-### Optional replacement trial on local Windows x64
+## Stage the private Windows test ZIP
+
+Keep the filtered sources and build results above. Run inside the same
+disconnected Linux x64 build host. The [staging tool](../../tools/rust-qa/prototype/offline/windows/notebook_kit.py)
+uses `book/check.json`. Copy the completed comparison into place once.
+Use the observer checkout containing both helpers. Allow 100 MiB extra.
+
+```bash
+set -euo pipefail
+umask 077
+cd /scratch
+cp check.json book/check.json
+win="$observer/tools/rust-qa/prototype/offline/windows"
+python3.13 -IB -m unittest discover -s "$win" -p 'test_notebook_*.py'
+python3.13 -IB "$win/notebook_kit.py" kit book notebook.zip
+python3.13 -IB "$win/notebook_kit.py" kit book repeat.zip
+cmp notebook.zip repeat.zip
+python3.13 -IB "$win/notebook_guest.py" notebook.zip
+```
+
+**Executed on Linux.** A new cross-build with the filtered sources
+and read-only toolchain reproduced the LLVM-MinGW image, graph and
+isolated LLD comparison. Two staging runs produced identical 10-file
+ZIPs of 23,089,857 bytes. Python 3.12 and 3.13 read the same package
+and passed 15 synthetic checks each. Use Python 3.13 for the full build.
+
+| Record | SHA-256 |
+| --- | --- |
+| `graph.json` | `e7be5c6cd4300358711a30972279851b7a40acac566e5f88fb8bce54ddf89446` |
+| Canonical compiler units | `51236f79bde0f6e10ed9db4fd14a0340a43ac15c0fb348ed2ea16e551958c9c0` |
+| Private `compiler.json` | `a0763859cb0210d5a803f3ed7fbaf03b3e87d5193e8901d58d485bcc97ddba0f` |
+| `notebook.zip` | `f451a00caa627636daae1376867de14bc49beca330b6cac8528bfec47ae82d8c` |
+
+**Selected code.** The compiler emitted 155 units for 138 packages.
+Twenty-four additional packages occur only in the resolved graph. Of
+154 non-root units, 153 have an exact match in the product records.
+The remaining `windows 0.62.2` unit uses 34 of the editor's 36 features,
+omitting `Win32_Storage` and `Win32_Storage_FileSystem`.
+`desktop-platform-log` matches the worker only. All other non-root units
+fit the editor. The compiler record maps the 35 first-party files in
+five packages, the three patched text trees and 130 registry trees to
+the selected manifests. The 133 external trees contained 6,622 checked
+files. The full Git pack and filtered sources remain necessary for a rebuild.
+
+**Rights and credits.** The observer matched the 878 referenced notice
+files and all 1,646 file digests in the product notice inventory. Keep
+the entire original notice ZIP as a superset. Its product SPDX and
+manifest identify the original editor and worker. Keep the Notebook
+notice, AGPL, GPL, Noto OFL, Rust runtime, division and MinGW credits
+alongside it. The Noto Sans Regular bytes occur in the executable. Check
+the listed LLVM, MinGW and Windows import package terms in the nested ZIP.
+
+Both `windows_x86_64_msvc` and `windows_x86_64_gnullvm` at 0.52.6 offer
+MIT or Apache-2.0. Their two license files matched byte for byte. Preserve
+the [MIT selection](mingw-rights.md) for the GNU LLVM import library.
+The separate `windowsImports` record distinguishes the two library hashes.
+This comparison does not extend to MSVC runtime libraries or the stock
+toolchain. The archived manifest retains `NOASSERTION` on 101 of the
+137 non-root package rows. These historical fields do not count unresolved
+rights. Keep the [later assessment](msi-decisions-e2845a6c.md) separate.
+It covers the installers. The Notebook comparison verifies the attribution
+and input coverage, without assigning a new combined license or approving
+distribution. Review [previous access and source delivery](source-duties-e2845a6c.md)
+for each offered copy.
+
+## Optional replacement trial on local Windows x64
 
 **Not run.** Before substituting the program, use a fresh offline Server
 2025 x64 VM snapshot, a standard test user with an interactive Explorer
-session, a supported graphics adapter and PowerShell. Use a private local
-NTFS directory for the alternative alone. Exclude the Python runtime
-directory and any test VC redistributables. Set `$exe` to the absolute
-path of the independently verified LLVM-MinGW image. Do not start
-another Notebook in this session.
+session, a supported graphics adapter and 64-bit Windows PowerShell.
+Use private local NTFS storage. Keep Python and any test VC runtime
+directories off the VM search path. Do not start another Notebook.
+Set `$zip` to the absolute path of the verified private test ZIP.
+The two interactive runs use the same new synthetic profile.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ne
-    '3b37b3429cf359380425830d85e24017df4e69cc7ee16c7e425bfa0e6700dd5c') {
-    throw 'Unexpected Notebook'
+function Get-NotebookDigest([string]$Path) {
+    (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+}
+$principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
+if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) -or
+    $env:PROCESSOR_ARCHITECTURE -ne 'AMD64') { throw 'Use the standard x64 test account' }
+$archive = Get-NotebookDigest $zip
+if ($archive -ne 'f451a00caa627636daae1376867de14bc49beca330b6cac8528bfec47ae82d8c') {
+    throw 'Unexpected Notebook ZIP'
 }
 $base = Join-Path $env:LOCALAPPDATA ([guid]::NewGuid().ToString())
+$bin = Join-Path $base 'bin'
+$data = Join-Path $base 'profile'
+$returned = Join-Path $base 'return'
 New-Item -ItemType Directory -Path $base | Out-Null
-$arguments = '--profile "' + $base + '"'
-$job = Start-Process -FilePath $exe -ArgumentList $arguments -PassThru
-if (-not $job.WaitForInputIdle(30000)) { throw 'No interactive Notebook' }
-$job.Refresh()
-$job.Modules | Select-Object ModuleName,FileName
-```
-
-Record the modules privately. Check the system UCRT location and
-investigate any VC libraries and their actual loaders. Select **Use long
-batches**, save and run the job. Hide, reopen from the tray after
-completion, check 22140 and quit. Then verify persistence.
-
-```powershell
-if (-not $job.WaitForExit(30000) -or $job.ExitCode -ne 0) { throw 'Quit failed' }
-$log = Join-Path $base 'job-notebook\activity.log'
-if (-not (Select-String -LiteralPath $log -SimpleMatch '22140' -Quiet)) {
-    throw 'Long job result missing'
+New-Item -ItemType Directory -Path $data,$returned | Out-Null
+Expand-Archive -LiteralPath $zip -DestinationPath $bin
+$exe = Join-Path $bin 'job-notebook.exe'
+$log = Join-Path $data 'job-notebook\activity.log'
+$settings = Join-Path $data 'job-notebook\settings.txt'
+Get-Content -LiteralPath (Join-Path $bin 'NOTEBOOK-NOTICE.txt') -Encoding UTF8
+$runs = foreach ($index in 1,2) {
+    if ((Get-NotebookDigest $exe) -ne
+        '3b37b3429cf359380425830d85e24017df4e69cc7ee16c7e425bfa0e6700dd5c') {
+        throw 'Unexpected Notebook'
+    }
+    $arguments = '--profile "' + $data + '"'
+    $job = Start-Process -FilePath $exe -WorkingDirectory $bin -ArgumentList $arguments -PassThru
+    if (-not $job.WaitForInputIdle(30000)) { throw 'No interactive Notebook' }
+    $null = Read-Host "Complete run $index as described, leave the window open and press Enter"
+    $job.Refresh()
+    $loaded = @($job.Modules | ForEach-Object { $_.FileName })
+    $path = $job.Path
+    $null = Read-Host 'Quit from the Notebook tray, then press Enter'
+    if (-not $job.WaitForExit(30000) -or $job.ExitCode -ne 0) { throw 'Quit failed' }
+    if ($index -eq 1) { Copy-Item -LiteralPath $log -Destination (Join-Path $returned 'first.log') }
+    @{pid=$job.Id; exe=$path; exit=$job.ExitCode; modules=$loaded
+      activity=(Get-NotebookDigest $log); settings=(Get-NotebookDigest $settings)}
 }
-Start-Process -FilePath $exe -ArgumentList $arguments -Wait
+Copy-Item -LiteralPath $settings,$log -Destination $returned
+$files = @{}
+Get-ChildItem -LiteralPath $bin -Force | ForEach-Object {
+    $files[$_.Name] = Get-NotebookDigest $_.FullName
+}
+@{archive=$archive; files=$files; runs=$runs; windows=$env:SystemRoot
+  architecture=$env:PROCESSOR_ARCHITECTURE; standardUser=$true} |
+    ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $returned 'runs.json') -Encoding UTF8
+$returned
 ```
 
-Expect the saved selection on the second launch. Quit through the tray.
-Repeat the separate original control in its own snapshot with its
-[authorized test runtime](microsoft-operator-e2845a6c.md#windows-test-files).
+1. Inspect the visible credits, license, warranty text, font and runtime
+   notices. On the first launch select **Use long batches**, save and wait
+   for confirmation. Start the job and immediately hide the window.
+   Wait at least ten seconds. Require the job to complete while hidden.
+   Reopen from the tray and check 22140 before the first prompt.
+2. On restart require the saved selection. Run without changing or saving
+   anything and leave the window visible. Check 22140 again. At each
+   second prompt quit through the tray. Preserve the returned directory
+   privately. It contains local paths and module names.
+3. Back on the Linux observer with the original test ZIP and a private
+   copy of `$returned` in `returned`, run the following command.
+
+```bash
+python3.13 -IB "$win/notebook_guest.py" notebook.zip --evidence returned
+```
+
+The [reader](../../tools/rust-qa/prototype/offline/windows/notebook_guest.py)
+checks both session logs, the retained settings, both zero exits, package
+files, executable and system UCRT paths. Expect two results of 22140.
+Review `observedVCModules` and the full module lists manually. Investigate
+any VC components and their actual loaders, including graphics drivers.
+Two snapshots cannot establish the absence of transient loads or identify
+the loader. They also cannot establish notice visibility. Record these
+observations privately. Repeat the original MSVC control separately in
+its own snapshot with its [authorized test runtime](microsoft-operator-e2845a6c.md#windows-test-files).
