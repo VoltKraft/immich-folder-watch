@@ -125,7 +125,29 @@ visibility at upload time, prior recipients, alternate offers or compliance.
 The [public Linux reconstruction](linux-public-e2845a6c.md) recovered
 the same reduced source TAR and Git pack without the QA transfer.
 The historical host list is available separately to the operator.
-Verify access to every required input throughout the applicable period.
+The [five Windows x64 images](windows-public-e2845a6c.md) also matched.
+This removes the need for binary-bearing QA archives in these image
+trials. It does not show that recipients received the correct sources.
+
+### Check the route available to the recipient
+
+For each binary record the exact version, accessible link and effective
+start and end times. From an ordinary recipient account, follow only
+the directions supplied beside that copy. Record any required account,
+fee, assistance or unavailable input and verify the manifest independently.
+
+| Copy | What to repeat and retain |
+| --- | --- |
+| Linux x64 | [Anonymous preparation and offline build](linux-public-e2845a6c.md), notices, edited protocol, modified link and [GNOME installation](candidate-e2845a6c.md#gnome-x64) |
+| Windows x64 | [Image builds](windows-public-e2845a6c.md), [authoring and payload records](windows-payloads-e2845a6c.md), [original compiler changes and rights](wix-operator-e2845a6c.md#two-different-source-obligations) and [native binding](windows-recipient-e2845a6c.md#repeat-native-binding-without-earlier-commits) |
+| Other downloads | Match the actual ARM64, Notebook, test program or prior build to its own source and notice set. Check [access history](candidate-access-e2845a6c.md) and [earlier Util code](wix-util-sources-e2845a6c.md) separately |
+
+Keep a durable authorized copy of the exact inputs with the build,
+relink and installation instructions. Upstream availability today
+does not cover an earlier gap or guarantee later access. Recheck after
+access or hosting changes and at the expiry of each binary and source.
+Keep [actual recipient records](recipient-record-e2845a6c.md) private.
+No independent third-party trial or historical cure is recorded here.
 
 ## Stage the filtered inputs together
 

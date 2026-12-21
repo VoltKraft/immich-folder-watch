@@ -15,6 +15,10 @@ This was a private simulation by the project. An independent recipient
 has yet to obtain the materials and repeat the work. No Windows program,
 installer or fixture ran here. No source or binary was published.
 
+To repeat the image checks with no producer transfer use the
+[public reconstruction](windows-public-e2845a6c.md). Keep this earlier
+archive trial for the original compiler and packaging evidence.
+
 ## Cross-build from the portable kit
 
 Use a fresh offline Linux x64 environment with Bash, Git, Python 3.13,

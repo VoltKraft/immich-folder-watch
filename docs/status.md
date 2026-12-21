@@ -1,28 +1,37 @@
 # Project Status
 
-## Linux x64 inputs recovered without the QA archive
+## Public sources reproduced Linux x64 packages and Windows x64 images
 
-**All [486 public inputs](rust/linux-public-e2845a6c.md) matched their
-pins.** The anonymous Cloud trial retrieved 485 files and read one
-previously archived egui patch from the product commit. Python 3.12
-and 3.13 reconstructed the same eight-file set. The reduced TAR,
-Git pack, notice inventory and reduced source trees matched the
-historical trial. A separate agent restored all 3,581 Git objects
-from an anonymous shallow fetch and reproduced the pack with two Git
-versions. The [Ubuntu job](../.github/workflows/rust-linux-public-replay.yaml)
-requires public visibility, has no token permissions and uploads nothing.
+**The [Ubuntu 24.04 run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50723895039/job/156522168786)
+reproduced the original portable package, Flatpak, Job Notebook and
+modified Wayland link.** All [486 public inputs](rust/linux-public-e2845a6c.md)
+matched. Separate Cloud agents checked anonymous access, all source
+changes and Git restoration. The runner uploaded no artifacts. Three
+GLib and OSTree import diagnostics recurred. Imported files and commit
+matched. Debian reproduced its own four controls. The recipient checks
+correctly rejected all three Debian binaries against the Ubuntu references.
 
-The Cloud check, 29 portable regressions, 25 Linux replay tests and
-34 workflow tests passed. Python 3.12 and 3.13 each ran 424 offline
-tests with six skips and passed 582 MSI tests plus eleven pxfm tests.
-Four historical Linux tests and three of 289 Windows host checks
-lacked inputs.
+The same sources produced [all five Windows x64 images](rust/windows-public-e2845a6c.md)
+without the Windows QA archive, Visual Studio, Windows SDK or WiX.
+Both application links replayed. The original and fresh compiler
+records differ as in earlier comparisons. The established normalized
+checks passed. Anonymous downloads of all five tool archives passed.
+All 29 entries of the private `IFW-e2845a6c-public-rebuild-evidence.zip`
+passed readback. SHA-256 is
+`f39c16867fbfc0bc81ef047f43794d0036d646d70745b8d6f789f1d521022799`.
 
-The clean Debian package check is in progress. The new Ubuntu job
-has not yet been verified. **Not run** were the full Rust suite,
-external recipient acquisition, Windows execution and native x64
-acceptance. The product remains `e2845a6c`. Retain the separate
-[operator and source-access checks](rust/source-duties-e2845a6c.md).
+Cloud checks passed with existing hyper-util and egui warnings.
+The 29 portable regressions, 25 Linux replay and 34 workflow checks
+passed. Python 3.12 and 3.13 each ran 424 offline tests with six skips
+and passed 582 MSI and eleven pxfm tests. Four historical Linux tests
+and three of 293 Windows host checks lacked inputs.
+
+**Not run in this trial** were the full Rust suite, MSI binding, external
+recipient delivery, Windows execution and native x64 acceptance. Product
+`e2845a6c` remains unchanged. Verify [access and source delivery](rust/source-duties-e2845a6c.md#check-the-route-available-to-the-recipient),
+[Microsoft rights](rust/microsoft-operator-e2845a6c.md) and [prior WiX
+coverage](rust/wix-operator-e2845a6c.md#evidence-only-the-operator-can-supply)
+separately. No release approval.
 
 ## WiX compiler rebuilt and changed offline
 

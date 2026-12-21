@@ -39,6 +39,9 @@ for [Windows](windows-filtered-e2845a6c.md), [Linux](linux-recipient-e2845a6c.md
 and [WiX](wix-recipient-e2845a6c.md#restore-the-compiler-trial-without-an-observer-checkout).
 For Linux x64 also [reconstruct the eight inputs from public sources](linux-public-e2845a6c.md#prepare-without-producer-access)
 and keep historical host comparisons with the archived trial.
+Use the same inputs for the [offline Windows x64 cross-build](windows-public-e2845a6c.md).
+Check both replayed links and all three support files before comparing
+the separate [payload records](windows-payloads-e2845a6c.md).
 Recreate [both WiX text selections and the native helper](wix-upstream-e2845a6c.md#run-disconnected)
 without a prepared kit. Save the native receipt and [recompile all 30
 external objects](wix-runtime-e2845a6c.md#what-the-recipient-needs).

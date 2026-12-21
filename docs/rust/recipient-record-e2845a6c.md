@@ -25,6 +25,11 @@ review outside Git and CI. Check authorization before any transfer.
   and `linux-fixtures.patch`. Keep unrelated patches outside the kit.
   Capture rejects mixed or incomplete sets before writing a record.
   The operator checks the entire recorded set against the same pins.
+  The [public preparation](linux-public-e2845a6c.md) supplies those
+  same six reduced files. Verify its eight-file manifest separately.
+  Retain `inputs.json`, `stage.json`, `SHA256SUMS` and the recipe
+  with the recipient's notes. The record alone cannot identify the
+  acquisition method or authenticate the recipe.
 - For the [Windows payload](windows-payloads-e2845a6c.md#rebuild-and-compare)
   the observer hashes `filtered.tar` and the [seven packaging records](windows-payloads-e2845a6c.md#select-the-seven-additional-records)
   under `facts/`. It records the exact TAR variant. Compare the portable

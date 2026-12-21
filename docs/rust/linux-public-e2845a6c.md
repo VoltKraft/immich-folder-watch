@@ -35,6 +35,40 @@ comparison. It retains `native-observed.txt` from the new machine,
 all expected build outputs and the relink checks. The archived recipe
 and its nine-file trial are unchanged.
 
+Another agent retrieved the [published instructions](https://github.com/VoltKraft/immich-folder-watch/blob/042ab4eb19f3387bae5b09b7792b4563d55167d0/docs/rust/linux-public-e2845a6c.md)
+and both commits anonymously into a fresh directory. The agent
+repeated acquisition with Python 3.12 and staged with 3.13 in a
+namespace with only loopback. An independent read of all TAR members,
+their changes and the restored Git object set agreed. There was no
+login or fee prompt. Both agents used the same Cloud infrastructure.
+Provider costs and availability to actual recipients remain unknown.
+
+## Build observations
+
+The Debian 13 x64 control used empty build directories and no network.
+Only the reconstructed pack, reduced sources, patches, installed
+toolchain, host tools and Debian comparison driver were supplied.
+The inventory, source trees, portable package, imported Flatpak,
+Job Notebook and modified link matched the [Debian references](linux-fixtures-e2845a6c.md#comparison-with-retained-programs).
+All 290 compiler units matched. The Wayland change affected the editor
+alone. In a later [comparison](recipient-record-e2845a6c.md) the
+observer accepted the six reduced input hashes and rejected all three
+Debian outputs against the authenticated Ubuntu ZIPs as expected.
+The private transfer was used only after the builds for this comparison.
+
+The [Ubuntu 24.04 job at 042ab4eb](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50723895039/job/156522168786)
+reconstructed the inputs anonymously. The offline checks passed for
+the reduced source records, notice inventory, portable archive, Flatpak
+and build record, Job Notebook and modified Wayland link. The modified
+editor and XML passed readback. GitHub listed no uploaded artifacts.
+
+Flatpak again logged three GLib and OSTree critical diagnostics during
+import on Ubuntu. The import returned success and the [builder](../../tools/rust-qa/prototype/flatpak/build.py)
+verified the imported commit, metadata and files. Preserve those
+diagnostics with the [earlier observation](linux-fixtures-e2845a6c.md#comparison-with-retained-programs).
+The separate Debian import did not log them. Verify installation and
+launch on the intended desktop.
+
 ## Prepare without producer access
 
 Use a disposable Linux x64 account, private home, LF files, Bash, Git,
@@ -116,5 +150,6 @@ Preserve the exact corresponding sources, notices, changes and build
 and installation scripts for any authorized delivery. Review the
 [SQLite generators](sqlite-recipient-e2845a6c.md), [Notebook notices](notebook-recipient-e2845a6c.md)
 and [recipient records](recipient-record-e2845a6c.md) separately.
-Windows still needs its own [source preparation and product records](windows-payloads-e2845a6c.md).
+The [Windows x64 build](windows-public-e2845a6c.md) used the same
+inputs for all five images. Retain the separate [packaging records](windows-payloads-e2845a6c.md).
 This Linux check cannot resolve Microsoft entitlement or prior WiX use.
