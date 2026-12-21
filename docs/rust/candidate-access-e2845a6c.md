@@ -78,7 +78,9 @@ All 87 Windows runs with an x64 source listing had at least one x64
 program listed 117–859 seconds earlier and one with an expiry 62–922
 seconds later. At `e2845a6c` the offsets were 504 and 435 seconds.
 The six failed runs without an x64 source listing retained 28 archives,
-including ARM64 MSIs in runs 83 and 85. The first Windows expiry was
+including ARM64 MSIs in runs 83 and 85. [All six source trees](candidate-donors-e2845a6c.md)
+and 486 external inputs per revision are recoverable from local evidence.
+Actual availability to a recipient remains open. The first Windows expiry was
 scheduled for December 26 at 14:44:51 UTC for run 1’s x64 compiler
 output. That failed run also retained both
 [intermediate WiX links](wix-operator-e2845a6c.md#timing-of-the-first-13-windows-runs).
