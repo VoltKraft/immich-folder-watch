@@ -189,6 +189,37 @@ def check_compiler(directory, records, revision, arch):
                     supportFiles={name: member(raw, name) for name in sorted(SUPPORT)})
 
 
+def check_kit(directory, records, revision):
+    """Match the mixed x64 source download to the separately checked compiler and portable ZIP."""
+    from candidate_packs import archive, member
+
+    kit = records['windows-x64-sources']
+    compiler = records['windows-compiler-x64']
+    payload = records['windows-payload-x64']
+    require(kit['run'] == compiler['run'] == payload['run'], 'Different source kit workflow run')
+    inputs = ('windows-x64-sources.tar', 'desktop.zip', 'worker.zip')
+    with archive(directory, kit) as source, archive(directory, compiler) as raw, archive(directory, payload) as packed:
+        members(source, {*inputs, 'SHA256SUMS', *ATTACHED, NOTICES}, 'Unexpected x64 source kit members')
+        require(all(member(source, n) == member(raw, n) for n in (*ATTACHED, NOTICES)),
+                'Different x64 source kit notices')
+        hashes = {name: member(source, name) for name in inputs}
+        require(source.read('SHA256SUMS') == ''.join(f'{v}  {k}\n' for k, v in hashes.items()).encode(),
+                'Different x64 source kit checksums')
+        receipt = json.loads(packed.read('windows-package.json'))
+        require(receipt['revision'] == revision, 'Different x64 source kit revision')
+        for role in ('desktop', 'worker'):
+            name = role + '.zip'
+            require(receipt['compilerInputs'][role]['digest'] == 'sha256:' + hashes[name],
+                    'Different x64 source kit compiler ZIP')
+            prefix = 'prototype-' + role + '/'
+            files = {path.removeprefix(prefix) for path in COMPILER if path.startswith(prefix)}
+            with ZipFile(BytesIO(source.read(name))) as programs:
+                members(programs, files, 'Unexpected x64 source kit compiler files')
+                require(all(member(programs, path) == member(raw, prefix + path) for path in files),
+                        'Different x64 source kit compiler file')
+    return hashes
+
+
 def check(directory, records, revision):
     from candidate_packs import archive, member
 

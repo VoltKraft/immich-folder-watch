@@ -112,6 +112,57 @@ class WindowsBinaries(unittest.TestCase):
             self.assertEqual(rows[arch]['noticesSha256'], digest((self.home / arch / binaries.NOTICES).read_bytes()))
         self.git.assert_called_with('cat-file', 'blob', REVISION + ':LICENSE')
 
+    def test_x64_kit_checks_attachments_and_nested_programs_even_after_repacking(self):
+        self.compiler('x64')
+        root = self.home / 'x64'
+        key = 'windows-x64-sources'
+        kit = {k: (root / k).read_bytes() for k in (*binaries.ATTACHED, binaries.NOTICES)}
+        kit['windows-x64-sources.tar'] = b'kit'
+        programs = {}
+        for role in ('desktop', 'worker'):
+            prefix = 'prototype-' + role + '/'
+            programs[role] = {k.removeprefix(prefix): (root / k).read_bytes()
+                              for k in binaries.COMPILER if k.startswith(prefix)}
+            kit[role + '.zip'] = archive(programs[role])
+        payload = 'windows-payload-x64'
+        with ZipFile(self.home / payload) as source:
+            files = {path: source.read(path) for path in source.namelist()}
+
+        def refresh():
+            pins = {k: digest(kit[k]) for k in ('windows-x64-sources.tar', 'desktop.zip', 'worker.zip')}
+            kit['SHA256SUMS'] = ''.join(f'{v}  {k}\n' for k, v in pins.items()).encode()
+            self.write(key, kit)
+            inputs = {k: dict(digest='sha256:' + pins[k + '.zip']) for k in programs}
+            files['windows-package.json'] = encoded(dict(revision=REVISION, compilerInputs=inputs))
+            self.write(payload, files)
+            return pins
+
+        def check():
+            return binaries.check_kit(self.home, self.records, REVISION)
+
+        expected = refresh()
+        self.assertEqual(check(), expected)
+        with patch.dict(self.records[key], run=4), self.assertRaisesRegex(ValueError, 'workflow run'):
+            check()
+        for name in (*binaries.ATTACHED, binaries.NOTICES):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'kit notices'):
+                self.write(key, kit | {name: b'other'})
+                check()
+            with self.assertRaisesRegex(ValueError, 'kit members'):
+                self.write(key, {k: v for k, v in kit.items() if k != name})
+                check()
+        self.write(key, kit | {'worker.zip': b'other'})
+        with self.assertRaisesRegex(ValueError, 'checksums'):
+            check()
+        kit['worker.zip'] = archive(programs['worker'] | {'immich-folder-watch-worker.exe': b'other'})
+        refresh()
+        with self.assertRaisesRegex(ValueError, 'kit compiler file'):
+            check()
+        kit['desktop.zip'] = archive(programs['desktop'] | {'extra.exe': b'extra'})
+        refresh()
+        with self.assertRaisesRegex(ValueError, 'Unexpected x64 source kit compiler files'):
+            check()
+
     def test_support_ignores_sibling_notebook_and_rejects_extras_in_the_upload(self):
         root = self.inputs('arm64')
         (root / 'desktop-consumer').mkdir()

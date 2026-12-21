@@ -942,13 +942,18 @@ python3.13 -B -m unittest discover -s tools/rust-qa/prototype/offline/windows -p
 ```
 
 Keep the [Actions run ID and artifact digests](../../../../../docs/rust/candidate-artifacts.md)
-with the evidence. When the verified download has a local `verified.json`
-beside `archives/`, use the following check on the three original x64 ZIPs.
-The [input verifier](candidate_inputs.py) checks their hashes, distinct
-artifact IDs and shared run ID. With `--verify-compiler` it requires all
-nine compiler files to match the editor and worker ZIPs and the event
-message resource and receipt in the payload. It also checks the source
-TAR, compiler ZIPs, receipts, packaged programs and SPDX inventory.
+with the evidence. Start with the [complete download checks](../../../../../docs/rust/windows-support-recovery.md)
+and keep `verified.json` beside `archives/`. For new x64 kits the
+[input verifier](candidate_inputs.py) requires separate project,
+kit, payload and compiler records from one run. It compares all
+eleven compiler files with both embedded program ZIPs and the
+event and guard files in the payload. It also checks the three
+accompanying notices against the compiler download before unpacking
+the three build inputs and their sums. Keep the original ZIPs intact.
+Use `--verify-compiler` to request the compiler check for older kits.
+The historical example below used three downloads and nine compiler
+files. The verifier checks the source TAR, compiler ZIPs, receipts,
+packaged programs and SPDX inventory.
 It verifies the unpacker against the candidate commit before the first run. Review the measured pins in `archive-checks.json`
 before adding a candidate. Use a fresh destination.
 Run the host replay in a UTF-8 locale. The Unicode table generator

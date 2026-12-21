@@ -47,11 +47,17 @@ MEMBERS = {
 
 
 def paired_archives(verified, revision, *, verify_compiler=False):
+    return select_downloads(verified, revision, verify_compiler)[0]
+
+
+def select_downloads(verified, revision, verify_compiler):
     if not re.fullmatch('[a-f0-9]{40}', revision):
         raise ValueError('Supply the complete candidate commit')
+    workflow = candidate_receipt.workflow(revision)
+    kit_notices = b'artifacts/compiled/third-party-notices.zip' in workflow
     records = json.loads(verified.read_bytes())
-    required = (SOURCES, PAYLOAD, COMPILER) if verify_compiler else (SOURCES, PAYLOAD)
-    if verify_compiler and b'candidate_binaries.py applications' in candidate_receipt.workflow(revision):
+    required = (SOURCES, PAYLOAD, COMPILER) if verify_compiler or kit_notices else (SOURCES, PAYLOAD)
+    if kit_notices or (verify_compiler and b'candidate_binaries.py applications' in workflow):
         required += (candidate_receipt.PROJECT,)
     if not all(key in records for key in required):
         raise ValueError('Missing required Windows Actions artifact')
@@ -63,10 +69,10 @@ def paired_archives(verified, revision, *, verify_compiler=False):
     if (len({row['id'] for row in selected.values()}) != len(selected)
             or len({row['run'] for row in selected.values()}) != 1):
         raise ValueError('Expected distinct archives from the same Windows workflow run')
-    return selected
+    return selected, kit_notices
 
 
-def unpack_zip(directory, tag, record, target, *, compiler_notices=False):
+def unpack_zip(directory, tag, record, target, *, notices=False):
     expected = MEMBERS[tag]
     with (directory / record['archive']).open('rb') as stream:
         if hashlib.file_digest(stream, 'sha256').hexdigest() != record['sha256']:
@@ -74,11 +80,11 @@ def unpack_zip(directory, tag, record, target, *, compiler_notices=False):
         stream.seek(0)
         with zipfile.ZipFile(stream) as archive:
             names = sorted(archive.namelist())
-            checked_only = ()
-            if tag == COMPILER and compiler_notices:
+            # The separate download checks have already compared the notices.
+            # Never copy them into the isolated three-input replay.
+            checked_only = COMPILER_NOTICES if notices else ()
+            if tag == COMPILER and notices:
                 expected += GUARD
-                # The download check already compared these bytes to the project and portable.
-                checked_only = COMPILER_NOTICES
             elif tag in (PAYLOAD, COMPILER) and names == sorted(expected + GUARD):
                 # Earlier installers could also build the guard at link time.
                 expected += GUARD
@@ -170,21 +176,23 @@ def check_package(revision, isolated, payload):
 
 
 def restore(verified, revision, output, *, verify_compiler=False):
-    selected = paired_archives(verified, revision, verify_compiler=verify_compiler)
+    selected, kit_notices = select_downloads(verified, revision, verify_compiler)
     archives = verified.parent / 'archives'
     notices = candidate_receipt.PROJECT in selected
     if notices:
         import candidate_binaries
         candidate_binaries.check_compiler(archives, selected, revision, 'x64')
+        if kit_notices:
+            candidate_binaries.check_kit(archives, selected, revision)
     output.mkdir(parents=True, mode=0o700, exist_ok=True)
     if any((output / name).exists() for name in ('isolated', 'payload', 'archive-checks.json')):
         raise FileExistsError('Use fresh candidate input directories')
     with tempfile.TemporaryDirectory(dir=output) as name:
         stage = Path(name)
-        for key, directory in ((SOURCES, 'isolated'), (PAYLOAD, 'payload')):
-            unpack_zip(archives, key, selected[key], stage / directory)
-        if verify_compiler:
-            unpack_zip(archives, COMPILER, selected[COMPILER], stage / 'compiler', compiler_notices=notices)
+        unpack_zip(archives, SOURCES, selected[SOURCES], stage / 'isolated', notices=kit_notices)
+        unpack_zip(archives, PAYLOAD, selected[PAYLOAD], stage / 'payload')
+        if COMPILER in selected:
+            unpack_zip(archives, COMPILER, selected[COMPILER], stage / 'compiler', notices=notices)
             check_compiler(stage / 'compiler', stage / 'isolated', stage / 'payload')
         pins = check_package(revision, stage / 'isolated', stage / 'payload')
         report = dict(revision=revision, archives=selected, pins=pins, nativeBuilt=False)
@@ -201,7 +209,7 @@ if __name__ == '__main__':
     parser.add_argument('--verified', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--verify-compiler', action='store_true',
-                        help='also require and compare the original x64 compiler archive')
+                        help='also compare the original compiler archive for older kits without notices')
     args = parser.parse_args()
     os.umask(0o077)
     print(json.dumps(restore(args.verified, args.revision, args.output, verify_compiler=args.verify_compiler), indent=2))

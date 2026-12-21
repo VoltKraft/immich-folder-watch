@@ -115,11 +115,23 @@ class CandidateInputs(unittest.TestCase):
                 candidate.paired_archives(self.verified, REVISION)
             self.assertFalse(self.output.exists())
 
-    def compiler_download(self, *, omit=()):
+    def compiler_download(self, *, omit=(), kit=False, omit_kit=(), changed=None):
         self.workflow.return_value = b'python3 -IB tools/rust-qa/prototype/offline/candidate_binaries.py applications '
         sources, payload, compiler = self.compiler_inputs()
         guard = {name: name.encode() for name in candidate.GUARD}
         attachments = {name: name.encode() for name in candidate.COMPILER_NOTICES}
+        if kit:
+            self.workflow.return_value += b'\ncp artifacts/compiled/third-party-notices.zip artifacts/'
+            sources[candidate.TAR] = b'synthetic sources'
+            sources['SHA256SUMS'] = ''.join(
+                f'{hashlib.sha256(sources[name]).hexdigest()}  {name}\n'
+                for name in (candidate.TAR, 'desktop.zip', 'worker.zip')).encode()
+            sources.update({name: data for name, data in attachments.items() if name not in omit_kit})
+            if changed:
+                sources[changed] = b'changed'
+            inputs = {role: dict(digest='sha256:' + hashlib.sha256(sources[role + '.zip']).hexdigest())
+                      for role in candidate.COMPILER_FILES}
+            payload['windows-package.json'] = json.dumps(dict(revision=REVISION, compilerInputs=inputs)).encode()
         extras = {key: value for key, value in (guard | attachments).items() if key not in omit}
         self.write_archives(sources, payload | guard, compiler=compiler | extras)
         self.rows[PROJECT] = dict(archive=f'{PROJECT}-{REVISION}.zip', sha256='d' * 64, id=4, run=27)
@@ -153,14 +165,65 @@ class CandidateInputs(unittest.TestCase):
                 candidate.restore(self.verified, REVISION, self.output, verify_compiler=True)
             self.assertFalse(self.output.exists())
 
-    def test_only_the_compiler_check_requires_the_early_download(self):
+    def test_historical_kit_without_notices_still_works_with_just_the_pair(self):
         self.compiler_download()
         pair = {key: self.rows[key] for key in (candidate.SOURCES, candidate.PAYLOAD)}
         self.verified.write_text(json.dumps(pair))
         with patch.object(candidate, 'check_package', return_value={}):
             report = candidate.restore(self.verified, REVISION, self.output)
-        self.workflow.assert_not_called()
+        self.workflow.assert_called_once_with(REVISION)
         self.assertEqual(report['archives'], pair)
+
+    def test_kit_notices_force_both_checks_even_without_the_compiler_flag(self):
+        self.compiler_download(kit=True)
+        with (patch('candidate_binaries.check_compiler') as compiler,
+              patch('candidate_binaries.check_kit', side_effect=ValueError('bad kit notice')) as kit,
+              patch.object(candidate, 'unpack_zip') as unpack, self.assertRaisesRegex(ValueError, 'bad kit notice')):
+            candidate.restore(self.verified, REVISION, self.output)
+        compiler.assert_called_once_with(self.archives, self.rows, REVISION, 'x64')
+        kit.assert_called_once_with(self.archives, self.rows, REVISION)
+        unpack.assert_not_called()
+        self.assertFalse(self.output.exists())
+        with (patch('candidate_binaries.check_compiler'), patch.object(candidate, 'check_package', return_value={}),
+              patch.object(candidate, 'check_compiler', wraps=candidate.check_compiler) as local):
+            report = candidate.restore(self.verified, REVISION, self.output)
+        local.assert_called_once()
+        self.assertEqual(report['archives'], self.rows)
+        inputs = self.output / 'isolated'
+        self.assertEqual({p.name for p in inputs.iterdir()}, set(candidate.MEMBERS[candidate.SOURCES]))
+        self.assertEqual((inputs / 'SHA256SUMS').read_bytes(), ''.join(
+            f'{candidate.digest(inputs / name)}  {name}\n'
+            for name in (candidate.TAR, 'desktop.zip', 'worker.zip')).encode())
+
+    def test_kit_notices_require_the_project_and_compiler_receipts(self):
+        self.compiler_download(kit=True)
+        for missing in (PROJECT, candidate.COMPILER):
+            self.verified.write_text(json.dumps({k: v for k, v in self.rows.items() if k != missing}))
+            with self.subTest(missing=missing), self.assertRaisesRegex(ValueError, 'Missing required'):
+                candidate.restore(self.verified, REVISION, self.output)
+            self.assertFalse(self.output.exists())
+
+    def test_kit_notices_must_match_compiler_even_with_a_new_zip_digest(self):
+        with patch('candidate_binaries.check_compiler'), patch.object(candidate, 'unpack_zip') as unpack:
+            for name in candidate.COMPILER_NOTICES:
+                self.compiler_download(kit=True, changed=name)
+                with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'source kit notices'):
+                    candidate.restore(self.verified, REVISION, self.output)
+            unpack.assert_not_called()
+
+    def test_kit_layout_cannot_be_downgraded_or_applied_to_an_older_revision(self):
+        with (patch('candidate_binaries.check_compiler'), patch('candidate_binaries.check_kit'),
+              patch.object(candidate, 'check_package') as package):
+            for name in candidate.COMPILER_NOTICES:
+                self.compiler_download(kit=True, omit_kit=(name,))
+                with self.subTest(missing=name), self.assertRaisesRegex(ValueError, 'ZIP members'):
+                    candidate.restore(self.verified, REVISION, self.output)
+            self.compiler_download(kit=True)
+            self.workflow.return_value = b'candidate_binaries.py applications'
+            with self.assertRaisesRegex(ValueError, 'ZIP members'):
+                candidate.restore(self.verified, REVISION, self.output, verify_compiler=True)
+            package.assert_not_called()
+        self.assertEqual(list(self.output.iterdir()), [])
 
     def test_compiler_layout_follows_workflow_even_with_matching_archive_digests(self):
         with patch('candidate_binaries.check_compiler'), patch.object(candidate, 'check_package') as package:

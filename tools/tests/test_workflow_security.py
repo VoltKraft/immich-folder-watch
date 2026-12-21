@@ -680,7 +680,7 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         for job, mode, previous, following in [
                 (compile_job, "support", "build_windows_launcher.py", "name: windows-support-"),
                 (payload, "verify", "path: artifacts/compiled\n", "gnullvm.py build"),
-                (payload, "applications", "name: windows-x64-sources-", "name: windows-compiler-")]:
+                (payload, "applications", "cmp artifacts/payload/", "cp artifacts/compiled/LICENSE")]:
             step = f'candidate_binaries.py {mode} "$ARCH"'
             self.assertLess(job.index(previous), job.index(step))
             self.assertLess(job.index(step), job.index(following))
@@ -760,8 +760,13 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
     def test_candidate_workflows_preserve_inputs_and_exercise_the_packaged_linux_worker(self):
         windows = (WORKFLOWS / WINDOWS_CANDIDATE).read_text()
         source_upload = windows.split("name: windows-x64-sources-", 1)[1].split("if-no-files-found", 1)[0]
-        for name in ("windows-x64-sources.tar", "desktop.zip", "worker.zip", "SHA256SUMS"):
-            self.assertIn("artifacts/" + name, source_upload)
+        names = ("windows-x64-sources.tar", "SHA256SUMS", "desktop.zip", "worker.zip",
+                 "LICENSE", "SOURCE.txt", "third-party-notices.zip")
+        self.assertEqual([line.strip() for line in source_upload.rstrip().splitlines()[2:]],
+                         ["artifacts/" + n for n in names])
+        copy = "cp " + " ".join("artifacts/compiled/" + n for n in names[-3:]) + " artifacts/"
+        self.assertLess(windows.index(copy), windows.index("name: windows-x64-sources-"))
+        self.assertLess(windows.index("name: windows-x64-sources-"), windows.index("name: windows-compiler-"))
         linux = (WORKFLOWS / "rust-candidate-linux.yaml").read_text()
         self.assertIn("librsvg2-common", linux)
         self.assertLess(linux.index("GdkPixbuf.Pixbuf.new_from_file"), linux.index("build_linux.py"))

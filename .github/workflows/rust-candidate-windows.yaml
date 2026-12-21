@@ -248,6 +248,13 @@ jobs:
             exit 1
           fi
 
+      - name: Check both raw application programs and include their portable notices
+        shell: bash
+        env:
+          SOURCE_ID: ${{ needs.window.outputs.project_id }}
+          SOURCE_DIGEST: ${{ needs.window.outputs.project_digest }}
+        run: python3 -IB tools/rust-qa/prototype/offline/candidate_binaries.py applications "$ARCH" artifacts/compiled "artifacts/payload/immich-folder-watch-windows-$ARCH.zip"
+
       - name: Reconstruct the x64 compiler inputs offline
         if: matrix.arch == 'x64'
         shell: bash
@@ -261,6 +268,7 @@ jobs:
           tar -xf artifacts/windows-x64-sources.tar -C artifacts/kit
           cp artifacts/kit/reference/portable-package.json artifacts/payload/windows-package.json
           "$CROSS_PYTHON" -B artifacts/kit/replay.py --work "$RUNNER_TEMP/offline" --cross-inputs "$RUNNER_TEMP/llvm-inputs"
+          cp artifacts/compiled/LICENSE artifacts/compiled/SOURCE.txt artifacts/compiled/third-party-notices.zip artifacts/
           cd artifacts
           sha256sum windows-x64-sources.tar desktop.zip worker.zip > SHA256SUMS
           sha256sum --strict --check SHA256SUMS
@@ -274,15 +282,11 @@ jobs:
             artifacts/SHA256SUMS
             artifacts/desktop.zip
             artifacts/worker.zip
+            artifacts/LICENSE
+            artifacts/SOURCE.txt
+            artifacts/third-party-notices.zip
           if-no-files-found: error
           retention-days: 13
-
-      - name: Check both raw application programs and include their portable notices
-        shell: bash
-        env:
-          SOURCE_ID: ${{ needs.window.outputs.project_id }}
-          SOURCE_DIGEST: ${{ needs.window.outputs.project_digest }}
-        run: python3 -IB tools/rust-qa/prototype/offline/candidate_binaries.py applications "$ARCH" artifacts/compiled "artifacts/payload/immich-folder-watch-windows-$ARCH.zip"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

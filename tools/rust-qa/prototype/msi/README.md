@@ -35,22 +35,28 @@ Check actual access even after a failure.
   before either native job starts. Recheck all dependencies independently.
 
 - `windows-support-<arch>-<sha>` contains the native starter, event
-  resource and guard with their receipts.
+  resource and guard with their receipts. New downloads also carry
+  `LICENSE` and `SOURCE.txt`.
 - `windows-compiler-<arch>-<sha>` adds both application images, the
-  Linux host vendor receipt and the two final link records.
+  Linux host vendor receipt and the two final link records. Keep
+  `third-party-notices.zip` with the compiler download.
 - `windows-payload-<arch>-<sha>` contains the portable archive and message
   compiler outputs plus `process-guard/` with the native DLL and its
   receipt. Use `x64` or `arm64` for `<arch>`.
 - `windows-x64-sources-<sha>` carries the [offline reconstruction kit](../offline/windows/README.md)
   and its two original compiler ZIP inputs. Check the Actions digest and
   run `sha256sum --check SHA256SUMS` before extracting the source tar.
+  The sums cover the three inputs. New kits also carry the three
+  [compiler notices](../../../../docs/rust/windows-support-recovery.md)
+  at the root. Verify them against the compiler download before use.
   Use the x64 payload's
   `windows-package.json` for the local VM and compare it with
   `reference/portable-package.json` inside the kit.
 - `private-rust-msi-x64-<sha>` and
   `private-rust-msi-arm64-experimental-<sha>` each contain
   `prototype.msi`, `build.json`, `companion.zip`, `sdk.json`, `host.json`
-  and `SHA256SUMS`. After
+  and `SHA256SUMS`. New linked and final downloads include
+  `LICENSE` and `SOURCE.txt` for that MSI. After
   verifying the Actions digest, run `sha256sum --check SHA256SUMS` inside
   the extracted directory before staging the files on the VM. Only these last
   artifacts have passed the [cabinet and transaction checks](inventory.md).

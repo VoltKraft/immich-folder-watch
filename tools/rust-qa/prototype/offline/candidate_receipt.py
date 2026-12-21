@@ -202,6 +202,8 @@ def main():
         if b'candidate_binaries.py applications' in definition:
             import candidate_binaries
             report['windowsBinaries'] = candidate_binaries.check(args.archives, records, args.revision)
+            if b'artifacts/compiled/third-party-notices.zip' in definition:
+                report['windowsKit'] = candidate_binaries.check_kit(args.archives, records, args.revision)
         if args.project_report:
             with args.project_report.open('x', encoding='utf-8', newline='\n') as stream:
                 print(json.dumps(report, indent=2, sort_keys=True), file=stream)
