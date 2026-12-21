@@ -7,6 +7,8 @@ them with the preceding and following listed kits, retaining the exact
 Git checkout for each failed build. Never substitute a later build,
 project pack, notices, vendor tree or compiler receipt. The source
 comparison establishes neither recipient access nor binary equivalence.
+The [offline recovery](candidate-recovery-e2845a6c.md) repeated the
+source, dependency and notice checks in each original checkout.
 
 On December 21, 2026 at 01:04 UTC the GitHub API still returned all
 74 listings for these six runs and the four preferred kits' runs.
