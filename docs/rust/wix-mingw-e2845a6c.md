@@ -158,54 +158,46 @@ rebuild, upgrade, repair and removal checks outstanding.
 
 ### Compare the four native commands
 
-**Not run.** On the same offline guest, point `$original` to the
-locally built x64 helper from the approved original SDK. Supply a
-locally signed, synthetic PE fixture as `$signedFixture`. Use an
-embedded Authenticode signature with a SHA-1 certificate thumbprint
-available locally. Keep test keys outside the comparison. The helper
-uses cache-only trust queries. Use a short ASCII temporary root.
+**Not run on Windows.** The [comparison](../../tools/rust-qa/prototype/msi/wix_helper_compare.py)
+requires the same offline local x64 VM. Use an interactive console
+and a short, private ASCII temporary root. Set `$original` to the
+locally built x64 helper from the original SDK, `$helper` to the
+cross-build and `$signedFixture` to a locally signed synthetic PE
+with an embedded Authenticode signature. Keep the signing key outside
+the comparison. The helper uses cache-only trust queries. Set `$firstReport` and `$secondReport` to new
+report paths in an existing private directory outside the checkout.
 
 ```powershell
+$ErrorActionPreference = 'Stop'
+$m = 'tools/rust-qa/prototype/msi'
+py -3.13 -IB -m unittest discover -s $m -p test_wix_helper_compare.py
+if ($LASTEXITCODE) { throw 'Comparison tests failed' }
 $signature = Get-AuthenticodeSignature -LiteralPath $signedFixture
-if (!$signature.SignerCertificate) { throw 'Missing test certificate' }
-@'
-from hashlib import sha256
-from pathlib import Path
-import subprocess, sys, tempfile
-old, new, signed = (Path(s).resolve(strict=True) for s in sys.argv[1:4])
-pins = ['88ea9573c965ea88c9476aea2da27fb34c7ebbf6e5e5f7852e7b7cf9c48b6db4',
-        'c4b3fea5f2a9caf2ee094457fb67c59d214f53b9d6a5c59d874f2351228763d5']
-assert [sha256(p.read_bytes()).hexdigest() for p in (old, new)] == pins
-with tempfile.TemporaryDirectory() as tmp:
-    root = Path(tmp)
-    source = root / 'sample \u00fc.txt'
-    source.write_bytes(b'isolated')
-    results = []
-    for index, tool in enumerate((old, new)):
-        folder = root / str(index)
-        output = folder / 'output'
-        output.mkdir(parents=True)
-        cab = folder / 'sample.cab'
-        def run(*args, lines=''):
-            return subprocess.run([tool, *args], input=lines.encode(), cwd=folder, check=True,
-                                  stdout=subprocess.PIPE, timeout=60).stdout.splitlines()
-        made = run('smartcab', cab, '3', '1', lines=f':\r\n{source}\tSample\r\n\r\n')
-        assert made == [b'sample.cab\tsample.cab\tSample'], made
-        listing = run('enumcab', cab)
-        assert len(listing) == 1 and listing[0].split(b'\t')[:2] == [b'Sample', b'8']
-        unpacked = run('extractcab', cab, output)
-        assert unpacked == [b'Sample'] and (output / 'Sample').read_bytes() == source.read_bytes()
-        cert, = run('certhashes', lines=f':\r\n{signed}\r\n\r\n')
-        name, key, thumb, result = cert.split(b'\t')
-        assert key and thumb.decode().upper() == sys.argv[4].upper() and result == b'0x0'
-        results.append((made, listing, unpacked, cert, cab.read_bytes()))
-    assert results[0] == results[1]
-print('All four native comparisons passed')
-'@ | py -3.13 -IB - $original $helper $signedFixture $signature.SignerCertificate.Thumbprint
-if ($LASTEXITCODE) { throw 'Native comparison failed' }
+if (!$signature.SignerCertificate -or $signature.SignatureType -ne 'Authenticode') {
+    throw 'Missing embedded test certificate'
+}
+foreach ($file in $firstReport,$secondReport) {
+    py -3.13 -IB "$m/wix_helper_compare.py" $original $helper $signedFixture $signature.SignerCertificate.Thumbprint --private-report $file
+    if ($LASTEXITCODE) { throw 'Native comparison failed' }
+}
+if ((Get-FileHash $firstReport).Hash -ne (Get-FileHash $secondReport).Hash) {
+    throw 'Different helper results'
+}
 ```
 
-Expect equal cabinet bytes and command output, the original eight
-synthetic bytes after extraction and the fixture's certificate thumbprint.
-Investigate any mismatch before further use. This check covers neither
-multi-volume cabinets nor every certificate format.
+The runner checks both executable digests before launching either
+copy. It compares all four commands' stdout byte for byte and requires
+empty stderr. Expect identical `smartcab` cabinet bytes, one `enumcab`
+entry, the same eight bytes after `extractcab` and the test certificate
+thumbprint from `certhashes`. The signed input is read only as data.
+The report records SHA-256 digests and the cabinet size. It excludes
+the checked temporary filename and its tab from the certificate output
+digest after comparison. Keep the same system time zone for both
+runs because the cabinet stores a DOS local timestamp. Retain the
+private reports with the VM record. This trial leaves multi-volume
+cabinets, other certificate formats and installed tests open.
+
+The [five portable tests](../../tools/rust-qa/prototype/msi/test_wix_helper_compare.py)
+passed under Linux with Python 3.12 and 3.13. They use synthetic
+transcripts, including wrong signatures, changed outputs and non-native
+or hosted guests. Neither Windows helper ran in the Cloud.
