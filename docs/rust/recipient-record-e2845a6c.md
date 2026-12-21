@@ -44,14 +44,19 @@ fresh, disconnected build host and independently provisioned tools.
 Preserve private notes covering actual locations and UTC access times,
 host, tools, commands, results, errors and any relink. Exclude secrets
 and private media. Retain the original logs locally. Use a reviewed
-nonempty text file as `log` and confirm its contents and the record
-digest independently with the operator.
+UTF-8 text file as `log`. Confirm its contents and the record digest
+independently with the operator. Empty or whitespace-only notes, NUL
+characters and copies of the reader are rejected at capture and review.
+An initial UTF-8 BOM and CRLF are allowed and remain part of the digest.
+Do not substitute generated receipts for the recipient's observations.
 
 Use Python 3.12 or 3.13. Verify the standalone observer against the
 reviewed copy obtained separately. Use observer commit
 `d5bf5ceaab7a69d464d5cd0e4a97841bb3cbb0a2` for the public preparation
-and capture. Require `recipient_record.py` SHA-256
-`1006881ad58f14c21bd2544e1ecec94ac0020655f7e91f42850b115e025bb1cd`.
+only. Before disconnecting, stage the evidence reader and tests from
+`d82eb6f612961947901f5ee9101a0634857dd2c8` separately. Use this newer
+reader on both hosts for capture and review. Require `recipient_record.py` SHA-256
+`341f608d0c469092654e6d2193a4cd0fd4b6117cb018ae41eac185829ea98514`.
 When moving the reader separately, keep the project `LICENSE` beside
 it outside the input directory. See [reader preparation](recipient-sdk-e2845a6c.md#read-the-inputs-on-linux)
 for both reader hashes and the license check. Keep the output outside
@@ -96,7 +101,8 @@ unmodified rebuild for the exact comparison above.
 Use `--public` on **both** hosts for programs rebuilt from the
 [public preparation](linux-public-e2845a6c.md#prepare-without-producer-access).
 The flag selects the evidence profile. Keep all evidence private.
-Use the same verified observer version for preparation and recording.
+Keep the original build checkout unchanged. Set `readers` to the
+separate directory containing the verified evidence reader and license.
 Retain the actual toolchain, account and access details in the log.
 Record any failed preparation separately. An incomplete input set stops
 capture, while differing final program hashes are preserved.
@@ -110,8 +116,9 @@ the received copy outside `inputs`. Run this block for either platform.
 set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline
-observer="$area/observer/$qa/recipient_record.py"
-echo "1006881ad58f14c21bd2544e1ecec94ac0020655f7e91f42850b115e025bb1cd  $observer" | sha256sum --strict -c -
+observer="$readers/recipient_record.py"
+echo "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  $readers/LICENSE" | sha256sum --strict -c -
+echo "341f608d0c469092654e6d2193a4cd0fd4b6117cb018ae41eac185829ea98514  $observer" | sha256sum --strict -c -
 inputs=$(mktemp -d)
 cp -a "$area/kit" "$inputs/"
 cp "$area"/{inputs.json,stage.json} "$area/observer/$qa/public_inputs.py" "$inputs/"
@@ -185,7 +192,7 @@ cmp "$inputs/out/historical-build.json" "$inputs/binding/build.json"
 $ErrorActionPreference = 'Stop'
 $rebuilt = Join-Path $private 'linked/prototype.msi'
 if ((Get-FileHash (Join-Path (Split-Path $observer) 'LICENSE')).Hash -ne '8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef') { throw 'Changed project license' }
-if ((Get-FileHash $observer).Hash -ne '1006881ad58f14c21bd2544e1ecec94ac0020655f7e91f42850b115e025bb1cd') { throw 'Changed reader' }
+if ((Get-FileHash $observer).Hash -ne '341f608d0c469092654e6d2193a4cd0fd4b6117cb018ae41eac185829ea98514') { throw 'Changed reader' }
 py -3.13 -IB $observer observe --public 17383916296 $inputs $received $rebuilt $log $record
 if ($LASTEXITCODE) { throw 'Failed to capture MSI evidence' }
 Get-FileHash $record
@@ -247,7 +254,7 @@ Access, independence and distribution approval remain unverified even
 on a match. Keep the [other source obligations](source-duties-e2845a6c.md)
 and native acceptance separate.
 
-Twenty-nine controls passed on Python 3.12 and 3.13. The five original
+Thirty-one controls passed on Python 3.12 and 3.13. The five original
 ZIPs matched the pinned inventory. Their selected members and the seven
 additional Windows records were read and hashed locally.
 No external recipient or native installation was tested by these checks.

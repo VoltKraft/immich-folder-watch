@@ -10,6 +10,10 @@ and remediation records outside Git.
 
 ## Priority for the operator
 
+Use the [combined inventory](operator-inventory.md) for the broader
+history. Retain this page's candidate comparisons and the original
+access records. Reconcile evidence for each distinct copy.
+
 The [broader inventory](assessment-access-e2845a6c.md) already lost
 three listings after 23:41:36 UTC on December 20. The [seven VM
 workflows](vm-access-e2845a6c.md) include an expiry on December 21 at

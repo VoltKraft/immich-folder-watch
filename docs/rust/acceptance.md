@@ -55,6 +55,9 @@ excludes it from both sides of the upgrade.
 Keep contracts, access records and recipient confirmations private.
 Perform these checks separately for historical downloads and the present
 products. The QA transfer is not a source distribution.
+Use the [private worksheet](operator-inventory.md) to record evidence
+for the 22,484 observed IDs. Keep unknown recipients and later
+uploads open until investigated.
 
 1. Establish who could obtain each [copy](candidate-access-e2845a6c.md),
    when, through which service and on what terms. Check the [Microsoft

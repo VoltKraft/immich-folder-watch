@@ -21,6 +21,8 @@ to their covered workflows. They do not address past access.
 The [December 21 comparison](delayed-assessments.md) adds 156 listings
 from 14 previously unfinished runs. Preserve both observations. The
 earlier snapshot below is still the baseline for verifying the changes.
+The [combined worksheet](operator-inventory.md) also includes later
+individual listings and the 14 Linux uploads identified from logs.
 
 ## What the repository listing returned
 

@@ -2,7 +2,7 @@
 
 **Both input profiles passed on Linux. The independent Windows rebuild
 and capture have not run.** The [observer](../../tools/rust-qa/prototype/offline/recipient_sdk.py)
-at `04936479ea38d83d8c048c1a6b4460831306c38f` checks how the SDK
+at `d82eb6f612961947901f5ee9101a0634857dd2c8` checks how the SDK
 evidence fits the [26-file public MSI record](recipient-record-e2845a6c.md#public-reconstruction-records)
 for `e2845a6c`. It neither builds nor installs programs. The public
 record format is unchanged. Use a private supplement for a successful
@@ -73,8 +73,8 @@ windows="$area/windows"
 readers=$(mktemp -d)
 sha256sum --strict -c - <<'SUMS'
 8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  LICENSE
-a8d58dfc55ad1b9fce827d2d9822ef772b576a18675526e99a95e3ff35c3ff26  tools/rust-qa/prototype/offline/recipient_sdk.py
-1006881ad58f14c21bd2544e1ecec94ac0020655f7e91f42850b115e025bb1cd  tools/rust-qa/prototype/offline/recipient_record.py
+22d9347af3dfe51628df02f1f88e2dad3baaec8adda217e750a22c58c9c3a6c8  tools/rust-qa/prototype/offline/recipient_sdk.py
+341f608d0c469092654e6d2193a4cd0fd4b6117cb018ae41eac185829ea98514  tools/rust-qa/prototype/offline/recipient_record.py
 SUMS
 python3 -IB "$qa/test_recipient_sdk.py"
 cp LICENSE "$qa"/{recipient_sdk,recipient_record}.py "$readers/"
@@ -88,7 +88,7 @@ python3 -IB "$area/$reader" "$area/project.pack" "$area/inputs" "$windows" > "$a
 python3 -IB "$readers/recipient_sdk.py" preflight "$route" "$inputs" "$area" "$area/$preview"
 ```
 
-Require 26 public files, nine or eleven SDK inputs, the corresponding
+Expect 15 tests, 26 public files, nine or eleven SDK inputs, the corresponding
 source digest and false flags for build, approval and independent
 receipt. Compression can change the [selected archive digest](wix-sdk-selected.md#disconnected-linux-build).
 Keep the value generated on each host. The original TAR always uses
@@ -115,7 +115,7 @@ Review any installation differences separately from the SDK receipt.
 ```powershell
 $ErrorActionPreference = 'Stop'
 if ((Get-FileHash (Join-Path (Split-Path $proof) 'LICENSE')).Hash -ne '8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef') { throw 'Changed project license' }
-if ((Get-FileHash $proof).Hash -ne 'a8d58dfc55ad1b9fce827d2d9822ef772b576a18675526e99a95e3ff35c3ff26') { throw 'Changed observer' }
+if ((Get-FileHash $proof).Hash -ne '22d9347af3dfe51628df02f1f88e2dad3baaec8adda217e750a22c58c9c3a6c8') { throw 'Changed observer' }
 Set-Location $area
 switch ($route) {
     'whole' { $reader = 'wix_sdk_offline.py'; $preview = 'inputs.json'; $pin = '8f2cc9bd7c2b608690acf7d5cec4c358a57f40b6c80c9fecacc1d04a713eddde' }
@@ -206,6 +206,14 @@ Keep [source delivery](source-duties-e2845a6c.md) and redistribution
 review open until the evidence supports a decision.
 
 ## Cloud controls
+
+At `d82eb6f6` both Python versions passed 15 SDK and 31 recipient
+tests and repeated the 16 modeled comparisons below. The SDK reader
+also rejects the exact .NET and Visual Studio diagnostic reports and
+scripts as notes. The operator check compares the notes against every
+receipt passed via `--prior-sdk`. Preserve the original notes and all
+receipts separately. A modified copy may have a different hash, so a
+person still needs to review the content.
 
 With `04936479` both isolated Linux preflights verified the original
 source notices. Both Python versions compared the x64 and ARM64 SDK

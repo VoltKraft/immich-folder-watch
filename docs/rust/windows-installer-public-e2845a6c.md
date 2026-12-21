@@ -37,8 +37,10 @@ Never replace a fresh record on disk with the packaging copy.
 Follow [tool preparation](windows-public-e2845a6c.md#prepare-the-tools)
 through the tool archive hashes. Stay online for the Node.js download.
 Use the [public observer](../../tools/rust-qa/prototype/offline/windows/public_payload.py)
-at `d5bf5ceaab7a69d464d5cd0e4a97841bb3cbb0a2` for both the payload
-and MSI recipient records.
+at `d5bf5ceaab7a69d464d5cd0e4a97841bb3cbb0a2` for the payload
+and MSI build inputs. Before disconnecting, stage the [two evidence
+readers](recipient-sdk-e2845a6c.md#read-the-inputs-on-linux) from
+`d82eb6f6` separately for capture and review.
 The earlier `e14886e9` launcher used another work path and cannot
 supply these compiler records. Use Python 3.13 and keep the original
 downloads separate. The outer ZIP also needs a standalone Linux Node.js

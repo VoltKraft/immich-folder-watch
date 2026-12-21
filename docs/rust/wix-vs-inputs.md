@@ -7,6 +7,10 @@ The [diagnostic](../../tools/rust-qa/prototype/msi/wix_vs_inputs.py)
 checks those choices before compilation. It leaves the public inputs,
 build recipe and [recipient records](recipient-sdk-e2845a6c.md) unchanged.
 
+The [extended check](operator-inventory.md#check-the-wix-reports)
+covers all 16 retained reports across eight runs. Each archive
+contained two JSON files. Verify actual compiler licenses separately.
+
 ## Before disconnection
 
 Use a verified LF checkout at

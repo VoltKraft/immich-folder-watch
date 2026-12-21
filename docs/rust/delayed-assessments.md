@@ -6,6 +6,11 @@ when checked. A new commit cannot change the upload conditions already
 selected in a pending run. The dates and IDs below record availability
 through GitHub's API. They do not establish any third-party download.
 
+The [later comparison](operator-inventory.md#check-the-two-transport-copies)
+includes the six subsequent run 735 entries and 14 Windows ARM64
+entries from run 737. Use the combined worksheet for both copies of
+the tenth distinct transport program.
+
 ## What changed
 
 Two attempts to refresh the [whole repository listing](assessment-access-e2845a6c.md#compare-a-later-listing)

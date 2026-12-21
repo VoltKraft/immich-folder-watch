@@ -1,5 +1,31 @@
 # Project Status
 
+## Historical copies and recipient notes through ae723beb
+
+The [private inventory](rust/operator-inventory.md) reconciles 22,484
+distinct artifact IDs from 3,667 runs. It joins 14 historical Linux
+uploads to their reports and sources. Twelve used package revisions
+different from the workflow commit. All 14 Windows ARM64 archives
+from run 737 matched their digests. Its transport program appeared
+twice and the separate notices identify a different executable.
+All 16 WiX report ZIPs contained only two JSON files each.
+Review each transfer and the operator's actual Microsoft and WiX
+terms. The observations establish no third-party download or grant.
+
+The [recipient reader](rust/recipient-record-e2845a6c.md) rejects
+invalid notes at capture and review. The [SDK supplement](rust/recipient-sdk-e2845a6c.md)
+also rejects reuse of the checked tools and reports as notes.
+Both input routes passed preflight with 26 public files. Sixteen
+modeled comparisons across four receipts, two routes and two Python
+versions matched the expected pairs. No independent rebuild occurred.
+
+Python 3.12 and 3.13 each ran 486 offline tests (six skipped), 739
+MSI tests and 11 pxfm tests. Also ran 298 Windows tooling tests
+(three skipped), 35 workflow tests and 29 portable tests. No failures.
+Product packages remain at `e2845a6c`. [Operator evidence](rust/acceptance.md#operator-and-recipient-evidence),
+independent source access and reconstruction, Windows x64 and GNOME
+acceptance remain open. No distribution approval.
+
 ## WiX message sources and compiler defaults through d2e8bc70
 
 The [396 DTF messages](rust/wix-dtf-history.md) reproduced the intact

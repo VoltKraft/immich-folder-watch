@@ -1,0 +1,133 @@
+# Private operator inventory for rewrite/rust
+
+**22,484 distinct artifact IDs across 3,667 runs** were observed in
+the records below. This is a lower bound. It counts neither downloads
+nor recipients. The December 20 repository count discrepancy of 19
+remains unresolved. Further uploads or expiries are possible. Keep
+the original observations, including entries now missing from GitHub.
+
+## Scope through December 21, 2026
+
+The [reader](../../tools/rust-qa/prototype/offline/operator_inventory.py)
+joins the following records by artifact ID. It preserves the first
+observation and checks overlapping entries for agreement.
+
+| Observation | IDs added | Evidence in UTC |
+| --- | ---: | --- |
+| `baseline` | 21,984 | [December 20 snapshot](assessment-access-e2845a6c.md) |
+| `by-run` | 176 | December 21, 11:44:47–11:45:22. The 102 previously unfinished runs returned 1,471 entries including 1,295 already recorded. The additions include the [first 156](delayed-assessments.md), [six from run 735](delayed-assessments.md#run-735-after-completion) and 14 from run 737. |
+| `other` | 310 | December 21, 11:45:56–11:46:26. Another 88 runs returned 313 entries, three already recorded. Only complete individual listings were used. The two inconsistent repository queries supplied leads only. |
+| `upload-log` | 14 | [Linux package uploads](assessment-access-e2845a6c.md#linux-replay-packages-missing-from-the-later-inventory) outside the retained listings |
+
+The 310 additions have labels for Flatpak validation (98), Pages
+validation (96), Flatpak candidates (48), Rust CodeQL (52) and WiX SDK
+reports (16). Labels alone cannot establish contents. These 88 runs
+are a separate selection from the earlier count of pending work.
+
+## Check the two transport copies
+
+The 14 Windows ARM64 ZIPs from [run 737](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49783486638)
+matched their recorded sizes and digests. Account separately for both
+copies of `ifw-realtime-probe.exe`, SHA-256
+`34a101b83f4dcbac46e04dc0ffe63edd9b639de70b202cd545fd0748aff0912d`.
+This brings the [nine earlier program hashes](delayed-assessments.md#windows-transport-programs)
+to ten distinct hashes.
+
+- At 10:45:01 UTC, artifact `17429662290` contained the program.
+  At 11:44:17, `17434296771` repeated all 23 transport files, 430
+  YAML files and 27 compiler inputs byte for byte.
+- At 11:44:11, 59 minutes and 10 seconds after the first upload,
+  `17434322874` listed notices. It alone contained the AGPL heading
+  among the outer members checked. Its 1,587 manifest hashes matched.
+  It names `ifw-combined-assessment.exe` with a different digest.
+  Determine what accompanied each copy and how recipients could obtain
+  the correct source at that time. A later listing cannot establish this.
+- All 103 project inputs matched Git at `586c6c36`. The dependency
+  comparison covered 121 upstream archives, 212 notice files, two
+  decoder credits and the hyper-util patch. Confirm the actual linked
+  code separately. The 150 direct imports from 17 DLLs include nine
+  functions from `VCRUNTIME140.dll`. Check [historical Microsoft
+  rights](microsoft-operator-e2845a6c.md#windows-test-files), including
+  startup code and any separately supplied runtime. No executable ran.
+
+## Check the WiX reports
+
+All 16 ZIPs across eight runs contained only `host.json` and `sdk.json`.
+This extends the [Visual Studio comparison](wix-vs-inputs.md) to both
+reports from [run 50756117063](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50756117063).
+The compiler and SDK selection produced the same receipt digest
+`1128ba1cba8ad6b8818abca35a35da4f7601dd4ca95cea3f0225d8ba9b892c56`
+for every report. There was no SDK binary in these 16 downloads.
+Review [Microsoft tool use](microsoft-operator-e2845a6c.md#hosted-use-and-local-reproduction)
+and [WiX coverage or exemption](wix-operator-e2845a6c.md#evidence-only-the-operator-can-supply)
+for each period. Check earlier full TARs, historical Util installers
+and any actual tool transfers separately.
+
+## Complete a private working copy
+
+Import every column as text. Keep the blank original. The 1,265
+[candidate comparisons](candidate-access-e2845a6c.md) and 14 Linux
+references identify records to investigate. The reader checks the
+Linux report and source IDs, hashes, runs and revisions. In 12 cases
+`package_revision` differs from `run_revision`. Use the package revision
+for the source comparison. `logged_utc` preserves the log time where
+API creation and expiry fields are unavailable.
+
+Fill the seven trailing columns with references to private records for
+access, delivery, terms, notices, source availability, independent trial
+and any remedy. Preserve unknowns. Record the service, dates, parties,
+access conditions, matching bytes and what instructions were visible
+beside each download. Apply the [source delivery checks](source-duties-e2845a6c.md#check-the-route-available-to-the-recipient)
+to each transfer. Distinguish [MS-RL for WiX code and AGPL build materials](wix-operator-e2845a6c.md#two-different-source-obligations).
+A build report supplies neither the preferred sources nor a license grant.
+Rehearse [independent reconstruction](recipient-record-e2845a6c.md)
+with the [actual SDK inputs](recipient-sdk-e2845a6c.md) and independently
+licensed tools. Access, grant, delivery and trial records remain open.
+
+## Reproduce the private comparisons
+
+Use an LF checkout at `ae723beb9a3dc7ee13a0a218ac0f541e3e44b9f5`
+on Linux with Git, Bash, Python 3.12 or 3.13, Info-ZIP, xz, GNU coreutils
+and 50 MiB of private workspace. Run the [December 20 replay](assessment-access-e2845a6c.md#replay-the-private-snapshot)
+first and retain `review`. From the repository root set `proof` and
+`operator` to the absolute paths of `IFW-ae723beb-access-review.zip`
+and `IFW-6cea6a85-operator-checks.zip` respectively.
+
+```bash
+set -euo pipefail
+umask 077
+echo "8b44d672a67f810c42ac45d975d21efd89e62b3a0adffc6b6871e840afdffb46  $proof" | sha256sum --strict -c -
+echo "9bf4f523ab601b4d87528737b8ab0151e4b8ce7b4df5a6dff5f8a8748271a7bd  $operator" | sha256sum --strict -c -
+work=$(mktemp -d)
+updates="$work/evidence"
+qa=tools/rust-qa/prototype/offline
+unzip -q "$proof" -d "$updates"
+(cd "$updates" && sha256sum --strict --quiet -c SHA256SUMS)
+unzip -p "$operator" replay/replay14.tsv > "$work/replay14.tsv"
+python3 -IB "$qa/test_operator_inventory.py"
+python3 -IB "$qa/operator_inventory.py" "$review/index" "$updates" "$work/replay14.tsv" "$work/worksheet.tsv"
+xz -dc "$updates/worksheet.tsv.xz" | cmp - "$work/worksheet.tsv"
+```
+
+Expect six tests, 22,484 IDs and worksheet SHA-256
+`2c99409c37e15a48aa3306c6255628502fa69c2b1226495da8bcec4925913299`.
+Both Python versions matched.
+
+For the optional archive checks use authorized originals named
+`<artifact_id>.zip` in `archives`. Use the 16 IDs in `wix-reports.json`
+and 14 in `report737.json` under `archives`. The second comparison also
+needs Git objects for `586c6c36` and the 120 original registry archives
+in `artifacts/rust/cargo-home/registry/cache/ifw-originals`.
+Keep those inputs separate from the evidence ZIP.
+
+```bash
+python3 -IB "$updates/readwix.py" "$updates/other" "$archives" > "$work/wix.json"
+cmp "$updates/wix-reports.json" "$work/wix.json"
+python3 -IB "$updates/read737.py" "$updates/by-run/49783486638.tsv" "$archives" > "$work/run737.json"
+cmp "$updates/report737.json" "$work/run737.json"
+```
+
+Expect silent comparisons. Both interpreters produced identical reports
+for each set. The WiX check ran from local archives. Run 737 used
+authenticated ZIPs read in memory. Its local file adapter was not run.
+No independent recipient, installation or distribution was tested.

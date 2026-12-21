@@ -8,6 +8,11 @@ CI outputs. Neither an official release nor a verified download count
 is a prerequisite for this review. No transfer or publication is authorized
 by this assessment.
 
+Use the [operator worksheet](operator-inventory.md#complete-a-private-working-copy)
+to distinguish workflow revisions from actual package sources. Check
+both [copies of the run 737 probe](operator-inventory.md#check-the-two-transport-copies)
+even though their executable digests match.
+
 Include the [14 additional Linux package uploads](assessment-access-e2845a6c.md#linux-replay-packages-missing-from-the-later-inventory)
 and use the [three verified historical source sets](assessment-access-e2845a6c.md#matching-sources-for-the-14-uploads)
 for the corresponding product revisions. Include [delayed binaries](delayed-assessments.md#windows-transport-programs)
