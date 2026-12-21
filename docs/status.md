@@ -1,5 +1,31 @@
 # Project Status
 
+## Windows recipient evidence at 07ab0d00
+
+**New [WiX supplements](rust/recipient-sdk-e2845a6c.md) require both
+.NET and Visual Studio reports at capture and operator review.**
+The readers reject known cross-route archive substitutions and
+identify unfamiliar compression digests for review. The [public
+observer](rust/recipient-record-e2845a6c.md) rejects copied diagnostics
+and prior records as notes. The historical inventory still matches
+all 191 runs and 1,843 listings after stricter ID and workflow checks.
+
+The private `IFW-07ab0d00-recipient-controls.zip` has SHA-256
+`71c0895ef6646938c112fdca3425cc5207bbcc6868a45de6f940a0108df0b8ea`.
+All three preflights and 24 modeled pack comparisons passed. Host
+controls used media and hosted records. Both Python versions ran
+572 offline tests with six skips, 827 MSI tests, 11 pxfm tests and
+22 compiler and VM checks. The Windows tools ran 304 tests with
+three skips. The 38 workflow and 29 portable checks passed. Cloud
+checks passed with existing warnings. Four PowerShell blocks parsed
+on Linux. No Windows host command or new MSI build was run.
+
+RI-AC09 remains open. Check the original logs and tool grants, the
+actual source offer and the independent recipient's results. Keep
+the guest JSON files alongside the new capture. Preserve older
+evidence with its own readers. Native Windows x64 and GNOME
+[acceptance](rust/candidate-checks.md) still uses `e2845a6c`.
+
 ## Original Windows downloads at e42291e0
 
 **All [56 early or unpaired program archives](rust/early-windows.md)

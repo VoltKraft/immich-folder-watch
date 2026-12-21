@@ -244,7 +244,9 @@ check the four binding files alongside all 22 public inputs. Compare
 the actual received MSI to the output of that rebuild.
 Keep the [private SDK supplement](docs/rust/recipient-sdk-e2845a6c.md)
 with the corresponding public record. Preserve both raw pack hashes
-and the effective source archive identity. Check access separately.
+and the effective source archive identity. Verify the .NET and Visual
+Studio reports at capture and review. Keep tool rights, origin and
+actual recipient access separate from report hashes.
 Repeat the [Windows support and notice checks](docs/rust/wix-reference-terms.md#windows-support-and-notices)
 without Linux build media for both Windows-only preflights. Compare
 [web sample terms](docs/rust/wix-web-fixtures.md#repeat-privately)

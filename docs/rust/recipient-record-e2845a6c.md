@@ -39,7 +39,7 @@ review outside Git and CI. Check authorization before any transfer.
 ## Stage the evidence readers
 
 Before disconnecting, start in a separate verified LF checkout at
-`94aac32fe779dda55a542b98e375e3f783d3c210`. Use Bash, GNU coreutils and
+`07ab0d0072d46c717cf87eb485f3624262ff6138`. Use Bash, GNU coreutils and
 Python 3.12 or 3.13. No product files or SDK inputs are needed.
 
 ```bash
@@ -49,8 +49,8 @@ qa=tools/rust-qa/prototype/offline
 readers=$(mktemp -d)
 sha256sum --strict -c - <<'SUMS'
 8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  LICENSE
-7693ab4ad6de1f603c7a3b6ddf7987c090c4fe3f4805f2e6f867b6b8b38ec36b  tools/rust-qa/prototype/offline/recipient_sdk.py
-341f608d0c469092654e6d2193a4cd0fd4b6117cb018ae41eac185829ea98514  tools/rust-qa/prototype/offline/recipient_record.py
+d04a0bd5873c5a05696255e1d49d7a4dfbf8a74a8dabbe6127cefb3113e5aa27  tools/rust-qa/prototype/offline/recipient_sdk.py
+d8fd36e25a861864d73b4de635b09e3cbeef1c37d0e98894c754ebdcf2cbcfac  tools/rust-qa/prototype/offline/recipient_record.py
 SUMS
 python3 -IB "$qa/test_recipient_record.py"
 python3 -IB "$qa/test_recipient_sdk.py"
@@ -58,7 +58,7 @@ cp LICENSE "$qa"/{recipient_sdk,recipient_record}.py "$readers/"
 printf '%s\n' "$readers"
 ```
 
-Expect 31 record and 28 SDK tests to pass. Retain the printed absolute
+Expect 34 record and 33 SDK tests to pass. Retain the printed absolute
 directory as `readers`. Keep it separate from public inputs and SDK
 files. Use the same verified readers for capture and operator review.
 
@@ -74,22 +74,33 @@ UTF-8 text file as `log`. Confirm its contents and the record digest
 independently with the operator. Empty or whitespace-only notes, NUL
 characters and copies of the reader are rejected at capture and review.
 An initial UTF-8 BOM and CRLF are allowed and remain part of the digest.
-Do not substitute generated receipts for the recipient's observations.
+Both readers reject complete prior records, SDK supplements, recognized
+diagnostics and known JSON inputs as notes, even after reformatting.
+The public reader examines JSON up to 131,072 bytes. The SDK reader
+also recognizes its specific previews and guest reports up to 65,536
+bytes. Review larger files, excerpts and narratives manually. These
+checks cannot establish the author or independence of the notes.
+Keep the original record and any failed attempts separately.
 
 Use Python 3.12 or 3.13. Verify the standalone observer against the
 reviewed copy obtained separately. Use observer commit
 `d5bf5ceaab7a69d464d5cd0e4a97841bb3cbb0a2` for the public preparation
 only. Before disconnecting, stage the evidence reader and tests from
-`94aac32fe779dda55a542b98e375e3f783d3c210` separately. Use this newer
+`07ab0d0072d46c717cf87eb485f3624262ff6138` separately. Use this newer
 reader on both hosts for capture and review. Require `recipient_record.py` SHA-256
-`341f608d0c469092654e6d2193a4cd0fd4b6117cb018ae41eac185829ea98514`.
+`d8fd36e25a861864d73b4de635b09e3cbeef1c37d0e98894c754ebdcf2cbcfac`.
 When moving the reader separately, keep the project `LICENSE` beside
 it outside the input directory. See [reader preparation](#stage-the-evidence-readers)
 for both reader hashes and the license check. Keep the output outside
 the public input directory, including through
 aliases. This reader also rejects directory junctions and extra
 directories with different capitalization. These Windows cases were
-simulated under Linux. The historical four-file mode is unchanged.
+simulated under Linux. The historical four-file format is unchanged. For historical trials
+use direct directories, including both architecture directories under
+`facts`. Avoid junctions and symlinks. Keep record output outside
+the Linux patch set. Extensions differing only in case count as
+patches. Preserve differing Windows input hashes for operator review.
+The earlier `94aac32f` checks did not cover these path cases.
 The earlier public reader at `c5147921` covers the four public trials
 preceding the MSI addition.
 Earlier records from `2b58ddc5` cannot establish the absence of unused
@@ -144,7 +155,7 @@ umask 077
 qa=tools/rust-qa/prototype/offline
 observer="$readers/recipient_record.py"
 echo "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  $readers/LICENSE" | sha256sum --strict -c -
-echo "341f608d0c469092654e6d2193a4cd0fd4b6117cb018ae41eac185829ea98514  $observer" | sha256sum --strict -c -
+echo "d8fd36e25a861864d73b4de635b09e3cbeef1c37d0e98894c754ebdcf2cbcfac  $observer" | sha256sum --strict -c -
 inputs=$(mktemp -d)
 cp -a "$area/kit" "$inputs/"
 cp "$area"/{inputs.json,stage.json} "$area/observer/$qa/public_inputs.py" "$inputs/"
@@ -219,7 +230,7 @@ cmp "$inputs/out/historical-build.json" "$inputs/binding/build.json"
 $ErrorActionPreference = 'Stop'
 $rebuilt = Join-Path $private 'linked/prototype.msi'
 if ((Get-FileHash (Join-Path (Split-Path $observer) 'LICENSE')).Hash -ne '8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef') { throw 'Changed project license' }
-if ((Get-FileHash $observer).Hash -ne '341f608d0c469092654e6d2193a4cd0fd4b6117cb018ae41eac185829ea98514') { throw 'Changed reader' }
+if ((Get-FileHash $observer).Hash -ne 'd8fd36e25a861864d73b4de635b09e3cbeef1c37d0e98894c754ebdcf2cbcfac') { throw 'Changed reader' }
 py -3.13 -IB $observer observe --public 17383916296 $inputs $received $rebuilt $log $record
 if ($LASTEXITCODE) { throw 'Failed to capture MSI evidence' }
 Get-FileHash $record
@@ -281,7 +292,7 @@ Access, independence and distribution approval remain unverified even
 on a match. Keep the [other source obligations](source-duties-e2845a6c.md)
 and native acceptance separate.
 
-Thirty-one controls passed on Python 3.12 and 3.13. The five original
+Thirty-four controls passed on Python 3.12 and 3.13. The five original
 ZIPs matched the pinned inventory. Their selected members and the seven
 additional Windows records were read and hashed locally.
 No external recipient or native installation was tested by these checks.

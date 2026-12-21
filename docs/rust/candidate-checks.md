@@ -61,6 +61,11 @@ to confirm the builder's missing imports and their recovery from the
 matching project pack. Keep the complete Windows build and a separate
 recipient's results with the actual handoff.
 
+For new recipient evidence use the [paired observers](recipient-record-e2845a6c.md#stage-the-evidence-readers)
+from `07ab0d00`. Keep the two guest JSON files with the
+[SDK supplement](recipient-sdk-e2845a6c.md#capture-after-a-fresh-native-build).
+Require both host reports again at operator review.
+
 For RI-AC09 check [access to earlier downloads](candidate-access-e2845a6c.md)
 before transferring anything. Review [source duties](source-duties-e2845a6c.md),
 [Microsoft](microsoft-operator-e2845a6c.md) and [WiX](wix-operator-e2845a6c.md)

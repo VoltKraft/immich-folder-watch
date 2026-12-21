@@ -2,7 +2,7 @@
 
 **All three input profiles passed on Linux. The independent Windows rebuild
 and capture have not run.** The [observer](../../tools/rust-qa/prototype/offline/recipient_sdk.py)
-at `94aac32fe779dda55a542b98e375e3f783d3c210` checks how the SDK
+at `07ab0d0072d46c717cf87eb485f3624262ff6138` checks how the SDK
 evidence fits the [26-file public MSI record](recipient-record-e2845a6c.md#public-reconstruction-records)
 for `e2845a6c`. It neither builds nor installs programs. The public
 record format is unchanged. Use a private supplement for a successful
@@ -32,6 +32,10 @@ at the same time. Verify the reference texts in their separate ZIP on the prepar
 host. Use the separately verified SDK recipes for
 the chosen route. Leave the 26 public files unchanged. Do not send
 the full WiX TAR, SDK package, compiler tools, log or supplement to CI.
+For new trials use both readers from `07ab0d00`. The earlier pair
+at `94aac32f` is for inspecting previous records without the
+two host digests. Preserve those originals. A later attachment of
+matching files cannot establish their presence at capture.
 
 ## Read the inputs on Linux
 
@@ -72,8 +76,8 @@ umask 077
 windows="$area/windows"
 (cd "$readers" && sha256sum --strict -c - <<'SUMS'
 8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  LICENSE
-7693ab4ad6de1f603c7a3b6ddf7987c090c4fe3f4805f2e6f867b6b8b38ec36b  recipient_sdk.py
-341f608d0c469092654e6d2193a4cd0fd4b6117cb018ae41eac185829ea98514  recipient_record.py
+d04a0bd5873c5a05696255e1d49d7a4dfbf8a74a8dabbe6127cefb3113e5aa27  recipient_sdk.py
+d8fd36e25a861864d73b4de635b09e3cbeef1c37d0e98894c754ebdcf2cbcfac  recipient_record.py
 SUMS
 )
 options=()
@@ -118,7 +122,7 @@ Review any installation differences separately from the SDK receipt.
 ```powershell
 $ErrorActionPreference = 'Stop'
 if ((Get-FileHash (Join-Path (Split-Path $proof) 'LICENSE')).Hash -ne '8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef') { throw 'Changed project license' }
-if ((Get-FileHash $proof).Hash -ne '7693ab4ad6de1f603c7a3b6ddf7987c090c4fe3f4805f2e6f867b6b8b38ec36b') { throw 'Changed observer' }
+if ((Get-FileHash $proof).Hash -ne 'd04a0bd5873c5a05696255e1d49d7a4dfbf8a74a8dabbe6127cefb3113e5aa27') { throw 'Changed observer' }
 Set-Location $area
 $options = @()
 switch ($route) {
@@ -148,12 +152,12 @@ if ($LASTEXITCODE) { throw 'Different source or preparation' }
    from the actual received and rebuilt installers, using the original
    reviewed notes. Keep the complete local logs private. Use UTF-8
    text for `$log`, excluding tool inputs, receipts and program files.
-   Keep `$record`, `$log` and the new private `$supplement` outside all
-   three working directories. Record the two evidence hashes
+   Keep `$record`, `$log`, `$report`, `$vsReport` and the new
+   private `$supplement` outside all three working directories. Record the two evidence hashes
    independently.
 
 ```powershell
-py -3.13 -IB $proof observe $route $inputs $area $private $record $log $supplement
+py -3.13 -IB $proof observe $route $inputs $area $private $record $log $supplement --dotnet-report $report --vs-report $vsReport
 if ($LASTEXITCODE) { throw 'SDK or MSI evidence mismatch' }
 if ((Get-FileHash -LiteralPath $report).Hash -ne '8d926b3e7c147f78e12fedccaafbc110890173d315093a5c98e0971d079e32bb') { throw 'Check the guest .NET report' }
 if ((Get-FileHash -LiteralPath $vsReport).Hash -ne '1128ba1cba8ad6b8818abca35a35da4f7601dd4ca95cea3f0225d8ba9b892c56') { throw 'Check the guest compiler report' }
@@ -163,7 +167,9 @@ Get-FileHash -LiteralPath $record, $supplement, $report, $vsReport
 Keep `$report` from the .NET check and `$vsReport` from the Visual
 Studio check separate. Record the UTC time, host, tool origins,
 applicable terms and all four hashes in the private evidence register.
-The supplement alone does not capture those host checks. On the
+The observer verifies both report files before writing the supplement.
+It records their digests under `guestReportSha256`. Preserve both
+files for review. The SDK preflight remains a separate input check. On the
 Linux preparation host keep the [reference notices](wix-reference-terms.md#after-disconnection)
 and verify them against the Windows profile before closing the trial.
 Set `area` to the corresponding Linux SDK directory.
@@ -198,15 +204,30 @@ Use the authenticated inventory, original x64 MSI ZIP and separately
 confirmed public record and log from the [operator procedure](recipient-record-e2845a6c.md#operator-host).
 Use the verified observer above. Compare the actual supplement digest
 against the recipient's confirmation before inspecting the result.
+Set `report` and `vsReport` to the privately retained .NET and Visual
+Studio JSON files. Check each digest against the recipient's own
+register. Use the same evidence reader revision as at capture.
 
 ```bash
 set -euo pipefail
 qa=tools/rust-qa/prototype/offline
 sha256sum "$record" "$supplement"
-python3 -IB "$qa/recipient_sdk.py" check "$route" "$review/candidate-access.json" "$archive" "$record" "$log" "$supplement"
+python3 -IB "$qa/recipient_sdk.py" check "$route" "$review/candidate-access.json" "$archive" "$record" "$log" "$supplement" \
+    --dotnet-report "$report" --vs-report "$vsReport"
 ```
 
-Require `fileHashesMatched` and `sdkReceiptMatched`. The operator
+Require `fileHashesMatched`, `guestReportsMatched` and
+`sdkReceiptMatched`. The file comparisons leave
+`toolEntitlementVerified` false. Obtain the actual license and
+tool provenance separately. Compare the effective archive with the
+[original and edited subset references](wix-candidate-rebuild.md).
+The reader rejects a known archive from another route even when
+the same replacement is used throughout. A different compressor
+can yield an unfamiliar subset digest. If
+`sourceArchiveMatchesReference` is false, independently repeat
+the selected or edited preparation with the recipient's compression
+tools and verify the 1,029 inputs and effective digest before relying
+on that result. The operator
 recreates the exact CRLF SDK receipt from the authenticated original
 using the reported source archive digest and two raw NuGet pack hashes.
 Every other field including native tools, managed references, synthetic
@@ -231,6 +252,18 @@ Keep [source delivery](source-duties-e2845a6c.md) and redistribution
 review open until the evidence supports a decision.
 
 ## Cloud controls
+
+At `07ab0d00` both interpreter versions passed 34 record and
+33 SDK tests. Each verified all three Linux preflights using the
+26 public files and compared four original SDK receipts across three
+modeled routes. Each of the 24 comparisons matched both raw packs
+only to its own reference. The CLI refused missing or swapped tool
+reports. The .NET controls came from the two media ZIPs, the Visual
+Studio control from a hosted report. Three additional diagnostic
+receipts including an 86,309-byte fixture and the public JSON inputs
+were recognized as copied evidence in original and compact forms.
+The controls did not use an independent recipient, installed
+Microsoft tools, actual guest capture or a new linked MSI.
 
 At `94aac32f` the two readers passed 31 and 28 tests respectively
 under Python 3.12 and 3.13. Earlier capture could accept a previous

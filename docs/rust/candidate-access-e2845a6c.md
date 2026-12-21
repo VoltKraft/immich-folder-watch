@@ -262,7 +262,11 @@ The original snapshot fit in one page per request. Both Python 3.12 and
 3.13 produced `421a22c0b2f191851dc931967d01101b86851ba5c223b00ff1e1a5f5368eceb2`
 for the private report, with 191 runs and 1,843 artifacts. If a new
 snapshot differs, compare IDs and timestamps against the retained one.
-The reader checks run coverage and identities. The API cannot prove
+The reader checks run coverage and identities. Use positive ASCII
+decimal run and artifact IDs without leading zeros. Known program
+and source pairs must belong to their own platform workflow. The
+eight controls in `test_recipient_access.py` cover these checks and
+partial runs. The API cannot prove
 that a missing or deleted download never existed.
 
 ### Private evidence archive

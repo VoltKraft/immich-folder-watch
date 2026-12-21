@@ -150,7 +150,10 @@ uploads open until investigated.
    The [editable 12-file comparison](wix-edited-cli.md#prepare-editable-net-10-sources)
    checks local changes with two toolchains. Obtain the recipient's
    own results separately. Preserve the [guest reports](recipient-sdk-e2845a6c.md#capture-after-a-fresh-native-build)
-   separately from trial notes. Check [Windows access periods](operator-inventory.md#match-windows-installer-listings-to-sources-and-media)
+   separately from trial notes. With `07ab0d00` supply both guest
+   reports at capture and operator review. Confirm the origin and
+   actual tool rights independently. Investigate unfamiliar subset
+   digests even when the SDK receipt matches. Check [Windows access periods](operator-inventory.md#match-windows-installer-listings-to-sources-and-media)
    for both linked and final copies and [FireGiant evidence](wix-ui-history.md)
    for the affected companions.
    Keep the MS-RL sources and notices for distributed WiX code separate
