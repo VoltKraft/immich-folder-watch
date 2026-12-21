@@ -100,6 +100,8 @@ products. The QA transfer is not a source distribution.
    and [modified editor check](linux-recipient-e2845a6c.md#gnome-checks-after-reconstruction),
    [Windows reconstruction](windows-public-e2845a6c.md) and [offline MSI binding](windows-recipient-e2845a6c.md#repeat-native-binding-without-earlier-commits).
    Retain the recipient's own logs and [compare all five outputs](recipient-record-e2845a6c.md).
+   Retain the [Microsoft reference notices](wix-reference-terms.md)
+   separately from the recipient's tool and account records.
    For the MSI also [verify the SDK supplement](recipient-sdk-e2845a6c.md).
    Both input profiles passed preflight only. Verify actual access
    and reconstruction on the independent host.

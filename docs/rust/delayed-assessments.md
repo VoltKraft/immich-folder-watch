@@ -120,6 +120,68 @@ checkout and the source and output manifests. The simulated YAML kit
 accepted the original and refused a changed copy. No new native build
 or external delivery was performed for these checks.
 
+## Run 735 after completion
+
+The [Windows ARM64 job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49772068416/job/153333091677)
+ended in failure. The completed run retained the same 22 entries plus
+six more, bringing this run to 28. Keep these six outside the pinned
+156-entry comparison above. The two snapshots together with this update
+establish a lower bound of 22,146 distinct branch artifact IDs. No
+third-party access, cancellation or new product build follows from this
+observation. ARM64 runtime failures remain diagnostic.
+
+- The three notification and toast archives added 27 files. No entry
+  began with a PE, ELF or ZIP signature.
+- The compiler receipt ZIP had 27 files. At 10:30:05 UTC on December
+  21, 2026 a separate notices ZIP appeared, 56 minutes and 11 seconds
+  after the transport archive. All 1,587 indexed files matched, including
+  the repository license after line-ending normalization. The manifest
+  matches the compiler receipt ZIP and identifies `ifw-combined-assessment.exe`.
+  The transport executable has a different name and hash. Check any
+  actual delivery of notices and corresponding sources to recipients.
+- The final 1,297-file archive at 10:30:10 contained byte-identical
+  copies of all 23 transport, 430 YAML and 27 compiler receipt files.
+  Account for another copy of the same executable. The nine unique
+  probe hashes remain unchanged. No complete project AGPL text was
+  found in the outer members or the members of the two GUI ZIPs.
+  Preserve the original 18-file ARM64 and 27-file eframe archives.
+  Check project source and patch rights separately before any transfer.
+  Keep the project license with each copy, including any separate extract.
+- All 192 storage source hashes matched the source index. At
+  `89770be3` 111 were identical and 81 matched after CRLF conversion.
+  The 31 original storage crate hashes and 62 notice hashes matched.
+  The [storage runner](../../tools/rust-qa/storage/README.md) now
+  retains the project license with new snapshots. The [backup trials](../development.md#installed-windows-worker-backup)
+  also keep it in their respective source ZIPs. Replaying previous
+  source selections requires their own observer revisions.
+
+### Private verification
+
+From the LF observer checkout with commit `89770be3` available,
+use Git, Bash, GNU coreutils, Info-ZIP and Python 3.12 or 3.13.
+Set `proof` to the absolute private `IFW-746f8e66-reference-review.zip`
+path. Set `archives` to the directory containing the eight original
+ZIPs named by ID with extension `.zip`. The IDs are in `verifiedZipCounts`
+of the included `735-python3.json`. The report omits the archives.
+Keep both listings and the separate [reference records](wix-reference-terms.md)
+private.
+
+```bash
+set -euo pipefail
+umask 077
+echo "41aec1573e6e11a28032f45fcb816d107049b7e6e5bff6cae70482bc1e3f141b  $proof" | sha256sum --strict -c -
+review735=$(mktemp -d)
+unzip -q "$proof" -d "$review735"
+(cd "$review735" && sha256sum --strict --quiet -c SHA256SUMS)
+python3 -IB "$review735/verify735.py" "$archives" > "$review735/repeated.json"
+cmp "$review735/735-python3.json" "$review735/repeated.json"
+sha256sum "$review735/repeated.json"
+```
+
+Require SHA-256 `5c50d2cf7d74879efd19b27c2e29851eedc9812975fbc22e8bbccaaa5999814c`
+and `distributionApproved=false`. The observer reads the archives
+without executing programs. Missing originals leave the comparison open.
+
 ## Repeat privately
 
 Use the [verified December 20 snapshot](assessment-access-e2845a6c.md#replay-the-private-snapshot)

@@ -24,7 +24,9 @@ The SDK area and the public record directory both have a use for
 `inputs.json`. Keep them apart. The SDK root contains `project.pack`,
 `recipient_msi.py` and `wix_sdk_offline.py`. The selected route also
 needs `wix_sources.py` and `wix_sdk_selected.py`. Retain licenses
-alongside the preparation. Use the separately verified SDK recipes for
+alongside the preparation. Stage the [Microsoft reference texts](wix-reference-terms.md#before-disconnection)
+before disconnecting. Verify their separate ZIP on the preparation
+host. Use the separately verified SDK recipes for
 the chosen route. Leave the 26 public files unchanged. Do not send
 the full WiX TAR, SDK package, compiler tools, log or supplement to CI.
 

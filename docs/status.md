@@ -1,5 +1,44 @@
 # Project Status
 
+## Microsoft reference checks and backup sources through 746f8e66
+
+The [offline reference check](rust/wix-reference-terms.md) now pairs
+the six WiX support packages with their NuSpec files, embedded notices
+and the external Microsoft MIT license. It keeps each Linux comparison's
+own MSBuild terms. Python 3.12 and 3.13 produced identical 18-, 22-
+and 26-file notice ZIPs using anonymously fetched texts and existing
+verified inputs. The separate records do not change the SDK or MSI.
+The [Linux archive recipe](rust/linux-recipient-e2845a6c.md#repeat-without-actions)
+restored the product and Rust 1.100.0 with an unprivileged private
+home at the documented path. This repeat stopped before compilation.
+
+[Run 735](rust/delayed-assessments.md#run-735-after-completion) finished
+with ARM64 runtime failures. Six more listings bring that run to 28
+and the observed branch minimum to 22,146. Its last archive repeated
+the transport executable and YAML sources. The separate notices
+identify a different program. Verified 192 project sources, 31 storage
+crates and 62 upstream notices. From `746f8e66` the [storage and backup
+archives](../tools/rust-qa/storage/README.md) retain the project license.
+The 46-member Windows observer archive matched on replay. The private
+`IFW-746f8e66-reference-review.zip` has SHA-256
+`41aec1573e6e11a28032f45fcb816d107049b7e6e5bff6cae70482bc1e3f141b`.
+No old run was cancelled or restarted.
+
+Both Python versions ran 714 MSI, 472 offline (six skipped), eleven
+pxfm, 26 storage and 28 Windows backup tests. All 31 Linux interop
+tests passed with system Python 3.13. The full 3.12 run lacked the GI
+bindings. Its new source selection test passed separately. Windows
+tooling ran 298 (three skipped) after updating the one changed observer
+among 15. Workflow tests ran 34 and portable tests 29. Frozen checks
+passed with existing hyper-util and egui warnings.
+
+The four product packages remain at `e2845a6c`. Obtain [operator and
+recipient evidence](rust/acceptance.md#operator-and-recipient-evidence)
+for prior access, Microsoft and WiX terms and actual source delivery.
+No external recipient reconstruction, native MSI binding, Windows x64
+or GNOME x64 acceptance ran here. No distribution approval or release
+candidate.
+
 ## Delayed uploads and recipient preparation through cfbfe370
 
 The [December 21 observation](rust/delayed-assessments.md) found

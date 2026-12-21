@@ -33,8 +33,14 @@ survives in the log. This is a project-run simulation.
 
 ## Repeat without Actions
 
-Use a fresh disposable Ubuntu 24.04 x64 VM with a normal build account,
-a private home, GNU tar, xz, unzip, Git, Python 3.12, GCC, G++, binutils,
+For this archived recipe only, provision an ordinary unprivileged
+`runner` account with its own private `/home/runner` when setting up
+the disposable Ubuntu 24.04 x64 VM. Run the following commands as that
+user. The [standalone filtered](#standalone-filtered-reconstruction)
+and [public](linux-public-e2845a6c.md) scripts bind the working directory
+inside a namespace and do not need that host account.
+
+Install GNU tar, xz, unzip, Git, Python 3.12, GCC, G++, binutils,
 pkg-config, patch, Bubblewrap with working unprivileged user namespaces,
 Flatpak, OSTree, desktop-file-utils and the Python GI, GdkPixbuf and
 librsvg packages listed in the [workflow](../../.github/workflows/rust-linux-archive-replay.yaml).
@@ -53,6 +59,9 @@ working path preserves Cargo fingerprints.
 ```bash
 set -euo pipefail
 umask 077
+test "$(id -u)" -ne 0
+test "$HOME" = /home/runner
+test -O "$HOME" && test -w "$HOME" || exit 1
 export REVISION=e2845a6cfe4b4f342c2170cfa41317ab2933a243
 export RUNNER_TEMP=$(mktemp -d)
 export GITHUB_WORKSPACE=/home/runner/work/immich-folder-watch/immich-folder-watch
@@ -93,6 +102,11 @@ Recheck its hash against `relinkedDesktopSha256`. Use the private
 [GNOME procedure](candidate-e2845a6c.md#gnome-x64) on a copy of the
 reconstructed directory with only that editor replaced. Verify startup,
 settings, worker connection and quit. Preserve the untouched package.
+
+The December 21 repeat used an isolated, disconnected Linux namespace
+with UID 1000 and a private `/home/runner`. A different `HOME` failed
+before workspace creation. With the documented path the original archive,
+Git commit and compiler matched. No new Flatpak or relink was built.
 
 **Checked separately in Cloud.** The standalone steps through compiler
 installation restored the correct commit with Rust 1.100.0 in an empty

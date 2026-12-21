@@ -117,7 +117,11 @@ as `sdk6.zip` and `sdk10.zip`. For the managed check place the two
 MSBuild packages beside those archives and obtain [Linux 10.0.401](https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.401/dotnet-sdk-10.0.401-linux-x64.tar.gz)
 as `linux.tar.gz`. Compare [6.0](https://github.com/dotnet/core/blob/main/release-notes/6.0/releases.json)
 and [10.0](https://github.com/dotnet/core/blob/main/release-notes/10.0/releases.json)
-release metadata. Disconnect before processing the inputs.
+release metadata. Prepare the [external reference notices](wix-reference-terms.md#before-disconnection)
+in a separate shell. Use `linux-packages` for the managed trial or
+`windows` for just the native route. Disconnect before processing
+the inputs. [Verify the notices](wix-reference-terms.md#after-disconnection)
+after extraction and before the managed compiler.
 
 ### Add the product pack offline
 

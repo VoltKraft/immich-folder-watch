@@ -63,7 +63,9 @@ The [observer](../../tools/rust-qa/prototype/offline/windows/vm_endpoint.py)
 checks SHA-256 `ca193b0fe8ac79452979f956e42a3c248ec250ff8baa4226393d1c9aebe40f21`
 for `msi-session-endpoint.exe`. It reuses the existing standard-user,
 process identity, file ID and sharing observers. Keep their 15 source
-files unchanged. Only the child processes receive the temporary
+files together at one observer revision. At `746f8e66` only the shared
+archive writer changed among those 15 files to include the project
+license. Recheck older observations with their own reader. Only the child processes receive the temporary
 `LOCALAPPDATA` under `$output\endpoint\local`.
 
 - The primary creates the mutex and reports `RUST_PRIMARY`. A second

@@ -6,6 +6,32 @@ the reviewed synthetic RW-01 corpus and creates fresh databases below
 `artifacts/rust`. The C# tool calls existing Core readers after Rust writes and
 backs up those databases. It never opens an installed application profile.
 
+Keep assessment outputs private. The source index covers the project
+license in `first-party-sources/LICENSE`. The x64 compiler kit checks it
+again before copying it to `compiler/LICENSE`. The Linux and Windows
+installed backup archives keep `source/LICENSE` and
+`first-party-sources/LICENSE` respectively. The separate Windows observer
+ZIP keeps `LICENSE` at its root. Compare [older copies](../../../docs/rust/delayed-assessments.md#run-735-after-completion)
+against their original observer and source revisions.
+
+For an isolated Linux check from the repository root use the system
+Python 3.13 with Gio and GLib bindings and a session D-Bus daemon.
+Use a private temporary directory and synthetic test profiles only.
+
+```bash
+set -euo pipefail
+umask 077
+export TMPDIR=$(mktemp -d)
+export HOME="$TMPDIR"
+/usr/bin/python3 -IB -m unittest discover -s tools/rust-qa/storage -p 'test_*.py'
+/usr/bin/python3 -IB -m unittest discover -s tools/rust-qa/windows-msi-interop/upload -p 'test_*.py'
+/usr/bin/python3 -IB -m unittest discover -s tools/RustCompatibilityOracle/installed/interop -p test_assess.py
+```
+
+At `746f8e66` expect 26, 28 and 31 tests respectively. These checks
+include deliberate failures of synthetic worker operations. Verify the
+final suite results. They do not exercise the actual installed app.
+
 Use Python 3.11 or newer, the repository's pinned native Rust compiler and .NET
 SDK, and a native C compiler (MSVC on Windows). From the repository root:
 

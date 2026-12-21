@@ -140,6 +140,12 @@ ac5a4f378ce03ca55644c6c0eb96b7b820281e12ed0a3dbc170d3e3b6d513017  inputs/system.
 SUMS
 ```
 
+Prepare the [separate reference notices](wix-reference-terms.md#before-disconnection)
+now. Use `linux-sdk` for the managed trial or `windows` for just the
+native route. Run the [offline check](wix-reference-terms.md#after-disconnection)
+after extraction and before the managed compiler. Keep its ZIP outside
+`inputs`.
+
 Use the [six-package signature check](wix-nuget-e2845a6c.md#the-six-original-sdk-packages)
 with the full Linux SDK outside this build if available.
 

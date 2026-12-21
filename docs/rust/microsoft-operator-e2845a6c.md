@@ -403,6 +403,12 @@ VM with isolated profiles and synthetic media. ARM64 remains build-only.
 
 ### Two MSBuild references in the Linux check
 
+The [private comparison](wix-reference-terms.md) now keeps the full
+external MIT texts and the version-specific notices with the references.
+Both original 17.3.2 packages contain `notices/THIRDPARTYNOTICES.txt`
+with SHA-256 `01bb7cfadd7ebc022a5ff5dad8c9df0574ee0330f6f58ee497a27c0792dcb4f4`.
+After CRLF conversion the bytes match the upstream text below.
+
 The packages for [the managed comparison](wix-sdk-offline-e2845a6c.md#repeat-the-linux-managed-comparison)
 both identify `dotnet/msbuild` at `561848881bab01749e6d8b03be2869a18ca944f7`.
 Their NuSpecs name Microsoft Corporation and declare MIT. Neither
