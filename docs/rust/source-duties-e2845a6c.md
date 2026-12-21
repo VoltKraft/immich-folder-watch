@@ -41,6 +41,10 @@ build recipe and both toolchain requirements with those texts.
 The original SDK, recipient's
 rights to [managed build inputs](wix-nuget-e2845a6c.md#service-and-package-terms)
 and independent product rebuild still need separate evidence.
+The [offline WiX comparison](recipient-notices-e2845a6c.md) checks the
+effect of restoring the original configuration notice. Preserve both
+the upstream source and the modifications. This check cannot establish
+what was actually supplied to previous recipients.
 
 ## Who could obtain a copy
 

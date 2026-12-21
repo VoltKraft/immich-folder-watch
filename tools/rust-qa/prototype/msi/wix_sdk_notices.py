@@ -1,5 +1,6 @@
 """Qualify both private SDK layouts with the original WiX configuration credit. No SDK export."""
 import argparse
+from contextlib import contextmanager
 import json
 import re
 from pathlib import Path
@@ -128,7 +129,9 @@ def qualify(root, package):
     return dict(synthetic=True, installed=False, compilerFiles=len(files), compilerSha256=COMPILER, targets=targets)
 
 
-def build(source, dotnet, vs, reduced):
+@contextmanager
+def qualified(source, dotnet, vs, reduced):
+    """Keep the checked package alive for the duration of the local comparison only."""
     require(sys.platform == 'win32', 'Requires Windows and Visual Studio')
     with TemporaryDirectory() as temp:
         root = Path(temp)
@@ -156,6 +159,11 @@ def build(source, dotnet, vs, reduced):
         if reduced:
             report['binding'] = qualify(root, package)
         verify(report, reduced)
+        yield report, root / f'{sdk.ID}.{sdk.VERSION}.nupkg'
+
+
+def build(source, dotnet, vs, reduced):
+    with qualified(source, dotnet, vs, reduced) as (report, _):
         return report
 
 

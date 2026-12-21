@@ -123,7 +123,9 @@ on both products. Keep the original SDK receipts with their own revisions.
 For [configuration notice diagnostics](docs/rust/wix-sdk-notices.md)
 check the three Framework configurations and both synthetic targets
 with `wix_sdk_notices.py`. Preserve the product builder and its pins
-for the original replay.
+for the original replay. For the [corrected offline comparison](docs/rust/recipient-notices-e2845a6c.md)
+check both projections separately and limit product binding to the
+disconnected local x64 VM. Keep only the report and log.
 For the [original offline SDK](docs/rust/wix-sdk-offline-e2845a6c.md)
 keep the Linux managed patch in the disposable checkout. Compare the
 161 paths and five assembly groups. Reserve the full 179-file SDK and

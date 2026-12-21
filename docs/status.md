@@ -1,5 +1,30 @@
 # Project Status
 
+## WiX configuration credit in the offline product comparison
+
+The [recipient check](rust/recipient-notices-e2845a6c.md) now covers the
+corrected 179-file WiX build. Both original MSI ZIPs passed verification.
+Each has a single PackageCode at the measured offset. Python 3.12 and
+3.13 produced identical projections for both architectures. With no
+network, producer checkout or MSI mounted, both restored the original
+one-commit tree from the verified pack, checked the x64 payload and
+recomputed the predicted x64 PackageCode. No corrected product was built.
+The [Windows x64 binding](rust/recipient-notices-e2845a6c.md#local-binding-on-windows-x64)
+still needs an authorized disconnected VM. A successful run must
+recover the historical file hash after reversing only that field in
+memory. Keep the original e2845a6c installers for native acceptance.
+
+Each interpreter passed 636 MSI tests including eleven new controls,
+438 offline cases with six skips and eleven separate pxfm checks.
+The Windows suite ran 298 with three skips. All 29 portable and 34
+workflow checks passed. The Cloud check retained the hyper-util and
+egui warnings. The previous [second](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50739977604)
+and [third](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50740476394)
+SDK runs reproduced the normalized packages and both synthetic
+installer hashes. All six receipt ZIPs from the three runs passed
+digest checks. Historical rights, source and notice delivery, the
+independent recipient, and local Windows and GNOME acceptance remain open.
+
 ## WiX configuration notice in both diagnostic packages
 
 The [Windows SDK diagnostic](rust/wix-sdk-notices.md) now restores

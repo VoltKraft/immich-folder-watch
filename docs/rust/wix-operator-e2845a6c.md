@@ -105,7 +105,9 @@ The two additional ZIP members are `selection.json` and `SHA256SUMS`.
   retains the upstream file. The [new SDK diagnostic](wix-sdk-notices.md)
   also restores the prolog before packaging and checks all three hosts.
   The [verified corrected receipts](wix-sdk-notices.md#hosted-results-at-db6a23e2)
-  cover both SDKs and the synthetic targets. Keep the original product
+  cover both SDKs and the synthetic targets. The [offline product
+  comparison](recipient-notices-e2845a6c.md) checks the two affected
+  recipe inputs and the predicted PackageCode. Keep the original product
   records separate and verify all third-party rights before transfer.
 - The [DTF project](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/dtf/WixToolset.Dtf.WindowsInstaller/WixToolset.Dtf.WindowsInstaller.csproj)
   embeds `Errors.resources`. Regenerating all 396 numbered messages from

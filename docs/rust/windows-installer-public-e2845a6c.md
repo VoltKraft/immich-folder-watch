@@ -183,7 +183,9 @@ test "$(git -C checkout rev-list --count HEAD)" = 1
 Expect `recipeMatched=true` and `rebuilt=false`. The licensed,
 disconnected Windows x64 VM still needs the [native double build](windows-recipient-e2845a6c.md#repeat-native-binding-without-earlier-commits)
 using the [original source-built 179-file SDK](wix-sdk-offline-e2845a6c.md). Keep the alternative WiX
-compiler experiments separate. No Windows execution, native binding,
+compiler experiments separate. Use the same handoff for the
+[corrected configuration comparison](recipient-notices-e2845a6c.md#recipient-comparison-without-the-original-installer)
+in a separate disposable environment. No Windows execution, native binding,
 installation, external recipient confirmation, rights decision or
 delivery occurred in this trial. Check [Microsoft permissions](microsoft-operator-e2845a6c.md),
 [WiX coverage and sources](wix-operator-e2845a6c.md) and the [actual

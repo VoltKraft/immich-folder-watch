@@ -74,6 +74,15 @@ checksums. SHA-256 is
 `f37b61268320e6138051312720bac2d8bea6e8fa52a4d6105ba3e2be17dd2f57`.
 No SDK or installer was retained.
 
+The [second](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50739977604)
+and [third](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50740476394)
+pairs reproduced the normalized digests and binding record. All
+six ZIPs matched GitHub artifact digests. Only raw pack digests
+could vary. The [offline product comparison](recipient-notices-e2845a6c.md)
+uses the corrected reduced package within the temporary build
+directory on an authorized local VM. The hosted diagnostic still
+stops after the fixtures.
+
 ## Repeat and verify
 
 Use the pinned WiX TAR, authorized Windows x64 build host, Visual Studio
