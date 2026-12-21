@@ -18,8 +18,9 @@ without the DTF message list. It changes one library. The direct
 857-text trial produced the same 33 x64 CLI files in common.
 
 The [reader](../../tools/rust-qa/prototype/msi/wix_selected_texts.py)
-uses the authenticated selections only on the operator side to choose
-paths. It reads all source content from the pinned upstream TAR. Each
+can recover either set from the [direct Git input](#acquire-selected-originals-directly-from-git).
+The older operator preparation uses the authenticated selections to
+choose paths and reads file contents from the pinned upstream TAR. Each
 ZIP contains the unmodified originals including `LICENSE.TXT` and
 `OSMFEULA.txt`. Neither contains an icon, compiled resource, test
 executable, modified generator, generated configuration or prior receipt.
@@ -28,6 +29,82 @@ the generator edit, notice-preserving redirects and SimpleJson notice.
 The larger profile also expands the SDK properties and reproduces the
 message table for comparison. The historical SDK and excluded icon
 digests are reference values. They cannot demonstrate possession.
+
+## Acquire selected originals directly from Git
+
+A recipient can now obtain either original ZIP from the public WiX
+repository without a producer ZIP, a source TAR or an artifact account.
+The [Git reader](../../tools/rust-qa/prototype/msi/wix_git_texts.py)
+requests one commit and its trees from GitHub. It checks that no file
+objects arrived, verifies the complete tree listing and pins the exact
+paths **before** requesting file contents. It then checks all stored
+blob IDs, reads the original bytes without a checkout, validates the
+text profile and compares the finished ZIP with the original SHA-256.
+Shared contents explain the difference between paths and Git objects.
+
+| Profile | Paths | Distinct blobs | Upstream paths omitted out of 4,620 |
+| --- | ---: | ---: | ---: |
+| `cli` | 857 | 856 | 3,763 |
+| `texts` | 1,028 | 1,025 | 3,592 |
+
+Use Linux x64, Python 3.12 or 3.13, Git 2.56.1 with partial fetch
+support, Bash, tar, curl, Info-ZIP and GNU coreutils. Use a verified
+LF checkout of `324dd26d4fe8dc1b1bd752b756627876f421bd07` or a
+successor with the same pins, HTTPS access to GitHub and a private
+filesystem supporting hard links. Set `profile` to `cli` or `texts`.
+Prepare a new directory for each. Only the project recipes and license
+are needed from this checkout. The 38-file recipe list is unchanged.
+
+```bash
+set -euo pipefail
+umask 077
+m=tools/rust-qa/prototype/msi
+area=$(mktemp -d)
+mkdir "$area/project"
+echo "f76ab187df5b9ed2880fd47c99e4c63f20590db4d92390be501bb1d02d380b73  $m/wix-recipes.sha256" | sha256sum --strict -c -
+sha256sum --strict --quiet -c "$m/wix-recipes.sha256"
+echo "bc48158619d7d2672d77b1c92024bd596c6c8cae22ad654fc584e701d701a947  $m/wix_selected_texts.py" | sha256sum --strict -c -
+echo "1ff3a2ab08fea27d48fe5cb4c5a9b5c4428321fa4cb16ce66210aa68faa1d0cc  $m/wix_git_texts.py" | sha256sum --strict -c -
+python3 -IB -m unittest discover -s "$m" -p test_wix_git_texts.py
+(cut -c67- "$m/wix-recipes.sha256"; echo "$m/wix_selected_texts.py"; echo "$m/wix_git_texts.py") | tar -cf - -T - | tar -C "$area/project" -xf -
+cd "$area"
+curl -fsSL --proto '=https' --proto-redir '=https' https://raw.githubusercontent.com/dotnet/standard/18a36291e48808fa7ef2d00a764ceb1ec95645a5/LICENSE.TXT -o LICENSE.TXT
+echo "18647d26bc4c4d892a5fd29de1264d10906b3124cafa98313300ff300441c7f0  LICENSE.TXT" | sha256sum --strict -c -
+python3 -IB "project/$m/wix_git_texts.py" "$profile" "$profile-originals.zip"
+```
+
+Git warns twice that a partial repository may lack some objects.
+The two inventory checks disable automatic fetching. Stop on any error,
+unsupported filtering or unexpected object. The checks measure what
+Git stored in these trials. They cannot prevent a server ignoring a
+filter from sending additional data. Keep the acquisition private.
+
+Disconnect before recovery. From the same directory regenerate the
+adapted sources, including the separate SimpleJson attribution.
+
+```bash
+set -euo pipefail
+umask 077
+m=project/tools/rust-qa/prototype/msi
+python3 -IB "$m/wix_selected_texts.py" recover "$profile" "$profile-originals.zip" LICENSE.TXT "$profile.zip"
+unzip -p "$profile.zip" notices/SimpleJson.txt > SimpleJson.txt
+echo "1e3f04dc8eeee0f139a152dfe12d2c06d4596121859a214a6ce023913b4961e3  SimpleJson.txt" | sha256sum --strict -c -
+sha256sum "$profile-originals.zip" "$profile.zip"
+```
+
+Compare both hashes with the [disconnected checks](#disconnected-recipient-check).
+For the [selected SDK](wix-sdk-selected.md#prepare-separate-inputs)
+use the `texts` directory as `stage`. Acquire the icon separately.
+The regenerated ZIP is for comparison. Keep `SimpleJson.txt`, the
+originals, their licenses and evidence of any changes together.
+
+On December 21 both interpreters acquired both profiles using public
+HTTPS, no Git credentials and separate temporary repositories. Both
+offline recovery runs reproduced the original and adapted ZIP hashes.
+The Git route avoids asking an operator to supply WiX texts. It cannot
+prove historical delivery, permission to redistribute any file or
+continued access. Record the actual source directions, availability
+and [recipient trial](recipient-sdk-e2845a6c.md) separately.
 
 ## Operator preparation
 

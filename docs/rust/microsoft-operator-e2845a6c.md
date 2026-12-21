@@ -300,6 +300,48 @@ dd07eb178e00c6bba4148457fc00ff77cd4887eb521d504186fe59c9ec8bbe62  sdk_license.rt
 SUMS
 ```
 
+### Local compiler media and Build Tools 2026
+
+The [43 MSI disc records](wix-operator-history.md#historical-msi-discs)
+cover installer preparation. **Include separate compiler media for the
+portable programs.** At least five revisions have local compilation
+reports. The [December 7 guest](../../tools/rust-qa/prototype/offline/windows/native-guest.md#result-for-revision-6dc70469)
+compiled and ran the project's own [C runtime check](../../tools/rust-qa/prototype/offline/windows/cold_build.py#L186-L193)
+with `cl.exe /MD`, compiled a resource with `rc.exe` and built three
+applications. Both that run and [589014bd](../../tools/rust-qa/prototype/offline/windows/native-guest.md#result-for-revision-589014bd)
+stopped before packaging because two image hashes differed. The tools
+had already been used. Later guest comparisons at
+[00ef48f4](https://github.com/VoltKraft/immich-folder-watch/blob/d411dd0ec3821759baea454b81e4d2ef4c99eecd/docs/status.md#L15967-L15984),
+[bc7b7918](https://github.com/VoltKraft/immich-folder-watch/blob/d411dd0ec3821759baea454b81e4d2ef4c99eecd/docs/status.md#L22663-L22677)
+and [56a25007](https://github.com/VoltKraft/immich-folder-watch/blob/d411dd0ec3821759baea454b81e4d2ef4c99eecd/docs/status.md#L27112-L27132)
+matched the portable ZIPs. The last revision remains excluded from
+acceptance. These reports cannot establish how many media copies exist.
+
+Rechecking the [Build Tools 2026 download](wix-host-rights.md#microsoft-license-downloads)
+matched SHA-256 `ff03a242ec131e8353643612cdf58ae3d6cc9b51d7dce929351d140ba24a8b83`.
+For each build period check the actual product and terms first. The
+[archived input record](../../tools/rust-qa/prototype/offline/windows/README.md#archived-windows-x64-build-inputs)
+identifies 38 verified payload hashes and a separate catalog mismatch.
+These hashes alone cannot identify a license grant.
+
+- Under Build Tools sections 1(a)–(c) and 2(b), verify the Visual Studio
+  product license and how the application was developed. The Visual
+  Studio Code route also requires a valid Visual Studio product license.
+  For a local VM establish ownership of the build device, who used it
+  and whether each activity was a covered build, verification or related
+  quality or performance test. Check the [other product and host routes](wix-host-rights.md#which-rights-need-evidence)
+  separately if relying on a different agreement.
+- Record any reliance on sections 1(d)–(e) and 2(b) per required third-party
+  OSI-licensed C++ dependency. That exception alone cannot cover the
+  first-party C control or the full application. Verify the [Windows
+  SDK](wix-microsoft.md#windows-sdk-and-visual-studio-rights) and guest
+  OS separately.
+- The build-device clause addresses internal copies on qualifying
+  devices. Section 4 restricts sharing and transfer. No grant for
+  sending the compiler DVD to an external recipient was established.
+  Use separately provisioned tools for an independent rebuild. Keep
+  access, staging, actual use, retention and any transfers private.
+
 ## Hosted use and local reproduction
 
 Both link receipts identify GitHub-hosted `win25-vs2026` image

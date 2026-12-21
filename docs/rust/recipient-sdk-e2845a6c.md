@@ -2,7 +2,7 @@
 
 **Both input profiles passed on Linux. The independent Windows rebuild
 and capture have not run.** The [observer](../../tools/rust-qa/prototype/offline/recipient_sdk.py)
-at `27ec376ee34a88326117afd243b5c9cb23e8147f` checks how the SDK
+at `50b6df2640d555f088dfc40f3e128a9b4184e30c` checks how the SDK
 evidence fits the [26-file public MSI record](recipient-record-e2845a6c.md#public-reconstruction-records)
 for `e2845a6c`. It neither builds nor installs programs. The public
 record format is unchanged. Use a private supplement for a successful
@@ -45,7 +45,7 @@ set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline
 sha256sum --strict -c - <<'SUMS'
-c9c52c930ca6c2e32a97a175c47bc49b0a4e64878ddde81ecd936beddc1aa286  tools/rust-qa/prototype/offline/recipient_sdk.py
+c4657269a7c373bca887cc49de5973596dbdc79f31bdf0e7f7fabb8d6a7e70a2  tools/rust-qa/prototype/offline/recipient_sdk.py
 1006881ad58f14c21bd2544e1ecec94ac0020655f7e91f42850b115e025bb1cd  tools/rust-qa/prototype/offline/recipient_record.py
 SUMS
 python3 -IB "$qa/test_recipient_sdk.py"
@@ -78,7 +78,7 @@ the Windows x64 .NET root. Generate the preview again in this VM.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-if ((Get-FileHash $proof).Hash -ne 'c9c52c930ca6c2e32a97a175c47bc49b0a4e64878ddde81ecd936beddc1aa286') { throw 'Changed observer' }
+if ((Get-FileHash $proof).Hash -ne 'c4657269a7c373bca887cc49de5973596dbdc79f31bdf0e7f7fabb8d6a7e70a2') { throw 'Changed observer' }
 Set-Location $area
 switch ($route) {
     'whole' { $reader = 'wix_sdk_offline.py'; $preview = 'inputs.json' }
@@ -113,8 +113,13 @@ Get-FileHash $record, $supplement
 
 Capture checks the real SDK archive, both SDK reports, the native
 handoff and both linked files. It requires the same effective source
-in the preview and build. The linked receipt must be distinct from
-the input receipt even though their bytes must match. Only hashes,
+in the preview and build. The linked receipt must be a separate
+file from `private/build.json`, `inputs/binding/build.json` and
+`inputs/out/historical-build.json` even though all bytes must match.
+The earlier `27ec376e` observer checked only the first path. Repeat
+capture with the corrected reader on the original filesystem when
+possible. A copied directory or a digest alone cannot reveal whether
+the originals shared a hard link. Only hashes,
 profile information and status flags are written. Keep the SDK,
 source files and originals inside the authorized environment.
 
@@ -146,6 +151,12 @@ Keep [source delivery](source-duties-e2845a6c.md) and redistribution
 review open until the evidence supports a decision.
 
 ## Cloud controls
+
+The corrected observer repeated both SDK preflights. Both Python
+versions rejected hard links to all three original receipts for both
+source routes in synthetic tests on Linux. No native NTFS run took place.
+The [Git acquisition](wix-selected-texts.md#acquire-selected-originals-directly-from-git)
+also reproduced the selected preview without the original TAR.
 
 Both Python versions staged the same public profile using cached
 inputs, previously reconstructed records and original program files.

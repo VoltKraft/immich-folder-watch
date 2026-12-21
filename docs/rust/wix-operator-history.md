@@ -209,6 +209,9 @@ and `tools.zip`. The previously retained vendor SDK matched its expected
 SHA-256. The final 41 controls pin MC, RC and rust-lld separately.
 The extra recipe at `07e3a7ef` has no MSI disc hash in this set.
 
+Check the [separate portable compiler sessions](microsoft-operator-e2845a6c.md#local-compiler-media-and-build-tools-2026)
+even for earlier revisions without an MSI disc.
+
 The [compiler stage](https://github.com/VoltKraft/immich-folder-watch/blob/b95fb13b6157ba0d0b7d4c0d98b9eb1d81fe1ff9/tools/rust-qa/prototype/offline/windows/guest_media.py#L91-L134)
 selects VC tools, SDK headers and libraries plus `mc.exe`, `rc.exe`,
 `rcdll.dll` and the matching `ServicingCommon.dll`. The [combined tools ZIP](https://github.com/VoltKraft/immich-folder-watch/blob/b95fb13b6157ba0d0b7d4c0d98b9eb1d81fe1ff9/tools/rust-qa/prototype/offline/windows/guest_media.py#L199-L240)

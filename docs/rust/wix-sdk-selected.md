@@ -39,10 +39,13 @@ files or the right to distribute the remaining inputs.
 
 ## Prepare separate inputs
 
-Use a private LF observer checkout, Linux x64, Bash, Git, GNU coreutils,
+Use a private LF checkout at `324dd26d` or a verified successor,
+Linux x64, Bash, Git, GNU coreutils,
 Python 3.12 or 3.13, unzip and a new work directory. Allow 3 GiB for
-the Linux comparison. Prepare the [selected originals](wix-selected-texts.md#operator-preparation)
-as `stage` on the operator side. Retain the complete notice. Use the
+the Linux comparison. For a recipient use [direct Git acquisition](wix-selected-texts.md#acquire-selected-originals-directly-from-git)
+with `profile=texts`. Set `stage` to that completed directory and
+return to the observer root. The [operator preparation](wix-selected-texts.md#operator-preparation)
+remains a separate alternative. Retain the complete notice. Use the
 [verified one-commit project pack](linux-public-e2845a6c.md#prepare-without-producer-access)
 in `kit`. In an authorized internal exercise set `support` to the
 [eight supporting inputs](wix-sdk-offline-e2845a6c.md#prepare-private-inputs)
@@ -95,6 +98,13 @@ python3 -IB wix_sdk_selected.py project.pack inputs "$windows" > preview.json
 python3 -IB wix_sdk_selected.py project.pack inputs "$windows" --managed "$linux" "$framework" > managed.json
 sha256sum preview.json managed.json
 ```
+
+On December 21 the [Git comparison](wix-selected-texts.md#acquire-selected-originals-directly-from-git)
+repeated the managed build with both interpreters. The WiX text archive,
+SimpleJson notice and icon came from fresh public inputs. The project
+pack, six NuGet packages, two SDK ranges and host tools came from the
+previously verified cache. Both preview and managed report hashes
+matched the table below. The receiving build had no full WiX TAR.
 
 Two network-isolated Cloud sessions produced the same reports with
 Python 3.12 and 3.13. They shared inputs and a host. Both full Windows

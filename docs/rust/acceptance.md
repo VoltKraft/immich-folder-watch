@@ -59,6 +59,7 @@ products. The QA transfer is not a source distribution.
 1. Establish who could obtain each [copy](candidate-access-e2845a6c.md),
    when, through which service and on what terms. Check the [Microsoft
    build entitlements](microsoft-operator-e2845a6c.md#hosted-use-and-local-reproduction),
+   [local compiler usage](microsoft-operator-e2845a6c.md#local-compiler-media-and-build-tools-2026),
    [historical local discs](wix-operator-history.md#historical-msi-discs),
    historical [Util runtime](microsoft-operator-e2845a6c.md#historical-util-runtime-rights)
    and [Windows update](wix-update.md) redistribution grants separately.
@@ -72,7 +73,8 @@ products. The QA transfer is not a source distribution.
    historical inputs](wix-sdk-selected.md) reproduced 161 of 179 SDK
    paths. Test the remaining six native programs at 18 paths locally.
    Repeat the [two source checks](wix-selected-texts.md)
-   without the raw archive on the receiving side. Verify the
+   from [public Git objects](wix-selected-texts.md#acquire-selected-originals-directly-from-git)
+   on the recipient's own system. Both Cloud profiles matched. Verify the
    [empty DTF table on Windows](wix-dtf-trial.md#local-windows-test-still-required)
    separately. The 33 matching x64 files do not qualify the modified
    library for use in the historical product build.

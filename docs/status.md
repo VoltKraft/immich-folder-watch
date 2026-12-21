@@ -1,5 +1,33 @@
 # Project Status
 
+## Public WiX text acquisition at 324dd26d
+
+The [recipient procedure](rust/wix-selected-texts.md#acquire-selected-originals-directly-from-git)
+obtained both WiX source selections directly from public Git without
+the original TAR, an operator ZIP or a GitHub login. Python 3.12 and
+3.13 reproduced both original ZIPs and both adapted ZIPs. With the
+fresh SDK texts and icon and cached supporting inputs, the offline
+[Linux managed build](rust/wix-sdk-selected.md#disconnected-linux-build)
+matched the earlier report for 161 of 179 paths. The private checks
+in `IFW-324dd26d-git-input-checks.zip` have SHA-256
+`3e08c59356f1a18453f2de568505793e59e17ad6c2f307ad63cdc0327cd57eb0`.
+
+The [MSI observer fix](rust/recipient-sdk-e2845a6c.md#capture-after-a-fresh-native-build)
+at `50b6df26` rejects hard links to all three original receipt paths.
+Previously two input copies could be mistaken for a separate linked
+receipt. Both preflights and the regression cases passed on Linux.
+The [Microsoft review](rust/microsoft-operator-e2845a6c.md#local-compiler-media-and-build-tools-2026)
+identifies five earlier portable compiler runs and the Build Tools
+conditions to verify separately from MSI preparation.
+
+Each Python version ran 465 offline tests (six skipped), 700 MSI tests
+and eleven pxfm tests. Windows tooling ran 298 (three skipped), workflow
+checks 34 and portable tests 29. Frozen checks passed with existing
+dependency warnings. Native Windows compilation, actual independent
+receipt, operator authorization and [both desktop acceptances](rust/acceptance.md#acceptance-at-e2845a6c)
+remain open. All four `e2845a6c` packages remain unchanged. No release
+candidate.
+
 ## Historical source and operator checks at 09494138
 
 All [14 Linux replay reports](rust/assessment-access-e2845a6c.md#matching-sources-for-the-14-uploads)

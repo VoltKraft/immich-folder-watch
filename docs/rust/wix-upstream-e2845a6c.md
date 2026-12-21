@@ -23,7 +23,7 @@ been rebuilt here. The [product SDK trial](wix-sdk-offline-e2845a6c.md)
 separately checks the 161 paths outside the native build. It requires
 additional inputs, including separately authorized support packages.
 
-For a recipient without the complete TAR, use the [selected originals](wix-selected-texts.md).
+For a recipient without the complete TAR, use [public Git objects](wix-selected-texts.md#acquire-selected-originals-directly-from-git).
 The following procedure requires private operator access to the raw archive.
 
 ## Prepare on Linux x64
