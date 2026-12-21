@@ -201,7 +201,9 @@ confirmed the action in both kinds of ZIP. Review the [CPL reference](wix-util-d
 in the separate historical Candle fixture as well.
 The [exact older binary and license](wix-candle-sources.md) were
 recovered. This evidence covers neither the merge DLLs nor the Util
-runtime. Review the shipping installer
+runtime. The [Symbolizer library rebuild](wix3-library.md#source-and-license-decisions)
+omits the DTF error corpus. Its earlier distribution in the full TAR
+still needs review. Assess the shipping installer
 and local builds separately. The [current pair](msi-decisions-e2845a6c.md)
 uses the Rust guard. The earlier component's compiler version gives no
 evidence of the vendor's actual edition, contract or permitted distributors.

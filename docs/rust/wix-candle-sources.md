@@ -4,6 +4,8 @@
 source for that precise build remains unconfirmed.** The other compiler
 credits FireGiant and differs from all three WiX 3.11 releases checked.
 The separate Symbolizer library matches WiX 3.11.1 exactly.
+The [managed rebuild](wix3-library.md) now reproduces the selected
+public metadata and all 13 resources without historical binaries.
 
 This concerns the [24 historical downloads](wix-util-downloads.md)
 containing the full WiX 6.0.2 TAR. These three files are outside the

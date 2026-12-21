@@ -1,5 +1,38 @@
 # Project Status
 
+## Historical WiX 3.11.1 library rebuilt from selected texts
+
+**All 13 managed resources and the selected public metadata match
+the archived [Symbolizer library](rust/wix3-library.md).** The build
+used only 268 texts, local toolchains and the project recipe. DTF
+reference assemblies replaced both runtime libraries at compile time.
+No DTF error table was needed. The modified recipe, the unmodified
+historical binary and the original sources remain separate.
+
+The observer, the standalone preparation and a reduced trial without
+any WiX archive produced the same new DLL. The first Linux run
+misinterpreted absolute paths. Three resources differed before the
+CLR 2 reader and Windows value line endings were restored. The first
+isolated extraction failed to restore foreign file owners. Repeating
+with local ownership passed. The 71 compiler warnings concerned obsolete
+APIs. The private `IFW-wix3-library-evidence.zip` holds the recipe,
+project license, instructions, source hashes and logs. All eleven
+entries passed readback. SHA-256 is
+`eaeda67dcb76e9f3cd9d410888d45b7e9e4219be724ec4b717a919b0c60635d4`.
+
+Python 3.12 and 3.13 each ran 612 MSI and 438 offline cases with
+six offline skips and eleven separate pxfm checks. The Windows suite
+ran 298 cases with three skips. All 29 portable and 34 workflow checks
+passed. Cloud checks retained the hyper-util and egui warnings.
+
+**Still open** are the [two generated documents and Candle sources](rust/wix-candle-sources.md),
+[operator records](rust/wix-operator-e2845a6c.md#evidence-only-the-operator-can-supply),
+[Microsoft rights](rust/microsoft-operator-e2845a6c.md#historical-util-runtime-rights)
+and [independent recipient trial](rust/recipient-record-e2845a6c.md).
+The historical DLL differs at the binary level. No historical program
+was run. [Windows and GNOME x64 acceptance](rust/candidate-e2845a6c.md)
+remain unexecuted. Product `e2845a6c` and its MSI conclusions are unchanged.
+
 ## Original Candle license and compiler sources
 
 **The [historical WiX archive check](rust/wix-candle-sources.md)

@@ -133,6 +133,10 @@ to the DTF corpus. For a future CLI-only recipe consider omitting the
 unused DTF installer assembly and its build tasks. Verify the changed
 managed references, fixture binding and MSI results first.
 
+The [historical WiX 3.11.1 library trial](wix3-library.md) used
+reference assemblies alone to remove the need for either error file
+during compilation. Its scope excludes DTF runtime behavior.
+
 ### Repeat offline
 
 Use Linux x64, Bash, GNU coreutils, unzip and Python 3.12 or 3.13 at

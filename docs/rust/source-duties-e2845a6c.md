@@ -22,6 +22,9 @@ compilers each. Identify the actual source delivery for each compiler.
 Also verify delivery for the [WiX 3.11.1 library](wix-candle-sources.md#firegiant-candle-and-the-symbolizer-reference)
 referenced by Symbolizer. Keep the generated source checks separate from
 the two Candle version inquiries.
+The [reduced WiX 3.11.1 trial](wix3-library.md#repeat-without-product-access)
+uses 268 texts and no installer error table. Keep evidence for the
+original error files in the historical TAR.
 
 The [disconnected WiX rehearsal](wix-upstream-e2845a6c.md) removes
 the need for the producer's text selection ZIPs. An [anonymous
