@@ -76,7 +76,10 @@ comparison. Keep the real Windows tool records for the original jobs
 and verify the local VM's licenses before binding.
 
 The [windows-rs source comparison](windows-imports-e2845a6c.md)
-also covers variants supplied in the source kit. Keep its MIT selection
+also covers variants supplied in the source kit. [Linux run 1](candidate-access-e2845a6c.md#bundled-sources-in-linux-run-1)
+had two copies of each of these eight crates, including both licenses.
+It also had one libloading crate with the same two DLLs. Include all
+these copies when checking historical access. Keep the MIT selection
 separate from Microsoft host and runtime grants. The [libloading DLLs](libloading-e2845a6c.md)
 inside the original kit require a separate transfer decision.
 The [reduced trial layout](source-duties-e2845a6c.md#prepare-the-reduced-trial-directories)

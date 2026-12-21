@@ -149,7 +149,7 @@ for earlier copies or guarantee continued upstream availability.
 Preserve the exact corresponding sources, notices, changes and build
 and installation scripts for any authorized delivery. Review the
 [SQLite generators](sqlite-recipient-e2845a6c.md), [Notebook notices](notebook-recipient-e2845a6c.md)
-and [recipient records](recipient-record-e2845a6c.md) separately.
+and [public recipient records](recipient-record-e2845a6c.md#public-reconstruction-records) separately.
 The [Windows x64 build](windows-public-e2845a6c.md) used the same
 inputs for all five images. Retain the separate [packaging records](windows-payloads-e2845a6c.md).
 This Linux check cannot resolve Microsoft entitlement or prior WiX use.

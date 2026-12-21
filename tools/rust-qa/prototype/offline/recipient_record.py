@@ -35,6 +35,32 @@ BIND = [{'project.pack': PACK,
          'payload.zip': '4da7ae28120feeb39c1c636340aa8abbc323305dcc1aeb9a92f89a2454c24b80',
          'build.json': FACTS['facts/x64/msi.json'],
          'recipient_msi.py': '387916b2ef0f3353af63afe6c4e01b3bea7955cb122d045477e05376da5c3d40'}]
+# Keep the public reconstruction distinct from both historical source transfers.
+PUBLIC_LINUX = {'kit/' + name: value for name, value in LINUX[1].items()} | {
+    'kit/LICENSE': '8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef',
+    'kit/rebuild_public.sh': 'ddd3c35b8d9722a92e9e0380204f4b4c09b46b58092374a166d62bb46610e0a9',
+    'kit/SHA256SUMS': 'e6a0cca77776ff3fcb87d1687af25a3cfd4ead02773a4b6b38de9cda4137949d',
+    'public_inputs.py': 'f7d20e619b17f2253c167966a847511260749de49b714c3dd9a5f26a3d336442',
+    'inputs.json': '168db92d7537aa04508c75c64dfe2247619aa9a99fcf1eb822d32b41c4eef80d',
+    'stage.json': 'd1dd85c15bc5c65e366c98b0ec3afbd2f2c0fa3a4ba624bfc1a4f110d7f172bc',
+}
+PUBLIC_WINDOWS = PUBLIC_LINUX | {
+    'windows/public_pair.sh': '87a9c5e89db7381bedd179930be3b048e08a19fc6a5fb2074fee091d6eba3b2f',
+    'windows/public_payload.py': '697dde2cfb9e7155db3100301aa6fcac280d07bcf3084ab60b9d5ce25222a665',
+    'windows/recipient_package.py': 'f57b1213ba1e8027428eccfc8af49acdbeb32f6913552ddcbbce7eb708965c0e',
+    'pair/prototype-desktop/compiler.json': '9a49c1d8571c9e84c16800aa485f36b4a977ec812635f2429419b035f64ca49d',
+    'pair/prototype-desktop/immich-folder-watch.exe': '5ff9d19cdd3b6fd421b46a47b9e4fb279ecc42e04dd8a9461514fa2894566cee',
+    'pair/prototype-worker/build.json': 'fec9f8db5917f8717f11c3b47450af41dddc1ace6599e7644372ad42da3cc38b',
+    'pair/prototype-worker/immich-folder-watch-worker.exe':
+        '9444853429e7428a52d0312e5ec0cdff3b7176eb0f0edbea686812d401008f33',
+    'out/payload-x64.zip': BIND[0]['payload.zip'],
+    'out/historical-build.json': BIND[0]['build.json'],
+    'out/comparison.json': '41ee9a30d227be8c7c71d58d5b60b825a46a10df58db5754d3466d6b4890cb3d',
+}
+PUBLIC = {
+    '17382912534': PUBLIC_LINUX, '17382583397': PUBLIC_LINUX, '17383615342': PUBLIC_LINUX,
+    '17382778345': PUBLIC_WINDOWS,
+}
 # The archive ID identifies the enclosing Actions ZIP. Only the named member is compared.
 TRIALS = {
     '17382912534': ('rust-portable-x86_64', 'immich-folder-watch-linux-x64.tar.gz', LINUX),
@@ -60,9 +86,27 @@ def encode(record):
     return (json.dumps(record, sort_keys=True, indent=2) + '\n').encode()
 
 
-def observe(artifact, inputs, received, rebuilt, log, output):
-    """Preserve differing hashes too. Do not copy any programs or host paths into the record."""
-    _, member, profiles = TRIALS[artifact]
+def public_files(inputs, expected):
+    """Only traverse expected directories. Reject links and leftovers from a different trial."""
+    directories = {parent for name in expected for parent in Path(name).parents}
+    pending = [Path('.')]
+    sources = {}
+    while pending:
+        relative = pending.pop()
+        folder = inputs / relative
+        require(not folder.is_symlink() and folder.is_dir(), 'Expected a public trial directory')
+        for path in folder.iterdir():
+            child = relative / path.name
+            if child in directories:
+                pending.append(child)
+            else:
+                require(child.as_posix() in expected, 'Unexpected public trial file')
+                sources[child.as_posix()] = digest(path)
+    require(sources == expected, 'Incomplete or mismatched public inputs')
+    return sources
+
+
+def historical_files(inputs, profiles):
     names = profiles[0].keys()
     if 'projected.tar' in names:
         # Keep all patch names visible, including dangling links left by a different trial.
@@ -71,6 +115,17 @@ def observe(artifact, inputs, received, rebuilt, log, output):
     sources = {name: digest(inputs / name) for name in names}
     if 'projected.tar' in names:
         require(sources in profiles, 'Mismatched Linux source inputs')
+    return sources
+
+
+def observe(artifact, inputs, received, rebuilt, log, output, public=False):
+    """Preserve differing hashes too. Do not copy any programs or host paths into the record."""
+    _, member, profiles = TRIALS[artifact]
+    if public:
+        require(artifact in PUBLIC, 'Unsupported public trial')
+        sources = public_files(inputs, PUBLIC[artifact])
+    else:
+        sources = historical_files(inputs, profiles)
     record = dict(artifactId=artifact, revision=REVISION, member=member, inputSha256=sources,
                   receivedSha256=digest(received), rebuiltSha256=digest(rebuilt), logSha256=digest(log))
     require(not received.samefile(rebuilt), 'Use distinct received and rebuilt files')
@@ -96,14 +151,18 @@ def reference(inventory, archive, artifact):
     return dict(artifactId=artifact, revision=REVISION, member=member, receivedSha256=expected, rebuiltSha256=expected)
 
 
-def check(inventory, archive, record, log):
+def check(inventory, archive, record, log, public=False):
     """Compare only artifact and evidence hashes. The operator must review the trial itself."""
     raw = record.read_bytes()
     data = json.loads(raw)
     require(isinstance(data, dict), 'Expected a record')
     artifact = data.get('artifactId')
     expected = reference(inventory, archive.read_bytes(), artifact)
-    profiles = TRIALS[artifact][2]
+    if public:
+        require(artifact in PUBLIC, 'Unsupported public trial')
+        profiles = [PUBLIC[artifact]]
+    else:
+        profiles = TRIALS[artifact][2]
     require(data.get('inputSha256') in profiles, 'Unexpected source or binding inputs')
     expected.update(inputSha256=data['inputSha256'], logSha256=digest(log))
     require(expected['logSha256'] not in {expected['receivedSha256'], *expected['inputSha256'].values()},
@@ -123,6 +182,8 @@ if __name__ == '__main__':
     verify = modes.add_parser('check', help='operator host, original Actions ZIP and private record')
     for name in ('inventory', 'archive', 'record', 'log'):
         verify.add_argument(name, type=Path)
+    for command in (capture, verify):
+        command.add_argument('--public', action='store_true', help='require the complete public reconstruction files')
     args = vars(parser.parse_args())
     if args.pop('mode') == 'observe':
         observe(**args)

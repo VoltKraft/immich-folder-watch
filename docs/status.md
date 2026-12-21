@@ -1,5 +1,42 @@
 # Project Status
 
+## Public recipient records and the first combined Linux archive
+
+**The [Windows x64 trial](rust/recipient-record-e2845a6c.md#public-reconstruction-records)
+reproduced the portable ZIP and full installer payload without the
+private source transfer.** The first launcher attempt stopped before
+compilation because the LLVM archive was in a different directory.
+The corrected mounts passed. The 22-file record matched the original
+archive, and the isolated four-file check matched the recipe. No new
+MSI was bound. For Linux we tested all three 12-file comparisons with
+copies of the original outputs. These controls are separate from the
+[actual Ubuntu build](rust/linux-public-e2845a6c.md#build-observations).
+All 23 files in the private `IFW-e2845a6c-public-record-evidence.zip`
+passed readback. SHA-256 is
+`48d5fc006bb348d179f22d32359c8c12e4252cc86579ed99c43af1903b48327a`.
+
+[Linux run 1](rust/candidate-access-e2845a6c.md#bundled-sources-in-linux-run-1)
+already included all 489 pinned inputs and the exact project pack.
+Keep the original mixed ZIP private. Include both copies of each
+Microsoft import crate and the six prebuilt fixtures in the prior
+access review. The [six Windows runs](rust/candidate-donors-e2845a6c.md)
+remain reconstruction cases. No recipient history follows from these
+29 entries without separate kits.
+
+Both Python versions ran 438 offline tests with six skips, 589 MSI tests
+and eleven separate pxfm checks. The Windows suite ran 298 cases with
+three skips. Four historical Linux and three historical Windows cases
+lacked inputs. All 29 portable tests and the Cloud check passed with the
+existing egui and hyper-util warnings. The documented historical check
+and both public examples passed. The Rust suite was not repeated for
+these observer changes.
+
+**Still pending** are actual [source and notice access](rust/source-duties-e2845a6c.md),
+[Microsoft agreements](rust/microsoft-operator-e2845a6c.md), [prior WiX use](rust/wix-operator-e2845a6c.md),
+an independent recipient and the [licensed Windows build](rust/wix-sdk-offline-e2845a6c.md#build-in-the-windows-vm).
+[Windows and GNOME x64 acceptance](rust/candidate-e2845a6c.md) remains
+local. Keep product `e2845a6c` with predecessor `6860e960`. No release approval.
+
 ## Both hosted WiX builds matched at 999ba07d
 
 **The [Windows control](rust/wix-sdk-offline-e2845a6c.md#hosted-windows-control-at-999ba07d)

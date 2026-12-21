@@ -28,6 +28,9 @@ and compare the [Windows](windows-fixtures-e2845a6c.md) and
 separately. For the five x64
 members supported by the [private recipient observer](recipient-record-e2845a6c.md)
 retain the receipt and actual access evidence outside Git.
+For [public inputs](recipient-record-e2845a6c.md#public-reconstruction-records)
+use `--public` for capture and verification. Check [Linux run 1](candidate-access-e2845a6c.md#bundled-sources-in-linux-run-1)
+as a mixed download.
 Repeat the [Windows edits](windows-modifications-e2845a6c.md)
 and [Notebook label change](windows-notebook-e2845a6c.md#change-a-label-from-the-filtered-source-kit)
 in separate disposable copies. For historical gaps check

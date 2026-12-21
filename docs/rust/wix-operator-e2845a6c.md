@@ -44,12 +44,16 @@ recreated the original payload, Windows template digest and package
 identity without invoking WiX. This confirms the steps up to the
 binder. It supplies no new evidence of the right to use or convey the
 original SDK. Preserve its modified source recipe and third-party
-requirements. The expected MSI digest is supplied externally.
+requirements. The expected MSI digest is supplied externally. The
+[recipient comparison](recipient-record-e2845a6c.md#public-reconstruction-records)
+checks the public payload independently of the original seven records.
+Keep the SDK identity, native binding and operator evidence separate.
 
 The [offline reconstruction of the product SDK](wix-sdk-offline-e2845a6c.md)
 reproduced all 26 managed results and 161 of 179 payload paths.
-The six original native programs, their repeated paths and the complete
-package still need the licensed Windows guest. The test kept the original
+The [hosted control](wix-sdk-offline-e2845a6c.md#hosted-windows-control-at-999ba07d)
+matched the six native programs and both SDK variants. A disconnected
+repeat still needs the licensed Windows guest. The test kept the original
 configuration for comparison, including the missing XML comment discussed
 below. Do not supply that historical configuration as a corrected source.
 

@@ -47,7 +47,7 @@ class RecipientRecordTests(unittest.TestCase):
         inventory = json.dumps(dict(runs=[dict(revision=revision, artifacts=[item])])).encode()
         self.inventory.write_bytes(inventory)
         trials = {self.artifact: ('example-zip', 'example.bin', profiles or [{'source': sha(b'filtered input')}])}
-        context = patch.dict(observe.__globals__, SNAPSHOT=sha(inventory), TRIALS=trials)
+        context = patch.dict(observe.__globals__, SNAPSHOT=sha(inventory), TRIALS=module['TRIALS'] | trials)
         context.start()
         self.addCleanup(context.stop)
 
@@ -56,6 +56,111 @@ class RecipientRecordTests(unittest.TestCase):
 
     def review(self):
         return check(self.inventory, self.archive, self.record, self.log)
+
+    def public_trial(self, profile):
+        self.inputs = self.root / 'public'
+        values = {name: sha(name.encode()) for name in profile}
+        for name in profile:
+            path = self.inputs / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(name.encode())
+        context = patch.dict(observe.__globals__, PUBLIC={self.artifact: values})
+        context.start()
+        self.addCleanup(context.stop)
+
+    def observe_public(self):
+        observe(self.artifact, self.inputs, self.received, self.rebuilt, self.log, self.record, public=True)
+
+    def review_public(self):
+        return check(self.inventory, self.archive, self.record, self.log, public=True)
+
+    def test_public_recipe_and_kit_pins(self):
+        linux, windows = module['PUBLIC_LINUX'], module['PUBLIC_WINDOWS']
+        self.assertEqual((len(linux), len(windows)), (12, 22))
+        self.assertEqual(windows, windows | linux)
+        for name, digest in windows.items():
+            if name.endswith(('.py', 'public_pair.sh')):
+                self.assertEqual(sha((Path(__file__).parent / name).read_bytes()), digest)
+        sums = ''.join(f'{digest}  {name[4:]}\n' for name, digest in sorted(linux.items())
+                       if name.startswith('kit/') and name != 'kit/SHA256SUMS')
+        self.assertEqual(sha(sums.encode()), linux['kit/SHA256SUMS'])
+        for artifact, (_, _, profiles) in module['TRIALS'].items():
+            if profiles is module['BIND']:
+                self.assertNotIn(artifact, module['PUBLIC'])
+            else:
+                self.assertEqual(module['PUBLIC'][artifact], linux if profiles is module['LINUX'] else windows)
+
+    def test_public_windows_round_trip_rejects_profile_switch(self):
+        self.public_trial(module['PUBLIC_WINDOWS'])
+        self.observe_public()
+        self.assertTrue(self.review_public()['fileHashesMatched'])
+        with self.assertRaisesRegex(ValueError, 'inputs'):
+            self.review()
+        data = json.loads(self.record.read_bytes())
+        data['inputSha256'].pop('pair/prototype-desktop/compiler.json')
+        self.record.write_bytes(module['encode'](data))
+        with self.assertRaisesRegex(ValueError, 'inputs'):
+            self.review_public()
+
+    def test_legacy_record_cannot_replace_public_trial(self):
+        self.public_trial(module['PUBLIC_LINUX'])
+        self.capture()
+        self.assertTrue(self.review()['fileHashesMatched'])
+        with self.assertRaisesRegex(ValueError, 'inputs'):
+            self.review_public()
+
+    def test_public_linux_preserves_mismatch_and_checks_notes(self):
+        self.public_trial(module['PUBLIC_LINUX'])
+        self.observe_public()
+        self.assertFalse(self.review_public()['independentRecipientVerified'])
+        self.log.write_bytes(b'other notes')
+        with self.assertRaisesRegex(ValueError, 'digests'):
+            self.review_public()
+        self.record = self.root / 'different.json'
+        self.rebuilt.write_bytes(b'another host')
+        self.observe_public()
+        self.assertEqual(json.loads(self.record.read_bytes())['rebuiltSha256'], sha(b'another host'))
+        with self.assertRaisesRegex(ValueError, 'digests'):
+            self.review_public()
+
+    def test_mixed_or_incomplete_public_directories_are_rejected(self):
+        self.public_trial(module['PUBLIC_WINDOWS'])
+        for extra in ('facts', 'kit/unused.patch'):
+            path = self.inputs / extra
+            path.mkdir()
+            with self.assertRaisesRegex(ValueError, 'Unexpected'):
+                self.observe_public()
+            path.rmdir()
+        for name in module['PUBLIC_WINDOWS']:
+            path = self.inputs / name
+            with self.subTest(name=name):
+                path.write_bytes(b'wrong')
+                with self.assertRaisesRegex(ValueError, 'mismatched'):
+                    self.observe_public()
+                path.unlink()
+                with self.assertRaisesRegex(ValueError, 'Incomplete'):
+                    self.observe_public()
+                path.write_bytes(name.encode())
+        self.assertFalse(self.record.exists())
+
+    def test_links_in_public_evidence_are_rejected(self):
+        self.public_trial(module['PUBLIC_WINDOWS'])
+        for name in ('pair/prototype-desktop', 'kit/LICENSE', 'kit'):
+            path = self.inputs / name
+            moved = self.root / path.name
+            path.rename(moved)
+            path.symlink_to(moved, target_is_directory=moved.is_dir())
+            with self.assertRaises(ValueError):
+                self.observe_public()
+            path.unlink()
+            moved.rename(path)
+
+    def test_no_public_profile_for_native_binding(self):
+        with self.assertRaisesRegex(ValueError, 'Unsupported public'):
+            observe('17383916296', self.root, self.received, self.rebuilt, self.log, self.record, public=True)
+        self.capture()
+        with self.assertRaisesRegex(ValueError, 'Unsupported public'):
+            self.review_public()
 
     def linux_profiles(self):
         original = {name: name.encode() for name in module['LINUX'][0]}

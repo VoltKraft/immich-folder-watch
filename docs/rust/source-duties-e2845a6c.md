@@ -12,7 +12,10 @@ The [two-workflow inventory](candidate-access-e2845a6c.md) extends the
 observations below to earlier runs. Compare the [base64 trial](base64-projection-e2845a6c.md)
 with the unmodified acquisition inputs before choosing a delivery layout.
 For the [six Windows gaps](candidate-donors-e2845a6c.md), pair each
-historical Git tree with its authenticated external inputs. Include the
+historical Git tree with its authenticated external inputs. The [first
+Linux download](candidate-access-e2845a6c.md#bundled-sources-in-linux-run-1)
+already carried both programs and sources. Check its embedded Windows
+imports and fixtures even for a Linux-only recipient. Include the
 [separate Util review](wix-util-sources-e2845a6c.md) for earlier releases.
 
 The [disconnected WiX rehearsal](wix-upstream-e2845a6c.md) removes
@@ -151,6 +154,8 @@ relink and installation instructions. Upstream availability today
 does not cover an earlier gap or guarantee later access. Recheck after
 access or hosting changes and at the expiry of each binary and source.
 Keep [actual recipient records](recipient-record-e2845a6c.md) private.
+For public reconstruction [capture the full input profile](recipient-record-e2845a6c.md#public-reconstruction-records)
+including acquisition records and the fresh Windows compiler receipts.
 No independent third-party trial or historical cure is recorded here.
 
 ## Stage the filtered inputs together

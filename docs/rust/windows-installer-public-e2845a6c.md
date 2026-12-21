@@ -114,7 +114,8 @@ observer](../../tools/rust-qa/prototype/offline/windows/public_payload.py)
 uses the original builder, repeats the portable assembly, exercises
 the VM archive reader and checks the Windows XML and package UUID.
 The outer ZIP requires the original entry order, compression and timestamps.
-Reject any mismatched digest or failed command.
+Reject any mismatched digest or failed command. Preserve `pair` and
+`out` for the [22-file recipient comparison](recipient-record-e2845a6c.md#public-reconstruction-records).
 
 ## Observations
 

@@ -112,12 +112,58 @@ even where the outer archive was labelled as sources.
 Linux had 476 program listings, 190 separate input listings and 272
 GNOME or Immich JSON reports. The [first Linux recipe](https://github.com/VoltKraft/immich-folder-watch/blob/4137b47b97a04eaf24254fc44ae43c8b206c3e7e/.github/workflows/rust-candidate-linux.yaml#L84-L96)
 selected `project.pack`, `originals.tar`, a portable TAR and the Flatpak
-together. Its sole ARM64 listing therefore warrants checking bundled
-sources. The other 95 runs with programs each had a last scheduled
+together. The [original ZIP](#bundled-sources-in-linux-run-1) confirms
+this layout. The other 95 runs with programs each had a last scheduled
 expiry 5–16 seconds beyond the x64 inputs and 4–8 seconds beyond the
 ARM64 inputs for that target. The comparison excludes JSON reports.
 Workflow selections describe intended uploads. Verify
 actual ZIP members, availability and rights independently.
+
+### Bundled sources in Linux run 1
+
+**The first ARM64 ZIP did include the project and original inputs.**
+[Artifact 16621976946](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48986273811/artifacts/16621976946)
+was retrieved on December 21, 2026 before its scheduled expiry. Its
+166,436,018 bytes matched the historical digest. This is evidence
+about one listed ZIP. Record recipients, actual access dates, grants
+and any separate transfers on the private worksheet. Keep this mixed
+archive private. It is outside candidate acceptance.
+
+For offline readback use a full local observer checkout containing
+`4137b47b97a04eaf24254fc44ae43c8b206c3e7e` and `e2845a6c`,
+Git 2.56.1, Bash, Python 3.12 or 3.13 and GNU coreutils. Set `first`
+to the original ZIP and `review` to a new private directory.
+The [checker](../../tools/rust-qa/prototype/offline/candidate_first.py)
+compares compressed Git bytes. Record the Git and compression versions
+if a reconstruction differs.
+
+```bash
+set -euo pipefail
+umask 077
+qa=tools/rust-qa/prototype/offline
+echo "01d4432a0a850a7a013b6e8121293f6371ff56b8b9e37e978419bdd7b09b50cd  $first" | sha256sum --strict -c -
+python3 -IB "$qa/test_candidate_first.py"
+python3 -IB "$qa/candidate_first.py" "$first" > "$review/first.json"
+echo "6e5a333a8a7c2b30dfeac0dc8514d09f14f16640640bd1666ccbfd691b8fda71  $review/first.json" | sha256sum --strict -c -
+```
+
+Both interpreters matched all 23 ZIP entries by archive digest and CRC,
+the six candidate checksums, the 2,703-object pack, the compiler's
+Git TAR, the notice inventory and both portable programs against the
+recorded Flatpak hashes. The 580 input paths cover 489 distinct
+requirements from the original locks and input records. The Cargo
+cache added 90 otherwise missing archives and repeated 91 identical
+files. The original host list is present. No program execution, new
+Flatpak import, historical host reconstruction or independent rebuild
+was performed for this superseded version.
+
+The 12 crates under `sharedCrateCopies` match the corresponding hashes
+at `e2845a6c`. Review both copies of each [Microsoft import crate](windows-imports-e2845a6c.md)
+and both [base64 archives](base64-projection-e2845a6c.md). A separate
+read found the two [libloading DLLs](libloading-e2845a6c.md), the four
+[Wasm files](wit-bindgen-e2845a6c.md) and 341 empty library or program
+placeholders in vcpkg. Historical rights and notice delivery remain
+open. A later removal cannot change that original ZIP.
 
 ### Repeat the extended comparison
 
@@ -161,7 +207,8 @@ Python 3.12 and 3.13 produced identical worksheets and passed all ten
 controls. Import the columns as text. For the 913 same-target and
 352 cross-target time comparisons, preserve the reference ID even
 when the offsets are zero. The 29 rows marked `no-separate-kit` cover
-the 28 Windows entries and Linux run 1. Check for bundled sources.
+the 28 Windows entries and Linux run 1. Keep the original classification
+and reference the bundled inputs in the working copy for that Linux row.
 The 86 mixed Windows ZIPs, 191 other input listings and 272 JSON
 reports have separate classifications.
 
