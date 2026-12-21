@@ -6,11 +6,11 @@ for **Windows ARM64 and Linux ARM64 are experimental**. Their
 package build. Desktop operation, synchronization and upgrades may be untested.
 
 Use a disposable account, synthetic photos and an isolated Immich server.
-Find the full build commit in the
+Read the full build commit from your Actions run. Look it up in the
 [private package list](https://github.com/VoltKraft/immich-folder-watch/blob/rewrite/rust/docs/rust/candidate-artifacts.md).
 The list and the [native checklist](https://github.com/VoltKraft/immich-folder-watch/blob/rewrite/rust/docs/rust/candidate-checks.md)
-change as testing progresses. Match the commit, platform and architecture
-to your Actions run. Compare the SHA-256 of each downloaded Actions ZIP
+change as testing progresses and may still describe an earlier build.
+Match the full commit, platform and architecture to your Actions run. Compare the SHA-256 of each downloaded Actions ZIP
 with that run's artifact digest before extracting it into its own directory.
 For the portable app, extract the inner program archive, check that
 `REVISION.txt` matches the build commit and verify the files against
@@ -35,8 +35,31 @@ General Public License, version 2.1 or later. See
 inside the notice archive. New Flatpak builds also provide plain copies
 of `NOTICE.txt`, `LGPL-2.1-or-later.txt` and `GPL-3.0.txt` in
 `/app/share/licenses/io.github.voltkraft.immich-folder-watch/` inside
-the sandbox. The Linux source kit includes
-[relinking instructions](../../tools/rust-qa/prototype/offline/README.md#relink-the-desktop-with-changed-library-sources).
+the sandbox.
+
+## Find the matching build inputs
+
+For an authorized candidate comparison, use the same run and replace
+`<sha>` with its full build commit. Check the ZIP digest before extracting.
+Keep these QA inputs private. If the matching files or instructions
+are unavailable, record the gap with the operator before proceeding.
+
+- Linux uses `rust-linux-inputs-x86_64-<sha>` or
+  `rust-linux-inputs-aarch64-experimental-<sha>`. These contain
+  `candidate/project.pack` and `candidate/originals.tar`. Follow the
+  [native build procedure](../../tools/rust-qa/prototype/flatpak/README.md)
+  with the matching compiler and native packages. For x64 see the
+  [native relink example](../../tools/rust-qa/prototype/offline/native-relink.md).
+  Check the example's revision before using its archive or hashes.
+  Only a separate Ubuntu kit with `kit.json` and a verified build
+  directory supports the [standalone relink commands](../../tools/rust-qa/prototype/offline/README.md#relink-the-desktop-with-changed-library-sources).
+- Windows x64 uses `windows-x64-sources-<sha>`. Follow the
+  [MSI input list](../../tools/rust-qa/prototype/msi/README.md)
+  for the matching support, compiler and payload files. Obtain the
+  authorized compiler tools and modified WiX sources separately.
+  Preserve the build and installation scripts with the sources.
+
+## Test the installed packages
 
 The local GNOME x64 Flatpak uses the same application ID as the shipping
 .NET Flatpak and runs the Rust editor and worker inside the sandbox. Use
