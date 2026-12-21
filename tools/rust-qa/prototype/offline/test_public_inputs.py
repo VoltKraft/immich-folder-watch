@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import candidate_project as project
 import public_inputs as trial
 
 
@@ -12,6 +13,14 @@ class PublicInputs(unittest.TestCase):
     def test_catalog_from_pinned_locks_without_git_or_network(self):
         with patch.object(trial.input_set, 'git_blob', side_effect=lambda _, p: (trial.input_set.ROOT/p).read_bytes()):
             records = trial.plan()
+        def one_commit(revision, name):
+            self.assertEqual(revision, 'c' * 40)
+            return (trial.input_set.ROOT / name).read_bytes()
+
+        with patch.object(trial.input_set, 'git_blob', side_effect=one_commit):
+            self.assertEqual(project.catalog('c' * 40), records)
+            pins = {name: trial.digest(one_commit('c' * 40, name)) for name in project.PINS}
+            self.assertEqual(trial.digest(trial.encoded(pins)), project.DECLARATIONS)
         self.assertEqual(len(records), 486)
         self.assertEqual(len({Path(name).name for name in records}), 486)
         self.assertEqual(sum(url.startswith('https://') for url, _ in records.values()), 485)

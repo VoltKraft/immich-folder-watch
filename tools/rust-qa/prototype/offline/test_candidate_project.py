@@ -30,10 +30,11 @@ class CandidateProject(unittest.TestCase):
         (self.git / 'untracked').write_bytes(b'must stay out')
         for module in (project.kit, project.input_set):
             self.enterContext(patch.object(module, 'ROOT', self.git))
-        self.enterContext(patch.object(project.inputs, 'REVISION', self.first))
+        pins = {path: project.digest(path.encode()) for path in project.PINS}
+        self.enterContext(patch.object(project, 'DECLARATIONS', project.digest(project.encoded(pins))))
         name = project.inputs.PATCH
         self.plan = {'path/pr-8828.diff': [name, project.digest(name.encode())]}
-        self.enterContext(patch.object(project.inputs, 'plan', return_value=self.plan))
+        self.catalog = self.enterContext(patch.object(project, 'catalog', return_value=self.plan))
         self.enterContext(patch.object(project, 'PLAN', project.digest(project.encoded(self.plan))))
 
     def commit(self, subject):
@@ -176,6 +177,26 @@ class CandidateProject(unittest.TestCase):
                                 cwd=self.home, text=True, capture_output=True)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('Missing project receipt', result.stderr)
+        self.assertFalse(self.out.exists())
+
+    def test_single_commit_can_prepare_the_same_project_without_its_parent(self):
+        project.prepare(self.revision, self.out)
+        copy = self.home / 'copy'
+        project.check_pack(self.out / 'project.pack', self.revision, copy)
+        self.assertNotEqual(subprocess.run(['git', 'cat-file', '-e', self.first], cwd=copy).returncode, 0)
+        for module in (project.kit, project.input_set):
+            module.ROOT = copy
+        regenerated = self.home / 'regenerated'
+        project.prepare(self.revision, regenerated)
+        self.catalog.assert_called_with(self.revision)
+        for name in (*project.FILES, 'SHA256SUMS'):
+            self.assertEqual((self.out / name).read_bytes(), (regenerated / name).read_bytes())
+
+    def test_reject_plan_drift_before_writing_a_pack(self):
+        self.catalog.return_value = {}
+        with self.assertRaisesRegex(ValueError, 'source plan'), patch.object(project.kit, 'git_objects') as pack:
+            project.prepare(self.revision, self.out)
+        pack.assert_not_called()
         self.assertFalse(self.out.exists())
 
     def test_one_commit_can_recover_the_patch_without_history(self):

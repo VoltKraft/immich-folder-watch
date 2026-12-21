@@ -9,6 +9,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import tomllib
 import zipfile
 
 HERE = Path(__file__).resolve().parent
@@ -19,6 +20,9 @@ from public_inputs import checked, digest, encoded, input_set, kit, require
 
 PLAN = '168db92d7537aa04508c75c64dfe2247619aa9a99fcf1eb822d32b41c4eef80d'
 GUIDE = 'tools/rust-qa/prototype/offline/candidate-project.md'
+# SHA-256 of the sorted path → blob SHA-256 map at e2845a6c. Keep the
+# historical observer byte-identical and require no ancestor in new trials.
+DECLARATIONS = '30d8ae93f8775c7c6ecd9e88c9a2485e790b7ea820bfc4a51528451a2b321fd5'
 PINS = (*input_set.LOCKS, 'tools/rust-qa/desktop-consumer/Cargo.lock',
         'tools/rust-qa/combined-profile/Cargo.lock', 'rust/apps/windows-portable-start/Cargo.lock',
         'rust/audit/gui-text-inputs.json', 'tools/rust-qa/realtime/inputs.json',
@@ -63,17 +67,38 @@ def check_pack(pack, revision, repository):
     require(not extra, 'Unexpected additional objects in project pack')
 
 
+def catalog(revision):
+    """Derive the download plan from the authenticated candidate alone."""
+    registry, _ = input_set.registry_pins(revision)
+    gui = json.loads(input_set.git_blob(revision, 'rust/audit/gui-text-inputs.json'))
+    urls = {file: row['url'] for group in ('originals', 'fonts') for file, row in gui[group].items()}
+    urls['pr-8828.diff'] = inputs.PATCH
+    for lock in input_set.LOCKS:
+        for package in tomllib.loads(input_set.git_blob(revision, lock).decode())['package']:
+            name = package['name']
+            file = f"{name}-{package['version']}.crate"
+            if file in registry or name in gui['baseCrates']:
+                urls[file] = f'https://static.crates.io/crates/{name}/{file}'
+    http = json.loads(input_set.git_blob(revision, 'tools/rust-qa/realtime/inputs.json'))
+    hyper, = (row for row in http['packages'] if row['name'] == 'hyper-util')
+    archive = 'hyper-util-' + hyper['version'] + '.crate'
+    urls[archive] = 'https://static.crates.io/crates/hyper-util/' + archive
+    groups = [(inputs.REGISTRY, registry), (input_set.GUI, input_set.gui_pins(revision, gui)),
+              (input_set.REALTIME, {archive: hyper['archiveSha256']})]
+    return {(directory / file).as_posix(): [urls[file], checksum]
+            for directory, files in groups for file, checksum in files.items()}
+
+
 def prepare(revision, destination):
     require(re.fullmatch('[a-f0-9]{40}', revision) and head() == revision, 'Expected the checked-out commit')
     require(not destination.exists() and not destination.is_symlink(), 'Use a fresh destination')
-    # Reuse the frozen catalog only while all the selected input declarations still match.
-    for path in PINS:
-        require(input_set.git_blob(revision, path) == input_set.git_blob(inputs.REVISION, path),
-                'Review the source plan for ' + path)
+    declarations = {path: digest(input_set.git_blob(revision, path)) for path in PINS}
+    require(digest(encoded(declarations)) == DECLARATIONS, 'Review the source plan for changed declarations')
+    plan = checked(encoded(catalog(revision)), PLAN, 'source plan')
     with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
         result = Path(tmp) / 'result'
         result.mkdir()
-        (result / 'inputs.json').write_bytes(encoded(inputs.plan()))
+        (result / 'inputs.json').write_bytes(plan)
         (result / 'REVISION.txt').write_bytes((revision + '\n').encode())
         (result / 'LICENSE').write_bytes(input_set.git_blob(revision, 'LICENSE'))
         (result / 'README.md').write_bytes(input_set.git_blob(revision, GUIDE))
