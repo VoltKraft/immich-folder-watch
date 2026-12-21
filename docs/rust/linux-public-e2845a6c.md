@@ -66,8 +66,9 @@ Flatpak again logged three GLib and OSTree critical diagnostics during
 import on Ubuntu. The import returned success and the [builder](../../tools/rust-qa/prototype/flatpak/build.py)
 verified the imported commit, metadata and files. Preserve those
 diagnostics with the [earlier observation](linux-fixtures-e2845a6c.md#comparison-with-retained-programs).
-The separate Debian import did not log them. Verify installation and
-launch on the intended desktop.
+The [importer comparison](#importer-comparison) isolated the difference.
+Repeat the [three-file check](#check-a-rebuilt-flatpak-without-the-actions-archives)
+before verifying installation and launch on the intended desktop.
 
 ## Prepare without producer access
 
@@ -76,6 +77,8 @@ curl, Python 3.12 or 3.13 and coreutils. Allow 1 GiB for preparation
 plus the Rust toolchain and build space. Set `observer` to the full
 review commit from [draft 46](https://github.com/VoltKraft/immich-folder-watch/pull/46)
 that includes the [public reconstruction job](../../.github/workflows/rust-linux-public-replay.yaml).
+For the five [recipient comparisons](recipient-record-e2845a6c.md#public-reconstruction-records)
+and strict Flatpak import use `af3ba14e85fdf554173262e05bfc792da7cb5511`.
 Check its identity independently. Start in a new private directory.
 The first block uses the network. No authentication or package manager
 is needed for the project inputs.
@@ -142,6 +145,67 @@ historical package list. After the build, follow the [GNOME handoff](linux-recip
 for the original packages and the changed editor. Keep the review
 checkout off the build VM. Record dates, access, costs, permissions
 and assistance separately.
+
+### Check a rebuilt Flatpak without the Actions archives
+
+Keep the original Ubuntu build and its logs. An extra offline import
+can run directly on the [three reconstructed files](linux-recipient-e2845a6c.md#gnome-checks-after-reconstruction)
+in `portable` and `flatpak`. Use the Linux x64 host prepared for GNOME,
+or a separate disposable Linux x64 account with Python 3.12 or 3.13,
+Git, binutils, OSTree and Flatpak 1.16.6 on `/usr/bin:/bin`. No desktop
+or network is needed for this comparison. Keep the export toolchain
+unchanged. Set `out` to the absolute output root. Use the LF observer
+checkout at `af3ba14e85fdf554173262e05bfc792da7cb5511` with the product
+commit available. Set `observer_dir` to its absolute path.
+
+```bash
+set -euo pipefail
+umask 077
+(
+  cd "$observer_dir"
+  revision=e2845a6cfe4b4f342c2170cfa41317ab2933a243
+  git cat-file -e "$revision^{commit}"
+  check=$(mktemp -d)
+  printf '%s\n' "$check"
+  PATH=/usr/bin:/bin flatpak --version
+  PATH=/usr/bin:/bin ostree --version
+  python3 -IB tools/rust-qa/prototype/flatpak/verify_inventory.py \
+    --revision "$revision" --rebuilt "$out" > "$check/tree.json" 2> "$check/import.log"
+  echo "c1c40e0d9fef1d302ec2de72d8e69f8314a1355624b444e6e94857443d0f066d  $check/tree.json" | sha256sum --strict -c -
+)
+```
+
+The [reader](../../tools/rust-qa/prototype/flatpak/verify_inventory.py)
+checks all three pinned hashes before unpacking. It rejects a critical
+diagnostic even if the importer exits successfully. Preserve `import.log`
+on failure and repeat the same inputs on a corrected importer. Require
+the expected commit, OSTree integrity check, 16 file hashes, 1,937
+original notices and five fonts. This is separate from installing the
+bundle, checking signatures and running the [GNOME trial](linux-recipient-e2845a6c.md#gnome-checks-after-reconstruction).
+
+### Importer comparison
+
+We imported the original `e2845a6c` x64 bundle in fresh offline
+namespaces. This used the original package as a control for the
+three-file reader. No new application build or recipient was involved.
+
+| Flatpak | libostree | With and without `--no-update-summary` | Additional strict check |
+| --- | --- | --- | --- |
+| 1.14.6 | 2024.5 and 2025.2 | Three critical diagnostics per import | Rejected both |
+| 1.16.6 | 2024.5 and 2025.2 | No critical diagnostics | Both inventories matched |
+
+All eight ordinary imports produced the same ref, tree listing and
+commit `36d76b91576309fd4e709c0d754842abf15066a47c7577555ac3d181da532525`.
+All eight passed `ostree fsck`. The Ubuntu 24.04 and Debian 13 packages
+were tested in combinations on the same Linux host.
+
+[Flatpak 1.14.6](https://github.com/flatpak/flatpak/blob/1.14.6/app/flatpak-builtins-build-import-bundle.c#L159-L164)
+passes a null remote name on local import. Its [collection ID lookup](https://github.com/flatpak/flatpak/blob/1.14.6/common/flatpak-utils.c#L6785-L6794)
+still requests the remote option. [OSTree](https://github.com/ostreedev/ostree/blob/v2024.5/src/libostree/ostree-repo.c#L925-L995)
+then reports the null string, missing remote name and missing error.
+[Flatpak's upstream correction](https://github.com/flatpak/flatpak/pull/6074)
+guards this case. The [1.16.6 code](https://github.com/flatpak/flatpak/blob/1.16.6/common/flatpak-repo-utils.c#L3860-L3866)
+skips that lookup when the remote is absent.
 
 ## Remaining responsibilities
 

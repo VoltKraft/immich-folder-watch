@@ -1,5 +1,45 @@
 # Project Status
 
+## Recipient checks with observer af3ba14e
+
+The four packages remain at `e2845a6c`. **No release candidate.**
+An [MSI-only recipient](rust/recipient-record-e2845a6c.md) can now
+check the 22 public reconstruction files together with the four inputs
+for the disconnected Windows VM. The recipient needs no separate
+portable download. Use the reader from `af3ba14e` and the
+[Windows compiler preparation](rust/windows-recipient-e2845a6c.md#prepare-native-rust-from-two-public-files).
+Keep the SDK inputs and the original MSI separate from the build.
+
+All 486 inputs were recovered again from an empty cache, including the
+patch in the product commit. The staged kit and the one-commit recipe
+matched. Python 3.12 and 3.13 produced the same 26-file record.
+The operator check rejected a portable ZIP in the MSI slot and the
+public record in historical mode. Two copies of the original MSI passed
+the positive control. PowerShell on Linux repeated capture using a
+launcher substitute. **Windows installation and MSI rebuilding remain untested.**
+
+The [strict reimport](rust/linux-public-e2845a6c.md#check-a-rebuilt-flatpak-without-the-actions-archives)
+checks three outputs directly. Eight imports of the original x64
+bundle passed OSTree integrity checks. Flatpak 1.14.6 emitted three
+critical diagnostics on each import with either tested OSTree library.
+The reader rejects these even on exit zero. Both 1.16.6 combinations
+passed and matched the archived tree. No new Ubuntu build or GNOME
+session ran in this check.
+
+Both Python versions passed 644 MSI and eleven pxfm tests, and ran
+441 offline tests with six skips each. Python 3.13 ran 87 Flatpak tests
+with four skips and 298 Windows tooling tests with three skips.
+The full Flatpak suite lacked PyGObject under Python 3.12. The focused
+reader tests passed on both with four archived cases skipped each.
+All 34 workflow checks and 29 portable tests passed. Cloud check passed
+with the existing hyper-util and egui warnings.
+
+The [operator checks](rust/acceptance.md#operator-and-recipient-evidence)
+remain open. Preserve Microsoft usage and redistribution records,
+WiX coverage or exemption, both historical Candle source matches and
+evidence of actual source access for each copy. The internal trials
+cannot establish these facts or an independent recipient's five outputs.
+
 ## Current x64 handoff and preflight at e2845a6c
 
 The [acceptance matrix](rust/acceptance.md#acceptance-at-e2845a6c)

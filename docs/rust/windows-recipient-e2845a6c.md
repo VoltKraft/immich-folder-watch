@@ -258,12 +258,79 @@ Both reported `recipeMatched=true`, `rebuilt=false` and version `0.2.2526`.
 The Git count was one. Four tests per interpreter cover incorrect inputs,
 identity changes, unexpected destinations and independent product codes.
 
+### Prepare native Rust from two public files
+
+Both MSI comparisons need the native Windows x64 compiler for the
+process guard and the Rust linker for the event resource. Before
+disconnecting, use the [public LF checkout](linux-public-e2845a6c.md#prepare-without-producer-access)
+on Linux. Keep `area` from the first preparation block. Only the
+[installer](../../tools/rust-qa/install-toolchain.sh) and [toolchain pins](../../rust/toolchain-inputs.json)
+come from that checkout. Download the complete Rust 1.100.0 distribution
+separately. Keep this directory outside the application kit and WiX inputs.
+
+```bash
+set -euo pipefail
+umask 077
+(
+  cd "$area/observer"
+  setup="$area/rust-setup"
+  mkdir "$setup"
+  cp --parents tools/rust-qa/install-toolchain.sh rust/toolchain-inputs.json "$setup/"
+  cd "$setup"
+  file=rust-1.100.0-x86_64-pc-windows-msvc.tar.xz
+  mkdir -p artifacts/rust/toolchain-inputs
+  curl -qfsSL --proto '=https' --proto-redir '=https' --retry 3 \
+    "https://static.rust-lang.org/dist/2026-11-12/$file" -o "artifacts/rust/toolchain-inputs/$file"
+  echo "8c9dabd0a03ebb9d9b8f64fc5298b22ce3c5de7c80e38a075fcc6d81a0e1e7ec  artifacts/rust/toolchain-inputs/$file" | sha256sum --strict -c -
+)
+```
+
+Copy `$area/rust-setup` unchanged to a new writable private NTFS directory
+in the licensed VM, shown here as `C:\ifw\rust-setup`. Disable the guest
+adapters. In Git Bash with GNU tar, xz and the Python 3.13 x64 launcher,
+check all three files before running the installer. The function supplies
+its `python3` command through the launcher. The installer uses the cached
+archive and checks its digest again.
+
+```bash
+(
+  set -euo pipefail
+  cd /c/ifw/rust-setup
+  sha256sum --strict -c - <<'SUMS'
+ba3ba2e8ea37425a217e746ba0aa3b3082e66d045c2f489b414de80cc4a9c4f0  tools/rust-qa/install-toolchain.sh
+942619e0b7dc58c2e5439d5dd5f8bf4d185a25f799ba3f9010e809de8243b51c  rust/toolchain-inputs.json
+8c9dabd0a03ebb9d9b8f64fc5298b22ce3c5de7c80e38a075fcc6d81a0e1e7ec  artifacts/rust/toolchain-inputs/rust-1.100.0-x86_64-pc-windows-msvc.tar.xz
+SUMS
+  python3() { py -3.13 "$@"; }
+  export -f python3
+  bash tools/rust-qa/install-toolchain.sh x86_64-pc-windows-msvc
+)
+```
+
+Require all three checks and a successful installation. In the PowerShell
+session used for binding, set `$rust` and verify the host, commit and linker.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$rust = 'C:\ifw\rust-setup\artifacts\rust\toolchain'
+$version = & "$rust\bin\rustc.exe" -vV
+if ($LASTEXITCODE -or $version -cnotcontains 'host: x86_64-pc-windows-msvc' -or
+    $version -cnotcontains 'commit-hash: 0ef1bc386059596dada8fb65b50425aab2ea637a') { throw 'Wrong Rust compiler' }
+$linker = "$rust\lib\rustlib\x86_64-pc-windows-msvc\bin\rust-lld.exe"
+if ((Get-FileHash $linker).Hash -ne '9f3aa9de13df67e33628e552f0560d72923b45d7c9f81f9f3cd2b8191f3c8e62') { throw 'Wrong Rust linker' }
+```
+
+The Linux check verified both public files, the distribution digest,
+all five requested components, the installer and compiler paths and the
+linker digest inside the TAR. **Windows installation and native execution
+remain untested.**
+
 ### Repeat native binding without earlier commits
 
 **Not run.** Follow the [one-commit SDK procedure](wix-sdk-offline-e2845a6c.md#build-in-the-windows-vm)
 to build the original 179-file SDK on the disconnected Windows x64 VM.
 Keep the SDK inputs outside the four-file comparison folder. Use the
-verified Windows Rust toolchain from the [local setup](../../tools/rust-qa/prototype/msi/offline-msi.md#disconnected-windows-x64-comparison).
+verified Windows Rust toolchain from the [two-file setup](#prepare-native-rust-from-two-public-files).
 The separate full-history control needs earlier commits and archived
 host receipts. This one-commit comparison needs neither.
 The [direct CLI experiment](wix-recipient-e2845a6c.md) has a different
@@ -278,14 +345,18 @@ source-built package. Disable all guest adapters before the trial.
 $ErrorActionPreference = 'Stop'
 Set-Location $private
 if ((Get-FileHash recipient_msi.py).Hash -ne '387916b2ef0f3353af63afe6c4e01b3bea7955cb122d045477e05376da5c3d40') { throw 'Changed provider' }
-$result = py -3.13 -IB recipient_msi.py project.pack payload.zip build.json native --rebuild $rust $sdk linked
+py -3.13 -IB recipient_msi.py project.pack payload.zip build.json native --rebuild $rust $sdk linked
 if ($LASTEXITCODE) { throw 'Native MSI reconstruction failed' }
-$report = $result | ConvertFrom-Json
-if (!$report.rebuilt -or !$report.recipeMatched -or $report.version -ne '0.2.2526') { throw 'Wrong reconstruction' }
+if ((Get-FileHash linked/prototype.msi).Hash -ne 'ea46cf2f49b6ba6db53ab561aaaa81f4d3d0571d4f0177fcb2d274a463755eff') { throw 'Wrong MSI' }
+if ((Get-FileHash linked/build.json).Hash -ne '052ddd22895152515ad2541beef7595b7d8b589d46747d838280600ce735c75c') { throw 'Wrong receipt' }
 Get-FileHash linked/prototype.msi, linked/build.json
 ```
 
-Require the MSI and receipt hashes from the full-history control.
+Retain console output including WiX diagnostics. Confirm `rebuilt=true`,
+`recipeMatched=true` and `version=0.2.2526` in the final report. WiX
+may write messages on the same stream, so the commands verify the
+actual files against the full-history hashes. For [public MSI capture](recipient-record-e2845a6c.md#public-reconstruction-records)
+keep `linked/prototype.msi` distinct from the received installer.
 The archived driver checks the compiler paths, rebuilds messages and
 the guard and compares both MSI links before reporting success.
 This trial starts at the payload boundary. It cannot replace a rebuild

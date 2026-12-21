@@ -36,7 +36,9 @@ Never replace a fresh record on disk with the packaging copy.
 
 Follow [tool preparation](windows-public-e2845a6c.md#prepare-the-tools)
 through the tool archive hashes. Stay online for the Node.js download.
-Use a verified observer that includes [public_payload.py](../../tools/rust-qa/prototype/offline/windows/public_payload.py).
+Use the [public observer](../../tools/rust-qa/prototype/offline/windows/public_payload.py)
+at `af3ba14e85fdf554173262e05bfc792da7cb5511` for both the payload
+and MSI recipient records.
 The earlier `e14886e9` launcher used another work path and cannot
 supply these compiler records. Use Python 3.13 and keep the original
 downloads separate. The outer ZIP also needs a standalone Linux Node.js
@@ -115,7 +117,9 @@ uses the original builder, repeats the portable assembly, exercises
 the VM archive reader and checks the Windows XML and package UUID.
 The outer ZIP requires the original entry order, compression and timestamps.
 Reject any mismatched digest or failed command. Preserve `pair` and
-`out` for the [22-file recipient comparison](recipient-record-e2845a6c.md#public-reconstruction-records).
+`out` for the [recipient comparison](recipient-record-e2845a6c.md#public-reconstruction-records).
+Use 22 files for the portable ZIP. For a recipient of the MSI alone
+add the four binding inputs below. A received portable ZIP is unnecessary.
 
 ## Observations
 

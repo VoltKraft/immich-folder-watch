@@ -233,7 +233,8 @@ SUMS
 )
 ```
 
-For the original packages, run the [GNOME x64 block](candidate-e2845a6c.md#gnome-x64)
+For the original packages, repeat the [separate import check](linux-public-e2845a6c.md#check-a-rebuilt-flatpak-without-the-actions-archives)
+on a corrected Flatpak importer and retain the report. Run the [GNOME x64 block](candidate-e2845a6c.md#gnome-x64)
 starting at `mkdir "$results/linux"`. Skip the private archive setup.
 Keep the baseline results. For the modified editor, repeat the setup
 above in a fresh session and run the following with Python 3.11 or later.

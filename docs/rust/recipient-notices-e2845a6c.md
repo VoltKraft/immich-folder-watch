@@ -89,14 +89,15 @@ does not count as a build or as independent access.
 
 **Not run.** Provision the [licensed disposable VM and tools](wix-sdk-offline-e2845a6c.md#build-in-the-windows-vm),
 the [nine original inputs](wix-sdk-offline-e2845a6c.md#prepare-private-inputs)
-and the [pinned native Rust toolchain](../../tools/rust-qa/prototype/msi/offline-msi.md#disconnected-windows-x64-comparison)
+and the [native Rust toolchain from two public files](windows-recipient-e2845a6c.md#prepare-native-rust-from-two-public-files)
 independently. Do not run the historical SDK build for this trial.
 Use a standard test account, disable all guest adapters and open a
 fresh PowerShell 7.4+ without a developer shell. Record the time zone.
 Use short private paths without spaces. Set `$trial` to the directory
-above, `$inputs` to the nine-file directory, `$vs` to Visual Studio,
-`$rust` to the native distribution containing `bin/rustc.exe` and
-`$scratch` to a new private directory. Keep the log outside scratch.
+above, `$inputs` to the nine-file directory, `$vs` to Visual Studio and
+`$scratch` to a new private directory. Run the Rust setup's PowerShell
+checks in this session and retain `$rust`. Keep the toolchain and log
+outside scratch and the two input directories.
 
 ```powershell
 $ErrorActionPreference = 'Stop'

@@ -194,7 +194,8 @@ distinguish the original archive, the [filtered inputs](docs/rust/base64-project
 and any additional history. For [public Linux inputs](docs/rust/linux-public-e2845a6c.md)
 verify the observer and product commits and all 486 inputs without a QA
 transfer. Keep the acquisition cache separate. The [Ubuntu job](.github/workflows/rust-linux-public-replay.yaml)
-has no uploads. Compare the [Linux relink](docs/rust/linux-recipient-e2845a6c.md)
+has no uploads. Check the [rebuilt Flatpak](docs/rust/linux-public-e2845a6c.md#check-a-rebuilt-flatpak-without-the-actions-archives)
+with `--rebuilt` separately from historical imports. Compare the [Linux relink](docs/rust/linux-recipient-e2845a6c.md)
 and [Windows rebuild](docs/rust/windows-recipient-e2845a6c.md) separately.
 For the [Windows x64 public trial](docs/rust/windows-public-e2845a6c.md)
 verify the five tool archives and all image digests. Keep regenerated
@@ -203,6 +204,9 @@ For [installer input reconstruction](docs/rust/windows-installer-public-e2845a6c
 retain the original working path inside the namespace. Verify both
 portable assemblies and the independent four-file comparison. The
 historical MSI hash is an input until the authorized native rebuild.
+For [public MSI recipient records](docs/rust/recipient-record-e2845a6c.md#public-reconstruction-records)
+check the four binding files alongside all 22 public inputs. Compare
+the actual received MSI to the output of that rebuild.
 For [Windows source edits](docs/rust/windows-modifications-e2845a6c.md)
 use the product's fixed staging path and keep the VM worker separate.
 For [both Windows payloads](docs/rust/windows-payloads-e2845a6c.md)

@@ -126,5 +126,6 @@ The first namespace probe required the [job-specific launcher](rw02-native-gui.m
 Flatpak logged three GLib and OSTree critical diagnostics during
 import. The command returned success. The [builder](../../tools/rust-qa/prototype/flatpak/build.py)
 compared the imported commit to the exported one and checked its
-metadata and files. The hosted result does not establish a successful
+metadata and files. The [separate import comparison](linux-public-e2845a6c.md#importer-comparison)
+reproduced the messages with Flatpak 1.14.6. The hosted result does not establish a successful
 desktop session or access by an independent recipient.

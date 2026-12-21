@@ -36,7 +36,10 @@ Run the separate [corrected WiX comparison](recipient-notices-e2845a6c.md)
 only as a diagnostic. Keep both the historical replay and local
 installation checks tied to the original installer.
 For [public inputs](recipient-record-e2845a6c.md#public-reconstruction-records)
-use `--public` for capture and verification. Check [Linux run 1](candidate-access-e2845a6c.md#bundled-sources-in-linux-run-1)
+use `--public` for capture and verification. For MSI recipients retain
+the four native binding inputs together with the 22 Windows files.
+Use the [strict import check](linux-public-e2845a6c.md#check-a-rebuilt-flatpak-without-the-actions-archives)
+for the rebuilt Linux files. Check [Linux run 1](candidate-access-e2845a6c.md#bundled-sources-in-linux-run-1)
 as a mixed download.
 Repeat the [Windows edits](windows-modifications-e2845a6c.md)
 and [Notebook label change](windows-notebook-e2845a6c.md#change-a-label-from-the-filtered-source-kit)

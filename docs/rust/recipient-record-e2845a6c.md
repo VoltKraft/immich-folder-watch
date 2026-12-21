@@ -48,9 +48,12 @@ nonempty text file as `log` and confirm its contents and the record
 digest independently with the operator.
 
 Use Python 3.12 or 3.13. Verify the standalone observer against the
-reviewed copy obtained separately. The observer supporting the public
-profiles has SHA-256
-`1e308f6d2c57374d0daacc7be0a6aa7f0cd4d212edc9501558816fbf07335826`.
+reviewed copy obtained separately. Use observer commit
+`af3ba14e85fdf554173262e05bfc792da7cb5511` for the public preparation
+and capture. Require `recipient_record.py` SHA-256
+`9c1ab3d94a4b788f31b5d022acbc8e9630609a52e1e1ff8c6b4be734b1df9753`.
+The earlier public reader at `c5147921` covers the four public trials
+preceding the MSI addition.
 Earlier records from `2b58ddc5` cannot establish the absence of unused
 Linux patches. Retain the originals and repeat that check with the
 current observer when the original input directory is available.
@@ -101,6 +104,7 @@ set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline
 observer="$area/observer/$qa/recipient_record.py"
+echo "9c1ab3d94a4b788f31b5d022acbc8e9630609a52e1e1ff8c6b4be734b1df9753  $observer" | sha256sum --strict -c -
 inputs=$(mktemp -d)
 cp -a "$area/kit" "$inputs/"
 cp "$area"/{inputs.json,stage.json} "$area/observer/$qa/public_inputs.py" "$inputs/"
@@ -111,14 +115,12 @@ row above and `rebuilt` to the actual output from the disconnected
 [Ubuntu trial](linux-public-e2845a6c.md#disconnected-ubuntu-vm).
 Keep a distinct received file, log and record for each result.
 
-For Windows use the [public installer trial](windows-installer-public-e2845a6c.md#prepare-and-repeat)
-with `pair` and `out` in the same `area`. Add ten files. Use the fresh
-editor record and the payload comparison. The packaging copy of the
-editor record and the four-file MSI handoff comparison have different
-hashes. Extract the portable ZIP only after verifying its enclosing ZIP.
+For either Windows result use the [public installer trial](windows-installer-public-e2845a6c.md#prepare-and-repeat)
+with `pair` and `out` in the same `area`. Add ten files. Keep the fresh
+editor record. The packaging copy has a different registry hash.
+The payload report and four-file recipe report are also distinct.
 
 ```bash
-id=17382778345
 mkdir "$inputs/windows" "$inputs/pair" "$inputs/pair/prototype-desktop" "$inputs/pair/prototype-worker"
 cp "$area/observer/$qa/windows"/{public_pair.sh,public_payload.py,recipient_package.py} "$inputs/windows/"
 cp "$area/pair/prototype-desktop"/{compiler.json,immich-folder-watch.exe} "$inputs/pair/prototype-desktop/"
@@ -126,30 +128,82 @@ cp "$area/pair/prototype-worker"/{build.json,immich-folder-watch-worker.exe} "$i
 cp -a "$area/out" "$inputs/"
 payload="$inputs/out/payload-x64.zip"
 echo "4da7ae28120feeb39c1c636340aa8abbc323305dcc1aeb9a92f89a2454c24b80  $payload" | sha256sum --strict -c -
+```
+
+For the **portable ZIP** use the 22 files above and the received
+portable ZIP. Skip this extraction if you received only the MSI.
+
+```bash
+id=17382778345
 rebuilt=$(mktemp)
 unzip -p "$payload" immich-folder-watch-windows-x64.zip > "$rebuilt"
 ```
 
-For either platform set `received`, `log` and `record` as above and run
-the first command on the recipient side. Run the second separately
-on the operator side after verifying the private confirmation and
-selecting the matching original `archive` and `review` as below.
+For the **MSI** use the same 22 inputs and the four files actually
+used for [native binding](windows-recipient-e2845a6c.md#repeat-native-binding-without-earlier-commits).
+No separately received portable ZIP is required. Keep the original
+WiX SDK and the [corrected SDK diagnostic](recipient-notices-e2845a6c.md)
+apart. The diagnostic produces a different package identity.
+
+1. Complete the [four-file handoff](windows-installer-public-e2845a6c.md#verify-the-handoff-separately).
+   Set `private` to that verified directory and `inputs` to the 22-file
+   directory. Copy only the four binding inputs. These comparisons bind
+   the renamed files to the public build. The observer checks the provider
+   against its independent SHA-256 pin.
+
+```bash
+id=17383916296
+mkdir "$inputs/binding"
+cp "$private"/{project.pack,payload.zip,build.json,recipient_msi.py} "$inputs/binding/"
+cmp "$inputs/kit/project.pack" "$inputs/binding/project.pack"
+cmp "$inputs/out/payload-x64.zip" "$inputs/binding/payload.zip"
+cmp "$inputs/out/historical-build.json" "$inputs/binding/build.json"
+```
+
+2. Within the authorized recipient environment keep the 26-file directory
+   unchanged. Supply the four files under `binding` in a separate writable
+   directory `$private` for the disconnected Windows procedure. Keep the
+   received installer outside that build. Retain the original SDK inputs,
+   build log, both binding results and checksums. Use the actual
+   `linked/prototype.msi` and the separately received MSI for capture.
+   Never substitute the SHA-256 in `historical-build.json` for an output.
+3. On the Windows VM set `$inputs` to the 26-file directory and `$observer`
+   to the verified standalone reader. Set `$received`, `$log` and `$record`
+   to absolute paths outside it as described above. Run after the native build.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$rebuilt = Join-Path $private 'linked/prototype.msi'
+if ((Get-FileHash $observer).Hash -ne '9c1ab3d94a4b788f31b5d022acbc8e9630609a52e1e1ff8c6b4be734b1df9753') { throw 'Changed reader' }
+py -3.13 -IB $observer observe --public 17383916296 $inputs $received $rebuilt $log $record
+if ($LASTEXITCODE) { throw 'Failed to capture MSI evidence' }
+Get-FileHash $record
+```
+
+For **Linux or portable Windows** capture on the Linux review host with
+the corresponding `id`, `received`, `rebuilt`, `log` and new `record`.
 
 ```bash
 python3 -IB "$observer" observe --public "$id" "$inputs" "$received" "$rebuilt" "$log" "$record"
 sha256sum "$record"
 ```
 
+For **all five public profiles** use the operator's observer checkout
+and private inventory below. Select the original Actions ZIP for the
+actual received member. For the MSI use `private-rust-msi-x64-<revision>.zip`
+from the verified archives. Check the private record and log separately.
+
 ```bash
+qa=tools/rust-qa/prototype/offline
 python3 -IB "$qa/recipient_record.py" check --public "$review/candidate-access.json" "$archive" "$record" "$log"
 ```
 
-Both modes reject records for the other input route. Public capture
-rejects missing files, symlinks and additional entries such as `facts/`.
-It verifies the supplied files, without establishing how they were
-obtained or used. Compare the actual MSI separately using the native
-four-file trial without `--public`. The historical build record contains
-an expected MSI hash and supplies no evidence of a new binding.
+Each mode rejects records for the other route. Public capture rejects
+missing files, symlinks and extra entries. It verifies the supplied
+bytes without establishing how they were obtained or used. Keep
+the original four-file comparison without `--public` for a trial
+that starts at the payload. That record alone does not cover source
+reconstruction.
 
 ## Operator host
 
@@ -177,14 +231,14 @@ Access, independence and distribution approval remain unverified even
 on a match. Keep the [other source obligations](source-duties-e2845a6c.md)
 and native acceptance separate.
 
-Twenty-three controls passed on Python 3.12 and 3.13. The five original
+Twenty-six controls passed on Python 3.12 and 3.13. The five original
 ZIPs matched the pinned inventory. Their selected members and the seven
 additional Windows records were read and hashed locally.
 No external recipient or native installation was tested by these checks.
 
 ### Internal public profile controls
 
-On December 21 the Cloud trial fetched `71a216ec` and `e2845a6c`
+For historical input acquisition only, the December 21 Cloud trial fetched `71a216ec` and `e2845a6c`
 anonymously into an empty checkout. It recovered all 486 inputs and
 staged the kit offline. The Windows build used local verified target
 tools and installed Node.js. The 22-file record and payload bytes
@@ -195,3 +249,15 @@ preparation. All three 12-file profiles passed, demonstrating why a
 match alone cannot establish a rebuild. The [Ubuntu build](linux-public-e2845a6c.md#build-observations)
 is separate evidence. All four records matched across both interpreters
 and failed verification when `--public` was omitted.
+
+### Internal MSI control
+
+The 26-file profile passed under Python 3.12 and 3.13. We prepared
+the eight-file kit again from a fresh cache of all 486 inputs. The
+control used previously rebuilt compiler records, the original x64
+applications, payload and reference receipt, and two copies of the
+original MSI. The one-commit recipe matched. The operator rejected a
+portable ZIP in place of the rebuilt MSI and rejected the public
+record in historical mode. The two identical MSI copies passed the
+hash comparison alone. **No new MSI build, Windows execution, external
+recipient trial or proof of source delivery occurred.**
