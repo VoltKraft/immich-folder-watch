@@ -212,12 +212,101 @@ No QA archive or private transfer is an input.
   objects and repeat the same command in place. Require four fresh
   byte-identical objects before library creation. Record all pairs.
   Verify Burn through the existing final image check.
+- In each architecture run the same edited compilation once more in
+  a fresh [fixed directory](../../tools/rust-qa/prototype/msi/wix_sdk_paths.py).
+  Reserve `ifw-dutil01` directly below the private temporary parent.
+  Stop if it already exists. Copy only project files, headers and C++
+  sources. Keep the same environment, including TEMP and TMP, and
+  preserve all flags. Record the four additional object hashes and
+  compare them with the edited objects at the temporary path. Verify
+  the latter again before library creation. Never link the controls.
 - Keep the configuration correction and existing SDK and fixture checks.
   Only two JSON files may leave each job. Never install the fixtures.
 
 This tests the source transformation and corrected configuration.
 The two networked jobs do not demonstrate independent acquisition,
 rights to earlier downloads or an authorized local product build.
+
+### Results at f7f4dc3d
+
+[Both jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50874361382)
+passed on December 21. Use the LF observer at
+`f7f4dc3d64b83f5e419cefa48e97cbe0ca80e1b4`. Both archives matched the
+listed size and digest and contained only `host.json` and `sdk.json`.
+
+| Layout | Job ID | Artifact ID | ZIP SHA-256 |
+| --- | --- | --- | --- |
+| Full | 157029239906 | 17470508183 | `275b2eeaab6c05e83ca1d304ffdcec79b6a5d77ddf32d8b53f41e0f26ca71304` |
+| Reduced | 157029239180 | 17468713936 | `82f43dc4b5af678c9c51fc4f6edbad085af018d22df81cc574bfdfbb9a99042b` |
+
+**All twelve fixed-path objects matched across jobs.** In each job
+all twelve original and edited comparisons at the ordinary temporary
+path also matched. Changing the directory with the same edited sources
+and compiler invocation changed all twelve object digests in each job.
+The temporary objects differed between jobs in the same regions.
+
+The [reader](../../tools/rust-qa/prototype/msi/wix_sdk_paths.py)
+reports sizes, hashes and a path presence flag. It splits ordinary
+COFF into the four-byte time field, the remaining header and section
+table, length-prefixed code sections, the remaining body with the
+code bytes zeroed and the symbol table through the end of the file.
+Only the time field and remaining body changed. All lengths matched.
+Masking literal working directory strings in UTF-8 and UTF-16LE and
+omitting the time field still left differences. The directory change
+is sufficient to reproduce the effect. The remaining bytes have not
+been attributed to particular compiler records. Do not ignore these
+regions for verification or infer the cause of earlier runs from
+their hashes alone.
+
+Both Python versions matched the two source digests, host records,
+normalized layouts of 193 and 179 files and synthetic bindings against
+`195eb3f4`. Only the diagnostic observations and two raw package hashes
+per layout changed. The historical product reader refused both reports.
+Only the reduced SDK ran, with two identical inert MSI bindings per
+target. No product MSI was bound and nothing was installed.
+
+After [verifying the two archives](#repeat-and-verify) in the same
+shell, run this additional comparison from the observer root. Expect
+the digest below on Python 3.12 and 3.13 for this pair only.
+
+```bash
+set -euo pipefail
+umask 077
+area=$(mktemp -d)
+python3 -IB - "$reports" > "$area/paths.json" <<'PY'
+import json, sys
+from pathlib import Path
+sys.path.insert(0, 'tools/rust-qa/prototype/msi')
+import wix_sdk_comments as trial
+import private_receipts as control
+reports = Path(sys.argv[1])
+groups = []
+for k in ('full', 'fixture'):
+    path = reports / k
+    report = json.loads((path / 'sdk.json').read_bytes())
+    control.hosted_build(json.loads((path / 'host.json').read_bytes()), report)
+    trial.verify(report, k == 'fixture')
+    groups.append(report['commentTrial']['pathControl'])
+fixed = {}
+for arch in trial.sdk.ARCHES:
+    fixed[arch] = {}
+    for name in trial.OBJECTS:
+        left, right = [group[arch][name] for group in groups]
+        if left['fixed'] != right['fixed']:
+            raise ValueError('Different fixed path output')
+        fixed[arch][name] = left['fixed']['sha256']
+        comparisons = [(group['temporary'], group['fixed']) for group in (left, right)]
+        comparisons.append((left['temporary'], right['temporary']))
+        for a, b in comparisons:
+            changed = {k for k in a['parts'] if a['parts'][k] != b['parts'][k]}
+            if (changed != {'body', 'stamp'} or a['bytes'] != b['bytes']
+                    or not (a['containsPath'] and b['containsPath'])
+                    or a['maskedWithoutStampSha256'] == b['maskedWithoutStampSha256']):
+                raise ValueError('Reassess path effect')
+print(json.dumps(fixed, indent=2, sort_keys=True))
+PY
+echo "66950860a5f4c4731a9ea02ff6ac9b36ccbb8f2995102bfc3734aab307b2769e  $area/paths.json" | sha256sum --strict -c -
+```
 
 ### Results at 195eb3f4
 

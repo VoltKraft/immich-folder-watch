@@ -110,7 +110,10 @@ uploads open until investigated.
    avoids two inputs and leaves Windows product binding open.
    The [editable 12-file comparison](wix-edited-cli.md#prepare-editable-net-10-sources)
    checks local changes with two toolchains. Obtain the recipient's
-   own results separately.
+   own results separately. Preserve the [guest reports](recipient-sdk-e2845a6c.md#capture-after-a-fresh-native-build)
+   separately from trial notes. Check [Windows access periods](operator-inventory.md#match-windows-installer-listings-to-sources-and-media)
+   for both linked and final copies and [FireGiant evidence](wix-ui-history.md)
+   for the affected companions.
    Keep the MS-RL sources and notices for distributed WiX code separate
    from the [AGPL build and installation materials](wix-operator-e2845a6c.md#two-different-source-obligations).
 3. Match each binary with the [preferred editable sources, changes,

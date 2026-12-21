@@ -126,7 +126,10 @@ with `wix_sdk_notices.py`. For the [hosted comment comparison](docs/rust/wix-sdk
 use `wix_sdk_comments.py` to reconstruct the [edited ZIP](docs/rust/wix-edited-texts.md)
 from public inputs. Verify all seven edited files, the [40 API values](docs/rust/wix-mask-review.md#regenerate-the-remaining-definitions)
 from windows-sys and its exact MIT notice. Compare four fresh DUtil
-objects on all three targets. Keep the five additional
+objects on all three targets. Check the separate working directory
+control without linking its objects. For private operator review
+[match installer listings and media](docs/rust/operator-inventory.md#match-windows-installer-listings-to-sources-and-media).
+Keep the five additional
 Microsoft inputs confined to the full layout. Distinguish the upstream
 TAR and both temporary subsets. Review the [remaining declarations](docs/rust/wix-mask-review.md)
 separately. Preserve the product builder and its pins

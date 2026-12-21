@@ -57,7 +57,8 @@ Source Link JSON, system headers, runtime sources and build scripts.
 Confirm the complete editable sources, library versions, resource
 inputs, generator and build instructions separately. The [FireGiant
 UI comparison](wix-candle-sources.md#firegiant-distribution-comparison)
-remains partial. No corresponding debug database is claimed for that
+remains partial. Use the [exact debug identifier](wix-ui-history.md)
+to check any future source and symbol records. No corresponding debug database is claimed for that
 image. No historical program was executed or rebuilt. Actual source
 delivery and authority for past transfers remain open.
 

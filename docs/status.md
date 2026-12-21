@@ -1,5 +1,40 @@
 # Project Status
 
+## Windows operator records and recipient controls through 94aac32f
+
+**Keep the product at `e2845a6c`. RI-AC09 remains open.** The
+[private index](rust/operator-inventory.md#match-windows-installer-listings-to-sources-and-media)
+matches 351 installer listings to payloads and 43 local media references.
+The latest x64 final archive had 435 seconds of scheduled retention
+beyond its source listing. Determine actual access and other source
+locations separately. For the 24 earlier TAR copies the [FireGiant
+UI dialog](rust/wix-ui-history.md) contains placeholder text. Neither
+code section nor debug ID matched the three public 3.11 comparisons.
+
+The [Windows working directory comparison](rust/wix-sdk-notices.md#results-at-f7f4dc3d)
+at `f7f4dc3d` reproduced all twelve fixed-path objects across jobs.
+Changing only the working directory reproduced differences outside
+code. The exact remaining compiler records are unverified. The
+normalized 193 and 179 files and inert bindings matched the previous
+controls. No product installer was built or executed.
+
+The [new reader](rust/recipient-sdk-e2845a6c.md#cloud-controls) rejects
+previous SDK receipts and reformatted guest reports as trial notes.
+[Both anonymous preparations](rust/wix-project-texts.md) verified
+the license before running the bootstrap. All three offline source
+preflights, the four-file MSI handoff and 24 simulated comparisons
+passed. Python 3.12 and 3.13 each ran 800 MSI, 502 offline (six skipped)
+and 11 pxfm tests. Windows tooling ran 298 (three skipped), workflow
+checks 35 and portable checks 29. The frozen Cloud check passed with
+the existing hyper-util and egui warnings.
+
+The private `IFW-f7f4dc3d-operator-review.zip` contains the two Windows
+reports, the twelve-row supplement, MSI index and offline controls.
+SHA-256 `3516f25fb38f38978bf91e022d7fc6777abeb22763980a3fdc35f83763baed38`.
+No historical permission, delivery, independent external rebuild or
+native Windows x64 or GNOME acceptance was verified. Follow the
+[local checks](rust/candidate-checks.md) before qualification.
+
 ## WiX operator review and public reconstruction through 59f0c664
 
 **RI-AC09 remains open.** Keep the [paired MSI decisions](rust/msi-decisions-e2845a6c.md)

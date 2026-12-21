@@ -330,9 +330,11 @@ remain untested.**
 ### Repeat native binding without earlier commits
 
 **Not run.** Build the original 179-file SDK once on the disconnected
-Windows x64 VM using either [selected inputs](wix-sdk-selected.md#local-windows-comparison)
-or the [whole TAR](wix-sdk-offline-e2845a6c.md#build-in-the-windows-vm).
-If arriving from either successful build, continue with its output.
+Windows x64 VM using [selected inputs](wix-sdk-selected.md#local-windows-comparison),
+[edited inputs](wix-edited-texts.md#native-build) or the
+[whole TAR](wix-sdk-offline-e2845a6c.md#build-in-the-windows-vm).
+Continue with the verified output of that route. A diagnostic SDK
+with corrected configuration cannot substitute for this output.
 For the [SDK supplement](recipient-sdk-e2845a6c.md#capture-after-a-fresh-native-build)
 keep the matching preview, inputs, route and build report. Leave
 `$area` set to that absolute SDK directory outside the four-file
@@ -343,8 +345,10 @@ host receipts. This one-commit comparison needs neither.
 The [direct CLI experiment](wix-recipient-e2845a6c.md) has a different
 configuration and cannot replace that SDK. Use separate short NTFS paths
 for the test inputs, Rust toolchain, new checkout and output, with enough
-space for a second copy of the toolchain. In the native x64 developer
-PowerShell set `$private` to the four-file directory, `$rust` to the verified
+space for a second copy of the toolchain. Keep the same native x64
+PowerShell 7.4+ session from the [Visual Studio checks](wix-vs-inputs.md#windows-guest).
+The SDK builder starts its own developer prompts. Do not initialize
+one in the parent session. Set `$private` to the four-file directory, `$rust` to the verified
 toolchain root containing `bin/rustc.exe`. Disable all guest adapters before the trial.
 
 ```powershell

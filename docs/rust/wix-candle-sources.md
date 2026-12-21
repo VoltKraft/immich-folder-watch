@@ -196,7 +196,9 @@ either 3.11 build. No historical Windows program ran.
   and WiX 3.11.1 byte for byte. The eight UI action project files
   and `src/common/wix.rc` also agree between these source trees.
   The action differs from the UI extension in all three official WiX
-  3.11 packages checked. Graphical asset rights still need review.
+  3.11 packages checked. The [code and dialog comparison](wix-ui-history.md)
+  distinguishes the two FireGiant version strings and identifies
+  placeholder text. Graphical asset rights still need review.
 
 ### Limits and operator follow-up
 

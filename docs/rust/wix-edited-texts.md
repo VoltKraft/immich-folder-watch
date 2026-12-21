@@ -124,14 +124,25 @@ are needed there. Keep the original packages and records off that host.
    in the product shell. Prepare the pack there **after** disconnection.
    Use its absolute `kit` path below. For an existing verified 26-file
    set, `kit="$inputs/kit"` also supplies that pack.
-2. Follow [connected preparation](wix-sdk-selected.md#while-connected)
-   for `media`, `support` and `work/stub.ico`. Stop after the first
-   Bash block. Skip the Git acquisition of WiX texts. Set `area` to
-   the new empty absolute SDK directory (`sdk_area`).
+2. Use the [connected prerequisites](wix-sdk-selected.md#while-connected)
+   for `media` and `support` only. Skip its Git fetch. The product
+   shell already prepares the one-commit pack. In the separate SDK
+   shell run the block below for the [original icon](wix-burn-icon.md).
 3. In the [reference shell](wix-reference-terms.md#before-disconnection)
-   use that same `area` and `media`, `route=edited` and `profile=windows`
-   or `profile=linux-sdk`. Stage guest diagnostics as specified in the
-   [SDK supplement](recipient-sdk-e2845a6c.md#choose-the-actual-source-route).
+   use the printed `area` and the same `media`, `route=edited` and
+   `profile=windows` or `profile=linux-sdk`. Stage guest diagnostics
+   as specified in the [SDK supplement](recipient-sdk-e2845a6c.md#choose-the-actual-source-route).
+
+```bash
+set -euo pipefail
+umask 077
+work=$(mktemp -d)
+area=$(mktemp -d)
+curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 \
+  https://raw.githubusercontent.com/wixtoolset/wix/b3f340393117094a75ea8ced77f2357e4aa095e7/src/burn/stub/stub.ico -o "$work/stub.ico"
+echo "141e7f84586d0fcf987560ed5d5aa5985caa4316d63886998d9c4c807509ad58  $work/stub.ico" | sha256sum --strict -c -
+printf '%s\n' "$area"
+```
 
 ## Prepare offline
 

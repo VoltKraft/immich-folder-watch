@@ -2,7 +2,7 @@
 
 **All three input profiles passed on Linux. The independent Windows rebuild
 and capture have not run.** The [observer](../../tools/rust-qa/prototype/offline/recipient_sdk.py)
-at `195eb3f48435d1b28003a38d021a00258d9ab2ed` checks how the SDK
+at `94aac32fe779dda55a542b98e375e3f783d3c210` checks how the SDK
 evidence fits the [26-file public MSI record](recipient-record-e2845a6c.md#public-reconstruction-records)
 for `e2845a6c`. It neither builds nor installs programs. The public
 record format is unchanged. Use a private supplement for a successful
@@ -72,7 +72,7 @@ umask 077
 windows="$area/windows"
 (cd "$readers" && sha256sum --strict -c - <<'SUMS'
 8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  LICENSE
-df61c1278f46fa1beee5646c2cc6fb92274d8a498d1c5fea4c314f54d86d1e86  recipient_sdk.py
+7693ab4ad6de1f603c7a3b6ddf7987c090c4fe3f4805f2e6f867b6b8b38ec36b  recipient_sdk.py
 341f608d0c469092654e6d2193a4cd0fd4b6117cb018ae41eac185829ea98514  recipient_record.py
 SUMS
 )
@@ -118,7 +118,7 @@ Review any installation differences separately from the SDK receipt.
 ```powershell
 $ErrorActionPreference = 'Stop'
 if ((Get-FileHash (Join-Path (Split-Path $proof) 'LICENSE')).Hash -ne '8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef') { throw 'Changed project license' }
-if ((Get-FileHash $proof).Hash -ne 'df61c1278f46fa1beee5646c2cc6fb92274d8a498d1c5fea4c314f54d86d1e86') { throw 'Changed observer' }
+if ((Get-FileHash $proof).Hash -ne '7693ab4ad6de1f603c7a3b6ddf7987c090c4fe3f4805f2e6f867b6b8b38ec36b') { throw 'Changed observer' }
 Set-Location $area
 $options = @()
 switch ($route) {
@@ -155,8 +155,27 @@ if ($LASTEXITCODE) { throw 'Different source or preparation' }
 ```powershell
 py -3.13 -IB $proof observe $route $inputs $area $private $record $log $supplement
 if ($LASTEXITCODE) { throw 'SDK or MSI evidence mismatch' }
-Get-FileHash $record, $supplement
+if ((Get-FileHash -LiteralPath $report).Hash -ne '8d926b3e7c147f78e12fedccaafbc110890173d315093a5c98e0971d079e32bb') { throw 'Check the guest .NET report' }
+if ((Get-FileHash -LiteralPath $vsReport).Hash -ne '1128ba1cba8ad6b8818abca35a35da4f7601dd4ca95cea3f0225d8ba9b892c56') { throw 'Check the guest compiler report' }
+Get-FileHash -LiteralPath $record, $supplement, $report, $vsReport
 ```
+
+Keep `$report` from the .NET check and `$vsReport` from the Visual
+Studio check separate. Record the UTC time, host, tool origins,
+applicable terms and all four hashes in the private evidence register.
+The supplement alone does not capture those host checks. On the
+Linux preparation host keep the [reference notices](wix-reference-terms.md#after-disconnection)
+and verify them against the Windows profile before closing the trial.
+Set `area` to the corresponding Linux SDK directory.
+
+```bash
+set -euo pipefail
+echo "a7db1a43b643ca740672d7b1d702e8e162799ee1eb1be140ec1c2ef116debee3  $area/reference-terms-windows.zip" | sha256sum --strict -c -
+```
+
+An identical .NET report can be produced from the media. A hosted
+receipt can yield the same Visual Studio report. Confirm the guest
+commands and origin independently. Preserve differences for review.
 
 Capture checks the project and source notice digests, the real SDK
 archive, both SDK reports, the native
@@ -213,10 +232,29 @@ review open until the evidence supports a decision.
 
 ## Cloud controls
 
+At `94aac32f` the two readers passed 31 and 28 tests respectively
+under Python 3.12 and 3.13. Earlier capture could accept a previous
+SDK receipt as trial notes unless the operator supplied that reference.
+Changing JSON formatting also defeated exact guest report comparisons.
+Both stages now check complete guest reports and historical SDK
+receipts after JSON parsing within the existing 65,536-byte limit.
+Both interpreters recognized all four archived SDK receipts, each
+in original and compact form. All 24 modeled pack comparisons matched
+only their respective reference. Review larger files, excerpts and
+narratives manually. None of these checks authenticates the writer.
+
+All three Linux preflights passed again with the updated reader.
+The [edited preparation](wix-edited-texts.md#before-disconnection)
+required only the icon alongside the existing pack, media and support
+inputs. The separate [handoff](windows-installer-public-e2845a6c.md#verify-the-handoff-separately)
+passed with the reader license beside the binding directory. The two
+PowerShell report hash checks passed on Linux with media and hosted
+controls and refused swapped files. Neither guest command was run.
+
 At `195eb3f4` both Python versions repeated the Linux checks for
 all three routes with 26 public files each. The whole TAR, original
 selection and edited selection required 9, 11 and 11 SDK inputs and
-6, 3 and 4 source notices respectively. The [latest Windows reports](wix-sdk-notices.md#results-at-195eb3f4)
+6, 3 and 4 source notices respectively. The [Windows reports](wix-sdk-notices.md#results-at-195eb3f4)
 passed their diagnostic checks and were refused as historical receipts.
 [Anonymous acquisition](wix-project-texts.md) reproduced the edited
 selection independently of the TAR in this Cloud. Across the three

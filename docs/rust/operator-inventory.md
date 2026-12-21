@@ -24,6 +24,71 @@ validation (96), Flatpak candidates (48), Rust CodeQL (52) and WiX SDK
 reports (16). Labels alone cannot establish contents. These 88 runs
 are a separate selection from the earlier count of pending work.
 
+## Match Windows installer listings to sources and media
+
+The [offline index](../../tools/rust-qa/prototype/offline/operator_msi.py)
+matches all 905 Windows candidate rows to the 22,484-row inventory
+by artifact ID, revision, run, name, digest, listing times and source
+reference. For the 351 linked and final listings it adds the payload
+ID and the [historical SDK and action selection](wix-operator-history.md#historical-workflow-inventory).
+All [43 local media rows](wix-operator-history.md#check-the-private-media-worksheet)
+match the corresponding x64 payload ID and digest and the same vendor
+package pin. Each DVD is referenced from both stages. This does not
+double the media count or establish that a local build ran.
+
+| Windows workflow runs | SDK and action | Linked | Final | x64 scheduled expiry after x64 kit |
+| --- | --- | ---: | ---: | ---: |
+| 1–13 | Vendor SDK and Util | 26 | 24 | 56–157 seconds |
+| 14–81 | Vendor SDK and Rust guard | 136 | 136 | 178–922 seconds |
+| 82–93 | Source build and Rust guard | 15 | 14 | 257–460 seconds |
+
+Check these records first against actual permissions and download pages.
+
+1. For `e2845a6c` the x64 source listing `17382843106` was scheduled
+   to expire on January 3, 2027 at 19:23:08 UTC. Linked archive
+   `17383581867` followed 257 seconds later and final archive
+   `17383916296` 435 seconds later. Verify equivalent access to the
+   matching sources and build materials for each copy. The widest
+   x64 difference was 922 seconds for `16671297012` in run 26.
+2. All 173 x64 listings had later scheduled expiry than their
+   reference. Another 173 ARM64 listings compare against the x64
+   clock only. The ARM64 links in runs 82, 83 and 85 and final packages
+   in 83 and 85 had no separate kit listing in those runs. Review
+   actual bundled materials and any other access routes for each.
+3. For the 50 early copies also check [Util sources](wix-util-downloads.md).
+   Check the [nested FireGiant evidence](wix-ui-history.md) for the
+   24 final companions in that group.
+   Reconcile [vendor terms](wix-operator-e2845a6c.md#evidence-only-the-operator-can-supply)
+   and [Microsoft host and runtime rights](microsoft-operator-e2845a6c.md)
+   for each use. Keep the 43 offline media custody records separate.
+
+These are scheduled times, not observations of actual expiry. The index
+does not establish any period without source access, delivery, exemption
+or permission. Record answers by artifact ID in the private worksheets.
+A listing for a linked copy and one for a final package are separate
+even if they contain identical programs.
+
+To reproduce use a private Linux directory, Bash, GNU coreutils, xz,
+Info-ZIP and Python 3.12 or 3.13. Set `review` to the directory containing
+the original three private evidence ZIPs below. From the LF checkout
+root run offline. The reader accepts only the frozen, blank originals.
+
+```bash
+set -euo pipefail
+umask 077
+area=$(mktemp -d)
+qa=tools/rust-qa/prototype/offline
+unzip -p "$review/IFW-ae723beb-access-review.zip" worksheet.tsv.xz | xz -dc > "$area/base.tsv"
+unzip -p "$review/IFW-e2845a6c-operator-evidence.zip" worksheet.tsv > "$area/candidate.tsv"
+unzip -p "$review/IFW-09494138-operator-worksheets.zip" media/dvd-pins.tsv > "$area/dvd.tsv"
+python3 -IB -m unittest discover -s "$qa" -p test_operator_msi.py
+python3 -IB "$qa/operator_msi.py" "$area"/{base,candidate,dvd}.tsv "$area/msi.tsv"
+echo "5597f41eb24a3695bb0e40715da2dbc61e349f566226705df6e05db23eb4ab3b  $area/msi.tsv" | sha256sum --strict -c -
+```
+
+Both interpreters passed three tests and matched the 351-row digest.
+Keep the index private. No program archive was opened in this comparison.
+
 ## Check the two transport copies
 
 The 14 Windows ARM64 ZIPs from [run 737](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49783486638)
@@ -52,14 +117,14 @@ to ten distinct hashes.
 
 ## Check the WiX reports
 
-Use `wix-reports.tsv` from the [latest comparison](wix-sdk-notices.md#results-at-195eb3f4)
-in place of the earlier eight-row supplement. The first eight rows are
-unchanged. Both Python versions checked the two new IDs against those
-eight and the frozen inventory, verified both report downloads and
-reproduced the ten-row worksheet with SHA-256
-`474ab668676ab82b951099704d06010083b6caabf7188b902478eb80ce1512dc`.
+Use `wix-reports.tsv` from the [latest comparison](wix-sdk-notices.md#results-at-f7f4dc3d)
+in place of the ten-row supplement. The first ten rows are unchanged.
+Both Python versions checked the two new IDs against those ten and
+the frozen inventory, verified both report downloads and reproduced
+the twelve-row worksheet with SHA-256
+`2a7a34d172694bfdc01db7dbcb294e0cdbeb2bac2449caeca5c340c694863f2c`.
 Preserve private answers by artifact ID. All seven evidence fields are
-blank in the supplied copy. These ten rows cover five additional
+blank in the supplied copy. These twelve rows cover six additional
 diagnostic runs only. Keep them separate from the 22,484 original rows.
 
 For both new jobs include the original WiX TAR, windows-sys 0.61.2,
@@ -69,7 +134,11 @@ with any authorized copy of the edited selection. The two report
 downloads do not establish host entitlement, rights to redistribute
 inputs or fulfillment of earlier source obligations.
 
-### Previous supplement
+### Previous supplements
+
+The [pair at 195eb3f4](wix-sdk-notices.md#results-at-195eb3f4)
+extended the eight rows below to ten. That worksheet has SHA-256
+`474ab668676ab82b951099704d06010083b6caabf7188b902478eb80ce1512dc`.
 
 The [pair at 0c4496bc](wix-sdk-notices.md#results-at-0c4496bc)
 extended the six rows below to eight. That worksheet has SHA-256

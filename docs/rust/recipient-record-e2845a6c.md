@@ -39,7 +39,7 @@ review outside Git and CI. Check authorization before any transfer.
 ## Stage the evidence readers
 
 Before disconnecting, start in a separate verified LF checkout at
-`195eb3f48435d1b28003a38d021a00258d9ab2ed`. Use Bash, GNU coreutils and
+`94aac32fe779dda55a542b98e375e3f783d3c210`. Use Bash, GNU coreutils and
 Python 3.12 or 3.13. No product files or SDK inputs are needed.
 
 ```bash
@@ -49,7 +49,7 @@ qa=tools/rust-qa/prototype/offline
 readers=$(mktemp -d)
 sha256sum --strict -c - <<'SUMS'
 8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  LICENSE
-df61c1278f46fa1beee5646c2cc6fb92274d8a498d1c5fea4c314f54d86d1e86  tools/rust-qa/prototype/offline/recipient_sdk.py
+7693ab4ad6de1f603c7a3b6ddf7987c090c4fe3f4805f2e6f867b6b8b38ec36b  tools/rust-qa/prototype/offline/recipient_sdk.py
 341f608d0c469092654e6d2193a4cd0fd4b6117cb018ae41eac185829ea98514  tools/rust-qa/prototype/offline/recipient_record.py
 SUMS
 python3 -IB "$qa/test_recipient_record.py"
@@ -58,7 +58,7 @@ cp LICENSE "$qa"/{recipient_sdk,recipient_record}.py "$readers/"
 printf '%s\n' "$readers"
 ```
 
-Expect 31 record and 26 SDK tests to pass. Retain the printed absolute
+Expect 31 record and 28 SDK tests to pass. Retain the printed absolute
 directory as `readers`. Keep it separate from public inputs and SDK
 files. Use the same verified readers for capture and operator review.
 
@@ -80,7 +80,7 @@ Use Python 3.12 or 3.13. Verify the standalone observer against the
 reviewed copy obtained separately. Use observer commit
 `d5bf5ceaab7a69d464d5cd0e4a97841bb3cbb0a2` for the public preparation
 only. Before disconnecting, stage the evidence reader and tests from
-`195eb3f48435d1b28003a38d021a00258d9ab2ed` separately. Use this newer
+`94aac32fe779dda55a542b98e375e3f783d3c210` separately. Use this newer
 reader on both hosts for capture and review. Require `recipient_record.py` SHA-256
 `341f608d0c469092654e6d2193a4cd0fd4b6117cb018ae41eac185829ea98514`.
 When moving the reader separately, keep the project `LICENSE` beside
@@ -203,7 +203,8 @@ cmp "$inputs/out/historical-build.json" "$inputs/binding/build.json"
 2. Within the authorized recipient environment keep the 26-file directory
    unchanged. Supply the four files under `binding` in a separate writable
    directory `$private` for the disconnected Windows procedure. Keep the
-   received installer outside that build. Retain the original SDK inputs,
+   matching project `LICENSE` next to that directory, outside `inputs`.
+   Keep the received installer outside that build. Retain the original SDK inputs,
    build log, both binding results and checksums. Use the actual
    `linked/prototype.msi` and the separately received MSI for capture.
    Never substitute the SHA-256 in `historical-build.json` for an output.

@@ -7,8 +7,9 @@ uses Git to obtain 52 files totalling 519,302 bytes at
 path listing before requesting any blobs and verifies each file
 against a [separate manifest](../../tools/rust-qa/prototype/msi/wix-edited-recipes.sha256).
 This includes the original 38 files, their list, 11 additional Python
-modules, the standalone builder and the complete WiX MS-RL. The two
-bootstrap files below are separate. No previous package, login, build
+modules, the standalone builder and the complete WiX MS-RL. Stage the two
+bootstrap files separately with their own project license before
+running the reader. Compare it with the license in the recipe set. No previous package, login, build
 receipt or WiX binary is an input.
 
 Use Linux x64, Bash, GNU coreutils, curl, Git with `--no-lazy-fetch`,
@@ -27,15 +28,18 @@ case "$profile" in cli|texts) ;; *) exit 2 ;; esac
 area=$(mktemp -d)
 cd "$area"
 m=tools/rust-qa/prototype/msi
-base="https://raw.githubusercontent.com/VoltKraft/immich-folder-watch/0d06d0ab569bd8204b79f5882df5220ebdec909b/$m"
+base="https://raw.githubusercontent.com/VoltKraft/immich-folder-watch/0d06d0ab569bd8204b79f5882df5220ebdec909b"
+curl -qfsS --proto '=https' --max-time 120 "$base/LICENSE" -o LICENSE
 for name in wix_project_texts.py wix-edited-recipes.sha256; do
-  curl -qfsS --proto '=https' --max-time 120 "$base/$name" -o "$name"
+  curl -qfsS --proto '=https' --max-time 120 "$base/$m/$name" -o "$name"
 done
 sha256sum --strict -c - <<'SUMS'
+8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  LICENSE
 3be993aaa34582ebe8c47f76a63ff9f589e576423f1fb665c4f083fc23ab3026  wix_project_texts.py
 f66269b2b002a196f31fdf3072c215776e0bace8eac2463b85710c59befb81c6  wix-edited-recipes.sha256
 SUMS
 python3 -IB wix_project_texts.py wix-edited-recipes.sha256 project
+cmp LICENSE project/LICENSE
 (cd project && sha256sum --quiet --strict -c ../wix-edited-recipes.sha256 && sha256sum --quiet --strict -c "$m/wix-recipes.sha256")
 curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/dotnet/standard/18a36291e48808fa7ef2d00a764ceb1ec95645a5/LICENSE.TXT -o LICENSE.TXT
 echo "18647d26bc4c4d892a5fd29de1264d10906b3124cafa98313300ff300441c7f0  LICENSE.TXT" | sha256sum --strict -c -

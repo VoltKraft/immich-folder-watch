@@ -6,6 +6,11 @@ The following decisions cover the exact [candidate](candidate-e2845a6c.md).
 Keep the [MSI license assessments](msi-decisions-e2845a6c.md) separate
 from host entitlement, previous builds and the rights to convey QA tools.
 
+Match the [43 local x64 media references](operator-inventory.md#match-windows-installer-listings-to-sources-and-media)
+to host and copy rights separately from the hosted jobs. The
+[FireGiant action](wix-ui-history.md) has linker metadata but no
+verified build-specific runtime inventory.
+
 Record [historical action sources](wix-action-documents.md) against
 the actual downloads. Three matched debug records leave the FireGiant
 UI, generated inputs, runtime grants and prior delivery open.

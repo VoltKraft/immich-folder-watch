@@ -8,6 +8,14 @@ CI outputs. Neither an official release nor a verified download count
 is a prerequisite for this review. No transfer or publication is authorized
 by this assessment.
 
+For the [351 Windows listings](operator-inventory.md#match-windows-installer-listings-to-sources-and-media)
+record how the corresponding sources remained available over the
+actual access period. In particular inspect the latest x64 final
+archive and its 435-second scheduled difference from the source
+listing. Check bundled sources and any other locations independently.
+Preserve the AGPL text beside standalone project readers, including
+the [public bootstrap](wix-project-texts.md) and the [MSI handoff](windows-installer-public-e2845a6c.md#verify-the-handoff-separately).
+
 For any [edited WiX comparison](wix-edited-texts.md) record the
 specific source ZIP, dated changes and complete terms independently
 of the original product sources. Check that a recipient can acquire

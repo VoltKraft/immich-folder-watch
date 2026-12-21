@@ -74,7 +74,10 @@ in separate disposable copies. For historical gaps check
 [Util sources](wix-util-sources-e2845a6c.md) against the original records.
 Use the [50-download check](wix-util-downloads.md#recheck-privately)
 for original links, final companions and both older Candle compilers.
-Match [historical action sources](wix-action-documents.md) separately.
+Match [historical action sources](wix-action-documents.md) and the
+[FireGiant action](wix-ui-history.md) separately. Reconcile the
+[351 Windows listings](operator-inventory.md#match-windows-installer-listings-to-sources-and-media)
+with actual access, notices, rights and delivery records.
 Run the [Burn comparison](wix-burn-fixtures.md#repeat-the-archive-checks)
 privately and the [selected text reconstruction](wix-selected-texts.md#disconnected-recipient-check)
 without any historical TAR on the recipient system.

@@ -40,7 +40,7 @@ Use the [public observer](../../tools/rust-qa/prototype/offline/windows/public_p
 at `d5bf5ceaab7a69d464d5cd0e4a97841bb3cbb0a2` for the payload
 and MSI build inputs. Before disconnecting, stage the [two evidence
 readers](recipient-record-e2845a6c.md#stage-the-evidence-readers) from
-`195eb3f4` separately for capture and review. Keep the two checkouts separate.
+`94aac32f` separately for capture and review. Keep the two checkouts separate.
 The earlier `e14886e9` launcher used another work path and cannot
 supply these compiler records. Use Python 3.13 and keep the original
 downloads separate. The outer ZIP also needs a standalone Linux Node.js
@@ -203,10 +203,18 @@ the operator's income, agreements, past actions or actual recipients.
 In the same offline shell create a private directory. The four files
 below also allow the [existing one-commit comparison](windows-recipient-e2845a6c.md#repeat-with-the-original-payload)
 on another authorized, disconnected host. Keep the separate record
-that these two files were reconstructed.
+that the payload and build record were reconstructed. Keep the
+reader's project license alongside the four inputs. Leave the license
+outside the strict 26-file inventory.
 
 ```bash
-private=$(mktemp -d)
+set -euo pipefail
+umask 077
+handoff=$(mktemp -d)
+private="$handoff/binding"
+mkdir "$private"
+cp "$area/observer/LICENSE" "$handoff/LICENSE"
+echo "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  $handoff/LICENSE" | sha256sum --strict -c -
 cp "$kit/project.pack" "$private/"
 cp "$area/observer/tools/rust-qa/prototype/msi/recipient_msi.py" "$private/"
 cp "$area/out/payload-x64.zip" "$private/payload.zip"

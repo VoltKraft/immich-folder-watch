@@ -9,6 +9,11 @@ permit this without the binary agreement. Installing the [resulting
 application](https://docs.firegiant.com/wix/osmf/faq/#do-our-customers-pay-when-they-install-software-we-built-with-wix)
 also incurs no maintenance fee. Neither finding resolves previous use.
 
+Use the [351 installer listings](operator-inventory.md#match-windows-installer-listings-to-sources-and-media)
+to match each Windows copy to the relevant action, SDK route, source
+timing and local x64 media. Check the [two FireGiant versions](wix-ui-history.md)
+separately. The license dialog contains placeholder text.
+
 Record [historical action sources](wix-action-documents.md) against
 the actual downloads. Three matched debug records leave the FireGiant
 UI, generated inputs, runtime grants and prior delivery open.
