@@ -135,7 +135,7 @@ and `cli.zip` for the [separate WiX comparison](wix-recipient-e2845a6c.md).
 **Private preparation only.** The script checks the exact source layout
 and excludes the raw acquisition TARs, standalone program ZIPs and SDK
 binaries. It preserves files inside the reviewed source archives, including
-the prebuilt objects discussed below. The result requires separate observer
+the [prebuilt files](#prebuilt-files-in-the-source-archives) discussed below. The result requires separate observer
 scripts, local tools and reference inputs. It cannot serve as a complete
 Corresponding Source offer. No program is run by this staging step.
 Keep the results private until the remaining scope, transfer, terms and
@@ -174,6 +174,31 @@ or independent review of the recipient's permissions. Keep the dated
 changes and provenance from the original staging record. Supplement
 these experiments with the instructions, source and terms below before
 considering any offer.
+
+## Prebuilt files in the source archives
+
+**Keep the filtered inputs private.** The base64 projection addresses
+one asset. It leaves the following additional inputs in the acquisition
+archive, and some in the Windows desktop vendor tree. Check every
+proposed copy on its own terms.
+
+- The [eight windows-rs imports](windows-imports-e2845a6c.md) and
+  their paired license texts matched Microsoft. Three GNU LLVM
+  variants were rebuilt exactly. Preserve the editable input selection,
+  both notices and the GNU archive procedure.
+- Two [libloading test DLLs](libloading-e2845a6c.md) remain in the
+  registry input and desktop tree. Resolve the original source and
+  rights or omit them from future delivery and requalify the source
+  projections. These files are distinct from the [empty vcpkg
+  fixtures](rw02-storage-inputs.md#license-and-asset-findings).
+- The [wit-bindgen archive and example](wit-bindgen-e2845a6c.md)
+  concern a different target. No Windows program selected them.
+  Account for the WIT materials and generator terms if retained.
+  Review the [ring objects](ring-recipient-e2845a6c.md) separately.
+
+The [six historical reconstructions](candidate-recovery-e2845a6c.md)
+also use the preserved acquisition inputs. A successful offline
+comparison cannot establish permission to convey those archives.
 
 ## What still needs to accompany the work
 

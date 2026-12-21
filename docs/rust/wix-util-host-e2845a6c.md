@@ -142,6 +142,67 @@ for page in sorted(Path(sys.argv[1]).glob('*.html')):
 PY
 ```
 
+## The Windows SDK list around the same build
+
+The [July 25, 2024 capture](https://web.archive.org/web/20240725124243id_/https://learn.microsoft.com/en-us/legal/windows-sdk/redist)
+and [December 18, 2025 capture](https://web.archive.org/web/20251218040837id_/https://learn.microsoft.com/en-us/legal/windows-sdk/redist)
+of the English SDK list identify different Microsoft revisions.
+The later capture reports an October 30, 2024 update. Both and the
+[live list](https://learn.microsoft.com/en-us/legal/windows-sdk/redist#static-lib-files)
+have byte-identical **Static LIB files** sections. This brackets
+August 28, 2025 with a wider gap than the Visual Studio comparison.
+There is no observation of the exact agreement accepted on that date.
+
+Subject to the applicable software terms, the text allows distribution
+of unmodified `.lib` files built into the program from the following
+locations in publicly released SDKs. For each of `um` and `ucrt`
+under `Program Files\Windows Kits\10\Lib\<version>`, it lists `x86`,
+`x64`, `arm` and `arm64`. To apply this to `libucrt.lib`, match
+the actual library and path to the released kit for each target,
+then verify the [SDK distribution conditions](wix-microsoft.md).
+This paragraph supplies no general grant for VC toolset libraries
+or for giving a recipient a loose library to rebuild with.
+
+A [June 2025 xwin inventory](https://github.com/Jake-Shadle/xwin/blob/e9de46c9880cb5a90b7a05971ca0352f5c52be9d/tests/snapshots/deterministic__verify_deterministic.snap#L456-L463)
+groups `legacy_stdio_wide_specifiers.lib` with `libcmt.lib` and
+`libvcruntime.lib` under `crt/lib/x86_64`. It puts [`libucrt.lib`](https://github.com/Jake-Shadle/xwin/blob/e9de46c9880cb5a90b7a05971ca0352f5c52be9d/tests/snapshots/deterministic__verify_deterministic.snap#L7390)
+under `sdk/lib/ucrt/x86_64`. The [test](https://github.com/Jake-Shadle/xwin/blob/e9de46c9880cb5a90b7a05971ca0352f5c52be9d/tests/deterministic.rs#L16-L52)
+uses a [VS 2019 16.11.7 manifest](https://github.com/Jake-Shadle/xwin/blob/e9de46c9880cb5a90b7a05971ca0352f5c52be9d/tests/deterministic_manifest.json)
+and rearranges paths. Start the legacy library search in VC.
+Its original v143 path and ARM64 provenance remain unverified.
+
+Repeat the SDK check with the same prerequisites. Decode any retained
+gzip layer before comparing the archived pages.
+
+```bash
+set -euo pipefail
+umask 077
+pages=$(mktemp -d)
+url=https://learn.microsoft.com/en-us/legal/windows-sdk/redist
+for t in 20240725124243 20251218040837; do
+  curl -fsSL "https://web.archive.org/web/${t}id_/$url" -o "$pages/$t.html"
+done
+curl -fsSL "$url" -o "$pages/current.html"
+python3 -IB - "$pages" <<'PY'
+import gzip, hashlib, sys
+from pathlib import Path
+for name, digest in (
+    ('20240725124243', '61ced2bc460c7124aaefd41435ca2e68f9b66f2f25b8eeeef386e6a2ff06e873'),
+    ('20251218040837', '367324f22d30aaa44fb4ba25d496549446025c676ec5d32c11f8f71aa2c8b722'),
+    ('current', None),
+):
+    raw = (Path(sys.argv[1]) / (name + '.html')).read_bytes()
+    if raw.startswith(b'\x1f\x8b'):
+        raw = gzip.decompress(raw)
+    if digest:
+        assert hashlib.sha256(raw).hexdigest() == digest
+    start = raw.index(b'<h3 id="static-lib-files">')
+    block = raw[start:raw.index(b'<h3', start + 1)]
+    assert hashlib.sha256(block).hexdigest() == '7e283eefaa095feb9e10c7f5435e1b5778afda3be751c4460f0efb923a737493'
+    print(name, len(block))
+PY
+```
+
 ## Repeat the metadata comparison
 
 Use Bash, curl, GNU coreutils and Python 3.11+ at the observer root.

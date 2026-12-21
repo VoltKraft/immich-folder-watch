@@ -64,6 +64,11 @@ guard matched a complete file in the corresponding 179-file SDK.
   contribution. Keep the [earlier product](msi-operator-obligations.md#decisions-for-the-operator)
   under its original checks.
 
+The [windows-rs source comparison](windows-imports-e2845a6c.md)
+also covers variants supplied in the source kit. Keep its MIT selection
+separate from Microsoft host and runtime grants. The [libloading DLLs](libloading-e2845a6c.md)
+inside that kit require a separate transfer decision.
+
 ## Windows test files
 
 The 53 additional executable and DLL entries below include **51 distinct
@@ -177,7 +182,8 @@ two SDK servicing levels under the same directory name. The [archived
 REDIST entries](wix-util-host-e2845a6c.md#the-redist-list-around-august-28)
 before and after the vendor build match the later VC runtime section.
 Neither names the static VC libraries. Check any separate grant and the
-SDK list independently.
+[contemporary SDK list](wix-util-host-e2845a6c.md#the-windows-sdk-list-around-the-same-build)
+independently.
 
 | Input or copy | What the public terms establish | Missing evidence |
 | --- | --- | --- |
