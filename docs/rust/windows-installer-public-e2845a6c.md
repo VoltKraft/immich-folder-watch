@@ -86,13 +86,19 @@ For native MSI binding, prepare two more inputs **before disconnecting**.
 2. In a separate shell prepare [one SDK route](recipient-sdk-e2845a6c.md#choose-the-actual-source-route).
    Use the specified SDK observer and its own work directory. For
    [selected inputs](wix-sdk-selected.md#while-connected) use `ef8ff37a`.
-   Retain the product shell and its original `area` and `d5bf5cea` observer.
+   For [whole TAR inputs](wix-sdk-offline-e2845a6c.md#prepare-private-inputs)
+   stage only the verified recipes and media while online. The product
+   pack does not exist yet. Retain the product shell and its original
+   `area` and `d5bf5cea` observer.
    Provision the licensed guest tools and the two evidence readers
    before taking the VM offline. Keep the compiler media private.
 
 Return to the product shell. Disconnect the disposable machine and finish the offline source
 preparation from the Linux guide. Use private, absolute paths for
 `area`, `kit`, `host` and `std` as defined in the preparation guide.
+For the whole TAR route now [copy and verify the product pack](wix-sdk-offline-e2845a6c.md#add-the-product-pack-offline)
+in the separate SDK shell. For selected inputs use the separately
+prepared Git data in that shell. Continue below in the product shell.
 Choose new output directories each time.
 
 ```bash

@@ -10,7 +10,9 @@ by this assessment.
 
 Include the [14 additional Linux package uploads](assessment-access-e2845a6c.md#linux-replay-packages-missing-from-the-later-inventory)
 and use the [three verified historical source sets](assessment-access-e2845a6c.md#matching-sources-for-the-14-uploads)
-for the corresponding product revisions. Establish where recipients saw
+for the corresponding product revisions. Include [delayed binaries](delayed-assessments.md#windows-transport-programs)
+and [YAML source copies](delayed-assessments.md#yaml-sources) in the
+review of earlier transfers. Establish where recipients saw
 the source instructions. Check any transfers of [local compiler media](wix-operator-history.md#historical-msi-discs)
 separately.
 The [two-workflow inventory](candidate-access-e2845a6c.md) extends the

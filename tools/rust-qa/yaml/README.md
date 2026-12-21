@@ -25,10 +25,16 @@ can contain separate copies of the same crate. Keep these out of the
 worker's search path, which requires exactly one match. For an earlier
 isolated cache use `--offline --cargo-home <private-cargo-home>`.
 
-**Upload only the exact output directory.** The sibling `private-cache` may
+Keep the output private. The project license accompanies the source
+snapshot as `first-party-sources/LICENSE` and is recorded in the source
+hashes. The separate Windows x64 compiler kit retains `compiler/LICENSE`.
+Check [earlier copies](../../../docs/rust/delayed-assessments.md#yaml-sources)
+separately. Neither receipt authorizes a transfer.
+
+**Keep the exact output directory separate.** The sibling `private-cache` may
 contain the original upstream base64 archive with its excluded promotional logo;
 it must not be published or uploaded. `private-work` contains disposable builds.
-The uploadable output contains `filtered-sources.tar`, which removes the image
+The assessment output contains `filtered-sources.tar`, which removes the image
 and exact README promotion, retains code/notices, and records every source hash
 and both changes explicitly. No original `.crate` archives are exported.
 

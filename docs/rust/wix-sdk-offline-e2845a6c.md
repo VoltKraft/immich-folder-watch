@@ -88,20 +88,20 @@ establish the right to use a feed, supply tools or transfer the SDK.
 For the Linux repeat use a disposable Debian 13 x64 account with Git,
 Python 3.13, Bash, GNU coreutils, tar, unzip, the .NET runtime prerequisites
 and 3 GiB of free space. Set `area` to the new private absolute directory
-and `kit` to the prepared source directory. Use short paths without spaces.
-From the verified observer root run
+and keep this shell separate from the product shell. Use short paths
+without spaces. Stage the recipes and media while connected. The public
+product kit will be created after disconnection. Start in the verified
+observer root.
 
 ```bash
 set -euo pipefail
 umask 077
 m=tools/rust-qa/prototype/msi
 mkdir "$area/inputs"
-cp "$kit/project.pack" "$area/"
 cp LICENSE "$m"/{recipient_msi.py,wix_sdk_offline.py,wix_sdk_linux.patch} "$area/"
 cd "$area"
 sha256sum --strict -c - <<'SUMS'
 8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  LICENSE
-c9362f7900073ea3c9831a36e040575d1704c58735600c3a1982d3ae09d594ca  project.pack
 387916b2ef0f3353af63afe6c4e01b3bea7955cb122d045477e05376da5c3d40  recipient_msi.py
 8f2cc9bd7c2b608690acf7d5cec4c358a57f40b6c80c9fecacc1d04a713eddde  wix_sdk_offline.py
 353a642c55b8bbf983b33af3b5bf3523f87ab98706a456df0aa60cd7c391dd17  wix_sdk_linux.patch
@@ -118,6 +118,23 @@ MSBuild packages beside those archives and obtain [Linux 10.0.401](https://build
 as `linux.tar.gz`. Compare [6.0](https://github.com/dotnet/core/blob/main/release-notes/6.0/releases.json)
 and [10.0](https://github.com/dotnet/core/blob/main/release-notes/10.0/releases.json)
 release metadata. Disconnect before processing the inputs.
+
+### Add the product pack offline
+
+First finish [staging the public kit](linux-public-e2845a6c.md#prepare-without-producer-access)
+in the product shell. In the SDK shell set `kit` to the absolute path
+of that completed kit. Keep `area` set to the separate SDK directory.
+If using an existing verified kit, start here after preparing the
+recipes and media above.
+
+```bash
+set -euo pipefail
+umask 077
+cd "$area"
+test ! -e project.pack && test ! -L project.pack || exit 1
+cp "$kit/project.pack" .
+echo 'c9362f7900073ea3c9831a36e040575d1704c58735600c3a1982d3ae09d594ca  project.pack' | sha256sum --strict -c -
+```
 
 ```bash
 sha512sum --strict -c - <<'SUMS'

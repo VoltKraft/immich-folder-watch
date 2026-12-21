@@ -159,6 +159,13 @@ input for future builds. No matching maps, downstream agreement,
 installation entitlement or distribution clearance for these fixtures
 was verified.
 
+Review the [nine later ARM64 transport programs](delayed-assessments.md#windows-transport-programs)
+separately. Each imports nine VC runtime functions and 25 functions
+from six UCRT API sets. Their transport ZIPs did not supply a runtime
+DLL. Check the historical compiler and static contributions even when
+the recipient provides every DLL. Keep this review outside the x64
+count and the two MSI payload decisions.
+
 ### Replacement check for Job Notebook
 
 The [separate Windows Notebook trial](windows-notebook-e2845a6c.md)

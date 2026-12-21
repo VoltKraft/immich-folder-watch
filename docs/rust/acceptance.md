@@ -89,6 +89,8 @@ products. The QA transfer is not a source distribution.
    from the [AGPL build and installation materials](wix-operator-e2845a6c.md#two-different-source-obligations).
 3. Match each binary with the [preferred editable sources, changes,
    generators, scripts and notices](source-duties-e2845a6c.md#what-still-needs-to-accompany-the-work).
+   Review [delayed uploads](delayed-assessments.md) and account for
+   licenses accompanying both project sources and compiled probes.
    Include the [14 historical Linux uploads](assessment-access-e2845a6c.md#linux-replay-packages-missing-from-the-later-inventory).
    The [three matched source sets](assessment-access-e2845a6c.md#matching-sources-for-the-14-uploads)
    cover their recorded outputs. Verify the actual route, dates, costs

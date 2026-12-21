@@ -122,7 +122,8 @@ the [51 Windows test alternatives](microsoft-operator-e2845a6c.md#replacement-op
 and the [separate WiX helper and fixture tests](wix-mingw-e2845a6c.md#local-windows-x64-check-still-required)
 apart from the original application checks. **None of the Windows alternatives
 has run in the VM.** Review the
-[expanded archive inventory](assessment-access-e2845a6c.md) promptly.
+[expanded archive inventory](assessment-access-e2845a6c.md) and
+[recheck unfinished runs](delayed-assessments.md#repeat-privately) promptly.
 The [single-commit recipe](windows-recipient-e2845a6c.md#single-commit-x64-installer-recipe)
 avoids a transfer of Git history for the x64 installer comparison.
 

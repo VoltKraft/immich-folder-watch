@@ -52,7 +52,10 @@ reviewed copy obtained separately. Use observer commit
 `d5bf5ceaab7a69d464d5cd0e4a97841bb3cbb0a2` for the public preparation
 and capture. Require `recipient_record.py` SHA-256
 `1006881ad58f14c21bd2544e1ecec94ac0020655f7e91f42850b115e025bb1cd`.
-Keep the output outside the public input directory, including through
+When moving the reader separately, keep the project `LICENSE` beside
+it outside the input directory. See [reader preparation](recipient-sdk-e2845a6c.md#read-the-inputs-on-linux)
+for both reader hashes and the license check. Keep the output outside
+the public input directory, including through
 aliases. This reader also rejects directory junctions and extra
 directories with different capitalization. These Windows cases were
 simulated under Linux. The historical four-file mode is unchanged.
@@ -178,6 +181,7 @@ cmp "$inputs/out/historical-build.json" "$inputs/binding/build.json"
 ```powershell
 $ErrorActionPreference = 'Stop'
 $rebuilt = Join-Path $private 'linked/prototype.msi'
+if ((Get-FileHash (Join-Path (Split-Path $observer) 'LICENSE')).Hash -ne '8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef') { throw 'Changed project license' }
 if ((Get-FileHash $observer).Hash -ne '1006881ad58f14c21bd2544e1ecec94ac0020655f7e91f42850b115e025bb1cd') { throw 'Changed reader' }
 py -3.13 -IB $observer observe --public 17383916296 $inputs $received $rebuilt $log $record
 if ($LASTEXITCODE) { throw 'Failed to capture MSI evidence' }

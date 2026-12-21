@@ -319,7 +319,9 @@ with their 20 upload steps requiring private visibility. The public
 notice check hashes its local compiler receipt. The independent Linux
 archive replay has no upload step.
 
-This affects the listed workflows at the new revision. It cannot revoke
+Check [older unfinished runs](delayed-assessments.md) even without a
+rerun. A queued job can still upload under its original conditions.
+The new restriction cannot revoke
 earlier downloads or change the workflow definition on an old rerun.
 Check access before any separate workflow, rerun or local transfer.
 Avoid provisioning a new repository, changing visibility or distributing

@@ -263,9 +263,10 @@ identity changes, unexpected destinations and independent product codes.
 Both MSI comparisons need the native Windows x64 compiler for the
 process guard and the Rust linker for the event resource. Before
 disconnecting, use the [public LF checkout](linux-public-e2845a6c.md#prepare-without-producer-access)
-on Linux. Keep `area` from the first preparation block. Only the
+on Linux. Keep `area` from the first preparation block. The
 [installer](../../tools/rust-qa/install-toolchain.sh) and [toolchain pins](../../rust/toolchain-inputs.json)
-come from that checkout. Download the complete Rust 1.100.0 distribution
+come from that checkout. Keep the project license with these two inputs.
+The compiler distribution has separate upstream terms. Obtain Rust 1.100.0
 separately. Keep this directory outside the application kit and WiX inputs.
 
 ```bash
@@ -275,7 +276,7 @@ umask 077
   cd "$area/observer"
   setup="$area/rust-setup"
   mkdir "$setup"
-  cp --parents tools/rust-qa/install-toolchain.sh rust/toolchain-inputs.json "$setup/"
+  cp --parents LICENSE tools/rust-qa/install-toolchain.sh rust/toolchain-inputs.json "$setup/"
   cd "$setup"
   file=rust-1.100.0-x86_64-pc-windows-msvc.tar.xz
   mkdir -p artifacts/rust/toolchain-inputs
@@ -288,7 +289,7 @@ umask 077
 Copy `$area/rust-setup` unchanged to a new writable private NTFS directory
 in the licensed VM, shown here as `C:\ifw\rust-setup`. Disable the guest
 adapters. In Git Bash with GNU tar, xz and the Python 3.13 x64 launcher,
-check all three files before running the installer. The function supplies
+check all four files before running the installer. The function supplies
 its `python3` command through the launcher. The installer uses the cached
 archive and checks its digest again.
 
@@ -297,6 +298,7 @@ archive and checks its digest again.
   set -euo pipefail
   cd /c/ifw/rust-setup
   sha256sum --strict -c - <<'SUMS'
+8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  LICENSE
 ba3ba2e8ea37425a217e746ba0aa3b3082e66d045c2f489b414de80cc4a9c4f0  tools/rust-qa/install-toolchain.sh
 942619e0b7dc58c2e5439d5dd5f8bf4d185a25f799ba3f9010e809de8243b51c  rust/toolchain-inputs.json
 8c9dabd0a03ebb9d9b8f64fc5298b22ce3c5de7c80e38a075fcc6d81a0e1e7ec  artifacts/rust/toolchain-inputs/rust-1.100.0-x86_64-pc-windows-msvc.tar.xz
@@ -307,7 +309,7 @@ SUMS
 )
 ```
 
-Require all three checks and a successful installation. In the PowerShell
+Require all four checks and a successful installation. In the PowerShell
 session used for binding, set `$rust` and verify the host, commit and linker.
 
 ```powershell

@@ -18,6 +18,10 @@ notices and [source availability](source-duties-e2845a6c.md) per delivery.
 The upload restrictions in `141a3aad` and `0164d1b9` apply prospectively
 to their covered workflows. They do not address past access.
 
+The [December 21 comparison](delayed-assessments.md) adds 156 listings
+from 14 previously unfinished runs. Preserve both observations. The
+earlier snapshot below is still the baseline for verifying the changes.
+
 ## What the repository listing returned
 
 The December 20 snapshot used 224 pages, taken before the first expiry

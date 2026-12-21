@@ -1,4 +1,50 @@
 # Project Status
+
+## Delayed uploads and recipient preparation through cfbfe370
+
+The [December 21 observation](rust/delayed-assessments.md) found
+156 additional listings across 14 of 102 previously unfinished runs.
+The combined branch inventory has at least 22,140 IDs. Two attempts
+to refresh the whole listing failed consistency checks. At observation
+88 unfinished runs predated the upload restrictions. Recheck the actual
+jobs and preserve access records. No run was cancelled in this review.
+The listings cannot establish a third-party download.
+
+Nine Windows ARM64 transport ZIPs retained distinct programs importing
+VC runtime functions. No standalone project license accompanied them.
+The separate YAML ZIP for run 735 retained 137 matching project files
+and 68 verified upstream notices without the complete AGPL text.
+At `cfbfe370` the [transport](../tools/rust-qa/realtime/README.md)
+and [YAML](../tools/rust-qa/yaml/README.md) runners keep the project
+license with future outputs. Verify [past delivery](rust/source-duties-e2845a6c.md)
+and the [Microsoft grants](rust/microsoft-operator-e2845a6c.md#windows-test-files)
+separately. Keep both private comparisons outside Git.
+
+| Private record | SHA-256 |
+| --- | --- |
+| `IFW-442f073f-delayed-reports.zip` | `21d068a5082802656a0331d5af9cf1d99a9b909dc36dd2c657361e6a7d3f612d` |
+| `IFW-442f073f-private-probe-notices.zip` | `a830d21318151fb3df398df91d5dbee7c7ffc8e99dc8d460fd602f7be1168c8c` |
+
+The [WiX preparation](rust/recipient-sdk-e2845a6c.md#read-the-inputs-on-linux)
+now separates the two extraction routes. Copy the whole route's
+product pack after offline creation. Keep the project license beside
+the two observers and with the [Rust setup](rust/windows-recipient-e2845a6c.md#repeat-native-binding-without-earlier-commits).
+Both Python versions passed both preflights with cached inputs, 26
+product files and nine or eleven SDK inputs. An old reader failed as
+expected. The Windows compiler archive was not installed.
+
+Python 3.12 and 3.13 each ran 472 offline (six skipped), 709 MSI,
+eleven pxfm and eight YAML and transport tests. Windows tooling ran
+298 (three skipped), workflow checks 34 and portable tests 29.
+Frozen checks passed with existing hyper-util and egui warnings.
+Seven PowerShell blocks passed syntax checks only. The YAML compiler
+kit check used synthetic files and a simulated build.
+
+The product remains `e2845a6c`. [Operator evidence](rust/acceptance.md#operator-and-recipient-evidence),
+WiX and Microsoft terms for earlier transfers, independent access and
+reconstruction, native Windows binding and both local x64 desktops
+remain open. No distribution approval or release candidate.
+
 ## WiX source checks through 5a0fa230
 
 The [managed DTF trial](rust/wix-dtf-trial.md#acquire-only-the-managed-originals)

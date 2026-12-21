@@ -33,29 +33,40 @@ the full WiX TAR, SDK package, compiler tools, log or supplement to CI.
 With Bash, GNU coreutils and Python 3.12 or 3.13 use the verified
 LF observer checkout above. Use the matching `ef8ff37a` reader for
 the selected route. Keep the original public preparation revision as documented in the [public record](recipient-record-e2845a6c.md).
-Place `recipient_sdk.py` and `recipient_record.py` together when using
-them outside the checkout. Set `inputs` to the 26-file directory,
-`area` to the SDK preparation and `windows` to the [extracted Windows
-support tree](wix-sdk-offline-e2845a6c.md#repeat-the-linux-managed-comparison).
-Choose either route. Disconnect first. Use a new SDK working directory
-and retain each result.
+Set `inputs` to the 26-file directory and `area` to a fresh SDK
+preparation. Set `route` to `selected` or `whole`. Disconnect first.
+Use the extraction steps for that route through the second `unzip`.
+
+- [Selected](wix-sdk-selected.md#disconnected-linux-build) uses the
+  three archives under `media` and the Linux SDK reference pair.
+- [Whole](wix-sdk-offline-e2845a6c.md#repeat-the-linux-managed-comparison)
+  uses archives under `area`. Complete the [offline pack step](wix-sdk-offline-e2845a6c.md#add-the-product-pack-offline)
+  first. The two separate MSBuild packages are for its managed build.
+
+Return to the observer root. Stage both readers with the project
+license in a separate private directory. Preserve this directory and
+the resulting preview. Leave the 26-file input set unchanged.
 
 ```bash
 set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline
+windows="$area/windows"
+readers=$(mktemp -d)
 sha256sum --strict -c - <<'SUMS'
+8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  LICENSE
 a40d095090efdd904e6a2672facf90f9afd8fd539209c682c7475cc9e3be0f32  tools/rust-qa/prototype/offline/recipient_sdk.py
 1006881ad58f14c21bd2544e1ecec94ac0020655f7e91f42850b115e025bb1cd  tools/rust-qa/prototype/offline/recipient_record.py
 SUMS
 python3 -IB "$qa/test_recipient_sdk.py"
+cp LICENSE "$qa"/{recipient_sdk,recipient_record}.py "$readers/"
 case "$route" in
   whole) reader=wix_sdk_offline.py; preview=inputs.json ;;
   selected) reader=wix_sdk_selected.py; preview=preview.json ;;
   *) exit 2 ;;
 esac
 python3 -IB "$area/$reader" "$area/project.pack" "$area/inputs" "$windows" > "$area/$preview"
-python3 -IB "$qa/recipient_sdk.py" preflight "$route" "$inputs" "$area" "$area/$preview"
+python3 -IB "$readers/recipient_sdk.py" preflight "$route" "$inputs" "$area" "$area/$preview"
 ```
 
 Require 26 public files, nine or eleven SDK inputs, the corresponding
@@ -72,12 +83,13 @@ Python 3.13 x64. Use short private absolute paths on NTFS. Follow the
 [SDK host and compiler requirements](wix-sdk-offline-e2845a6c.md#build-in-the-windows-vm).
 Provision the recipient's authorized tools separately, then disable
 all adapters. Set `$proof` to the verified absolute path of
-`recipient_sdk.py` beside the verified public reader. Set `$area` and
+`recipient_sdk.py` beside the verified public reader and project license. Set `$area` and
 `$inputs` as above, `$route` to the chosen value and `$dotnet` to
 the Windows x64 .NET root. Generate the preview again in this VM.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
+if ((Get-FileHash (Join-Path (Split-Path $proof) 'LICENSE')).Hash -ne '8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef') { throw 'Changed project license' }
 if ((Get-FileHash $proof).Hash -ne 'a40d095090efdd904e6a2672facf90f9afd8fd539209c682c7475cc9e3be0f32') { throw 'Changed observer' }
 Set-Location $area
 switch ($route) {

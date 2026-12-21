@@ -7,6 +7,11 @@ tests of the shared library and the standalone executable separately. The x64
 Windows compiler archives both test executables for the local guest. Python supplies synthetic peers and receives the observations. The assessment
 build has no profile loader, file operations or production Immich endpoint.
 
+The runner copies the project `LICENSE` before acquisition and records
+its hash among both inputs and outputs. Keep the output private. Check
+third-party notices, compiler rights and source access separately. See
+[earlier Windows copies](../../../docs/rust/delayed-assessments.md#windows-transport-programs).
+
 ## Settings connection check
 
 The native runner also calls `access_check.py` with the release executable.
