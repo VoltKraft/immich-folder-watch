@@ -1,6 +1,7 @@
 """Negative controls for the filtered corresponding-source recipe."""
 
 import io
+import json
 from pathlib import Path
 import tarfile
 import tempfile
@@ -8,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 import restore
+import run
 
 from prepare import PROMOTION, bundle, digest, file_digest, source_files
 
@@ -18,6 +20,14 @@ class SourceFilterTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         self.archive = self.root / "source.crate"
+
+    def test_project_license_accompanies_first_party_sources(self):
+        output = self.root / "assessment"
+        run.record_sources(output, run.ROOT / "rust/tests/fixtures/legacy/windows")
+        original = run.ROOT / "LICENSE"
+        self.assertEqual((output / "first-party-sources/LICENSE").read_bytes(), original.read_bytes())
+        index = json.loads((output / "first-party-source-hashes.json").read_bytes())
+        self.assertEqual(index["LICENSE"], file_digest(original))
 
     def test_worker_restore_keeps_gui_archives_out_of_the_yaml_cache(self):
         args = ["--vendor", str(self.root / "vendor"), "--archive", str(self.archive)]

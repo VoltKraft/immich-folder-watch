@@ -68,6 +68,9 @@ def finish_kit(output, kit, result, binary, assembly, fixtures, native_graph, in
     shutil.copytree(assembly.parent, kit / "dotnet")
     compiler = kit / "compiler"
     compiler.mkdir()
+    shutil.copy2(output / "first-party-sources/LICENSE", compiler / "LICENSE")
+    if file_digest(compiler / "LICENSE") != file_digest(ROOT / "LICENSE"):
+        raise ValueError("The YAML kit project license differs from its source")
     for name in ("first-party-source-hashes.json", "native-compiler.log", "release.log", "csharp-build.log",
                  "clippy.log", "source-filter.json", "filtered-sources.tar"):
         shutil.copy2(output / name, compiler / name)

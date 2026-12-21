@@ -1,6 +1,6 @@
 """Acquire audited private inputs, then build/run only filtered offline YAML sources.
 
-Upload only --output, never the sibling private-cache/private-work directories.
+Keep --output private and separate from the private-cache/private-work directories.
 The output contains a filtered source bundle; it never contains original .crate
 archives, including the base64 archive that carries the excluded promotional logo.
 """
@@ -34,7 +34,7 @@ def isolated(path: Path, scope: Path = SCOPE) -> Path:
 
 
 def record_sources(output: Path, fixtures: Path, extra=()) -> None:
-    paths = [ROOT / name for name in ["global.json", "Directory.Build.props", "NuGet.Config",
+    paths = [ROOT / name for name in ["LICENSE", "global.json", "Directory.Build.props", "NuGet.Config",
                                       "rust/toolchain-inputs.json", "tools/rust-qa/check-toolchain.py"]]
     paths.extend(extra)
     for root in (HERE, ROOT / "src/ImmichFolderWatch.Core", fixtures):
@@ -286,7 +286,7 @@ def main() -> int:
                 "DOTNET_SKIP_FIRST_TIME_EXPERIENCE": "1", "DOTNET_GENERATE_ASPNET_CERTIFICATE": "false"})
     result = {"format": "ifw-rw02-yaml-native-v1", "status": "running", "target": args.target,
               "source": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
-              "modifiedSources": subprocess.check_output(["git", "status", "--porcelain", "--", str(HERE),
+              "modifiedSources": subprocess.check_output(["git", "status", "--porcelain", "--", "LICENSE", str(HERE),
                   "src/ImmichFolderWatch.Core", "global.json", "Directory.Build.props", "NuGet.Config", "rust/tests/fixtures/legacy"], cwd=ROOT, text=True).splitlines(),
               "workflowRun": os.getenv("GITHUB_RUN_ID"), "operatingSystem": platform.platform(), "offlineAcquisition": args.offline,
               "removedBuildOverrideNames": sorted(removed), "steps": {}}

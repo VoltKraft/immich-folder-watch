@@ -102,7 +102,7 @@ def main():
     files.extend(WORKSPACE.glob("apps/*/Cargo.toml"))
     files.extend(workspace_sources.yaml_inputs())
     files.extend(workspace_http.sources())
-    files.extend([WORKSPACE / "Cargo.toml", WORKSPACE / "Cargo.lock", WORKSPACE / ".cargo/config.toml",
+    files.extend([ROOT / "LICENSE", WORKSPACE / "Cargo.toml", WORKSPACE / "Cargo.lock", WORKSPACE / ".cargo/config.toml",
                   WORKSPACE / "toolchain-inputs.json", QA / "workspace_sources.py", QA / "audit-graph.py",
                   QA / "check-toolchain.py", QA / "storage/evidence.py", QA / "storage/inputs.json",
                   QA / "storage/Cargo.toml", QA / "storage/Cargo.lock"])
@@ -126,6 +126,7 @@ def main():
             raise RuntimeError(f"{name} failed ({status}), see {output / (name + '.txt')}")
 
     try:
+        shutil.copyfile(ROOT / "LICENSE", output / "LICENSE")
         original = hyper_util_source.original(cargo_home, fetch=not args.offline)
         record["reconstructedHyperUtil"] = hyper_util_source.reconstruct(original, hyper_util_source.SOURCE)
         shutil.copyfile(original, output / original.name)
