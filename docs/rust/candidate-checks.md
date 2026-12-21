@@ -1384,7 +1384,13 @@ and unchanged original files, settings and transfer records after removal.
 
 After the upgrade and again after repairing the new version, run this
 read-only comparison in 64-bit PowerShell from the directory containing
-the verified x64 MSI and `build.json`. Check the version and product code
+the verified x64 `prototype.msi` and `build.json`. Both input hashes must
+match. Require eleven files with the exact names in the application
+directory, including hidden entries in the count. Reject reparse points
+on the two input files, the two installation directories and the twelve
+installed files. Other shared components may coexist in Common Files.
+For historical VM evidence use the observer revision that created it.
+Check the version and product code
 in Windows Installer separately. Match the template, modified WiX generator,
 SDK and compiler to the verified successor receipt. For a separate
 check of the installed predecessor, use its [original helper](../../tools/rust-qa/windows-local/desktop-connection/prototype_msi_installed_2518.ps1).
@@ -1408,6 +1414,18 @@ places the event resource in the shared 64-bit Common Files folder.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
+function Assert-DirectItem([string]$path, [bool]$directory = $false) {
+    $item = Get-Item -LiteralPath $path -Force
+    if ($item.PSIsContainer -ne $directory -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "Unexpected type or linked path at $path"
+    }
+}
+Assert-DirectItem .\prototype.msi
+Assert-DirectItem .\build.json
+if ((Get-FileHash -LiteralPath .\prototype.msi).Hash -ne 'ea46cf2f49b6ba6db53ab561aaaa81f4d3d0571d4f0177fcb2d274a463755eff' -or
+    (Get-FileHash -LiteralPath .\build.json).Hash -ne '052ddd22895152515ad2541beef7595b7d8b589d46747d838280600ce735c75c') {
+    throw 'Unexpected installer input'
+}
 $record = Get-Content -LiteralPath .\build.json -Raw | ConvertFrom-Json
 if ($record.revision -ne 'e2845a6cfe4b4f342c2170cfa41317ab2933a243' -or
     $record.productCode -ne '{A47BC22C-DF79-5202-9C06-FBFCF36AE8DD}' -or
@@ -1434,16 +1452,22 @@ if ($record.revision -ne 'e2845a6cfe4b4f342c2170cfa41317ab2933a243' -or
     throw 'Unexpected installer receipt'
 }
 $installed = Join-Path $env:ProgramFiles 'Immich Folder Watch Rust Prototype'
+Assert-DirectItem $installed $true
 $expected = @($record.files.PSObject.Properties)
-if ($expected.Count -ne 11) { throw 'Incomplete file inventory' }
+$actual = @(Get-ChildItem -LiteralPath $installed -Force)
+if ($expected.Count -ne 11 -or $actual.Count -ne 11) { throw 'Unexpected file inventory' }
 foreach ($entry in $expected) {
+    if ($actual.Name -cnotcontains $entry.Name) { throw 'Unexpected file inventory' }
     $file = Join-Path $installed $entry.Name
+    Assert-DirectItem $file
     if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $entry.Value) {
         throw "Unexpected file content in $file"
     }
 }
 $shared = Join-Path $env:CommonProgramFiles 'Immich Folder Watch'
+Assert-DirectItem $shared $true
 $dll = Join-Path $shared $record.eventMessages.name
+Assert-DirectItem $dll
 if ((Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash -ne $record.eventMessages.sha256) {
     throw 'Unexpected event message library'
 }

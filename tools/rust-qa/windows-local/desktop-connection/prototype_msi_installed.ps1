@@ -1,5 +1,17 @@
 if (-not [Environment]::Is64BitProcess) { throw "Use 64-bit PowerShell." }
 $ErrorActionPreference = 'Stop'
+function Assert-DirectItem([string]$path, [bool]$directory = $false) {
+    $item = Get-Item -LiteralPath $path -Force
+    if ($item.PSIsContainer -ne $directory -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "Unexpected type or linked path at $path"
+    }
+}
+Assert-DirectItem .\prototype.msi
+Assert-DirectItem .\build.json
+if ((Get-FileHash -LiteralPath .\prototype.msi).Hash -ne 'ea46cf2f49b6ba6db53ab561aaaa81f4d3d0571d4f0177fcb2d274a463755eff' -or
+    (Get-FileHash -LiteralPath .\build.json).Hash -ne '052ddd22895152515ad2541beef7595b7d8b589d46747d838280600ce735c75c') {
+    throw 'Unexpected installer input'
+}
 $record = Get-Content -LiteralPath .\build.json -Raw | ConvertFrom-Json
 if ($record.revision -ne 'e2845a6cfe4b4f342c2170cfa41317ab2933a243' -or
     $record.productCode -ne '{A47BC22C-DF79-5202-9C06-FBFCF36AE8DD}' -or
@@ -26,16 +38,22 @@ if ($record.revision -ne 'e2845a6cfe4b4f342c2170cfa41317ab2933a243' -or
     throw 'Unexpected installer receipt'
 }
 $installed = Join-Path $env:ProgramFiles 'Immich Folder Watch Rust Prototype'
+Assert-DirectItem $installed $true
 $expected = @($record.files.PSObject.Properties)
-if ($expected.Count -ne 11) { throw 'Incomplete file inventory' }
+$actual = @(Get-ChildItem -LiteralPath $installed -Force)
+if ($expected.Count -ne 11 -or $actual.Count -ne 11) { throw 'Unexpected file inventory' }
 foreach ($entry in $expected) {
+    if ($actual.Name -cnotcontains $entry.Name) { throw 'Unexpected file inventory' }
     $file = Join-Path $installed $entry.Name
+    Assert-DirectItem $file
     if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $entry.Value) {
         throw "Unexpected file content in $file"
     }
 }
 $shared = Join-Path $env:CommonProgramFiles 'Immich Folder Watch'
+Assert-DirectItem $shared $true
 $dll = Join-Path $shared $record.eventMessages.name
+Assert-DirectItem $dll
 if ((Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash -ne $record.eventMessages.sha256) {
     throw 'Unexpected event message library'
 }

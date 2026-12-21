@@ -9,16 +9,62 @@ import tempfile
 import unittest
 import zipfile
 
+import candidate_msi_pair as pair
 import prototype_msi_disc as disc
 
 PWSH = os.environ.get('IFW_TEST_PWSH') or shutil.which('pwsh')
+OBSERVER = (disc.HERE / disc.INSTALLED_CHECK).read_text(encoding='utf-8')
+
+
+class InstalledObserver(unittest.TestCase):
+    def test_guest_pins_both_originals(self):
+        for key in ('new.msi', 'new-build.json'):
+            self.assertEqual(OBSERVER.count(pair.UPDATE_2526[key]), 1)
 
 
 @unittest.skipUnless(PWSH, 'Requires PowerShell 7')
 class InstalledCredits(unittest.TestCase):
+    def run_observer(self, root):
+        return subprocess.run(
+            [PWSH, '-NoProfile', '-NonInteractive', '-File', root / disc.INSTALLED_CHECK],
+            cwd=root, env=dict(os.environ, ProgramFiles=str(root), CommonProgramFiles=str(root), HOME=str(root)),
+            capture_output=True, text=True, timeout=60)
+
+    def check_installation_faults(self, root, installed, dll):
+        def reject(message):
+            result = self.run_observer(root)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(message, result.stderr)
+
+        for filename in ('prototype.msi', 'build.json'):
+            path = root / filename
+            contents = path.read_bytes()
+            path.write_bytes(contents + b' ')
+            with self.subTest(modified=filename):
+                reject('installer input')
+            path.write_bytes(contents)
+        for filename in ('extra.dll', '.hidden'):
+            path = installed / filename
+            path.write_bytes(b'extra')
+            with self.subTest(extra=filename):
+                reject('file inventory')
+            path.unlink()
+        if os.name != 'nt':
+            # Linux PowerShell exposes links through the same reparse-point attribute.
+            for path in (installed / '0', installed, dll, dll.parent):
+                moved = root / 'original'
+                path.rename(moved)
+                path.symlink_to(moved, target_is_directory=moved.is_dir())
+                with self.subTest(link=path):
+                    reject('linked')
+                path.unlink()
+                moved.rename(path)
+
     def test_require_the_installed_credits_even_if_the_outer_zip_matches_its_receipt(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
+            msi = root / 'prototype.msi'
+            msi.write_bytes(b'installer fixture')
             installed = root / 'Immich Folder Watch Rust Prototype'
             shared = root / 'Immich Folder Watch'
             installed.mkdir()
@@ -118,14 +164,17 @@ class InstalledCredits(unittest.TestCase):
                         record['sourceBinder']['creator'] = 'other'
                     if fault == 'wrong-source':
                         record['sourceBinder']['sourceSha256'] = '0' * 64
-                    (root / 'build.json').write_text(json.dumps(record), encoding='utf-8')
-                    result = subprocess.run(
-                        [PWSH, '-NoProfile', '-NonInteractive', '-File', disc.HERE / disc.INSTALLED_CHECK],
-                        cwd=root, env=dict(os.environ, ProgramFiles=work, CommonProgramFiles=work, HOME=work),
-                        capture_output=True, text=True, timeout=60)
+                    receipt = root / 'build.json'
+                    receipt.write_text(json.dumps(record), encoding='utf-8')
+                    # Replace only the outer pins in a disposable copy so inner checks still run.
+                    script = OBSERVER.replace(pair.UPDATE_2526['new.msi'], disc.sha(msi))
+                    script = script.replace(pair.UPDATE_2526['new-build.json'], disc.sha(receipt))
+                    (root / disc.INSTALLED_CHECK).write_text(script, encoding='utf-8')
+                    result = self.run_observer(root)
                     if fault == 'none':
                         self.assertEqual(result.returncode, 0, result.stderr)
                         self.assertEqual(result.stdout.strip(), 'All twelve installed files match the verified build receipt.')
+                        self.check_installation_faults(root, installed, dll)
                     else:
                         self.assertNotEqual(result.returncode, 0)
                         expected = 'installer receipt' if fault in receipt_faults else 'installed attribution'
