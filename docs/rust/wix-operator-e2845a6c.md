@@ -165,6 +165,13 @@ and resolve that omission before any SDK transfer. Keep the unedited
 header material under review. The early project does not include
 the reconstructed tree.
 
+The [edited replay](wix-candidate-rebuild.md#edited-source-and-credit-comparison)
+at `7808b73a` verified a source set with seven changes. Only three
+configuration hashes changed after the managed build. The credited
+version remains a private diagnostic. Keep the four source notices
+and complete change record with the edited copy. No current SDK
+distribution or remedy for prior transfers is established.
+
 ### Source copies in build instructions
 
 Include the build scripts themselves in the source review. The

@@ -1,5 +1,29 @@
 # Project Status
 
+## Edited WiX source and notice check at 7808b73a
+
+**The [private edited trial](rust/wix-candidate-rebuild.md#edited-source-and-credit-comparison)
+restored all three configuration credits.** Seven changed sources,
+40 generated API values and four notices passed verification in
+a guest without the original selection or WiX TAR. All 26 managed
+outputs matched the separate original control. After restoring the
+comments the other 158 SDK paths remained unchanged. Retain the
+Microsoft MIT notice separately. Fresh downloads of the crate, icon
+and three Microsoft reference texts matched existing inputs.
+
+The private report `IFW-7808b73a-wix-edited.zip` has SHA-256
+`a27f29272dcc0d9332f57f206cad58d97ffb7b48eed8fd0f7f1686dd150e1437`.
+Python 3.12 and 3.13 each ran 552 offline checks (six skipped), 819
+MSI, 11 pxfm and 22 focused checks. Windows tools ran 304 (three
+skipped), workflow checks 38 and portable checks 29. The Cloud
+check passed with existing hyper-util and egui warnings.
+
+RI-AC09 remains open. The regular SDK still drops the XML credit.
+No new native SDK, product binding, package pair, independent
+recipient or Windows x64 or GNOME acceptance. Verify authorized
+source access, actual host rights and historical copies separately.
+Keep `e2845a6c` for local acceptance.
+
 ## WiX sources and offline SDK comparison at 0ac609db
 
 **The public Git route reproduced all 1,033 editable texts and notices

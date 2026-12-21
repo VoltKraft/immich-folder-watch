@@ -20,6 +20,14 @@ records establish operating rights or authorize redistribution of
 the tools. Keep the four Merge DLLs and two validation databases
 outside the recipient selection.
 
+For the [edited WiX rehearsal](wix-candidate-rebuild.md#edited-source-and-credit-comparison)
+the public windows-sys 0.61.2 crate matched the 40-value generation
+input. Preserve `notices/windows-sys-MIT.txt` with the edited source
+and any authorized copies requiring this notice. It had no complete
+file match in the 161-path SDK comparison. This MIT choice applies
+only to the regenerated inputs. Keep original headers, host terms
+and object-code rights under separate review.
+
 The [thirteen Linux kits](candidate-project-receipts.md#microsoft-and-wix-files-in-these-linux-downloads)
 also carry Windows import libraries. Account for the original source
 copies separately from application payloads and tool installations.

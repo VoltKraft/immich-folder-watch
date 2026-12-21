@@ -20,6 +20,11 @@ reconstructed inputs. Verify the 179-file SDK separately in the
 disconnected x64 VM. Keep its temporary subset hash distinct from
 the workflow TAR and the 193-file diagnostic package.
 
+For the [edited WiX diagnostic](wix-candidate-rebuild.md#edited-source-and-credit-comparison)
+use `--edited` with the reviewed ZIP only. Check the four source
+notices, 40 generated values, all three credited configurations and
+the separate corrected package digest. Preserve the regular pins.
+
 For builds with [named support imports](msi-operator-obligations.md#regular-packaging)
 verify the new compiler receipts and run the [native export check](msi-operator-obligations.md#native-checks-still-outstanding)
 before the installer tests. Keep each product with its own revision.

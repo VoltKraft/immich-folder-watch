@@ -17,6 +17,11 @@ reproduced 161 SDK paths from the early project and public texts.
 Require the remaining 18 native paths, actual grants, source access
 and a separate independent rebuild before concluding RI-AC09.
 
+The [edited diagnostic](wix-candidate-rebuild.md#edited-source-and-credit-comparison)
+at `7808b73a` preserved all 26 managed outputs and restored the
+credit in three files. This is separate from the regular SDK and
+does not qualify any new product binding.
+
 Verify the [standalone x64 test programs](notebook-downloads.md)
 separately from both MSIs. The [Windows notice rehearsal](notebook-downloads.md#what-the-rehearsal-established)
 at `b91fde23` matched 137 dependencies. Compiler units on native

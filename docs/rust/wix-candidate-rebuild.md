@@ -7,6 +7,10 @@ an earlier project commit, a producer SDK or an MSI receipt in the
 guest. No independent person, Windows compiler, SDK execution or
 product binding took part. Keep RI-AC09 open.
 
+For the [edited comparison](#edited-source-and-credit-comparison)
+use its own commit, input ZIP and expected results. Keep the
+historical package pins unchanged.
+
 ## Source and redistribution decisions
 
 - For each authorized copy follow [MS-RL §3 and AGPL sections 1 and 6](wix-operator-e2845a6c.md#two-different-source-obligations).
@@ -110,14 +114,32 @@ diff -qr "$texts" "$area/control"
 ## Rebuild in a disconnected Linux guest
 
 While connected check [tool and service terms](wix-sdk-selected.md#while-connected).
-Obtain the two original Windows .NET SDK ZIPs and Linux SDK TAR under
-`media`, the six authenticated NuGet packages alone under `packages`
-and the separate `stub.ico` from the linked instructions. Set `icon`
-to its absolute path. Use the [reference preparation](wix-reference-terms.md#before-disconnection)
-for `selected` and `linux-sdk` in the same `area`. The current reader
-matches the recorded digest. Use its second shell block to fill
-`terms`. Disconnect, run the text preparation above, then run the
-following block from the restored project root.
+Set `media` to the absolute directory holding the authenticated
+[SDK archives](wix-sdk-offline-e2845a6c.md#prepare-private-inputs)
+`sdk6.zip`, `sdk10.zip` and `linux.tar.gz`. Use only the media links
+there. Keep the current project, `area` and text selection. Skip the
+historical pack, WiX TAR and separate MSBuild packages. Set `packages`
+to a private directory with just the six authenticated NuGet packages.
+For authorized acquisition use only the [six-package loop](wix-framework-probe.md#repeat-on-debian-13-x64)
+from `for pair` through `done` with `downloads=$packages` and an
+authorized full Linux SDK as `DOTNET_ROOT`. Verify signatures and
+record revocation settings. Acquire the [icon](wix-burn-icon.md)
+directly without checking out another project revision.
+
+```bash
+icon=$area/stub.ico
+curl -q -fsSL --proto '=https' --proto-redir '=https' --max-time 120 \
+  https://raw.githubusercontent.com/wixtoolset/wix/b3f340393117094a75ea8ced77f2357e4aa095e7/src/burn/stub/stub.ico -o "$icon"
+echo "141e7f84586d0fcf987560ed5d5aa5985caa4316d63886998d9c4c807509ad58  $icon" | sha256sum --strict -c -
+reader=$PWD/$m
+route=selected
+profile=linux-sdk
+```
+
+Run only the second [reference preparation block](wix-reference-terms.md#before-disconnection)
+to fill `terms`. The current reader matches the recorded digest.
+Disconnect, run the text preparation above, then run the following
+block from the restored project root.
 
 ```bash
 support=$area/support
@@ -183,7 +205,11 @@ and [Windows .NET](wix-dotnet-inputs.md#windows-guest), including
 `$vs`, `$dotnet`, PATH and temp directories. Use the 18-file
 `windows` reference profile and preserve the original notices.
 Set `$revision`, `$project`, `$texts` and `$support` as above from
-authorized inputs. Start at the matching trusted LF checkout. Disable
+authorized inputs. Use only the VM prerequisites in the historical
+guide. Here `$project` contains six files, `$texts` has 1,033 texts
+plus `SHA256SUMS` without hard links, and `$support` contains the
+six packages, two ranges and icon. Use absolute paths.
+Start at the matching trusted LF checkout. Disable
 network adapters and retain only the report and log from this check.
 
 ```powershell
@@ -205,7 +231,155 @@ Get-FileHash native.json, native.log
 
 Expect the remaining 18 native paths and repeated synthetic bindings
 for x64 and ARM64. Never install fixtures. Perform [product binding](windows-recipient-e2845a6c.md#repeat-native-binding-without-earlier-commits)
-separately for the original product. Record access, costs, failures,
+separately for the original product. This diagnostic deletes its
+temporary `private.nupkg`. The historical procedure requires its own
+`e2845a6c` project pack and [separate SDK build](wix-sdk-selected.md#local-windows-comparison)
+in another directory. Record access, costs, failures,
 an actual source edit, rebuild, installation and relinking through
 the [recipient procedure](recipient-record-e2845a6c.md). A second
 interpreter on the same service cannot establish independent access.
+
+## Edited source and credit comparison
+
+**Private trial at `7808b73afe4b70c6ee47b541740e2371ae48487d`.**
+Keep this alternative separate from the [original comparison](#prepare-a-clean-project-and-editable-sources).
+The Windows build command and regular SDK pins are unchanged.
+This reader checks the complete workflow file and the loaded
+comparison helpers against the restored project. A matching file
+cannot establish that any particular hosted run used it.
+
+### Prepare only the edited ZIP for the build guest
+
+Use a separate authorized preparation host with the same prerequisites
+and the revision above. Follow [project and text acquisition](#prepare-a-clean-project-and-editable-sources)
+through the Git and MIT downloads. Before disconnecting, acquire the
+[pinned windows-sys 0.61.2 crate](wix-edited-texts.md#operator-preparation)
+using only the first shell block there. Keep `crate` as an absolute
+path. Disconnect and run these commands in the restored project.
+
+```bash
+python3 -IB "$m/wix_selected_texts.py" recover texts "$area/inputs/texts-originals.zip" \
+  "$area/LICENSE.TXT" "$area/texts.zip" >"$area/selected.json"
+python3 -IB "$m/wix_edited_texts.py" "$area/texts.zip" "$area/texts-edited.zip" \
+  --windows-sys "$crate" >"$area/preparation.json"
+echo "a52ddefb50d6e107ccd7151f66192afe91565e6f038a0f07593af03d7ffab136  $area/texts-edited.zip" | sha256sum --strict -c -
+```
+
+Keep both unedited ZIPs and the crate off the build guest. Preserve
+the original licenses and change history on the preparation host.
+The edited ZIP holds 1,033 texts, `selection.json` and `SHA256SUMS`.
+The embedded historical product fields identify the original
+comparison. Use the new observer report for the actual build.
+
+### Check the edited sources offline
+
+Use the same six-file project and separately trusted revision in a
+fresh guest. Restore the project through the single-commit count
+check. Start at its root. Set `edited` to the absolute path of the
+authenticated edited ZIP.
+
+```bash
+set -euo pipefail
+umask 077
+test "$(git rev-parse HEAD)" = "$REVISION"
+m=tools/rust-qa/prototype/msi
+area=$(mktemp -d)
+mkdir "$area/inputs"
+```
+
+Follow the [separate SDK and package preparation](#rebuild-in-a-disconnected-linux-guest)
+through the icon check. Set `route=edited` before acquiring the
+reference texts. Keep `profile=linux-sdk`. Disconnect. Skip the
+original text and TAR steps. Replace the source staging block with
+the following commands.
+
+```bash
+set -euo pipefail
+umask 077
+support=$area/support
+mkdir "$support"
+cp "$packages"/*.nupkg "$support/"
+cp "$icon" "$support/stub.ico"
+cp "$support"/*.nupkg "$area/inputs/"
+cp "$edited" "$area/inputs/texts-edited.zip"
+echo "a52ddefb50d6e107ccd7151f66192afe91565e6f038a0f07593af03d7ffab136  $area/inputs/texts-edited.zip" | sha256sum --strict -c -
+unzip -p "$area/inputs/texts-edited.zip" notices/SimpleJson.txt >"$area/inputs/SimpleJson.txt"
+cp LICENSE "$area/"
+python3 -IB "$reader/wix_reference_terms.py" edited "$area"
+sha256sum "$area/source-notices/"*
+```
+
+Keep the four notices including `windows-sys-MIT.txt`. Continue the
+[offline procedure](#rebuild-in-a-disconnected-linux-guest) through
+the four Windows notices, SDK extraction, reference ZIP checks, both
+`dd` commands and environment exports. Replace the `args` assignment
+and subsequent commands with the following.
+
+```bash
+args=("$REVISION" "$PROJECT" "$area/inputs/texts-edited.zip" "$support" "$area/windows" --edited)
+python3 -IB "$reader/wix_candidate.py" "${args[@]}" >edited-preview.json
+python3 -IB "$reader/wix_candidate.py" "${args[@]}" --managed-linux "$area/linux" >edited-managed.json 2>edited.log
+sha256sum edited-preview.json edited-managed.json
+```
+
+The December 21 internal test used existing WiX Git texts, the MIT
+text, SDKs and packages. Fresh public downloads of the crate, icon and
+three Microsoft reference texts matched the local inputs. The guest
+had no original WiX archive, producer package or network. Both Python
+versions produced the same reports.
+
+| Item | SHA-256 |
+| --- | --- |
+| Edited manifest | `d73641d882afc0d50c48ce9150268f5f8d531e43ee2ce3daf12b7e5eca90f208` |
+| Temporary subset in this trial | `de5e5d2b863a6b1c7724f79aa1cad6c6b16100bcacd0b5e4a3810b5022d9e726` |
+| Edited preview | `294b1d3bbe82debf8407b1af7afcd7a1d1dcb08526895c1428790ea472a96194` |
+| Edited managed report | `538708ea982007e36bc63af03aea32cee7b0e261cf63b5736fe02772f4f1a258` |
+| Credited 161-path layout | `4a80c574abbb5ce9ae8accaf53ce87d1d50b654a801abebaea424e1553791f24` |
+
+The reader checks the seven source edits, all 40 generated declarations,
+four source notices and 1,029 compiler inputs. It compares all 26
+managed outputs and 161 paths before restoring the original comment
+in all three Framework configurations with [the diagnostic helper](wix-sdk-notices.md).
+The top-level `layout` and `layoutSha256` describe that initial
+comparison. Only `editedDiagnostic` records the final credited files
+and layout digest. The other 158 paths matched. The preview alone
+cannot establish a compiled result. The historical DTF resource,
+native tools and [artwork](wix-burn-icon.md) require separate review.
+Keep the [MS-RL and MIT texts](wix-mask-review.md) with the edited
+source. Do not substitute this ZIP for the original sources of earlier
+deliveries or infer a right to redistribute the SDK.
+
+The 161-path map contains complete matches for MS-RL, OSMFEULA
+and SimpleJson. No whole-file digest matched the separate 1,141-byte
+Microsoft MIT text. Retain all four source notices beside the
+diagnostic. Do not rely on the SDK alone to convey that notice.
+This comparison does not scan for embedded text or determine whether
+a particular API declaration is independently protectable.
+
+### Edited native diagnostic
+
+**Not run.** Use the [same isolated VM prerequisites](#native-comparison-still-required)
+and `windows` reference profile. Retain the four edited source
+notices. Use the authenticated ZIP path as `$edited`, keep the same
+nine-file `$support` and run the following in a fresh directory
+at the trusted checkout root with the same PowerShell environment.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$m = 'tools/rust-qa/prototype/msi'
+py -3.13 -IB "$m/wix_candidate.py" $revision $project $edited $support $dotnet --edited --build $vs > edited-native.json 2> edited-native.log
+if ($LASTEXITCODE) { throw 'Edited diagnostic failed' }
+$r = Get-Content -Raw edited-native.json | ConvertFrom-Json -AsHashtable
+$s = $r.nativeReceipt
+if (!$r.sdkBuilt -or $r.revision -ne $revision -or $r.productMsiBuilt -or
+    $s.sourceSha256 -ne $r.inputs['wix.tar.gz'] -or $s.package.files.Count -ne 179 -or
+    $s.binding.compilerFiles -ne 34 -or !$s.binding.synthetic -or $s.binding.installed -or
+    $r.editedDiagnostic.configurations.Count -ne 3 -or $r.adaptations.creditInSelectionOnly -or
+    $r.sdkSha256 -ne '3bd54f93524eca9a48793e134915d63092b9dcf343b82d5cb11cdd07096a85dc') { throw 'Unexpected edited result' }
+Get-FileHash edited-native.json, edited-native.log
+```
+
+Require two identical synthetic builds per architecture, no fixture
+installation and no SDK export. Keep the report and log only.
+Verify actual recipient access, host rights and native product binding
+separately. No new MSI or operator authorization follows from this test.
