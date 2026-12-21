@@ -50,10 +50,54 @@ class CandidatePair(unittest.TestCase):
     def test_patches_only_follow_verified_reconstruction(self):
         steps = ['socket.if_nameindex()', 'git status --porcelain --ignored', 'git rev-list --count HEAD',
                  'sha256sum --strict', 'project.inspect(root)', 'project.inputs.reconstruct(',
-                 "tar.extractall(filter='data')", 'git apply --exclude=tools/rust-qa/prototype/build_linux.py',
-                 'fixture-recipient.patch', 'git apply --include=tools/rust-qa/gui/startup/vendor.py',
+                 "tarfile.open(archive, 'r:')", 'candidate-fixtures.patch',
+                 'fixture-recipient.patch', 'base64-recipient.patch', 'linux-fixtures.patch',
                  'native-notice-input.py cache', 'source-manifest.json', 'gnullvm.py build x64']
         self.assertEqual(sorted(steps, key=BODY.index), steps)
         self.assertNotIn('recipient_inventory.patch', BODY)
         self.assertNotIn('curl ', BODY)
         self.assertIn('CARGO_NET_OFFLINE=true', BODY)
+
+    def test_regular_tar_is_authenticated_before_extracting_and_uses_no_patch(self):
+        block = BODY.split("<<'PY'\n", 1)[1].split('\nPY\n', 1)[0]
+        self.assertIn('expected != project.inputs.base.STAGED', block)
+        self.assertLess(block.index('hashlib.file_digest'), block.index('tar.extractall'))
+        commands = BODY[BODY.index('gui=5beb'):BODY.index('mkdir tools/rust-qa/gui/artifacts')]
+        check = "mode=regular\nqa=unused\n" + commands + 'echo "$gui"'
+        with tempfile.TemporaryDirectory() as tmp:
+            result = subprocess.run(['bash', '-eu'], cwd=tmp, input=check, check=True,
+                                    text=True, capture_output=True)
+            self.assertEqual(result.stdout.strip(), '5beb13199662f9f654c636124bbb149feac3a723ef7c0e2d035f479f2e55de02')
+
+    @unittest.skipUnless(shutil.which('git'), 'requires Git')
+    def test_reduced_reconstruction_applies_to_the_current_readers(self):
+        import runpy
+        root = SCRIPT.resolve().parents[5]
+        qa = Path('tools/rust-qa/prototype/offline')
+        commands = BODY[BODY.index('gui=5beb'):BODY.index('mkdir tools/rust-qa/gui/artifacts')]
+        script = f'mode=reduced\nqa={qa}\n' + commands + 'echo "$gui"'
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            for path in ('yaml/prepare.py', 'audit-graph.py', 'combined-profile/sources.py',
+                         'prototype/gnullvm.py', 'gui/startup/vendor.py', 'prototype/offline/kit_base64.py',
+                         'prototype/offline/windows/candidate-fixtures.patch',
+                         'prototype/offline/windows/fixture-recipient.patch', 'prototype/offline/linux-fixtures.patch'):
+                relative = Path('tools/rust-qa') / path
+                (work / relative).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(root / relative, work / relative)
+            result = subprocess.run(['bash', '-eu'], cwd=work, input=script, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            expected = 'adbbb53211d380ec9862c22434c06ee02b643b6d570b44ae47f0f453bdd9c1f7'
+            self.assertEqual(result.stdout.strip(), expected)
+            for path in ('gui/startup/vendor.py', 'prototype/gnullvm.py'):
+                self.assertIn(expected, (work / 'tools/rust-qa' / path).read_text())
+            reader = runpy.run_path(str(work / 'tools/rust-qa/yaml/prepare.py'))
+            fixtures = runpy.run_path(str(root / qa / 'windows/fixture_archives.py'))
+            for crate in fixtures['REMOVALS']:
+                name = crate + '.crate'
+                source = fixtures['ORIGINALS'][name]
+                projected = fixtures['REDUCED'][name]
+                self.assertTrue(reader['matches_archive'](crate, source, projected))
+                self.assertFalse(reader['matches_archive'](crate, source, source))
+                with self.assertRaisesRegex(ValueError, 'fixture lock'):
+                    reader['matches_archive'](crate, projected, projected)
