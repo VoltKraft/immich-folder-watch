@@ -59,6 +59,9 @@ No regular file among 4,620 in the TAR had the name `CPL.TXT`, ignoring
 case. The separate copy is a review reference. The two manifests alone
 cannot establish the complete terms, a matching source version or past
 compliance. Resolve both compilers independently.
+The [archive comparison](wix-candle-sources.md) recovered the exact
+binary and original CPL text for Candle 2 and identified the separate
+Symbolizer DLL. Both compiler source versions still need confirmation.
 
 1. For the Microsoft-marked compiler verify the actual grant, original
    copyright and notices. Under CPL §3, if distributing object code

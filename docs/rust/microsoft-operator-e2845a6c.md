@@ -198,7 +198,10 @@ places MSVC 14.44.35207 and SDK 10.0.26100.0 inputs in the earlier
 WiX action. This concerns [50 installer listings](wix-operator-e2845a6c.md#historical-util-copies)
 in the Rust candidate inventory alone. The [50 authenticated downloads](wix-util-downloads.md)
 confirmed the action in both kinds of ZIP. Review the [CPL reference](wix-util-downloads.md#embedded-compiler-notices)
-in the separate historical Candle fixture as well. Review the shipping installer
+in the separate historical Candle fixture as well.
+The [exact older binary and license](wix-candle-sources.md) were
+recovered. This evidence covers neither the merge DLLs nor the Util
+runtime. Review the shipping installer
 and local builds separately. The [current pair](msi-decisions-e2845a6c.md)
 uses the Rust guard. The earlier component's compiler version gives no
 evidence of the vendor's actual edition, contract or permitted distributors.

@@ -179,7 +179,12 @@ obtained any particular ZIP.
 
 **Resolve the action, SDK files and embedded compiler separately.**
 The older [Candle manifest](wix-util-downloads.md#embedded-compiler-notices)
-points to CPL-1.0. The referenced `CPL.TXT` is absent from the TAR. For the Util action itself,
+points to CPL-1.0. The referenced `CPL.TXT` is absent from the TAR.
+The [original binary package](wix-candle-sources.md#microsoft-candle-2)
+supplies that text. Record the actual agreement, any missing delivery
+and the [CPL §7 assessment](wix-candle-sources.md#operator-decisions-before-any-further-supply).
+
+For the Util action itself,
 the [linked-input comparison](../../tools/rust-qa/prototype/msi/linked-inputs.md#observed-in-the-upstream-artifacts)
 records WiX sources and contributions from DUtil and WcaUtil. Trace the
 [MSVC 14.44.35207 and SDK 10.0.26100.0 libraries](microsoft-operator-e2845a6c.md#historical-util-runtime-rights), including

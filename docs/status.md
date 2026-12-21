@@ -1,5 +1,35 @@
 # Project Status
 
+## Original Candle license and compiler sources
+
+**The [historical WiX archive check](rust/wix-candle-sources.md)
+identified the exact Microsoft Candle 2 binary and recovered its
+original CPL-1.0 text.** Eight Candle files match across two archived
+CVS revisions and CodePlex after text line ending normalization.
+The version records show 5606 and 7518. Build 5805 still needs
+confirmation. None of three WiX 3 releases matched the FireGiant
+compiler. The separate Symbolizer DLL matches WiX 3.11.1. Its debug
+records confirm 175 of 177 source files. Rebuilding the two generators
+with .NET 10 reproduced the same discrepancy twice.
+
+Fresh downloads and disconnected checks passed with matching reports
+on Python 3.12 and 3.13. The private `IFW-historical-candle-evidence.zip`
+contains the original CPL text, instructions and records only. All six
+entries passed readback. SHA-256 is
+`fed7b004a295c45459dfceab714280bf3bb5c60f4d25da24909936bb2cb411a9`.
+Each Python version ran 606 MSI tests, 438 offline tests with six skips
+and eleven separate pxfm cases. The Windows suite ran 298 cases with
+three skips. All 29 portable and 34 workflow checks passed. Cloud
+checks passed with existing hyper-util and egui warnings.
+
+**Pending** are the [operator's delivery and rights evidence](rust/wix-candle-sources.md#operator-decisions-before-any-further-supply),
+[Microsoft grants](rust/microsoft-operator-e2845a6c.md#historical-util-runtime-rights),
+the [independent recipient](rust/recipient-record-e2845a6c.md) and
+[native x64 checks](rust/candidate-e2845a6c.md). The historical
+Windows generator test was syntax checked only. No archived program
+was run. No Windows or GNOME acceptance, shipment or change to the
+product at `e2845a6c`.
+
 ## Earlier WiX downloads and the Candle license notices
 
 **All [50 historical installer downloads](rust/wix-util-downloads.md)
