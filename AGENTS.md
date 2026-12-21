@@ -134,7 +134,10 @@ for the original replay. For the [corrected offline comparison](docs/rust/recipi
 check both projections separately and limit product binding to the
 disconnected local x64 VM. Keep only the report and log.
 For the [direct compiler](docs/rust/recipient-direct-e2845a6c.md)
-verify all 34 files and the retained native sources and terms.
+verify all 34 files and the retained native sources and terms. For
+the [edited CLI comparison](docs/rust/wix-edited-cli.md) acquire the 857
+originals separately and verify the alternative native receipt and
+Microsoft MIT text. Keep this Linux build comparison private.
 Keep projections and diagnostic bindings outside the original replay.
 For the [original offline SDK](docs/rust/wix-sdk-offline-e2845a6c.md)
 keep the Linux managed patch in the disposable checkout. Compare the
