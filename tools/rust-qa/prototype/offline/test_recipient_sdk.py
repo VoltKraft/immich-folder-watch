@@ -81,6 +81,10 @@ class SdkRecord(unittest.TestCase):
             self.reports[key] = trial.digest(path)
         self.expected_hosts = trial.HOST_CHECKS.copy()
         self.enterContext(patch.dict(trial.HOST_CHECKS, self.reports))
+        # Replace only the large archive reconstruction. The source must still match our fixture.
+        self.enterContext(patch.object(trial.subset, 'compressed_digest', side_effect=lambda data: sha(data)))
+        self.enterContext(patch.object(trial.subset, 'source_files',
+                                       side_effect=lambda route, folder, pins: b'subset-' + route.encode()))
         self.route('whole')
 
     def receipt(self, source, packs):
@@ -164,6 +168,58 @@ class SdkRecord(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'source route'):
                 trial.supplement(route, trial.digest(self.record), swapped, self.sdk.read_bytes(), self.reports)
             trial.source_identity(route, trial.REFERENCE_ARCHIVES[route])
+
+    def test_consistent_but_unreproducible_archive_is_rejected(self):
+        for route in ('selected', 'edited'):
+            self.route(route)
+            for report in (self.before, self.after, self.sdk):
+                report.write_bytes(report.read_bytes().replace(self.source.encode(), sha(b'unknown').encode()))
+            with self.assertRaisesRegex(ValueError, 'regenerated'):
+                trial.preflight(route, self.inputs, self.area, self.before)
+            with self.assertRaisesRegex(ValueError, 'regenerated'):
+                self.observe()
+            self.assertFalse(self.output.exists())
+
+    def test_optional_operator_replay_requires_own_matching_files(self):
+        def replay():
+            return trial.check(self.mode, self.inventory, self.archive, self.record, self.log, self.output,
+                               replay_area=self.area, **self.guest)
+
+        self.observe()
+        with self.assertRaisesRegex(ValueError, 'text selections'):
+            replay()
+        for route in ('selected', 'edited'):
+            self.output.unlink()
+            self.route(route)
+            self.observe()
+            self.assertFalse(self.check()['subsetReplayedLocally'])
+            result = replay()
+            self.assertTrue(result['subsetReplayedLocally'])
+            self.assertFalse(result['sourceArchiveMatchesReference'])
+            self.assertFalse(result['independentRecipientVerified'])
+            self.assertFalse(result['distributionApproved'])
+            with patch.object(trial.subset, 'compressed_digest', return_value=sha(b'other compressor')):
+                with self.assertRaisesRegex(ValueError, 'regenerated'):
+                    replay()
+            (self.area / 'inputs/test').write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError, 'SDK inputs'):
+                replay()
+
+    def test_earlier_or_changed_subset_receipt_cannot_claim_current_validation(self):
+        for route in ('selected', 'edited'):
+            self.route(route)
+            self.observe()
+            doc = trial.json.loads(self.output.read_bytes())
+            self.assertEqual(doc['subsetContentsSha256'], trial.subset.CONTENTS[route])
+            self.assertEqual(doc['subsetReaderSha256'], trial.SUBSET_READER)
+            for name in ('subsetContentsSha256', 'subsetReaderSha256'):
+                self.output.write_bytes(encode(dict(doc, **{name: sha(b'other')})))
+                with self.assertRaisesRegex(ValueError, 'supplement'):
+                    self.check()
+                self.output.write_bytes(encode({k: v for k, v in doc.items() if k != name}))
+                with self.assertRaisesRegex(ValueError, 'supplement'):
+                    self.check()
+            self.output.unlink()
 
     def test_guest_report_outside_the_build_trees(self):
         report = self.area / 'sdk/vs.json'
@@ -477,6 +533,7 @@ class SdkRecord(unittest.TestCase):
         self.assertEqual({key: sha(data) for key, data in files.items()}, self.expected_hosts)
         trial.HOST_CHECKS.update(self.expected_hosts)
         files['observer'] = Path(trial.__file__).read_bytes()
+        files['subset'] = Path(trial.subset.__file__).read_bytes()
         for key, data in files.items():
             with self.subTest(key=key):
                 self.replace_notes(data)
