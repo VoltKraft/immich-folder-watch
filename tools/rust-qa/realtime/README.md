@@ -12,6 +12,52 @@ its hash among both inputs and outputs. Keep the output private. Check
 third-party notices, compiler rights and source access separately. See
 [earlier Windows copies](../../../docs/rust/delayed-assessments.md#windows-transport-programs).
 
+## Standalone transport notices
+
+Keep `transport-notices.zip` with the private compiler result and
+all copies of the probe, including those in desktop assessment archives.
+The runner creates it after verifying the standalone graph and before
+copying any Windows program. It contains the project license, the two
+additional decoder grants, original crate notices including hyper-util,
+`graph.json` and build source directions. The source link identifies
+the recorded Git revision. Check every `sourceFiles` entry against
+the exact checkout and keep any local changes separately. Preserve the
+original hyper-util archive and patch with the result.
+
+Run `python3 -B tools/rust-qa/realtime/test_project_license.py` from the
+repository root. Expect three tests. After a private native build set
+`output` to the runner's output directory. With Python 3.12 or 3.13 run
+
+```bash
+python3 -IB - "$output" <<'PYTHON'
+import hashlib, json, pathlib, sys, zipfile
+root = pathlib.Path(sys.argv[1])
+record = json.loads((root / "result.json").read_bytes())
+path = root / "transport-notices.zip"
+assert record["passed"] and hashlib.sha256(path.read_bytes()).hexdigest() == record["outputs"][path.name]
+with zipfile.ZipFile(path) as z:
+    assert z.testzip() is None and z.read("LICENSE") == (root / "LICENSE").read_bytes()
+    graph = json.loads(z.read("graph.json"))
+    assert graph == json.loads((root / "graph.json").read_bytes()) and graph["target"] == record["target"]
+    for package in graph["packages"]:
+        for name, pin in package.get("notices", {}).items():
+            member = "crates/{name}-{version}/".format(**package) + name
+            assert hashlib.sha256(z.read(member)).hexdigest() == pin
+    for name, pin in record["decoderUpstreamNotices"].items():
+        assert hashlib.sha256(z.read("upstream-notices/" + name)).hexdigest() == pin
+    print(graph["target"], record["inputs"]["verifiedNotices"])
+PYTHON
+```
+
+Expect 206 crate notices on Windows x64, 212 on Windows ARM64 and
+210 on each Linux target. Check the two decoder grants separately.
+The archive covers the standalone dependency graph. It includes build
+dependencies and cannot establish the exact linked set, the HTTP
+workspace test dependencies, compiler rights, the completeness of
+native credits or actual recipient access. Earlier uploads keep their
+own evidence. Check each [source route](../../../docs/rust/source-duties-e2845a6c.md#check-the-route-available-to-the-recipient)
+before any delivery.
+
 ## Settings connection check
 
 The native runner also calls `access_check.py` with the release executable.

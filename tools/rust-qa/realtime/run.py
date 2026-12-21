@@ -2,12 +2,14 @@
 
 import argparse
 import hashlib
+from io import BytesIO
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 
 HERE = Path(__file__).resolve().parent
@@ -16,7 +18,7 @@ ROOT = QA.parents[1]
 WORKSPACE = ROOT / "rust"
 sys.path.insert(0, str(QA))
 sys.path.insert(0, str(QA / "storage"))
-from evidence import sha256, verify_archive
+from evidence import relative_member, sha256, verify_archive
 import workspace_http
 import workspace_sources
 import hyper_util_source
@@ -65,7 +67,51 @@ def verify_graph(graph, inputs, metadata, cargo_home):
     if rebuilt != 1:
         raise ValueError("Missing reconstructed CONNECT metadata source")
     return {"canonicalInventorySha256": canonical, "registryPackages": count, "reconstructedPackages": rebuilt,
-            "verifiedUnpackedFiles": files, "verifiedNotices": notices}
+            "verifiedUnpackedFiles": files, "verifiedNotices": notices}, sources
+
+
+def retain_transport_notices(output, graph, sources, record):
+    """Keep the standalone Cargo notices with every compiler output, including failed trials."""
+    texts = {}
+
+    def add(name, path, expected):
+        data = path.read_bytes()
+        if name in texts or hashlib.sha256(data).hexdigest() != expected:
+            raise ValueError(f"Different or repeated transport notice: {name}")
+        texts[name] = data
+
+    add("LICENSE", output / "LICENSE", record["sourceFiles"]["LICENSE"])
+    for name, digest in record["decoderUpstreamNotices"].items():
+        add("upstream-notices/" + name, output / "upstream-notices" / name, digest)
+    for package in graph["packages"]:
+        if not package["source"] and "reconstructedSource" not in package:
+            continue
+        key = package["name"], package["version"]
+        root = hyper_util_source.SOURCE if "reconstructedSource" in package else sources[key]
+        for name, digest in package["notices"].items():
+            add(f"crates/{key[0]}-{key[1]}/{name}", root / relative_member(name), digest)
+
+    revision = record["head"]
+    project = (f"https://github.com/VoltKraft/immich-folder-watch/tree/{revision}" if revision else
+               "No Git revision available. Obtain the exact checkout from the operator.")
+    texts["SOURCE.txt"] = (
+        "Immich Folder Watch realtime probe (AGPL-3.0-only). See LICENSE. No warranty.\n"
+        f"Project sources and build scripts at {project}\n"
+        "See tools/rust-qa/realtime/README.md. Compare result.json sourceFiles before building.\n"
+        "Use tools/rust-qa/realtime/Cargo.lock and graph.json for versions and archive hashes.\n"
+        "Original crates at https://static.crates.io/crates/{name}/{name}-{version}.crate\n"
+        "Apply the recorded hyper-util change using the project runner.\n"
+        "These notices cover the standalone transport graph, including build dependencies.\n"
+        "Check the separate HTTP test workspace, native inputs, tool rights and actual source\n"
+        "availability before transferring any copy. This index grants no approval.\n"
+    ).encode()
+    texts["graph.json"] = (json.dumps(graph, sort_keys=True, indent=2) + "\n").encode()
+    buffer = BytesIO()
+    with ZipFile(buffer, "w") as archive:
+        for name, data in sorted(texts.items()):
+            archive.writestr(ZipInfo(name), data, compress_type=ZIP_DEFLATED)
+    with (output / "transport-notices.zip").open("xb") as stream:
+        stream.write(buffer.getvalue())
 
 
 def main():
@@ -139,11 +185,12 @@ def main():
         metadata = json.loads(subprocess.check_output(
             ["cargo", "metadata", "--frozen", "--format-version", "1", "--manifest-path", manifest], cwd=HERE, env=env))
         graph = json.loads((output / "graph.json").read_text(encoding="utf-8"))
-        record["inputs"] = verify_graph(graph, inputs, metadata, cargo_home)
+        record["inputs"], sources = verify_graph(graph, inputs, metadata, cargo_home)
         decoders = workspace_http.decoder_packages(workspace_http.DECODERS.read_bytes())
         supplemental = workspace_http.supplemental_notices(decoders)
         workspace_http.retain_notices(output, supplemental)
         record["decoderUpstreamNotices"] = supplemental
+        retain_transport_notices(output, graph, sources, record)
         source_args = ["--archive-home", cargo_home, "--output", output / "http-unit-sources.json"]
         if not args.offline:
             source_args.append("--fetch")
