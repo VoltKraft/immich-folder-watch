@@ -1,5 +1,6 @@
 """Inert controls for preparing the edited WiX sources."""
 import unittest
+from unittest.mock import patch
 
 import wix_edited_texts as trial
 
@@ -26,3 +27,17 @@ class EditedTexts(unittest.TestCase):
     def test_upstream_change_stops_edit(self):
         with self.assertRaisesRegex(ValueError, 'Different WiX source'):
             trial.edit(self.files | {'source.cs': self.raw + b'\n'}, self.specs)
+
+    def test_diagram_edit_is_required_and_recorded(self):
+        files = self.files | {trial.mask.MASK: b'old mask'}
+        with patch.object(trial.headers, 'RANGES', self.specs):
+            with self.assertRaisesRegex(ValueError, 'Different mask source'):
+                trial.revised(files)
+            with patch.object(trial.mask, 'omit', return_value=b'edited mask') as omit:
+                edited, changes = trial.revised(files)
+            omit.assert_called_once_with(b'old mask')
+            self.assertEqual(edited[trial.mask.MASK], b'edited mask')
+            self.assertEqual(changes[trial.mask.MASK]['removedDiagramLines'], list(range(38, 49)))
+            self.assertEqual(len(changes[trial.mask.MASK]['removedTableLines']), 29)
+            self.assertEqual(changes[trial.mask.MASK]['attributionLine'], 36)
+            self.assertEqual(edited['source.cs'], self.edited)

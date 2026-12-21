@@ -184,30 +184,41 @@ software. Private `IFW-95b9a891-wix-diagnostics.zip` has SHA-256
 ## Hosted comment comparison
 
 The [diagnostic wrapper](../../tools/rust-qa/prototype/msi/wix_sdk_comments.py)
-uses the pinned upstream TAR in both disposable jobs. It modifies only
-the staged copies described in the [header review](wix-header-comments.md).
-The source digest still identifies the upstream TAR. Require the
-additional `commentTrial` record to establish which edits were tested.
+reconstructs the [edited ZIP](wix-edited-texts.md) in both disposable
+jobs. The [staging helper](../../tools/rust-qa/prototype/msi/wix_sdk_selection_trial.py)
+uses the pinned WiX TAR, LF reference and the MIT text from the same
+authenticated NETStandard.Library package used for compilation. It
+rechecks the original archives, the new ZIP and the three source notices.
+No QA archive or private transfer is an input.
 
-- Check the Roslyn response file for the single PatchInterop.cs input
-  and new standard assembly output. Remove 51 ordinary comments before
-  compilation. Compare the output to the pinned managed record.
-- For x86, x64 and ARM64 compile the original DUtil sources, check the
-  machine and code section of locutil.obj, then delete that object.
-  Remove three ordinary comments from locutil.cpp. Run the same compiler
-  command in the same directory. Require a fresh, byte-identical object
+- Check the actual 1,029 compiler inputs including the separate icon
+  and regenerated historical DTF resource. Only the full job adds five
+  upstream paths for the three merge DLLs and two cubes. Its canonical
+  path to SHA-256 map must hash to
+  `acb84dcae660558e1761a92aa118ce1071e79171c8bd2f5cea7bd797d59a1cbb`.
+  The top-level source digest identifies the temporary compressed subset.
+  Require the separate `commentTrial` record with both archive identities,
+  path count, content map and compiler observations.
+- Check the Roslyn response files and staged hashes for PatchInterop.cs
+  in Core.Native and LockPermissionsSymbol.cs in all three Data builds.
+  Match each fresh output to the pinned managed report.
+- For x86, x64 and ARM64 first substitute the original locutil.cpp
+  for a baseline DUtil compilation. Restore the edited input, check the
+  machine and code section of locutil.obj and delete the object. Repeat
+  with the same command in place. Require a fresh byte-identical object
   before library creation. Record both hashes per target.
-- Retain the existing corrected SDK and fixture checks. Only the two
-  JSON files may leave each job. Keep the compiler, object files,
-  packages and synthetic installers inside the disposable build.
-  Never install the synthetic targets.
+- Keep the configuration correction and existing SDK and fixture checks.
+  Only two JSON files may leave each job. Never install the fixtures.
 
-This comparison uses the original texts and modified configuration.
-It cannot demonstrate acquisition of the [edited ZIP](wix-edited-texts.md),
-the original product configuration, receipt by an independent party,
+This tests the source transformation and corrected configuration.
+The two networked jobs do not demonstrate independent acquisition,
 rights to earlier downloads or an authorized local product build.
 
 ### Results at 8d719ad9
+
+Use that checkout for its own receipts. It changed two staged files
+after reading the entire upstream TAR. It retained the diagram and
+never used an edited ZIP.
 
 [Both Windows jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50804043586)
 passed. Python 3.12 and 3.13 verified both downloads against GitHub's

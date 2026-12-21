@@ -123,9 +123,11 @@ on both products. Keep the original SDK receipts with their own revisions.
 For [configuration notice diagnostics](docs/rust/wix-sdk-notices.md)
 check the three Framework configurations and both synthetic targets
 with `wix_sdk_notices.py`. For the [hosted comment comparison](docs/rust/wix-sdk-notices.md#hosted-comment-comparison)
-use `wix_sdk_comments.py` to check the changes and fresh DUtil objects
-on all three targets. Keep the hosted full TAR distinct from the
-edited recipient ZIP. Check the [access mask diagram and constants](docs/rust/wix-mask-review.md)
+use `wix_sdk_comments.py` to reconstruct the [edited ZIP](docs/rust/wix-edited-texts.md)
+from public inputs, verify the three edits at compilation and compare
+fresh DUtil objects on all three targets. Keep the five additional
+Microsoft inputs confined to the full layout. Distinguish the upstream
+TAR and both temporary subsets. Review the [remaining declarations](docs/rust/wix-mask-review.md)
 separately. Preserve the product builder and its pins
 for the original replay. For the [corrected offline comparison](docs/rust/recipient-notices-e2845a6c.md)
 check both projections separately and limit product binding to the

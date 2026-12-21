@@ -22,9 +22,9 @@ HELPERS = {
 }
 UPSTREAM = '9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30'
 TEXTS = '4177110fafde8b6c805b6243bb638d585350322a43b0a62e25642768fedaa162'
-EDITED = 'bc26c820bb34fd64ece062e86c3c75796a9cee4964a833fbe6a6640d95118569'
-# Independently computed over the original TAR members with only the two reviewed edits.
-EDITED_CONTENTS = 'f665ab5fdbad4964292a520aaea7a71e37ea0fe265f7e6976aa8cf51273a53ec'
+EDITED = '95bf699b541f2af1b78152db076ff74cbaee9d53a6ad312fb806b53ed8b402d7'
+# Independently computed over the original TAR members with only the three reviewed edits.
+EDITED_CONTENTS = 'cd28cae3715b7c4c47af574ca7ed61694a8165cf9c586c22bcc94c345bb047cd'
 NOTICE = '1e3f04dc8eeee0f139a152dfe12d2c06d4596121859a214a6ce023913b4961e3'
 ICON = '141e7f84586d0fcf987560ed5d5aa5985caa4316d63886998d9c4c807509ad58'
 RESOURCE = 'eaa880aa657c889822aa74d0faefcd4c530bb3bc3de294c1f0c4ea8382559edc'

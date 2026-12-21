@@ -17,11 +17,15 @@ def obj(arch, data=b'code'):
 class CommentTrial(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(TemporaryDirectory()))
-        self.runner = trial.Compilers()
         self.original = b'int value; // example\r\n'
         self.edited = b'int value;\r\n'
         spec = ('example.h', 1, 1, 1, trial.sha(self.original), trial.sha(self.edited))
         self.enterContext(patch.dict(trial.headers.RANGES, dict.fromkeys(trial.headers.RANGES, spec)))
+        self.runner = trial.Compilers(self.original)
+        self.enterContext(patch.object(trial.mask, 'EDITED', trial.sha(self.edited)))
+        self.subset = self.root / 'subset.tar.gz'
+        self.subset.write_bytes(b'inputs')
+        self.pin = trial.sha(b'inputs')
         self.calls = []
         self.enterContext(patch.object(trial.subprocess, 'run', self.compile))
         self.native = ['cl.exe', '/c', '/Brepro', 'other.cpp', trial.CPP]
@@ -29,8 +33,9 @@ class CommentTrial(unittest.TestCase):
         self.managed = ['dotnet.exe', 'csc.dll', '@build.rsp']
         self.rsp = self.root / 'build.rsp'
         self.rsp.write_text(f'"-out:{self.assembly}"\n"{trial.CS}"\n', encoding='utf-8')
-        trial.sdk.put(self.root / trial.CS, self.original)
-        self.expected = {'assemblies': {trial.ASSEMBLY: {'sha256': trial.sha(b'assembly')}}}
+        for source, _ in set(trial.managed_inputs().values()):
+            trial.sdk.put(self.root / source, self.edited)
+        self.expected = {'assemblies': {n: {'sha256': trial.sha(b'assembly')} for n in trial.managed_inputs()}}
 
     def compile(self, args, cwd, check):
         self.assertTrue(check)
@@ -46,25 +51,33 @@ class CommentTrial(unittest.TestCase):
 
     def folder(self, arch):
         path = self.root / ('native-' + arch) / 'dutil'
-        trial.sdk.put(path / trial.CPP, self.original)
+        trial.sdk.put(path / trial.CPP, self.edited)
         return path
 
     def test_fresh_compilations_and_complete_receipt(self):
         def fake(*args):
-            trial.sdk.subprocess.run(self.managed, cwd=self.root, check=True)
+            self.assertEqual(trial.sdk.WIX_SOURCE, self.pin)
+            for name, (source, _) in trial.managed_inputs().items():
+                self.assembly = self.root / name
+                self.rsp.write_text(f'"-out:{self.assembly}"\n"{source}"\n', encoding='utf-8')
+                trial.sdk.subprocess.run(self.managed, cwd=self.root, check=True)
             for arch in trial.sdk.ARCHES:
                 trial.sdk.native.subprocess.run(self.native, cwd=self.folder(arch), check=True)
-            return {'managed': self.expected}
+            return {'managed': self.expected, 'sourceSha256': self.pin}
 
         with patch.object(trial.notices, 'build', fake), patch.object(trial.notices, 'verify', return_value={}) as verify:
-            report = trial.build(None, None, None, True)
+            report = trial.build_prepared(self.subset, self.pin, self.original, None, None, True)
             verify.assert_called_once_with(report, True)
             self.assertEqual(self.calls, [self.original, self.edited] * 3)
             self.assertIs(trial.sdk.subprocess, trial.subprocess)
             self.assertIs(trial.sdk.native.subprocess, trial.subprocess)
             edits = report['commentTrial']
-            self.assertFalse(edits['editedArchiveUsed'])
-            for key, value in [('editedArchiveUsed', True), ('assemblySha256', trial.sha(b'other')), ('changes', {})]:
+            self.assertTrue(edits['editedArchiveUsed'])
+            self.assertEqual(set(edits['assemblies']), set(trial.managed_inputs()))
+            self.assertEqual(trial.sdk.WIX_SOURCE, trial.selection_trial.selected.UPSTREAM)
+            for key, value in [('editedArchiveUsed', False), ('assemblies', {}), ('changes', {}),
+                               ('contentsSha256', trial.selection_trial.FULL), ('subsetSha256', trial.sha(b'other')),
+                               ('editedTextsSha256', trial.sha(b'old')), ('sourceFiles', 1034)]:
                 with self.subTest(key=key), patch.dict(edits, {key: value}), self.assertRaises(ValueError):
                     trial.verify(report, True)
             pairs = edits['localeObjects']
@@ -105,8 +118,27 @@ class CommentTrial(unittest.TestCase):
             self.assertFalse(self.runner.objects)
 
     def test_skip_fails_and_restores_modules(self):
-        with patch.object(trial.notices, 'build', return_value={'managed': self.expected}), patch.object(
+        with patch.object(trial.notices, 'build', return_value={'managed': self.expected, 'sourceSha256': self.pin}), patch.object(
                 trial.notices, 'verify', return_value={}), self.assertRaisesRegex(ValueError, 'targets'):
-            trial.build(None, None, None, False)
+            trial.build_prepared(self.subset, self.pin, self.original, None, None, False)
         self.assertIs(trial.sdk.subprocess, trial.subprocess)
         self.assertIs(trial.sdk.native.subprocess, trial.subprocess)
+
+    def test_wrong_archive_or_baseline_stops_before_build(self):
+        with self.assertRaisesRegex(ValueError, 'baseline'):
+            trial.Compilers(b'other')
+        with self.assertRaisesRegex(ValueError, 'subset'):
+            trial.build_prepared(self.subset, trial.sha(b'other'), self.original, None, None, False)
+
+    def test_check_edited_input_for_each_framework(self):
+        for name, (source, _) in trial.managed_inputs().items():
+            (self.root / source).write_bytes(self.original)
+            self.rsp.write_text(f'"-out:{self.root / name}"\n"{source}"\n', encoding='utf-8')
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'Unexpected'):
+                self.runner.run(self.managed, cwd=self.root, check=True)
+
+    def test_failed_baseline_restores_edited_input(self):
+        folder = self.folder('x64')
+        with patch.object(trial.subprocess, 'run', side_effect=OSError), self.assertRaises(OSError):
+            self.runner.run(self.native, cwd=folder, check=True)
+        self.assertEqual((folder / trial.CPP).read_bytes(), self.edited)

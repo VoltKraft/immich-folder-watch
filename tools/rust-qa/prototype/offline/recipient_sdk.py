@@ -46,7 +46,15 @@ SELECTION = {
     'wix_sources.py': 'c1982874f0ee19fdb19ccf48cd3d4228c163b4dade81c75642ebcf1d04862d1e',
     'wix_sdk_selected.py': 'bc5ea2bb1b3b819cbfdbfc4b3e1877c61b14010796e4835ccaeba6c10c3f05f8',
 }
-EDITED_READER = 'a3ea221cc5763dfcae15e529ce305bb1c6688baf8a8a584b1ccc5d957558d60e'
+EDITED_READER = 'c0d72259cdd90e11c35dca4d4de7d03a034bee360c6afb97123e2c6c6dbde344'
+# Deny only as trial notes. Verify 3bec7a73 evidence with that checkout's own readers.
+RETIRED_READERS = {
+    'a3ea221cc5763dfcae15e529ce305bb1c6688baf8a8a584b1ccc5d957558d60e',  # wix_sdk_selected.py
+    'a14bc6062368e4733a1cfad6494f09cfa3cfb1fadb7a4d80bbf83774e7c75a2a',  # recipient_sdk.py
+}
+RETIRED_EDITED_PREVIEWS = {
+    '6d6d2d4847de4247e4e7a75152cd2a9510a2f66f72d404c03f0ae39587573729',
+}
 # The two staged guest readers and their exact media or installed reports.
 HOST_CHECKS = {
     'wix_dotnet_inputs.py': '0647fd2abbdbfbcf4e44927b86a67d34d93b590d50978cc8aa9c0b5f30bc3d1d',
@@ -55,13 +63,13 @@ HOST_CHECKS = {
     'vs': '1128ba1cba8ad6b8818abca35a35da4f7601dd4ca95cea3f0225d8ba9b892c56',
 }
 INPUTS = {
-    'edited': '55e6ba182a77532578e52bc3f6c2c41c56156365a7cf140a0741a43bd08915d8',
+    'edited': '700c4c28e316be290a3a5b0a64755f57e0a37b0314e69774996435f9e22d702e',
     'whole': '229e23b941f6c47252019ec47573d4cbe37f6a87a09071035f75fb42cd94ef17',
     'selected': 'ffaaf2a882c5e825fe0f590380319ae635f6eda2a59aa5a2ac079df27fa6d435',
 }
 # SDK preflights without the per-host source compression digest.
 PREVIEW = {
-    'edited': '6d6d2d4847de4247e4e7a75152cd2a9510a2f66f72d404c03f0ae39587573729',
+    'edited': '8f6e5ed03c7a895980295a509f8ba11c1d92ea757bc1a10efc731ef995e63e77',
     'whole': '341944427e8a16ecced2a398f7149ee5c8d88603b58b64e242abc4b5f42999c0',
     'selected': '046dcd481dfff910886ade45e866247b4c629b2e7a8610283685853ee7f586fc',
 }
@@ -114,7 +122,7 @@ def regular(path):
     return path.read_bytes()
 
 
-def preview(route, raw, built):
+def preview_identity(route, raw, built):
     report = json.loads(raw)
     require(raw == encode(report) and report['sdkBuilt'] is built, 'Different SDK build status or format')
     if built and route != 'whole':
@@ -122,7 +130,12 @@ def preview(route, raw, built):
     report['sdkBuilt'] = False
     effective = report['inputs'].pop('wix.tar.gz')
     source_identity(route, effective)
-    require(sha(encode(report)) == PREVIEW[route], 'Different SDK preview')
+    return effective, sha(encode(report))
+
+
+def preview(route, raw, built):
+    effective, identity = preview_identity(route, raw, built)
+    require(identity == PREVIEW[route], 'Different SDK preview')
     return effective
 
 
@@ -144,7 +157,7 @@ def preflight_summary(route, count, source):
 
 
 def copied_report(log):
-    # Both pinned SDK reports are under 16 KiB. Allow pasted JSON with different formatting,
+    # Pinned SDK previews and build reports are small. Allow pasted JSON with different formatting,
     # but never parse an arbitrarily large log or treat a quoted excerpt as the whole report.
     with log.open('rb') as stream:
         raw = stream.read(65537)
@@ -162,8 +175,8 @@ def copied_report(log):
         route = 'whole' if data['inputs']['wix.tar.gz'] == TAR else 'selected'
         if 'editedTextsSha256' in data:
             route = 'edited'
-        preview(route, encode(data), data['sdkBuilt'])
-        return True
+        _, identity = preview_identity(route, encode(data), data['sdkBuilt'])
+        return identity == PREVIEW[route] or (route == 'edited' and identity in RETIRED_EDITED_PREVIEWS)
     except (ValueError, KeyError, TypeError, RecursionError):
         return False
 
@@ -172,7 +185,8 @@ def public_record(record, log):
     notes = public.notes_digest(log)
     require(not copied_report(log), 'Keep trial notes separate from SDK reports')
     require(notes not in {MSI, SDK, TAR, *NOTICES.values(), *WEB.values(),
-                          *TOOLS.values(), *SELECTION.values(), EDITED_READER, *HOST_CHECKS.values(), digest(Path(__file__)),
+                          *TOOLS.values(), *SELECTION.values(), EDITED_READER, *RETIRED_READERS,
+                          *HOST_CHECKS.values(), digest(Path(__file__)),
                           *public.PUBLIC[ID].values()}, 'Keep trial notes separate')
     expected = dict(artifactId=ID, revision=public.REVISION, member='prototype.msi',
                     inputSha256=public.PUBLIC[ID], receivedSha256=MSI, rebuiltSha256=MSI, logSha256=notes)

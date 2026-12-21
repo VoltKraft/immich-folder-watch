@@ -290,6 +290,39 @@ class SdkRecord(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'separate'):
             self.check()
 
+    def test_retired_edited_reports_are_neither_current_evidence_nor_notes(self):
+        self.route('edited')
+        old = trial.PREVIEW['edited']
+        before = self.before.read_bytes()
+        after = self.after.read_bytes()
+        summary = encode(trial.preflight_summary('edited', 11, self.source))
+        # Keep the route name and change the expected preview after the selection changes.
+        with patch.object(trial, 'RETIRED_EDITED_PREVIEWS', {old}), patch.dict(
+                trial.PREVIEW, {'edited': sha(b'new preview')}):
+            with self.assertRaisesRegex(ValueError, 'preview'):
+                trial.preflight('edited', self.inputs, self.area, self.before)
+            with self.assertRaisesRegex(ValueError, 'preview'):
+                trial.preview('edited', after, True)
+            for report in (before, after, summary):
+                for raw in (report, b'\xef\xbb\xbf' + report.replace(b'\n', b'\r\n')):
+                    with self.subTest(size=len(raw)):
+                        self.replace_notes(raw)
+                        with self.assertRaisesRegex(ValueError, 'separate'):
+                            self.observe()
+                        with self.assertRaisesRegex(ValueError, 'separate'):
+                            self.check()
+                        self.assertFalse(self.output.exists())
+
+    def test_retired_readers_are_not_notes_on_either_host(self):
+        for raw in (b'old edited reader', b'old supplement reader'):
+            with patch.object(trial, 'RETIRED_READERS', {sha(raw)}):
+                self.replace_notes(raw)
+                with self.assertRaisesRegex(ValueError, 'separate'):
+                    self.observe()
+                with self.assertRaisesRegex(ValueError, 'separate'):
+                    self.check()
+                self.assertFalse(self.output.exists())
+
     def test_escaped_key_in_complete_preflight_does_not_make_it_trial_notes(self):
         self.replace_notes(self.before.read_bytes().replace(b'"sdkBuilt"', br'"sdk\u0042uilt"'))
         with self.assertRaisesRegex(ValueError, 'separate'):

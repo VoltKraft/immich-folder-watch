@@ -10,6 +10,7 @@ from zipfile import ZipFile
 if __name__ == '__main__':
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 import wix_header_trial as headers
+import wix_mask_review as mask
 import wix_sdk_selected as selected
 import wix_upstream as upstream
 from inventory import require, sha
@@ -31,6 +32,15 @@ def edit(files, specs):
     return result, changes
 
 
+def revised(files):
+    edited, changes = edit(files, headers.RANGES)
+    edited[mask.MASK] = mask.omit(files[mask.MASK])
+    changes[mask.MASK] = dict(originalSha256=mask.ORIGINAL, editedSha256=mask.EDITED,
+                              removedDiagramLines=list(range(38, 49)), removedTableLines=list(mask.ROWS),
+                              attributionLine=36)
+    return edited, changes
+
+
 def prepare(archive, output):
     with ZipFile(upstream.sdk.original(archive, upstream.cli.TEXTS)) as source:
         files = {name: source.read(name) for name in source.namelist()}
@@ -38,10 +48,11 @@ def prepare(archive, output):
     record = json.loads(files.pop('selection.json'))
     require(len(files) == record['textFiles'] == 1032 and
             sha(files['notices/SimpleJson.txt']) == selected.NOTICE, 'Different WiX selection')
-    edited, changes = edit(files, headers.RANGES)
+    edited, changes = revised(files)
     upstream.source.check_texts(edited)
     record.update(originalSelectionSha256=upstream.cli.TEXTS, changes=changes, editedBeforeBuild=True,
                   changeDate='2026-12-21', change='Remove ordinary comments from two WiX source files. '
+                  'Remove an access mask diagram, key and table rows in a third file. '
                   'Preserve header references and license notices. Retain MS-RL for WiX code.',
                   independentRecipient=False)
     with TemporaryDirectory(dir=output.parent) as work:

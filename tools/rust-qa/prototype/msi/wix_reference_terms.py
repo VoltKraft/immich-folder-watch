@@ -49,7 +49,7 @@ NOTICES = {
 WIX_PREFIX = 'wix-b3f340393117094a75ea8ced77f2357e4aa095e7/'
 SOURCES = {
     'whole': ('wix.tar.gz', '9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30'),
-    'edited': ('texts-edited.zip', 'bc26c820bb34fd64ece062e86c3c75796a9cee4964a833fbe6a6640d95118569'),
+    'edited': ('texts-edited.zip', '95bf699b541f2af1b78152db076ff74cbaee9d53a6ad312fb806b53ed8b402d7'),
     'selected': ('texts-originals.zip', '4177110fafde8b6c805b6243bb638d585350322a43b0a62e25642768fedaa162'),
 }
 SIMPLE = 'src/api/wix/WixToolset.Data/Json/SimpleJson.cs'
