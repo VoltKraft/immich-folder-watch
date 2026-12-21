@@ -1,4 +1,5 @@
 //! Initialize a known existing shipping database after sealing its original SQLite view.
+pub(crate) mod committed_wal;
 mod hot_journal;
 #[cfg(target_os = "linux")]
 pub(crate) use hot_journal::admit_rebind;
@@ -861,6 +862,7 @@ impl PrivateProfileWriter {
     /// Start on the exact directory protected by this lease. Bind the YAML
     /// selected for recovery to the held file used to derive the worker account.
     /// The returned storage owns the lease through worker shutdown and backup.
+    /// Close all SQLite connections to this profile in this process first.
     pub fn initialize_storage(
         mut self,
         original: &ActiveConfigFile,
@@ -901,6 +903,11 @@ fn initialize_selected_profile(
     let profile = ownership.selection();
     require_settings_transaction_absent(profile.directory())
         .map_err(|error| before(InitializationFailure::Profile(error)))?;
+    if journal == SourceJournal::Wal && matches!(ownership, ProfileOwnership::Leased(_)) {
+        committed_wal::verify(profile.directory())
+            .map_err(source_failure)
+            .map_err(before)?;
+    }
     let recovery = RecoveryDestination::open(private_backup_root, profile_id)
         .map_err(|error| before(InitializationFailure::Recovery(error)))?;
     #[cfg(windows)]

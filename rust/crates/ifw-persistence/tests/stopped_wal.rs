@@ -3,8 +3,9 @@
 //! shipping process from restarting or prove an imported file set is complete.
 use ifw_persistence::{
     SnapshotError,
+    account_history::read_profile_clock,
     backup::BackupError,
-    config_file::{ActiveConfigFile, ConfigFileError, PrivateProfileWriter},
+    config_file::{ActiveConfigFile, ConfigDirectory, ConfigFileError, PrivateProfileWriter},
     config_yaml::LegacyTextProfile,
     initialization::{InitializationError, InitializationFailure, SourceJournal, SourceOutcome},
     recovery::verify_generation,
@@ -241,6 +242,86 @@ fn paired_wal_preserves_a_committed_account_clock_absent_from_the_main_file() {
     assert_eq!(p.family(), before);
     let snapshot = p.admit(journal).unwrap();
     p.check_generation(&snapshot, &latest);
+}
+
+#[test]
+fn damaged_committed_wal_never_replaces_the_clock_with_the_main_file() {
+    for damage in ["truncate", "page", "header", "index"] {
+        let p = Profile::new();
+        p.leave_committed_wal();
+        let target = p
+            .profile()
+            .join(SIBLINGS[if damage == "index" { 3 } else { 2 }]);
+        let mut bytes = fs::read(&target).unwrap();
+        match damage {
+            "truncate" => {
+                bytes.pop();
+            }
+            "page" => *bytes.last_mut().unwrap() ^= 1,
+            "header" => bytes[24] ^= 1,
+            "index" => bytes[40] ^= 1,
+            _ => unreachable!(),
+        }
+        fs::write(target, bytes).unwrap();
+        let before = p.family();
+        let directory = ConfigDirectory::open(&p.profile()).unwrap();
+        for _ in 0..2 {
+            // Even a read-only pager could rebuild the index and erase the
+            // original committed frame count before startup sees it.
+            let err = read_profile_clock(&directory, ACCOUNT).unwrap_err();
+            assert_eq!(err.downcast_ref(), Some(&BackupError::UnsafeJournal));
+            let owner = PrivateProfileWriter::acquire(&p.profile()).unwrap();
+            assert!(owner.read_profile_clock(ACCOUNT).is_err());
+            #[cfg(target_os = "linux")]
+            {
+                let err = owner
+                    .plan_source_rebind(ACCOUNT, "/media/old", "/media/new")
+                    .unwrap_err();
+                assert_eq!(err.downcast_ref(), Some(&BackupError::UnsafeJournal));
+            }
+            drop(owner);
+            let err = p.admit(SourceJournal::Wal).unwrap_err();
+            assert_eq!(err.cause, InitializationFailure::UnsafeJournal);
+            assert_eq!(err.outcome, SourceOutcome::Unchanged);
+            assert!(err.backup_path.is_none());
+            assert_eq!(p.family(), before);
+            assert_eq!(fs::read_dir(p.backups()).unwrap().count(), 0);
+        }
+    }
+}
+
+#[test]
+fn committed_wal_check_accepts_checkpoint_truncation_and_an_uncommitted_tail() {
+    for truncate in [true, false] {
+        let p = Profile::new();
+        p.leave_committed_wal();
+        let expected = p.copy_state("latest", true);
+        let wal = p.profile().join(SIBLINGS[2]);
+        let committed_len = fs::metadata(&wal).unwrap().len();
+        let db = Connection::open(p.database()).unwrap();
+        db.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, true)
+            .unwrap();
+        if truncate {
+            db.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)").unwrap();
+            assert_eq!(fs::metadata(&wal).unwrap().len(), 0);
+        } else {
+            // A second transaction can leave partial bytes beyond mxFrame.
+            db.execute_batch("BEGIN IMMEDIATE; DELETE FROM sync_account_status")
+                .unwrap();
+            db.cache_flush().unwrap();
+            db.execute_batch("ROLLBACK").unwrap();
+        }
+        db.close().unwrap();
+        if !truncate {
+            let file = fs::OpenOptions::new().write(true).open(&wal).unwrap();
+            assert!(file.metadata().unwrap().len() > committed_len);
+            file.set_len(file.metadata().unwrap().len() - 1).unwrap();
+        }
+        let directory = ConfigDirectory::open(&p.profile()).unwrap();
+        assert!(read_profile_clock(&directory, ACCOUNT).unwrap().is_some());
+        let backup = p.admit(SourceJournal::Wal).unwrap();
+        p.check_generation(&backup, &expected);
+    }
 }
 
 #[test]

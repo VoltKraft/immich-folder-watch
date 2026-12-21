@@ -84,6 +84,9 @@ impl Change {
             }
             Err(error) => return Err(error.into()),
         };
+        if journal == SourceJournal::Wal {
+            crate::initialization::committed_wal::verify(directory)?;
+        }
         let change = Self {
             old,
             new,

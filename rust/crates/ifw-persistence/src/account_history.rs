@@ -213,7 +213,11 @@ fn profile_clock(
     use crate::initialization::{SourceJournal, stopped_wal};
     use rusqlite::OpenFlags;
     let path = profile.logical_path().join("sync-state.db");
-    if SourceJournal::observe_files(&path)? == SourceJournal::QuiescentWal {
+    let journal = SourceJournal::observe_files(&path)?;
+    if journal == SourceJournal::Wal {
+        crate::initialization::committed_wal::verify(profile.directory())?;
+    }
+    if journal == SourceJournal::QuiescentWal {
         let acquired;
         let owner = match owner {
             Some(owner) => owner,
