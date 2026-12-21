@@ -9,6 +9,32 @@ apply here too. Preserve private records, check prior access, establish
 what each transfer contained and verify the corresponding terms and
 source arrangements. Check recipient records independently.
 
+## First observed expiry
+
+Read-only GitHub queries on 2026-12-21 UTC for run `47720870333`
+returned four entries at 00:17:41, two at 00:18:52, one at 00:22:56
+and zero at 00:23:34. The order matched the recorded expiry times.
+
+| Archive | ID | Scheduled UTC | SHA-256 prefix |
+| --- | ---: | --- | --- |
+| Prototype worker | 16017317502 | 00:18:41 | `213455b9` |
+| MSI session endpoint | 16017192714 | 00:18:48 | `ba7be6ab` |
+| Workspace | 16018156279 | 00:21:00 | `ae84d557` |
+| Realtime | 16018102168 | 00:23:33 | `3cd33e2e` |
+
+After [checking the saved inventory](#reproduce-the-private-comparison),
+read the original full digests and compare a new listing with an
+authenticated GitHub CLI. Preserve both observations privately.
+
+```bash
+cat "$review/input/47720870333.tsv"
+gh api repos/VoltKraft/immich-folder-watch/actions/runs/47720870333/artifacts \
+  --jq '.total_count, (.artifacts[] | [.id,.digest,.expires_at,.expired] | @tsv)'
+```
+
+An empty current listing leaves previous downloads, rights and source
+delivery unresolved. Never overwrite the original inventory with it.
+
 ## Scope of the snapshot
 
 The GitHub API reported a public repository on 2026-12-20 UTC. This

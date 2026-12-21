@@ -1,5 +1,49 @@
 # Project Status
 
+## Private Windows VM preparation and SQLite contract at e2845a6c
+
+**Operator follow-up is time-sensitive.** The [first four VM listings](rust/vm-access-e2845a6c.md#first-observed-expiry)
+disappeared between 00:17:41 and 00:23:34 UTC on December 21. Keep the
+original metadata and check downloads and [source delivery](rust/source-duties-e2845a6c.md)
+against independent records. The GitHub terms history confirms the
+separate Microsoft purchase route. Both product agreement pages again
+returned HTTP 500. Match each [hosted job](rust/microsoft-operator-e2845a6c.md#hosted-use-and-local-reproduction)
+to actual agreements and check [prior WiX coverage](rust/wix-operator-e2845a6c.md#evidence-only-the-operator-can-supply).
+Current listings and technical checks cannot settle these obligations.
+
+- `ced2d4c7` produced a [private 44-program ZIP](rust/windows-workspace-kit-e2845a6c.md)
+  from two offline builds. Five Windows dependency graphs matched and
+  the two ZIPs were identical. The [guest checker](rust/windows-workspace-guest-e2845a6c.md)
+  accepted both source preparations and rejected a different application
+  checkout. Linux snapshot and loopback TLS rehearsals passed. Run the
+  actual VM trial and complete separate checks for the other seven
+  Windows QA programs.
+- `ae9f7a7d` checked [filtered SQLite](rust/sqlite-variant-e2845a6c.md).
+  The original and a private build pinned to `alt1` passed 239 persistence
+  tests each. Both original-contract controls refused the filtered build.
+  Keep the original crate and source ID. Confirm helper and Teaish rights
+  and repeat the [three source trials](rust/source-duties-e2845a6c.md#separate-the-three-x64-trials)
+  with an independent recipient.
+- `ff1aa1c1` added [four WiX command comparisons](rust/wix-mingw-e2845a6c.md#compare-the-four-native-commands).
+  Five synthetic tests passed. The two native helpers and repeated
+  synthetic MSI bindings remain untested on the local Windows x64 VM.
+- The [ARM64 activation repeat](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50698398035)
+  passed with Rust primary and with WPF on the private desktop. The
+  ordinary WPF run could not confirm worker shutdown. The [installed
+  WPF backup comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50698397991)
+  also passed only on the private desktop. Neither workflow listed
+  artifacts. Both experimental ARM64 package builds remain valid.
+
+The Cloud check passed with the existing `hyper-util` and `egui` warnings.
+Python 3.12 and 3.13 each passed 536 MSI tests and ran 363 offline
+tests with six skips. All eleven pxfm cases passed separately. The
+Python 3.13 Windows host suite ran 208 tests with three historical
+comparisons skipped. The [portable regressions](rust/codex-cloud.md#portable-regression-tests)
+passed. No Rust product code changed. The full Rust suite and both
+[local x64 acceptances](rust/candidate-e2845a6c.md) were not run here.
+The original packages remain private testing inputs. No redistribution,
+publication, merge or tag.
+
 ## Alternative Windows builds and SQLite source checks at e2845a6c
 
 **Operator action is still required on earlier downloads.** On

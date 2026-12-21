@@ -140,9 +140,13 @@ Only the [MinGW isnan member](windows-workspace-e2845a6c.md#link-evidence-and-li
 added an object basename to the product comparison. Preserve the MinGW
 terms and the distinct third-party notices for the chosen test tools.
 
-Before adopting any alternative, verify the new target's dependency
-graphs, source coverage, compiler receipts and guest checks. Keep
-the original images and rights review separate. The prototype worker
+For the 44 workspace images the [private ZIP](windows-workspace-kit-e2845a6c.md)
+now binds the five matching graphs, target, toolchain inputs, sources
+and TLS test selection. The [guest procedure](windows-workspace-guest-e2845a6c.md)
+checks this exact build. Complete the separate receipt and guest work
+for the other seven programs. Verify notices, source coverage and
+actual loaded modules for all alternatives before adoption. Keep the
+original images and rights review separate. The prototype worker
 has its own hash in all three sets. Never substitute it for the
 installed worker. No Windows execution or downstream transfer occurred.
 
@@ -171,7 +175,11 @@ limits access to development and testing, one licensed user per VM at
 a time and excludes remote desktop use. It identifies no Enterprise
 assignment. The separate General and Enterprise Cloud product pages
 linked from [GitHub Customer Terms](https://github.com/customer-terms)
-returned HTTP 500. Check the accepted copies before deciding coverage.
+again returned HTTP 500 on December 21 UTC. The [change history](https://github.com/customer-terms/updates)
+identifies the separate Microsoft purchase route in the October 2024
+Enterprise Cloud and March 2025 General Terms updates. Match each job
+to the account's purchase route and agreement in force at the time.
+These summaries cannot establish an operator's entitlement.
 
 Record the operator, period, users, host and permitted activities for
 each job family above under the [applicable agreement](wix-host-rights.md#choose-the-agreement-for-the-hosted-jobs).

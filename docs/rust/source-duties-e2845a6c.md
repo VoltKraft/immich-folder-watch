@@ -195,7 +195,11 @@ preferred sources, build data and scripts for any required portions.
   Tcl notices, includes the GPL and TclTLS text and reproduces all three
   files with the original source ID. Confirm coverage of the remaining
   SQLite helpers and four Teaish files before supplying them. Omitting
-  all 38 configuration files changes the source ID.
+  all 38 configuration files changes the source ID. The [persistence
+  trial](sqlite-variant-e2845a6c.md) demonstrates why a filtered copy
+  alone does not reproduce the original product contract. Keep the
+  original crate, identify the omissions and retain the regeneration
+  instructions with any approved supplement.
 - For future compiler trials the [alternative WiX CLI](wix-mingw-e2845a6c.md)
   can be rebuilt from the one-commit project plus two more recipes,
   the selected sources and separately obtained tools. Keep the actual
@@ -207,8 +211,10 @@ preferred sources, build data and scripts for any required portions.
   lacks the draft supplement. The desktop notice manifest still describes
   the editor and worker.
 - The [51 Windows test alternatives](microsoft-operator-e2845a6c.md#replacement-options-for-all-51-programs)
-  also need separate target, source and notice checks. Replacing a test
-  program in a future build cannot correct access to an older copy.
+  need their own notices and build inputs. The [44-program ZIP](windows-workspace-kit-e2845a6c.md)
+  contains executables and receipts only. Keep both compiler streams,
+  reviewed sources, tools, build recipes and [guest checks](windows-workspace-guest-e2845a6c.md)
+  with the trial. A new build cannot correct access to an older copy.
 
 **Terms on copies.** Apply [AGPL §§4–6 and 10](../../LICENSE) to project
 copies. Preserve copyright, license and warranty notices, identify

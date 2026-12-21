@@ -23,7 +23,10 @@ Use the [joint source preparation](source-duties-e2845a6c.md#stage-the-filtered-
 and [three private trial folders](source-duties-e2845a6c.md#separate-the-three-x64-trials)
 for [Windows](windows-filtered-e2845a6c.md), [Linux](linux-recipient-e2845a6c.md#standalone-filtered-reconstruction)
 and [WiX](wix-recipient-e2845a6c.md#restore-the-compiler-trial-without-an-observer-checkout).
-Repeat the [SQLite bootstrap reconstruction](sqlite-helpers-e2845a6c.md#repeat-the-private-trial).
+Repeat the [SQLite bootstrap reconstruction](sqlite-helpers-e2845a6c.md#repeat-the-private-trial)
+and the [filtered build and refusal controls](sqlite-variant-e2845a6c.md).
+Prepare the [44 alternative workspace programs](windows-workspace-kit-e2845a6c.md)
+and [verify their guest logs](windows-workspace-guest-e2845a6c.md) separately.
 Keep [Linux Notebook relinking](notebook-recipient-e2845a6c.md),
 the [51 Windows test alternatives](microsoft-operator-e2845a6c.md#replacement-options-for-all-51-programs)
 and the [separate WiX helper and fixture tests](wix-mingw-e2845a6c.md#local-windows-x64-check-still-required)
