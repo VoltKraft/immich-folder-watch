@@ -143,9 +143,11 @@ def observe(route, inputs, area, private, record, log, output):
     for name, pin in public.BIND[0].items():
         require(digest(private / name) == pin, 'Different native binding input')
     linked = directory(private / 'linked')
-    require(digest(linked / 'prototype.msi') == MSI and digest(linked / 'build.json') == data['linkedReceiptSha256'],
+    receipt = linked / 'build.json'
+    require(digest(linked / 'prototype.msi') == MSI and digest(receipt) == data['linkedReceiptSha256'],
             'Different linked MSI or receipt')
-    require(not (linked / 'build.json').samefile(private / 'build.json'), 'Expected separate linked receipt')
+    originals = (private / 'build.json', inputs / 'binding/build.json', inputs / 'out/historical-build.json')
+    require(not any(receipt.samefile(path) for path in originals), 'Expected separate linked receipt')
     with output.open('xb') as stream:
         stream.write(encode(data))
 

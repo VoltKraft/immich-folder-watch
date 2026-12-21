@@ -28,7 +28,12 @@ class SdkRecord(unittest.TestCase):
         for path in (self.inputs / 'binding', self.private):
             (path / 'build.json').write_bytes(b'receipt')
             (path / 'project.pack').write_bytes(b'pack')
-        self.enterContext(patch.dict(trial.public.PUBLIC, {trial.ID: {'binding/'+k: v for k, v in handoff.items()}}))
+        historical = 'out/historical-build.json'
+        (self.inputs / 'out').mkdir()
+        (self.inputs / historical).write_bytes(b'receipt')
+        profile = {'binding/'+k: v for k, v in handoff.items()}
+        profile[historical] = handoff['build.json']
+        self.enterContext(patch.dict(trial.public.PUBLIC, {trial.ID: profile}))
         self.enterContext(patch.object(trial.public, 'BIND', [handoff]))
         self.enterContext(patch.multiple(trial, MSI=sha(b'msi'), SDK=sha(b'sdk'),
                                          TOOLS={'project.pack': sha(b'pack')}, SELECTION={}))
@@ -161,10 +166,18 @@ class SdkRecord(unittest.TestCase):
 
     def test_linked_receipt_must_be_distinct(self):
         target = self.private / 'linked/build.json'
-        target.unlink()
-        os.link(self.private / 'build.json', target)
-        with self.assertRaisesRegex(ValueError, 'separate linked'):
-            self.observe()
+        originals = (self.private / 'build.json', self.inputs / 'binding/build.json',
+                     self.inputs / 'out/historical-build.json')
+        for route in ('whole', 'selected'):
+            self.route(route)
+            for original in originals:
+                with self.subTest(route=route, original=original):
+                    target.unlink()
+                    os.link(original, target)
+                    self.output = self.root / (route + '-' + original.parent.name)
+                    with self.assertRaisesRegex(ValueError, 'separate linked'):
+                        self.observe()
+                    self.assertFalse(self.output.exists())
 
     def test_no_output_inside_source_or_guest_trees(self):
         for folder in (self.inputs, self.area / 'sdk', self.private):
