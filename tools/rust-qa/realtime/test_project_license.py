@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import tempfile
+import tomllib
 import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
@@ -11,21 +12,39 @@ import run
 
 
 class ProjectLicenseTests(unittest.TestCase):
+    def record_before_acquisition(self, *args):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        output = Path(directory.name) / "results"
+        argv = ["run.py", *args, "--offline", "--output", str(output)]
+        with patch.object(run.sys, "argv", argv), patch.object(
+            run.hyper_util_source, "original", side_effect=RuntimeError("stop before acquisition")
+        ):
+            with self.assertRaisesRegex(RuntimeError, "stop before acquisition"):
+                run.main()
+        return output, json.loads((output / "result.json").read_bytes())
+
     def test_record_project_license_before_build(self):
-        with tempfile.TemporaryDirectory() as directory:
-            output = Path(directory) / "results"
-            argv = ["run.py", "aarch64-pc-windows-msvc", "--offline", "--output", str(output)]
-            with patch.object(run.sys, "argv", argv), patch.object(
-                run.hyper_util_source, "original", side_effect=RuntimeError("stop before acquisition")
-            ):
-                with self.assertRaisesRegex(RuntimeError, "stop before acquisition"):
-                    run.main()
-            receipt = json.loads((output / "result.json").read_bytes())
-            self.assertFalse(receipt["passed"])
-            original = run.ROOT / "LICENSE"
-            self.assertEqual((output / "LICENSE").read_bytes(), original.read_bytes())
-            for index in ("sourceFiles", "outputs"):
-                self.assertEqual(receipt[index]["LICENSE"], run.sha256(original))
+        output, receipt = self.record_before_acquisition("aarch64-pc-windows-msvc")
+        self.assertFalse(receipt["passed"])
+        original = run.ROOT / "LICENSE"
+        self.assertEqual((output / "LICENSE").read_bytes(), original.read_bytes())
+        for index in ("sourceFiles", "outputs"):
+            self.assertEqual(receipt[index]["LICENSE"], run.sha256(original))
+
+    def test_record_all_local_crate_sources_before_acquisition(self):
+        _, receipt = self.record_before_acquisition("x86_64-pc-windows-msvc", "--build-only")
+        lock = tomllib.loads((run.HERE / "Cargo.lock").read_text(encoding="utf-8"))
+        for package in lock["package"]:
+            if package.get("source") or package["name"] == "hyper-util":
+                continue
+            name = package["name"]
+            root = run.HERE if name == "ifw-realtime-probe" else run.WORKSPACE / "crates" / name
+            sources = list((root / "src").rglob("*.rs"))
+            self.assertTrue(sources, name)
+            for path in [root / "Cargo.toml", *sources]:
+                key = path.relative_to(run.ROOT).as_posix()
+                self.assertEqual(receipt["sourceFiles"].get(key), run.sha256(path), key)
 
     def test_transport_texts_match_this_graph_and_input_revision(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -21,11 +21,16 @@ copying any Windows program. It contains the project license, the two
 additional decoder grants, original crate notices including hyper-util,
 `graph.json` and build source directions. The source link identifies
 the recorded Git revision. Check every `sourceFiles` entry against
-the exact checkout and keep any local changes separately. Preserve the
+the exact checkout and keep any local changes separately. Include
+the Rust sources of all local Cargo packages. Earlier receipts
+omitted the six `ifw-legacy/src` files even though the HTTP
+adapter uses the timestamp module. Check the [19 historical
+records](../../../docs/rust/operator-inventory.md#missing-local-source-hashes)
+separately. Preserve the
 original hyper-util archive and patch with the result.
 
 Run `python3 -B tools/rust-qa/realtime/test_project_license.py` from the
-repository root. Expect three tests. After a private native build set
+repository root. Expect four tests. After a private native build set
 `output` to the runner's output directory. With Python 3.12 or 3.13 run
 
 ```bash
@@ -35,6 +40,8 @@ root = pathlib.Path(sys.argv[1])
 record = json.loads((root / "result.json").read_bytes())
 path = root / "transport-notices.zip"
 assert record["passed"] and hashlib.sha256(path.read_bytes()).hexdigest() == record["outputs"][path.name]
+for source in pathlib.Path("rust/crates/ifw-legacy/src").rglob("*.rs"):
+    assert hashlib.sha256(source.read_bytes()).hexdigest() == record["sourceFiles"][source.as_posix()]
 with zipfile.ZipFile(path) as z:
     assert z.testzip() is None and z.read("LICENSE") == (root / "LICENSE").read_bytes()
     graph = json.loads(z.read("graph.json"))

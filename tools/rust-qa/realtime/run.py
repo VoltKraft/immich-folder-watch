@@ -142,7 +142,7 @@ def main():
     if args.build_only:
         record["mode"] = "build-only"
     files = [p for p in HERE.iterdir() if p.is_file()] + list((HERE / "src").rglob("*.rs"))
-    for crate in ("ifw-http", "ifw-immich"):
+    for crate in ("ifw-http", "ifw-immich", "ifw-legacy"):
         files.extend((WORKSPACE / "crates" / crate / "src").rglob("*.rs"))
     files.extend(WORKSPACE.glob("crates/*/Cargo.toml"))
     files.extend(WORKSPACE.glob("apps/*/Cargo.toml"))
