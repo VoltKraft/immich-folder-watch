@@ -1499,13 +1499,24 @@ async fn resumed_upload_preserves_a_live_replacement_on_a_second_stop() {
 
 #[tokio::test]
 async fn resumed_upload_rechecks_a_replacement_while_another_upload_is_active() {
-    resumed_upload_replacement(ReplacementTime::BeforeTransfer).await;
+    resumed_upload_replacement(ReplacementTime::BeforeTransfer {
+        baseline_first: true,
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn resumed_upload_defers_the_later_baseline_check_without_queuing_it_for_upload() {
+    resumed_upload_replacement(ReplacementTime::BeforeTransfer {
+        baseline_first: false,
+    })
+    .await;
 }
 
 enum ReplacementTime {
     AfterResume,
     BeforeStop,
-    BeforeTransfer,
+    BeforeTransfer { baseline_first: bool },
 }
 
 async fn resumed_upload_replacement(when: ReplacementTime) {
@@ -1525,18 +1536,29 @@ async fn resumed_upload_replacement(when: ReplacementTime) {
     let live = fixture.0.join("media/live.jpg");
     let offline = fixture.0.join("media/offline.jpg");
     let modified = 1_720_000_000;
+    // A changed transfer pauses the rest of the batch, including any unchecked
+    // baseline. Order the two candidates explicitly instead of relying on readdir.
+    let offline_time = match when {
+        ReplacementTime::BeforeTransfer {
+            baseline_first: true,
+        } => modified - 1,
+        ReplacementTime::BeforeTransfer {
+            baseline_first: false,
+        } => modified + 1,
+        _ => modified,
+    };
     let staged = fixture.0.join("replacement.jpg");
-    let replace = move |path: &Path, bytes: &[u8]| {
-        write_upload_at(&staged, bytes, modified);
+    let replace = move |path: &Path, bytes: &[u8], timestamp| {
+        write_upload_at(&staged, bytes, timestamp);
         fs::rename(&staged, path).unwrap();
     };
     let (mut worker, storage) = start(1);
     worker.scan_with(&server).await.unwrap();
     write_upload_at(&live, b"AAAA", modified);
-    write_upload_at(&offline, b"BBBB", modified);
-    let gate = matches!(when, ReplacementTime::BeforeTransfer);
+    write_upload_at(&offline, b"BBBB", offline_time);
+    let gate = matches!(when, ReplacementTime::BeforeTransfer { .. });
     if gate {
-        write_upload_at(&fixture.0.join("media/gate.jpg"), b"gate", modified - 1);
+        write_upload_at(&fixture.0.join("media/gate.jpg"), b"gate", modified - 2);
     }
     worker.stop_signal().store(true, Ordering::Release);
     worker.preserve_uploads_on_stop().unwrap();
@@ -1548,7 +1570,7 @@ async fn resumed_upload_replacement(when: ReplacementTime) {
     storage.shutdown().unwrap();
 
     // Both replacements preserve size and mtime. Only one was made while watching.
-    replace(&offline, b"CCCC");
+    replace(&offline, b"CCCC", offline_time);
     let (mut worker, mut storage) = start(2);
     worker.scan_with(&server).await.unwrap();
     assert_eq!(
@@ -1560,14 +1582,14 @@ async fn resumed_upload_replacement(when: ReplacementTime) {
         ReplacementTime::AfterResume => {
             // Even when the original has settled, the replacement has not.
             advance(&mut worker);
-            replace(&live, b"DDDD");
+            replace(&live, b"DDDD", modified);
             let report = worker.scan_with(&server).await.unwrap();
             assert_eq!((report.uploaded, report.pending), (0, 1));
             assert!(server.uploads.borrow().is_empty());
             assert!(fixture.mapping(&worker, "live.jpg").is_none());
         }
         ReplacementTime::BeforeStop => {
-            replace(&live, b"DDDD");
+            replace(&live, b"DDDD", modified);
             worker.stop_signal().store(true, Ordering::Release);
             worker.preserve_uploads_on_stop().unwrap();
             drop(worker);
@@ -1575,22 +1597,25 @@ async fn resumed_upload_replacement(when: ReplacementTime) {
             (worker, storage) = start(3);
             worker.scan_with(&server).await.unwrap();
         }
-        ReplacementTime::BeforeTransfer => {
+        ReplacementTime::BeforeTransfer { baseline_first } => {
             worker.oldest_first = true;
             worker.batch = 2;
             server
                 .on_upload
-                .replace(Some(Box::new(move || replace(&live, b"DDDD"))));
+                .replace(Some(Box::new(move || replace(&live, b"DDDD", modified))));
             advance(&mut worker);
             let report = worker.scan_with(&server).await.unwrap();
-            assert_eq!((report.uploaded, report.pending), (1, 1));
+            assert_eq!((report.uploaded, report.failed), (1, 0));
+            assert_eq!(report.pending, if baseline_first { 1 } else { 2 });
+            assert_eq!(report.unchanged, usize::from(baseline_first));
+            assert_eq!(worker.pending_uploads.as_ref().unwrap().entries.len(), 1);
             assert_eq!(server.uploads.take(), [b"gate".to_vec()]);
             assert!(fixture.mapping(&worker, "live.jpg").is_none());
         }
     }
     advance(&mut worker);
     let report = worker.scan_with(&server).await.unwrap();
-    assert_eq!((report.uploaded, report.failed), (1, 0));
+    assert_eq!((report.uploaded, report.failed, report.pending), (1, 0, 0));
     assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 0);
     assert_eq!(*server.uploads.borrow(), [b"DDDD".to_vec()]);
     assert!(fixture.mapping(&worker, "live.jpg").is_some());
