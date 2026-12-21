@@ -71,6 +71,23 @@ def summarize(items):
                 outcomes=Counter(a['outcome'] for a in items))
 
 
+def collect(entries, heads, items, context, *, expected_run=None):
+    """Apply the same identity checks to repository pages and single-run observations."""
+    for uid, name, size, digest, start, end, expired, head, run, branch, repo, origin in entries:
+        if (uid in items or not re.fullmatch('[1-9][0-9]*', uid) or not name or int(size) < 1
+                or not re.fullmatch('sha256:[0-9a-f]{64}', digest) or expired not in ('true', 'false')
+                or not re.fullmatch('[1-9][0-9]*', run) or not re.fullmatch('[0-9a-f]{40}', head)
+                or branch != 'rewrite/rust' or repo != REPOSITORY or origin != REPOSITORY
+                or datetime.strptime(start, '%Y-%m-%dT%H:%M:%SZ') >= datetime.strptime(end, '%Y-%m-%dT%H:%M:%SZ')):
+            raise ValueError(f'Unexpected artifact in {context}')
+        if expected_run is not None and run != expected_run:
+            raise ValueError('Artifact in the wrong run listing')
+        if heads.setdefault(run, head) != head:
+            raise ValueError('Artifact run revision differs')
+        identity = run, head, name, int(size), digest, start
+        items[uid] = identity, end, expired == 'true'
+
+
 def listings(directory, heads):
     """Read consecutive pages and enforce one revision per run across snapshots."""
     if rows(directory / 'repository.tsv') != [[REPOSITORY, 'VoltKraft/immich-folder-watch', 'public', 'false']]:
@@ -89,20 +106,40 @@ def listings(directory, heads):
                 or page < len(pages) and int(count) != 100):
             raise ValueError(f'Inconsistent page {page}')
         returned += int(count)
-        for uid, name, size, digest, start, end, expired, head, run, branch, repo, origin in entries:
-            if (uid in items or not re.fullmatch('[1-9][0-9]*', uid) or not name or int(size) < 1
-                    or not re.fullmatch('sha256:[0-9a-f]{64}', digest) or expired not in ('true', 'false')
-                    or not re.fullmatch('[1-9][0-9]*', run) or not re.fullmatch('[0-9a-f]{40}', head)
-                    or branch != 'rewrite/rust' or repo != REPOSITORY or origin != REPOSITORY
-                    or datetime.strptime(start, '%Y-%m-%dT%H:%M:%SZ') >= datetime.strptime(end, '%Y-%m-%dT%H:%M:%SZ')):
-                raise ValueError(f'Unexpected artifact on page {page}')
-            if heads.setdefault(run, head) != head:
-                raise ValueError('Artifact run revision differs')
-            identity = run, head, name, int(size), digest, start
-            items[uid] = identity, end, expired == 'true'
+        collect(entries, heads, items, f'page {page}')
     if not total or len(pages) != (total + 99) // 100 or returned > total:
         raise ValueError('Incomplete pagination')
     return total, returned, items
+
+
+def pending_runs(directory, baseline, limits=BROAD):
+    """Recheck only runs with blank conclusions in the saved indexes, even if previously empty."""
+    runs = indexes(baseline, limits)
+    heads = {run: head for run, (_, head, _) in runs.items()}
+    prior = listings(baseline, heads)[2]
+    if rows(directory / 'repository.tsv') != rows(baseline / 'repository.tsv'):
+        raise ValueError('Repository or visibility changed')
+    selected = {run for run, (_, _, conclusion) in runs.items() if not conclusion}
+    if {p.name for p in directory.glob('[0-9]*.tsv')} != {run + '.tsv' for run in selected}:
+        raise ValueError('Expected exactly the previously pending runs')
+    current = {}
+    for run in sorted(selected):
+        (total, returned), *entries = rows(directory / (run + '.tsv'))
+        if total != returned or total != str(len(entries)) or len(entries) > 100:
+            raise ValueError('Incomplete single-run listing for ' + run)
+        collect(entries, heads, current, run, expected_run=run)
+    changes = {}
+    for uid, (identity, expiry, expired) in current.items():
+        run, revision, name, size, digest, start = identity
+        if uid in prior:
+            if identity != prior[uid][0]:
+                raise ValueError('Changed retained artifact ' + uid)
+            continue
+        changes[uid] = dict(run=run, revision=revision, workflow=runs[run][0], name=name,
+                            bytes=size, digest=digest, created=start, expiry=expiry, expired=expired)
+    earlier = {uid for uid, (identity, _, _) in prior.items() if identity[0] in selected}
+    return dict(runs=len(selected), earlier=len(earlier), listed=len(current),
+                missing=sorted(earlier - current.keys()), additional=changes)
 
 
 def review(directory, limits=ASSESSMENTS | BROAD, expected=EARLIER, *, baseline=None):
@@ -142,10 +179,21 @@ if __name__ == '__main__':
     parser.add_argument('directory', type=Path, help='private directory with filtered TSVs and the two earlier inventories')
     parser.add_argument('output', type=Path, help='new private JSON report')
     parser.add_argument('--baseline', type=Path, help='earlier verified directory with repository.tsv and numbered pages')
+    parser.add_argument('--pending-runs', action='store_true',
+                        help='compare single-run TSVs for the two broad workflows pending in the baseline')
     args = parser.parse_args()
-    result = review(args.directory, baseline=args.baseline)
+    if args.pending_runs:
+        if args.baseline is None:
+            parser.error('--pending-runs requires --baseline')
+        result = pending_runs(args.directory, args.baseline)
+    else:
+        result = review(args.directory, baseline=args.baseline)
     raw = (json.dumps(result, sort_keys=True, indent=2) + '\n').encode()
     with args.output.open('xb') as stream:
         stream.write(raw)
-    print(hashlib.sha256(raw).hexdigest(), result['all']['listed'], result['assessments']['listed'],
-          result['unaccounted'], result['all']['earliest'])
+    if args.pending_runs:
+        print(hashlib.sha256(raw).hexdigest(), result['runs'], result['earlier'], result['listed'],
+              len(result['additional']), len(result['missing']))
+    else:
+        print(hashlib.sha256(raw).hexdigest(), result['all']['listed'], result['assessments']['listed'],
+              result['unaccounted'], result['all']['earliest'])

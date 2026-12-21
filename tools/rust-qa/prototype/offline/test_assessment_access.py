@@ -102,6 +102,47 @@ class AssessmentTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'revision'):
             self.report(baseline=original)
 
+    def pending(self):
+        self.index.write_text(self.index.read_text().replace('failure', ''))
+        area = self.root / 'current'
+        area.mkdir()
+        (area / 'repository.tsv').write_bytes((self.root / 'repository.tsv').read_bytes())
+        return area, lambda: audit['pending_runs'](area, self.root, {'probe': 1})
+
+    def test_pending_empty_run_can_gain_a_listing(self):
+        area, compare = self.pending()
+        self.page.write_text('1\t1\n' + download('6', '13'))
+        (area / '12.tsv').write_text('1\t1\n' + download())
+        report = compare()
+        self.assertEqual((report['earlier'], report['listed']), (0, 1))
+        self.assertEqual(report['additional']['5']['run'], '12')
+        self.assertEqual(report['additional']['5']['workflow'], 'probe')
+        self.assertEqual(report['missing'], [])
+
+    def test_missing_is_distinct_from_unobserved_run(self):
+        area, compare = self.pending()
+        with self.assertRaisesRegex(ValueError, 'previously pending'):
+            compare()
+        (area / '12.tsv').write_text('0\t0\n')
+        self.assertEqual(compare()['missing'], ['5'])
+        (area / '13.tsv').write_text('0\t0\n')
+        with self.assertRaisesRegex(ValueError, 'previously pending'):
+            compare()
+
+    def test_pending_rejects_short_duplicate_moved_and_changed_rows(self):
+        area, compare = self.pending()
+        for data in ('2\t1\n' + download(), '1\t1\n', '2\t2\n' + download() * 2,
+                     '1\t1\n' + download(run='13'), '1\t1\n' + download('6'),
+                     '1\t1\n' + download().replace('tool-', 'different-')):
+            with self.subTest(data=data), self.assertRaises(ValueError):
+                (area / '12.tsv').write_text(data)
+                compare()
+        (area / '12.tsv').write_text('1\t1\n' + download(expired='true'))
+        self.assertFalse(compare()['additional'])
+        (area / 'repository.tsv').write_text('different')
+        with self.assertRaisesRegex(ValueError, 'visibility'):
+            compare()
+
     def test_changed_run_index_is_rejected(self):
         original = self.index.read_text()
         for data in ('', original * 2, original.replace('probe.yaml', 'test.yaml')):
