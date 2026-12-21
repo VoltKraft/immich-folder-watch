@@ -1,5 +1,6 @@
 from copy import deepcopy
 import ctypes as c
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -8,6 +9,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import msi_subject
 from common import HERE, LAUNCHER_PAIRS, QA, ROOT, launcher, launcher_variant, module, sha
 from msi_evidence import activation, sparse_inventory, verify_transactions
 
@@ -95,6 +97,7 @@ from pathlib import Path
 base = Path(sys.argv[1]).resolve()
 sys.path.insert(0, str(base))
 namespace = runpy.run_path(str(base / sys.argv[2]), run_name='ifw_cli_test')
+import msi_subject
 from common import launcher
 from msi_evidence import verify
 native = launcher()
@@ -108,6 +111,26 @@ assert base.parent / 'gui/src/windows_launcher.rs' in inputs
 """
         for script in ("run.py","observe.py","readback.py"):
             subprocess.run([sys.executable, "-I", "-B", "-c", code, str(HERE), script], cwd=HERE, check=True)
+
+    def test_private_and_ordinary_graphs_share_the_reviewed_offline_sources(self):
+        if not (QA / "gui/artifacts/text/egui").is_dir():
+            self.skipTest("requires reconstructed GUI sources")
+        with tempfile.TemporaryDirectory() as temp, patch.object(sys, "path", sys.path[:]):
+            root = Path(temp)
+            warm, gui, _ = msi_subject.stage(root)
+            env = dict(os.environ, PATH=str(ROOT / "artifacts/rust/toolchain/bin") + os.pathsep + os.environ["PATH"],
+                       CARGO_HOME=str(root / "empty"), CARGO_TARGET_DIR=str(root / "target"), CARGO_NET_OFFLINE="true")
+            for target in warm.TARGETS:
+                with self.subTest(target=target):
+                    expected = warm.feature_rows(gui / "Cargo.toml", target, env)
+                    self.assertIn("serde-saphyr", {row[0] for row in expected})
+                    standard = {"nativeCompiler": "pinned", "selectedFeatureRows": len(expected)}
+                    actual = msi_subject.checked_features(warm, gui, target, env, standard, "pinned")
+                    self.assertEqual(expected, actual)
+                    self.assertEqual(env["CARGO_HOME"], str(root / "empty"))
+                    with patch.object(warm, "canonical_feature_rows", return_value=expected[:-1]):
+                        with self.assertRaisesRegex(ValueError, "feature selections"):
+                            msi_subject.checked_features(warm, gui, target, env, standard, "pinned")
 
     def test_reviewed_patch_changes_only_the_private_launcher(self):
         original = QA / "gui/src/windows_launcher.rs"

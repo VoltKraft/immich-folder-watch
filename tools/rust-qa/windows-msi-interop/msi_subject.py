@@ -25,6 +25,14 @@ def stage(work, wpf_primary=False):
     return warm, gui, original
 
 
+def checked_features(warm, gui, target, env, standard, version):
+    rows = warm.feature_rows(gui / "Cargo.toml", target, env)
+    if (standard["nativeCompiler"] != version or rows != warm.canonical_feature_rows(gui, target, env)
+            or len(rows) != standard["selectedFeatureRows"]):
+        raise ValueError("The native compiler or normal/build feature selections differ from the ordinary GUI")
+    return rows
+
+
 def build(target, work, out, base, ordinary_gui, inventory, *, wpf_primary=False):
     warm, gui, original = stage(work, wpf_primary)
     paired = base["pairedBuild"]
@@ -44,10 +52,7 @@ def build(target, work, out, base, ordinary_gui, inventory, *, wpf_primary=False
             or standard["baseFonts"] != {p.name: sha(p) for p in sorted((ROOT / "rust/assets/fonts").glob("*.ttf"))}
             or standard["fallbackFonts"] != {name: data["sha256"] for name, data in approved["fonts"].items()}):
         raise ValueError("The compiled text sources or licensed fonts differ from the ordinary retained GUI")
-    rows = warm.feature_rows(gui / "Cargo.toml", target, env)
-    if (standard["nativeCompiler"] != version or rows != warm.feature_rows(warm.GUI / "Cargo.toml", target, env)
-            or len(rows) != standard["selectedFeatureRows"]):
-        raise ValueError("The native compiler or normal/build feature selections differ from the ordinary GUI")
+    rows = checked_features(warm, gui, target, env, standard, version)
     with (out / "compiler.jsonl").open("xb") as log:
         subprocess.run(["cargo", "build", "--release", "--frozen", "--message-format=json-render-diagnostics"],
                        cwd=gui, env=env, stdout=log, check=True)
