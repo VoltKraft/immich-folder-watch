@@ -103,8 +103,9 @@ uploads open until investigated.
    build](wix-edited-texts.md#native-build), product binding and capture
    on a licensed host before relying on it. All three are pending.
    Keep the [hosted comparison](wix-sdk-notices.md#hosted-comment-comparison)
-   with its original TAR and the separate [diagram experiment](wix-mask-review.md)
-   distinct from the edited ZIP.
+   separate. It derives the edited ZIP from the full TAR and uses the
+   corrected configuration. Check the [remaining declarations](wix-mask-review.md)
+   and record whether the recipient prepared or received the ZIP.
    Keep the MS-RL sources and notices for distributed WiX code separate
    from the [AGPL build and installation materials](wix-operator-e2845a6c.md#two-different-source-obligations).
 3. Match each binary with the [preferred editable sources, changes,

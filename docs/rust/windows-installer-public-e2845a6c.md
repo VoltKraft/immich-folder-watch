@@ -40,7 +40,7 @@ Use the [public observer](../../tools/rust-qa/prototype/offline/windows/public_p
 at `d5bf5ceaab7a69d464d5cd0e4a97841bb3cbb0a2` for the payload
 and MSI build inputs. Before disconnecting, stage the [two evidence
 readers](recipient-record-e2845a6c.md#stage-the-evidence-readers) from
-`3bec7a73` separately for capture and review. Keep the two checkouts separate.
+`9d516c65` separately for capture and review. Keep the two checkouts separate.
 The earlier `e14886e9` launcher used another work path and cannot
 supply these compiler records. Use Python 3.13 and keep the original
 downloads separate. The outer ZIP also needs a standalone Linux Node.js
@@ -89,7 +89,8 @@ For native MSI binding, prepare the following **before disconnecting**.
    Use the specified SDK observer and its own work directory. For
    [selected inputs](wix-sdk-selected.md#while-connected) use `ef8ff37a`.
    For [edited inputs](wix-edited-texts.md#before-disconnection) use
-   `3bec7a73` and a separately authorized edited ZIP. Defer the
+   `9d516c65` and the verified edited ZIP. The [preparation host](wix-edited-texts.md#operator-preparation)
+   can generate it offline from authorized Git inputs. Defer the
    one-commit pack and public record assembly until offline.
    For [whole TAR inputs](wix-sdk-offline-e2845a6c.md#prepare-private-inputs)
    stage only the verified recipes and media while online. The product

@@ -49,7 +49,7 @@ and rights for this material or use an independently qualified omission.
 This conclusion concerns reliance on that permission. It does not
 establish the origin or copyright status of any individual API value.
 
-In the additional Linux trial only, omit the diagram and key at lines
+In the initial standalone Linux trial omit the diagram and key at lines
 38–48 and all 29 table rows above. Keep the source URL, heading,
 header references, other attribution, XML delimiters, line endings
 and all code. The earlier PatchInterop.cs edit is also active.
@@ -57,10 +57,15 @@ Both Python versions reproduced the [managed control](wix-header-comments.md#rep
 including 25 unchanged assemblies, 396 verified DTF messages and
 33 common CLI files. This trial used the restored resource. Compiler
 warnings remained. No source ZIP, product, hosted build or historical
-record changed. The current [edited archive](wix-edited-texts.md)
-still contains the diagram and tables. Check rights before any delivery.
-A further revision would need its own change record, source pins, terms,
-native checks and independent reconstruction.
+record changed in that trial.
+
+The subsequent [edited archive](wix-edited-texts.md) at `9d516c65`
+integrates this omission alongside both earlier edits. It keeps all
+eight other reviewed rows, including the three identical definitions.
+Review their scope, the remaining declarations and all earlier copies
+separately. Its [Windows diagnostic](wix-sdk-notices.md#hosted-comment-comparison)
+recreates the historical message resource. The independent recipient
+comparison and actual source delivery remain open.
 
 ## Repeat privately
 

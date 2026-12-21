@@ -44,7 +44,10 @@ header comments in either installed product.
 
 For a private comparison without staging those 54 comments on the
 build host use the [edited source archive](wix-edited-texts.md).
-Native compilation from that ZIP remains pending. The [hosted Windows
+The [three-file diagnostic](wix-sdk-notices.md#results-at-9d516c65)
+recreated that archive on the build host from unedited sources and
+matched all six pairs. The host had access to the original comments.
+The [earlier Windows
 comparison](wix-sdk-notices.md#results-at-8d719ad9) verified identical
 objects per target after applying the same two edits to staged originals.
 It used a different source route and the corrected configuration.

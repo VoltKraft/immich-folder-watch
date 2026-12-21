@@ -14,9 +14,22 @@ of the original product sources. Check that a recipient can acquire
 and use all required inputs with ordinary permissions. A matching
 compiler output alone cannot establish access to editable sources,
 installation information or the right to provide them. The
-[additional source trial](wix-mask-review.md) preserves attribution
-while omitting a diagram and tables. Neither previously prepared
-source selection contains that further edit.
+[third edit](wix-mask-review.md) preserves attribution while omitting
+the diagram, key and tables. Record the route separately.
+
+- If the recipient [creates the ZIP](wix-edited-texts.md#operator-preparation),
+  record the public revisions, actual fetch and offline transformation.
+  This requires access to the unedited originals on the preparation host.
+- If an operator supplies it, retain the delivered bytes, complete terms,
+  dated changes, notices, location and access period. Check any earlier
+  unedited delivery independently. An internal Git rehearsal cannot
+  establish what accompanied a download.
+- For both routes retain the separately acquired icon, source and
+  reference notices and the [SDK supplement](recipient-sdk-e2845a6c.md).
+  Compare the locally built SDK, product and installation materials
+  with the exact distributed revision. Keep the corrected configuration
+  diagnostics outside this comparison. A later recipe or upstream
+  link alone cannot demonstrate fulfillment of a past source obligation.
 
 Use the [operator worksheet](operator-inventory.md#complete-a-private-working-copy)
 to distinguish workflow revisions from actual package sources. Check

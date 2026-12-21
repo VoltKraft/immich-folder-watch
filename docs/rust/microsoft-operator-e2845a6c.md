@@ -8,14 +8,17 @@ from host entitlement, previous builds and the rights to convey QA tools.
 
 Review [Microsoft header comments in two WiX sources](wix-header-comments.md)
 before supplying source copies. A [private edited selection](wix-edited-texts.md)
-omits all 54 reviewed comments before the build host receives the files.
-The [hosted diagnostic](wix-sdk-notices.md#hosted-comment-comparison)
-compares the two edits using the full TAR. The [additional diagram
-and constant review](wix-mask-review.md) applies to both source selections.
+omits 54 ordinary comments, the [diagram, key and table rows](wix-mask-review.md).
+An offline guest can use this selection without receiving the original
+texts. Both
+[hosted diagnostics](wix-sdk-notices.md#hosted-comment-comparison)
+acquire the full TAR to recreate the selection. Count those acquisitions
+even for the reduced SDK. Only the full layout stages the five merge
+and validation inputs. Neither job grants redistribution rights.
 The [local object check](wix-header-comments.md#local-windows-object-comparison),
-native build from the edited selection, actual access and rights to
-the remaining materials still require separate evidence. Preserve the
-original record of any earlier deliveries.
+historical disconnected build, actual receipt and rights to the
+remaining definitions, messages and icon still need separate evidence.
+Preserve the original record of earlier deliveries.
 
 The [direct reconstruction](recipient-direct-e2845a6c.md#operator-decisions)
 authenticated the complete Windows .NET 10.0.401 ZIP and matched all
@@ -394,13 +397,14 @@ and [Windows SDK terms](wix-microsoft.md#windows-sdk-and-visual-studio-rights)
 reproduced both recorded document hashes. The [Actions supplement](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features#actions)
 limits access to development and testing, one licensed user per VM at
 a time and excludes remote desktop use. It identifies no Enterprise
-assignment. The separate General and Enterprise Cloud product pages
-linked from [GitHub Customer Terms](https://github.com/customer-terms)
-again returned HTTP 500 on December 21 UTC. The [change history](https://github.com/customer-terms/updates)
-identifies the separate Microsoft purchase route in the October 2024
-Enterprise Cloud and March 2025 General Terms updates. Match each job
-to the account's purchase route and agreement in force at the time.
-These summaries cannot establish an operator's entitlement.
+assignment. The [English contract recheck](wix-host-rights.md#public-agreement-texts)
+recovered the General Terms and Enterprise Cloud terms on December 21.
+Both exclude Microsoft purchases. Enterprise Cloud section 4 refers
+third-party product use to publisher terms. Retain the operator's
+accepted documents and evidence covering the actual installation.
+Verify posting and repository contribution rights separately for
+materials supplied through GitHub. Neither a public fetch nor matching
+compiler versions establish those rights.
 
 Record the operator, period, users, host and permitted activities for
 each job family above under the [applicable agreement](wix-host-rights.md#choose-the-agreement-for-the-hosted-jobs).

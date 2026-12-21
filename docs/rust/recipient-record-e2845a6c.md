@@ -39,7 +39,7 @@ review outside Git and CI. Check authorization before any transfer.
 ## Stage the evidence readers
 
 Before disconnecting, start in a separate verified LF checkout at
-`3bec7a73d7ad5e2d6446f048503bd66660605cee`. Use Bash, GNU coreutils and
+`9d516c65c92957126e183276ad77702cf0f042d1`. Use Bash, GNU coreutils and
 Python 3.12 or 3.13. No product files or SDK inputs are needed.
 
 ```bash
@@ -49,7 +49,7 @@ qa=tools/rust-qa/prototype/offline
 readers=$(mktemp -d)
 sha256sum --strict -c - <<'SUMS'
 8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  LICENSE
-a14bc6062368e4733a1cfad6494f09cfa3cfb1fadb7a4d80bbf83774e7c75a2a  tools/rust-qa/prototype/offline/recipient_sdk.py
+e19307bbd7ae87bc42c4a2cc1af7f3649eb035f2ebad13ff4a1aab2a3d279f65  tools/rust-qa/prototype/offline/recipient_sdk.py
 341f608d0c469092654e6d2193a4cd0fd4b6117cb018ae41eac185829ea98514  tools/rust-qa/prototype/offline/recipient_record.py
 SUMS
 python3 -IB "$qa/test_recipient_record.py"
@@ -58,7 +58,7 @@ cp LICENSE "$qa"/{recipient_sdk,recipient_record}.py "$readers/"
 printf '%s\n' "$readers"
 ```
 
-Expect 31 record and 22 SDK tests to pass. Retain the printed absolute
+Expect 31 record and 24 SDK tests to pass. Retain the printed absolute
 directory as `readers`. Keep it separate from public inputs and SDK
 files. Use the same verified readers for capture and operator review.
 
@@ -80,7 +80,7 @@ Use Python 3.12 or 3.13. Verify the standalone observer against the
 reviewed copy obtained separately. Use observer commit
 `d5bf5ceaab7a69d464d5cd0e4a97841bb3cbb0a2` for the public preparation
 only. Before disconnecting, stage the evidence reader and tests from
-`3bec7a73d7ad5e2d6446f048503bd66660605cee` separately. Use this newer
+`9d516c65c92957126e183276ad77702cf0f042d1` separately. Use this newer
 reader on both hosts for capture and review. Require `recipient_record.py` SHA-256
 `341f608d0c469092654e6d2193a4cd0fd4b6117cb018ae41eac185829ea98514`.
 When moving the reader separately, keep the project `LICENSE` beside

@@ -1,5 +1,36 @@
 # Project Status
 
+## WiX source delivery and Windows diagnostics at 9d516c65
+
+The [edited selection](rust/wix-edited-texts.md) now removes an access
+mask diagram, its key and 29 table rows alongside 54 ordinary comments.
+An anonymous Git rehearsal recovered it offline from 1,028 original
+texts. [Both hosted jobs](rust/wix-sdk-notices.md#results-at-9d516c65)
+recreated the same ZIP from the complete TAR. The 193 and 179 normalized
+files matched the previous corrected layouts. All six DUtil object
+pairs matched within their jobs. Intermediate object hashes differed
+across jobs for unknown reasons. The reduced job reproduced synthetic
+x64 and ARM64 MSI files twice each. Only two JSON files left each job.
+
+The [contract review](rust/wix-host-rights.md#public-agreement-texts)
+recovered both GitHub documents. The [six additional reports](rust/operator-inventory.md#check-the-wix-reports)
+have a separate worksheet. Account and publisher grants, prior WiX
+coverage, actual source availability and any corrective delivery remain
+open. Check the remaining API definitions, DTF messages and icon before
+supplying materials. The [independent recipient](rust/recipient-sdk-e2845a6c.md)
+still needs an authorized disconnected Windows rebuild of the historical
+SDK and product. Windows x64 and GNOME acceptance are pending. No
+product, release or distribution approval changed.
+
+Python 3.12 and 3.13 each ran 764 MSI, 495 offline (six skipped) and
+11 pxfm tests. Windows tooling ran 298 (three skipped), workflow checks
+35 and portable checks 29. Temporary space and namespace failures passed
+on repeat in a fresh isolated namespace. All three SDK preparations
+and 24 modeled comparisons passed. Both Linux managed builds matched
+26 outputs, five binding groups and 161 layout paths with warnings.
+The Cloud environment check passed. The complete Rust suite was last
+run at `d680cefc` below.
+
 ## Windows WiX edits and Linux source review through d680cefc
 
 [Both Windows diagnostics](rust/wix-sdk-notices.md#results-at-8d719ad9)
@@ -14,7 +45,7 @@ five Windows headers and identified a diagram attributed to Microsoft.
 The default Learn document terms do not establish permission for
 distribution of a modified illustration. Omitting the diagram and tables
 in a separate Linux build preserved the managed comparison. The earlier
-edited ZIP retains these materials. Native compilation from that ZIP,
+edited ZIP at `3bec7a73` retains these materials. Native compilation from that ZIP,
 product binding, independent delivery and reconstruction, operator rights,
 local Windows x64 and GNOME acceptance remain open. No release approval.
 

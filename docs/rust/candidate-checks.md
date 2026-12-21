@@ -51,11 +51,12 @@ before disconnection. Build the SDK once and pass that same output to
 [Stage evidence readers](recipient-record-e2845a6c.md#stage-the-evidence-readers)
 before disconnection. Record the actual source route, including any
 [edited texts](wix-edited-texts.md). Review matching raw packs even
-when the effective source digest differs. Native qualification of
-the edited route and independent acquisition remain pending. Check
-the [other header references and diagram](wix-mask-review.md) before
-any transfer. Use [the hosted records](wix-sdk-notices.md#hosted-comment-comparison)
-only for the full TAR diagnostic.
+when the effective source digest differs. The disconnected historical SDK and
+independent acquisition remain pending. Record the ZIP origin and
+check the [remaining references and earlier diagram copies](wix-mask-review.md)
+before any transfer. Use [the hosted records](wix-sdk-notices.md#hosted-comment-comparison)
+only for the corrected diagnostic builds. Both recreate the edited ZIP
+from the full TAR.
 Use the [strict import check](linux-public-e2845a6c.md#check-a-rebuilt-flatpak-without-the-actions-archives)
 for the rebuilt Linux files. Check [Linux run 1](candidate-access-e2845a6c.md#bundled-sources-in-linux-run-1)
 as a mixed download.

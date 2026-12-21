@@ -34,7 +34,7 @@ checkout and working directory remain unchanged.
 | `linux-packages` | Whole TAR, managed Linux check | Six packages and both MSBuild 17.3.2 packages beside `inputs` |
 
 Obtain the reader from the LF checkout of `rewrite/rust` at
-`3bec7a73d7ad5e2d6446f048503bd66660605cee`. Keep this copy separate
+`9d516c65c92957126e183276ad77702cf0f042d1`. Keep this copy separate
 from the older SDK observer. Run the first block at that checkout's
 root. Retain the printed directory as `reader` across disconnection.
 
@@ -47,7 +47,7 @@ reader=$(mktemp -d)
 cp LICENSE "$m/wix_reference_terms.py" "$reader/"
 (cd "$reader" && sha256sum --strict -c - <<'SUMS'
 8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  LICENSE
-081619ed6965281052530f7ad691b2cd97dda634c79a92041f0bd337382837fe  wix_reference_terms.py
+b9aace9317827d40362307f9ce64ff3240cd7d84694ffab8d1882688169f7472  wix_reference_terms.py
 SUMS
 )
 printf '%s\n' "$reader"

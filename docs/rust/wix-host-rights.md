@@ -404,8 +404,8 @@ this question open.
    agreement. Check the [Actions supplement](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features#actions)
    for each route. It expressly includes Microsoft volume licensing
    agreements among the possible main agreements.
-   The separate General Terms and Enterprise Cloud product pages could
-   not be retrieved for this check. Use the actual accepted copies.
+   The [December 21 recheck](#public-agreement-texts) recovered both
+   previously inaccessible pages. Use the actual accepted copies.
 2. **Only for the Microsoft Customer Agreement route**, the [GitHub
    Offerings entry](https://www.microsoft.com/licensing/terms/productoffering/GitHubEnterprise/MCA)
    lists GitHub Enterprise as a prerequisite to purchasing GitHub
@@ -1030,3 +1030,92 @@ both be met, withhold that distribution and resolve the grant or remove
 the contribution. Record a written basis for any exception relied upon.
 An empty importer list, a successful link or an SPDX marker cannot
 substitute for this decision.
+
+## Public agreement texts
+
+On 2026-12-21 the two previously unavailable English pages returned
+HTTP 200 using Python. A separate curl attempt still returned HTTP 500.
+These findings narrow the questions for each hosted job. Record the
+actual contracting entity, plan, order, effective versions and any
+separate authorizations. A public repository does not identify the plan.
+
+| Applicable route | What to verify |
+| --- | --- |
+| Direct GitHub Customer Agreement | [General Terms](https://github.com/customer-terms/general-terms?locale=en-US), March 2025, sections 1.1–1.5, 1.10, 1.12, 10.3 and definitions. Verify the ordered products, internal purpose, term, individual assignments, sharing and reassignment history. Product-specific terms have priority for that product. The defined Software concerns Enterprise Server. Do not treat this as permission to transfer the runner or its tools. |
+| Enterprise Cloud under those or applicable legacy terms | [Enterprise Cloud terms](https://github.com/customer-terms/github-enterprise-cloud-product-specific-terms?locale=en-US), October 2024, sections 1–4. Check rights for third-party content, public use through service features, incidental copies by GitHub and contributions under the repository license. Section 4 directs non-GitHub product use to the applicable publisher terms. Obtain evidence of coverage for the specific Visual Studio installation. |
+| Microsoft purchase | Both introductions expressly exclude this route. Use the [Microsoft agreement checks](#choose-the-agreement-for-the-hosted-jobs) and the Actions terms applicable to the order. |
+| Account governed by the [Terms of Service](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#d-user-generated-content) | April 27, 2026, D.1 and D.3–8. Check permission to post, allow hosting and service use including public forks, and contribute under the repository license unless separately agreed. Lawful public access does not settle third-party republication rights. |
+
+Review the [Actions terms](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features#actions),
+August 27, 2026, together with the applicable main agreement. Record
+the development or test purpose, one licensed user at a time per VM
+and absence of remote desktop use. The authorized developer provision
+there names Apple software. It cannot establish an equivalent Microsoft
+grant. Retain the provider coverage or assignment identified in the
+[host review](#choose-the-agreement-for-the-hosted-jobs).
+
+For the current diagnostic, distinguish checked-in project recipes,
+third-party inputs acquired on the guest and the two JSON outputs.
+Review the exact channel for every earlier installer or SDK transfer.
+Do not assume that uploading upstream sources or a third-party tool as
+a project contribution is authorized. Verify the separate [WiX and
+product source requirements](wix-operator-e2845a6c.md#two-different-source-obligations)
+even when a recipient can obtain the same bytes independently.
+
+### Repeat the text comparison
+
+Use Bash, GNU coreutils, Python 3.12 or 3.13 and public HTTPS on Linux.
+Use private temporary storage. Both interpreters matched the 193 and
+60 text fragments on December 21. Compare the page versions and read
+the applicable sections. If the website changes, review the actual
+documents before updating any comparison. The hashes cover stripped
+nonempty HTML text fragments inside `main` excluding scripts, in order
+with LF, including page headings. They do not authenticate an order.
+
+```bash
+set -euo pipefail
+umask 077
+terms=$(mktemp -d)
+python3 -IB - "$terms" <<'PY'
+from html.parser import HTMLParser
+from pathlib import Path
+import sys
+from urllib.request import urlopen
+
+class Reader(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.parts = []
+        self.main = self.script = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ('main', 'script'):
+            setattr(self, tag, True)
+
+    def handle_endtag(self, tag):
+        if tag in ('main', 'script'):
+            setattr(self, tag, False)
+
+    def handle_data(self, data):
+        if self.main and not self.script and data.strip():
+            self.parts.append(data.strip())
+
+for page in ('general-terms', 'github-enterprise-cloud-product-specific-terms'):
+    url = 'https://github.com/customer-terms/' + page
+    path = Path(sys.argv[1]) / (page + '.html')
+    with urlopen(url + '?locale=en-US', timeout=45) as response:
+        if response.url not in (url, url + '?locale=en-US') or response.status != 200:
+            raise ValueError('Check hosted terms location')
+        path.write_bytes(response.read())
+    reader = Reader()
+    reader.feed(path.read_text(encoding='utf-8'))
+    reader.close()
+    print(path.name, len(reader.parts), reader.parts[-1])
+    path.with_suffix('.txt').write_bytes(('\n'.join(reader.parts) + '\n').encode())
+PY
+(cd "$terms" && sha256sum --strict -c - <<'SUMS'
+7fccf6c5265dfde5f0c3a61b30d51698744301db5b6a15abe01da74cd48595af  general-terms.txt
+d89ff5fcf7da40cd8c3d9e647dfbd89854c0d51d238211cc6fe7a5dd7e604cd6  github-enterprise-cloud-product-specific-terms.txt
+SUMS
+)
+```

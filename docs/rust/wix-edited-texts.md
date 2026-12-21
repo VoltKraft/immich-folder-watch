@@ -1,17 +1,29 @@
-# WiX 6.0.2 with two source edits before the build
+# WiX 6.0.2 with three source edits before the build
 
-**Private Linux comparison passed. No transfer, independent receipt,
-native SDK build or product binding was tested from this ZIP.**
+**Linux comparison and both corrected [Windows diagnostics](wix-sdk-notices.md#results-at-9d516c65)
+passed. Independent receipt, disconnected historical SDK compilation
+and product binding from this ZIP remain untested.**
 Keep the original `e2845a6c` products, receipts and sources unchanged.
-Use the LF checkout `3bec7a73d7ad5e2d6446f048503bd66660605cee` for
+Use the LF checkout `9d516c65c92957126e183276ad77702cf0f042d1` for
 the additional readers. Use Linux x64, Bash, Python 3.12 or 3.13, GNU
 coreutils, Git, Info-ZIP, tar and a private filesystem with hard links.
 
 ## Operator preparation
 
+**Self-preparation is also possible.** If authorized to acquire and
+process the original texts, the recipient can run this step on a separate
+preparation host. Stage both LF checkouts before disconnecting. Use
+`324dd26d` for the linked Git procedure, then switch to `9d516c65`
+for the edit. Keep the complete recipe list, including the files under
+`platform-logs` and `windows-imports`. Preserve each checkout's license.
+Record who obtained each input, the revision, URL, date and terms.
+Keep both original ZIPs off the disconnected build guest. If only an
+edited copy is authorized, obtain that exact copy through an authorized
+channel and start at [Before disconnection](#before-disconnection).
+
 Use a fresh private directory. Set `texts` to the absolute path of
 `texts.zip` from the [original Git procedure](wix-selected-texts.md#acquire-selected-originals-directly-from-git)
-with `profile=texts`. Only the operator needs that archive. From the
+with `profile=texts`. Only the preparation step needs that archive. From the
 verified checkout root run the [producer](../../tools/rust-qa/prototype/msi/wix_edited_texts.py)
 offline.
 
@@ -23,17 +35,29 @@ out=$(mktemp -d)
 echo "1c4cdea2f957c260a0224ca4969cc0220332911d886b13bec1be1380670cf00e  $texts" | sha256sum --strict -c -
 python3 -IB -m unittest discover -s "$m" -p test_wix_edited_texts.py
 python3 -IB "$m/wix_edited_texts.py" "$texts" "$out/texts-edited.zip" > "$out/preparation.json"
-echo "bc26c820bb34fd64ece062e86c3c75796a9cee4964a833fbe6a6640d95118569  $out/texts-edited.zip" | sha256sum --strict -c -
+echo "95bf699b541f2af1b78152db076ff74cbaee9d53a6ad312fb806b53ed8b402d7  $out/texts-edited.zip" | sha256sum --strict -c -
 printf '%s\n' "$out"
 ```
 
-Both interpreters passed three tests and reproduced the 1,034 entries.
+Both interpreters passed four tests and reproduced the 1,034 entries.
+On December 21 an additional isolated run fetched both project revisions,
+the .NET MIT text and 1,028 WiX texts (1,025 distinct Git blobs) using
+public HTTPS without an account. Offline recovery and editing matched
+the ZIP above and `preparation.json` SHA-256
+`db8b3e371b36f960d12fb4694c44091a2c3f8f916f7658397a299a1800ac0238`.
+It required neither an operator archive nor the WiX TAR. This internal
+rehearsal says nothing about a specific recipient's earlier access.
 
-- Of 1,028 WiX texts, 1,026 remain identical. The [two edits](wix-header-comments.md)
+- Of 1,028 WiX texts, 1,025 remain identical. The [two header edits](wix-header-comments.md)
   remove 51 ordinary comments in PatchInterop.cs and three in locutil.cpp.
   The 49 distinct omitted comment bodies did not recur as complete
   trimmed `//` comments in the 1,032 texts checked. Attribution, line
   breaks, declarations, MS-RL and OSMFEULA.txt remain.
+- In LockPermissionsSymbol.cs omit 11 lines of the [access mask
+  diagram and key](wix-mask-review.md) and all 29 table rows. Keep the
+  attribution URL on line 36, XML delimiters and declarations. Record
+  both sets of original line numbers. The ZIP at `3bec7a73` retains
+  the diagram and needs its own checkout and separate assessment.
 - Keep the three adapted texts (generator, properties, corrected
   configuration), SimpleJson notice, dated `selection.json` with line
   numbers and both file hashes, and `SHA256SUMS`. The historical build
@@ -43,9 +67,9 @@ Both interpreters passed three tests and reproduced the 1,034 entries.
   uses a separately acquired icon and recreates the historical resource
   with its [invalid offsets](wix-sdk-selected.md#what-the-comparison-establishes).
   Never load it to validate messages. Compared with the original TAR,
-  1,027 of 1,029 build paths have unchanged hashes. Two have the recorded
+  1,026 of 1,029 build paths have unchanged hashes. Three have the recorded
   edits. The member map has SHA-256
-  `f665ab5fdbad4964292a520aaea7a71e37ea0fe265f7e6976aa8cf51273a53ec`.
+  `cd28cae3715b7c4c47af574ca7ed61694a8165cf9c586c22bcc94c345bb047cd`.
 
 Keep these materials private. Any proposed delivery needs separate
 review of [WiX source and reciprocal terms](wix-operator-e2845a6c.md#two-different-source-obligations),
@@ -57,10 +81,9 @@ does not establish delivery of [matching product sources](source-duties-e2845a6c
 or settle earlier transfers of tools, unedited sources or binaries.
 
 The [hosted diagnostic](wix-sdk-notices.md#hosted-comment-comparison)
-tests the two edits in a separate configuration using the original TAR.
-The [access mask experiment](wix-mask-review.md) is an additional
-Linux comparison only. This ZIP retains the diagram and tables. Review
-those and the fallback definitions before relying on this selection.
+recreates this same ZIP from the complete TAR and a reference package.
+It corrects the configuration credit. The [earlier Linux experiment](wix-mask-review.md)
+also changed the DTF resource. Neither route is the offline product recipe.
 
 ## Before disconnection
 
@@ -94,11 +117,11 @@ set -euo pipefail
 umask 077
 m=tools/rust-qa/prototype/msi
 test -s "$area/terms/framework-MIT.txt"
-echo "bc26c820bb34fd64ece062e86c3c75796a9cee4964a833fbe6a6640d95118569  $edited" | sha256sum --strict -c -
+echo "95bf699b541f2af1b78152db076ff74cbaee9d53a6ad312fb806b53ed8b402d7  $edited" | sha256sum --strict -c -
 echo "c9362f7900073ea3c9831a36e040575d1704c58735600c3a1982d3ae09d594ca  $kit/project.pack" | sha256sum --strict -c -
 echo "141e7f84586d0fcf987560ed5d5aa5985caa4316d63886998d9c4c807509ad58  $work/stub.ico" | sha256sum --strict -c -
 cp LICENSE "$kit/project.pack" "$m"/{recipient_msi.py,wix_sources.py,wix_sdk_offline.py,wix_sdk_selected.py,wix_sdk_linux.patch} "$area/"
-echo "a3ea221cc5763dfcae15e529ce305bb1c6688baf8a8a584b1ccc5d957558d60e  $area/wix_sdk_selected.py" | sha256sum --strict -c -
+echo "c0d72259cdd90e11c35dca4d4de7d03a034bee360c6afb97123e2c6c6dbde344  $area/wix_sdk_selected.py" | sha256sum --strict -c -
 python3 -IB -m unittest discover -s "$m" -p test_wix_sdk_selected.py
 cd "$area"
 mkdir inputs
@@ -147,22 +170,22 @@ sha256sum preview.json managed.json
 On December 21 both Python versions matched the 113 preview entries,
 26 managed outputs, five binding groups and 161 of 179 SDK paths in
 isolated Linux builds without either original source archive. Compiler
-warnings remained. The six native programs at 18 paths remain untested.
+warnings remained. The Linux run excludes six native programs at 18 paths.
 Check the member map above if host compression changes the effective
 TAR digest. Account for every difference.
 
 | Local record | SHA-256 |
 | --- | --- |
-| Preview | `a8f378a78dad834970517d2f9a391fe35cafb8394dd04d6eaf7d08cf7af3175c` |
-| Managed comparison | `50cb95ba59a806b384bb88eef4d48db5a1809cdcfeec163a601c1e8d9938297c` |
+| Preview | `0934e8e5ebdb1019237ac0fd3346dfee7797e6666752bb3c0189a962901c1b25` |
+| Managed comparison | `e70166cfc4450b17dd2c0d7b57ecca04293a2c3bb26c4adb38e026c51d620d52` |
 
-The private reports in `IFW-3bec7a73-edited-checks.zip` have archive
+For the earlier two-file edit only, the private reports in `IFW-3bec7a73-edited-checks.zip` have archive
 SHA-256 `b76735cada4da6e6652195e3c954517b7d7ac97af72ed442e2b2f15a3f3d22e2`.
 They contain no SDK, source archive or recipient attestation.
 
 ## Native build
 
-**Not run.** Use the [licensed disconnected VM and same prerequisites](wix-sdk-selected.md#local-windows-comparison)
+**Disconnected historical SDK and MSI binding not run.** Use the [licensed disconnected VM and same prerequisites](wix-sdk-selected.md#local-windows-comparison)
 with the edited inputs and reader. Perform the [guest checks and
 preview](recipient-sdk-e2845a6c.md#capture-after-a-fresh-native-build)
 with `$route = 'edited'`. Use the same PowerShell session and roots.
@@ -174,14 +197,14 @@ $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = '1'
 $env:DOTNET_NOLOGO = '1'
 if ((Get-Command dotnet.exe -CommandType Application | Select-Object -First 1).Source -ne (Join-Path $dotnet 'dotnet.exe')) { throw 'Different x64 .NET root' }
-if ((Get-FileHash wix_sdk_selected.py).Hash -ne 'a3ea221cc5763dfcae15e529ce305bb1c6688baf8a8a584b1ccc5d957558d60e') { throw 'Different observer' }
+if ((Get-FileHash wix_sdk_selected.py).Hash -ne 'c0d72259cdd90e11c35dca4d4de7d03a034bee360c6afb97123e2c6c6dbde344') { throw 'Different observer' }
 py -3.13 -IB wix_sdk_selected.py project.pack inputs $dotnet --edited --build $vs sdk > edited.json
 if ($LASTEXITCODE) { throw 'Subset SDK comparison failed' }
 $r = Get-Content -Raw edited.json | ConvertFrom-Json -AsHashtable
 $s = Get-Content -Raw sdk/sdk.json | ConvertFrom-Json -AsHashtable
 $sdk = (Resolve-Path sdk/private.nupkg).Path
 if (!$r.sdkBuilt -or !$r.historicalPreviewMatched -or $r.productMsiBuilt -or $r.distributionApproved -or
-    $r.editedTextsSha256 -ne 'bc26c820bb34fd64ece062e86c3c75796a9cee4964a833fbe6a6640d95118569' -or
+    $r.editedTextsSha256 -ne '95bf699b541f2af1b78152db076ff74cbaee9d53a6ad312fb806b53ed8b402d7' -or
     $s.sourceSha256 -ne $r.inputs['wix.tar.gz'] -or $s.sourceSha256 -eq $r.originalReferenceSha256 -or
     $s.package.files.Count -ne 179 -or $s.binding.compilerFiles -ne 34 -or
     (Get-FileHash $sdk).Hash -ne '2e82a559aa68abc79d296e0640f0c284ca95f887e24b5356b80d9a4e451e9ce0') { throw 'Different SDK or provenance' }

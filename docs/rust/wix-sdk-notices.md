@@ -214,6 +214,47 @@ This tests the source transformation and corrected configuration.
 The two networked jobs do not demonstrate independent acquisition,
 rights to earlier downloads or an authorized local product build.
 
+### Results at 9d516c65
+
+[Both Windows jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50808484286)
+passed on December 21. Use the LF checkout
+`9d516c65c92957126e183276ad77702cf0f042d1` to verify these two receipts.
+Each ZIP contained only `host.json` and `sdk.json`. Both downloads
+matched GitHub's digests.
+
+| Layout | Job ID | Artifact ID | ZIP SHA-256 |
+| --- | --- | --- | --- |
+| Full | 156800215471 | 17441640680 | `1c5e6c4acfa1ec8e4922b5e88efc01484c4322790ce46e2ff7d712606524e9d7` |
+| Reduced | 156800215987 | 17442175762 | `67b4a401e9892140586903af4c6d1a1318860d56d4f400f8cefa6892f75f1192` |
+
+Both produced the [same edited ZIP](wix-edited-texts.md#operator-preparation)
+as the Git rehearsal. The actual compressed input hashes matched
+separate Linux staging runs with Python 3.12 and 3.13.
+
+| Input | Paths | SHA-256 |
+| --- | ---: | --- |
+| Full | 1,034 | `1ca61dcb21bc837876aaf6fcc15ce2c9db44f4f0a4dd72746a80a89db51d63a1` |
+| Reduced | 1,029 | `6aeed3fc46514e2f51179fbb4593847c21b165a9e7d82feac8d68c26c61b5e98` |
+
+All four observed managed outputs matched between jobs. The six
+DUtil object pairs matched within each job and target. As before,
+object hashes differed between jobs. The cause is unverified.
+Both interpreters verified every normalized SDK path and the host
+records against `8d719ad9`. Excluding the source and comparison
+records, only the two raw NuGet pack hashes per job changed.
+The full job stopped before SDK execution. The reduced layout dropped
+14 entries, updated the native dependency list and twice reproduced
+the synthetic x64 and ARM64 MSI hashes per target. The historical
+product reader rejected both reports. No installer was installed.
+
+The private `IFW-9d516c65-wix-edited.zip` contains both original report
+ZIPs, comparisons, Git acquisition summaries, preparation and Linux
+reports and a [six-row worksheet](operator-inventory.md#check-the-wix-reports).
+Archive SHA-256
+`3f469a0a58fd9d6686131e7f42d064d873405ae2835d3ba3384c9df822dd1b31`.
+Keep the reports separate from evidence of [operator rights](wix-host-rights.md#public-agreement-texts)
+and the [independent trial](recipient-sdk-e2845a6c.md).
+
 ### Results at 8d719ad9
 
 Use that checkout for its own receipts. It changed two staged files

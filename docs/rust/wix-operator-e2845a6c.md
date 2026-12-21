@@ -11,14 +11,17 @@ also incurs no maintenance fee. Neither finding resolves previous use.
 
 Review [Microsoft header comments in two WiX sources](wix-header-comments.md)
 before supplying source copies. A [private edited selection](wix-edited-texts.md)
-omits all 54 reviewed comments before the build host receives the files.
-The [hosted diagnostic](wix-sdk-notices.md#hosted-comment-comparison)
-compares the two edits using the full TAR. The [additional diagram
-and constant review](wix-mask-review.md) applies to both source selections.
+omits 54 ordinary comments, the [diagram, key and table rows](wix-mask-review.md).
+An offline guest can use this selection without receiving the original
+texts. Both
+[hosted diagnostics](wix-sdk-notices.md#hosted-comment-comparison)
+acquire the full TAR to recreate the selection. Count those acquisitions
+even for the reduced SDK. Only the full layout stages the five merge
+and validation inputs. Neither job grants redistribution rights.
 The [local object check](wix-header-comments.md#local-windows-object-comparison),
-native build from the edited selection, actual access and rights to
-the remaining materials still require separate evidence. Preserve the
-original record of any earlier deliveries.
+historical disconnected build, actual receipt and rights to the
+remaining definitions, messages and icon still need separate evidence.
+Preserve the original record of earlier deliveries.
 
 The [direct CLI library check](wix-mingw-e2845a6c.md#compare-the-21-support-dlls)
 confirms identical support libraries for the original compiler and

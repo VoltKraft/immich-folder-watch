@@ -52,10 +52,24 @@ to ten distinct hashes.
 
 ## Check the WiX reports
 
-The [later pair at 95b9a891](wix-sdk-notices.md#hosted-repeat-at-95b9a891)
-and [two at 8d719ad9](wix-sdk-notices.md#results-at-8d719ad9)
-add four report-only downloads outside the frozen inventory. Include
-them separately when assessing access and hosted tool use.
+The [later pair at 95b9a891](wix-sdk-notices.md#hosted-repeat-at-95b9a891),
+[two at 8d719ad9](wix-sdk-notices.md#results-at-8d719ad9) and
+[two at 9d516c65](wix-sdk-notices.md#results-at-9d516c65) add six
+report-only downloads outside the frozen inventory. The private
+`wix-reports.tsv` in the last comparison uses the same 22 columns.
+Both Python versions checked the IDs against the 22,484 original rows,
+matched archive sizes and digests to the three run listings, verified
+the two JSON members, host and corrected SDK in each and reproduced
+worksheet SHA-256
+`3216f2a555b4d645aad0a2cddb3371ee6ba616bdc86982d87695d727e462f8a2`.
+
+Keep this supplement separate. Fill the seven [evidence columns](#complete-a-private-working-copy)
+on a private working copy. Review all six full TAR acquisitions and
+the applicable [host agreements](wix-host-rights.md#public-agreement-texts).
+Separate the five additional inputs staged only in full builds from
+the reduced jobs. No software was found inside these six downloads.
+The listed expiry times cannot prove deletion of copies or who had
+access. This supplement covers only these three WiX runs.
 
 All 16 ZIPs across eight runs in the snapshot contained only `host.json` and `sdk.json`.
 This extends the [Visual Studio comparison](wix-vs-inputs.md) to both
