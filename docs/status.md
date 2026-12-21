@@ -1,5 +1,36 @@
 # Project Status
 
+## FireGiant evidence and earlier Linux uploads at 6cea6a85
+
+The [public distribution file](rust/wix-candle-sources.md#firegiant-distribution-comparison)
+compiled against .NET Framework 2.0 reference assemblies reproduced
+the selected instruction operands and method sizes of all three
+`WixDistribution` methods in the historical Candle fixture. The
+WiX 3.11.1 control differed. All six UI graphics, the three vendor
+credit strings and selected UI sources were traced. The public fork
+defaults to 3.14 and postdates both test fixtures. Confirm the exact
+3.11 sources, changes, generated files, dependencies and actual grants
+for each image. Keep the separate Microsoft Candle 2 inquiry open.
+
+The [private access review](rust/assessment-access-e2845a6c.md#linux-replay-packages-missing-from-the-later-inventory)
+identified 14 additional Linux package uploads outside the 21,984-row
+snapshot. All 28 CI download digests match the logged uploads. The
+31 retained report ZIPs were inspected separately. Three corresponding
+source listings predate the package upload confirmations. Actual
+recipient access, source directions, terms and historical delivery
+remain unverified. The API shortfall of 19 remains unexplained.
+
+Python 3.12 and 3.13 reproduced the source report and 14-row table,
+passed 654 MSI and eleven pxfm tests each and ran 449 offline tests
+with six skips each. Python 3.13 ran 298 Windows tooling tests with
+three skips. All 34 workflow and 29 portable tests passed. Cloud check
+passed with existing hyper-util and egui warnings. The offline Linux
+comparison ran the new metadata reader only on historical image data.
+No Windows program, GNOME acceptance or external recipient trial ran.
+The four original packages at `e2845a6c` are unchanged. The
+[acceptance matrix](rust/acceptance.md#acceptance-at-e2845a6c) remains
+open. **No release candidate or distribution approval.**
+
 ## Historical WiX downloads and recipient checks at 7e35ab49
 
 **No release candidate.** The four original packages at `e2845a6c`

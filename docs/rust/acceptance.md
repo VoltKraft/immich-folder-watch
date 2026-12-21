@@ -63,12 +63,13 @@ products. The QA transfer is not a source distribution.
    and [Windows update](wix-update.md) redistribution grants separately.
 2. Record [WiX 6 coverage or exemption](wix-operator-e2845a6c.md#evidence-only-the-operator-can-supply)
    for each relevant period. Resolve [both historical Candle sources](wix-candle-sources.md).
-   Identify the [FireGiant UI action](wix-util-downloads.md#actions-inside-the-historical-test-packages)
-   and confirm the complete sources and terms of all four nested actions.
+   Use the [partial FireGiant source match](wix-candle-sources.md#firegiant-distribution-comparison)
+   and confirm the complete sources and terms of all [four nested actions](wix-util-downloads.md#actions-inside-the-historical-test-packages).
    Keep the MS-RL sources and notices for distributed WiX code separate
    from the [AGPL build and installation materials](wix-operator-e2845a6c.md#two-different-source-obligations).
 3. Match each binary with the [preferred editable sources, changes,
    generators, scripts and notices](source-duties-e2845a6c.md#what-still-needs-to-accompany-the-work).
+   Include the [14 historical Linux uploads](assessment-access-e2845a6c.md#linux-replay-packages-missing-from-the-later-inventory).
    Verify the actual route, dates, costs and equivalent access. A successful
    download today does not prove what accompanied a previous copy.
 4. On independently supplied systems follow the [Linux reconstruction](linux-public-e2845a6c.md#disconnected-ubuntu-vm)

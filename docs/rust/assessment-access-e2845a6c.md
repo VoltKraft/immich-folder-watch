@@ -188,8 +188,8 @@ PYTHON
 The two [shipping Flatpak validation](../../.github/workflows/flatpak-validation.yaml)
 prefixes account for 1,903 validation listings and 1,032 candidates.
 Review separately from the Rust Flatpak. The remaining counts in the
-order above are 570, 107, 62, 55, 44, 31, 19 and 2. Check the 31 Linux
-replay entries against their own input and output records.
+order above are 570, 107, 62, 55, 44, 31, 19 and 2. The [31 Linux replay reports](#linux-replay-packages-missing-from-the-later-inventory)
+led to a separate comparison with earlier package transfers.
 The current Rust upload gates leave the shipping .NET CI workflow
 unchanged.
 
@@ -260,3 +260,71 @@ PYTHON
 
 Both interpreters returned `19 29 8` for the ZIP count, JSON file count
 and number of reports recording a build of an MSI. No program ran.
+
+### Linux replay packages missing from the later inventory
+
+**Add 14 historical uploads to the operator review.** The original
+21,984-row branch snapshot remains intact. These additional IDs bring
+the documented minimum to **21,998**. Do not subtract them from the
+19 unexplained repository entries. The [replay workflow](https://github.com/VoltKraft/immich-folder-watch/blob/9fc690a091947a0984de7756c597c3c0ff07b7ec/.github/workflows/rust-linux-candidate-replay.yaml#L132-L142)
+requested three days of storage for program packages and fourteen days
+for reports. The package uploads occurred on December 12, 2026. All
+14 were already absent from the December 20 snapshot.
+
+On December 21 the seven run endpoints still listed the same 31 report
+IDs, names, sizes and digests. In the 31 ZIPs, 14 sets of checksums,
+14 Flatpak build records and 17 GNOME JSON reports matched the recorded
+revisions and images. None of the 45 members supplies the actual program
+or its sources. We separately read the retained upload and download
+records in 35 job logs, including four unsuccessful GNOME jobs.
+All 14 package IDs were distinct. The uploaded sizes totaled
+719,551,878 bytes. Each of 28 CI downloads matched the upload by
+run, name, ID, size, announced digest and computed SHA-256. This
+establishes CI transfers only. No expired package ZIP was recovered.
+
+| Actual product revision | Package ZIPs | CI downloads | Matching x64 input listing in the separate candidate workflow |
+| --- | ---: | ---: | --- |
+| `cf96c667` control | 7 | 7 | [16625766743](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759256/artifacts/16625766743) |
+| `5d0ff8ae` candidate | 1 | 3 | [16628152739](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49000529839/artifacts/16628152739) |
+| `182d21a4` candidate | 6 | 18 | [16629250490](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16629250490) |
+
+Five later workflow commits still built the same `182d21a4` candidate.
+Use the build record for the product revision. The job name suffix
+identifies the workflow commit. The separate source listings were
+created about 1–19,335 seconds before the corresponding logged package
+upload confirmations. A log timestamp is not a measured availability
+boundary. Verify the package contents, current and prior access, terms,
+actual expiry, source directions, effective availability and recipient
+costs for each copy. No third-party receipt, equivalent access or
+historical correction is established. Keep these old packages outside
+the current acceptance checks.
+
+#### Repeat from private records
+
+Use an offline checkout containing the seven historical workflow
+commits, Git 2.56.1, Bash, GNU coreutils, Info-ZIP and Python 3.12 or
+3.13. Use the verified `review` from [snapshot replay](#replay-the-private-snapshot).
+Set `proof` to the private `IFW-6cea6a85-operator-checks.zip`.
+Verify its SHA-256 against the private handoff. The jobs file contains
+selected artifact records only. For a fresh independent comparison
+obtain the upload and download lines from the job IDs in that file
+with authorized GitHub Actions read access while logs remain available.
+Keep the original reports and observed differences separate.
+
+```bash
+set -euo pipefail
+umask 077
+private=$(mktemp -d)
+unzip -q "$proof" -d "$private"
+(cd "$private" && sha256sum --strict --quiet -c SHA256SUMS)
+replay="$private/replay"
+echo "91765b68c513e4ab0c2938c165750fee2044ce5fe1c14b61351cc8f3ae637c63  $replay/verify31.py" | sha256sum --strict -c -
+python3 -IB "$replay/verify31.py" "$replay/zips" "$replay/reports.tsv" "$replay/jobs.json" \
+  "$review/index/candidate-access.json" "$review/assessment-access.json" "$private/rechecked.tsv"
+cmp "$replay/replay14.tsv" "$private/rechecked.tsv"
+echo "ff51474aaf55147d7af1cac8d783abba5aad3c8c2ce692acd949cf537803d9b3  $private/rechecked.tsv" | sha256sum --strict -c -
+```
+
+Both Python versions produced the same 14-row table. A changed report,
+digest or job extract requires a new assessment. This check does not
+rerun an old GNOME session or validate the x64 product at `e2845a6c`.

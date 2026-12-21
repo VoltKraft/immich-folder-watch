@@ -100,7 +100,9 @@ a `System.IO.File` type reference. Both `wix` and `wconsole` assembly
 references use token `256B3414DFA97718` there and `CE35F76FCDA82BAD`
 in all three releases.
 
-Request the corresponding distribution source or replacement,
+The [FireGiant comparison](#firegiant-distribution-comparison)
+now accounts for the selected distribution methods in isolation.
+Confirm the corresponding distribution source or replacement,
 generator settings and dependency identities for 11810 along with
 the complete sources and terms. Different compilers and build flags
 can change method sizes. A reference alone cannot establish behavior,
@@ -152,6 +154,130 @@ sha256sum comparison.txt
 Expect `7b5aa644cf889d421aaf7ee45140f627204517f59c6a2a610ae1934f6b09a815`.
 The disconnected comparison passed. Replacing any one of the four
 inputs with unrelated bytes stopped the reader.
+
+## FireGiant distribution comparison
+
+**A public source file accounts for the three methods of the
+distribution class in the historical Candle comparison.** The
+[FireGiant fork](https://github.com/firegiant/wix3/commit/c4485f107e6a4e85c98c4fc62fbebdc383f22ed7)
+also supplies the three historical UI credit strings and six
+graphics. Keep this source lead separate from a complete mapping of
+either 3.11 build. No historical Windows program ran.
+
+### What matched
+
+* We inspected 14 public branch tips on December 21. Only
+  `c4485f10` had both the FireGiant header and the
+  [file existence check](https://github.com/firegiant/wix3/blob/c4485f107e6a4e85c98c4fc62fbebdc383f22ed7/src/common/WixDistribution.cs#L53-L68).
+  Neither of the two tips defaulting to 3.11 had both.
+  The public class looks beside the assembly for `wixver.dll`
+  and reads copyright and version fields if available.
+* Roslyn from .NET SDK 10.0.401 compiled the single unmodified
+  `WixDistribution.cs` against the .NET Framework 2.0 reference
+  assemblies. The [metadata reader](../../tools/rust-qa/prototype/msi/wix_distribution.cs)
+  compared 178 instruction records and three method headers. All
+  matched the historical compiler in this comparison. The method body
+  sizes were 461, 78 and 52 bytes for `ReplacePlaceholders`,
+  `TryGetAttribute` and the static initializer. The WiX 3.11.1 source
+  failed the same comparison as expected. A separate trial with
+  .NET 10 references gave 467 bytes for the first method and emitted
+  an extra null operand and inequality call.
+* The reader compares opcodes, branch and numeric operands, literal
+  strings and selected names in place of metadata tokens. It resolves
+  the type arguments on the five generic calls. It does not compare
+  all signatures, local types, assembly identities, exception regions,
+  machine behavior or whole binaries. The generated library stays private.
+* The [source comparison](../../tools/rust-qa/prototype/msi/wix_distribution.py)
+  checked the [UI action](wix-util-downloads.md#actions-inside-the-historical-test-packages)
+  against the company, product and exact copyright strings from
+  [WixDistribution.h](https://github.com/firegiant/wix3/blob/c4485f107e6a4e85c98c4fc62fbebdc383f22ed7/src/common/WixDistribution.h#L8-L10).
+  The two bitmaps and four icons in `ui.msi` match the
+  [fork's files](https://github.com/firegiant/wix3/tree/c4485f107e6a4e85c98c4fc62fbebdc383f22ed7/src/ext/UIExtension/wixlib/Bitmaps)
+  and WiX 3.11.1 byte for byte. The eight UI action project files
+  and `src/common/wix.rc` also agree between these source trees.
+  The action differs from the UI extension in all three official WiX
+  3.11 packages checked. Graphical asset rights still need review.
+
+### Limits and operator follow-up
+
+The [version defaults](https://github.com/firegiant/wix3/blob/c4485f107e6a4e85c98c4fc62fbebdc383f22ed7/tools/WixBuild.Version.targets#L7-L10)
+are 3.14, and the [Candle parser](https://github.com/firegiant/wix3/blob/c4485f107e6a4e85c98c4fc62fbebdc383f22ed7/src/tools/candle/candle.cs#L413-L416)
+includes an `arm64` argument absent as a UTF-16LE literal from
+the old executable. Both historical Git blobs can be traced to
+commits before the fork commit date of March 19, 2024, including
+[Candle on April 30, 2021](https://github.com/wixtoolset/wix/commit/8cf0427984a88b0b3ddfb2061e5be721afffe82e)
+and [the UI installer on February 28, 2024 UTC](https://github.com/wixtoolset/wix/commit/b62127f2f458d15ca22ff2a5398f5ed80c72a6a6).
+An earlier author date cannot identify the release tree.
+
+For Candle 3.11.0.11810 confirm the actual distribution class,
+version helper, project, generated files and dependency versions.
+For UI 3.11.100.17619 obtain the build-specific changes, resource
+inputs and linker records. The [UI project](https://github.com/firegiant/wix3/blob/c4485f107e6a4e85c98c4fc62fbebdc383f22ed7/src/ext/UIExtension/ca/uica.vcxproj)
+lists `msi.lib`, `shlwapi.lib`, `dutil.lib` and `wcautil.lib`.
+The DUtil and WcaUtil source trees differ between the fork and 3.11.1.
+Verify the actual Windows tool rights independently. Preserve MS-RL,
+all notices, modifications and the evidence of source delivery for each
+applicable file. Do not offer the fork as a verified complete replacement.
+
+### Repeat on Linux
+
+Use a private Linux x64 account, Bash, Python 3.12 or 3.13, GNU coreutils,
+7-Zip 25.01, curl and 500 MiB free in addition to the installed
+[Linux .NET SDK](wix3-library.md#repeat-without-product-access) 10.0.401.
+Set `dotnet` to its absolute root and `area` to the private directory
+holding `wix6.tar.gz` and `wix3111rtm.tar.gz` from the
+[earlier comparison](#repeat-the-archive-checks). With authorization
+to obtain the inputs, add the two files below. The
+[reference package](https://www.nuget.org/packages/Microsoft.NETFramework.ReferenceAssemblies.net20/1.0.3)
+links to [Microsoft's MIT license](https://github.com/Microsoft/dotnet/blob/9dc8690a3a93e778b4039c60aa2830fd6a389bb6/LICENSE).
+Use it only for this local compilation. The two references are not
+bundled in the product or in the review evidence.
+
+```bash
+set -euo pipefail
+umask 077
+rev=c4485f107e6a4e85c98c4fc62fbebdc383f22ed7
+package=microsoft.netframework.referenceassemblies.net20
+curl -qfsSL --proto '=https' --max-filesize 60000000 --retry 2 \
+  "https://codeload.github.com/firegiant/wix3/tar.gz/$rev" -o "$area/firegiant.tar.gz"
+curl -qfsSL --proto '=https' --max-filesize 23000000 \
+  "https://api.nuget.org/v3-flatcontainer/$package/1.0.3/$package.1.0.3.nupkg" -o "$area/net20.nupkg"
+```
+
+Disconnect. From the observer root check the four pinned archives,
+compile the two isolated source files and run only the metadata reader.
+
+```bash
+set -euo pipefail
+umask 077
+m=$PWD/tools/rust-qa/prototype/msi
+work=$(mktemp -d)
+python3 -IB -m unittest discover -s "$m" -p test_wix_distribution.py
+python3 -IB "$m/wix_distribution.py" "$area" "$work/comparison" >"$work/inputs.json"
+echo "00d6394db40741ed0d96ab8e5e31e309c7831bed9858dc59fd92c2d09babbc29  $work/inputs.json" | sha256sum --strict -c -
+(
+  cd "$work/comparison"
+  export DOTNET_ROOT="$dotnet" DOTNET_CLI_HOME="$work" DOTNET_CLI_TELEMETRY_OPTOUT=1
+  compiler=("$dotnet/dotnet" "$dotnet/sdk/10.0.401/Roslyn/bincore/csc.dll" -nologo -noconfig -nostdlib)
+  for name in control WixDistribution; do
+    "${compiler[@]}" -target:library -optimize+ -r:mscorlib.dll -r:System.dll -out:"$name.dll" "$name.cs"
+  done
+  refs=()
+  for path in "$dotnet"/packs/Microsoft.NETCore.App.Ref/10.0.12/ref/net10.0/*.dll; do refs+=("-r:$path"); done
+  "${compiler[@]}" -target:exe -out:reader.dll "${refs[@]}" "$m/wix_distribution.cs"
+  echo '{"runtimeOptions":{"tfm":"net10.0","framework":{"name":"Microsoft.NETCore.App","version":"10.0.12"}}}' > reader.runtimeconfig.json
+  "$dotnet/dotnet" reader.dll candle.bin WixDistribution.dll | tee "$work/result.txt"
+  grep -Fxq '181 203c68a8cf84ad9df0834a24b7fb677e691cd6f1e01862423a152b26dc8a5aa9' "$work/result.txt"
+  if "$dotnet/dotnet" reader.dll candle.bin control.dll 2>"$work/control.txt"; then exit 1; fi
+  grep -Fx 'Distribution trace differs' "$work/control.txt"
+)
+```
+
+Expect four passing tests, the input digest, the pinned trace and the
+intentional control rejection. Both Python versions reproduced the input
+report. The disconnected run also reproduced the prior four-action
+comparison. Native UI compilation, full Candle compilation and past
+delivery verification remain open.
 
 ## Operator decisions before any further supply
 

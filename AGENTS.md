@@ -218,7 +218,9 @@ Check [historical Util sources](docs/rust/wix-util-sources-e2845a6c.md)
 separately from retained symbols. Check the [Windows update](docs/rust/wix-update.md),
 [Candle metadata](docs/rust/wix-candle-sources.md#which-firegiant-inputs-still-need-confirmation)
 and [nested test actions](docs/rust/wix-util-downloads.md#actions-inside-the-historical-test-packages)
-as historical inputs without executing them. For a later [assessment listing](docs/rust/assessment-access-e2845a6c.md#compare-a-later-listing)
+as historical inputs without executing them. For the [FireGiant comparison](docs/rust/wix-candle-sources.md#repeat-on-linux)
+compile the distribution class separately and check the 3.11.1 control.
+For a later [assessment listing](docs/rust/assessment-access-e2845a6c.md#compare-a-later-listing)
 compare the original TSVs with `--baseline`. Keep agreements, the [operator worksheet](docs/rust/candidate-access-e2845a6c.md#private-operator-worksheet)
 and the detailed access inventory outside Git.
 

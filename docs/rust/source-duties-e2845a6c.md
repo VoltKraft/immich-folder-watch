@@ -8,6 +8,8 @@ CI outputs. Neither an official release nor a verified download count
 is a prerequisite for this review. No transfer or publication is authorized
 by this assessment.
 
+Include the [14 additional Linux package uploads](assessment-access-e2845a6c.md#linux-replay-packages-missing-from-the-later-inventory)
+and use each receipt's product revision to identify its sources.
 The [two-workflow inventory](candidate-access-e2845a6c.md) extends the
 observations below to earlier runs. Compare the [base64 trial](base64-projection-e2845a6c.md)
 with the unmodified acquisition inputs before choosing a delivery layout.
@@ -20,7 +22,8 @@ imports and fixtures even for a Linux-only recipient. Include the
 [24 historical full TARs](wix-util-downloads.md) with two old Candle
 compilers each. Identify the actual source delivery for each compiler.
 Check the [four test actions in each TAR](wix-util-downloads.md#actions-inside-the-historical-test-packages)
-and the distinct FireGiant UI build as well. The [19 diagnostic ZIPs](assessment-access-e2845a6c.md#the-19-wix-reports)
+and the [FireGiant UI and Candle source comparison](wix-candle-sources.md#firegiant-distribution-comparison)
+as well. The [19 diagnostic ZIPs](assessment-access-e2845a6c.md#the-19-wix-reports)
 contained reports only and cannot supply the action sources.
 Record [the separate Windows update permission](wix-update.md)
 before considering any further distribution of these materials.

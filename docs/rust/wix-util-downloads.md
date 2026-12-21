@@ -114,8 +114,9 @@ and the build instructions too. Investigate third-party contributions
 and applicable [Microsoft permissions](microsoft-operator-e2845a6c.md#which-conditions-to-verify)
 for each native build. No compilation, complete source audit, rights
 clearance or prior source delivery is established by these matches.
-Other test contents, including UI assets and Burn binaries, remain
-outside this four-image comparison.
+The [separate UI comparison](wix-candle-sources.md#firegiant-distribution-comparison)
+traces all six graphics and three credit strings. Verify actual rights
+for those assets and assess Burn test binaries separately.
 
 ### Repeat the nested comparison
 
