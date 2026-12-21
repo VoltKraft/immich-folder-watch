@@ -24,6 +24,12 @@ LAYOUT = {
     False: '45e5254805a2f44087bee2a4b35b138bb90e226cc21872130c9051185d21f60f',
     True: 'b9794ef0e7810cee21e8a9e8bc5b8b9b79cd3c4e2f636698ffc09285e8df3628',
 }
+# First corrected Windows builds at db6a23e2. Raw NuGet timestamps may vary.
+PACKAGES = {
+    False: '0cb053574f88569b28f9b4816c2a1a94ccc9d059885e20826ad351a5d6594d86',
+    True: '3bd54f93524eca9a48793e134915d63092b9dcf343b82d5cb11cdd07096a85dc',
+}
+BINDING = '4b8b1abd93cc08efeee34374f79d079488d1df65571f38c8a16145103490af34'
 # The compiler digest determines the synthetic PackageCode. Keep all other
 # facts including the cabinet, guard and database readback pinned to the original.
 FIXTURES = '078fc70efbce8475a6a4f99502fb3047e3fb4755c5b7eccfbe7384c92d98d519'
@@ -56,6 +62,7 @@ def check_package(package, reduced):
     require(len(package['rawPackSha256']) == 2 and package['sha256'] == package['repeatedSha256']
             and all(re.fullmatch('[0-9a-f]{64}', h) for h in [package['sha256'], *package['rawPackSha256']]),
             'Inconsistent normalized SDK')
+    require(package['sha256'] == PACKAGES[reduced], 'Unexpected normalized SDK')
     check_files(package['files'], reduced)
 
 
@@ -89,6 +96,7 @@ def verify(report, reduced):
         require(result['synthetic'] is True and result['installed'] is False and result['compilerFiles'] == 34
                 and result['compilerSha256'] == COMPILER, 'Unexpected fixture compiler')
         check_targets(result['targets'])
+        require(canonical(result) == BINDING, 'Unexpected corrected binding record')
     return report['package']['files']
 
 

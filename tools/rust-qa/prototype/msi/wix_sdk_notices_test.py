@@ -87,6 +87,26 @@ class SdkNotices(unittest.TestCase):
             with self.assertRaises(ValueError):
                 notices.check_package(dict(package, **change), True)
 
+    def test_different_but_repeatable_sdk_is_rejected(self):
+        package = dict(id=notices.sdk.ID, version=notices.sdk.VERSION, nugetSha256=notices.offline.PACKER,
+                       sha256=notices.PACKAGES[False], repeatedSha256=notices.PACKAGES[False],
+                       rawPackSha256=['1' * 64, '2' * 64])
+        with self.assertRaisesRegex(ValueError, 'normalized SDK'):
+            notices.check_package(package, True)
+
+    def test_matching_repeat_alone_cannot_replace_original_synthetic_output(self):
+        result = dict(synthetic=True, installed=False, compilerFiles=34,
+                      compilerSha256=notices.COMPILER, targets={'changed': {}})
+        report = dict(sourceRevision=notices.sdk.WIX_REVISION, sourceSha256=notices.sdk.WIX_SOURCE,
+                      generatorSha256=notices.sdk.text.MODIFIED, configSha256=notices.cli.CONFIG,
+                      managed={}, native={}, package=dict(files={}), binding=result,
+                      sdkExecuted=True, msiBuilt=True, signed=False)
+        with (patch.object(notices, 'NATIVE', notices.canonical({})),
+              patch.object(notices.offline, 'MANAGED', notices.canonical({})),
+              patch.object(notices, 'check_package'), patch.object(notices, 'check_targets'),
+              self.assertRaisesRegex(ValueError, 'corrected binding')):
+            notices.verify(report, True)
+
     def test_wrong_extracted_compiler_never_runs(self):
         with (patch.object(notices.binding, 'extract', return_value={}),
               patch.object(notices.binding, 'compile_one') as run,

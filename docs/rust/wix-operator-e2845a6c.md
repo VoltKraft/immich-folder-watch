@@ -104,8 +104,9 @@ The two additional ZIP members are `selection.json` and `SHA256SUMS`.
   The selection restores it in `adapted/src/wix/wix/app.config` and
   retains the upstream file. The [new SDK diagnostic](wix-sdk-notices.md)
   also restores the prolog before packaging and checks all three hosts.
-  Keep earlier copies separate. Review the corrected receipts and verify
-  all other third-party rights before any proposed transfer.
+  The [verified corrected receipts](wix-sdk-notices.md#hosted-results-at-db6a23e2)
+  cover both SDKs and the synthetic targets. Keep the original product
+  records separate and verify all third-party rights before transfer.
 - The [DTF project](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/src/dtf/WixToolset.Dtf.WindowsInstaller/WixToolset.Dtf.WindowsInstaller.csproj)
   embeds `Errors.resources`. Regenerating all 396 numbered messages from
   `Errors.txt` gave 31,432 bytes. Expanding 29 LF bytes to CRLF exactly

@@ -43,6 +43,37 @@ must repeat exactly for their architecture. All other recorded fixture
 inputs, cabinet and guard hashes, transaction order, 106 validation rows,
 empty descriptions and summary checks remain tied to the earlier run.
 
+## Hosted results at db6a23e2
+
+[Both Windows jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50739029169)
+succeeded. The [full build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50739029169/job/156569709764)
+stopped after compilation and packaging. The [fixture job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50739029169/job/156569710067)
+built each synthetic MSI twice. The observer authenticated both
+downloads, checked all four JSON files and compared the complete
+records to the original hosted controls. All three configurations
+changed in each SDK. All 190 and 176 other members respectively,
+the managed and native compilation records and both recorded host
+environments matched. Each normalized package repeated exactly.
+
+| Layout | GitHub artifact ID and ZIP SHA-256 | Normalized private SDK SHA-256 |
+| --- | --- | --- |
+| Full | 17412660180 · `18ce78f2a348b6af3fa8779277f96b31b900287d7594b56ef909144a9503b0a3` | `0cb053574f88569b28f9b4816c2a1a94ccc9d059885e20826ad351a5d6594d86` |
+| Reduced | 17410789882 · `a710a1ac0ee13b269d7e315a2a505774e0362eba923605b88602201ab60c3932` | `3bd54f93524eca9a48793e134915d63092b9dcf343b82d5cb11cdd07096a85dc` |
+
+The synthetic x64 digest was
+`e8ed797b7f449259b77078ed2c086047956e09ebbc9fdd891a4042fcc5839c46`,
+ARM64 `382cf5f21f995b95179687f90c66c9357234a7fa46d06dec0d9d25c372ade77c`.
+Both PackageCodes matched the projection. The only changed fields
+in each fixture record were PackageCode and the two MSI hashes. The
+observer now requires the exact normalized package and the complete
+corrected binding record. The original product pins remain unchanged.
+
+The private `IFW-db6a23e2-wix-notices.zip` contains the two original
+receipt ZIPs, artifact metadata, projected values, comparison and
+checksums. SHA-256 is
+`f37b61268320e6138051312720bac2d8bea6e8fa52a4d6105ba3e2be17dd2f57`.
+No SDK or installer was retained.
+
 ## Repeat and verify
 
 Use the pinned WiX TAR, authorized Windows x64 build host, Visual Studio

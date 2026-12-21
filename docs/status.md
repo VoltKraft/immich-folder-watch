@@ -6,17 +6,21 @@ The [Windows SDK diagnostic](rust/wix-sdk-notices.md) now restores
 the original .NET Foundation copyright and MS-RL notice before packing
 both layouts. Python 3.12 and 3.13 reproduced the historical XML hashes
 and verified the corrected configuration for all three hosts. Only those
-three files differ in each projected layout. Both synthetic PackageCodes
-were derived with the new compiler digest and Windows template bytes.
+three files differ in each [verified Windows layout](rust/wix-sdk-notices.md#hosted-results-at-db6a23e2).
+The 193-file package remained compile only. The 179-file package
+bound each inert target twice with identical results. The corrected
+compiler digest and Windows template bytes predicted both synthetic
+PackageCodes. All six entries of the private receipt archive passed
+readback.
 
-Each interpreter ran 622 MSI tests including ten new controls, 438
+Each interpreter ran 624 MSI tests including twelve new controls, 438
 offline tests with six skips and eleven additional pxfm checks. The
 Windows suite ran 298 with three skips. All 29 portable and 34 workflow
 checks passed. The Cloud check retained the hyper-util and egui warnings.
-The corrected Windows package builds and synthetic bindings still need
-their own receipts. No historical receipt, product build or installer
-was replaced. External delivery, rights review, independent recipient
-and native x64 acceptance remain pending.
+The two new package digests and binding record are now pinned. No
+historical receipt, product build or installer was replaced. External
+delivery, rights review, independent recipient and native x64
+acceptance remain pending.
 
 ## Historical WiX 3.11.1 library rebuilt from selected texts
 
