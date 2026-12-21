@@ -218,20 +218,44 @@ Keep contracts and personal information outside it.
 ## Verify a new private candidate
 
 Use only authorized original downloads and an independently trusted
-repository manifest for the complete product revision. Obtain both
+manifest for the complete product revision. Obtain both
 fresh [Actions listings](candidate-access-e2845a6c.md#retention-for-new-candidate-runs)
 and verify attempt, source, permissions and available periods separately.
 Set `revision` to the full product commit, `archives` to the directory
 of original ZIPs, `linux` and `windows` to the listing JSON files.
-From the full observer checkout run the following in a fresh private area.
+From the full observer checkout start in a fresh private area.
 
 ```bash
 set -euo pipefail
 umask 077
 area=$(mktemp -d)
 qa=tools/rust-qa/prototype/offline
+manifest_args=()
+```
+
+By default the reader uses `docs/rust/candidate-<first eight commit digits>.sha256`
+from the observer checkout. If this file exists, leave `manifest_args`
+empty. An external file cannot override it.
+
+For the first private import **before that file exists**, obtain the
+independently reviewed ASCII manifest and its authenticated SHA-256
+through a trusted channel. Require one line per ZIP with its lowercase
+SHA-256, two spaces and the exact Actions name followed by `.zip`.
+Set `manifest` to that file and `manifest_sha256` to its authenticated
+lowercase digest. Computing the digest from the received file alone
+cannot establish trust. Supply both options together in the same shell.
+
+```bash
+manifest_args=(--manifest "$manifest" --manifest-sha256 "$manifest_sha256")
+```
+
+For either route, continue with the same variables. Retain the manifest,
+the independent digest evidence, both listings and all three JSON reports.
+
+```bash
 python3 -IB "$qa/candidate_receipt.py" "$revision" "$archives" "$linux" "$windows" \
-    --require-unexpired --project-report "$area/projects.json" > "$area/verified.json"
+    "${manifest_args[@]}" --require-unexpired --project-report "$area/projects.json" \
+    --notebook-report "$area/notebooks.json" > "$area/verified.json"
 python3 -IB "$qa/candidate_project.py" restore "$revision" "$area/verified.json" \
     "$archives/windows-project-sources-$revision.zip" "$area/early"
 ```
@@ -246,8 +270,12 @@ The optional `--require-unexpired` checks the saved service flags only.
 Omit it for an archival readback after expiry. Never treat a stale
 snapshot as proof of availability today.
 
-The new receipt command always checks all four packs before printing
-the receipt. For historical sets the additional pack check is requested
+The new receipt command checks all four packs before printing the
+receipt. Both Linux input ZIPs must also reproduce the exact SHA-256
+of `candidate/originals.tar` required by the Linux workflow at the
+product commit. A missing or ambiguous check in that workflow requires
+review. Matching extracted files alone cannot validate a repacked TAR.
+For historical sets the additional pack check is requested
 with `--project-report`. Across all 78 checked-in historical manifests,
 72 matched the original 20 names and five matched the later 22.
 The [19-file failed run](candidate-artifacts.md#replacement-build-at-a531bdfd)

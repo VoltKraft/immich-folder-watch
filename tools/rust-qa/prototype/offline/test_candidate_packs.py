@@ -24,6 +24,9 @@ class CandidatePacks(unittest.TestCase):
             dest = self.git / path
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_text('name: windows-project-sources-' if path.endswith('yaml') else path)
+        self.linux_workflow = self.git / '.github/workflows/rust-candidate-linux.yaml'
+        pin = project.digest(self.originals())
+        self.linux_workflow.write_text(f'    if kit.digest(out / "originals.tar") != "{pin}":\n')
         subprocess.run(['git', 'add', '.'], cwd=self.git, check=True)
         subprocess.run(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
                         '-c', 'commit.gpgsign=false', 'commit', '-qm', 'candidate'], cwd=self.git, check=True)
@@ -69,8 +72,18 @@ class CandidatePacks(unittest.TestCase):
                 self.add(archive, 'project.pack', self.pack)
         self.write('windows-x64-sources', {'windows-x64-sources.tar': output.getvalue()})
 
+    @staticmethod
+    def originals(dependency=b'input', folder='cache', mtime=0):
+        output = io.BytesIO()
+        with tarfile.open(fileobj=output, mode='w') as archive:
+            entry = tarfile.TarInfo(f'artifacts/{folder}/example.crate')
+            entry.size = len(dependency)
+            entry.mtime = mtime
+            archive.addfile(entry, io.BytesIO(dependency))
+        return output.getvalue()
+
     def linux(self, arch, *, different=False, wrong_revision=False, bad_notebook=False,
-              dependency=b'input', folder='cache'):
+              dependency=b'input', folder='cache', mtime=0):
         experimental = arch != 'x86_64'
         label = 'arm64' if experimental else 'x64'
         portable = f'immich-folder-watch-linux-{label}.tar.gz'
@@ -79,10 +92,8 @@ class CandidatePacks(unittest.TestCase):
         build = dict(revision='0'*40 if wrong_revision else self.revision, experimental=experimental,
                      portableSha256=project.digest(tar), bundleSha256=project.digest(flatpak))
         raw = json.dumps(build).encode()
-        original = io.BytesIO()
-        with tarfile.open(fileobj=original, mode='w') as archive:
-            self.add(archive, f'artifacts/{folder}/example.crate', dependency)
-        files = {'originals.tar': original.getvalue(), 'native-packages.txt': b'packages', 'project.pack': self.pack}
+        files = {'originals.tar': self.originals(dependency, folder, mtime),
+                 'native-packages.txt': b'packages', 'project.pack': self.pack}
         sums = {**files, 'portable/' + portable: tar, 'flatpak/' + bundle: flatpak, 'flatpak/build.json': raw}
         files['SHA256SUMS'] = ''.join(f'{project.digest(data)}  {key}\n' for key, data in sums.items()).encode()
         if different:
@@ -99,7 +110,7 @@ class CandidatePacks(unittest.TestCase):
     def check(self):
         return audit.audit(self.revision, self.home, self.records)
 
-    def test_command_binds_all_23_archives_before_printing_the_receipt(self):
+    def command(self):
         listing = self.git / 'docs/rust' / f'candidate-{self.revision[:8]}.sha256'
         listing.parent.mkdir(parents=True)
         lines, paths = [], []
@@ -122,7 +133,11 @@ class CandidatePacks(unittest.TestCase):
             Path(paths[-1]).write_text(json.dumps(dict(total_count=len(entries), artifacts=entries)))
         listing.write_text('\n'.join(lines) + '\n')
         report = self.home / 'report.json'
-        command = ['receipt', self.revision, str(self.home), *paths, '--require-unexpired', '--project-report', str(report)]
+        return ['receipt', self.revision, str(self.home), *paths, '--require-unexpired'], listing, report
+
+    def test_command_binds_all_23_archives_before_printing_the_receipt(self):
+        args, _, report = self.command()
+        command = [*args, '--project-report', str(report)]
         with patch.object(sys, 'argv', command), patch.object(sys, 'stdout', io.StringIO()) as output:
             receipt.main()
             self.assertEqual(set(json.loads(output.getvalue())), receipt.WINDOWS | receipt.LINUX)
@@ -141,6 +156,48 @@ class CandidatePacks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'bad pack'):
                 receipt.main()
             self.assertEqual(output.getvalue(), '')
+
+    def test_first_private_manifest_needs_a_separate_digest_and_cannot_replace_the_repository_copy(self):
+        command, listing, report = self.command()
+        external = self.home / 'independent.sha256'
+        digest = project.digest(listing.read_bytes())
+        options = ['--manifest', str(external), '--manifest-sha256', digest]
+        external.write_bytes(listing.read_bytes())
+        with patch.object(sys, 'argv', command + options), self.assertRaisesRegex(ValueError, 'repository manifest'):
+            receipt.main()
+        listing.unlink()
+        for flags in (options[:2], options[2:], options[:-1] + ['0' * 64]):
+            with self.subTest(flags=flags), patch.object(sys, 'argv', command + flags), \
+                    patch.object(sys, 'stdout', io.StringIO()) as output:
+                with self.assertRaisesRegex(ValueError, 'manifest'):
+                    receipt.main()
+                self.assertEqual(output.getvalue(), '')
+        with patch.object(sys, 'argv', command + options + ['--project-report', str(report)]), \
+                patch.object(sys, 'stdout', io.StringIO()) as output:
+            receipt.main()
+            self.assertEqual(set(json.loads(output.getvalue())), receipt.WINDOWS | receipt.LINUX)
+        self.assertEqual(len(json.loads(report.read_bytes())['sources']), 4)
+
+    def test_each_modern_tar_must_match_the_product_commit_even_if_its_files_agree(self):
+        # A local edit and a fresh internal SHA256SUMS cannot authorize a different TAR.
+        edited = project.digest(self.originals(mtime=1))
+        self.linux_workflow.write_text(f'    if kit.digest(out / "originals.tar") != "{edited}":\n')
+        self.check()
+        for arch in ('x86_64', 'aarch64-experimental'):
+            self.linux(arch, mtime=1)
+            with self.subTest(arch=arch), self.assertRaisesRegex(ValueError, 'originals.tar'):
+                self.check()
+            self.linux(arch)
+        self.records.pop(receipt.PROJECT)
+        self.linux('aarch64-experimental', mtime=1)
+        self.check()
+
+    def test_missing_or_ambiguous_linux_pin_requires_review(self):
+        line = self.linux_workflow.read_bytes()
+        for definition in (b'', b'# ' + line, line + line):
+            with self.subTest(definition=definition), patch.object(receipt, 'workflow', return_value=definition):
+                with self.assertRaisesRegex(ValueError, 'originals.tar'):
+                    self.check()
 
     def test_all_four_project_downloads_restore_the_same_tree(self):
         report = self.check()
@@ -167,6 +224,7 @@ class CandidatePacks(unittest.TestCase):
             self.check()
 
     def test_consistent_local_manifest_cannot_override_the_other_architecture(self):
+        self.records.pop(receipt.PROJECT)  # Previous layouts compared paths and contents without a fixed TAR.
         self.linux('aarch64-experimental', dependency=b'changed')
         with self.assertRaisesRegex(ValueError, 'Different dependency'):
             self.check()

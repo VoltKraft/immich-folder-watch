@@ -60,16 +60,26 @@ def check_linux(entries, revision):
                 raise ValueError(name + ' outside its Linux input retention window')
 
 
-def workflow(revision):
+def workflow(revision, *, linux=False):
     if not re.fullmatch('[a-f0-9]{40}', revision):
         raise ValueError('Use the full candidate commit')
+    platform = 'linux' if linux else 'windows'
     try:
         return subprocess.check_output(
             ['git', '--no-replace-objects', 'cat-file', 'blob',
-             revision + ':.github/workflows/rust-candidate-windows.yaml'], cwd=ROOT, stderr=subprocess.PIPE,
+             f'{revision}:.github/workflows/rust-candidate-{platform}.yaml'], cwd=ROOT, stderr=subprocess.PIPE,
             env=dict(os.environ, GIT_ALLOW_PROTOCOL='', GIT_NO_LAZY_FETCH='1'))
     except subprocess.CalledProcessError as error:
         raise ValueError('Verify the candidate in a checkout containing its original workflow') from error
+
+
+def linux_input_pin(revision):
+    """Both target jobs use the same reviewed TAR. Require review if the guard changes shape."""
+    pins = re.findall(rb'^ *if kit\.digest\(out / "originals\.tar"\) != "([0-9a-f]{64})": *$',
+                      workflow(revision, linux=True), re.MULTILINE)
+    if len(pins) != 1:
+        raise ValueError('Expected exactly one reviewed originals.tar check in the Linux workflow')
+    return pins[0].decode('ascii')
 
 
 def expected_names(revision):
@@ -89,9 +99,12 @@ def complete(records, revision):
     return len(records) == len(expected) and set(records) == expected
 
 
-def verify(revision, manifest, directory, listings, *, require_unexpired=False):
+def verify(revision, manifest, directory, listings, *, require_unexpired=False, manifest_sha256=None):
     names = expected_names(revision)
-    expected = manifest.read_text(encoding='ascii').splitlines()
+    raw = manifest.read_bytes()
+    if manifest_sha256 is not None and hashlib.sha256(raw).hexdigest() != manifest_sha256:
+        raise ValueError('Different external manifest SHA-256')
+    expected = raw.decode('ascii').splitlines()
     if len(expected) != len(names) or len(listings) != 2:
         raise ValueError('Expected the complete four-target candidate')
     records = {}
@@ -154,14 +167,22 @@ def main():
     parser.add_argument('revision')
     parser.add_argument('archives', type=Path)
     parser.add_argument('listings', nargs=2, type=Path)
+    parser.add_argument('--manifest', type=Path, help='First private import only, before a repository manifest exists')
+    parser.add_argument('--manifest-sha256', help='Independently authenticated SHA-256 of the external manifest')
     parser.add_argument('--project-report', type=Path, help='Also verify embedded project packs for historical runs')
     parser.add_argument('--notebook-report', type=Path, help='Also verify historical standalone Notebook ZIPs')
     parser.add_argument('--require-unexpired', action='store_true',
                         help='Require expired=false in both fresh listings. This cannot prove access.')
     args = parser.parse_args()
     manifest = ROOT / 'docs/rust' / f'candidate-{args.revision[:8]}.sha256'
+    if (args.manifest is None) != (args.manifest_sha256 is None):
+        raise ValueError('Supply --manifest and --manifest-sha256 together')
+    if args.manifest is not None:
+        if manifest.exists():
+            raise ValueError('Use the existing repository manifest without external manifest options')
+        manifest = args.manifest
     records = verify(args.revision, manifest, args.archives, [json.loads(p.read_bytes()) for p in args.listings],
-                     require_unexpired=args.require_unexpired)
+                     require_unexpired=args.require_unexpired, manifest_sha256=args.manifest_sha256)
     definition = workflow(args.revision)
     modern = b'notebook_sources.py windows' in definition
     if modern or args.notebook_report:

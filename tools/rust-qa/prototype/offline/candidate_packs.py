@@ -11,6 +11,7 @@ from zipfile import ZipFile
 
 import candidate_project as project
 from candidate_project import require
+from candidate_receipt import linux_input_pin
 
 
 @contextmanager
@@ -93,7 +94,9 @@ def audit(revision, directory, records):
     report = {}
     inventories = {}
     kinds = ['windows-x64-sources', 'rust-linux-inputs-x86_64', 'rust-linux-inputs-aarch64-experimental']
+    pin = None
     if project.PROJECT in records:
+        pin = linux_input_pin(revision)
         kinds.append(project.PROJECT)
     for kind in kinds:
         record = records[kind]
@@ -112,6 +115,8 @@ def audit(revision, directory, records):
                     else:
                         hashes = linux(source, pack, kind.removeprefix('rust-linux-inputs-'),
                                        directory, records, revision)
+                        require(pin is None or hashes['originals.tar'] == pin,
+                                'Different originals.tar from the Linux workflow for ' + kind)
                         with source.open('candidate/originals.tar') as stream:
                             inventories[kind] = inputs(stream)
                 repository = root / 'restored'

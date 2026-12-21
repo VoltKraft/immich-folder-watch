@@ -1,0 +1,77 @@
+"""Small offline controls for the ordinary Linux source archive."""
+from hashlib import sha256
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import candidate_linux as linux
+
+
+class CandidateLinux(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name)
+        self.cache = self.root / 'downloads'
+        self.cache.mkdir()
+        self.out = self.root / 'originals.tar'
+        self.plan = {}
+        for name in ('example.crate', 'base64-0.23.1.crate', 'libloading-0.8.9.crate', 'wit-bindgen-0.57.1.crate'):
+            (self.cache / name).write_bytes(name.encode())
+            self.plan['artifacts/' + name] = ('unused', sha256(name.encode()).hexdigest())
+        sources = linux.project.input_set.kit_sources
+        self.enterContext(patch.object(sources, 'PINS', {'example': 'unused'}))
+        self.transform = self.enterContext(patch.object(sources, 'archive', return_value=b'changed'))
+        self.enterContext(patch.object(linux.project, 'inspect', return_value=self.plan))
+        self.enterContext(patch.object(linux.project, 'check_pack'))
+        self.workflow = self.enterContext(patch.object(linux.candidate_receipt, 'linux_input_pin', return_value='0'*64))
+
+    def reconstruct(self):
+        return linux.reconstruct('a'*40, self.root, self.cache, self.out)
+
+    def test_only_regular_changes_and_exact_workflow_digest(self):
+        tree = self.root / 'reference'
+        (tree / 'artifacts').mkdir(parents=True)
+        for file in self.cache.iterdir():
+            data = b'changed' if file.name == 'example.crate' else file.read_bytes()
+            (tree / 'artifacts' / file.name).write_bytes(data)
+        expected = self.root / 'expected.tar'
+        linux.project.kit.archive(tree, expected)
+        self.workflow.return_value = linux.project.kit.digest(expected)
+        self.assertEqual(self.reconstruct(), self.workflow.return_value)
+        self.transform.assert_called_once_with('example', b'example.crate')
+        self.assertEqual(self.out.read_bytes(), expected.read_bytes())
+        with self.assertRaisesRegex(ValueError, 'fresh output'):
+            self.reconstruct()
+        self.assertEqual(self.out.read_bytes(), expected.read_bytes())
+
+    def test_different_workflow_digest_leaves_no_output(self):
+        with self.assertRaisesRegex(ValueError, 'Different regular Linux'):
+            self.reconstruct()
+        self.assertFalse(self.out.exists())
+
+    def test_missing_transformation(self):
+        del self.plan['artifacts/example.crate']
+        with self.assertRaisesRegex(ValueError, 'Missing Linux source transformations'):
+            self.reconstruct()
+        self.assertFalse(self.out.exists())
+
+    def test_original_must_match_before_projection(self):
+        (self.cache / 'example.crate').write_bytes(b'different')
+        with self.assertRaisesRegex(ValueError, 'Different input'):
+            self.reconstruct()
+        self.transform.assert_not_called()
+        self.assertFalse(self.out.exists())
+
+    def test_linked_download(self):
+        path = self.cache / 'example.crate'
+        path.rename(self.root / 'outside')
+        path.symlink_to(self.root / 'outside')
+        with self.assertRaisesRegex(ValueError, 'Missing regular'):
+            self.reconstruct()
+        self.assertFalse(self.out.exists())
+
+
+if __name__ == '__main__':
+    unittest.main()
