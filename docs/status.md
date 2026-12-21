@@ -1,5 +1,18 @@
 # Project Status
 
+## Both hosted WiX builds matched at 999ba07d
+
+**The [Windows control](rust/wix-sdk-offline-e2845a6c.md#hosted-windows-control-at-999ba07d)
+reproduced both normalized SDK packages.** The 193-file build was
+compile-only. The 179-file build repeated both synthetic MSI targets.
+All six native programs, the original compiler, reference inputs and
+host versions matched the two `e2845a6c` product records. The hosted
+jobs used the existing source workflow. The offline Windows wrapper,
+actual product binding, rights and external access remain separate checks.
+All seven files in the private `IFW-999ba07d-hosted-wix-evidence.zip`
+passed readback. SHA-256 is
+`d391c47ec73426f29230774edf883592774948d84ec99c954f157c51d4e58fe7`.
+
 ## Offline WiX SDK comparison for both e2845a6c MSIs
 
 **The [one-commit reconstruction](rust/wix-sdk-offline-e2845a6c.md)
@@ -22,10 +35,10 @@ The 29 portable checks passed. Python 3.12 and 3.13 each ran 424 offline
 tests with six skips, 589 MSI checks including seven new controls and
 eleven separate pxfm checks. Four historical Linux and three of 298
 Windows host cases lacked inputs. Cloud checks retained the egui and
-hyper-util warnings. Roslyn reported 19 warnings. The PowerShell example
+hyper-util warnings. Roslyn reported 12 warnings. The PowerShell example
 parsed and Linux rejected the Windows build request.
 
-**Not run** were the licensed [native build](rust/wix-sdk-offline-e2845a6c.md#build-in-the-windows-vm)
+**Not run on the independent VM** were the licensed [native build](rust/wix-sdk-offline-e2845a6c.md#build-in-the-windows-vm)
 of six programs on 18 paths, full SDK comparison, fixture and product
 MSI binding, external recipient trial and Windows or GNOME acceptance.
 The Rust test suite was last run at the preceding launcher update.

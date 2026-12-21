@@ -3,8 +3,9 @@
 **The managed build reproduced 161 of the 179 SDK payload paths.**
 This covers all 26 managed outputs and all five assembly checks in the
 [two product records](candidate-e2845a6c.md). The remaining 18 paths
-hold six native programs. Only the [Windows trial](#build-in-the-windows-vm)
-can establish a complete SDK match. No product MSI is built by this
+hold six native programs. The [hosted Windows builds](#hosted-windows-control-at-999ba07d)
+reproduced both complete layouts. The [offline Windows trial](#build-in-the-windows-vm)
+remains outstanding. No product MSI is built by this
 procedure. Use the [separate native comparison](windows-recipient-e2845a6c.md#repeat-native-binding-without-earlier-commits)
 afterwards.
 
@@ -165,12 +166,71 @@ SUMS
 ```
 
 The two runs with full and minimal Linux host installations agreed. Roslyn
-reported CS0108 once, CS1701 four times, SYSLIB0012 six times and
-SYSLIB0021 eight times. Compare the report digests and keep the warnings.
+reported CS0108 once, CS1701 four times, SYSLIB0012 three times and
+SYSLIB0021 four times. Compare the report digests and keep the warnings.
 Expect `sdkBuilt=false`, `productMsiBuilt=false` and
 `distributionApproved=false`. The CLI and task assemblies were inspected
 without running them. A comparison of 161 paths cannot validate the
 missing native outputs or the normalized NuGet package.
+
+## Hosted Windows control at 999ba07d
+
+The [source workflow](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50730257189)
+ran the original builder on two Windows x64 runners. The
+[193-file job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50730257189/job/156542277115)
+only compiled and packaged. The [179-file job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50730257189/job/156542276759)
+also bound each synthetic target twice. Both uploaded only `host.json`
+and `sdk.json`. Neither ran the new offline wrapper. No product link,
+installation or independent recipient test took place.
+
+| Layout | Verified Actions ZIP | SHA-256 of sdk.json |
+| --- | --- | --- |
+| Full | [17407929444](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50730257189/artifacts/17407929444) | `6ae21c39a7f947d8343abe41fe9c049a2ce70cabdd8e066430bfa5993a4c5f2c` |
+| Reduced | [17408865360](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50730257189/artifacts/17408865360) | `540cd851274e1d3fa13b17dac8a1be0365d4d4b87782fb8e2d85516c43ae6ace` |
+
+For the operator's comparison, use the observer checkout at `999ba07d`
+and set `reports` to a fresh directory with those two unmodified
+downloads named `full.zip` and `fixture.zip`.
+
+```bash
+set -euo pipefail
+umask 077
+m=tools/rust-qa/prototype/msi
+(cd "$reports" && sha256sum --strict -c - <<'SUMS'
+d7f1c98d99690841010498c8669adfcedd4859d1770363c68e3ea175c81de00e  full.zip
+e1076d8c23ddf0c2c1813a2ae6485b93ccf74246d8f52716798e09be360d3b3c  fixture.zip
+SUMS
+)
+for kind in full fixture; do
+  mkdir "$reports/$kind"
+  unzip -q "$reports/$kind.zip" -d "$reports/$kind"
+done
+python3.13 -IB "$m/private_receipts.py" "$reports/full/sdk.json" "$reports/fixture/sdk.json" > "$reports/layouts"
+echo "02a87105857d9c020543fdbf85867b43b87cebff270ea1fcc56506be49d83d74  $reports/layouts" | sha256sum --strict -c -
+python3.13 -IB - "$m" "$reports" <<'CHECK'
+import json, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import private_receipts as checks
+import wix_sdk_offline as reader
+for kind in ('full', 'fixture'):
+    base = Path(sys.argv[2]) / kind
+    record = json.loads((base / 'sdk.json').read_bytes())
+    checks.hosted_build(json.loads((base / 'host.json').read_bytes()), record)
+    if kind == 'fixture':
+        reader.verify_build(checks, record)
+CHECK
+```
+
+Both normalized hashes and the 34-file CLI matched the
+[modified generator pins](wix-sdk-build.md#private-database-generator).
+The reduced package omits 14 MergeMod and validation paths and changes
+only the dependency list among the shared entries. Both hosts matched
+image `20261213.340.1` and Enterprise `18.13.12503.80`. The reduced
+job matched the managed and native tool records, all 179 paths and
+the fixture bindings in both product records. Keep this run in the
+operator's history of source builds, including the six package reads
+per job and the applicable [host and acquisition terms](microsoft-operator-e2845a6c.md#hosted-use-and-local-reproduction).
 
 ## Build in the Windows VM
 
