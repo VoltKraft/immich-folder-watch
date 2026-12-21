@@ -49,6 +49,10 @@ without a prepared kit. Save the native receipt and [recompile all 30
 external objects](wix-runtime-e2845a6c.md#what-the-recipient-needs).
 Compare both hashes and retain the header evidence separately. Verify [package acquisition and authority](wix-nuget-e2845a6c.md#service-and-package-terms)
 before a managed build. Record [independent access](wix-upstream-e2845a6c.md#evidence-still-needed).
+For the [original product SDK](wix-sdk-offline-e2845a6c.md) check the
+nine inputs, 113 staged or reconstructed files and all 26 managed
+outputs. Require the complete 179-file SDK and fixture results on the
+Windows VM before product binding.
 Check the [21 support DLLs](wix-mingw-e2845a6c.md#compare-the-21-support-dlls)
 against the original compiler and the LLVM-MinGW build with Windows
 support. Keep the [NuGet compiler trial](wix-nuget-e2845a6c.md)

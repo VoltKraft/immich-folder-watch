@@ -107,6 +107,7 @@ rust/audit/yaml-text-profiles.json text eol=lf
 tools/rust-qa/legacy-invariant/managed-invariant-10.0.12.tsv text eol=lf
 
 tools/rust-qa/prototype/msi/*.py text eol=lf
+tools/rust-qa/prototype/msi/wix_sdk_linux.patch text eol=lf
 tools/rust-qa/prototype/msi/*.rs text eol=lf
 tools/rust-qa/prototype/msi/*.wxs text eol=lf
 tools/rust-qa/kit_sources.py text eol=lf

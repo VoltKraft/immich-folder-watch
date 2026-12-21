@@ -120,6 +120,10 @@ the pinned reduced SDK with `--private` for new installer builds.
 Check the [modified generator](docs/rust/wix-sdk-build.md#private-database-generator)
 before binding and [compare the validation fields and residual text](docs/rust/wix-readback.md)
 on both products. Keep the original SDK receipts with their own revisions.
+For the [original offline SDK](docs/rust/wix-sdk-offline-e2845a6c.md)
+keep the Linux managed patch in the disposable checkout. Compare the
+161 paths and five assembly groups. Reserve the full 179-file SDK and
+fixture checks for the licensed disconnected Windows x64 VM.
 Verify the native guard, both [product receipts](tools/rust-qa/prototype/msi/private_receipts.py)
 and the [offline x64 recipe](tools/rust-qa/prototype/msi/offline-msi.md#offline-check-with-the-source-built-sdk).
 For the [0caf8165 MSI license review](docs/rust/msi-license-0caf8165.md)

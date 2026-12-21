@@ -241,6 +241,12 @@ a separate question.
 
 ## Repeat the compilation
 
+For product `e2845a6c` use the [offline reduced SDK procedure](wix-sdk-offline-e2845a6c.md).
+The commands below the source hash check and the fixture comparison
+below describe the earlier unmodified generator. Use their historical
+versions and receipts together. Current [generator pins](#private-database-generator)
+differ.
+
 Use a fresh disposable Windows x64 VM with Python 3.11 or newer,
 PowerShell 7, both .NET SDKs 6.0.428 and 10.0.401 in the same x64
 installation, Visual Studio with MSBuild and MSVC x64 host tools for

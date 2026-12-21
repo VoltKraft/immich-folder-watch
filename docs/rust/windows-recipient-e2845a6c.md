@@ -260,9 +260,12 @@ identity changes, unexpected destinations and independent product codes.
 
 ### Repeat native binding without earlier commits
 
-**Not run.** Provision the [disconnected Windows x64 VM](../../tools/rust-qa/prototype/msi/offline-msi.md#disconnected-windows-x64-comparison)
-using the one-commit checkout from the comparison as the source for tools
-and local setup. Use the original private 179-file SDK built on that VM.
+**Not run.** Follow the [one-commit SDK procedure](wix-sdk-offline-e2845a6c.md#build-in-the-windows-vm)
+to build the original 179-file SDK on the disconnected Windows x64 VM.
+Keep the SDK inputs outside the four-file comparison folder. Use the
+verified Windows Rust toolchain from the [local setup](../../tools/rust-qa/prototype/msi/offline-msi.md#disconnected-windows-x64-comparison).
+The separate full-history control needs earlier commits and archived
+host receipts. This one-commit comparison needs neither.
 The [direct CLI experiment](wix-recipient-e2845a6c.md) has a different
 configuration and cannot replace that SDK. Use separate short NTFS paths
 for the test inputs, Rust toolchain, new checkout and output, with enough

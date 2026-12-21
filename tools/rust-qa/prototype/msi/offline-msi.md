@@ -40,6 +40,11 @@ values separately from the input files for the guest comparison.
 
 ### Disconnected Windows x64 comparison
 
+For the [single-commit e2845a6c comparison](../../../../docs/rust/windows-recipient-e2845a6c.md#repeat-native-binding-without-earlier-commits)
+use the [offline SDK build](../../../../docs/rust/wix-sdk-offline-e2845a6c.md#build-in-the-windows-vm)
+and the Rust toolchain setup below. The remaining steps in this section
+are for the operator's full-history comparison with original receipts.
+
 **Not run.** Use a licensed disposable [local VM](../../windows-local/README.md)
 with a standard test account, Python x64 3.11+, Git for Windows,
 PowerShell 7.4+, .NET Framework 4.7.2 or newer and the matching Visual

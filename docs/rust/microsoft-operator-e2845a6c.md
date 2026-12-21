@@ -274,6 +274,16 @@ and Burn. Preserve the [.NET and SDK distinctions](wix-microsoft.md).
 Keep the compiler, SDK, helper binaries, validation databases and test
 media on authorized systems.
 
+The [offline managed comparison](wix-sdk-offline-e2845a6c.md) accounted
+for all 68 copies of DLLs from the two Windows .NET SDKs, six DLL
+copies from two NuGet packages and the versioned license texts.
+Use the original Windows receipts for the actual builds. The Linux
+comparison used separate Microsoft.Build.Framework and
+Microsoft.Build.Utilities.Core 17.3.2 references. Their MIT declarations
+and client flags concern those packages. Check [service conditions](wix-nuget-e2845a6c.md#service-and-package-terms)
+for this separate use too. Neither reference substitutes for a Visual
+Studio license or an applicable grant for the historical Util action.
+
 Rechecking the [Enterprise terms](wix-host-rights.md#microsoft-license-downloads)
 and [Windows SDK terms](wix-microsoft.md#windows-sdk-and-visual-studio-rights)
 reproduced both recorded document hashes. The [Actions supplement](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features#actions)
@@ -298,6 +308,27 @@ its own applicable Windows, tool and VM rights. No contract, assignment
 or activation was available. No local Windows checks ran. Follow the
 [Windows x64 procedure](candidate-e2845a6c.md#windows-x64) on a licensed
 VM with isolated profiles and synthetic media. ARM64 remains build-only.
+
+### Two MSBuild references in the Linux check
+
+The packages for [the managed comparison](wix-sdk-offline-e2845a6c.md#repeat-the-linux-managed-comparison)
+both identify `dotnet/msbuild` at `561848881bab01749e6d8b03be2869a18ca944f7`.
+Their NuSpecs name Microsoft Corporation and declare MIT. Neither
+archive includes a standalone license file. Preserve the NuSpec notices
+and the [full MIT text](https://github.com/dotnet/msbuild/blob/561848881bab01749e6d8b03be2869a18ca944f7/LICENSE)
+with its .NET Foundation and contributors copyright for any copies or
+substantial portions supplied under that grant. The checked text has
+SHA-256 `9aebac42398b50e652a84a7b92d70e85cd1a9c8746558a743dc6cec11b8d7d3e`.
+
+The [upstream notices](https://github.com/dotnet/msbuild/blob/561848881bab01749e6d8b03be2869a18ca944f7/THIRDPARTYNOTICES.txt)
+cover LockCheck and xUnit samples. The [Tasks project](https://github.com/dotnet/msbuild/blob/561848881bab01749e6d8b03be2869a18ca944f7/src/Tasks/Microsoft.Build.Tasks.csproj#L467)
+lists LockCheck. The [Framework](https://github.com/dotnet/msbuild/blob/561848881bab01749e6d8b03be2869a18ca944f7/src/Framework/Microsoft.Build.Framework.csproj)
+and [Utilities](https://github.com/dotnet/msbuild/blob/561848881bab01749e6d8b03be2869a18ca944f7/src/Utilities/Microsoft.Build.Utilities.csproj)
+project files name neither directly. This limited check cannot rule out
+transitive inputs. Keep those notices for review. Neither complete
+`lib/net472` DLL matched any of the 179 SDK entries in either product
+record. Both were build references for the Linux trial. The original
+Visual Studio references remain subject to their own terms.
 
 ## Repeat the binary comparison
 

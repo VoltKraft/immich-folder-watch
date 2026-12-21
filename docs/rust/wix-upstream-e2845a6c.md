@@ -19,7 +19,9 @@ contains the historical file hashes and binding expectations. These are
 comparison values. Authenticating the product still requires the
 [original MSI receipts](wix-operator-e2845a6c.md). In particular,
 the original 179-file SDK and the diagnostic 193-file SDK have **not**
-been rebuilt here.
+been rebuilt here. The [product SDK trial](wix-sdk-offline-e2845a6c.md)
+separately checks the 161 paths outside the native build. It requires
+additional inputs, including separately authorized support packages.
 
 ## Prepare on Linux x64
 

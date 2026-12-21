@@ -143,7 +143,7 @@ fee, assistance or unavailable input and verify the manifest independently.
 | Copy | What to repeat and retain |
 | --- | --- |
 | Linux x64 | [Anonymous preparation and offline build](linux-public-e2845a6c.md), notices, edited protocol, modified link and [GNOME installation](candidate-e2845a6c.md#gnome-x64) |
-| Windows x64 | [Image builds](windows-public-e2845a6c.md), [authoring and payload reconstruction](windows-installer-public-e2845a6c.md), [original compiler changes and rights](wix-operator-e2845a6c.md#two-different-source-obligations) and [native binding](windows-recipient-e2845a6c.md#repeat-native-binding-without-earlier-commits) |
+| Windows x64 | [Image builds](windows-public-e2845a6c.md), [authoring and payload reconstruction](windows-installer-public-e2845a6c.md), [compiler inputs](wix-sdk-offline-e2845a6c.md), [original changes and rights](wix-operator-e2845a6c.md#two-different-source-obligations) and [native binding](windows-recipient-e2845a6c.md#repeat-native-binding-without-earlier-commits) |
 | Other downloads | Match the actual ARM64, Notebook, test program or prior build to its own source and notice set. Check [access history](candidate-access-e2845a6c.md) and [earlier Util code](wix-util-sources-e2845a6c.md) separately |
 
 Keep a durable authorized copy of the exact inputs with the build,
