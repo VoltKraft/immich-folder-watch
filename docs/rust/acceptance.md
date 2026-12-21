@@ -71,7 +71,9 @@ products. The QA transfer is not a source distribution.
    and confirm the complete sources and terms of all [four nested actions](wix-util-downloads.md#actions-inside-the-historical-test-packages).
    Resolve the [debug engine and other test files](wix-burn-fixtures.md)
    in the 24 earlier TARs, including [four icon copies per TAR](wix-burn-icon.md)
-   inside test programs. Review [source in earlier build instructions](wix-operator-e2845a6c.md#source-copies-in-build-instructions).
+   inside test programs. Verify the [web application sample terms](wix-web-fixtures.md),
+   including MVC 3 and the actual Unobtrusive Validation acquisition
+   channel. Review [source in earlier build instructions](wix-operator-e2845a6c.md#source-copies-in-build-instructions).
    Check permission for the [embedded
    validation DLLs and scripts](wix-cub.md) as well. The [selected
    historical inputs](wix-sdk-selected.md) reproduced 161 of 179 SDK
@@ -105,7 +107,9 @@ products. The QA transfer is not a source distribution.
    separately from the recipient's tool and account records. Check the
    Windows-only preview with the recipient's own media before entering
    the guest. Leave the extracted support DLLs on the preparation host.
-   For the MSI also [verify the SDK supplement](recipient-sdk-e2845a6c.md).
+   For the MSI [stage the source notices](wix-reference-terms.md#source-notices-before-use)
+   and [verify the SDK supplement](recipient-sdk-e2845a6c.md). Review
+   raw pack matches independently of the full SDK receipt comparison.
    Both input profiles passed preflight only. Verify actual access
    and reconstruction on the independent host.
    The [restored notice trial](recipient-notices-e2845a6c.md) changes the

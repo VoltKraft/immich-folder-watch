@@ -1,9 +1,10 @@
-# Microsoft reference notices for the private WiX comparison
+# WiX source terms and Microsoft reference notices for the private WiX comparison
 
 Keep these documents with the recipient's private build materials.
 The [reader](../../tools/rust-qa/prototype/msi/wix_reference_terms.py)
 checks reference inputs for the [two SDK routes](recipient-sdk-e2845a6c.md#choose-the-actual-source-route).
-It makes a separate ZIP of text files and a comparison record. It does
+It stages the source notices and makes a separate reference ZIP
+containing text files and a comparison record. It does
 not alter the 26 product inputs, nine or eleven SDK inputs, SDK or MSI.
 
 The six original NuGet packages have [different license records](wix-nuget-e2845a6c.md#reference-packs-and-client-flags).
@@ -33,7 +34,7 @@ checkout and working directory remain unchanged.
 | `linux-packages` | Whole TAR, managed Linux check | Six packages and both MSBuild 17.3.2 packages beside `inputs` |
 
 Obtain the reader from the LF checkout of `rewrite/rust` at
-`c45fe3f85ac97a477eb1fc73762ea007d294a8c9`. Keep this copy separate
+`04936479ea38d83d8c048c1a6b4460831306c38f`. Keep this copy separate
 from the older SDK observer. Run the first block at that checkout's
 root. Retain the printed directory as `reader` across disconnection.
 
@@ -46,13 +47,18 @@ reader=$(mktemp -d)
 cp LICENSE "$m/wix_reference_terms.py" "$reader/"
 (cd "$reader" && sha256sum --strict -c - <<'SUMS'
 8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  LICENSE
-92a7aaef62faf6fd23fa85aca3202ec80462093f4e6ea62c6581776a45ebb79f  wix_reference_terms.py
+5f8286b973cb2005c7581a02aa5095dff72bb2df8f367ea49eb4fe27d196ea1f  wix_reference_terms.py
 SUMS
 )
 printf '%s\n' "$reader"
 ```
 
-Expect five tests and both hashes to match. Obtain the following
+Expect ten tests and both hashes to match. Set `route=whole` for
+the original TAR or `route=selected` for the selected Git originals.
+Use `whole` only for an authorized local control. Its additional
+[web fixture notices](wix-web-fixtures.md) come from the exact project
+copy of Apache 2.0 and two upstream Bootstrap tags. Remain at the
+reference reader checkout root. Obtain the following
 original texts in a new `terms` directory alongside `inputs`.
 If already held, copy the corresponding originals with these names.
 The offline reader checks the actual contents in both cases. Use
@@ -67,6 +73,15 @@ get_reference_text() {
   curl --disable --fail --silent --show-error --proto '=https' "$raw/$1" --output "$area/terms/$2"
 }
 get_reference_text Microsoft/dotnet/9dc8690a3a93e778b4039c60aa2830fd6a389bb6/LICENSE framework-MIT.txt
+case "$route" in
+  whole)
+    cp rust/audit/notices/rspirv-Apache-2.0 "$area/terms/Apache-2.0.txt"
+    for v in 3.4.1 4.3.1; do
+      get_reference_text "twbs/bootstrap/v$v/LICENSE" "bootstrap-$v.txt"
+    done ;;
+  selected) ;;
+  *) exit 2 ;;
+esac
 case "$profile" in
   windows) ;;
   linux-packages) source_id=561848881bab01749e6d8b03be2869a18ca944f7 ;;
@@ -78,6 +93,31 @@ if [ "$profile" != windows ]; then
   get_reference_text "dotnet/msbuild/$source_id/THIRDPARTYNOTICES.txt" msbuild-notices.txt
 fi
 ```
+
+## Source notices before use
+
+After disconnecting, once the SDK inputs are staged, run this once in
+the reference shell. Keep all originals. Never move the operator's TAR
+to a recipient. For a new comparison prefer the selected route.
+
+```bash
+set -euo pipefail
+umask 077
+python3 -IB "$reader/wix_reference_terms.py" "$route" "$area"
+(cd "$area" && sha256sum LICENSE source-notices/*)
+```
+
+Expect three files under `source-notices` for `selected` or six for
+`whole`. Both preserve WiX `LICENSE.TXT`, `OSMFEULA.txt` and the complete
+SimpleJson notice. The reader combines the Outercurve header with the
+permission and warranty text from the authenticated NETStandard.Library
+2.0.3 package. It compares the selected Git route's existing notice or
+checks the two additional header copies in the full TAR. Only `whole`
+adds the Apache and Bootstrap texts. The separate root `LICENSE` covers
+the project. Keep these files beside `inputs` during the authorized
+local test, including in the guest. The [recipient observer](recipient-sdk-e2845a6c.md)
+checks them again. Original headers and any change history remain
+necessary. These checks establish neither acceptance nor transfer rights.
 
 ## Windows support and notices
 

@@ -76,8 +76,12 @@ direct CLI. No prepared WiX binary or license acceptance command is used.
 
 **First check authority** under the [service and package terms](wix-nuget-e2845a6c.md#service-and-package-terms)
 and [host terms](microsoft-operator-e2845a6c.md#hosted-use-and-local-reproduction).
-Use the operator's authorized channel. Do not redistribute the input
-folder. The six exact NuGet names and versions are in the list below.
+Use this complete TAR only for a privately authorized control. Keep
+it on the operator's systems. For a separate recipient use [selected
+originals](wix-sdk-selected.md) or the recipient's own independently
+authorized acquisition. Review the [web test files](wix-web-fixtures.md)
+before use. Do not redistribute the input folder. The six exact NuGet
+names and versions are in the list below.
 The Linux managed check also needs `Microsoft.Build.Framework` and
 `Microsoft.Build.Utilities.Core` 17.3.2 in the two lower-case files
 below. Both NuSpecs state MIT and `requireLicenseAcceptance=true`.
@@ -161,7 +165,8 @@ ac5a4f378ce03ca55644c6c0eb96b7b820281e12ed0a3dbc170d3e3b6d513017  inputs/system.
 SUMS
 ```
 
-In the reference shell [verify the Windows media and notices](wix-reference-terms.md#windows-support-and-notices).
+In the reference shell [stage the source notices](wix-reference-terms.md#source-notices-before-use)
+and then [verify the Windows media and notices](wix-reference-terms.md#windows-support-and-notices).
 For `windows` also extract the support DLLs there, verify the reference
 ZIP and continue directly to the [recipient preview](recipient-sdk-e2845a6c.md#read-the-inputs-on-linux).
 Skip the managed comparison.
@@ -292,7 +297,8 @@ those historical proofs independently.
 
 Before disconnecting, provision your own authorized inputs. Use the
 nine files under `inputs`, `project.pack`, the project `LICENSE` and the
-two verified Python files. The Linux patch and MSBuild substitute packages are unnecessary.
+two verified Python files. Keep `source-notices` beside `inputs`.
+The Linux patch and MSBuild substitute packages are unnecessary.
 Stage the [Windows Rust tools](windows-recipient-e2845a6c.md#prepare-native-rust-from-two-public-files)
 for the later MSI comparison. Disable all guest adapters. In a fresh
 PowerShell set `$area` to the verified directory and `$vs` to the exact

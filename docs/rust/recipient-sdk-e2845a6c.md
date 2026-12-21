@@ -2,7 +2,7 @@
 
 **Both input profiles passed on Linux. The independent Windows rebuild
 and capture have not run.** The [observer](../../tools/rust-qa/prototype/offline/recipient_sdk.py)
-at `ef8ff37ae32b776c1f7874717be240f7c572526c` checks how the SDK
+at `04936479ea38d83d8c048c1a6b4460831306c38f` checks how the SDK
 evidence fits the [26-file public MSI record](recipient-record-e2845a6c.md#public-reconstruction-records)
 for `e2845a6c`. It neither builds nor installs programs. The public
 record format is unchanged. Use a private supplement for a successful
@@ -33,8 +33,9 @@ the full WiX TAR, SDK package, compiler tools, log or supplement to CI.
 ## Read the inputs on Linux
 
 With Bash, GNU coreutils and Python 3.12 or 3.13 use the verified
-LF observer checkout above. Use the matching `ef8ff37a` reader for
-the selected route. Keep the original public preparation revision as documented in the [public record](recipient-record-e2845a6c.md).
+LF observer checkout above for the evidence readers. Retain the
+`ef8ff37a` SDK preparation scripts for the selected route. Keep the
+original public preparation revision as documented in the [public record](recipient-record-e2845a6c.md).
 Set `inputs` to the 26-file directory and `area` to a fresh SDK
 preparation. Set `route` to `selected` or `whole`. Disconnect first.
 For a Windows-only preflight use `profile=windows` in the separate
@@ -44,7 +45,8 @@ reference shell. Finish the following steps in order.
    using the two Windows ZIPs under `media`. For `whole` run [both
    offline blocks](wix-sdk-offline-e2845a6c.md#add-the-product-pack-offline)
    with those ZIPs under `area`. Include both byte ranges.
-2. In the reference shell run the [Windows extraction](wix-reference-terms.md#windows-support-and-notices)
+2. In the reference shell run the [source notice check](wix-reference-terms.md#source-notices-before-use),
+   [Windows extraction](wix-reference-terms.md#windows-support-and-notices)
    and [reference check](wix-reference-terms.md#after-disconnection) once.
    No Linux SDK or additional MSBuild package is needed for this check.
    Keep the Windows notices and reference ZIP outside `inputs`.
@@ -52,6 +54,8 @@ reference shell. Finish the following steps in order.
 For an already verified managed comparison, reuse its extracted
 `windows` directory and corresponding reference ZIP instead. Keep the
 historical preview separately before repeating the preview below.
+If the prior comparison predates the source notices, stage and verify
+them before repeating. Retain the date when the texts were obtained.
 
 Return to the observer root. Stage both readers with the project
 license in a separate private directory. Preserve this directory and
@@ -65,7 +69,7 @@ windows="$area/windows"
 readers=$(mktemp -d)
 sha256sum --strict -c - <<'SUMS'
 8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  LICENSE
-a40d095090efdd904e6a2672facf90f9afd8fd539209c682c7475cc9e3be0f32  tools/rust-qa/prototype/offline/recipient_sdk.py
+a8d58dfc55ad1b9fce827d2d9822ef772b576a18675526e99a95e3ff35c3ff26  tools/rust-qa/prototype/offline/recipient_sdk.py
 1006881ad58f14c21bd2544e1ecec94ac0020655f7e91f42850b115e025bb1cd  tools/rust-qa/prototype/offline/recipient_record.py
 SUMS
 python3 -IB "$qa/test_recipient_sdk.py"
@@ -92,7 +96,10 @@ use a standard test account, PowerShell 7.4+ in the 7.x series and
 Python 3.13 x64. Use short private absolute paths on NTFS. Follow the
 [SDK host and compiler requirements](wix-sdk-offline-e2845a6c.md#build-in-the-windows-vm).
 Provision the recipient's authorized tools separately, then disable
-all adapters. Set `$proof` to the verified absolute path of
+all adapters. Keep the three working directories separate, with none
+inside another. Keep the root project `LICENSE` and the three or six
+files under `source-notices` beside the SDK inputs. Leave the Windows
+support DLLs on the preparation host. Set `$proof` to the verified absolute path of
 `recipient_sdk.py` beside the verified public reader and project license. Set `$area` and
 `$inputs` as above, `$route` to the chosen value and `$dotnet` to
 the Windows x64 .NET root. Generate the preview again in this VM.
@@ -100,7 +107,7 @@ the Windows x64 .NET root. Generate the preview again in this VM.
 ```powershell
 $ErrorActionPreference = 'Stop'
 if ((Get-FileHash (Join-Path (Split-Path $proof) 'LICENSE')).Hash -ne '8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef') { throw 'Changed project license' }
-if ((Get-FileHash $proof).Hash -ne 'a40d095090efdd904e6a2672facf90f9afd8fd539209c682c7475cc9e3be0f32') { throw 'Changed observer' }
+if ((Get-FileHash $proof).Hash -ne 'a8d58dfc55ad1b9fce827d2d9822ef772b576a18675526e99a95e3ff35c3ff26') { throw 'Changed observer' }
 Set-Location $area
 switch ($route) {
     'whole' { $reader = 'wix_sdk_offline.py'; $preview = 'inputs.json' }
@@ -123,8 +130,10 @@ if ($LASTEXITCODE) { throw 'Different source or preparation' }
    both binding results. Leave the received installer outside the build.
 3. Capture the [public MSI record](recipient-record-e2845a6c.md#public-reconstruction-records)
    from the actual received and rebuilt installers, using the original
-   log. Retain `$record` and `$log`. Use a new private `$supplement`
-   path outside all three directories. Record the two evidence hashes
+   reviewed notes. Keep the complete local logs private. Use UTF-8
+   text for `$log`, excluding tool inputs, receipts and program files.
+   Keep `$record`, `$log` and the new private `$supplement` outside all
+   three working directories. Record the two evidence hashes
    independently.
 
 ```powershell
@@ -133,12 +142,15 @@ if ($LASTEXITCODE) { throw 'SDK or MSI evidence mismatch' }
 Get-FileHash $record, $supplement
 ```
 
-Capture checks the real SDK archive, both SDK reports, the native
+Capture checks the project and source notice digests, the real SDK
+archive, both SDK reports, the native
 handoff and both linked files. It requires the same effective source
 in the preview and build. The linked receipt must be a separate
 file from `private/build.json`, `inputs/binding/build.json` and
 `inputs/out/historical-build.json` even though all bytes must match.
-The earlier `27ec376e` observer checked only the first path. Repeat
+The earlier `27ec376e` observer checked only the first path.
+Use `ef8ff37a` to inspect older supplements without `sourceNoticeSha256`.
+Their format cannot establish that these texts accompanied the build. Repeat
 capture with the corrected reader on the original filesystem when
 possible. A copied directory or a digest alone cannot reveal whether
 the originals shared a hard link. Only hashes,
@@ -164,15 +176,36 @@ recreates the exact CRLF SDK receipt from the authenticated original
 using the reported source archive digest and two raw NuGet pack hashes.
 Every other field including native tools, managed references, synthetic
 MSI results and package layout must match. Investigate an identical
-receipt (`sameAsOriginalSdkReceipt=true`) for reuse. Different raw
-hashes can also come from another historical build. Neither result
-proves a new build. Compare the recipient's access, provenance, host
+receipt (`sameAsOriginalSdkReceipt=true`) for reuse. Also inspect
+`originalRawPackMatches`. Each of the two booleans compares one reported
+pack against **both** original hashes. A changed source archive alone
+makes the complete receipt different. It does not change these comparisons.
+
+For another previously authenticated whole-TAR receipt set `prior` to
+its private `sdk.json` and append `--prior-sdk "$prior"` to the check.
+Repeat the option for each additional receipt. `priorSdkComparisons`
+reports the receipt digest and two match flags per reference, in order.
+The check enforces the same historical recipe. Authenticate the origin
+and digest of each control separately. Investigate any match, including
+a single pack in either position. An empty list means no additional
+controls were supplied. Neither matches nor differences prove how the
+recipient produced a file. Compare the recipient's access, provenance, host
 entitlements, commands, logs and material actually provided. Document
 any correction privately on the [operator worksheet](candidate-access-e2845a6c.md#private-operator-worksheet).
 Keep [source delivery](source-duties-e2845a6c.md) and redistribution
 review open until the evidence supports a decision.
 
 ## Cloud controls
+
+With `04936479` both isolated Linux preflights verified the original
+source notices. Both Python versions compared the x64 and ARM64 SDK
+receipts from `6860e960` and `e2845a6c`. Across 16 controls each pair
+matched only its own reference, including when the selected source
+digest replaced the TAR digest in memory. These were modeled reports
+using archived builds. No historical receipt was edited. The 13 SDK
+tests include swapped and mixed packs, missing or changed terms,
+overlapping roots and input files presented as trial notes. The
+observer cannot establish a human review of a log.
 
 On December 21 the Windows-only preparation passed in a disconnected
 Linux namespace with both Python versions. It used the original Windows

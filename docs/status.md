@@ -1,5 +1,34 @@
 # Project Status
 
+## WiX source notices and recipient controls through 04936479
+
+The [whole WiX TAR review](rust/wix-web-fixtures.md) found a Microsoft
+ASP.NET MVC 3 license reference in the jQuery.Validation design-time
+file and different channel terms for Unobtrusive Validation 3.2.11.
+Include these in the history of 24 TAR copies. Neither sample project
+appears in the selected originals. Both Python versions matched the
+source and package comparisons offline. No sample or package script ran.
+
+The [source notice check](rust/wix-reference-terms.md#source-notices-before-use)
+now retains WiX terms and SimpleJson attribution before compilation,
+plus complete Apache 2.0 and two Bootstrap notices for the full TAR.
+The [MSI supplement](rust/recipient-sdk-e2845a6c.md) verifies these files
+and the project license, rejects overlapping work areas and checks for
+input files used as notes. Sixteen modeled checks distinguished raw
+pack matches across four historical builds and both source routes.
+The private `IFW-04936479-source-controls.zip` records the comparisons,
+SHA-256 `0c5ae054b352cdade87c7f57e07529bb1cb46d3ae9441906cf4e70c01b3fa844`.
+
+Python 3.12 and 3.13 each ran 723 MSI, 476 offline (six skipped)
+and eleven pxfm tests. Windows tooling ran 298 (three skipped),
+workflow tests 35 and portable tests 29. Frozen checks passed with
+existing warnings. Both Windows input previews passed without Linux
+build media. No new compiler build, native binding, independent receipt,
+Windows x64 or GNOME x64 acceptance ran here. The four products remain
+at `e2845a6c`. [Operator records](rust/acceptance.md#operator-and-recipient-evidence)
+for Microsoft rights, WiX coverage, prior access and source delivery
+remain outstanding. No distribution approval or release candidate.
+
 ## Windows SDK notices and desktop archives through 61a19c3d
 
 Both [Windows-only WiX previews](rust/recipient-sdk-e2845a6c.md#cloud-controls)

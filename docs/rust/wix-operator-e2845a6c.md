@@ -118,7 +118,9 @@ accompanied earlier copies of the script.
   with the .NET Foundation and contributor credit. Preserve the editable
   source, headers and modifications of any covered outputs supplied.
   Keep the [SimpleJson notice](wix-dtf-trial.md#operator-preparation)
-  with the original texts even before a build. Keep the project's
+  with the original texts even before a build. For a [full TAR](wix-web-fixtures.md)
+  include all three copies. The [source notice check](wix-reference-terms.md#source-notices-before-use)
+  compares their headers and also preserves the separate web notices. Keep the project's
   AGPL terms and modification history with its own scripts.
   Neither experiment changes the two original installers.
 

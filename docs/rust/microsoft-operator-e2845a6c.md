@@ -16,7 +16,9 @@ Account separately for the [seven DLLs and four distinct scripts](wix-cub.md)
 inside the two validation databases in each historical full WiX TAR.
 The [icon copied into four historical test programs](wix-burn-icon.md)
 has a separate history dating to a Microsoft-credited resource script.
-Check the artwork and the embedded runtimes independently.
+Check the artwork and the embedded runtimes independently. The two
+[web samples](wix-web-fixtures.md) require separate review of the MVC 3
+design-time file and the 3.2.11 terms for the actual acquisition channel.
 The [selected SDK comparison](wix-sdk-selected.md) reproduced the
 managed outputs without those files. This leaves the original access
 and grant questions open.

@@ -176,7 +176,10 @@ cmp "$inputs/out/historical-build.json" "$inputs/binding/build.json"
    Never substitute the SHA-256 in `historical-build.json` for an output.
 3. On the Windows VM set `$inputs` to the 26-file directory and `$observer`
    to the verified standalone reader. Set `$received`, `$log` and `$record`
-   to absolute paths outside it as described above. Run after the native build.
+   to absolute paths outside it as described above. For an [SDK
+   supplement](recipient-sdk-e2845a6c.md#capture-after-a-fresh-native-build)
+   keep records and reviewed UTF-8 notes outside the SDK, public and
+   binding directories. Run after the native build.
 
 ```powershell
 $ErrorActionPreference = 'Stop'

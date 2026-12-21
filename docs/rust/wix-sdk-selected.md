@@ -150,7 +150,8 @@ ac5a4f378ce03ca55644c6c0eb96b7b820281e12ed0a3dbc170d3e3b6d513017  inputs/system.
 SUMS
 ```
 
-In the reference shell [verify the Windows media and notices](wix-reference-terms.md#windows-support-and-notices).
+In the reference shell [stage the source notices](wix-reference-terms.md#source-notices-before-use)
+and then [verify the Windows media and notices](wix-reference-terms.md#windows-support-and-notices).
 For `windows` also extract the support DLLs there, verify the reference
 ZIP and continue directly to the [recipient preview](recipient-sdk-e2845a6c.md#read-the-inputs-on-linux).
 Skip the managed comparison.
@@ -257,7 +258,8 @@ generate `preview.json` in the same guest before the following build.
 with the same VS, MSVC, Windows SDK, .NET and Python versions, external
 tool entitlement and private short paths. Use a fresh standard account.
 Provision the eleven files under `inputs`, the pack, license and four
-Python files under the same authority. Keep the notices. Omit the
+Python files under the same authority. Keep `source-notices` beside
+`inputs` and retain the Microsoft notices separately. Omit the
 Linux patch. Set `$area` to that new directory,
 `$vs` to the authorized Visual Studio root and `TEMP` and `TMP` to
 an empty short NTFS directory. Use PowerShell 7.4+ with guest adapters
