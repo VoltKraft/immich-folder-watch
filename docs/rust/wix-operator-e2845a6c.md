@@ -144,7 +144,9 @@ the [linked-input comparison](../../tools/rust-qa/prototype/msi/linked-inputs.md
 records WiX sources and contributions from DUtil and WcaUtil. Trace the
 [MSVC 14.44.35207 and SDK 10.0.26100.0 libraries](microsoft-operator-e2845a6c.md#historical-util-runtime-rights), including
 static runtime portions, to the actual applicable downstream grant.
-Keep the action at `NOASSERTION`. Separately, the full TAR includes four
+Use the [August 2025 host and terms comparison](wix-util-host-e2845a6c.md)
+to narrow the search for that evidence. Keep the action at `NOASSERTION`.
+Separately, the full TAR includes four
 Microsoft merge DLLs and two validation databases with executable code.
 [Microsoft's description and redistribution lists](wix-microsoft.md#windows-sdk-and-visual-studio-rights)
 did not establish a version-specific right to bundle those copies.

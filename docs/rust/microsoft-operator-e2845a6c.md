@@ -172,6 +172,12 @@ in the Rust candidate inventory alone. Review the shipping installer
 and local builds separately. The [current pair](msi-decisions-e2845a6c.md)
 uses the Rust guard. The earlier component's compiler version gives no
 evidence of the vendor's actual edition, contract or permitted distributors.
+The [historical runner comparison](wix-util-host-e2845a6c.md) identifies
+two SDK servicing levels under the same directory name. The [archived
+REDIST entries](wix-util-host-e2845a6c.md#the-redist-list-around-august-28)
+before and after the vendor build match the later VC runtime section.
+Neither names the static VC libraries. Check any separate grant and the
+SDK list independently.
 
 | Input or copy | What the public terms establish | Missing evidence |
 | --- | --- | --- |
