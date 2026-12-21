@@ -6,7 +6,8 @@ from the attributed sources. The resulting tree passed all 2,287 Fossil
 file checks. SQLite then regenerated all three files in the original
 `libsqlite3-sys-0.40.0.crate`, with the [complete-tree hashes](sqlite-recipient-e2845a6c.md#offline-replay-on-debian-13-x64).
 This avoids the `alt1` source ID of the earlier trial that omitted all
-38 configuration files.
+38 configuration files. The [filtered persistence trial](sqlite-variant-e2845a6c.md)
+explains why this other source ID requires a separate build contract.
 
 ## Why preserve the Jim Tcl sources
 
