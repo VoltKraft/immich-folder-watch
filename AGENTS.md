@@ -303,6 +303,10 @@ For changes to settings lists, check the Language combo box's expanded
 state through Windows UI Automation. Expand, collapse and reopen it in
 both languages before choosing a value.
 
+For [historical input comparisons](docs/rust/candidate-source-clocks.md)
+keep availability, tool grants and independent recovery separate. Verify
+the [Notebook compiler](tools/rust-qa/desktop-consumer/README.md#repeat-the-windows-compiler-check)
+before staging future native Windows images.
 For changes to the reusable tray and desktop lifecycle, run
 [Job Notebook](tools/rust-qa/desktop-consumer/README.md) beside the ordinary
 product on GNOME and the local Windows VM. Check the hidden job, saved setting,

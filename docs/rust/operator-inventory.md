@@ -29,6 +29,10 @@ distinguish the fourteen verified companions from the five ARM64
 installer listings without a Windows kit. Compare the source locations
 available when each intermediate and final upload was made.
 
+For [all 818 Windows program listings](candidate-source-clocks.md)
+check the 50 early uploads and six missing references first. Combining
+multiple partial time intervals does not demonstrate actual access.
+
 ## Match Windows installer listings to sources and media
 
 The [offline index](../../tools/rust-qa/prototype/offline/operator_msi.py)

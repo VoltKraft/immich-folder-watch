@@ -206,6 +206,12 @@ DLL. Check the historical compiler and static contributions even when
 the recipient provides every DLL. Keep this review outside the x64
 count and the two MSI payload decisions.
 
+For [runs 90 and 92](candidate-source-clocks.md#read-the-original-downloads)
+review the three original Notebook copies separately. They import the
+VC runtime even though their alternative cross-builds do not. Include
+the Windows SDK import libraries and message tools used in run 90.
+Keep both failed revisions outside product acceptance.
+
 ### Replacement check for Job Notebook
 
 The [separate Windows Notebook trial](windows-notebook-e2845a6c.md)

@@ -1,5 +1,35 @@
 # Project Status
 
+## Historical Windows sources and the Notebook compiler after 2b5db408
+
+**Keep the product at `e2845a6c`. RI-AC09 remains open.** Anonymous
+Git retrieval reproduced [all 93 project trees](rust/candidate-source-clocks.md)
+twice. The 489 and 486 external file requirements matched two preserved
+caches. Review 50 Windows program listings before every corresponding
+input and six without any such listing first. No single listing spanned
+an entire program interval. Confirm actual historical access, grants,
+source delivery, modifications and independent recipient builds separately.
+
+Seven additional ZIP downloads matched the original records. Three
+Notebook images differed only in 737 temporary paths per file, timestamps
+and the CodeView GUID. The native builder now applies the editor's
+release and path checks before staging the Notebook. Both historical
+LLVM-MinGW controls produced the same EXE with no VC imports. That
+comparison used the prepared Cloud cache. It does not change the
+three MSVC originals or establish historical redistribution rights.
+
+The private `IFW-2b5db408-source-readback.zip` has SHA-256
+`bfc0a97e504ded7642c934990b8a8a1177802394dc222e1bfa3898d254b9aef6`.
+The clock, cross-archive and PE reports matched on replay. The
+disconnected tests ran 506 offline (six skipped), 800 MSI, 11 pxfm
+and 21 compiler and VM checks each under Python 3.12 and 3.13.
+Windows tools ran 298 (three skipped), workflow checks 37 and
+portable tests 29. The frozen Cloud check passed with the existing
+hyper-util and egui warnings. The [native Notebook check](../tools/rust-qa/desktop-consumer/README.md#repeat-the-windows-compiler-check)
+passed PowerShell parsing only. Run it in two fresh local Windows x64
+checkouts. Both [original desktop acceptances](rust/candidate-checks.md)
+and historical Microsoft and WiX permissions remain open.
+
 ## Candidate retention and source recovery at f32bbba5
 
 **Keep the product at `e2845a6c`. RI-AC09 remains open.** Both

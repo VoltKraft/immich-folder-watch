@@ -78,6 +78,47 @@ cannot identify a window across two clients. Both tray owners must
 survive the job. Reopen through the tray, check the result and saved
 setting, then quit the notebook and check the product separately.
 
+### Repeat the Windows compiler check
+
+For new Windows x64 builds, [the native driver](../gui/prototype_build.py)
+uses the pinned Rust linker and remaps checkout, vendor and target
+directories for both applications. It checks paths, timestamps and debug
+records before staging. Keep the [historical receipts and alternative
+builds](../../../docs/rust/candidate-source-clocks.md#read-the-original-downloads)
+separate. The MSVC target can still require the VC runtime.
+
+**Pending on Windows.** Use two clean checkouts of the same observer
+commit in different directories on the isolated Windows x64 VM. Use
+PowerShell 7, Python 3.13, Git, an authorized Visual Studio C++ toolset
+and SDK and the pinned Rust installation under `artifacts/rust/toolchain`
+from the [candidate setup](../../../.github/workflows/rust-candidate-windows.yaml).
+Allow the verified GUI source downloads. Run from each root in a fresh
+shell with separate temporary storage.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$env:GITHUB_WORKSPACE = (Get-Location).Path
+$target = 'x86_64-pc-windows-msvc'
+. ./tools/rust-qa/enter-windows-build.ps1 -Architecture x64
+$dir = 'artifacts/rust/local-vm-inputs/desktop-consumer'
+if (Test-Path $dir) { throw 'Use an empty output directory in a fresh checkout' }
+python -B tools/rust-qa/gui/prototype_build.py --target $target --consumer-only
+if ($LASTEXITCODE) { throw 'Build failed' }
+$r = Get-Content "$dir/compiler.json" -Raw | ConvertFrom-Json
+$hash = (Get-FileHash "$dir/job-notebook.exe" -Algorithm SHA256).Hash
+if ($r.revision -ne (git rev-parse HEAD) -or $r.target -ne $target -or
+    $r.dependencies.root -ne 'job-notebook' -or $r.executableSha256 -ne $hash -or
+    $r.codegen.linker -ne 'rust-lld.exe' -or $r.codegen.coffTimestamp -ne 0 -or
+    $r.codegen.debugDirectoryBytes -ne 0) { throw 'Unexpected compiler record' }
+$hash
+```
+
+Compare the printed digests. Expect equality and no loader, source or
+compiler errors. Save the original records and investigate any difference.
+Do not substitute this diagnostic for the acceptance build.
+
+### Check the original VM pair
+
 The [Windows compiler](../../../.github/workflows/rust-windows-x64-gui-build.yaml)
 builds the notebook and product GUI. Retrieve the corresponding
 `desktop-consumer-windows-x64-<commit>` artifact and verify its Actions digest.

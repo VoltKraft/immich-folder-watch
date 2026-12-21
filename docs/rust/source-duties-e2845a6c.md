@@ -16,6 +16,11 @@ listing. Check bundled sources and any other locations independently.
 Preserve the AGPL text beside standalone project readers, including
 the [public bootstrap](wix-project-texts.md) and the [MSI handoff](windows-installer-public-e2845a6c.md#verify-the-handoff-separately).
 
+The [93 original project trees](candidate-source-clocks.md) were
+retrievable without login on December 21. Preserve exact dependency
+inputs and check notices and copying access independently for each
+earlier program, especially the 56 early or missing references.
+
 For the [fourteen verified Windows companions](candidate-access-e2845a6c.md#check-the-historical-clocks-and-companion-sources)
 preserve the complete source layout. The three companion sources need
 additional project modules even to load the guard builder. Check the

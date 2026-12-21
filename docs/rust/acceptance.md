@@ -53,6 +53,9 @@ excludes it from both sides of the upgrade.
 ### Operator and recipient evidence
 
 Keep contracts, access records and recipient confirmations private.
+Use the [93-revision comparison](candidate-source-clocks.md) to prioritize
+the 56 Windows listings with no matching candidate input at their start.
+A later public fetch cannot resolve historical access.
 Perform these checks separately for historical downloads and the present
 products. The QA transfer is not a source distribution.
 Use the [private worksheet](operator-inventory.md) to record evidence

@@ -19,18 +19,16 @@ from prototype import portable_units, windows_codegen
 
 def compile_desktop(package, binary, target, env, output, registry_digest, revision):
     command = ['cargo', 'build', '--frozen', '--release', '--target', target, '--manifest-path', str(package / 'Cargo.toml')]
+    config = tomllib.loads((Path(env['CARGO_HOME'])/'config.toml').read_text(encoding='utf-8'))
+    directory = Path(config['source']['combined-review']['directory'])
+    env, codegen, roots, _ = windows_codegen.release(
+        env, target=target, target_dir=Path(env['CARGO_TARGET_DIR']), gui_vendor=directory)
     if binary == 'job-notebook.exe':
         subprocess.run(command, cwd=ROOT, env=env, check=True)
     else:
-        config = tomllib.loads((Path(env['CARGO_HOME'])/'config.toml').read_text(encoding='utf-8'))
-        directory = Path(config['source']['combined-review']['directory'])
-        env, codegen, roots, _ = windows_codegen.release(
-            env, target=target, target_dir=Path(env['CARGO_TARGET_DIR']), gui_vendor=directory)
         units = portable_units.build(command, target, binary, cwd=ROOT,
                                      env={**env, 'IFW_BUILD_REVISION': revision})
     image = Path(env['CARGO_TARGET_DIR']) / target / 'release' / binary
-    output.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(image, output / image.name)
     evidence = {'revision': revision, 'target': target,
                 'lockSha256': source_profile.sha(package / 'Cargo.lock'),
                 'sourceSha256': {p.relative_to(package).as_posix(): source_profile.sha(p)
@@ -40,11 +38,14 @@ def compile_desktop(package, binary, target, env, output, registry_digest, revis
         evidence['dependencies'] = runpy.run_path(str(package/'graph.py'))['verify'](target, env)
     else:
         evidence['compilerUnits'] = units
-        evidence['codegen'] = {**codegen, **windows_codegen.verify_image(image, roots, target)}
+    evidence['codegen'] = {**codegen, **windows_codegen.verify_image(image, roots, target)}
+    if binary != 'job-notebook.exe':
         shared = ROOT/'rust/desktop-tray'
         evidence['sharedTraySha256'] = {
             p.relative_to(shared).as_posix(): source_profile.sha(p)
             for p in [shared/'Cargo.toml', *sorted((shared/'src').rglob('*.rs'))]}
+    output.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(image, output / image.name)
     (output/'compiler.json').write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8')
 
 
