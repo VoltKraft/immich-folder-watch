@@ -199,6 +199,9 @@ def main():
             report['installers'] = candidate_msi_source.check(args.archives, records, args.revision)
             for arch, entry in report['installers'].items():
                 entry['payloadSha256'] = records['windows-payload-' + arch]['sha256']
+        if b'candidate_binaries.py applications' in definition:
+            import candidate_binaries
+            report['windowsBinaries'] = candidate_binaries.check(args.archives, records, args.revision)
         if args.project_report:
             with args.project_report.open('x', encoding='utf-8', newline='\n') as stream:
                 print(json.dumps(report, indent=2, sort_keys=True), file=stream)

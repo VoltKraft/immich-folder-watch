@@ -13,10 +13,12 @@ import candidate_inputs as candidate
 
 
 REVISION = 'a' * 40
+PROJECT = candidate.candidate_receipt.PROJECT
 
 
 class CandidateInputs(unittest.TestCase):
     def setUp(self):
+        self.workflow = self.enterContext(patch.object(candidate.candidate_receipt, 'workflow', return_value=b''))
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.verified = self.root / 'verified.json'
         self.output = self.root / 'local'
@@ -112,6 +114,66 @@ class CandidateInputs(unittest.TestCase):
             with self.subTest(changed=changed), self.assertRaises(ValueError):
                 candidate.paired_archives(self.verified, REVISION)
             self.assertFalse(self.output.exists())
+
+    def compiler_download(self, *, omit=()):
+        self.workflow.return_value = b'python3 -IB tools/rust-qa/prototype/offline/candidate_binaries.py applications '
+        sources, payload, compiler = self.compiler_inputs()
+        guard = {name: name.encode() for name in candidate.GUARD}
+        attachments = {name: name.encode() for name in candidate.COMPILER_NOTICES}
+        extras = {key: value for key, value in (guard | attachments).items() if key not in omit}
+        self.write_archives(sources, payload | guard, compiler=compiler | extras)
+        self.rows[PROJECT] = dict(archive=f'{PROJECT}-{REVISION}.zip', sha256='d' * 64, id=4, run=27)
+        self.verified.write_text(json.dumps(self.rows))
+
+    def test_check_new_compiler_download_before_unpacking_and_keep_side_files_out_of_replay(self):
+        self.compiler_download()
+        with patch('candidate_binaries.check_compiler', side_effect=ValueError('bad source')), \
+                patch.object(candidate, 'unpack_zip') as unpack, self.assertRaisesRegex(ValueError, 'bad source'):
+            candidate.restore(self.verified, REVISION, self.output, verify_compiler=True)
+        unpack.assert_not_called()
+        self.assertFalse(self.output.exists())
+        with (patch('candidate_binaries.check_compiler') as check,
+              patch.object(candidate, 'check_package', return_value={})):
+            report = candidate.restore(self.verified, REVISION, self.output, verify_compiler=True)
+        check.assert_called_once_with(self.archives, self.rows, REVISION, 'x64')
+        self.assertEqual(report['archives'], self.rows)
+        for name in candidate.COMPILER_NOTICES:
+            self.assertFalse(list(self.output.rglob(name)))
+
+    def test_new_compiler_requires_the_matching_project_record(self):
+        self.compiler_download()
+        for change in (None, dict(id=1), dict(run=28), dict(archive='other.zip')):
+            rows = dict(self.rows)
+            if change is None:
+                del rows[PROJECT]
+            else:
+                rows[PROJECT] = rows[PROJECT] | change
+            self.verified.write_text(json.dumps(rows))
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                candidate.restore(self.verified, REVISION, self.output, verify_compiler=True)
+            self.assertFalse(self.output.exists())
+
+    def test_only_the_compiler_check_requires_the_early_download(self):
+        self.compiler_download()
+        pair = {key: self.rows[key] for key in (candidate.SOURCES, candidate.PAYLOAD)}
+        self.verified.write_text(json.dumps(pair))
+        with patch.object(candidate, 'check_package', return_value={}):
+            report = candidate.restore(self.verified, REVISION, self.output)
+        self.workflow.assert_not_called()
+        self.assertEqual(report['archives'], pair)
+
+    def test_compiler_layout_follows_workflow_even_with_matching_archive_digests(self):
+        with patch('candidate_binaries.check_compiler'), patch.object(candidate, 'check_package') as package:
+            for name in (*candidate.COMPILER_NOTICES, *candidate.GUARD):
+                self.compiler_download(omit=(name,))
+                with self.subTest(missing=name), self.assertRaisesRegex(ValueError, 'ZIP members'):
+                    candidate.restore(self.verified, REVISION, self.output, verify_compiler=True)
+            self.compiler_download()
+            self.workflow.return_value = b'old workflow'
+            with self.assertRaisesRegex(ValueError, 'ZIP members'):
+                candidate.restore(self.verified, REVISION, self.output, verify_compiler=True)
+            package.assert_not_called()
+        self.assertEqual(list(self.output.iterdir()), [])
 
     def test_replaced_outer_archive_and_unexpected_member_never_reach_the_kit(self):
         self.write_archives({}, {})

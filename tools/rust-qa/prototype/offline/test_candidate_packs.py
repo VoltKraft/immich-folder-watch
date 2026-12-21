@@ -177,6 +177,16 @@ class CandidatePacks(unittest.TestCase):
         for arch in rows:
             self.assertEqual(data['installers'][arch]['payloadSha256'], verified['windows-payload-' + arch]['sha256'])
 
+    def test_compiler_supplements_are_mandatory_even_without_project_report(self):
+        args, _, _ = self.command()
+        marker = b'name: windows-project-sources- candidate_binaries.py applications\n' + self.linux_workflow.read_bytes()
+        with patch.object(receipt, 'workflow', return_value=marker), \
+                patch('candidate_binaries.check', side_effect=ValueError('bad notices')), \
+                patch.object(sys, 'argv', args), patch.object(sys, 'stdout', io.StringIO()) as output:
+            with self.assertRaisesRegex(ValueError, 'bad notices'):
+                receipt.main()
+            self.assertEqual(output.getvalue(), '')
+
     def test_first_private_manifest_needs_a_separate_digest_and_cannot_replace_the_repository_copy(self):
         command, listing, report = self.command()
         external = self.home / 'independent.sha256'

@@ -673,6 +673,27 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
                         reference = "needs.window.outputs.project_" + key
                     self.assertIn("SOURCE_" + key.upper() + ": ${{ " + reference + " }}", workflow.split(step)[0])
 
+    def test_support_and_compiler_carry_matching_project_and_application_notices(self):
+        workflow = (WORKFLOWS / WINDOWS_CANDIDATE).read_text()
+        compile_job, payload = workflow.split("\n  compile:\n", 1)[1].split("\n  payload:\n", 1)
+        payload = payload.split("\n  link:\n", 1)[0]
+        for job, mode, previous, following in [
+                (compile_job, "support", "build_windows_launcher.py", "name: windows-support-"),
+                (payload, "verify", "path: artifacts/compiled\n", "gnullvm.py build"),
+                (payload, "applications", "name: windows-x64-sources-", "name: windows-compiler-")]:
+            step = f'candidate_binaries.py {mode} "$ARCH"'
+            self.assertLess(job.index(previous), job.index(step))
+            self.assertLess(job.index(step), job.index(following))
+            env = job.split(step)[0].rsplit("      - name:", 1)[1]
+            for key in ("id", "digest"):
+                self.assertIn("SOURCE_" + key.upper() + ": ${{ needs.window.outputs.project_" + key + " }}", env)
+        selection = compile_job.split("name: windows-support-")[1].split("if-no-files-found:")[0]
+        self.assertEqual([line.strip() for line in selection.rstrip().splitlines()[2:]],
+                         ["artifacts/rust/local-vm-inputs/" + path for path in
+                          ("prototype-worker/", "message-resource/", "process-guard/", "LICENSE", "SOURCE.txt")])
+        self.assertIn('applications "$ARCH" artifacts/compiled "artifacts/payload/immich-folder-watch-windows-$ARCH.zip"',
+                      payload)
+
     def test_candidate_msi_keeps_the_same_project_reference_in_both_downloads(self):
         windows = (WORKFLOWS / WINDOWS_CANDIDATE).read_text()
         link, inventory = windows.split("\n  link:\n", 1)[1].split("\n  inventory:\n")
