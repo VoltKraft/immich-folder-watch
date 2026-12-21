@@ -9,7 +9,8 @@ import re
 import tarfile
 
 from graphs import audit, fingerprint
-from sources import kit_sources, HYPER_KEY, HYPER_ROOT, hyper_tree, hyper_util_source, local_caches, source_profile
+from sources import (kit_sources, HYPER_KEY, HYPER_ROOT, hyper_tree, hyper_util_source, local_caches,
+                     source_profile, yaml_prepare)
 
 
 ORIGINAL_INVENTORY = "244bec73e64cb8702e4c8a409c1d5f985160f173b11ea601a17c0ae027a456ca"
@@ -44,7 +45,7 @@ def original(prefix, digest, directories, projection=None):
     paths = (d / name for d in directories if (d / name).is_file())
     path = next((p for p in paths if not (
         projection is None and prefix in kit_sources.PINS and sha(p.read_bytes()) == kit_sources.DERIVED[prefix])), None)
-    if path is None:
+    if path is None or (prefix == yaml_prepare.BASE64_NAME and path.is_symlink()):
         raise ValueError(f"Missing {name} in reviewed local Cargo caches")
     with path.open("rb") as stream:
         raw = stream.read(64 * 1024 * 1024 + 1)
@@ -54,7 +55,7 @@ def original(prefix, digest, directories, projection=None):
             raise ValueError(f"Unknown kit projection: {name}")
         raw = kit_sources.archive(prefix, raw)
         digest = projection["archiveSha256"]
-    if len(raw) > 64 * 1024 * 1024 or sha(raw) != digest:
+    if len(raw) > 64 * 1024 * 1024 or not yaml_prepare.matches_archive(prefix, digest, sha(raw)):
         raise ValueError(f"Original archive mismatch: {name}")
     with tarfile.open(fileobj=io.BytesIO(raw), mode="r|gz") as archive:
         yield archive

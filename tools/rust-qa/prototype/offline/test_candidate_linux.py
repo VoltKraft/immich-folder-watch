@@ -46,6 +46,25 @@ class CandidateLinux(unittest.TestCase):
             self.reconstruct()
         self.assertEqual(self.out.read_bytes(), expected.read_bytes())
 
+    def test_current_workflow_requires_the_additional_base64_change(self):
+        base = linux.kit_base64
+        reference = self.root / 'reference'
+        (reference / 'artifacts').mkdir(parents=True)
+        for file in self.cache.iterdir():
+            data = {'example.crate': b'changed', base.FILE: b'filtered'}.get(file.name, file.read_bytes())
+            (reference / 'artifacts' / file.name).write_bytes(data)
+        expected = self.root / 'expected.tar'
+        linux.project.kit.archive(reference, expected)
+        self.workflow.return_value = linux.project.kit.digest(expected)
+        with patch.object(linux.project.inputs.base, 'STAGED', self.workflow.return_value), \
+                patch.object(base, 'archive', return_value=b'filtered') as project:
+            self.reconstruct()
+            project.assert_called_once_with(self.cache / base.FILE, sha256(base.FILE.encode()).hexdigest())
+            self.assertEqual(self.out.read_bytes(), expected.read_bytes())
+            del self.plan['artifacts/' + base.FILE]
+            with self.assertRaisesRegex(ValueError, 'Missing Linux source'):
+                linux.populate(self.plan, self.cache, self.root / 'again', filtered_base64=True)
+
     def test_different_workflow_digest_leaves_no_output(self):
         with self.assertRaisesRegex(ValueError, 'Different regular Linux'):
             self.reconstruct()

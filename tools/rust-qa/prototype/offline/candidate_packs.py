@@ -61,6 +61,27 @@ def linux(source, pack, arch, directory, records, revision):
     return expected
 
 
+def delivery_paths(records):
+    """Derive both regular cache layouts from the independently pinned early project plan."""
+    registry = project.inputs.REGISTRY
+    sources = project.input_set.kit_sources
+    base = project.input_set.kit_base64
+    pins = {**sources.PINS, base.NAME: base.ORIGINAL}
+    filtered = {**sources.DERIVED, base.NAME: base.FILTERED}
+    linux = {name: digest for name, (_, digest) in records.items()}
+    for key, original in pins.items():
+        name = (registry / (key + '.crate')).as_posix()
+        require(linux.get(name) == original, 'Different original source plan for ' + key)
+        linux[name] = filtered[key]
+    windows = {}
+    for name, digest in linux.items():
+        path = Path(name)
+        if path.parent == registry:
+            path = project.input_set.REGISTRY / path.name
+        windows['inputs/' + path.as_posix()] = digest
+    return {k: project.digest(project.encoded(v)) for k, v in [('linux', linux), ('windows', windows)]}
+
+
 def inputs(stream, pack=None):
     """Match logical filenames across cache roots. Preserve path counts separately."""
     paths, files = {}, {}
@@ -105,6 +126,12 @@ def audit(revision, directory, records):
             if kind == project.PROJECT:
                 project.restore(directory / record['archive'], revision, record, root / 'early')
                 hashes = {'project.pack': project.digest((root / 'early/project.pack').read_bytes())}
+                if pin == project.inputs.base.STAGED:
+                    expected = delivery_paths(project.inspect(root / 'early', revision))
+                    for name, inventory in inventories.items():
+                        platform = 'windows' if name == 'windows-x64-sources' else 'linux'
+                        require(inventory['pathsSha256'] == expected[platform],
+                                'Different regular source archive paths or contents for ' + name)
             else:
                 pack = root / 'project.pack'
                 with archive(directory, record) as source:

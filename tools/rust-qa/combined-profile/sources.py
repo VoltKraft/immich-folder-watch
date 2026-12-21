@@ -103,6 +103,10 @@ def ensure_archive(name, version, checksum, locations, cache, fetch):
     filename = prefix + ".crate"
     kit_sources.require(re.fullmatch(r"[a-zA-Z0-9_.+-]+", filename), "Invalid Cargo archive name")
     accepted = {checksum}
+    kit_sources.require(yaml_prepare.matches_archive(prefix, checksum, checksum),
+                        f"Different upstream lock: {filename}")
+    if prefix == yaml_prepare.BASE64_NAME:
+        accepted.add(yaml_prepare.BASE64_FILTERED)
     if prefix in kit_sources.PINS:
         kit_sources.require(checksum == kit_sources.PINS[prefix], f"Different upstream lock: {filename}")
         accepted.add(kit_sources.DERIVED[prefix])
@@ -185,6 +189,8 @@ def prepare_registry(work, registries, fetch, allowed, *, jobs=4, stock=False):
                 raw = original.read_bytes()
             archive.write_bytes(kit_sources.archive(prefix, raw))
         elif original is not None:
+            if prefix == yaml_prepare.BASE64_NAME and original.is_symlink():
+                raise ValueError(f"Linked source archive: {archive.name}")
             shutil.copyfile(original, archive)
         else:
             public_archive(name, archive, checksum)

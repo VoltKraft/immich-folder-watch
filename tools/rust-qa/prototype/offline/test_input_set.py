@@ -41,8 +41,16 @@ class OriginalInputs(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'disagree'):
                 input_set.projected_archives('changed', archives)
             with patch.object(input_set, 'git_blob', return_value=input_set.kit_sources.REVIEW.read_bytes()):
-                self.assertEqual(len(input_set.projected_archives('new', archives)), 11)
-                archives.popitem()
+                base = input_set.kit_base64
+                with self.assertRaisesRegex(ValueError, 'base64 lock'):
+                    input_set.projected_archives('new', archives)
+                archives[base.FILE] = base.ORIGINAL
+                current = input_set.projected_archives('new', archives)
+                self.assertEqual(len(current), 12)
+                self.assertEqual(current[base.FILE], base.FILTERED)
+                with patch.object(input_set.subprocess, 'check_output', side_effect=[b'marker', b'']):
+                    self.assertEqual(len(input_set.projected_archives('previous', archives)), 11)
+                del archives[next(iter(archives))]
                 with self.assertRaisesRegex(ValueError, 'disagree'):
                     input_set.projected_archives('new', archives)
 

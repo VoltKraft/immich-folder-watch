@@ -121,9 +121,9 @@ jobs:
               (root / input_set.CARGO_HOME).rename(root / input_set.ARTIFACTS / "cargo-home")
               kit.archive(root, out / "originals.tar")
               with tarfile.open(out / "originals.tar", "r:") as archive:
-                  notice_inventory.check_retired_inputs(archive, projected=True)
-              if kit.digest(out / "originals.tar") != "c5e800dadb27feb61e48badde65ef1d8441dc6504a060b18b9bcea1324728a8b":
-                  raise ValueError("The eleven modified archives and remaining source inputs differ from review")
+                  notice_inventory.check_retired_inputs(archive, projected=True, filtered_base64=True)
+              if kit.digest(out / "originals.tar") != "ea33fe3cb60640bcd7306bb6c80e68868c318432c08007b9696402f51d90513e":
+                  raise ValueError("The twelve modified archives and remaining source inputs differ from review")
           PYTHON
           dpkg-query -W > "$OUT/native-packages.txt"
           cd "$OUT"

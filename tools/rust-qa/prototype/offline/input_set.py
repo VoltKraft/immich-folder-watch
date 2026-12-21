@@ -8,6 +8,7 @@ import sys
 import tempfile
 import tomllib
 
+import kit_base64
 import zbus_removal
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -121,7 +122,12 @@ def projected_archives(revision, archives):
     if (git_blob(revision, marker) != kit_sources.REVIEW.read_bytes()
             or any(archives.get(key + ".crate") != digest for key, digest in kit_sources.PINS.items())):
         raise ValueError("Source kit review and selected Cargo inputs disagree")
-    return {key + ".crate": digest for key, digest in kit_sources.DERIVED.items()}
+    result = {key + ".crate": digest for key, digest in kit_sources.DERIVED.items()}
+    if subprocess.check_output(["git", "ls-tree", "--name-only", revision, "--", kit_base64.MARKER], cwd=ROOT):
+        if archives.get(kit_base64.FILE) != kit_base64.ORIGINAL:
+            raise ValueError("Different base64 lock for the source kit")
+        result[kit_base64.FILE] = kit_base64.FILTERED
+    return result
 
 
 def registry_file(root, name, digest, locations, files, projections):
@@ -130,15 +136,20 @@ def registry_file(root, name, digest, locations, files, projections):
     paths = (d / name for d in locations if (d / name).is_file())
     if name not in projections:
         # A newer GUI cache may coexist with a retained historical original.
-        originals = (p for p in paths if prefix not in kit_sources.PINS
-                     or kit_sources.sha(p.read_bytes()) != kit_sources.DERIVED[prefix])
+        derived = kit_base64.FILTERED if name == kit_base64.FILE else kit_sources.DERIVED.get(prefix)
+        originals = (p for p in paths if not derived or kit_sources.sha(p.read_bytes()) != derived)
         put(root, relative, digest, originals, files)
         return
     path = next(paths, None)
     if path is None:
         raise FileNotFoundError(f"Missing reviewed source {name}")
-    data = kit_sources.archive(prefix, path.read_bytes())
-    if digest != kit_sources.PINS[prefix] or kit_sources.sha(data) != projections[name]:
+    if name == kit_base64.FILE:
+        data = kit_base64.archive(path, digest)
+    else:
+        if digest != kit_sources.PINS[prefix]:
+            raise ValueError(f"Unexpected projected archive {name}")
+        data = kit_sources.archive(prefix, path.read_bytes())
+    if kit_sources.sha(data) != projections[name]:
         raise ValueError(f"Unexpected projected archive {name}")
     target = root / relative
     target.parent.mkdir(parents=True, exist_ok=True)

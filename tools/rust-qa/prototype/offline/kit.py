@@ -21,6 +21,7 @@ from flatpak.build import REF, portable
 from flatpak.bundle_time import bundle_time
 from ubuntu_build import BASE, PACKAGES
 from input_set import CURRENT, NOTICE_DIR, registry_pins, stage
+import kit_base64
 import projection
 import zbus_removal
 from rebuild import digest
@@ -149,7 +150,8 @@ def flatpak_input(package, checksum):
 def verify_projection(manifest):
     # Cargo.lock is intentionally identical on both sides of this source change.
     if git('ls-tree', '--name-only', manifest['revision'], '--', 'tools/rust-qa/kit-sources.json'):
-        projection.verify(manifest)
+        filtered = bool(git('ls-tree', '--name-only', manifest['revision'], '--', kit_base64.MARKER))
+        projection.verify(manifest, filtered_base64=filtered)
     elif 'projectedArchives' in manifest['inputs']:
         raise ValueError('Unexpected projection in a historical source kit')
 

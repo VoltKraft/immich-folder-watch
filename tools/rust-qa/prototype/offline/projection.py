@@ -5,15 +5,20 @@ import runpy
 REGISTRY = 'artifacts/rust/assessment-cache/registry/cache/reviewed'
 
 
-def verify(manifest):
+def verify(manifest, *, filtered_base64=True):
     # Both kit assemblers and both offline replays hash every regular file first.
     # Include alternate names and locations when looking for retained originals.
     review = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'kit_sources.py'))
     inputs = manifest['inputs']
     expected = {key + '.crate': value for key, value in review['DERIVED'].items()}
+    known = set(review['PINS'].values())
+    if filtered_base64:
+        base = runpy.run_path(str(Path(__file__).with_name('kit_base64.py')))
+        expected[base['FILE']] = base['FILTERED']
+        known.add(base['ORIGINAL'])
     if inputs.get('projectedArchives') != expected or inputs['registry'] != REGISTRY:
         raise ValueError('Different projected archive selection')
-    known = set(review['PINS'].values()) | set(expected.values())
+    known.update(expected.values())
     observed = {path: value for path, value in manifest['files'].items() if value in known}
     if observed != {f'inputs/{REGISTRY}/{name}': value for name, value in expected.items()}:
         raise ValueError('Missing, duplicate or unfiltered archive in the source kit')

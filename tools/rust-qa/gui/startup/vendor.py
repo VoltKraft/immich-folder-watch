@@ -87,10 +87,15 @@ def verify_sources(vendor, selected, catalog):
         projected = key in kit_sources.PINS and ("zbus-lockstep", "0.5.2") not in selected
         if projected and (checksum != kit_sources.PINS[key] or expected["transformations"] != kit_sources.changes(key)):
             raise ValueError(f"Different projected compiler receipt for {key}")
+        allowed = kit_sources.DERIVED[key] if projected else checksum
         if (root.is_symlink() or not root.is_dir() or archive.is_symlink()
                 or record["package"] != checksum or checksum != expected["originalSha256"]
-                or sha256(archive) != (kit_sources.DERIVED[key] if projected else checksum)):
+                or not yaml_prepare.matches_archive(key, allowed, sha256(archive))):
             raise ValueError(f"The supplied compiler source or reviewed archive differs for {key}")
+        if key == yaml_prepare.BASE64_NAME:
+            _, changes = yaml_prepare.source_files(archive, key, checksum)
+            if changes != expected["transformations"]:
+                raise ValueError(f"Different base64 compiler receipt for {key}")
         hashes = {}
         for entry in root.rglob("*"):
             if entry.is_symlink() or not (entry.is_file() or entry.is_dir()):

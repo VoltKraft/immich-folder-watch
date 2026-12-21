@@ -276,6 +276,26 @@ class CandidatePacks(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     audit.inputs(source)
 
+    def test_new_kits_require_the_reviewed_archives_under_exact_cache_paths(self):
+        cache = project.inputs.REGISTRY
+        base = project.input_set.kit_base64
+        sources = project.input_set.kit_sources
+        lock = {**sources.PINS, base.NAME: base.ORIGINAL}
+        changed = {**sources.DERIVED, base.NAME: base.FILTERED}
+        plan = {(cache / (k + '.crate')).as_posix(): ['unused', v] for k, v in lock.items()}
+        other = 'artifacts/rust/gui-source-inputs/font.otf'
+        plan[other] = ['unused', 'e' * 64]
+        expected = audit.delivery_paths(plan)
+        for platform, directory, prefix in [('linux', cache, ''), ('windows', project.input_set.REGISTRY, 'inputs/')]:
+            paths = {prefix + (directory / (k + '.crate')).as_posix(): v for k, v in changed.items()}
+            paths[prefix + other] = 'e' * 64
+            self.assertEqual(expected[platform], project.digest(project.encoded(paths)))
+            paths[prefix + (directory / base.FILE).as_posix()] = base.ORIGINAL
+            self.assertNotEqual(expected[platform], project.digest(project.encoded(paths)))
+        plan[(cache / base.FILE).as_posix()][1] = base.FILTERED
+        with self.assertRaisesRegex(ValueError, 'original source plan'):
+            audit.delivery_paths(plan)
+
     def test_linux_input_scan_rejects_unaccounted_members(self):
         for name in ('unexpected', 'artifacts/../extra', 'artifacts//extra', 'artifacts/cache\\extra'):
             source = io.BytesIO()

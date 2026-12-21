@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import runpy
 import subprocess
 import tarfile
 import tomllib
@@ -58,6 +59,10 @@ def archive_inputs(package, locked, verify_unpacked):
     if verify_unpacked:
         from storage.evidence import verify_archive
         verify_archive(archive, root, expected)
+    elif package["name"] == "base64" and registry.parts[-3:] == ("registry", "src", "reviewed"):
+        base64 = runpy.run_path(str(Path(__file__).with_name("yaml") / "prepare.py"))
+        if archive.is_symlink() or not base64["matches_archive"](root.name, expected, sha256(archive)):
+            raise ValueError(f"Archive differs from Cargo.lock: {root.name}")
     elif (digest := sha256(archive)) != expected:
         from kit_sources import DERIVED, PINS
         # The corrected GUI verifies the directory and its transformations

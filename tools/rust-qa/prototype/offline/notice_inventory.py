@@ -258,7 +258,7 @@ def projection_keys(review):
     return set()
 
 
-def check_retired_inputs(kit, windows=False, *, projected=False):
+def check_retired_inputs(kit, windows=False, *, projected=False, filtered_base64=False):
     """Check all staged originals and the exact Windows compiler trees, including unused host crates."""
     vendors = {'desktop-vendor.tar': removed.VENDOR_TAR,
                'worker-vendor.tar': '4ae43d7f64c8e3ccb0f098dd647f26348d7805e92d2cecd36048792eba82b594'}
@@ -275,6 +275,11 @@ def check_retired_inputs(kit, windows=False, *, projected=False):
         cache = 'inputs/artifacts/rust/assessment-cache/registry/cache/reviewed/' if windows else PROJECTED_CACHE
         expected = {cache + key + '.crate': value for key, value in kit_source.DERIVED.items()
                     if key in projection_keys(projected)}
+    if filtered_base64:
+        import kit_base64
+        require(projected, 'Expected projected compiler inputs')
+        retired.add(kit_base64.ORIGINAL)
+        expected[cache + kit_base64.FILE] = kit_base64.FILTERED
     atspi = []
     for item in kit:
         removed.check_path(item.name)
@@ -287,7 +292,9 @@ def check_retired_inputs(kit, windows=False, *, projected=False):
             digest = sha(kit.extractfile(item).read())
             require(digest not in retired, 'Retired source archive')
             prefix = Path(item.name).name.removesuffix('.crate')
-            if prefix in kit_source.PINS or digest in kit_source.DERIVED.values():
+            if filtered_base64 and (prefix == kit_base64.NAME or digest == kit_base64.FILTERED):
+                require(expected.pop(item.name, None) == digest, 'Different filtered base64 archive')
+            elif prefix in kit_source.PINS or digest in kit_source.DERIVED.values():
                 require((projected and expected.pop(item.name, None) == digest)
                         or (prefix not in projection_keys(projected) and kit_source.PINS.get(prefix) == digest),
                         'Unexpected projected source archive ' + item.name)

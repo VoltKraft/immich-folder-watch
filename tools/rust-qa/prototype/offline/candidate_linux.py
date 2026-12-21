@@ -9,11 +9,12 @@ if __name__ == '__main__':
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 import candidate_project as project
 import candidate_receipt
+import kit_base64
 from candidate_project import require
 
 
-def populate(records, cache, root):
-    """The ordinary kit applies eleven changes. Keep the three extra trial changes separate."""
+def populate(records, cache, root, *, filtered_base64):
+    """Use the authenticated workflow generation. Leave both fixture changes in the separate trial."""
     sources = project.input_set.kit_sources
     changed = set()
     for member, (_, pin) in records.items():
@@ -22,14 +23,20 @@ def populate(records, cache, root):
         require(not path.is_symlink() and path.is_file(), 'Missing regular input ' + name)
         data = project.checked(path.read_bytes(), pin, name)
         crate = name.removesuffix('.crate')
-        if crate in sources.PINS:
+        if filtered_base64 and name == kit_base64.FILE:
+            data = kit_base64.archive(path, pin)
+            changed.add(crate)
+        elif crate in sources.PINS:
             data = sources.archive(crate, data)
             changed.add(crate)
         target = root / member
         target.parent.mkdir(parents=True, exist_ok=True)
         with target.open('xb') as stream:
             stream.write(data)
-    require(changed == set(sources.PINS), 'Missing Linux source transformations')
+    expected = set(sources.PINS)
+    if filtered_base64:
+        expected.add(kit_base64.NAME)
+    require(changed == expected, 'Missing Linux source transformations')
 
 
 def reconstruct(revision, early, cache, output):
@@ -42,7 +49,7 @@ def reconstruct(revision, early, cache, output):
         work = Path(tmp)
         project.check_pack(early / 'project.pack', revision, work / 'repo')
         root = work / 'tree'
-        populate(records, cache, root)
+        populate(records, cache, root, filtered_base64=expected == project.inputs.base.STAGED)
         tar = work / 'originals.tar'
         project.kit.archive(root, tar)
         require(project.kit.digest(tar) == expected, 'Different regular Linux source archive')

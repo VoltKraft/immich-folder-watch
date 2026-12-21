@@ -14,6 +14,11 @@ import tomllib
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
+BASE64_NAME = "base64-0.23.1"
+BASE64_ORIGINAL = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
+BASE64_FILTERED = "2f882cd974de201e9015dfef84513ac3eb3c240c377b983fb08dee23352d9a2b"
+BASE64_TREE = "1d1ab85ec3be094c4f0aeb79301b51a72f40f98ab8493cdc015f8e7822bce475"
+YAML_REVIEW = "6b72c432d9c9330d4c72d1c46bb26c764374423fca24a30a57ee3bd69769de7f"
 PROMOTION = (b'<a href="https://www.jetbrains.com/?from=rust-base64"><img src="/icon_CLion.svg" height="40px"/></a>\n\n'
              b'Made with CLion. Thanks to JetBrains for supporting open source!\n\n')
 
@@ -42,11 +47,41 @@ def graph(metadata: dict) -> list[dict]:
                    if packages[node["id"]]["source"]], key=lambda entry: entry["name"])
 
 
+def is_filtered(name: str, checksum: str, actual: str) -> bool:
+    return name == BASE64_NAME and checksum == BASE64_ORIGINAL and actual == BASE64_FILTERED
+
+
+def matches_archive(name: str, checksum: str, actual: str) -> bool:
+    """Check a reviewed registry lock and the archive selected for distribution."""
+    if name == BASE64_NAME:
+        return checksum == actual == BASE64_ORIGINAL or is_filtered(name, checksum, actual)
+    return checksum == actual and actual != BASE64_FILTERED
+
+
+def base64_changes(files: dict[str, bytes]) -> list[dict]:
+    """Recover the original two change records only for the reviewed compiler tree."""
+    data = (HERE / "inputs.json").read_bytes()
+    if digest(data) != YAML_REVIEW:
+        raise ValueError("Different YAML source review")
+    review, = (p for p in json.loads(data)["packages"] if p["name"] + "-" + p["version"] == BASE64_NAME)
+    tree = digest(canonical({path: digest(raw) for path, raw in files.items()}))
+    if (tree != BASE64_TREE or tree != review["filtered_tree_sha256"]
+            or review["archive_sha256"] != BASE64_ORIGINAL
+            or "icon_CLion.svg" in files or "README.md" not in files or PROMOTION in files["README.md"]):
+        raise ValueError("Different base64 compiler files")
+    return review["source_filter"]
+
+
 def source_files(archive: Path, name: str, checksum: str) -> tuple[dict[str, bytes], list[dict]]:
-    if file_digest(archive) != checksum:
+    if archive.is_symlink():
+        raise ValueError("linked source archive")
+    raw = archive.read_bytes()
+    actual = digest(raw)
+    projected = is_filtered(name, checksum, actual)
+    if not projected and (actual != checksum or actual == BASE64_FILTERED):
         raise ValueError("original archive checksum mismatch")
     files, changes = {}, []
-    with tarfile.open(archive, "r:gz") as stream:
+    with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as stream:
         for member in stream:
             path = PurePosixPath(member.name)
             if (path.is_absolute() or ".." in path.parts or "\\" in member.name or ":" in member.name
@@ -60,11 +95,11 @@ def source_files(archive: Path, name: str, checksum: str) -> tuple[dict[str, byt
             if relative in files or any(change["path"] == relative for change in changes):
                 raise ValueError("duplicate archive member")
             data = stream.extractfile(member).read()
-            if name == "base64-0.23.1" and relative == "icon_CLion.svg":
+            if name == BASE64_NAME and not projected and relative == "icon_CLion.svg":
                 changes.append({"path": relative, "action": "removed-non-build-promotional-image",
                                 "original_sha256": digest(data)})
                 continue
-            if name == "base64-0.23.1" and relative == "README.md":
+            if name == BASE64_NAME and not projected and relative == "README.md":
                 if data.count(PROMOTION) != 1:
                     raise ValueError("expected exact promotional README block not found")
                 filtered = data.replace(PROMOTION, b"")
@@ -72,7 +107,9 @@ def source_files(archive: Path, name: str, checksum: str) -> tuple[dict[str, byt
                                 "original_sha256": digest(data), "filtered_sha256": digest(filtered)})
                 data = filtered
             files[relative] = data
-    if name == "base64-0.23.1" and len(changes) != 2:
+    if projected:
+        changes = base64_changes(files)
+    if name == BASE64_NAME and len(changes) != 2:
         raise ValueError("incomplete audited base64 filter")
     return files, sorted(changes, key=lambda entry: entry["path"])
 

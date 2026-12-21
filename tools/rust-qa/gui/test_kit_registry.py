@@ -8,15 +8,75 @@ from unittest.mock import patch
 QA = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(QA))
 from gui.startup import vendor
-from sources import kit_sources, prepare_registry, read, sha256
+from sources import kit_sources, prepare_registry, read, sha256, yaml_prepare
 
 REGISTRIES = vendor.ROOT / "artifacts/rust/gui-registry"
 CURRENT = REGISTRIES / vendor.CORRECTED_RECEIPT_SHA256 / "registry"
 HISTORICAL = REGISTRIES / vendor.PRE_LOCKSTEP_RECEIPT_SHA256 / "registry"
 PACKAGES = {tuple(key.rsplit("-", 1)): digest for key, digest in kit_sources.PINS.items()}
+BASE64 = CURRENT / "cache/reviewed" / (yaml_prepare.BASE64_NAME + ".crate")
 
 
 class KitRegistryTests(unittest.TestCase):
+    def test_base64_filtered_digest_never_replaces_the_lock(self):
+        prefix = yaml_prepare.BASE64_NAME
+        key = tuple(prefix.rsplit("-", 1))
+        with TemporaryDirectory() as work, patch("sources.public_archive") as download:
+            cache = Path(work)
+            path = cache / (prefix + ".crate")
+            path.write_bytes(b"synthetic filtered input")
+            with patch.object(yaml_prepare, "BASE64_FILTERED", sha256(path)):
+                self.assertFalse(vendor.ensure_archive(*key, yaml_prepare.BASE64_ORIGINAL, [cache], cache, True))
+                with self.assertRaisesRegex(ValueError, "upstream lock"):
+                    vendor.ensure_archive(*key, sha256(path), [cache], cache, True)
+                path.write_bytes(b"changed")
+                with self.assertRaisesRegex(ValueError, "Changed original archive"):
+                    vendor.ensure_archive(*key, yaml_prepare.BASE64_ORIGINAL, [cache], cache, True)
+            download.assert_not_called()
+
+    @unittest.skipUnless(BASE64.is_file(), "prepare the original base64 crate")
+    def test_base64_replay_preserves_the_compiler_and_notice_evidence(self):
+        import graphs
+        import notices
+
+        prefix = yaml_prepare.BASE64_NAME
+        key = tuple(prefix.rsplit("-", 1))
+        lock = yaml_prepare.BASE64_ORIGINAL
+        selected = {key: lock}
+        checksums = {(*key, graphs.REGISTRY): lock}
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            files, changes = yaml_prepare.source_files(BASE64, prefix, lock)
+            self.assertEqual(len(changes), 2)
+            filtered = root / "input/cache/reviewed"
+            filtered.mkdir(parents=True)
+            (filtered / BASE64.name).write_bytes(kit_sources._pack(prefix, files))
+            self.assertEqual(sha256(filtered / BASE64.name), yaml_prepare.BASE64_FILTERED)
+            runs = []
+            for label, registry in (("original", CURRENT), ("filtered", root / "input")):
+                work = root / label
+                directory, catalog = prepare_registry(work, [registry], False, selected)
+                vendor.verify_sources(directory, selected, catalog)
+                tree = directory / prefix
+                package = dict(name=key[0], version=key[1], source=graphs.REGISTRY, manifest_path=tree / "Cargo.toml")
+                record = graphs.audit.archive_inputs(package, checksums, False)
+                cache = work / "registry/cache/reviewed"
+                texts = notices.crate_members(prefix, lock, record["notices"], [cache])
+                self.assertEqual(len(texts), 2)
+                self.assertEqual(record["archiveSha256"], lock)
+                self.assertEqual(catalog[prefix]["transformations"], changes)
+                runs.append((catalog, record, texts, read(tree / ".cargo-checksum.json")))
+            self.assertEqual(*runs)
+            with patch.dict(catalog[prefix], transformations=[]), self.assertRaisesRegex(ValueError, "receipt"):
+                vendor.verify_sources(directory, selected, catalog)
+            (cache / BASE64.name).write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "reviewed archive"):
+                vendor.verify_sources(directory, selected, catalog)
+            with self.assertRaisesRegex(ValueError, "Cargo.lock"):
+                graphs.audit.archive_inputs(package, checksums, False)
+            with self.assertRaisesRegex(ValueError, "archive mismatch"):
+                notices.crate_members(prefix, lock, record["notices"], [cache])
+
     def test_gui_acquisition_uses_the_projected_lock_without_registry_resolution(self):
         selected = vendor.locked(QA / "gui")
         self.assertNotIn(("zbus-lockstep", "0.5.2"), selected)

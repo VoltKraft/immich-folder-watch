@@ -660,11 +660,19 @@ class SourceCreditTests(unittest.TestCase):
                 if windows:
                     entries.extend(vendors)
 
-                def check(items, projected=True):
+                def check(items, projected=True, filtered=False):
                     raw = FileReviewTests.archive([atspi, *items], 'w')
                     with tarfile.open(fileobj=io.BytesIO(raw), mode='r|') as archive:
-                        audit.check_retired_inputs(archive, windows, projected=projected)
+                        audit.check_retired_inputs(archive, windows, projected=projected, filtered_base64=filtered)
 
+                import kit_base64 as base
+                with patch.multiple(base, FILTERED=audit.sha(b'filtered'), ORIGINAL=audit.sha(b'promotion')):
+                    current = [*entries, (cache + base.FILE, b'filtered')]
+                    check(current, filtered=True)
+                    for bad in (entries, [*current, ('backup', b'promotion')], [*current, ('copy', b'filtered')],
+                                [*entries, (cache + base.FILE, b'wrong')]):
+                        with self.assertRaises(ValueError):
+                            check(bad, filtered=True)
                 check(entries)
                 with self.assertRaises(ValueError):
                     check(entries, projected=False)

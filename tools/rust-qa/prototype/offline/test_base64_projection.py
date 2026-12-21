@@ -102,10 +102,16 @@ class RecipientPatchTests(unittest.TestCase):
         self.root = Path(work.name)
         patch_file = Path(__file__).with_name('base64-recipient.patch').resolve()
         target = self.root / 'tools/rust-qa'
+        # Exercise the historical patch only against its original input readers.
+        revision = 'e2845a6cfe4b4f342c2170cfa41317ab2933a243'
+        git = ['git', '--no-replace-objects', '-C', str(trial.QA), 'cat-file']
+        if subprocess.run([*git, '-e', revision], stderr=subprocess.DEVNULL).returncode:
+            self.skipTest('Historical patch requires the original e2845a6c tree')
         for name in ('yaml/prepare.py', 'yaml/inputs.json', 'combined-profile/sources.py',
                      'combined-profile/source_notices.py', 'gui/startup/vendor.py', 'audit-graph.py', 'prototype/build_linux.py'):
             (target / name).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(trial.QA / name, target / name)
+            raw = subprocess.check_output([*git, 'blob', revision + ':tools/rust-qa/' + name])
+            (target / name).write_bytes(raw)
         subprocess.run(['git', 'apply', str(patch_file)], cwd=self.root, check=True)
         self.loader = runpy.run_path(str(target / 'yaml/prepare.py'))
         self.lock = next(p['archive_sha256'] for p in json.loads(
