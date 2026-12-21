@@ -503,6 +503,13 @@ comparison cannot establish permission to convey those archives.
 
 ## What still needs to accompany the work
 
+Include [17 more probe copies](operator-inventory.md#nine-more-transport-programs)
+with their own program and source evidence. For the [five installer
+copies](operator-inventory.md#arm64-installers-without-a-separate-windows-kit)
+check that the original project and support modules were available
+through the actual delivery route. The public Git and crate checks
+establish present recovery of specific inputs only.
+
 **Preferred form and tools.** Under §1 include what a recipient needs
 to modify, generate, install and run the actual work. Document each
 exclusion for System Libraries against both the normal packaging and

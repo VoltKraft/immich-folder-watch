@@ -384,7 +384,7 @@ python3 -B "$vm/install.py" "$windows_iso" "$python_zip" "$product_zip" "$packag
   --trial prototype-msi --storage encrypted-local --guest-ram-mib 3072 \
   --prototype-ucrt-inputs "$old/prototype.msi" "$old/build.json" \
     "$new/prototype.msi" "$new/build.json"
-python3 -B "$vm/prototype_msi_disc.py" "$msi_evidence"
+python3 -IB "$vm/prototype_msi_disc.py" "$msi_evidence"
 ```
 
 - For [the clean launch](../../tools/rust-qa/windows-local/desktop-connection/README.md#portable-start-on-a-fresh-windows-desktop)

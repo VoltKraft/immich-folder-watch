@@ -434,6 +434,13 @@ from completed jobs and recipient downloads.
 
 ## Evidence only the operator can supply
 
+For [runs 82, 83 and 85](operator-inventory.md#arm64-installers-without-a-separate-windows-kit)
+the three link receipts confirm the same earlier WiX source build.
+Check each host use and any actual SDK transfer separately. In both
+final companions the guard builder needed two project modules absent
+from that ZIP. Recovery from public Git today leaves the source
+directions and access at each earlier download unresolved.
+
 Use the [WiX 6 v1.0 terms](https://docs.firegiant.com/wix/osmf/#available-eula-ids)
 and [operator decision table](wix-license-07e3a7ef.md#resolving-the-operator-question).
 Reconcile actual parties, projects, dates and direct or indirect revenue

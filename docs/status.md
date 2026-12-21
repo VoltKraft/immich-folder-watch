@@ -1,5 +1,32 @@
 # Project Status
 
+## Operator evidence and x64 test readers at f9414b2f
+
+**The [three worksheets](rust/operator-inventory.md#later-windows-uploads-and-five-msi-copies)
+cover 22,615 IDs in 3,673 runs.** The 119 additions include 17
+transport copies. The separate notices identify a different program.
+The 33 verified ZIPs include all five historical ARM64 MSI listings
+without a Windows source kit and their three payloads. Both final
+companions require two more project modules. A clean guest recovered
+all twelve Git revisions and 122 crates anonymously. All three guard
+imports succeeded offline after restoring the modules. Private
+`IFW-f9414b2f-operator-supplement.zip` has SHA-256
+`2447ff0cb10ac6eb85fa913d9e41ec5441366323e211ae300e722abdea6d38fb`.
+
+The [x64 test readers](rust/candidate-checks.md) now reject disabled
+MSI assertions and incomplete or contradictory signed Flatpak results.
+Both Python versions passed the 46 targeted tests and repeated the
+archive checks. Each ran 575 offline tests with six skips, 832 MSI,
+11 pxfm and 22 compiler and VM checks. The Windows tools ran 304 tests
+with three skips. Workflow controls (38), portable checks (29) and
+Cloud checks passed with existing warnings.
+
+RI-AC08 and RI-AC09 remain open. Check actual Microsoft grants,
+WiX use, access periods, source directions and independent recipient
+rebuilds. No native Windows or GNOME test, new package, independent
+recipient or distribution approval. Use `e2845a6c` for acceptance
+and `6860e960` for the preceding installation.
+
 ## WiX source reconstruction at dde66eac
 
 **Both [WiX text selections](rust/recipient-sdk-e2845a6c.md#reconstruct-the-source-archive)

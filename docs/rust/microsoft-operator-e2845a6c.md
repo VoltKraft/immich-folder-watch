@@ -188,6 +188,14 @@ crate. Preserve the compiler evidence for each appearance.
 
 ## Windows test files
 
+Include the [nine later probes and eight copies](operator-inventory.md#nine-more-transport-programs)
+in the operator review. Their import tables match the earlier ten
+probes. Keep the corresponding console and storage downloads separate
+from notices for the combined program. For the [five earlier MSI
+copies](operator-inventory.md#arm64-installers-without-a-separate-windows-kit)
+check both Visual Studio use and runtime rights. Only the last of those
+three builds switched the two application targets to LLVM-MinGW.
+
 The 53 additional executable and DLL entries below include **51 distinct
 executables importing VCRUNTIME140.dll**. Of these, 32 import nine symbols
 and 19 import twelve. None matches a product image. The other two entries

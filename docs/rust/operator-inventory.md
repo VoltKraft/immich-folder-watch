@@ -1,13 +1,150 @@
 # Private operator inventory for rewrite/rust
 
-**22,484 distinct artifact IDs across 3,667 runs** were observed in
-the records below. This is a lower bound. It counts neither downloads
-nor recipients. The December 20 repository count discrepancy of 19
-remains unresolved. Further uploads or expiries are possible. Keep
-the original observations, including entries now missing from GitHub.
+The December 20 repository count discrepancy of 19 remains unresolved.
+Keep original observations, including entries now missing from GitHub.
+Further uploads or expiries are possible.
+
+## Later Windows uploads and five MSI copies
+
+**22,615 distinct artifact IDs across 3,673 runs** in three private
+worksheets through December 21, 2026. Preserve the 22,484 original
+rows, the [twelve WiX reports](#check-the-wix-reports) and the 119
+additional rows separately. Their IDs are disjoint. All nine additional
+desktop runs already had other entries. This remains a lower bound on
+listings. The count cannot establish downloads or recipients.
+
+### Nine more transport programs
+
+At 22:00:23–22:00:59 UTC all 102 [previously unfinished runs](delayed-assessments.md)
+returned complete individual listings. All 1,471 previously listed IDs
+matched. The 119 additions came from desktop runs 739–742, 746, 749,
+750, 752 and 753. All concern Windows ARM64. Investigate these
+[Microsoft test program rights](microsoft-operator-e2845a6c.md#windows-test-files)
+separately from both product MSIs.
+
+- The nine transport ZIPs contained nine distinct programs. Eight
+  storage ZIPs repeated all 23 members of the corresponding transport
+  ZIP. Record the **17 copies** separately. None of these ZIPs contained
+  the AGPL heading in the directly checked members. This check did not
+  recursively inspect nested archives.
+- Eight separate notices listings appeared 3,418–3,570 seconds after
+  the standalone probes. All 1,587 notice entries in each matched, as
+  did the project license. Each manifest identifies a different executable,
+  `ifw-combined-assessment.exe`. Run 753 had only seven additions,
+  including the probe, at this observation. Recheck subsequent uploads.
+- The [earlier ten](#check-the-two-transport-copies) and these nine
+  programs have distinct hashes and the same imports and notice inputs.
+  Each has nine `VCRUNTIME140.dll` imports among 150 from 17 DLLs.
+  Verify startup code, compiler rights, notices, actual deployment
+  and any runtime transfers for each copy. Preserve the exact build
+  scripts, dependency sources, hyper-util patch and decoder credits.
+  Review [source availability](source-duties-e2845a6c.md#check-the-route-available-to-the-recipient)
+  at the download location and time. No probe ran.
+
+### ARM64 installers without a separate Windows kit
+
+The following three Windows runs failed. All eight original ZIPs matched
+the inventory. Keep all intermediate copies out of installation tests.
+The [five scheduled expiry differences](candidate-access-e2845a6c.md#check-the-historical-clocks-and-companion-sources)
+remain relevant even where matching files can be recovered today.
+
+| Run | Version | Payload | Linked | Final | Editor / worker direct VC imports |
+| --- | --- | --- | --- | --- | --- |
+| 82 | 0.2.2493 | 17328278923 | 17329270052 | None | 9 / 12 |
+| 83 | 0.2.2494 | 17328703434 | 17329370731 | 17329605322 | 9 / 12 |
+| 85 | 0.2.2503 | 17333459136 | 17334415861 | 17334575301 | 0 / 0 |
+
+All three linked packages match their portable ZIP, eleven file hashes,
+project license, message and guard receipts and repeated MSI digest.
+The [historical WiX source build](wix-sdk-build.md) used the same
+179 recorded paths and hashes, package `e34cf0f5` and x64 compiler
+`bd135c48` in all three. Check the original generator separately from
+the modified one at `e2845a6c`. All three report the same hosted
+Enterprise installation and native SDK versions. Establish the applicable
+[tool grants](microsoft-operator-e2845a6c.md#hosted-use-and-local-reproduction)
+independently. The receipts cannot establish who had a license or whether
+anyone received the SDK.
+
+The first two portable archives match 1,633 notice hashes each and
+the MIT and Apache texts of `windows_aarch64_msvc` 0.52.6. Run 85
+matches 1,641 and both texts of `windows_aarch64_gnullvm` 0.52.6.
+Its editor and worker use LLVM-MinGW and still import UCRT functions.
+The starter remains an MSVC target. Absence of direct VC imports alone
+does not determine static rights. Both final ZIPs preserve the four
+linked members, including the identical MSI for their run. Their eight
+companion members match the source, compiler and SPDX checks. Both
+historical installer package conclusions are `NOASSERTION`. Do not
+transfer the [0.2.2526 decisions](msi-decisions-e2845a6c.md) to them.
+
+In a clean guest, anonymous Git fetches obtained all twelve revisions
+and public crate downloads matched all 121 transport pins and the
+additional GNU LLVM target crate. Offline, all 103 source hashes per
+probe matched after the two recorded line-ending conversions. For
+each installer revision the three editable files alone failed to
+import the guard builder. Adding `tools/rust-qa/prototype/windows_codegen.py`
+exposed the missing `tools/rust-qa/windows-imports/formats.py`.
+Adding both from that same commit restored the import. Keep the
+[full project and dependency inputs](candidate-donors-e2845a6c.md).
+These results cover source recovery and imports only. No independent
+recipient, native compilation, package binding or source delivery was
+observed.
+
+### Repeat the supplementary comparison
+
+Use an LF checkout at `f9414b2ff93015336b23d99377cf972e56e92c98`,
+Bash, GNU coreutils, awk, xz, Info-ZIP and Python 3.12 or 3.13.
+Set `archives` to the private directory of evidence ZIPs and retain
+`review` from the [assessment replay](assessment-access-e2845a6c.md#replay-the-private-snapshot).
+Include `IFW-442f073f-private-probe-notices.zip` for the first nine
+programs. Use an isolated temporary directory with 20 MiB free.
+
+```bash
+set -euo pipefail
+umask 077
+proof=$(mktemp -d)
+archive="$archives/IFW-f9414b2f-operator-supplement.zip"
+echo "2447ff0cb10ac6eb85fa913d9e41ec5441366323e211ae300e722abdea6d38fb  $archive" | sha256sum --strict -c -
+unzip -q "$archive" -d "$proof"
+(cd "$proof" && sha256sum --strict --quiet -c SHA256SUMS)
+python3 -IB "$proof/supplement.py" "$review/index" "$archives" "$proof/check.tsv"
+cmp "$proof/worksheet-additions.tsv" "$proof/check.tsv"
+unzip -p "$archives/IFW-f7f4dc3d-operator-review.zip" wix-reports.tsv > "$proof/wix.tsv"
+echo "2a7a34d172694bfdc01db7dbcb294e0cdbeb2bac2449caeca5c340c694863f2c  $proof/wix.tsv" | sha256sum --strict -c -
+unzip -p "$archives/IFW-ae723beb-access-review.zip" worksheet.tsv.xz | xz -dc > "$proof/base.tsv"
+echo "2c99409c37e15a48aa3306c6255628502fa69c2b1226495da8bcec4925913299  $proof/base.tsv" | sha256sum --strict -c -
+awk -F '\t' 'FNR>1 {if (NF!=22 || seen[$1]++) exit 1; runs[$2]=1}
+ END {print length(seen), length(runs)}' "$proof"/{base,wix,check}.tsv
+```
+
+Expect 22,603 before adding the separate WiX rows, then `22615 3673`.
+The supplement leaves the [seven evidence fields](#complete-a-private-working-copy)
+blank. Preserve the original and record private references on a copy.
+
+For the optional offline ZIP comparison use the full historical Git
+objects, the original crates in the reviewed cache and the 33 authorized
+ZIPs under `originals` as `<artifact_id>.zip`. The `originals` map in
+`report.json` lists every digest. This checks 25 of the 119 additions
+and eight previously listed candidate archives.
+
+```bash
+cache=artifacts/rust/cargo-home/registry/cache/ifw-originals
+python3 -IB "$proof/readback.py" "$originals" "$cache" "$review/index/candidate-access.json" > "$proof/check.json"
+cmp "$proof/report.json" "$proof/check.json"
+```
+
+Both interpreters produced identical reports. To repeat the separate
+source check, mount the unpacked supplement read-only at `/proof` in
+an empty disposable Linux guest with Git, curl, Python 3.13, Bubblewrap,
+user namespaces, temporary storage and public network access. Review
+`public` and `public.py` first. Run `bash /proof/public > /tmp/observed`
+then `cmp /proof/publiclog /tmp/observed`. Expect nine source matches,
+122 crate hashes and three restored imports after network isolation.
+Do not place any product, operator credentials or private checkout
+in this guest.
 
 ## Scope through December 21, 2026
 
+The original 22,484 rows cover 3,667 runs.
 The [reader](../../tools/rust-qa/prototype/offline/operator_inventory.py)
 joins the following records by artifact ID. It preserves the first
 observation and checks overlapping entries for agreement.

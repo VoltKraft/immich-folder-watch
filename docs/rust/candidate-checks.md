@@ -1,5 +1,30 @@
 # Private x64 candidate checks
 
+**Pending on both native systems.** Use observer `f9414b2f` or a
+reviewed descendant. Record the observer and product commits separately.
+Before the [Windows VM](candidate-e2845a6c.md#windows-x64) and
+[signed GNOME update](#signed-update-at-e2845a6c), run these synthetic
+reader tests on the Linux host with Python 3.12 or 3.13.
+
+```bash
+set -euo pipefail
+unset PYTHONOPTIMIZE
+w=tools/rust-qa/prototype/shipping-handover
+vm=tools/rust-qa/windows-local/desktop-connection
+for script in "$w/test_installed_receipt.py" "$w/test_signed_restart.py" \
+  "$vm/test_candidate_msi_pair.py" "$vm/test_prototype_msi_event_update.py" \
+  "$vm/test_prototype_msi_worker.py"; do
+  python3 -IB -m unittest discover -s "${script%/*}" -p "${script##*/}"
+done
+```
+
+Expect 46 tests. Both MSI observers must stop before producing evidence
+when run with `-O`. On GNOME retain `inputs.json` and `result.json`
+for each route. Require the seven origin controls, six successful .NET
+exits, actual refusal reasons and a single final permission probe.
+Preserve incomplete or failed runs. An earlier success summary alone
+cannot establish these results.
+
 For the updated private x64 candidate jobs check [both standalone
 Notebook archives](notebook-downloads.md) and include
 `--notebook-report "$area/notebooks.json"` in the receipt command.

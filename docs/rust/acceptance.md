@@ -34,6 +34,12 @@ Windows and independent access remain open. Historical imports and
 the [complete Linux readback](candidate-project-receipts.md#readback-of-all-34-late-linux-program-listings)
 do not establish recipient delivery.
 
+Use `f9414b2f` or a reviewed descendant for the [local evidence
+checks](candidate-checks.md#private-x64-candidate-checks). The regression
+tests cover two ways RI-AC08 could incorrectly pass. Recheck the
+native evidence with assertions enabled for MSI and the complete
+signed update logs on GNOME. Neither local test ran in Cloud.
+
 ## Experimental ARM64 builds
 
 The user's decision of 2026-12-12 applies to every work package and
@@ -95,8 +101,13 @@ The new 23-archive workflow still lacks a real private delivery record.
 Perform these checks separately for historical downloads and the present
 products. The QA transfer is not a source distribution.
 Use the [private worksheet](operator-inventory.md) to record evidence
-for the 22,484 observed IDs. Keep unknown recipients and later
-uploads open until investigated.
+for the 22,484 original IDs, twelve WiX diagnostics and
+[119 additional listings](operator-inventory.md#later-windows-uploads-and-five-msi-copies).
+Check the 17 new transport copies and the five ARM64 installer listings
+without a separate Windows kit. Recovery from public sources at `f9414b2f`
+covered imports and probe inputs. Actual delivery and independent
+compilation remain open. Keep unknown recipients and later uploads
+open until investigated.
 
 1. Establish who could obtain each [copy](candidate-access-e2845a6c.md),
    when, through which service and on what terms. Check the [Microsoft
