@@ -3,8 +3,10 @@
 **All 32 managed x64 CLI files matched the compiler used for both
 0.2.2526 MSIs.** This Linux cross-build used the exact Windows .NET SDK
 support files. It restored the original attribution to the CLI configuration
-and omitted two disputed resources. The native helper, execution and
-binding remain untested for this variant. The [179-file SDK](wix-sdk-build.md#product-binding)
+and omitted two disputed resources. The [LLVM-MinGW alternative](wix-mingw-e2845a6c.md)
+now builds all 34 files. It changes the native helper and configuration.
+The exact MSVC helper rebuild, execution and binding remain untested
+for this direct selection. The [179-file SDK](wix-sdk-build.md#product-binding)
 and [operator review](wix-operator-e2845a6c.md) still govern the candidate.
 
 ## Which files the direct compiler needs

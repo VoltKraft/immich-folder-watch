@@ -11,8 +11,11 @@ also incurs no maintenance fee. Neither finding resolves previous use.
 
 The [direct CLI source trial](wix-recipient-e2845a6c.md) now avoids the
 icon and DTF errors, restores the configuration notice and reproduces all
-32 managed files with the Windows support inputs. The modified CLI still
-needs the native helper and binding checks. The [one-commit rehearsal](wix-recipient-e2845a6c.md#restore-the-compiler-trial-without-an-observer-checkout)
+32 managed files with the Windows support inputs. The [alternative
+native helper](wix-mingw-e2845a6c.md) now completes the direct 34-file
+build without MSVC. It still needs Windows command and binding checks.
+Keep the actual compiler's changes and source materials for the original
+packages. The [one-commit rehearsal](wix-recipient-e2845a6c.md#restore-the-compiler-trial-without-an-observer-checkout)
 reproduced the managed results without a producer checkout.
 
 ## Two different source obligations

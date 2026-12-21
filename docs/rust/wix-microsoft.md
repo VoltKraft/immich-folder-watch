@@ -11,6 +11,11 @@ uses the separate source-built mode. This review grants no permission
 to distribute the SDK or republish the WiX source TAR. It also leaves [prior vendor use](wix-license-07e3a7ef.md#resolving-the-operator-question)
 open.
 
+For a future direct build the [native cross-build](wix-mingw-e2845a6c.md)
+removes the need for MSVC and the Windows SDK for `wixnative.exe`.
+The 32 managed files still require their own support inputs. No operator
+entitlement, original compiler qualification or product digest changed.
+
 ## What the installer actually uses
 
 The [guarded templates](../../tools/rust-qa/prototype/msi/candidate.py)
