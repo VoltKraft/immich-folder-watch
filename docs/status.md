@@ -1,5 +1,30 @@
 # Project Status
 
+## Windows Notebook source trial at b91fde23
+
+**The standalone Windows notice ZIP rebuilt from a single project
+commit and fresh acquisitions. RI-AC09 remains open.** The
+[disconnected rehearsal](rust/notebook-downloads.md#rebuild-the-windows-notices-independently)
+verified 486 inputs and the reduced TAR. The MSVC graph yielded
+137 dependencies, 878 notices and 19 supplements. Both offline Python
+runs with a prepared GUI profile matched the fresh reconstruction.
+The private report `IFW-b91fde23-notebook-operator.zip` has SHA-256
+`828c87c422a08a84b862a5e2333ef849323ae94f7eccd7ec55ab350c9a89b9bc`.
+
+The [operator comparison](rust/notebook-downloads.md#repeat-the-operator-comparison)
+matched all eight Microsoft import libraries, both texts and the WiX
+MS-RL. No complete Merge DLL or validation file matched a Git blob.
+Keep actual VC, SDK and historical WiX rights, provision of modified
+tools and independent recipient access open. New private staging
+requires nine Windows files. Only inert staging and a simulated unit
+record ran here. No new MSVC build, hosted pair, independent person,
+Windows x64 or GNOME trial. Keep `e2845a6c` for local acceptance.
+
+Python 3.12 and 3.13 each ran 552 offline checks (six skipped), 800
+MSI, 11 pxfm and 22 focused checks. Windows tools ran 304 (three
+skipped), workflow checks 38 and portable checks 29. The Cloud
+check passed with existing hyper-util and egui warnings.
+
 ## Linux source verification after 6540aa21
 
 **All 34 late Linux program listings now have a verified readback.**

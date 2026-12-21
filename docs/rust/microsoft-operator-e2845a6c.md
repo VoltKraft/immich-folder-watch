@@ -226,6 +226,11 @@ have the same VC and UCRT import sets. The Visual Studio records for
 twelve MSI link jobs identify their hosts. Obtain the actual compiler
 job assignment and rights separately for each test executable.
 
+The [separate notice rebuild at b91fde23](notebook-downloads.md#rebuild-the-windows-notices-independently)
+checks the x64 MSVC import library and both windows-rs texts before
+packaging. Keep the startup objects, host license and SDK under separate
+review. Check historical access against the original ZIPs.
+
 ### Replacement check for Job Notebook
 
 The [separate Windows Notebook trial](windows-notebook-e2845a6c.md)

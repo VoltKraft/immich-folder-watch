@@ -3,7 +3,9 @@
 For the updated private x64 candidate jobs check [both standalone
 Notebook archives](notebook-downloads.md) and include
 `--notebook-report "$area/notebooks.json"` in the receipt command.
-Keep the separate Windows GUI job and frozen downloads unchanged.
+Compare the [rebuilt MSVC notices](notebook-downloads.md#use-a-clean-project)
+with the candidate download. Keep the separate Windows GUI job and
+frozen downloads unchanged.
 
 For future private builds compare the [early project](../../tools/rust-qa/prototype/offline/candidate-project.md) with both
 architectures and verify the [listing times](candidate-access-e2845a6c.md#retention-for-new-candidate-runs).

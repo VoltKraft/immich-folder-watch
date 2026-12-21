@@ -16,7 +16,7 @@ require both [Notebook checks](../../tools/rust-qa/prototype/offline/notebook_re
 even when the optional report is omitted. For the seven historical
 transfers request the report explicitly. Preserve their original ZIPs.
 
-1. Expect seven Windows files and eleven Linux files. Both carry the
+1. Expect nine Windows files and eleven Linux files. Both carry the
    program, compiler record, project LICENSE, OFL-1.1.txt, GPL-3.0.txt,
    BUILD.md and SOURCE.txt. Compare the source ZIP name, SHA-256,
    run and artifact link to the authenticated same-run listing.
@@ -34,11 +34,12 @@ transfers request the report explicitly. Preserve their original ZIPs.
    compares compiled units and features against the two product programs
    and checks the corresponding notice bytes. The archive is a superset.
    Keep the modified protocol, source and relink materials available.
-4. Reconcile all Windows dependencies and notices separately, including
-   VC startup objects and SDK inputs. No runtime DLL or complete Windows
-   third-party notice archive is included here. Do not apply the
-   [LLVM-MinGW alternative](windows-notebook-e2845a6c.md) to this MSVC
-   executable. The separate Windows GUI workflow has its own downloads.
+4. Windows also carries NOTEBOOK-NOTICE.txt and third-party-notices.zip.
+   [Rebuild the notices](#rebuild-the-windows-notices-independently) and
+   check the actual VC startup objects, SDK inputs and runtime rights.
+   Older seven-file staging lacks these two additions. No runtime DLL
+   is included. The [LLVM-MinGW alternative](windows-notebook-e2845a6c.md)
+   and separate Windows GUI job have their own downloads.
 
 **Not run** on a new private hosted pair. Before any authorized delivery
 have an independent recipient follow SOURCE.txt using only the access
@@ -54,6 +55,126 @@ repeat the [rebuild and relink](notebook-recipient-e2845a6c.md#rebuild-and-relin
 on the frozen revision only. Use the actual new commit and fresh hashes
 for a new trial. Run the [native checks](candidate-checks.md) with
 synthetic media and separate empty profiles. These steps remain open.
+
+## Rebuild the Windows notices independently
+
+The [reader](../../tools/rust-qa/prototype/offline/notebook_windows.py)
+has two sources for the package list. The candidate job uses Cargo's
+actual compiler stream. A recipient can use the frozen normal and build
+graph without the executable, compiler receipt, product ZIP or original
+producer registry. Both paths check the lock, GUI registry receipt, exact
+package set, [package to notice assignments](../../tools/rust-qa/prototype/offline/notebook_inputs.py)
+and complete ZIP. Any change requires review. This is a notice check
+only. A matching list does not prove which native objects were linked.
+
+### Use a clean project
+
+Use a separate disposable Debian 13 x64 guest with Git, Bash, curl,
+unzip, Python 3.13, the [pinned Linux Rust tools](windows-public-e2845a6c.md#prepare-the-tools)
+and at least 2 GiB free. For the December 21, 2026 rehearsal use
+`b91fde230548df6e9a06e24b9905a1bb75b8d9e3` in place of the older
+revision in [the producer simulation](windows-project-recovery.md#check-the-initial-download).
+For an actual private run import the authenticated same-run project.
+Follow the [single-commit instructions](../../tools/rust-qa/prototype/offline/candidate-project.md#restore-one-project-tree)
+including fetch and disconnected verification. Keep `PROJECT`, `work`
+and the restored working directory. Mount the host toolchain at `/host`.
+Remain offline. Use another clean tree for application builds.
+
+```bash
+set -euo pipefail
+umask 077
+export PATH=/host/bin:/usr/bin:/bin CARGO_NET_OFFLINE=true
+export CARGO_HOME="$work/cargo"
+qa=tools/rust-qa/prototype/offline
+test "$(git rev-list --count HEAD)" = 1
+test -z "$(git status --porcelain --ignored)"
+python3.13 -IB "$qa/notebook_windows.py" --project "$PROJECT" \
+  "$work/downloads" "$work/third-party-notices.zip"
+unzip -tq "$work/third-party-notices.zip"
+echo "a4a0746d17516982219c1ba866a795c4516acf0e1f932c0696c94461535b6ec6  $work/third-party-notices.zip" | sha256sum --strict -c -
+```
+
+For an actual new download set `notebook` to the verified standalone
+Windows ZIP. Still on the recipient system, compare its notice file.
+
+```bash
+unzip -p "$notebook" third-party-notices.zip | cmp - "$work/third-party-notices.zip"
+```
+
+Expect no differences. Also read NOTEBOOK-NOTICE.txt and check the
+revision. Use the actual Windows compiler record for a native trial.
+Do not substitute a graph or older ZIP for this step.
+
+### What the rehearsal established
+
+The guest restored one revision from a locally prepared six-file
+project. It acquired 485 remote inputs and the tracked patch without a
+producer cache. After disconnection the 486 checks and 14 changes
+reproduced the [reduced source TAR](../../tools/rust-qa/prototype/offline/candidate-project.md#restore-one-project-tree).
+The standalone reader separately used the authenticated acquisitions
+to recreate the regular GUI profile. The 2,822,758-byte notice ZIP
+matched two earlier offline reads of a prepared profile under Python
+3.12 and 3.13. Its 898 entries comprise the following material.
+
+- One manifest covers Job Notebook and 137 dependencies. Four of
+  these dependencies are project libraries.
+- 878 distinct files include 247 crate files, 600 excerpts and
+  31 project files. All 137 assignments and their bytes matched the
+  corresponding subset of the MSVC product notices at `0caf8165`.
+- 19 additional files include shared source, font, division and
+  Rust runtime credits. The Rust text describes the GNU LLVM product.
+  Check MSVC-specific contributions separately.
+- For `windows_x86_64_msvc 0.52.6` the reader checks the original
+  crate, both license files and `lib/windows.0.52.0.lib`. It includes
+  only the two texts. The MIT option for this windows-rs input cannot
+  establish Visual C++ startup, SDK or runtime rights.
+
+Five later GNU LLVM product archives supplied 876 identical paths for
+136 common packages. Their target import package differs. At `07e3a7ef`
+846 paths matched and six package assignments differed. Review egui-wgpu,
+libm, pxfm, read-fonts, vello_common and zerocopy against that earlier
+lock and unreduced inputs. None of the seven original standalone ZIPs
+contained the new archive. A staging test with inert bytes and a simulated
+unit record produced nine files. **Not run** on native MSVC, with a new
+hosted pair or by an independent person. No historical delivery, grant
+or executable reproduction follows from this rehearsal.
+
+### Repeat the operator comparison
+
+Use the [Microsoft and WiX comparison](windows-project-recovery.md#verify-the-microsoft-and-wix-inputs)
+with the rehearsal revision above, its own project and eight authenticated
+crates. Python 3.12 and 3.13 agreed on report SHA-256
+`d45290136c0d61b98083000472fd0f05664d7613e967c3392e56cb4ef6284694`.
+All eight import libraries and both texts matched Microsoft sources.
+The project MS-RL matched the full WiX license. Among 3,646 tracked
+paths no complete blob matched a Merge DLL or validation database and
+none began with MZ. This comparison excludes nested and partial copies.
+Review the original tool acquisitions and the
+[two source obligations](wix-operator-e2845a6c.md#two-different-source-obligations)
+separately. Preserve the editable modified tools, notices and install
+scripts for authorized recipients.
+
+To compare all seven preserved pairs, use the same observer, pinned
+Cargo and [transfer directory](candidate-project-receipts.md#repeat-the-historical-checks-offline).
+Set `profile` to the prepared GUI profile with `registry-sources.json`
+and the reviewed cache and sources under `registry`. Require the
+matching reconstructed GUI text and font inputs in the checkout.
+Use the private operator report in `records`. Stay offline.
+
+```bash
+set -euo pipefail
+umask 077
+area=$(mktemp -d)
+proof="$records/IFW-b91fde23-notebook-operator.zip"
+echo "828c87c422a08a84b862a5e2333ef849323ae94f7eccd7ec55ab350c9a89b9bc  $proof" | sha256sum --strict -c -
+unzip -q "$proof" -d "$area/report"
+(cd "$area/report" && sha256sum --strict -c SHA256SUMS)
+python3 -IB "$area/report/compare.py" "$records" "$profile/registry" >"$area/check.json"
+cmp "$area/check.json" "$area/report/historical.json"
+```
+
+Expect identical results including the historical differences. This
+report contains no product binaries, operator agreements or source kit.
 
 ## What the original transfers show
 

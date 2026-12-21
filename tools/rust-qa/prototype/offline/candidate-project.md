@@ -58,6 +58,23 @@ is `168db92d7537aa04508c75c64dfe2247619aa9a99fcf1eb822d32b41c4eef80d`.
 Keep the private cache separate. The verifier deletes its temporary TAR.
 Retain the result and failures. Recheck availability throughout access.
 
+## Separate Windows Notebook notices
+
+For a standalone Windows candidate use a separate restored tree with
+the same authenticated downloads. Remain offline. Install the pinned
+Linux Rust tools as described in docs/rust/notebook-downloads.md and
+run from the project root in a disposable guest. The command creates
+local GUI inputs and needs an empty GUI cache.
+
+```bash
+python3.13 -IB tools/rust-qa/prototype/offline/notebook_windows.py \
+  --project "$PROJECT" "$work/downloads" "$work/third-party-notices.zip"
+```
+
+Compare this file with third-party-notices.zip inside the verified
+standalone download. Check all remaining native inputs and access
+separately. Start other trials in new trees.
+
 ## What still needs to accompany a program
 
 The pack includes the project tree, tracked test data, fonts, licenses

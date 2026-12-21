@@ -150,6 +150,12 @@ shared host or grant.
   Apply the [delivery and prior access checks](source-duties-e2845a6c.md)
   to each copy.
 
+The [single-commit comparison at b91fde23](notebook-downloads.md#repeat-the-operator-comparison)
+verified the MS-RL text and the source acquisition pins in the early
+project. That package does not deliver the modified compiler sources
+or demonstrate access to the actual build tools. Record the separate
+provision of each required input.
+
 ### Source copies in build instructions
 
 Include the build scripts themselves in the source review. The

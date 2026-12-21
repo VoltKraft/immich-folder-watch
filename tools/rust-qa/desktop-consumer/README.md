@@ -52,7 +52,8 @@ Use `desktop-consumer-linux-x64-<commit>` or
 `desktop-consumer-windows-x64-<commit>` from the same run as the product.
 For the updated private candidate workflows, keep SOURCE.txt and the
 [standalone notices](../../../docs/rust/notebook-downloads.md) with each
-copy. Follow the source link while it works. Keep the matching ZIP and
+copy. On Windows check [the MSVC notice archive](../../../docs/rust/notebook-downloads.md#use-a-clean-project)
+against a fresh recipient build. Follow the source link while it works. Keep the matching ZIP and
 the separately verified digest. The other Windows GUI workflow and
 historical two-file downloads have different contents.
 

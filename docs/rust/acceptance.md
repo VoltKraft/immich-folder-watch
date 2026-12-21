@@ -13,7 +13,9 @@ from historical source access, actual recipient rebuilds and native checks.
 There is no new paired package or hosted private receipt.
 
 Verify the [standalone x64 test programs](notebook-downloads.md)
-separately from both MSIs. Historical Windows compiler imports and
+separately from both MSIs. The [Windows notice rehearsal](notebook-downloads.md#what-the-rehearsal-established)
+at `b91fde23` matched 137 dependencies. Compiler units on native
+Windows and independent access remain open. Historical imports and
 the [complete Linux readback](candidate-project-receipts.md#readback-of-all-34-late-linux-program-listings)
 do not establish recipient delivery.
 
