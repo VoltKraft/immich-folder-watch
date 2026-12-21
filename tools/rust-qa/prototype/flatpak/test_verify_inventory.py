@@ -3,7 +3,10 @@ import io
 import json
 import os
 from pathlib import Path, PurePosixPath
+import subprocess
+import tempfile
 import unittest
+from unittest import mock
 import zipfile
 
 import verify_inventory as audit
@@ -25,6 +28,71 @@ class LocalBuildTests(unittest.TestCase):
         for revision in ('HEAD', 'd382227f', 'a' * 40 + ':LICENSE'):
             with self.subTest(revision=revision), self.assertRaisesRegex(ValueError, 'full source revision'):
                 audit.verify_payload(revision, b'', b'', b'')
+
+
+class RebuiltTests(unittest.TestCase):
+    def setUp(self):
+        self.out = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.paths = [self.out / name for name in ('portable/immich-folder-watch-linux-x64.tar.gz',
+                                                   'flatpak/build.json', 'flatpak/immich-folder-watch.flatpak')]
+        self.payload = (b'portable', b'receipt', b'bundle')
+        for path, data in zip(self.paths, self.payload, strict=True):
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(data)
+        self.revision = audit.PINS['ARCHIVED']
+        self.enterContext(mock.patch.dict(audit.PINS['OUTPUTS'], {self.revision: tuple(map(audit.sha, self.payload))}))
+
+    def test_direct_replay_files_without_actions_archives(self):
+        with mock.patch.object(audit, 'verify_payload') as verify:
+            audit.verify(self.out, self.revision, rebuilt=True)
+            verify.assert_called_once_with(self.revision, *self.payload, reject_critical=True)
+        with self.assertRaises(FileNotFoundError):
+            audit.verify(self.out, self.revision)
+
+    def test_all_three_pins_checked_before_parsing(self):
+        with mock.patch.object(audit, 'verify_payload') as verify:
+            for path, data in zip(self.paths, self.payload, strict=True):
+                path.write_bytes(data + b'changed')
+                with self.subTest(path=path.name), self.assertRaisesRegex(ValueError, 'independent replay pins'):
+                    audit.verify(self.out, self.revision, rebuilt=True)
+                path.write_bytes(data)
+            verify.assert_not_called()
+
+
+class ImportTests(unittest.TestCase):
+    def setUp(self):
+        self.stderr = io.BytesIO()
+        self.enterContext(mock.patch.object(audit.sys, 'stderr', mock.Mock(buffer=self.stderr)))
+        self.run_process = self.enterContext(mock.patch.object(subprocess, 'run'))
+
+    def test_preserve_diagnostics_and_reject_critical_even_on_success(self):
+        for domain in (b'GLib', b'OSTree'):
+            data = b'prefix\n(flatpak build-import-bundle:350): ' + domain + b'-CRITICAL **: message\nend\n'
+            self.run_process.return_value = subprocess.CompletedProcess([], 0, stderr=data)
+            offset = self.stderr.tell()
+            with self.subTest(domain=domain), self.assertRaisesRegex(ValueError, 'CRITICAL'):
+                audit.import_bundle('.', {}, reject_critical=True)
+            self.assertEqual(self.stderr.getvalue()[offset:], data)
+
+    def test_accept_warning_but_keep_nonzero_exit_and_timeout_fatal(self):
+        warning = b'GLib-WARNING **: test\n'
+        self.run_process.return_value = subprocess.CompletedProcess([], 0, stderr=warning)
+        audit.import_bundle('.', {}, reject_critical=True)
+        self.run_process.return_value = subprocess.CompletedProcess([], 1, stderr=b'failure\n')
+        with self.assertRaises(subprocess.CalledProcessError):
+            audit.import_bundle('.', {}, reject_critical=True)
+        self.run_process.side_effect = subprocess.TimeoutExpired([], 90, stderr=b'partial\n')
+        with self.assertRaises(subprocess.TimeoutExpired):
+            audit.import_bundle('.', {}, reject_critical=True)
+        self.assertEqual(self.stderr.getvalue(), warning + b'failure\npartial\n')
+
+    def test_historical_import_still_inherits_stderr(self):
+        with mock.patch.object(subprocess, 'check_output') as original:
+            audit.import_bundle('.', {}, reject_critical=False)
+            original.assert_called_once_with(
+                ('flatpak', 'build-import-bundle', '--no-update-summary', 'repo', 'original.flatpak'),
+                cwd='.', env={}, timeout=90)
+        self.run_process.assert_not_called()
 
 
 class TreeTests(unittest.TestCase):

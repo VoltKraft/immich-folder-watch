@@ -1,4 +1,4 @@
-"""Audit an archived x64 Flatpak and its portable inputs without installing either."""
+"""Audit an archived or rebuilt x64 Flatpak and its portable inputs without installation."""
 import argparse
 import hashlib
 import io
@@ -7,6 +7,7 @@ from pathlib import Path, PurePosixPath
 import re
 import runpy
 import subprocess
+import sys
 import tarfile
 import tempfile
 import zipfile
@@ -56,6 +57,12 @@ def members(raw):
         return result
 
 
+def pinned(revision, tar, receipt, bundle):
+    require(tuple(map(sha, (tar, receipt, bundle))) == PINS['OUTPUTS'][revision],
+            'The portable, receipt or Flatpak differs from the independent replay pins')
+    return tar, receipt, bundle
+
+
 def inputs(archives, revision):
     pin = PINS['INPUTS'][revision]
     rows = (ROOT / 'docs/rust' / pin.manifest).read_text().splitlines()
@@ -73,9 +80,7 @@ def inputs(archives, revision):
     portable = PORTABLE + '.tar.gz'
     packed = original('flatpak', {'build.json', bundle})
     tar = original('portable', {portable})[portable]
-    require(tuple(map(sha, (tar, packed['build.json'], packed[bundle]))) == PINS['OUTPUTS'][revision],
-            'The portable, receipt or Flatpak differs from the independent replay pins')
-    return tar, packed['build.json'], packed[bundle]
+    return pinned(revision, tar, packed['build.json'], packed[bundle])
 
 
 def unpack_portable(raw):
@@ -220,11 +225,30 @@ def verify_notices(files, revision, compiler):
                 cargoPackages=len(compiled), fonts=len(manifest['fonts']), spdxPackages=len(packages))
 
 
-def verify(archives, revision):
+def verify(archives, revision, *, rebuilt=False):
+    if rebuilt:
+        paths = (archives / PINS[key] for key in ('ARCHIVE', 'RECEIPT', 'BUNDLE'))
+        payload = pinned(revision, *(path.read_bytes() for path in paths))
+        return verify_payload(revision, *payload, reject_critical=True)
     return verify_payload(revision, *inputs(archives, revision))
 
 
-def verify_payload(revision, tar, receipt, bundle):
+def import_bundle(work, env, *, reject_critical):
+    cmd = ('flatpak', 'build-import-bundle', '--no-update-summary', 'repo', 'original.flatpak')
+    if not reject_critical:
+        subprocess.check_output(cmd, cwd=work, env=env, timeout=90)
+        return
+    try:
+        result = subprocess.run(cmd, cwd=work, env=env, timeout=90, capture_output=True)
+    except subprocess.TimeoutExpired as exc:
+        sys.stderr.buffer.write(exc.stderr or b'')
+        raise
+    sys.stderr.buffer.write(result.stderr)
+    result.check_returncode()
+    require(not re.search(rb'\bCRITICAL\b', result.stderr), 'Flatpak import reported a CRITICAL diagnostic')
+
+
+def verify_payload(revision, tar, receipt, bundle, *, reject_critical=False):
     """Check local build bytes or authenticated Actions members. The caller establishes provenance."""
     require(re.fullmatch('[a-f0-9]{40}', revision), 'Expected full source revision')
     facts = json.loads(receipt)
@@ -257,7 +281,7 @@ def verify_payload(revision, tar, receipt, bundle):
         expected = expected_files(files, blob)
         (work/'original.flatpak').write_bytes(bundle)
         ostree('init', '--mode=archive')
-        run('flatpak', 'build-import-bundle', '--no-update-summary', 'repo', 'original.flatpak')
+        import_bundle(work, env, reject_critical=reject_critical)
         require(ostree('refs').decode().splitlines() == [REF]
                 and ostree('rev-parse', REF).decode().strip() == facts['commit'], 'Unexpected imported ref or commit')
         ostree('fsck', '--quiet')
@@ -276,7 +300,9 @@ def verify_payload(revision, tar, receipt, bundle):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('archives', type=Path, help='Directory with both original Actions ZIPs')
+    parser.add_argument('archives', type=Path, help='Directory with both original Actions ZIPs or rebuilt outputs')
     parser.add_argument('--revision', required=True, choices=PINS['OUTPUTS'])
+    parser.add_argument('--rebuilt', action='store_true',
+                        help='Read portable/ and flatpak/ directly and reject CRITICAL import diagnostics')
     args = parser.parse_args()
-    print(json.dumps(verify(args.archives, args.revision), indent=2, sort_keys=True))
+    print(json.dumps(verify(args.archives, args.revision, rebuilt=args.rebuilt), indent=2, sort_keys=True))

@@ -60,6 +60,9 @@ PUBLIC_WINDOWS = PUBLIC_LINUX | {
 PUBLIC = {
     '17382912534': PUBLIC_LINUX, '17382583397': PUBLIC_LINUX, '17383615342': PUBLIC_LINUX,
     '17382778345': PUBLIC_WINDOWS,
+    # MSI-only recipients compare their actual installer. Bind the source rebuild
+    # and the four files supplied to the offline Windows guest to the same record.
+    '17383916296': PUBLIC_WINDOWS | {'binding/' + name: value for name, value in BIND[0].items()},
 }
 # The archive ID identifies the enclosing Actions ZIP. Only the named member is compared.
 TRIALS = {

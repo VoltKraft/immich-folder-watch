@@ -37,7 +37,7 @@ class RecipientRecordTests(unittest.TestCase):
         self.log.write_bytes(b'private notes from the trial')
         self.pin()
 
-    def pin(self, member='example.bin', revision=module['REVISION'], profiles=None):
+    def pin(self, member='example.bin', revision=module['REVISION'], profiles=None, expected_member='example.bin'):
         content = BytesIO()
         with ZipFile(content, 'w') as archive:
             archive.writestr(member, b'example')
@@ -46,7 +46,7 @@ class RecipientRecordTests(unittest.TestCase):
         item = dict(id=self.artifact, name='example-zip', bytes=len(raw), digest='sha256:' + sha(raw))
         inventory = json.dumps(dict(runs=[dict(revision=revision, artifacts=[item])])).encode()
         self.inventory.write_bytes(inventory)
-        trials = {self.artifact: ('example-zip', 'example.bin', profiles or [{'source': sha(b'filtered input')}])}
+        trials = {self.artifact: ('example-zip', expected_member, profiles or [{'source': sha(b'filtered input')}])}
         context = patch.dict(observe.__globals__, SNAPSHOT=sha(inventory), TRIALS=module['TRIALS'] | trials)
         context.start()
         self.addCleanup(context.stop)
@@ -59,11 +59,11 @@ class RecipientRecordTests(unittest.TestCase):
 
     def public_trial(self, profile):
         self.inputs = self.root / 'public'
-        values = {name: sha(name.encode()) for name in profile}
+        values = {name: sha(value.encode()) for name, value in profile.items()}
         for name in profile:
             path = self.inputs / name
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(name.encode())
+            path.write_bytes(profile[name].encode())
         context = patch.dict(observe.__globals__, PUBLIC={self.artifact: values})
         context.start()
         self.addCleanup(context.stop)
@@ -86,7 +86,14 @@ class RecipientRecordTests(unittest.TestCase):
         self.assertEqual(sha(sums.encode()), linux['kit/SHA256SUMS'])
         for artifact, (_, _, profiles) in module['TRIALS'].items():
             if profiles is module['BIND']:
-                self.assertNotIn(artifact, module['PUBLIC'])
+                binding = module['PUBLIC'][artifact]
+                self.assertEqual(len(binding), 26)
+                self.assertEqual(binding, windows | {'binding/' + name: value for name, value in profiles[0].items()})
+                self.assertEqual(binding['binding/project.pack'], linux['kit/project.pack'])
+                self.assertEqual(binding['binding/payload.zip'], windows['out/payload-x64.zip'])
+                self.assertEqual(binding['binding/build.json'], windows['out/historical-build.json'])
+                provider = Path(__file__).resolve().parents[1] / 'msi' / 'recipient_msi.py'
+                self.assertEqual(binding['binding/recipient_msi.py'], sha(provider.read_bytes()))
             else:
                 self.assertEqual(module['PUBLIC'][artifact], linux if profiles is module['LINUX'] else windows)
 
@@ -140,7 +147,7 @@ class RecipientRecordTests(unittest.TestCase):
                 path.unlink()
                 with self.assertRaisesRegex(ValueError, 'Incomplete'):
                     self.observe_public()
-                path.write_bytes(name.encode())
+                path.write_bytes(module['PUBLIC_WINDOWS'][name].encode())
         self.assertFalse(self.record.exists())
 
     def test_links_in_public_evidence_are_rejected(self):
@@ -155,9 +162,49 @@ class RecipientRecordTests(unittest.TestCase):
             path.unlink()
             moved.rename(path)
 
-    def test_no_public_profile_for_native_binding(self):
+    def test_public_binding_uses_only_the_received_installer(self):
+        self.pin(member='prototype.msi', expected_member='prototype.msi')
+        self.public_trial(module['PUBLIC']['17383916296'])
+        self.observe_public()
+        item = json.loads(self.record.read_bytes())
+        self.assertEqual(item['member'], 'prototype.msi')
+        self.assertEqual(len(item['inputSha256']), 26)
+        self.assertFalse(any(Path(key).name == 'prototype.msi' for key in item['inputSha256']))
+        self.assertFalse(self.review_public()['independentRecipientVerified'])
+        with self.assertRaisesRegex(ValueError, 'inputs'):
+            self.review()
+        for prefix in ('binding/', 'pair/', 'out/', 'kit/'):
+            shortened = {k: v for k, v in item['inputSha256'].items() if not k.startswith(prefix)}
+            self.record.write_bytes(module['encode'](dict(item, inputSha256=shortened)))
+            with self.subTest(prefix=prefix), self.assertRaisesRegex(ValueError, 'inputs'):
+                self.review_public()
+
+    def test_public_binding_requires_the_exact_native_handoff(self):
+        self.public_trial(module['PUBLIC']['17383916296'])
+        for name in module['BIND'][0]:
+            path = self.inputs / 'binding' / name
+            with self.subTest(name=name):
+                original = path.read_bytes()
+                path.write_bytes(b'changed')
+                with self.assertRaisesRegex(ValueError, 'mismatched'):
+                    self.observe_public()
+                path.unlink()
+                with self.assertRaisesRegex(ValueError, 'Incomplete'):
+                    self.observe_public()
+                path.write_bytes(original)
+        self.assertFalse(self.record.exists())
+
+    def test_original_binding_record_cannot_replace_public_reconstruction(self):
+        self.pin(member='prototype.msi', expected_member='prototype.msi')
+        self.public_trial(module['PUBLIC']['17383916296'])
+        self.capture()
+        self.assertTrue(self.review()['fileHashesMatched'])
+        with self.assertRaisesRegex(ValueError, 'inputs'):
+            self.review_public()
+
+    def test_unknown_public_trial_is_rejected(self):
         with self.assertRaisesRegex(ValueError, 'Unsupported public'):
-            observe('17383916296', self.root, self.received, self.rebuilt, self.log, self.record, public=True)
+            observe(self.artifact, self.root, self.received, self.rebuilt, self.log, self.record, public=True)
         self.capture()
         with self.assertRaisesRegex(ValueError, 'Unsupported public'):
             self.review_public()
