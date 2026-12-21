@@ -87,14 +87,49 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def copied_evidence(raw):
+    """Recognize complete private records and known JSON inputs, not excerpts in a narrative."""
+    try:
+        data = json.loads(raw.decode('utf-8-sig'))
+    except (ValueError, RecursionError):
+        return False
+    if not isinstance(data, dict):
+        return False
+    fields = {'artifactId', 'revision', 'member', 'inputSha256', 'receivedSha256', 'rebuiltSha256', 'logSha256'}
+    if fields == data.keys():
+        return True
+    result = {'artifactId', 'recordSha256', 'fileHashesMatched', 'independentRecipientVerified',
+              'accessVerified', 'distributionApproved'}
+    if result == data.keys() or (result | {'sdkReceiptMatched', 'supplementSha256'}) <= data.keys():
+        return True
+    if {'publicRecordSha256', 'sdkReceiptSha256', 'sdkInputMapSha256', 'rawPackSha256'} <= data.keys():
+        return True
+    # Whole, reduced and diagnostic SDKs differ in optional fields and pack contents.
+    if {'sourceRevision', 'sourceSha256', 'generatorSha256', 'sdkExecuted', 'managed',
+        'native', 'package', 'msiBuilt', 'signed'} <= data.keys():
+        return True
+    # Native Windows records can have CRLF. Compare both encodings after parsing.
+    try:
+        normalized = encode(data)
+    except RecursionError:
+        return False
+    pins = {*PUBLIC_WINDOWS.values(), *FACTS.values()}
+    return any(hashlib.sha256(value).hexdigest() in pins
+               for value in (normalized, normalized.replace(b'\n', b'\r\n')))
+
+
 def notes_digest(path):
     """Validate the reviewed text while hashing the exact bytes, including any BOM and CRLF."""
     require(not path.is_symlink() and path.is_file(), 'Expected regular trial notes')
     digestor = hashlib.sha256()
     decoder = codecs.getincrementaldecoder('utf-8-sig')()
     content = False
+    sample = bytearray()
+    limit = 131072  # Includes the full compiler records, input index and native diagnostics.
     with path.open('rb') as stream:
         while chunk := stream.read(65536):
+            if len(sample) <= limit:
+                sample.extend(chunk)
             text = decoder.decode(chunk)
             require('\0' not in text, 'Expected UTF-8 trial notes without NUL')
             content |= bool(text.strip())
@@ -102,7 +137,9 @@ def notes_digest(path):
     decoder.decode(b'', final=True)
     require(content, 'Expected nonempty UTF-8 trial notes')
     value = digestor.hexdigest()
-    require(value != digest(OBSERVER), 'Keep trial notes separate from the observer')
+    require(value not in {digest(OBSERVER), '341f608d0c469092654e6d2193a4cd0fd4b6117cb018ae41eac185829ea98514'},
+            'Keep trial notes separate from the observer')
+    require(len(sample) > limit or not copied_evidence(sample), 'Keep trial notes separate from evidence')
     return value
 
 
@@ -135,9 +172,13 @@ def public_files(inputs, expected):
 
 def historical_files(inputs, profiles):
     names = profiles[0].keys()
+    for parent in {p for name in names for p in Path(name).parents}:
+        folder = inputs / parent
+        require(not folder.is_symlink() and not folder.is_junction() and folder.is_dir(),
+                'Expected a direct source directory')
     if 'projected.tar' in names:
         # Keep all patch names visible, including dangling links left by a different trial.
-        names = names | {path.name for path in inputs.iterdir() if path.name.endswith('.patch')}
+        names = names | {path.name for path in inputs.iterdir() if path.name.casefold().endswith('.patch')}
         require(any(names == profile.keys() for profile in profiles), 'Unexpected Linux patch selection')
     sources = {name: digest(inputs / name) for name in names}
     if 'projected.tar' in names:
@@ -155,6 +196,8 @@ def observe(artifact, inputs, received, rebuilt, log, output, public=False):
         sources = public_files(inputs, PUBLIC[artifact])
     else:
         sources = historical_files(inputs, profiles)
+        require(not (output.name.casefold().endswith('.patch') and 'projected.tar' in sources
+                     and output.parent.samefile(inputs)), 'Keep the record outside the Linux patch selection')
     record = dict(artifactId=artifact, revision=REVISION, member=member, inputSha256=sources,
                   receivedSha256=digest(received), rebuiltSha256=digest(rebuilt), logSha256=notes_digest(log))
     require(not received.samefile(rebuilt), 'Use distinct received and rebuilt files')

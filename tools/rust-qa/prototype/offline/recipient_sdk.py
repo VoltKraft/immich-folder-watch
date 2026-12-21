@@ -9,7 +9,7 @@ import sys
 from zipfile import ZipFile
 
 HERE = Path(__file__).resolve().parent
-READER = '341f608d0c469092654e6d2193a4cd0fd4b6117cb018ae41eac185829ea98514'
+READER = 'd8fd36e25a861864d73b4de635b09e3cbeef1c37d0e98894c754ebdcf2cbcfac'
 if hashlib.sha256((HERE / 'recipient_record.py').read_bytes()).hexdigest() != READER:
     raise ValueError('Different public observer')
 if __name__ == '__main__':
@@ -23,6 +23,12 @@ ID = '17383916296'
 MSI = 'ea46cf2f49b6ba6db53ab561aaaa81f4d3d0571d4f0177fcb2d274a463755eff'
 SDK = '2e82a559aa68abc79d296e0640f0c284ca95f887e24b5356b80d9a4e451e9ce0'
 TAR = '9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30'
+# The same subset can compress differently on a different host.
+REFERENCE_ARCHIVES = {
+    'whole': TAR,
+    'selected': '02a3176573cd4d41a8b88b076c816540d913ab3209448f09027fd30471afadeb',
+    'edited': 'de5e5d2b863a6b1c7724f79aa1cad6c6b16100bcacd0b5e4a3810b5022d9e726',
+}
 # Both original SDK receipts, excluding just the two variable raw pack hashes.
 RECEIPT = '1675cf3104b81125a564738fa552ea53bca7ae8a1201130601335348c18d33c4'
 TOOLS = {
@@ -52,6 +58,7 @@ SELECTION = {
 EDITED_READER = 'ebb390801d4aa3e99ad1a00621b7e5709234fa03351e6d5407bffbc478ceeb64'
 # Deny only as trial notes. Verify archived evidence with the readers from its own checkout.
 RETIRED_READERS = {
+    '7693ab4ad6de1f603c7a3b6ddf7987c090c4fe3f4805f2e6f867b6b8b38ec36b',  # 94aac32f recipient_sdk.py
     'df61c1278f46fa1beee5646c2cc6fb92274d8a498d1c5fea4c314f54d86d1e86',  # 195eb3f4 recipient_sdk.py
     'bb9872e8559a35fbc7c09f9bacc2b194ec89610292b3d9e75065f029d3c462a8',  # 0c4496bc wix_sdk_selected.py
     '7e8961faa4b4f46b4686e8fe6cc0e5722f82053215b55d5166a0a392f7332b06',  # 0c4496bc recipient_sdk.py
@@ -126,7 +133,9 @@ def inputs_for(route, area):
 
 
 def source_identity(route, value):
-    require(valid(value) and (value == TAR) == (route == 'whole'), 'Different WiX source route')
+    require(valid(value) and (value == TAR) == (route == 'whole')
+            and (value == REFERENCE_ARCHIVES[route] or value not in REFERENCE_ARCHIVES.values()),
+            'Different WiX source route')
 
 
 def regular(path):
@@ -215,10 +224,18 @@ def public_record(record, log):
     return sha(encode(expected)), notes
 
 
-def supplement(route, record_hash, source, raw):
+def guest_reports(dotnet_report, vs_report):
+    """Match both supplied reports. The same bytes can also come from media or a hosted receipt."""
+    reports = {'dotnet': digest(dotnet_report), 'vs': digest(vs_report)}
+    require(all(value == HOST_CHECKS[key] for key, value in reports.items()), 'Different guest tool reports')
+    return reports
+
+
+def supplement(route, record_hash, source, raw, reports):
     source_identity(route, source)
     packs = sdk_record(raw, source)
     return dict(artifactId=ID, revision=public.REVISION, route=route, publicRecordSha256=record_hash,
+                guestReportSha256=reports, toolEntitlementVerified=False,
                 sdkInputMapSha256=INPUTS[route], sourceNoticeSha256=notices(route),
                 sdkPreviewWithoutArchiveSha256=PREVIEW[route],
                 effectiveSourceSha256=source, sdkReceiptSha256=sha(raw), rawPackSha256=packs,
@@ -234,9 +251,9 @@ def preflight(route, inputs, area, report):
     return preflight_summary(route, len(files), source)
 
 
-def observe(route, inputs, area, private, record, log, output):
+def observe(route, inputs, area, private, record, log, output, *, dotnet_report, vs_report):
     roots = separate(inputs, area, private)
-    for path in (record, log, output):
+    for path in (record, log, output, dotnet_report, vs_report):
         parent = path.parent.resolve(strict=True)
         require(all(not parent.is_relative_to(root) for root in roots),
                 'Keep the evidence outside the input and build trees')
@@ -248,7 +265,8 @@ def observe(route, inputs, area, private, record, log, output):
     require(source == preview(route, regular(area / after), True), 'Different preflight and build inputs')
     folder = directory(area / 'sdk')
     require(digest(folder / 'private.nupkg') == SDK, 'Different SDK package')
-    data = supplement(route, record_hash, source, regular(folder / 'sdk.json'))
+    guest = guest_reports(dotnet_report, vs_report)
+    data = supplement(route, record_hash, source, regular(folder / 'sdk.json'), guest)
     reports = (area / before, area / after, folder / 'sdk.json')
     require(notes not in {*files.values(), *(digest(p) for p in reports)}, 'Keep trial notes separate')
     for name, pin in public.BIND[0].items():
@@ -263,7 +281,7 @@ def observe(route, inputs, area, private, record, log, output):
         stream.write(encode(data))
 
 
-def check(route, inventory, archive, record, log, evidence, prior_sdk=()):
+def check(route, inventory, archive, record, log, evidence, prior_sdk=(), *, dotnet_report, vs_report):
     record_hash, notes = public_record(record, log)
     result = public.check(inventory, archive, record, log, public=True)
     require(result['recordSha256'] == record_hash, 'Different public record')
@@ -278,7 +296,8 @@ def check(route, inventory, archive, record, log, evidence, prior_sdk=()):
     expected['sourceSha256'] = source
     expected['package']['rawPackSha256'] = data['rawPackSha256']
     reconstructed = encode(expected).replace(b'\n', b'\r\n')
-    require(raw == encode(supplement(route, record_hash, source, reconstructed)), 'Different SDK supplement')
+    guest = guest_reports(dotnet_report, vs_report)
+    require(raw == encode(supplement(route, record_hash, source, reconstructed, guest)), 'Different SDK supplement')
     require(notes not in {sha(original), sha(reconstructed), sha(raw)}, 'Keep trial notes separate')
 
     # Changing the source archive changes the receipt even if the two raw packs were reused.
@@ -292,6 +311,8 @@ def check(route, inventory, archive, record, log, evidence, prior_sdk=()):
         require(notes != prior_hash, 'Keep trial notes separate from prior SDK receipts')
         prior.append(dict(receiptSha256=prior_hash, rawPackMatches=matches(sdk_record(receipt, TAR))))
     return dict(result, route=route, supplementSha256=sha(raw), sdkReceiptMatched=True,
+                guestReportsMatched=True, toolEntitlementVerified=False,
+                sourceArchiveMatchesReference=source == REFERENCE_ARCHIVES[route],
                 sameAsOriginalSdkReceipt=original == reconstructed, originalRawPackMatches=matches(original_packs),
                 priorSdkComparisons=prior)
 
@@ -303,6 +324,9 @@ if __name__ == '__main__':
                          ('check', 'inventory archive record log evidence')]:
         command = modes.add_parser(mode)
         command.add_argument('route', choices=INPUTS)
+        if mode != 'preflight':
+            command.add_argument('--dotnet-report', type=Path, required=True)
+            command.add_argument('--vs-report', type=Path, required=True)
         if mode == 'check':
             command.add_argument('--prior-sdk', type=Path, action='append', default=[],
                                  help='Compare raw packs with another verified historical whole-TAR sdk.json')

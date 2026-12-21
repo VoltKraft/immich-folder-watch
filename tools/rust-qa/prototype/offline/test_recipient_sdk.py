@@ -73,6 +73,14 @@ class SdkRecord(unittest.TestCase):
                     digest='sha256:'+trial.digest(self.archive))
         self.inventory.write_bytes(encode(dict(runs=[dict(revision=trial.public.REVISION, artifacts=[item])])))
         self.enterContext(patch.object(trial.public, 'SNAPSHOT', trial.digest(self.inventory)))
+        self.guest = dict(dotnet_report=self.root / 'dotnet.json', vs_report=self.root / 'vs.json')
+        self.reports = {}
+        for key in ('dotnet', 'vs'):
+            path = self.guest[key + '_report']
+            path.write_bytes(encode({'profile': key}))
+            self.reports[key] = trial.digest(path)
+        self.expected_hosts = trial.HOST_CHECKS.copy()
+        self.enterContext(patch.dict(trial.HOST_CHECKS, self.reports))
         self.route('whole')
 
     def receipt(self, source, packs):
@@ -81,7 +89,7 @@ class SdkRecord(unittest.TestCase):
     def route(self, name):
         self.mode = name
         selected = name != 'whole'
-        self.source = sha(b'subset') if selected else trial.TAR
+        self.source = sha(('subset-' + name).encode()) if selected else trial.TAR
         self.sdk.write_bytes(self.receipt(self.source, self.packs))
         (self.area / 'inputs/test').write_bytes(name.encode())
         files = {'test': sha(name.encode())}
@@ -102,10 +110,79 @@ class SdkRecord(unittest.TestCase):
         self.after.write_bytes(encode(dict(p, sdkBuilt=True)))
 
     def observe(self):
-        trial.observe(self.mode, self.inputs, self.area, self.private, self.record, self.log, self.output)
+        trial.observe(self.mode, self.inputs, self.area, self.private, self.record, self.log, self.output, **self.guest)
 
     def check(self):
-        return trial.check(self.mode, self.inventory, self.archive, self.record, self.log, self.output)
+        return trial.check(self.mode, self.inventory, self.archive, self.record, self.log, self.output, **self.guest)
+
+    def test_both_hosts_require_the_right_tool_reports(self):
+        for route in ('whole', 'selected', 'edited'):
+            self.route(route)
+            self.observe()
+            good = self.output.read_bytes()
+            self.output.unlink()
+            for name, path in self.guest.items():
+                original = path.read_bytes()
+                other, = [p for p in self.guest.values() if p != path]
+                for wrong in (b'changed', other.read_bytes()):
+                    with self.subTest(route=route, name=name, wrong=wrong):
+                        path.write_bytes(wrong)
+                        with self.assertRaisesRegex(ValueError, 'guest tool reports'):
+                            self.observe()
+                        self.assertFalse(self.output.exists())
+                        self.output.write_bytes(good)
+                        with self.assertRaisesRegex(ValueError, 'guest tool reports'):
+                            self.check()
+                        self.output.unlink()
+                        path.write_bytes(original)
+
+    def test_missing_and_spliced_host_evidence(self):
+        self.observe()
+        document = trial.json.loads(self.output.read_bytes())
+        for field in ('guestReportSha256', 'toolEntitlementVerified'):
+            changed = document.copy()
+            del changed[field]
+            self.output.write_bytes(encode(changed))
+            with self.assertRaisesRegex(ValueError, 'supplement'):
+                self.check()
+        document['guestReportSha256']['vs'] = self.reports['dotnet']
+        self.output.write_bytes(encode(document))
+        with self.assertRaisesRegex(ValueError, 'supplement'):
+            self.check()
+
+    def test_known_other_subset_is_never_an_alternate_compression(self):
+        for route, other in [('selected', 'edited'), ('edited', 'selected')]:
+            self.route(route)
+            swapped = trial.REFERENCE_ARCHIVES[other]
+            for report in (self.before, self.after, self.sdk):
+                report.write_bytes(report.read_bytes().replace(self.source.encode(), swapped.encode()))
+            with self.assertRaisesRegex(ValueError, 'source route'):
+                trial.preflight(route, self.inputs, self.area, self.before)
+            with self.assertRaisesRegex(ValueError, 'source route'):
+                self.observe()
+            self.assertFalse(self.output.exists())
+            with self.assertRaisesRegex(ValueError, 'source route'):
+                trial.supplement(route, trial.digest(self.record), swapped, self.sdk.read_bytes(), self.reports)
+            trial.source_identity(route, trial.REFERENCE_ARCHIVES[route])
+
+    def test_guest_report_outside_the_build_trees(self):
+        report = self.area / 'sdk/vs.json'
+        report.write_bytes(self.guest['vs_report'].read_bytes())
+        self.guest['vs_report'] = report
+        with self.assertRaisesRegex(ValueError, 'outside'):
+            self.observe()
+        self.assertFalse(self.output.exists())
+
+    def test_previous_supplement_diagnostic_and_check_are_not_notes(self):
+        self.observe()
+        supplement = self.output.read_bytes()
+        result = encode(self.check())
+        self.output.unlink()
+        diagnostic = dict(sourceRevision='other', sourceSha256=trial.TAR, generatorSha256=sha(b'generator'),
+                          managed={}, native={}, package={'files': 193}, msiBuilt=False, sdkExecuted=True, signed=False)
+        for raw in (supplement, result, encode(diagnostic), crlf(dict(diagnostic, binding={}, commentTrial={}))):
+            self.reject_copied_notes(raw)
+            self.reject_copied_notes(b'\xef\xbb\xbf' + trial.json.dumps(trial.json.loads(raw)).encode())
 
     def test_whole_route(self):
         self.roundtrip()
@@ -124,7 +201,7 @@ class SdkRecord(unittest.TestCase):
         self.route('edited')
         self.observe()
         with self.assertRaisesRegex(ValueError, 'supplement'):
-            trial.check('selected', self.inventory, self.archive, self.record, self.log, self.output)
+            trial.check('selected', self.inventory, self.archive, self.record, self.log, self.output, **self.guest)
         self.before.write_bytes(before)
         with self.assertRaisesRegex(ValueError, 'preview'):
             trial.preflight('edited', self.inputs, self.area, self.before)
@@ -138,6 +215,10 @@ class SdkRecord(unittest.TestCase):
         self.assertNotIn(str(self.root).encode(), self.output.read_bytes())
         result = self.check()
         self.assertTrue(result['sdkReceiptMatched'])
+        self.assertTrue(result['guestReportsMatched'])
+        self.assertEqual(result['sourceArchiveMatchesReference'], self.mode == 'whole')
+        self.assertFalse(result['toolEntitlementVerified'])
+        self.assertEqual(trial.json.loads(self.output.read_bytes())['guestReportSha256'], self.reports)
         for field in ('sameAsOriginalSdkReceipt', 'accessVerified', 'distributionApproved', 'independentRecipientVerified'):
             self.assertFalse(result[field])
         with self.assertRaises(FileExistsError):
@@ -209,7 +290,7 @@ class SdkRecord(unittest.TestCase):
             self.output = self.root / (first + second)
             self.sdk.write_bytes(self.receipt(self.source, [first, second]))
             self.observe()
-            result = trial.check(self.mode, self.inventory, self.archive, self.record, self.log, self.output, [prior])
+            result = trial.check(self.mode, self.inventory, self.archive, self.record, self.log, self.output, [prior], **self.guest)
             self.assertFalse(result['sameAsOriginalSdkReceipt'])
             self.assertEqual(result['originalRawPackMatches'], [first == old, second == old])
             self.assertEqual(result['priorSdkComparisons'], [dict(
@@ -217,7 +298,7 @@ class SdkRecord(unittest.TestCase):
             self.assertFalse(result['independentRecipientVerified'])
         prior.write_bytes(self.receipt(self.source, self.packs))
         with self.assertRaisesRegex(ValueError, 'receipt or source'):
-            trial.check(self.mode, self.inventory, self.archive, self.record, self.log, self.output, [prior])
+            trial.check(self.mode, self.inventory, self.archive, self.record, self.log, self.output, [prior], **self.guest)
 
     def test_disjoint_roots_required(self):
         for left, right in [(self.inputs, self.inputs), (self.area, self.area / 'sdk'),
@@ -275,9 +356,9 @@ class SdkRecord(unittest.TestCase):
 
     def replace_notes(self, data):
         self.log.write_bytes(data)
-        self.record.unlink()
-        trial.public.observe(trial.ID, self.inputs, self.root / 'received', self.program, self.log,
-                             self.record, public=True)
+        # Model a previously captured record with matching hashes, even for newly rejected notes.
+        record = trial.json.loads(self.record.read_bytes())
+        self.record.write_bytes(encode(dict(record, logSha256=sha(data))))
 
     def test_log_cannot_be_an_input_or_an_sdk_report(self):
         for data in (self.before.read_bytes(), self.after.read_bytes(), self.sdk.read_bytes(),
@@ -307,7 +388,7 @@ class SdkRecord(unittest.TestCase):
                         self.assertFalse(self.output.exists())
                         # Model an old capture with all digests consistent, even for a copied report.
                         supplement = trial.supplement(route, trial.digest(self.record), self.source,
-                                                      self.sdk.read_bytes())
+                                                      self.sdk.read_bytes(), self.reports)
                         self.output.write_bytes(encode(supplement))
                         with self.assertRaisesRegex(ValueError, 'separate'):
                             self.check()
@@ -372,7 +453,7 @@ class SdkRecord(unittest.TestCase):
             self.output.unlink()
 
     def test_large_notes_are_hashed_without_parsing_the_whole_log_as_json(self):
-        self.replace_notes(b'{"sdkBuilt":false,"notes":"' + b'x'*100000 + b'"}')
+        self.replace_notes(b'{"sdkBuilt":false,"notes":"' + b'x'*200000 + b'"}')
         loads = trial.json.loads
 
         def bounded(raw, *args, **kwargs):
@@ -393,7 +474,8 @@ class SdkRecord(unittest.TestCase):
                                       entitlementVerified=False))
         files['vs'] = encode(dict(nativeSha256=vs['NATIVE'], msbuildSha256=vs['MSBUILD'],
                                   entitlementVerified=False, sdkBuilt=False))
-        self.assertEqual({key: sha(data) for key, data in files.items()}, trial.HOST_CHECKS)
+        self.assertEqual({key: sha(data) for key, data in files.items()}, self.expected_hosts)
+        trial.HOST_CHECKS.update(self.expected_hosts)
         files['observer'] = Path(trial.__file__).read_bytes()
         for key, data in files.items():
             with self.subTest(key=key):
@@ -410,7 +492,7 @@ class SdkRecord(unittest.TestCase):
             self.observe()
         self.assertFalse(self.output.exists())
         # Also test an earlier observer's otherwise consistent capture.
-        old = trial.supplement(self.mode, trial.digest(self.record), self.source, self.sdk.read_bytes())
+        old = trial.supplement(self.mode, trial.digest(self.record), self.source, self.sdk.read_bytes(), self.reports)
         self.output.write_bytes(encode(old))
         with self.assertRaisesRegex(ValueError, 'separate'):
             self.check()

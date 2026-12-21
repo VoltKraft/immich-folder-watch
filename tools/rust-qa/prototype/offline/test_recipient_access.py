@@ -45,6 +45,37 @@ class DownloadTests(unittest.TestCase):
         self.second.write_text(artifact(2, 'windows-x64-sources') + artifact(3, 'private-rust-msi-arm64-experimental'))
         self.assertTrue(self.report()['runs'][1]['comparisons'][0]['missing'])
 
+    def test_artifact_ids_are_positive_canonical_ascii(self):
+        for key in ('0', '01', '١'):
+            self.second.write_text(artifact(key, 'windows-x64-sources'))
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'artifact'):
+                self.report()
+
+    def test_run_ids_are_positive_canonical_ascii(self):
+        for run in ('0', '0123', '١٢٣'):
+            (self.root / 'windows.tsv').write_text(f'1\t123\t1\t{HEAD}\tfailure\n2\t{run}\t1\t{HEAD}\tsuccess\n')
+            (self.root / f'{run}.tsv').write_text(artifact(2, 'windows-x64-sources'))
+            with self.subTest(run=run), self.assertRaisesRegex(ValueError, 'run identity'):
+                self.report()
+
+    def test_known_programs_and_sources_require_their_own_workflow(self):
+        for system, binary, source in (
+                ('windows', 'desktop-consumer-linux-x64', 'rust-linux-inputs-x86_64'),
+                ('linux', 'private-rust-msi-x64', 'windows-x64-sources')):
+            (self.root / f'{system}.tsv').write_text(f'1\t123\t1\t{HEAD}\tfailure\n')
+            for names in ((binary,), (source,), (binary, source)):
+                self.first.write_text(''.join(artifact(i, name) for i, name in enumerate(names, 1)))
+                with self.subTest(system=system, names=names), self.assertRaisesRegex(ValueError, 'workflow'):
+                    review(self.root, {system: 1})
+
+    def test_partial_runs_and_uncompared_artifacts_are_retained(self):
+        self.first.write_text('')
+        self.second.write_text(artifact(2, 'windows-support-arm64') + artifact(3, 'windows-x64-sources'))
+        data = self.report()
+        self.assertEqual(data['runs'][0]['artifacts'], [])
+        self.assertEqual(data['counts'], {'windows-support-arm64': 1, 'windows-x64-sources': 1})
+        self.assertEqual(data['runs'][1]['comparisons'], [])
+
     def test_incomplete_or_duplicate_history_is_rejected(self):
         for row in (artifact(1, 'windows-x64-sources'), artifact(3, 'windows-x64-sources', head='f' * 40),
                     artifact(2, 'private-rust-msi-x64') + artifact(3, 'private-rust-msi-x64')):

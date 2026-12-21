@@ -10,13 +10,18 @@ import re
 
 # The review stops before the private repository guards. New runs need their own review.
 LAST = {'windows': 93, 'linux': 98}
-SOURCE = {'private-rust-msi-x64': 'windows-x64-sources',
-          'private-rust-msi-arm64-experimental': 'windows-arm64-sources',
-          'desktop-consumer-windows-x64': 'windows-x64-sources',
-          'desktop-consumer-linux-x64': 'rust-linux-inputs-x86_64'}
+ID = re.compile('[1-9][0-9]*')
+PAIRS = {
+    'windows': {'private-rust-msi-x64': 'windows-x64-sources',
+                'private-rust-msi-arm64-experimental': 'windows-arm64-sources',
+                'desktop-consumer-windows-x64': 'windows-x64-sources'},
+    'linux': {'desktop-consumer-linux-x64': 'rust-linux-inputs-x86_64'},
+}
 for arch in ('x86_64', 'aarch64-experimental'):
     for kind in ('portable', 'flatpak'):
-        SOURCE[f'rust-{kind}-{arch}'] = f'rust-linux-inputs-{arch}'
+        PAIRS['linux'][f'rust-{kind}-{arch}'] = f'rust-linux-inputs-{arch}'
+SOURCE = PAIRS['windows'] | PAIRS['linux']
+WORKFLOW = {name: system for system, pairs in PAIRS.items() for name in (*pairs, *pairs.values())}
 
 
 def rows(path):
@@ -48,7 +53,7 @@ def review(directory, limits=LAST):
             number = int(number)
             if number > limit:
                 continue
-            if (not re.fullmatch('[0-9]+', run) or run in runs or number in numbers
+            if (not ID.fullmatch(run) or run in runs or number in numbers
                     or not re.fullmatch('[0-9a-f]{40}', revision) or int(attempt) < 1):
                 raise ValueError(f'Unexpected run identity at {os_name} {number}')
             numbers.add(number)
@@ -57,8 +62,10 @@ def review(directory, limits=LAST):
             artifacts = []
             for key, filename, size, digest, created, expiry, expired, head in rows(directory / f'{run}.tsv'):
                 name = filename.removesuffix('-' + revision)
+                if name in WORKFLOW and WORKFLOW[name] != os_name:
+                    raise ValueError(f'Unexpected artifact {name} in {os_name} workflow')
                 start, end = (datetime.strptime(t, '%Y-%m-%dT%H:%M:%SZ') for t in (created, expiry))
-                if (head != revision or name == filename or not name or name in items or not key.isdecimal()
+                if (head != revision or name == filename or not name or name in items or not ID.fullmatch(key)
                         or key in seen or int(size) <= 0 or expired not in ('true', 'false') or start >= end
                         or not re.fullmatch('sha256:[0-9a-f]{64}', digest)):
                     raise ValueError(f'Unexpected artifact identity or dates in run {run}')

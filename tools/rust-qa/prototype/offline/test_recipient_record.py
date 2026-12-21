@@ -397,6 +397,55 @@ class RecipientRecordTests(unittest.TestCase):
         self.assertEqual(json.loads(self.record.read_bytes())['logSha256'], sha(notes))
         self.assertTrue(self.review()['fileHashesMatched'])
 
+    def test_complete_records_and_reformatted_inputs_cannot_be_notes(self):
+        self.capture()
+        data = json.loads(self.record.read_bytes())
+        self.record.unlink()
+        comparison = {'inputs': ['official'], 'source': 'binding'}
+        for newline in (b'\n', b'\r\n'):
+            digest = sha(module['encode'](comparison).replace(b'\n', newline))
+            with patch.dict(observe.__globals__['PUBLIC_WINDOWS'], {'comparison.json': digest}):
+                for prior in (data, comparison, dict(artifactId='1700', recordSha256='0'*64, fileHashesMatched=True,
+                                                     accessVerified=False, independentRecipientVerified=False,
+                                                     distributionApproved=False)):
+                    raw = b'\xef\xbb\xbf' + json.dumps(prior).encode() + b'\r\n'
+                    self.log.write_bytes(raw)
+                    with self.assertRaisesRegex(ValueError, 'separate'):
+                        self.capture()
+                    self.assertFalse(self.record.exists())
+                    self.record.write_bytes(module['encode'](dict(data, logSha256=sha(raw))))
+                    with self.assertRaisesRegex(ValueError, 'separate'):
+                        self.review()
+                    self.record.unlink()
+        self.log.write_bytes(b'Observed independently\n' + module['encode'](data))
+        self.capture()
+        self.assertTrue(self.review()['fileHashesMatched'])
+
+    def test_historical_source_directories_must_be_direct(self):
+        base = self.root / 'facts'
+        actual = base / 'x64'
+        actual.mkdir(parents=True)
+        (actual / 'input').write_bytes(b'bytes')
+        self.pin(profiles=[{'facts/x64/input': sha(b'bytes')}])
+        for path in (self.root, base, actual):
+            for method in ('is_junction', 'is_symlink'):
+                with patch.object(Path, method, lambda item: item == path):
+                    with self.assertRaisesRegex(ValueError, 'direct source'):
+                        self.capture()
+                    self.assertFalse(self.record.exists())
+
+    def test_linux_record_cannot_add_patch_to_its_own_inputs(self):
+        original, _ = self.linux_profiles()
+        for name, data in original.items():
+            (self.root / name).write_bytes(data)
+        self.record = self.root / 'unexpected.PATCH'
+        with self.assertRaisesRegex(ValueError, 'patch selection'):
+            self.capture()
+        self.assertFalse(self.record.exists())
+        self.record.write_bytes(b'old')
+        with self.assertRaisesRegex(ValueError, 'patch selection'):
+            self.capture()
+
     def test_wrong_edition_and_archive_are_rejected(self):
         self.capture()
         self.inventory.write_bytes(b'{}')
