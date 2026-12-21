@@ -78,10 +78,20 @@ def gui(registry, command, *args, manifest="rust/desktop/Cargo.toml"):
         env=dict(os.environ, CARGO_TARGET_DIR=str(BUILD / "desktop")))
 
 
+def fits_worker_socket(parent):
+    # Include TemporaryDirectory's eight random characters and a seven-digit
+    # Linux PID in the deepest linux_legacy test path. sun_path needs a NUL.
+    endpoint = Path(parent) / "ifw-XXXXXXXX/ifw-legacy-4194304-ancestors/parent/runtime/immich-folder-watch.sock"
+    return len(os.fsencode(endpoint)) < 108
+
+
 def fixture_parent():
     # The worker deliberately declines to record file generations on OverlayFS.
     # Keep compiler scratch files off small, often noexec /dev/shm mounts.
     for path in (tempfile.gettempdir(), "/dev/shm"):
+        if not fits_worker_socket(path):
+            print("Skipping temporary directory too long for the worker socket test.", flush=True)
+            continue
         if os.access(path, os.W_OK | os.X_OK) and not any(c.isspace() for c in path):
             kind = subprocess.check_output(["stat", "-f", "-c", "%T", path], text=True).strip()
             if kind in {"tmpfs", "ext2/ext3", "btrfs", "xfs"}:

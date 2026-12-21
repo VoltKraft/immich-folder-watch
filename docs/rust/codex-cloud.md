@@ -184,7 +184,14 @@ The worker's file identity tests need a filesystem with stable generation
 information. On OverlayFS the runner uses a private directory on
 `/dev/shm` for these fixtures. It keeps large SQLite tests and the download
 reserve in the normal temporary directory. If needed, set `TMPDIR` to a short writable path without
-spaces on ext4, Btrfs, XFS or a sufficiently large tmpfs. For TLS failures,
+spaces on ext4, Btrfs, XFS or a sufficiently large tmpfs. The worker
+test launcher accounts for the full legacy socket name, including a
+temporary home and nested runtime directory. Linux allows 107 pathname
+bytes plus a terminator. If the preferred directory is too long, the
+launcher tries `/dev/shm` for the isolated fixture. This leaves compiler
+scratch space and the product's path checks unchanged. Run
+`python3 -IB tools/tests/test_cloud_fixture.py` to check the fallback.
+For TLS failures,
 inspect the reported `tls-*` directory locally. Do not share generated keys.
 
 ## Work in a restricted Linux environment
