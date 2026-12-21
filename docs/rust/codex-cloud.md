@@ -10,6 +10,8 @@ Keep the dependency cache private. A public push must skip the candidate jobs.
 Repeat the [two-program trial](windows-project-recovery.md#rebuild-two-windows-x64-applications)
 from a new disposable tree. Use the [source receipt procedure](candidate-project-receipts.md)
 to check new downloads and reproduce the seven historical comparisons.
+Run the [private WiX source trial](wix-candidate-rebuild.md) from a
+separate restored tree. Keep the 18 native paths for the Windows VM.
 
 ## Start a task in the saved environment
 

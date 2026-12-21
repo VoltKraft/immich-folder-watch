@@ -1,5 +1,28 @@
 # Project Status
 
+## WiX sources and offline SDK comparison at 0ac609db
+
+**The public Git route reproduced all 1,033 editable texts and notices
+without the WiX TAR or NuGet packages.** The [private trial](rust/wix-candidate-rebuild.md)
+rebuilt the managed SDK from a simulated early project, these texts
+and separate support inputs. The two interpreters agreed on 1,029
+inputs, 26 managed outputs and 161 SDK paths. Both Microsoft reference
+archives and three source notices matched. All eight Windows imports
+and their license texts matched. The private evidence
+`IFW-0ac609db-wix-candidate.zip` has SHA-256
+`01345192384d0f25fb541c3f0567cf81feddd49d4dfe44510109c5532daa357d`.
+
+RI-AC09 remains open. Verify the actual host, historical and transfer
+rights, complete source access, the missing XML credit and independent
+recipient trial. No new hosted package, native Windows SDK build,
+product binding, Windows x64 or GNOME acceptance. Keep `e2845a6c`
+for local acceptance.
+
+Python 3.12 and 3.13 each ran 552 offline checks (six skipped), 814
+MSI, 11 pxfm and 22 focused checks. Windows tools ran 304 (three
+skipped), workflow checks 38 and portable checks 29. The Cloud
+check passed with existing hyper-util and egui warnings.
+
 ## Windows Notebook source trial at b91fde23
 
 **The standalone Windows notice ZIP rebuilt from a single project

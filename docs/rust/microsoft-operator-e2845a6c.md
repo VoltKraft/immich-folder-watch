@@ -11,6 +11,15 @@ to host and copy rights separately from the hosted jobs. The
 [FireGiant action](wix-ui-history.md) has linker metadata but no
 verified build-specific runtime inventory.
 
+In the [single-commit WiX rehearsal](wix-candidate-rebuild.md)
+at `0ac609db`, the fresh Git selection and MIT grant sufficed for
+the editable texts. Rebuilding still required the separate icon,
+six packages and SDK inputs. The 18-file and 22-file reference ZIPs
+matched the expected notices. Neither the files nor comparison
+records establish operating rights or authorize redistribution of
+the tools. Keep the four Merge DLLs and two validation databases
+outside the recipient selection.
+
 The [thirteen Linux kits](candidate-project-receipts.md#microsoft-and-wix-files-in-these-linux-downloads)
 also carry Windows import libraries. Account for the original source
 copies separately from application payloads and tool installations.

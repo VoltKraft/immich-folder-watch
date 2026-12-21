@@ -156,6 +156,15 @@ project. That package does not deliver the modified compiler sources
 or demonstrate access to the actual build tools. Record the separate
 provision of each required input.
 
+The [private candidate rehearsal](wix-candidate-rebuild.md) at
+`0ac609db` recovered the same editable source tree from public Git
+texts and from the operator TAR. It also checked the actual generator,
+expanded properties and both forms of the configuration. The regular
+configuration still omits the XML credit. Preserve the credited source
+and resolve that omission before any SDK transfer. Keep the unedited
+header material under review. The early project does not include
+the reconstructed tree.
+
 ### Source copies in build instructions
 
 Include the build scripts themselves in the source review. The

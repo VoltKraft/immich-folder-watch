@@ -14,6 +14,12 @@ before opening the early project ZIP. Do not expect this additional
 ZIP for the frozen candidate. Use the
 [separate compiler trial](windows-project-recovery.md) for early inputs.
 
+For the [single-commit WiX check](wix-candidate-rebuild.md) use the
+same verified early project. Confirm 1,033 texts and all 1,029
+reconstructed inputs. Verify the 179-file SDK separately in the
+disconnected x64 VM. Keep its temporary subset hash distinct from
+the workflow TAR and the 193-file diagnostic package.
+
 For builds with [named support imports](msi-operator-obligations.md#regular-packaging)
 verify the new compiler receipts and run the [native export check](msi-operator-obligations.md#native-checks-still-outstanding)
 before the installer tests. Keep each product with its own revision.

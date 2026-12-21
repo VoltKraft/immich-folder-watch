@@ -12,6 +12,11 @@ RI-AC09 remains open. Test the [early Windows download](../../tools/rust-qa/prot
 from historical source access, actual recipient rebuilds and native checks.
 There is no new paired package or hosted private receipt.
 
+The [WiX source replay](wix-candidate-rebuild.md) at `0ac609db`
+reproduced 161 SDK paths from the early project and public texts.
+Require the remaining 18 native paths, actual grants, source access
+and a separate independent rebuild before concluding RI-AC09.
+
 Verify the [standalone x64 test programs](notebook-downloads.md)
 separately from both MSIs. The [Windows notice rehearsal](notebook-downloads.md#what-the-rehearsal-established)
 at `b91fde23` matched 137 dependencies. Compiler units on native
