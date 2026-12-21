@@ -40,6 +40,11 @@ def prepare(managed, folder, destination):
     cpp = native_sources(folder)
     for name in ('LICENSE.TXT', 'OSMFEULA.txt'):
         require((folder / name).read_bytes() == texts[name], 'Inconsistent WiX license')
+    return save(bundle(texts, cpp), destination)
+
+
+def bundle(texts, cpp):
+    texts = dict(texts)
     units = sorted(k for k in cpp if k.startswith('wixnative/') and k.endswith('.cpp'))
     units.extend('dutil/' + k + '.cpp' for k in native.DUTIL)
     require(len(units) == 23 and set(units) <= cpp.keys(), 'Wrong native units')
@@ -52,6 +57,10 @@ def prepare(managed, folder, destination):
         compiler=net.front.CSC_SHA, original=net.CLI))
     files['build.py'] = (HERE / 'wix_edit_build.py').read_bytes()
     files['build.LICENSE'] = (HERE.parents[3] / 'LICENSE').read_bytes()
+    return files
+
+
+def save(files, destination):
     files['SHA256SUMS'] = manifest(files)
     destination.mkdir(mode=0o700)
     for name, data in files.items():
