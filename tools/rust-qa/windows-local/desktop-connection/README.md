@@ -1686,8 +1686,10 @@ Check the worker start time, shortcut, installed files, event provider,
 mapping history and account clock. The observer sends `stop` and requires
 exit code zero before requesting the successful upgrade.
 
-Run `python3 -B tools/rust-qa/windows-local/desktop-connection/prototype_msi_disc.py "$msi_evidence"`
-after shutdown. Check the original media hashes, every operation receipt
+Run `python3 -IB tools/rust-qa/windows-local/desktop-connection/prototype_msi_disc.py "$msi_evidence"`
+after shutdown. Both the upgrade and event log observers require Python
+assertions. Omit `-O` and `-OO` and unset `PYTHONOPTIMIZE` before provisioning
+or replay. Check the original media hashes, every operation receipt
 and both cabinets. For guarded updates retain both `blocked.log` and
 `blocked-worker.log` with their respective receipts and `verified.json`.
 

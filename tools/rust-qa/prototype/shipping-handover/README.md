@@ -610,10 +610,10 @@ inode, saved mappings and upload count again.
 
 ### Update the installed Rust profile a second time
 
-For the [current private comparison](../../../../docs/rust/candidate-07e3a7ef-parity.md#installed-transition-and-return),
+For the [current private comparison](../../../../docs/rust/candidate-checks.md#signed-update-at-e2845a6c),
 use the signed .NET 3.0.4 fixture and two separate private origins.
 First run the direct import with the current worker, bundle and host.
-In the same shell as the linked procedure, use `worker`, `bundle`,
+In the same shell as the linked procedure, use `revision`, `worker`, `bundle`,
 `next_host` and `results` from that page. Add `--local-runtime-update`
 to each run if using the reviewed December 2 Platform and GL pair.
 
@@ -622,20 +622,25 @@ handover=tools/rust-qa/prototype/shipping-handover
 python3 -B "$handover/linux.py" "$worker" \
   --installed-flatpak "$bundle" --guarded-flatpak-updater "$next_host" \
   --signed-origin-update --installed-profile-copy --output "$results/direct"
-python3 -B "$handover/installed_receipt.py" "$results/direct"
+python3 -B "$handover/installed_receipt.py" --revision "$revision" "$results/direct"
 ```
 
 Expect three distinct uploads, the last in the signed application.
 For the adjacent update set `first_worker` and `first_bundle` to the
-[extracted predecessor](../../../../docs/rust/candidate-artifacts.md#application-paths-at-56a25007)
-at `56a25007`. Set `first_host` to its helper from `6d4fa6c7`.
-The predecessor is an isolated upgrade control only. Set `next_bundle`
-to the original `07e3a7ef` Flatpak and `next_host` to its separate helper
-from `7f3802cd`. Run the successor command on the linked page with
+[extracted predecessor](../../../../docs/rust/candidate-artifacts.md#wix-database-at-6860e960)
+at `6860e960`. Set `first_host` to its helper from `502e6057`.
+Use the original `e2845a6c` Flatpak as `bundle` and its separate helper
+from `43062a49` as `next_host`. Run the successor command on the linked page with
 those inputs. Then run
-`python3 -B "$handover/installed_receipt.py" --upgrade "$results/installed"`.
+`python3 -B "$handover/installed_receipt.py" --revision "$revision" --upgrade "$results/installed"`.
 Require the interruption, recovery and four distinct uploads described
 below. Neither run has been performed locally for this pair.
+
+Keep both JSON reports from each run. Replay checks all six signed desktop
+exits, the seven origin refusals, the writer locks and the final permission
+probe against the request log. The upgrade also checks the signer, interrupted
+deployment and restored writer grant. Preserve incomplete reports and repeat
+the trial in a fresh directory if a required observation is missing.
 
 To check login startup of an imported profile with the `1311dc8c` desktop,
 pass its bundle as `--installed-profile-successor` and add

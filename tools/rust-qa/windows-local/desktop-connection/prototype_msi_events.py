@@ -12,6 +12,10 @@ import sys
 import time
 
 
+if not __debug__:
+    raise RuntimeError('MSI observer assertions require Python without optimization.')
+
+
 HERE = Path(__file__).resolve().parent
 DLL = 'ImmichFolderWatchMessages.dll'
 SOURCE = 'Immich Folder Watch Rust'

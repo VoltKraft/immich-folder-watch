@@ -10,6 +10,10 @@ import subprocess
 import tempfile
 
 
+if not __debug__:
+    raise RuntimeError('MSI observer assertions require Python without optimization.')
+
+
 HERE = Path(__file__).resolve().parent
 BUILDER = HERE.parents[1] / 'prototype' / 'msi'
 EXPECTED = {

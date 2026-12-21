@@ -3,6 +3,7 @@ import argparse
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 
 
 SHIPPING = 'abeebe13b83cc4b8246fb4a8715daddce7f3dd4bf52861ae4ca33b06755104da'
@@ -23,6 +24,17 @@ NAMED = 'c96889428d23de4b57f49ba369a467b351d23cfd8ae2b35246eb42f0e6eeb748'
 REVISIONS = (STOP_REVISION, PAIRED_REVISION, RUNTIME_REVISION, DIVISION_REVISION, DATABASE_REVISION, NAMED_REVISION)
 WORKER = 'bin/immich-folder-watch-worker'
 EDITOR = 'bin/immich-folder-watch'
+REMOTE = 'offline-switch-test'
+SIGNED = {'gpg-verify': 'true', 'gpg-verify-summary': 'true'}
+ORIGIN_ERRORS = {
+    'priorRef': 'does not advertise',
+    'commitSignedOnlyByAnotherKey': 'public key',
+    'unsignedCommit': 'signature',
+    'signedSummaryStillAdvertisesPriorRef': 'does not advertise',
+    'unsignedSummary': 'summary.sig',
+    'gpg-verifyDisabled': 'must verify',
+    'gpg-verify-summaryDisabled': 'must verify',
+}
 
 
 def require(valid, label):
@@ -32,6 +44,70 @@ def require(valid, label):
 
 def package_digest(package):
     return sha256(json.dumps(package, sort_keys=True).encode()).hexdigest()
+
+
+def status(record, expected, label):
+    require(type(record.get('exit')) is int and record['exit'] == expected, label)
+
+
+def refusal(result, key, field='message'):
+    """The host updater and the worker return 1 for an ordinary refusal."""
+    record = result[key]
+    status(record, 1, key)
+    message = record.get(field)
+    require(isinstance(message, str) and message.strip(), key)
+    return message
+
+
+def signed_origin(result):
+    """Repeat the seven signed_origin.prepare_update controls against the same deployment."""
+    origin = result['testOrigin']
+    require(origin['policy'] == SIGNED and re.fullmatch('[A-F0-9]{40}', origin['fingerprint']), 'test origin')
+    controls = result['originRefusals']
+    require(controls.keys() == ORIGIN_ERRORS.keys(), 'origin controls')
+    baseline = controls['priorRef']
+    deployed = baseline['deployment']
+    require(deployed['commit'] == SHIPPING and deployed['origin'] == REMOTE
+            and re.fullmatch('[0-9a-f]{64}', baseline['keyringSha256']), 'origin deployment')
+    for label, reason in ORIGIN_ERRORS.items():
+        policy = SIGNED.copy()
+        if label.endswith('Disabled'):
+            policy[label.removesuffix('Disabled')] = 'false'
+        row = controls[label]
+        require(reason in refusal(controls, label, 'error').lower() and row['deployment'] == deployed
+                and row['keyringSha256'] == baseline['keyringSha256'] and row['signingPolicy'] == policy, label)
+
+
+def desktop_refusals(result, sessions):
+    """Bind the late .NET process refusal to the third signed desktop launch."""
+    for session in sessions:
+        status(session, 0, 'desktop exit')
+        pid = session['gui']['pid']
+        require(session['architecture'] == 'x86_64' and type(pid) is int and pid > 0 and session['instance'],
+                'desktop identity')
+    require('close' in refusal(result, 'runningPredecessor').lower(), 'running predecessor')
+    late = refusal(result, 'latePredecessor')
+    pid = sessions[2]['gui']['pid']
+    require('.net' in late.lower() or f'matching process (PID {pid})' in late
+            or ('Permission denied' in late and 'Permission denied' in result['latePredecessor']['hostImageProbe']),
+            'late predecessor')
+    require('profile is in use' in refusal(result, 'restoreWhileWatching').lower(), 'restore while watching')
+
+
+def writer_exclusion(result, second):
+    """Match the original trust settings and the refusals before and after the writer switch."""
+    require(second['signedPredecessor'] == SHIPPING and second['origin'] == REMOTE
+            and second['signingPolicy'] == SIGNED and second['fingerprint'] == result['testOrigin']['fingerprint']
+            and second['keyring'] == result['originRefusals']['priorRef']['keyringSha256'], 'upgrade origin')
+    live = refusal(second, 'activeWatcher').lower()
+    require(any(reason in live for reason in ('close', 'running', 'busy', 'in use')), 'active watcher')
+    require('unapproved' in refusal(second, 'staleOrigin').lower(), 'stale origin')
+    refusal(second, 'unsignedSummary')
+    destination = result['sessions'][0]['destination']
+    pending = refusal(second, 'beforeConfirmation')
+    require(destination and destination in pending and '--update-imported-profile --from-origin' in pending
+            and destination in refusal(second, 'oldRust'), 'writer exclusion')
+    status(second['repeatConfirmation'], 0, 'repeat confirmation')
 
 
 def appended(before, after, asset):
@@ -76,8 +152,8 @@ def verify(inputs, report, upgrade, revision=STOP_REVISION):
             and result['predecessor'] == SHIPPING
             and result['candidate'] == initial['commit'], 'deployment')
     require(('profileSuccessor' in inputs) == ('secondRustPackage' in result) == upgrade, 'trial')
-    for key in ('runningPredecessor', 'latePredecessor', 'restoreWhileWatching'):
-        require(result[key]['exit'] != 0, key)
+    signed_origin(result)
+    desktop_refusals(result, report['desktopSessions'])
     donor = result['donorRows']
     require([r['asset_id'] for r in donor['sync_entries']] == ['signed-first-id'], 'donor')
     rows = starts(result, initial)
@@ -87,13 +163,16 @@ def verify(inputs, report, upgrade, revision=STOP_REVISION):
         second = result['secondRustPackage']
         interruption = second['interruption']
         pending = interruption['pending']
-        require(interruption['stoppedHostExit'] == -9 and pending['state'] == 'updating'
+        require(interruption['stoppedHostExit'] == -9 and interruption['installed']['commit'] == target['commit']
+                and interruption['installed']['origin'] == REMOTE and pending['state'] == 'updating'
+                and pending['format'] == 'ifw-flatpak-writer-update-v2'
+                and re.fullmatch('[0-9a-f]{64}', pending['generation'])
+                and re.fullmatch('origin:[0-9a-f]{64}', pending['sourcePolicy'])
                 and pending['fromCommit'] == initial['commit'] and pending['toCommit'] == target['commit']
                 and pending['fromWorkerSha256'] == initial['files'][WORKER]
                 and pending['toWorkerSha256'] == target['files'][WORKER]
                 and second['ready'] == dict(pending, state='ready'), 'interrupted update')
-        require(second['activeWatcher']['exit'] != 0 and second['oldRust']['exit'] != 0
-                and second['repeatConfirmation']['exit'] == 0, 'writer exclusion')
+        writer_exclusion(result, second)
         require(result['sessions'][0]['selection'] == second['sessions'][0]['selection'], 'profile')
         updated = starts(second, target)
         appended(rows, updated, 'second-installed-rust-id')
@@ -101,7 +180,10 @@ def verify(inputs, report, upgrade, revision=STOP_REVISION):
     require(result['firstReturnedRows'] == rows, 'signed return')
     appended(rows, result['finalRows'], 'signed-return-id')
     require(result['uploadCount'] == (4 if upgrade else 3), 'uploads')
-    require(result['lastSignedUploadProbe'] == dict(kind='empty-permission-probe', bodyBytes=84, status=400),
+    responses = [code for method, path, code in result['lastSignedStartRequests']
+                 if (method, path) == ('POST', '/api/assets')]
+    require(responses == [400]
+            and result['lastSignedUploadProbe'] == dict(kind='empty-permission-probe', bodyBytes=84, status=400),
             'permission probe')
     return dict(revision=target['revision'], upgrade=upgrade, uploads=result['uploadCount'])
 

@@ -2,6 +2,8 @@
 from copy import deepcopy
 from pathlib import Path
 import runpy
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -9,6 +11,17 @@ import prototype_msi_disc as disc
 
 
 class EventUpdateTests(unittest.TestCase):
+    def test_optimized_python_cannot_verify_either_msi_route(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ('prototype_msi_disc.py', 'prototype_msi_events.py'):
+                with self.subTest(script=name):
+                    code = "import runpy, sys; runpy.run_path(sys.argv[1])['verify_trial'](None)"
+                    result = subprocess.run([sys.executable, '-IBO', '-c', code, disc.HERE / name],
+                                            cwd=tmp, capture_output=True, text=True, timeout=15)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn('MSI observer assertions', result.stderr)
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+
     def test_shortcut_and_report_must_identify_the_returned_package(self):
         images = {'Start-Immich-Folder-Watch.exe': 'a', 'immich-folder-watch.exe': 'b',
                   'immich-folder-watch-worker.exe': 'c'}

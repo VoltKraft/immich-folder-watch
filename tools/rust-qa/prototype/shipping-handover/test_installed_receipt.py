@@ -28,18 +28,44 @@ def sample(upgrade, initial=None, current=None):
         return [dict(pid=i, workerPid=i+1, instance=str(i), selection='imported', rows=rows(count),
                      worker=app['files'][check.WORKER], editor=app['files'][check.EDITOR]) for i in (1, 3)]
 
-    result = dict(predecessor=check.SHIPPING, candidate=initial['commit'], runningPredecessor=dict(exit=1),
-                  latePredecessor=dict(exit=1), restoreWhileWatching=dict(exit=1), donorRows=rows(1),
+    signing = {'gpg-verify': 'true', 'gpg-verify-summary': 'true'}
+    refusals = {}
+    for label, reason in [('priorRef', 'does not advertise'), ('commitSignedOnlyByAnotherKey', 'public key'),
+                          ('unsignedCommit', 'signature'), ('signedSummaryStillAdvertisesPriorRef', 'does not advertise'),
+                          ('unsignedSummary', 'summary.sig'), ('gpg-verifyDisabled', 'must verify'),
+                          ('gpg-verify-summaryDisabled', 'must verify')]:
+        policy = signing.copy()
+        if label.endswith('Disabled'):
+            policy[label.removesuffix('Disabled')] = 'false'
+        refusals[label] = dict(exit=1, error=reason, deployment=dict(commit=check.SHIPPING, origin='offline-switch-test'),
+                               signingPolicy=policy, keyringSha256='a' * 64)
+    destination = '/tmp/home/.var/app/example/data/profile'
+    result = dict(predecessor=check.SHIPPING, candidate=initial['commit'],
+                  testOrigin=dict(fingerprint='A' * 40, policy=signing.copy()), originRefusals=refusals,
+                  runningPredecessor=dict(exit=1, message='Close the .NET Flatpak in every session'),
+                  latePredecessor=dict(exit=1, message='Cannot verify a matching process (PID 12)', hostImageProbe=''),
+                  restoreWhileWatching=dict(exit=1, message='The Flatpak profile is in use.'), donorRows=rows(1),
                   sessions=starts(initial, 2), firstReturnedRows=rows(len(assets)-1), finalRows=rows(len(assets)),
+                  lastSignedStartRequests=[['GET', '/api/server/ping', 200], ['POST', '/api/assets', 400]],
                   uploadCount=len(assets), lastSignedUploadProbe=dict(kind='empty-permission-probe', bodyBytes=84, status=400))
+    result['sessions'][0]['destination'] = destination
     if upgrade:
         inputs['profileSuccessor'] = current
         pending = dict(state='updating', fromCommit=initial['commit'], toCommit=current['commit'],
+                       format='ifw-flatpak-writer-update-v2', generation='b' * 64, sourcePolicy='origin:' + 'c' * 64,
                        fromWorkerSha256=initial['files'][check.WORKER], toWorkerSha256=current['files'][check.WORKER])
-        result['secondRustPackage'] = dict(interruption=dict(stoppedHostExit=-9, pending=pending),
-                                           ready=dict(pending, state='ready'), activeWatcher=dict(exit=1),
-                                           oldRust=dict(exit=1), repeatConfirmation=dict(exit=0), sessions=starts(current, 3))
-    return inputs, dict(completed=True, desktopSessions=[{} for _ in range(6)], installedProfileCopy=result)
+        installed = dict(commit=current['commit'], origin='offline-switch-test')
+        result['secondRustPackage'] = dict(interruption=dict(stoppedHostExit=-9, pending=pending, installed=installed),
+                                           signingPolicy=signing, fingerprint='A' * 40, keyring='a' * 64,
+                                           signedPredecessor=check.SHIPPING, origin='offline-switch-test',
+                                           ready=dict(pending, state='ready'), activeWatcher=dict(exit=1, message='Busy'),
+                                           staleOrigin=dict(exit=1, message='Unapproved predecessor'),
+                                           unsignedSummary=dict(exit=1, message='No summary.sig'),
+                                           beforeConfirmation=dict(exit=1, message=destination + ' --update-imported-profile --from-origin'),
+                                           oldRust=dict(exit=1, message=destination), repeatConfirmation=dict(exit=0),
+                                           sessions=starts(current, 3))
+    sessions = [dict(exit=0, architecture='x86_64', gui=dict(pid=i), instance=str(i)) for i in range(10, 16)]
+    return inputs, dict(completed=True, desktopSessions=sessions, installedProfileCopy=result)
 
 
 class InstalledReports(unittest.TestCase):
@@ -122,6 +148,75 @@ class InstalledReports(unittest.TestCase):
         inputs, report = sample(True)
         inputs['profileSuccessor']['commit'] = 'other'
         with self.assertRaisesRegex(ValueError, 'candidate'):
+            check.verify(inputs, report, True)
+
+    def test_require_the_actual_refusal_and_successful_desktop_exits(self):
+        inputs, report = sample(False)
+        result = report['installedProfileCopy']
+        for value in (None, True, 0, -9, '1'):
+            with self.subTest(value=value), patch.dict(result['runningPredecessor'], exit=value):
+                with self.assertRaises(ValueError):
+                    check.verify(inputs, report, False)
+        for key in ('runningPredecessor', 'latePredecessor', 'restoreWhileWatching'):
+            with self.subTest(key=key), patch.dict(result[key], message='Unrelated process error'):
+                with self.assertRaises(ValueError):
+                    check.verify(inputs, report, False)
+        late = result['latePredecessor']
+        with patch.dict(late, message='matching process (PID 13)'):
+            with self.assertRaises(ValueError):
+                check.verify(inputs, report, False)
+        with patch.dict(late, message='Permission denied'):
+            with self.assertRaises(ValueError):
+                check.verify(inputs, report, False)
+            late['hostImageProbe'] = 'readlink: Permission denied'
+            check.verify(inputs, report, False)
+        with patch.dict(late, message='Close the shipping .NET Flatpak'):
+            check.verify(inputs, report, False)
+        for value in (False, 1, None):
+            with self.subTest(exit=value), patch.dict(report['desktopSessions'][4], exit=value):
+                with self.assertRaises(ValueError):
+                    check.verify(inputs, report, False)
+
+    def test_last_signed_requests_must_confirm_one_permission_probe(self):
+        inputs, report = sample(False)
+        for statuses in ([], [200], [400, 400]):
+            report['installedProfileCopy']['lastSignedStartRequests'] = [['POST', '/api/assets', s] for s in statuses]
+            with self.subTest(statuses=statuses), self.assertRaises(ValueError):
+                check.verify(inputs, report, False)
+
+    def test_signed_origin_and_deliberately_disabled_policy_controls(self):
+        inputs, report = sample(False)
+        result = report['installedProfileCopy']
+        refusals = result['originRefusals']
+        for label, key, value in [('priorRef', 'error', 'I/O error'), ('unsignedCommit', 'exit', 0),
+                                  ('unsignedSummary', 'keyringSha256', 'd' * 64),
+                                  ('gpg-verifyDisabled', 'signingPolicy', result['testOrigin']['policy'])]:
+            with self.subTest(label=label), patch.dict(refusals[label], {key: value}):
+                with self.assertRaises(ValueError):
+                    check.verify(inputs, report, False)
+        del refusals['commitSignedOnlyByAnotherKey']
+        with self.assertRaises(ValueError):
+            check.verify(inputs, report, False)
+
+    def test_upgrade_requires_signed_policy_and_writer_exclusion(self):
+        inputs, report = sample(True)
+        second = report['installedProfileCopy']['secondRustPackage']
+        for key in ('activeWatcher', 'oldRust', 'beforeConfirmation', 'staleOrigin'):
+            with self.subTest(key=key), patch.dict(second[key], message='I/O error'):
+                with self.assertRaises(ValueError):
+                    check.verify(inputs, report, True)
+        for change in (dict(fingerprint='D' * 40), dict(keyring='e' * 64), dict(signingPolicy={}),
+                       dict(repeatConfirmation=dict(exit=False)), dict(unsignedSummary=dict(exit=0))):
+            with self.subTest(change=change), patch.dict(second, change):
+                with self.assertRaises(ValueError):
+                    check.verify(inputs, report, True)
+        for change in (dict(format='other'), dict(generation=''), dict(sourcePolicy='unverified')):
+            with self.subTest(change=change), patch.dict(second['interruption']['pending'], change), \
+                    patch.dict(second['ready'], change):
+                with self.assertRaises(ValueError):
+                    check.verify(inputs, report, True)
+        second['interruption']['installed']['commit'] = 'unrelated'
+        with self.assertRaises(ValueError):
             check.verify(inputs, report, True)
 
 
