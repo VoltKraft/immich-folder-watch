@@ -1,5 +1,6 @@
 """Synthetic timing and upload selection checks for the original candidate inventory."""
 from pathlib import Path
+import csv
 import runpy
 import tempfile
 import unittest
@@ -76,6 +77,25 @@ class CandidateCoverageTests(unittest.TestCase):
             paths(first, upload(name, 'artifacts/rust/candidate/flatpak/*.flatpak'))
         with self.assertRaisesRegex(ValueError, 'report selection'):
             paths(first, upload(name, files) + upload('rust-immich-linux-x64', 'other.zip'))
+
+    def test_worksheet_distinguishes_clocks_and_leaves_evidence_blank(self):
+        runs = [run(84, item('windows-x64-sources'), item('windows-linked-arm64', 1, 49),
+                    item('windows-compiler-x64', 2, 35))]
+        for entry in runs[0]['artifacts']:
+            entry['digest'] = 'sha256:example'
+        rows = list(csv.DictReader(audit['worksheet'](runs, coverage(runs)).decode().splitlines(), delimiter='\t'))
+        self.assertEqual([r['comparison'] for r in rows],
+                         ['same-target-clock', 'kit-with-program-zips', 'x64-clock-only'])
+        self.assertEqual([r['later_seconds'] for r in rows], ['0', '', '4'])
+        self.assertTrue(all(r['source_record'] == r['delivery_record'] == '' for r in rows))
+
+    def test_worksheet_missing_reference_is_not_a_zero_offset(self):
+        entry = dict(item('windows-linked-arm64'), digest='sha256:example')
+        runs = [run(83, entry)]
+        report = coverage(runs)
+        self.assertIn(b'no-separate-kit\t\t\t', audit['worksheet'](runs, report))
+        with self.assertRaisesRegex(ValueError, 'Duplicate'):
+            audit['worksheet'](runs * 2, report)
 
     def test_modified_snapshot_refused_before_reading_history(self):
         with tempfile.TemporaryDirectory() as root:

@@ -123,7 +123,45 @@ def upload_paths(run, workflow):
     return paths
 
 
-def review(path):
+def worksheet(runs, result):
+    """Build a private working copy. A timing reference supplies no proof of access."""
+    columns = ('expires_utc workflow run_number run_id revision outcome artifact_id name digest '
+               'created_utc comparison reference_id earlier_seconds later_seconds '
+               'visibility_record delivery_record terms_record notice_record source_record '
+               'recipient_trial_record remedy_record').split()
+    index = {row['ids'][0]: row for rows in result['details'].values() for row in rows}
+    lines = []
+    seen = set()
+    for run in runs:
+        system = run['workflow']
+        for item in run['artifacts']:
+            number = item['id']
+            if number in seen:
+                raise ValueError('Duplicate worksheet ID')
+            seen.add(number)
+            name = item['name']
+            row = index.get(number, {})
+            if row:
+                if not row['reference']:
+                    scope = 'no-separate-kit'
+                elif system == 'windows' and PROGRAMS[system][name] == 'arm64':
+                    scope = 'x64-clock-only'
+                else:
+                    scope = 'same-target-clock'
+            elif name == WINDOWS_KIT and run['number'] > 1:
+                scope = 'kit-with-program-zips'
+            elif name in REPORTS:
+                scope = 'json-report'
+            else:
+                scope = 'inputs'
+            values = [item['expires'], system, run['number'], run['id'], run['revision'], run['outcome'],
+                      number, name, item['digest'], item['created'], scope, row.get('reference') or '',
+                      row.get('before', ''), row.get('after', '')]
+            lines.append('\t'.join(map(str, values + [''] * (len(columns) - len(values)))))
+    return ('\n'.join(['\t'.join(columns), *sorted(lines)]) + '\n').encode()
+
+
+def review(path, *, table=False):
     """Require the original report and locally available Git history. Do not fetch missing objects."""
     raw = path.read_bytes()
     if hashlib.sha256(raw).hexdigest() != SNAPSHOT:
@@ -140,18 +178,22 @@ def review(path):
     result['inputSha256'] = SNAPSHOT
     result['runCount'] = len(runs)
     result['uploadPaths'] = selections
-    return result
+    return worksheet(runs, result) if table else result
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('inventory', type=Path, help='original candidate-access.json')
     parser.add_argument('output', type=Path, help='new private JSON report')
+    parser.add_argument('--worksheet', action='store_true', help='write the private TSV worksheet instead of JSON')
     args = parser.parse_args()
-    result = review(args.inventory)
-    raw = (json.dumps(result, sort_keys=True) + '\n').encode()
+    result = review(args.inventory, table=args.worksheet)
+    raw = result if args.worksheet else (json.dumps(result, sort_keys=True) + '\n').encode()
     with args.output.open('xb') as stream:
         stream.write(raw)
-    print(hashlib.sha256(raw).hexdigest(), result['runCount'], len(result['uploadPaths']),
-          sum(result['categories'].values()))
-    print(json.dumps(result['categories'], sort_keys=True))
+    digest = hashlib.sha256(raw).hexdigest()
+    if args.worksheet:
+        print(digest, len(raw.splitlines()) - 1)
+    else:
+        print(digest, result['runCount'], len(result['uploadPaths']), sum(result['categories'].values()))
+        print(json.dumps(result['categories'], sort_keys=True))

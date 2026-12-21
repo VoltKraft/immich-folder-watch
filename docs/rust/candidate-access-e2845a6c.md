@@ -144,6 +144,37 @@ successful attempts have distinct run IDs. Use `listings` for counts,
 `details` for individual IDs and offsets and `spans` for each target's
 first and last program comparisons. Keep the original inventories intact.
 
+### Private operator worksheet
+
+The same command with `--worksheet` writes one TSV row per original
+listing, ordered by scheduled expiry. Continue with the same `review`
+and `qa` as above. Preserve the original and work on a private copy.
+
+```bash
+set -euo pipefail
+umask 077
+python3 -IB "$qa/candidate_coverage.py" "$review/candidate-access.json" "$review/worksheet.tsv" --worksheet
+echo "1166e4f814958b5cd227d555f799d5d23e29cd28136945b88dcca835149afeb7  $review/worksheet.tsv" | sha256sum --strict -c -
+```
+
+Python 3.12 and 3.13 produced identical worksheets and passed all ten
+controls. Import the columns as text. For the 913 same-target and
+352 cross-target time comparisons, preserve the reference ID even
+when the offsets are zero. The 29 rows marked `no-separate-kit` cover
+the 28 Windows entries and Linux run 1. Check for bundled sources.
+The 86 mixed Windows ZIPs, 191 other input listings and 272 JSON
+reports have separate classifications.
+
+The last seven columns are intentionally empty. Enter private evidence
+references for visibility, actual delivery, applicable terms, notice
+delivery, exact source availability, independent reconstruction and
+any corrective action. Record uncertainty and the dates covered in
+the referenced records. For nested files distinguish each program
+inside the archive. Keep historical [VM inputs](vm-access-e2845a6c.md)
+and [other workflows](assessment-access-e2845a6c.md) separate.
+Review access even if a listing expires. Keep working copies outside
+the repository and CI.
+
 ## Repeat the inventory
 
 Use Bash, Python 3.11+, GitHub CLI with read access and a new private
