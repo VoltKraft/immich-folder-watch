@@ -38,6 +38,36 @@ class DtfTrial(unittest.TestCase):
                 trial.stage(path, root)
             reader.assert_not_called()
 
+    def test_notice_required_before_staging(self):
+        with TemporaryDirectory() as folder, patch.object(trial, 'ZipFile'), patch.object(trial.source, 'check_texts') as check:
+            root = Path(folder)
+            archive = root / 'managed.zip'
+            archive.write_bytes(b'fixture')
+            with patch.object(trial, 'ORIGINALS', trial.sha(b'fixture')):
+                with self.assertRaisesRegex(ValueError, 'SimpleJson'):
+                    trial.stage(archive, root)
+                (root / 'SimpleJson.txt').write_bytes(b'truncated')
+                with self.assertRaisesRegex(ValueError, 'SimpleJson'):
+                    trial.stage(archive, root)
+            check.assert_not_called()
+
+    def test_reuse_only_complete_existing_notice(self):
+        data = b'complete notice'
+        with TemporaryDirectory() as folder, patch.object(trial, 'NOTICE', trial.sha(data)):
+            root = Path(folder)
+            archive = root / 'managed.zip'
+            notice = root / 'SimpleJson.txt'
+            with self.assertRaisesRegex(ValueError, 'SimpleJson'):
+                trial.attach_notice(root / 'bad', archive, data[:-1])
+            self.assertFalse(notice.exists())
+            trial.attach_notice(root / 'first', archive, data)
+            trial.check_notice(archive)
+            trial.attach_notice(root / 'again', archive, data)
+            notice.write_bytes(b'unrelated')
+            with self.assertRaisesRegex(ValueError, 'SimpleJson'):
+                trial.attach_notice(root / 'third', archive, data)
+            self.assertEqual(notice.read_bytes(), b'unrelated')
+
     def test_full_archive_rejected_in_support_directory(self):
         with TemporaryDirectory() as folder, patch.object(trial.sdk, 'notices') as read:
             root = Path(folder)

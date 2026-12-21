@@ -22,6 +22,7 @@ sdk = cli.sdk
 binding = sdk.binding
 front = sdk.front
 PROGRAM = 'wix/wix/Program.cs'
+VALIDATOR = '2470d2070d240372623969a1f2ced622de33196c15f70bbafbeb64ed283d6592'
 OMIT = 'wix/WixToolset.Core.ExtensionCache'
 REFS = '31cd8f732d759cb2aaf9c65bbe3775d251c4fc4d3b34ccfe39625353d0ecf000'
 METADATA = '09bb017eae402734f559cd6e24fc1d02daaad2951c4d87072fcc614616094a03'
@@ -115,14 +116,21 @@ def linux_paths(root):
             if (relativePath == "." || relativePath == ".." || String.IsNullOrEmpty(relativePath)
                 || relativePath.IndexOfAny(new[] { '/', '\\', ':' }) >= 0)
             {
-                this.Messaging.Write(ErrorMessages.PayloadMustBeRelativeToCache(sourceLineNumbers, elementName, attributeName, relativePath));
-                return relativePath;
+@diagnostic@
             }""")]
+    pending = []
     for name, before, after in edits:
         path = root / 'wix/WixToolset.Core' / name
         source = path.read_bytes()
         require(source.count(before) == 1, 'Changed Linux path handling')
-        path.write_bytes(source.replace(before, after))
+        if path.name == 'BundleValidator.cs':
+            # Reuse lines 170-171 from the authenticated MS-RL source in the private build only.
+            require(sha(source) == VALIDATOR, 'Different BundleValidator.cs')
+            diagnostic = b''.join(b'    ' + line for line in source.splitlines(keepends=True)[169:171])
+            after = after.replace(b'@diagnostic@\n', diagnostic)
+        pending.append((path, source.replace(before, after)))
+    for path, data in pending:
+        path.write_bytes(data)
 
 
 def verify_ir(ir, template, arch):

@@ -274,3 +274,10 @@ It helps visibility and supports continued development.
 ## License
 
 This repository is licensed under **AGPL-3.0-only**. See [LICENSE](./LICENSE).
+
+## Third-party build tools
+
+Third-party material retains its own terms. The optional WiX build
+experiments use WiX 6.0.2 sources, copyright (c) .NET Foundation and
+contributors. See the [Microsoft Reciprocal License](tools/rust-qa/prototype/msi/WiX-6.0.2-LICENSE.txt)
+and [source and notice requirements](docs/rust/wix-operator-e2845a6c.md).

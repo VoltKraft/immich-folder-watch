@@ -20,6 +20,7 @@ sdk, cli, source = upstream.sdk, upstream.cli, upstream.source
 offline = notices.offline
 canonical = sdk.binding.canonical
 ORIGINALS = '754425a1acf925b20bcd9ad8f3575802c640b73689b2ba4164bcddff0d31be4b'
+NOTICE = '1e3f04dc8eeee0f139a152dfe12d2c06d4596121859a214a6ce023913b4961e3'
 EMPTY = 'a3237a994521c1904b0367691fdafc8b4b309371b845157bd149f27b53849d76'
 DTF = 'WixToolset.Dtf.WindowsInstaller.dll'
 ASSEMBLY = '15bc73a9b4bc4ecc88fdc296b009570c10308947e9c41522edd7dd6b1d3235df'
@@ -39,9 +40,24 @@ def selected(name):
         name.startswith('src/' + sdk.SDK + '/') and name.endswith(('.props', '.targets', '.nuspec', '/README.md')))
 
 
+def check_notice(archive):
+    require(offline.digest(archive.with_name('SimpleJson.txt')) == NOTICE, 'Different SimpleJson notice')
+
+
+def attach_notice(folder, output, data):
+    require(sha(data) == NOTICE, 'Different SimpleJson notice')
+    path = folder / 'SimpleJson.txt'
+    sdk.put(path, data)
+    try:
+        os.link(path, output.with_name(path.name))
+    except FileExistsError:
+        check_notice(output)
+
+
 def prepare(archive, selection, output):
     with ZipFile(sdk.original(selection, cli.TEXTS)) as index:
         paths = {k for k in index.namelist() if selected(k)}
+        notice = index.read('notices/SimpleJson.txt')
     with tarfile.open(fileobj=sdk.original(archive, sdk.WIX_SOURCE), mode='r:gz') as tree:
         files = upstream.originals(tree, paths)
     source.check_texts(files)
@@ -49,12 +65,14 @@ def prepare(archive, selection, output):
         path = Path(folder) / 'inputs.zip'
         write(path, files)
         require(sha(path.read_bytes()) == ORIGINALS, 'Unexpected managed source selection')
+        attach_notice(Path(folder), output, notice)
         os.link(path, output)
     return dict(texts=len(files), sha256=ORIGINALS)
 
 
 def stage(originals, root):
     with ZipFile(sdk.original(originals, ORIGINALS)) as archive:
+        check_notice(originals)
         files = {k: archive.read(k) for k in archive.namelist()}
     source.check_texts(files)
     require(len(files) == 787 and all(map(selected, files)), 'Unexpected WiX input')

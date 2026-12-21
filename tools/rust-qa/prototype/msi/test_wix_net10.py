@@ -75,3 +75,33 @@ class DirectCompiler(unittest.TestCase):
             compiler.write_bytes(b'Path.GetFileName(source);' * 2)
             with self.assertRaisesRegex(ValueError, 'Linux path'):
                 trial.linux_paths(root)
+
+    def test_preserve_credit_and_reuse_only_verified_diagnostic(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            core = root / 'wix/WixToolset.Core'
+            validator = core / 'ExtensibilityServices/BundleValidator.cs'
+            validator.parent.mkdir(parents=True)
+            compiler = core / 'Compiler.cs'
+            original = b'Path.GetFileName(source);'
+            compiler.write_bytes(original)
+            credit = b'// synthetic credit\n'
+            diagnostic = b'    first\n    second\n'
+            data = credit + b'const string root = @"C:\\";\n' + b'\n' * 167 + diagnostic
+            validator.write_bytes(data)
+            with self.assertRaisesRegex(ValueError, 'BundleValidator'):
+                trial.linux_paths(root)
+            self.assertEqual(compiler.read_bytes(), original)
+            self.assertEqual(validator.read_bytes(), data)
+            with patch.object(trial, 'VALIDATOR', trial.sha(data)):
+                trial.linux_paths(root)
+            result = validator.read_bytes()
+            self.assertTrue(result.startswith(credit))
+            self.assertTrue(result.endswith(diagnostic))
+            self.assertIn(b'        first\n        second\n', result)
+            self.assertNotIn(b'@diagnostic@', result)
+
+    def test_full_upstream_terms(self):
+        import wix_license
+        terms = Path(__file__).with_name('WiX-6.0.2-LICENSE.txt')
+        self.assertEqual(trial.sha(terms.read_bytes()), wix_license.MS_RL)
