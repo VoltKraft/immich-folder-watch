@@ -29,7 +29,9 @@ Check [recipient access](candidate-access-e2845a6c.md#limits-on-new-uploads)
 before any workflow or transfer. Include indirect workflow triggers
 such as `.gitattributes`. Check the [additional program archives](candidate-access-e2845a6c.md#additional-program-and-test-archives).
 New candidate and VM input jobs require
-private repository visibility. On a public repository use the retained
+private repository visibility. The [two candidate workflows](candidate-access-e2845a6c.md#retention-for-new-candidate-runs)
+also require a fresh run ID and the full source retention period.
+On a public repository use the retained
 inputs for private local checks. Record skipped jobs separately and keep
 contract, recipient and access reports outside the repository.
 

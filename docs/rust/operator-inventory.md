@@ -24,6 +24,11 @@ validation (96), Flatpak candidates (48), Rust CodeQL (52) and WiX SDK
 reports (16). Labels alone cannot establish contents. These 88 runs
 are a separate selection from the earlier count of pending work.
 
+For the [historical timing and import checks](candidate-access-e2845a6c.md#check-the-historical-clocks-and-companion-sources)
+distinguish the fourteen verified companions from the five ARM64
+installer listings without a Windows kit. Compare the source locations
+available when each intermediate and final upload was made.
+
 ## Match Windows installer listings to sources and media
 
 The [offline index](../../tools/rust-qa/prototype/offline/operator_msi.py)

@@ -213,7 +213,10 @@ before transferring a selection. Operator rights require separate records.
 Before using [candidate or VM artifacts](docs/rust/candidate-access-e2845a6c.md),
 check actual repository visibility and recipient access. Keep the public
 upload guards in place and verify them with `tools/tests/test_workflow_security.py`.
-A skipped build supplies no package evidence. For [recipient trials](docs/rust/source-duties-e2845a6c.md)
+A skipped build supplies no package evidence. For [candidate uploads](docs/rust/candidate-access-e2845a6c.md#retention-for-new-candidate-runs)
+check the first attempt, shared Windows clock and actual source and
+program listing times. Include intermediate copies after failures.
+For [recipient trials](docs/rust/source-duties-e2845a6c.md)
 distinguish the original archive, the [filtered inputs](docs/rust/base64-projection-e2845a6c.md)
 and any additional history. For [public Linux inputs](docs/rust/linux-public-e2845a6c.md)
 verify the observer and product commits and all 486 inputs without a QA

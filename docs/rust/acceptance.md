@@ -1430,8 +1430,9 @@ Use the [MSI recipe](../../tools/rust-qa/prototype/msi/README.md#compile-a-curre
 and [Flatpak recipe](../../tools/rust-qa/prototype/flatpak/README.md#native-package-builds)
 at the same Git commit. Record the Actions run, architecture, SHA-256,
 compiler inputs, source kit and reimport or installer inventory result.
-Both workflows are confined to the rewrite branch and retain temporary
-artifacts for 14 days. The two Windows runner types compile and link only.
+Both workflows require `rewrite/rust` and private repository visibility. Check
+[retention and access](candidate-access-e2845a6c.md#retention-for-new-candidate-runs)
+for every intermediate and final artifact. The two Windows runner types compile and link only.
 Use a fresh Windows x64 VM and GNOME x64 test account for acceptance.
 
 The [artifact manifest](candidate-artifacts.md) records the package digests,

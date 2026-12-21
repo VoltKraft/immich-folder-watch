@@ -16,6 +16,12 @@ listing. Check bundled sources and any other locations independently.
 Preserve the AGPL text beside standalone project readers, including
 the [public bootstrap](wix-project-texts.md) and the [MSI handoff](windows-installer-public-e2845a6c.md#verify-the-handoff-separately).
 
+For the [fourteen verified Windows companions](candidate-access-e2845a6c.md#check-the-historical-clocks-and-companion-sources)
+preserve the complete source layout. The three companion sources need
+additional project modules even to load the guard builder. Check the
+[shorter program retention](candidate-access-e2845a6c.md#retention-for-new-candidate-runs)
+separately from source availability at the time of each early upload.
+
 For any [edited WiX comparison](wix-edited-texts.md) record the
 specific source ZIP, dated changes and complete terms independently
 of the original product sources. Check that a recipient can acquire

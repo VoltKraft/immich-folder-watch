@@ -26,7 +26,10 @@ count for N. This is a private installer sequence. It does not change
 the shipping version or upgrade the published WPF product.
 
 For each successful run retain the original Actions digests and artifacts
-with the run ID and full commit. Retention on Actions is 14 days.
+with the run ID and full commit. The [private upload checks](../../../../docs/rust/candidate-access-e2845a6c.md#retention-for-new-candidate-runs)
+request 13 days for separate program listings and 14 for the mixed
+x64 source kit. Use a fresh run ID. Review early support and Notebook
+uploads even if packaging fails.
 
 - `windows-support-<arch>-<sha>` contains the native starter, event
   resource and guard with their receipts.

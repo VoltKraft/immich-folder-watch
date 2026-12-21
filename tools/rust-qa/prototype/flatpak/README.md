@@ -124,7 +124,9 @@ and the account clock before allowing inbox cleanup. Keep the separate
 `rust-immich-linux-x64-` reports, including both profile comparisons. A successful package upload alone does
 not verify transfers.
 
-The native jobs keep three artifacts per architecture for 14 days. Match the
+The [private jobs](../../../../docs/rust/candidate-access-e2845a6c.md#retention-for-new-candidate-runs)
+request 14 days for inputs and JSON reports and 13 days for the
+separate programs, including Job Notebook. Use a fresh run ID. Match the
 architecture, full source revision and run ID. Verify each downloaded ZIP
 against its Actions digest. Extract `rust-linux-inputs-…` first. It contains
 `candidate/` with the native package versions, original inputs, project pack

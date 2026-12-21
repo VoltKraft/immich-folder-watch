@@ -338,6 +338,160 @@ and [Linux run 99](https://github.com/VoltKraft/immich-folder-watch/actions/runs
 These runs fall outside the inventory above. Neither used the WiX tools
 or transferred build inputs. The earlier product remains `e2845a6c`.
 
+### Retention for new candidate runs
+
+The [Windows](../../.github/workflows/rust-candidate-windows.yaml)
+and [Linux](../../.github/workflows/rust-candidate-linux.yaml) workflows
+request 13 days for separate program uploads and 14 days for source
+inputs and Linux JSON reports. This shortens program access without
+extending access to the two program ZIPs in the Windows source listing
+or the unfiltered acquisition inputs. Existing downloads and older
+workflow definitions keep their original settings.
+
+The [preflight](../../tools/rust-qa/candidate_window.py) checks the
+runner's `GITHUB_RUN_ATTEMPT` and `GITHUB_RETENTION_DAYS` before
+building or consuming candidates. Require attempt 1 and at least 14
+days. A retry needs a new run ID. Both Windows architectures share
+`WINDOW_START`, a UTC epoch timestamp from a single prerequisite job.
+Every dependent job checks for an age of less than 20 hours and
+refuses a negative age. The Windows job timeouts are at most one hour.
+Each Linux architecture uploads inputs before programs in one job
+limited to 90 minutes. Dependent jobs require successful prerequisites.
+This prevents linking an ARM64 MSI after a failed x64 source job.
+
+These controls address scheduled expiry. Windows support files and
+Notebook still precede the kit. The ARM64 compiler and portable payload
+may also arrive first or survive a failed x64 job. The separate x64
+compiler upload now follows the mixed kit. Never use these temporary
+listings as a standing source offer. Before enabling access, verify
+[operator and source obligations](source-duties-e2845a6c.md#who-could-obtain-a-copy)
+including an independently available source location where needed.
+The x64 listing is only a clock reference for Windows ARM64.
+
+Run the following offline from a clean checkout with Python 3.12 or
+3.13 and PowerShell 7 on PATH. The workflow tests exercise late and
+missing clocks, retries, reduced retention, the job graph, upload
+order within jobs, requested days and private visibility.
+
+```bash
+python3 -IB -m unittest discover -s tools/tests -p test_workflow_security.py
+```
+
+For an authorized private run, use GitHub CLI with read access and
+Bash. Set `run` to the numeric ID of each new candidate workflow.
+Keep results outside the checkout. Verify the branch, SHA, first
+attempt and repository visibility against the original access logs.
+
+```bash
+set -euo pipefail
+umask 077
+area=$(mktemp -d)
+repository=VoltKraft/immich-folder-watch
+gh api "repos/$repository/actions/runs/$run" \
+  --jq '[.path,.head_branch,.head_sha,.run_attempt,.conclusion]|@tsv' > "$area/run.tsv"
+gh api --paginate "repos/$repository/actions/runs/$run/artifacts?per_page=100" \
+  --jq '.artifacts[]|[.id,.name,.size_in_bytes,.digest,.created_at,.expires_at,.expired,.workflow_run.head_sha]|@tsv' \
+  > "$area/$run.tsv"
+```
+
+On a complete run expect twelve Windows and ten Linux listings across
+both architectures. Check each `expires_at` against the correct input
+listing. Expect the program expiry to be earlier. Investigate missing,
+early or late downloads independently and include nested programs.
+Verify the actual source location, access period, equivalent permissions,
+notices and relink inputs with an ordinary recipient. Check unsuccessful
+runs too. A requested period, remaining listing or clean preflight
+cannot establish actual availability or authority.
+
+### Check the historical clocks and companion sources
+
+On December 21, 2026 at 19:12 UTC GitHub still listed all twelve Windows
+and ten Linux artifacts of `e2845a6c` with `expired=false`. Run IDs,
+branch, repository, revision, artifact IDs, names, lengths, digests and
+both time fields agreed with the original inventory and project.
+These are listing observations. No ordinary recipient download was tested.
+
+Subtracting one day from each separate program expiry in the original
+[worksheet](#private-operator-worksheet) gives the following simulation.
+It keeps all start times, outcomes and input expiries fixed.
+
+| Timing reference | Comparisons | Earlier start | Later expiry originally | Smallest simulated margin in seconds |
+| --- | ---: | ---: | ---: | ---: |
+| Linux inputs for the target | 475 | 0 | 475 | 86,384 |
+| Windows x64 inputs for x64 | 438 | 178 | 260 | 85,478 |
+| Windows x64 inputs for ARM64 | 352 | 172 | 185 | 85,488 |
+
+All 920 positive expiry differences would disappear under this timing
+assumption. The 350 earlier starts and 29 missing references remain
+separate. For the [five ARM64 installer listings without a Windows
+kit](operator-inventory.md#match-windows-installer-listings-to-sources-and-media)
+even the later expiry of the two Linux input listings at each revision
+preceded the Windows expiries. Run 82's linked installer exceeded it by
+840 seconds, run 83's linked and final by 957 and 988, and run 85's
+by 769 and 802. Linux metadata cannot establish Windows source delivery.
+
+The seven private transfers for Windows runs 81, 84, 87, 88, 89, 91
+and 93 include fourteen distinct final archives and six repeated x64
+copies. The three editable files in each eight-file companion matched
+Git, SPDX and the compiler records. The other two `project/` members
+are JSON receipts. Each `process_guard.py` imports `windows_codegen`
+and `formats`. Run 93 also needs `named_imports`. All fourteen isolated
+imports failed without these helpers. All succeeded after adding the
+modules from the same run's Windows `project.pack` in their original
+directories. The restored pack also reproduced `Messages.mc`,
+`process_guard.py` and `process_guard.rs` for both targets.
+
+The guard receipts list `kernel32.dll` and `msi.dll`. Twelve identify
+ordinal 145 and two name `MsiSetPropertyW`. This check reads receipts.
+It does not inspect the PE imports again, compile the DLL or test
+installation. Preserve the [Microsoft tool rights](microsoft-operator-e2845a6c.md)
+and [WiX records](wix-operator-e2845a6c.md) separately. Neither a
+successful import nor the ability to reconstruct files today proves
+a historical grant or an independent recipient build.
+
+#### Repeat with private records
+
+Use a complete local Git checkout, Debian 13 x64 with merged `/usr`,
+Bash, Git, Info-ZIP, GNU coreutils, Python 3.13 and Bubblewrap with
+user and network namespaces. Run in the checkout root. Set `records`
+to the absolute directory holding the seven verified private transfers,
+the [two operator archives](#private-evidence-archive) and
+`IFW-010a0564-source-controls.zip`. Use private temporary storage
+outside the checkout. The last trial mounts the seven ZIPs, readers
+and system tools read-only. It has no project checkout or network.
+
+``bash
+set -euo pipefail
+umask 077
+area=$(mktemp -d)
+echo "c173c83343c2265c6964774526d74ad4e3e2a5b1d080ce4f9977863984111d57  $records/IFW-010a0564-source-controls.zip" | sha256sum --strict -c -
+unzip -q "$records/IFW-010a0564-source-controls.zip" -d "$area"
+(cd "$area" && sha256sum --strict -c SHA256SUMS)
+unzip -p "$records/IFW-e2845a6c-operator-evidence.zip" worksheet.tsv > "$area/candidate.tsv"
+python3.13 -IB "$area/compare.py" "$records/IFW-e2845a6c-operator-review.zip" "$area/candidate.tsv" "$area" > "$area/actual.txt"
+cmp "$area/actual.txt" "$area/offsets.txt"
+GIT_NO_LAZY_FETCH=1 python3.13 -IB "$area/companion.py" "$records" "$area/candidate.tsv" > "$area/checked.json"
+cmp "$area/companion.json" "$area/checked.json"
+media=()
+for rev in 07e3a7ef 0caf8165 af03720d c77a5a00 35097ab0 6860e960 e2845a6c; do
+  name=IFW-$rev-private-qa.zip
+  media+=(--ro-bind "$records/$name" "/inputs/$name")
+done
+bwrap --unshare-all --die-with-parent --new-session --ro-bind /usr /usr \
+  --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+  --proc /proc --dev /dev --tmpfs /tmp --ro-bind "$area" /proof "${media[@]}" \
+  --chdir /tmp -- /usr/bin/python3.13 -IB /proof/restore.py /inputs /proof/candidate.tsv > "$area/trial.json"
+cmp "$area/restore.json" "$area/trial.json"
+``
+
+Expect nine manifest entries and silent comparisons. The historical
+reader checks the seven transfer digests, six outer manifests and the
+first ZIP's CRCs, plus the fourteen final manifests. The import trial
+reads the pinned inner ZIPs and restores each Git pack separately.
+Python 3.12 and 3.13 produced identical comparison, companion and
+import results. This private supplement contains readers and metadata
+only. Keep the original media and access evidence separately.
+
 ### Additional program and test archives
 
 At `55732aac` the line-ending rule for the Linux script also selected

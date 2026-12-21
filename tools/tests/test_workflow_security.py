@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 
@@ -556,7 +557,21 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
             self.assertEqual(jobs.count("uses: actions/checkout@"), jobs.count("persist-credentials: false"))
         windows = (WORKFLOWS / WINDOWS_CANDIDATE).read_text().split("\njobs:\n", 1)[1]
         jobs = dict(re.findall(r"^  ([a-z]+):\n(.*?)(?=^  [a-z]+:\n|\Z)", windows, re.M | re.S))
-        self.assertEqual(set(jobs), {"compile", "payload", "link", "inventory"})
+        self.assertEqual(set(jobs), {"window", "compile", "payload", "link", "inventory"})
+        self.assertIn('started: ${{ steps.clock.outputs.started }}', jobs["window"])
+        self.assertIn('echo "started=$(date -u +%s)" >> "$GITHUB_OUTPUT"', jobs["window"])
+        for job, needs in (("compile", "window"), ("payload", "[window, compile]"),
+                           ("link", "[window, payload]"), ("inventory", "[window, link]")):
+            self.assertIn(f"    needs: {needs}\n", jobs[job])
+            self.assertNotIn("!cancelled()", jobs[job])
+            self.assertIn("WINDOW_START: ${{ needs.window.outputs.started }}", jobs[job])
+            self.check_candidate_window(jobs[job], "windows")
+        linux = (WORKFLOWS / "rust-candidate-linux.yaml").read_text()
+        build, gnome = linux.split("\n  gnome:\n")
+        self.check_candidate_window(build, "linux")
+        self.check_candidate_window(gnome, "linux")
+        self.assertNotIn("!cancelled()", gnome)
+        self.assertLess(gnome.index("candidate_window.py linux"), gnome.index("uses: actions/download-artifact@"))
         compile_job, link = jobs["compile"], jobs["link"]
         self.assertIn("runs-on: ${{ matrix.runner }}", compile_job)
         self.assertEqual(re.findall(r"arch: (\w+), runner: ([\w-]+)", compile_job),
@@ -595,6 +610,60 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         self.assertIn(".package.sha256 == $product[0].sdkSha256", jobs["inventory"])
         self.assertIn("--process-guard", jobs["inventory"])
         self.assertNotIn("wixtoolset.util", windows.lower())
+
+    def check_candidate_window(self, body, platform):
+        timeout = int(re.search(r"^    timeout-minutes: (\d+)$", body, re.M).group(1))
+        self.assertLessEqual(timeout, 90)
+        check = body.index(" -IB tools/rust-qa/candidate_window.py " + platform)
+        self.assertLess(check, body.index("uses: actions/upload-artifact@"))
+
+    def test_candidate_programs_request_less_time_than_their_inputs(self):
+        for workflow, kit, programs in (
+            (WINDOWS_CANDIDATE, "windows-x64-sources", [
+                "windows-support", "desktop-consumer-windows-x64", "windows-compiler",
+                "windows-payload", "windows-linked", "private-rust-msi"]),
+            ("rust-candidate-linux.yaml", "rust-linux-inputs", [
+                "rust-portable", "rust-flatpak", "desktop-consumer-linux-x64"]),
+        ):
+            with self.subTest(workflow=workflow):
+                source = (WORKFLOWS / workflow).read_text()
+                uploads = re.findall(r"^      - uses: actions/upload-artifact@(.+?)(?=^      - |^  \w+:|\Z)",
+                                     source, re.M | re.S)
+                periods = {}
+                for block in uploads:
+                    prefix = re.search(r"^          name: (.+?)-\$\{\{", block, re.M).group(1)
+                    self.assertNotIn(prefix, periods)
+                    periods[prefix] = int(re.search(r"^          retention-days: (\d+)$", block, re.M).group(1))
+                self.assertEqual(periods[kit], 14)
+                for name in programs:
+                    self.assertEqual(periods[name], 13, name)
+                self.assertEqual(set(periods) - {kit, *programs},
+                                 set() if workflow == WINDOWS_CANDIDATE else {"rust-immich-linux-x64", "rust-gnome"})
+                names = list(periods)
+                for name in programs[2:] if workflow == WINDOWS_CANDIDATE else programs:
+                    self.assertLess(names.index(kit), names.index(name))
+
+    def test_candidate_window_rejects_late_jobs_and_reused_runs(self):
+        script = ROOT / "tools/rust-qa/candidate_window.py"
+
+        def check(mode, days="14", attempt="1", start=None, accepted=False):
+            env = dict(os.environ, GITHUB_RETENTION_DAYS=days, GITHUB_RUN_ATTEMPT=attempt)
+            env.pop("WINDOW_START", None)
+            if start is not None:
+                env["WINDOW_START"] = str(start)
+            run = subprocess.run([sys.executable, "-IB", script, mode], env=env, capture_output=True, text=True)
+            self.assertEqual(run.returncode == 0, accepted, (mode, env.get("WINDOW_START"), run.stderr))
+
+        now = int(time.time())
+        check("linux", accepted=True)
+        check("windows", start=now - 19 * 3600, days="90", accepted=True)
+        for start in [None, "", "NaN", "1e10", now + 3600, now - 20 * 3600, now - 86400]:
+            check("windows", start=start)
+        for mode in ("linux", "windows"):
+            for days in ("", "13", "0", "14.1"):
+                check(mode, days=days, start=now)
+            check(mode, start=now, attempt="2")
+            check(mode, start=now, attempt="")
 
     def test_candidate_workflows_preserve_inputs_and_exercise_the_packaged_linux_worker(self):
         windows = (WORKFLOWS / WINDOWS_CANDIDATE).read_text()

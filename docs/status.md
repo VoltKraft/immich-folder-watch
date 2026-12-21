@@ -1,5 +1,38 @@
 # Project Status
 
+## Candidate retention and source recovery after 010a0564
+
+**Keep the product at `e2845a6c`. RI-AC09 remains open.** Both
+[private candidate workflows](rust/candidate-access-e2845a6c.md#retention-for-new-candidate-runs)
+now request 13 days for separate program uploads and 14 for inputs.
+They require a fresh run ID and successful prerequisites. Windows
+jobs check a shared clock before using the source retention margin.
+No repository visibility changes or historical artifact changes.
+
+The [private comparison](rust/candidate-access-e2845a6c.md#check-the-historical-clocks-and-companion-sources)
+matched all 22 current listings. Shortening program retention by
+one day in the historical data removes all 920 later scheduled
+expiries in simulation. Check the 350 earlier starts and 29 missing
+references separately. Windows support, Notebook and ARM64 intermediate
+uploads can still precede the kit. Confirm actual access independently.
+
+All fourteen historical guard builders loaded in isolation with
+their matching project modules and failed without them. The private
+`IFW-010a0564-source-controls.zip` has SHA-256
+`c173c83343c2265c6964774526d74ad4e3e2a5b1d080ce4f9977863984111d57`.
+[Repeat the checks](rust/candidate-access-e2845a6c.md#repeat-with-private-records)
+from the retained transfers. The complete procedure passed on Debian 13.
+No external recipient, native installation, historical rights or delivery
+was verified. Follow the [local acceptance steps](rust/candidate-checks.md).
+
+Python 3.12 and 3.13 each ran 37 workflow, 800 MSI, 502 offline
+(six skipped) and 11 pxfm tests. Windows tools ran 298 tests
+(three skipped) and the portable checks ran 29. The full suites
+passed in a disconnected namespace with fresh temporary storage
+after sandbox and shared memory limits blocked two earlier attempts.
+The frozen Cloud check passed with the existing hyper-util and egui
+warnings. No private hosted build was attempted.
+
 ## Windows operator records and recipient controls through 94aac32f
 
 **Keep the product at `e2845a6c`. RI-AC09 remains open.** The

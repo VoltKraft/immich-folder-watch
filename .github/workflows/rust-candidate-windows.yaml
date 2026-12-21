@@ -14,7 +14,19 @@ permissions:
 # These jobs exchange or deliver binaries through Actions artifacts.
 # Anyone signed in with read access can download them. Fail closed on missing visibility.
 jobs:
+  # Start one clock before either architecture creates artifacts, including on slow queues.
+  window:
+    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      started: ${{ steps.clock.outputs.started }}
+    steps:
+      - id: clock
+        run: echo "started=$(date -u +%s)" >> "$GITHUB_OUTPUT"
+
   compile:
+    needs: window
     if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private'
     strategy:
       fail-fast: false
@@ -32,6 +44,12 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+
+      - name: Check the shared Windows upload window
+        env:
+          WINDOW_START: ${{ needs.window.outputs.started }}
+        shell: bash
+        run: python -IB tools/rust-qa/candidate_window.py windows
 
       - name: Check receipt input bytes
         shell: pwsh
@@ -79,7 +97,7 @@ jobs:
             artifacts/rust/local-vm-inputs/message-resource/
             artifacts/rust/local-vm-inputs/process-guard/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 13
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.arch == 'x64'
@@ -87,11 +105,11 @@ jobs:
           name: desktop-consumer-windows-x64-${{ github.sha }}
           path: artifacts/rust/local-vm-inputs/desktop-consumer/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 13
 
   payload:
-    needs: compile
-    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private' && !cancelled()
+    needs: [window, compile]
+    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private'
     strategy:
       fail-fast: false
       matrix:
@@ -105,6 +123,13 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+
+      - name: Check the shared Windows upload window
+        env:
+          WINDOW_START: ${{ needs.window.outputs.started }}
+        shell: bash
+        run: /usr/bin/python3 -IB tools/rust-qa/candidate_window.py windows
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: windows-support-${{ matrix.arch }}-${{ github.sha }}
@@ -133,13 +158,6 @@ jobs:
           test "${#python[@]}" = 1 && test -x "$python" || exit 1
           echo "CROSS_PYTHON=$python" >> "$GITHUB_ENV"
           "$python" -IB tools/rust-qa/prototype/gnullvm.py build "$ARCH" "$GITHUB_SHA" "$RUNNER_TEMP/llvm-inputs" "$RUNNER_TEMP/gnu-build" artifacts/compiled
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: windows-compiler-${{ matrix.arch }}-${{ github.sha }}
-          path: artifacts/compiled/
-          if-no-files-found: error
-          retention-days: 14
 
       - name: Compare two portable packages
         shell: bash
@@ -202,14 +220,21 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
+          name: windows-compiler-${{ matrix.arch }}-${{ github.sha }}
+          path: artifacts/compiled/
+          if-no-files-found: error
+          retention-days: 13
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
           name: windows-payload-${{ matrix.arch }}-${{ github.sha }}
           path: artifacts/payload/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 13
 
   link:
-    needs: payload
-    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private' && !cancelled()
+    needs: [window, payload]
+    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private'
     strategy:
       fail-fast: false
       matrix:
@@ -227,6 +252,13 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+
+      - name: Check the shared Windows upload window
+        env:
+          WINDOW_START: ${{ needs.window.outputs.started }}
+        shell: bash
+        run: python -IB tools/rust-qa/candidate_window.py windows
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: windows-payload-${{ matrix.arch }}-${{ github.sha }}
@@ -283,11 +315,11 @@ jobs:
           name: windows-linked-${{ matrix.arch }}-${{ github.sha }}
           path: artifacts/linked/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 13
 
   inventory:
-    needs: link
-    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private' && !cancelled()
+    needs: [window, link]
+    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private'
     strategy:
       fail-fast: false
       matrix:
@@ -303,6 +335,13 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+
+      - name: Check the shared Windows upload window
+        env:
+          WINDOW_START: ${{ needs.window.outputs.started }}
+        shell: bash
+        run: /usr/bin/python3 -IB tools/rust-qa/candidate_window.py windows
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: windows-payload-${{ matrix.arch }}-${{ github.sha }}
@@ -401,4 +440,4 @@ jobs:
           name: private-rust-msi-${{ matrix.label }}-${{ github.sha }}
           path: artifacts/linked/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 13

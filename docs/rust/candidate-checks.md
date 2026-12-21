@@ -20,6 +20,11 @@ starts from the recipient’s Ubuntu build in a separate test account.
 Read the [correction to the packaged source directions](source-duties-e2845a6c.md#correction-to-the-packaged-source-directions)
 before reconstructing `e2845a6c`. Keep the original guides intact.
 
+Repeat the [private companion comparison](candidate-access-e2845a6c.md#repeat-with-private-records)
+to confirm the builder's missing imports and their recovery from the
+matching project pack. Keep the complete Windows build and a separate
+recipient's results with the actual handoff.
+
 For RI-AC09 check [access to earlier downloads](candidate-access-e2845a6c.md)
 before transferring anything. Review [source duties](source-duties-e2845a6c.md),
 [Microsoft](microsoft-operator-e2845a6c.md) and [WiX](wix-operator-e2845a6c.md)
@@ -1105,7 +1110,8 @@ test build. The Flatpak uses the shipping ID. Never point either build
 at a production profile or server.
 
 Save the [original Actions archives](candidate-artifacts.md) and their SHA-256 values before the
-14-day retention period expires. Verify each download against the Actions
+historical 14-day retention period expires. For future builds observe
+the [shorter program window](candidate-access-e2845a6c.md#retention-for-new-candidate-runs). Verify each download against the Actions
 digest before extraction. Match the Git revision in the receipts, then
 compare the installed files with the package inventory. Keep the results
 under a fresh directory per run. Record OS, session, storage, GPU, scale,

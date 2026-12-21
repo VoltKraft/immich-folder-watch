@@ -45,6 +45,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check the Linux upload window
+        run: /usr/bin/python3 -IB tools/rust-qa/candidate_window.py linux
+
       - name: Check offline worker receipt input bytes
         run: /usr/bin/python3 -IB tools/rust-qa/test_receipt_checkout.py
 
@@ -145,7 +148,7 @@ jobs:
           name: rust-portable-${{ matrix.label }}-${{ github.sha }}
           path: artifacts/rust/candidate/portable/*.tar.gz
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 13
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -154,7 +157,7 @@ jobs:
             artifacts/rust/candidate/flatpak/build.json
             artifacts/rust/candidate/flatpak/*.flatpak
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 13
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.arch == 'x86_64'
@@ -164,7 +167,7 @@ jobs:
             artifacts/rust/candidate/portable/job-notebook
             artifacts/rust/candidate/portable/consumer-compiler.json
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 13
 
       - name: Check the private namespace launcher for the packaged worker
         if: matrix.arch == 'x86_64'
@@ -300,7 +303,7 @@ jobs:
 
   gnome:
     needs: build
-    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private' && !cancelled()
+    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private'
     strategy:
       fail-fast: false
       matrix:
@@ -314,6 +317,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Check the Linux upload window
+        run: /usr/bin/python3 -IB tools/rust-qa/candidate_window.py linux
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: rust-${{ matrix.package }}-x86_64-${{ github.sha }}
