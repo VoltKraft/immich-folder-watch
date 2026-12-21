@@ -1,5 +1,56 @@
 # Project Status
 
+## Windows source reconstruction and prior rights at e2845a6c
+
+**The original installer inputs are reproducible.** The product remains
+`e2845a6c`. On December 21, 2026 the repository was public. Reconcile
+[actual prior access](rust/candidate-access-e2845a6c.md#private-operator-worksheet)
+and preserve evidence privately before the earliest scheduled candidate
+expiry on December 26 at 14:41:52 UTC. Check the separate VM and assessment
+inventories for earlier expiries. No transfer or publication.
+
+- `5e9de5a6` reproduced [both complete Windows payload ZIPs](rust/windows-payloads-e2845a6c.md)
+  from the filtered source kit and seven original JSON records. Ten new
+  Windows images, the notices, portable packages and both MSI recipes
+  matched. The unchanged x64 version provider accepted the result.
+  The initial Cargo wrapper missed rustc. The raw compiler receipts
+  differed for all four applications. Keep the new records separate
+  from the authenticated originals used for packaging. Two temporary
+  polling wrappers reported failure. Direct repetition passed including
+  byte comparisons. The private evidence ZIP passed all 27 readbacks.
+- `38d04aff` recovered the [six incomplete Windows source profiles](rust/candidate-recovery-e2845a6c.md)
+  with 486 authenticated inputs in fresh offline environments. The
+  20 Notebook checks and 16 GNU LLVM application graphs passed. The
+  28 historical entries still need access and binary evidence.
+- `1a9759ce` and `4a08a267` compared [historical VC and SDK terms](rust/wix-util-host-e2845a6c.md).
+  The public records identify likely tools. Verify actual vendor grants,
+  downstream rights and [prior WiX coverage](rust/wix-operator-history.md).
+  Keep the historical Util DLLs at `NOASSERTION`.
+- `4a08a267` matched [eight Microsoft import archives](rust/windows-imports-e2845a6c.md)
+  and both license texts. Adding the missing Python dependency and
+  restoring the GNU archive index enabled exact reconstruction of three
+  LLVM variants. Resolve or omit the [two test DLLs](rust/libloading-e2845a6c.md)
+  and [WebAssembly files](rust/wit-bindgen-e2845a6c.md) before new
+  source delivery. Requalify any changed kit against the originals.
+- `79a37227` reproduced the original SQLite source ID with
+  [twelve separate downloads](rust/sqlite-helpers-e2845a6c.md#separate-sqlite-helper-downloads).
+  All 2,287 Fossil records and three crate files matched. Confirm the
+  Tcl patch rights and continued access to any external sources.
+
+The Cloud check, portable regressions and 34 workflow guards passed.
+Python 3.12 and 3.13 each passed 544 MSI tests and ran 388 offline tests
+with six skips. All eleven pxfm cases passed separately. Four historical
+Linux controls lacked inputs for `7dd1ec5`, `6a25a83` and `9b4e8e5`.
+The Python 3.13 Windows host suite ran 281 tests with three historical
+guest checks skipped. No product files changed in this review.
+
+**Not run** were the full Rust suite, [independent recipient access](rust/source-duties-e2845a6c.md),
+[native WiX and MSI binding](rust/windows-payloads-e2845a6c.md#check-the-x64-installer-handoff),
+[alternative WiX commands](rust/wix-mingw-e2845a6c.md#local-windows-x64-check-still-required),
+[alternative VM programs](rust/windows-vm-guest-e2845a6c.md) and
+[local Windows and GNOME x64 acceptance](rust/candidate-e2845a6c.md).
+ARM64 remains experimental. No release, merge or tag.
+
 ## Recovering earlier sources and testing modifications at e2845a6c
 
 **Check previous delivery now.** The [private operator worksheet](rust/candidate-access-e2845a6c.md#private-operator-worksheet)
