@@ -1,5 +1,41 @@
 # Project Status
 
+## Windows rebuild without bundled DLL and Wasm fixtures
+
+**The private rebuild now omits twelve copies of six files.** At
+`bd5b3309` the [reduced source trial](rust/windows-fixtures-e2845a6c.md)
+reproduced both Windows payload ZIPs at product revision `e2845a6c`.
+The first GUI inventory check failed on two historical DLL names.
+The separate comparison of those names and hashes passed without the
+binaries. Both actual source trees and the original inventory passed
+their digest checks. All ten Windows images, the notices, portable
+archives and both MSI recipes matched. Keep the four fresh compiler
+reports separate from the original packaging metadata. No new MSI
+or release was produced.
+
+[Five private x64 comparisons](rust/recipient-record-e2845a6c.md)
+at `2b58ddc5` link file and log hashes to the original archive member.
+A two-namespace control with the rebuilt x64 package passed. An actual
+independent recipient has yet to obtain and rebuild the work.
+The private evidence ZIP passed all 23 readbacks.
+
+The Cloud check, portable regressions and 34 workflow guards passed.
+Python 3.12 and 3.13 each passed 544 MSI tests and ran 404 offline
+tests with six skips. All eleven pxfm cases passed separately. Four
+historical Linux controls and three of the 288 Python 3.13 Windows
+host tests lacked historical inputs. The previous `8158178d` feasibility
+workflow passed. Its desktop workflow was pending at the last check.
+
+**Still open** are [historical access](rust/candidate-access-e2845a6c.md),
+[Microsoft grants](rust/wix-util-host-e2845a6c.md#what-to-check-with-the-operator),
+[prior WiX coverage](rust/wix-operator-e2845a6c.md#evidence-only-the-operator-can-supply)
+and [other source obligations](rust/source-duties-e2845a6c.md).
+The Linux source kits and earlier copies still contain the fixtures.
+The full Rust suite, native MSI binding, independent recipient trial
+and [local Windows and GNOME x64 acceptance](rust/candidate-e2845a6c.md)
+were **not run** in this review. ARM64 remains experimental. No new
+uploads of packages or private evidence, merge, tag or publication.
+
 ## Windows source reconstruction and prior rights at e2845a6c
 
 **The original installer inputs are reproducible.** The product remains

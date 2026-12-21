@@ -115,3 +115,41 @@ The original `inventory.json` digest was
 `f98e315e204ba42c76f2cec6d4e75c76f8c10fdb506bcf678549ff72263464d2`.
 Use these historical notices only for the historical product comparison.
 A new package needs its own accurate notice and source records.
+
+## Results on December 21, 2026
+
+**Both Windows payload ZIPs matched byte for byte without the six
+fixtures.** All ten images, the notices, both portable archives and
+the two original MSI recipes matched. Both outer files also passed
+`cmp` against the verified Actions archives. The [separate x64
+provider](windows-payloads-e2845a6c.md#check-the-x64-installer-handoff)
+accepted the rebuilt payload with its original pins. No MSI was bound.
+
+The application runs used the launcher with a measurement copy of
+the recipe to collect the new source hashes. The packaging run used
+the checked recipe with the measured pins. Its two source records
+matched both application runs. The four fresh compiler reports differ
+from the originals. In addition to the [link comparison
+rules](windows-payloads-e2845a6c.md#what-is-reproducible), the editor
+reports require the new vendor hash in place of the old one.
+The old registry hash is rejected for a fresh reduced editor build.
+The packaged reports remain the original records.
+
+The [private record trial](recipient-record-e2845a6c.md) used the
+newly rebuilt portable x64 ZIP and the separate original. The observer
+received just those two files, the reduced TAR, seven records and
+the trial log. A second disconnected namespace verified the resulting
+record against the original Actions ZIP and its inventory. The same
+operator ran both sides. The file comparison passed for `17382778345`.
+Access, independence and distribution approval remain unverified.
+
+Private evidence `IFW-e2845a6c-reduced-evidence.zip` has SHA-256
+`0d63fd4d1d7af2973cc85399da1f29cadeeb83d77d989a2b2f1bffdb5b62b9b1`.
+All 23 entries passed readback. The archive contains only metadata
+and logs. Preserve it separately from any source offer.
+
+**Not run** were independent acquisition or reconstruction, native
+Windows binding, execution and installed notice review. Follow the
+[local Windows commands](windows-recipient-e2845a6c.md#repeat-native-binding-without-earlier-commits)
+on an authorized offline VM with the 179-file SDK. Keep native
+[Windows and GNOME acceptance](candidate-e2845a6c.md) separate.
