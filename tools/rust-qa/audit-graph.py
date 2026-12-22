@@ -56,14 +56,21 @@ def archive_inputs(package, locked, verify_unpacked):
     registry = root.parent
     archive = registry.parent.parent / "cache" / registry.name / (root.name + ".crate")
     expected = locked[(package["name"], package["version"], package["source"])]
+    reviewed = registry.parts[-3:] == ("registry", "src", "reviewed")
+    selected = expected
+    if package["name"] in ("libloading", "wit-bindgen") and reviewed:
+        reader = runpy.run_path(str(Path(__file__).with_name("yaml") / "prepare.py"))
+        selected = sha256(archive)
+        if archive.is_symlink() or not reader["matches_archive"](root.name, expected, selected):
+            raise ValueError(f"Archive differs from Cargo.lock: {root.name}")
     if verify_unpacked:
         from storage.evidence import verify_archive
-        verify_archive(archive, root, expected)
-    elif package["name"] == "base64" and registry.parts[-3:] == ("registry", "src", "reviewed"):
+        verify_archive(archive, root, selected)
+    elif package["name"] == "base64" and reviewed:
         base64 = runpy.run_path(str(Path(__file__).with_name("yaml") / "prepare.py"))
         if archive.is_symlink() or not base64["matches_archive"](root.name, expected, sha256(archive)):
             raise ValueError(f"Archive differs from Cargo.lock: {root.name}")
-    elif (digest := sha256(archive)) != expected:
+    elif (digest := sha256(archive)) != selected:
         from kit_sources import DERIVED, PINS
         # The corrected GUI verifies the directory and its transformations
         # separately. The lock and archiveSha256 always identify upstream.

@@ -135,7 +135,7 @@ class NoticeTests(unittest.TestCase):
         self.assertNotIn(current, audit.ZBUS_REVIEWS | audit.BEFORE_ZBUS)
         self.assertTrue(audit.ZBUS_REVIEWS.isdisjoint(audit.BEFORE_ZBUS))
         with patch.object(audit.fiat.provenance, 'git') as git:
-            for digest in (current, audit.NINE_INVENTORY, audit.FIRST_INVENTORY, audit.AFTER_ZBUS):
+            for digest in (current, audit.BEFORE_FIXTURES, audit.NINE_INVENTORY, audit.FIRST_INVENTORY, audit.AFTER_ZBUS):
                 git.return_value = json.dumps(dict(inventorySha256=digest)).encode()
                 self.assertIsNone(audit.zbus_required(revision))
                 self.assertEqual(audit.projected_sources(revision), digest != audit.AFTER_ZBUS)

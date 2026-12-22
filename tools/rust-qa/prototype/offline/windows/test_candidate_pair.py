@@ -60,7 +60,7 @@ class CandidatePair(unittest.TestCase):
 
     def test_regular_tar_is_authenticated_before_extracting_and_uses_no_patch(self):
         block = BODY.split("<<'PY'\n", 1)[1].split('\nPY\n', 1)[0]
-        self.assertIn('expected != project.inputs.base.STAGED', block)
+        self.assertIn('expected != pin', block)
         self.assertLess(block.index('hashlib.file_digest'), block.index('tar.extractall'))
         commands = BODY[BODY.index('gui=5beb'):BODY.index('mkdir tools/rust-qa/gui/artifacts')]
         check = "mode=regular\nqa=unused\n" + commands + 'echo "$gui"'
@@ -107,17 +107,17 @@ class CandidatePair(unittest.TestCase):
             self.assertEqual((out / 'payload').read_bytes(), b'checked')
 
     @unittest.skipUnless(shutil.which('git'), 'requires Git')
-    def test_reduced_reconstruction_applies_to_the_current_readers(self):
+    def test_current_inputs_need_no_reader_patch_in_either_mode(self):
         import runpy
         root = SCRIPT.resolve().parents[5]
         qa = Path('tools/rust-qa/prototype/offline')
         commands = BODY[BODY.index('gui=5beb'):BODY.index('mkdir tools/rust-qa/gui/artifacts')]
-        script = f'mode=reduced\nqa={qa}\n' + commands + 'echo "$gui"'
+        script = f'mode=regular\nqa={qa}\n' + commands + 'test "$cache_dir" = "$gui" && echo "$gui"'
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             for path in ('yaml/prepare.py', 'audit-graph.py', 'combined-profile/sources.py',
                          'prototype/gnullvm.py', 'gui/startup/vendor.py', 'prototype/offline/kit_base64.py',
-                         'prototype/offline/windows/candidate-fixtures.patch',
+                         'prototype/offline/kit_fixtures.py', 'prototype/offline/windows/fixture_archives.py',
                          'prototype/offline/windows/fixture-recipient.patch', 'prototype/offline/linux-fixtures.patch'):
                 relative = Path('tools/rust-qa') / path
                 (work / relative).parent.mkdir(parents=True, exist_ok=True)
@@ -126,6 +126,9 @@ class CandidatePair(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             expected = 'adbbb53211d380ec9862c22434c06ee02b643b6d570b44ae47f0f453bdd9c1f7'
             self.assertEqual(result.stdout.strip(), expected)
+            second = subprocess.run(['bash', '-eu'], cwd=work, input=script.replace('mode=regular', 'mode=reduced'),
+                                    text=True, capture_output=True, check=True)
+            self.assertEqual(second.stdout.strip(), expected)
             for path in ('gui/startup/vendor.py', 'prototype/gnullvm.py'):
                 self.assertIn(expected, (work / 'tools/rust-qa' / path).read_text())
             reader = runpy.run_path(str(work / 'tools/rust-qa/yaml/prepare.py'))
@@ -135,6 +138,5 @@ class CandidatePair(unittest.TestCase):
                 source = fixtures['ORIGINALS'][name]
                 projected = fixtures['REDUCED'][name]
                 self.assertTrue(reader['matches_archive'](crate, source, projected))
-                self.assertFalse(reader['matches_archive'](crate, source, source))
-                with self.assertRaisesRegex(ValueError, 'fixture lock'):
-                    reader['matches_archive'](crate, projected, projected)
+                self.assertTrue(reader['matches_archive'](crate, source, source))
+                self.assertFalse(reader['matches_archive'](crate, projected, projected))

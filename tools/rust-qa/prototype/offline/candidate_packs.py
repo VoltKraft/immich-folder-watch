@@ -10,6 +10,7 @@ import tempfile
 from zipfile import ZipFile
 
 import candidate_project as project
+import kit_fixtures
 from candidate_project import require
 from candidate_receipt import linux_input_pin
 
@@ -61,16 +62,21 @@ def linux(source, pack, arch, directory, records, revision):
     return expected
 
 
-def delivery_paths(records):
+def delivery_paths(records, *, filtered_fixtures=False):
     """Derive both regular cache layouts from the independently pinned early project plan."""
     registry = project.inputs.REGISTRY
     sources = project.input_set.kit_sources
     base = project.input_set.kit_base64
-    pins = {**sources.PINS, base.NAME: base.ORIGINAL}
-    filtered = {**sources.DERIVED, base.NAME: base.FILTERED}
+    pins = {k + '.crate': v for k, v in sources.PINS.items()}
+    filtered = {k + '.crate': v for k, v in sources.DERIVED.items()}
+    pins[base.FILE] = base.ORIGINAL
+    filtered[base.FILE] = base.FILTERED
+    if filtered_fixtures:
+        pins.update(kit_fixtures.ORIGINALS)
+        filtered.update(kit_fixtures.REDUCED)
     linux = {name: digest for name, (_, digest) in records.items()}
     for key, original in pins.items():
-        name = (registry / (key + '.crate')).as_posix()
+        name = (registry / key).as_posix()
         require(linux.get(name) == original, 'Different original source plan for ' + key)
         linux[name] = filtered[key]
     windows = {}
@@ -126,8 +132,9 @@ def audit(revision, directory, records):
             if kind == project.PROJECT:
                 project.restore(directory / record['archive'], revision, record, root / 'early')
                 hashes = {'project.pack': project.digest((root / 'early/project.pack').read_bytes())}
-                if pin == project.inputs.base.STAGED:
-                    expected = delivery_paths(project.inspect(root / 'early', revision))
+                if pin in (project.inputs.base.STAGED, kit_fixtures.STAGED):
+                    expected = delivery_paths(project.inspect(root / 'early', revision),
+                                              filtered_fixtures=pin == kit_fixtures.STAGED)
                     for name, inventory in inventories.items():
                         platform = 'windows' if name == 'windows-x64-sources' else 'linux'
                         require(inventory['pathsSha256'] == expected[platform],

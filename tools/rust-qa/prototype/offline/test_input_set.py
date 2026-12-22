@@ -45,14 +45,49 @@ class OriginalInputs(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'base64 lock'):
                     input_set.projected_archives('new', archives)
                 archives[base.FILE] = base.ORIGINAL
+                fixtures = input_set.kit_fixtures
+                with self.assertRaisesRegex(ValueError, 'fixture crate locks'):
+                    input_set.projected_archives('new', archives)
+                archives.update(fixtures.ORIGINALS)
                 current = input_set.projected_archives('new', archives)
-                self.assertEqual(len(current), 12)
+                self.assertEqual(len(current), 14)
                 self.assertEqual(current[base.FILE], base.FILTERED)
-                with patch.object(input_set.subprocess, 'check_output', side_effect=[b'marker', b'']):
+                self.assertEqual({name: current[name] for name in fixtures.ORIGINALS}, fixtures.REDUCED)
+                with patch.object(input_set.subprocess, 'check_output', side_effect=[b'marker', b'base', b'']):
+                    self.assertEqual(len(input_set.projected_archives('previous', archives)), 12)
+                with patch.object(input_set.subprocess, 'check_output', side_effect=[b'marker', b'', b'']):
                     self.assertEqual(len(input_set.projected_archives('previous', archives)), 11)
+                with patch.object(input_set.subprocess, 'check_output', side_effect=[b'marker', b'', b'fixtures']):
+                    with self.assertRaisesRegex(ValueError, 'missing base64'):
+                        input_set.projected_archives('mixed', archives)
                 del archives[next(iter(archives))]
                 with self.assertRaisesRegex(ValueError, 'disagree'):
                     input_set.projected_archives('new', archives)
+
+    def test_fixture_caches_select_the_reviewed_form_for_each_generation(self):
+        fixtures = input_set.kit_fixtures
+        for name in fixtures.ORIGINALS:
+            original = hashlib.sha256(b'original').hexdigest()
+            reduced = hashlib.sha256(b'reduced').hexdigest()
+            with (tempfile.TemporaryDirectory() as work,
+                  patch.dict(fixtures.ORIGINALS, {name: original}), patch.dict(fixtures.REDUCED, {name: reduced}),
+                  patch.dict(fixtures._review, reduce_archive=lambda key, raw: {b'original': b'reduced'}[raw])):
+                root = Path(work)
+                caches = [root / 'staged', root / 'upstream']
+                for location, data in zip(caches, [b'reduced', b'original']):
+                    location.mkdir()
+                    (location / name).write_bytes(data)
+                for version, locations, projections, data in [
+                        ('historical', caches, {}, b'original'),
+                        ('staged-again', caches, fixtures.REDUCED, b'reduced'),
+                        ('new', caches[1:], fixtures.REDUCED, b'reduced')]:
+                    files = {}
+                    input_set.registry_file(root / version, name, original, locations, files, projections)
+                    target = input_set.REGISTRY / name
+                    self.assertEqual((root / version / target).read_bytes(), data)
+                    self.assertEqual(files[target.as_posix()]['sha256'], hashlib.sha256(data).hexdigest())
+                with self.assertRaisesRegex(ValueError, 'fixture crate input'):
+                    input_set.registry_file(root, name, reduced, caches, {}, fixtures.REDUCED)
 
     def test_stage_only_pinned_review_and_features_in_current_ubuntu_kit(self):
         fingerprint = hashlib.sha256(b'{}').hexdigest()

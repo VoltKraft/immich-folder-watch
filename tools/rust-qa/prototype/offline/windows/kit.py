@@ -17,6 +17,7 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE.parents[2]))
 from prototype.offline.kit import archive, git_objects, verify_projection
 from input_set import ROOT, git_blob, stage
+import kit_fixtures
 import zbus_removal
 from package import application_target
 from replay import GNULLVM, HOST, TARGET, digest, read
@@ -80,6 +81,13 @@ PROGRAMS = {'desktop': 'immich-folder-watch.exe', 'worker': 'immich-folder-watch
 
 
 def vendor_tars(inputs, gui_receipt, worker_manifest):
+    projected = inputs.get('projectedArchives', {})
+    if projected.keys() & kit_fixtures.REDUCED.keys() or gui_receipt == kit_fixtures.RECEIPT:
+        if (not zbus_removal.reduced(inputs['locks']) or gui_receipt != kit_fixtures.RECEIPT
+                or worker_manifest != PROJECTED_WORKER_MANIFEST
+                or not kit_fixtures.REDUCED.items() <= projected.items()):
+            raise ValueError('Mixed fixture and compiler vendor inputs')
+        return kit_fixtures.VENDOR, PROJECTED_WORKER_TAR
     desktop = zbus_removal.vendor_tar(inputs['locks'], gui_receipt, DESKTOP_VENDOR_TAR)
     reduced = 'projectedArchives' in inputs
     if (reduced != (desktop == zbus_removal.PROJECTED_TAR)

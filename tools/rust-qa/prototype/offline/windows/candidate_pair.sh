@@ -42,8 +42,12 @@ records = project.inspect(root)
 if sys.argv[4] == 'regular':
     import candidate_receipt
     expected = candidate_receipt.linux_input_pin(project.head())
+    pin = project.inputs.base.STAGED
+    if (Path(sys.argv[1]) / 'kit_fixtures.py').is_file():
+        import kit_fixtures
+        pin = kit_fixtures.STAGED
     with cache.open('rb') as stream:
-        if expected != project.inputs.base.STAGED or hashlib.file_digest(stream, 'sha256').hexdigest() != expected:
+        if expected != pin or hashlib.file_digest(stream, 'sha256').hexdigest() != expected:
             raise ValueError('Different regular dependency TAR')
         stream.seek(0)
         with tarfile.open(fileobj=stream, mode='r:') as tar:
@@ -57,7 +61,11 @@ else:
             tar.extractall(filter='data')
 PY
 gui=5beb13199662f9f654c636124bbb149feac3a723ef7c0e2d035f479f2e55de02
-if [[ $mode == reduced ]]; then
+cache_dir=$gui
+if [[ -f $qa/kit_fixtures.py ]]; then
+    gui=adbbb53211d380ec9862c22434c06ee02b643b6d570b44ae47f0f453bdd9c1f7
+    cache_dir=$gui
+elif [[ $mode == reduced ]]; then
     if [[ -f $qa/kit_base64.py ]]; then
         git apply "$qa/windows/candidate-fixtures.patch"
         git apply --include=tools/rust-qa/gui/startup/vendor.py --include=tools/rust-qa/prototype/gnullvm.py "$qa/windows/fixture-recipient.patch"
@@ -75,7 +83,7 @@ python3.13 -B tools/rust-qa/workspace_sources.py x86_64-unknown-linux-gnu > /dev
 python3.13 -B -c 'import runpy; runpy.run_path("tools/codeql-rust/stage.py")["prepare_gui"](False)'
 python3.13 -B tools/rust-qa/native-notice-input.py cache
 sha256sum --strict -c - <<SUMS
-$gui  artifacts/rust/gui-registry/5beb13199662f9f654c636124bbb149feac3a723ef7c0e2d035f479f2e55de02/registry-sources.json
+$gui  artifacts/rust/gui-registry/$cache_dir/registry-sources.json
 8b43400a9b4ff6882ab8ffdc9fc49aacc357d1c34d4f7023f4e285199a7e9937  artifacts/rust/workspace-sources/8b43400a9b4ff6882ab8ffdc9fc49aacc357d1c34d4f7023f4e285199a7e9937/source-manifest.json
 SUMS
 mkdir -- "$output"

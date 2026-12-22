@@ -12,9 +12,11 @@ from sources import kit_sources, prepare_registry, read, sha256, yaml_prepare
 
 REGISTRIES = vendor.ROOT / "artifacts/rust/gui-registry"
 CURRENT = REGISTRIES / vendor.CORRECTED_RECEIPT_SHA256 / "registry"
+PRE_FIXTURES = REGISTRIES / "5beb13199662f9f654c636124bbb149feac3a723ef7c0e2d035f479f2e55de02" / "registry"
+INPUTS = CURRENT if CURRENT.is_dir() else PRE_FIXTURES
 HISTORICAL = REGISTRIES / vendor.PRE_LOCKSTEP_RECEIPT_SHA256 / "registry"
 PACKAGES = {tuple(key.rsplit("-", 1)): digest for key, digest in kit_sources.PINS.items()}
-BASE64 = CURRENT / "cache/reviewed" / (yaml_prepare.BASE64_NAME + ".crate")
+BASE64 = INPUTS / "cache/reviewed" / (yaml_prepare.BASE64_NAME + ".crate")
 
 
 class KitRegistryTests(unittest.TestCase):
@@ -53,7 +55,7 @@ class KitRegistryTests(unittest.TestCase):
             (filtered / BASE64.name).write_bytes(kit_sources._pack(prefix, files))
             self.assertEqual(sha256(filtered / BASE64.name), yaml_prepare.BASE64_FILTERED)
             runs = []
-            for label, registry in (("original", CURRENT), ("filtered", root / "input")):
+            for label, registry in (("original", INPUTS), ("filtered", root / "input")):
                 work = root / label
                 directory, catalog = prepare_registry(work, [registry], False, selected)
                 vendor.verify_sources(directory, selected, catalog)
@@ -77,6 +79,59 @@ class KitRegistryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "archive mismatch"):
                 notices.crate_members(prefix, lock, record["notices"], [cache])
 
+    @unittest.skipUnless(PRE_FIXTURES.is_dir(), "original GUI archives unavailable")
+    def test_both_fixture_inputs_reproduce_the_same_gui_record_without_the_six_binaries(self):
+        import graphs
+        import notices
+
+        before = read(PRE_FIXTURES.parent / "registry-sources.json")
+        selected = {tuple(key.rsplit("-", 1)): before[key]["originalSha256"] for key in yaml_prepare.FIXTURES}
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            registry = PRE_FIXTURES
+            for mode in ("original", "filtered"):
+                directory, catalog = prepare_registry(root / mode, [registry], False, selected)
+                vendor.verify_sources(directory, selected, catalog)
+                vendor.write(root / "catalog.json", before | catalog)
+                self.assertEqual(sha256(root / "catalog.json"), vendor.CORRECTED_RECEIPT_SHA256)
+                registry = directory.parents[1]
+                cache = registry / "cache/reviewed"
+                for key, checksum in selected.items():
+                    prefix = "-".join(key)
+                    archive = cache / (prefix + ".crate")
+                    self.assertEqual(sha256(archive), yaml_prepare.fixture_checksum(prefix, checksum))
+                    tree = directory / prefix
+                    record = read(tree / ".cargo-checksum.json")
+                    self.assertEqual(record["package"], checksum)
+                    omitted = yaml_prepare.fixture_reader()["REMOVALS"][prefix]
+                    self.assertTrue(record["files"].keys().isdisjoint(omitted))
+                    package = dict(name=key[0], version=key[1], source=graphs.REGISTRY, manifest_path=tree / "Cargo.toml")
+                    locks = {(*key, graphs.REGISTRY): checksum}
+                    audit = graphs.audit.archive_inputs(package, locks, True)
+                    self.assertEqual(audit, graphs.audit.archive_inputs(package, locks, False))
+                    self.assertEqual(audit["archiveSha256"], checksum)
+                    original = notices.crate_members(prefix, checksum, audit["notices"], [PRE_FIXTURES / "cache/reviewed"])
+                    self.assertTrue(original)
+                    self.assertEqual(notices.crate_members(prefix, checksum, audit["notices"], [cache]), original)
+            archive.write_bytes((PRE_FIXTURES / "cache/reviewed" / archive.name).read_bytes())
+            with self.assertRaisesRegex(ValueError, "fixture archive"):
+                vendor.verify_sources(directory, selected, catalog)
+
+    @unittest.skipUnless(HISTORICAL.is_dir(), "historical GUI registry unavailable")
+    def test_historical_registry_skips_the_reduced_cache_and_reproduces_its_own_catalog(self):
+        reviewed = read(HISTORICAL.parent / "registry-sources.json")
+        selected = {tuple(key.rsplit("-", 1)): reviewed[key]["originalSha256"] for key in yaml_prepare.FIXTURES}
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            prepare_registry(root / "current", [HISTORICAL], False, selected)
+            selected["zbus-lockstep", "0.5.2"] = reviewed["zbus-lockstep-0.5.2"]["originalSha256"]
+            mixed = [root / "current/registry", HISTORICAL]
+            directory, catalog = prepare_registry(root / "old", mixed, False, selected)
+            vendor.verify_sources(directory, selected, catalog)
+            self.assertEqual(catalog, {key: reviewed[key] for key in catalog})
+            with self.assertRaisesRegex(FileNotFoundError, "Missing (libloading|wit-bindgen)"):
+                prepare_registry(root / "incomplete", mixed[:1], False, selected)
+
     def test_gui_acquisition_uses_the_projected_lock_without_registry_resolution(self):
         selected = vendor.locked(QA / "gui")
         self.assertNotIn(("zbus-lockstep", "0.5.2"), selected)
@@ -88,6 +143,7 @@ class KitRegistryTests(unittest.TestCase):
 
         with (TemporaryDirectory() as work, patch("sources.public_archive", side_effect=acquire),
               patch("sources.kit_sources.archive", return_value=b"projection"),
+              patch.object(yaml_prepare, "fixture_archive", return_value=b"filtered"),
               patch("subprocess.run", side_effect=AssertionError("unexpected registry resolution"))):
             registry = Path(work)
             vendor.acquire_gui_archives(registry)
@@ -96,6 +152,8 @@ class KitRegistryTests(unittest.TestCase):
             cache = registry / "cache/ifw-gui"
             for key in PACKAGES:
                 self.assertEqual((cache / ("-".join(key) + ".crate")).read_bytes(), b"projection")
+            for prefix in yaml_prepare.FIXTURES:
+                self.assertEqual((cache / (prefix + ".crate")).read_bytes(), b"filtered")
             with self.assertRaisesRegex(ValueError, "Changed original archive"):
                 vendor.acquire_gui_archives(registry)
 
@@ -114,11 +172,11 @@ class KitRegistryTests(unittest.TestCase):
                 prepare_registry(Path(work), [], True, changed)
             download.assert_not_called()
 
-    @unittest.skipUnless(CURRENT.is_dir(), "prepare the current GUI registry")
+    @unittest.skipUnless(INPUTS.is_dir(), "prepare the current GUI registry")
     def test_only_derived_cache_is_accepted_for_current_trees(self):
         with TemporaryDirectory() as work:
             root = Path(work)
-            directory, catalog = prepare_registry(root, [CURRENT], False, PACKAGES)
+            directory, catalog = prepare_registry(root, [INPUTS], False, PACKAGES)
             vendor.verify_sources(directory, PACKAGES, catalog)
             for key, digest in kit_sources.PINS.items():
                 with self.subTest(key=key):

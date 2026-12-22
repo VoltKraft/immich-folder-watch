@@ -9,6 +9,7 @@ import tempfile
 import tomllib
 
 import kit_base64
+import kit_fixtures
 import zbus_removal
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -115,7 +116,7 @@ def stage_review(revision, root, files, source):
 
 
 def projected_archives(revision, archives):
-    # The lock checksums intentionally identify upstream crates in both generations.
+    # The lock checksums intentionally identify upstream crates in every generation.
     marker = "tools/rust-qa/kit-sources.json"
     if not subprocess.check_output(["git", "ls-tree", revision, "--", marker], cwd=ROOT):
         return {}
@@ -127,6 +128,10 @@ def projected_archives(revision, archives):
         if archives.get(kit_base64.FILE) != kit_base64.ORIGINAL:
             raise ValueError("Different base64 lock for the source kit")
         result[kit_base64.FILE] = kit_base64.FILTERED
+    if subprocess.check_output(["git", "ls-tree", "--name-only", revision, "--", kit_fixtures.MARKER], cwd=ROOT):
+        if kit_base64.FILE not in result or any(archives.get(k) != v for k, v in kit_fixtures.ORIGINALS.items()):
+            raise ValueError("Different fixture crate locks or missing base64 projection for the source kit")
+        result.update(kit_fixtures.REDUCED)
     return result
 
 
@@ -136,7 +141,8 @@ def registry_file(root, name, digest, locations, files, projections):
     paths = (d / name for d in locations if (d / name).is_file())
     if name not in projections:
         # A newer GUI cache may coexist with a retained historical original.
-        derived = kit_base64.FILTERED if name == kit_base64.FILE else kit_sources.DERIVED.get(prefix)
+        derived = kit_base64.FILTERED if name == kit_base64.FILE else kit_fixtures.REDUCED.get(
+            name, kit_sources.DERIVED.get(prefix))
         originals = (p for p in paths if not derived or kit_sources.sha(p.read_bytes()) != derived)
         put(root, relative, digest, originals, files)
         return
@@ -145,6 +151,10 @@ def registry_file(root, name, digest, locations, files, projections):
         raise FileNotFoundError(f"Missing reviewed source {name}")
     if name == kit_base64.FILE:
         data = kit_base64.archive(path, digest)
+    elif name in kit_fixtures.ORIGINALS:
+        if digest != kit_fixtures.ORIGINALS[name] or path.is_symlink():
+            raise ValueError(f"Unexpected fixture crate input {name}")
+        data = kit_fixtures.archive(name, path.read_bytes())
     else:
         if digest != kit_sources.PINS[prefix]:
             raise ValueError(f"Unexpected projected archive {name}")

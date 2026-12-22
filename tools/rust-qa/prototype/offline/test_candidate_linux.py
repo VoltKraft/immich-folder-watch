@@ -46,7 +46,7 @@ class CandidateLinux(unittest.TestCase):
             self.reconstruct()
         self.assertEqual(self.out.read_bytes(), expected.read_bytes())
 
-    def test_current_workflow_requires_the_additional_base64_change(self):
+    def test_twelve_archive_workflow_requires_only_the_additional_base64_change(self):
         base = linux.kit_base64
         reference = self.root / 'reference'
         (reference / 'artifacts').mkdir(parents=True)
@@ -64,6 +64,28 @@ class CandidateLinux(unittest.TestCase):
             del self.plan['artifacts/' + base.FILE]
             with self.assertRaisesRegex(ValueError, 'Missing Linux source'):
                 linux.populate(self.plan, self.cache, self.root / 'again', filtered_base64=True)
+
+    def test_fourteen_archive_workflow_also_requires_both_fixture_crates(self):
+        fixtures = linux.kit_fixtures
+        originals = {name: sha256(name.encode()).hexdigest() for name in fixtures.ORIGINALS}
+        changes = {name: b'reduced-' + name.encode() for name in originals}
+        changes.update({'example.crate': b'changed', linux.kit_base64.FILE: b'filtered'})
+        reference = self.root / 'reference'
+        (reference / 'artifacts').mkdir(parents=True)
+        for name, raw in changes.items():
+            (reference / 'artifacts' / name).write_bytes(raw)
+        expected = self.root / 'expected.tar'
+        linux.project.kit.archive(reference, expected)
+        self.workflow.return_value = linux.project.kit.digest(expected)
+        with (patch.object(fixtures, 'STAGED', self.workflow.return_value),
+              patch.object(fixtures, 'ORIGINALS', originals),
+              patch.object(fixtures, 'archive', side_effect=lambda name, raw: b'reduced-' + raw),
+              patch.object(linux.kit_base64, 'archive', return_value=b'filtered')):
+            self.reconstruct()
+            self.assertEqual(self.out.read_bytes(), expected.read_bytes())
+            del self.plan['artifacts/' + next(iter(originals))]
+            with self.assertRaisesRegex(ValueError, 'Missing Linux source'):
+                linux.populate(self.plan, self.cache, self.root / 'again', filtered_base64=True, filtered_fixtures=True)
 
     def test_different_workflow_digest_leaves_no_output(self):
         with self.assertRaisesRegex(ValueError, 'Different regular Linux'):

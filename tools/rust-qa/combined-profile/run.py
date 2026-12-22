@@ -45,6 +45,7 @@ def source_witness():
     files += list((ROOT / "rust/audit").glob("*.json"))
     files.extend([QA / "kit_sources.py", QA / "kit-sources.json", QA / "kit_samples.py", QA / "kit-keysym.rs", QA / "prototype/offline/libc_ioctl_trial.rs",
                   QA / "prototype/offline/pxfm.py",
+                  QA / "prototype/offline/windows/fixture_archives.py",
                   ROOT / "rust/audit/notices/pxfm-credits.txt",
                   QA / "prototype/offline/vello_projection.py",
                   ROOT / "rust/audit/notices/vello-credits.txt"])

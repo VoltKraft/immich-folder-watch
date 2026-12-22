@@ -23,7 +23,7 @@ finally:
 
 PINS = json.loads((HERE/'gnullvm-inputs.json').read_bytes())
 ARCHES = {label: arch for arch, (label, _) in probe.TARGETS.items()}
-GUI = '5beb13199662f9f654c636124bbb149feac3a723ef7c0e2d035f479f2e55de02'
+GUI = 'adbbb53211d380ec9862c22434c06ee02b643b6d570b44ae47f0f453bdd9c1f7'
 BINARY = {'desktop': 'immich-folder-watch.exe', 'worker': 'immich-folder-watch-worker.exe'}
 LLVM = 'https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz'
 

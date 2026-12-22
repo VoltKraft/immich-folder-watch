@@ -20,6 +20,7 @@ try:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import candidate_receipt
     import kit_base64
+    import kit_fixtures
     import fiat_sources as fiat
     import package_fonts as fonts
     import zbus_removal as removed
@@ -31,7 +32,7 @@ try:
     import gnullvm_notices as native
     sys.path.insert(0, str(fonts.QA))
     import kit_sources as kit_source
-    from native_provenance import NINE_CREDITS, NINE_INVENTORY
+    from native_provenance import NINE_CREDITS, NINE_INVENTORY, BEFORE_FIXTURES
     from native_provenance import FIRST_CREDITS, FIRST_INVENTORY, projection_review
     from native_provenance import PROJECTED_CREDITS, PROJECTED_INVENTORY, PROJECTED_CACHE, projected_sources
 finally:
@@ -203,7 +204,7 @@ def zbus_required(revision):
     """Choose from the candidate's reviewed inventory, never from the observed notice bytes."""
     path = 'tools/rust-qa/combined-profile/review.json'
     profile = json.loads(fiat.provenance.git('cat-file', 'blob', revision + ':' + path))['inventorySha256']
-    if profile in (AFTER_ZBUS, FIRST_INVENTORY, NINE_INVENTORY, PROJECTED_INVENTORY):
+    if profile in (AFTER_ZBUS, FIRST_INVENTORY, NINE_INVENTORY, BEFORE_FIXTURES, PROJECTED_INVENTORY):
         return None  # No owner, README excerpt or QA supplement.
     require(profile in ZBUS_REVIEWS or profile in BEFORE_ZBUS, 'Review changed zbus-lockstep coverage')
     return profile in ZBUS_REVIEWS
@@ -259,7 +260,7 @@ def projection_keys(review):
     return set()
 
 
-def check_retired_inputs(kit, windows=False, *, projected=False, filtered_base64=False):
+def check_retired_inputs(kit, windows=False, *, projected=False, filtered_base64=False, filtered_fixtures=False):
     """Check all staged originals and the exact Windows compiler trees, including unused host crates."""
     vendors = {'desktop-vendor.tar': removed.VENDOR_TAR,
                'worker-vendor.tar': '4ae43d7f64c8e3ccb0f098dd647f26348d7805e92d2cecd36048792eba82b594'}
@@ -280,6 +281,11 @@ def check_retired_inputs(kit, windows=False, *, projected=False, filtered_base64
         require(projected, 'Expected projected compiler inputs')
         retired.add(kit_base64.ORIGINAL)
         expected[cache + kit_base64.FILE] = kit_base64.FILTERED
+    if filtered_fixtures:
+        require(filtered_base64, 'Expected filtered base64 before fixture exclusions')
+        retired.update(kit_fixtures.ORIGINALS.values())
+        expected.update({cache + key: digest for key, digest in kit_fixtures.REDUCED.items()})
+        vendors['desktop-vendor.tar'] = kit_fixtures.VENDOR
     atspi = []
     for item in kit:
         removed.check_path(item.name)
@@ -294,6 +300,9 @@ def check_retired_inputs(kit, windows=False, *, projected=False, filtered_base64
             prefix = Path(item.name).name.removesuffix('.crate')
             if filtered_base64 and (prefix == kit_base64.NAME or digest == kit_base64.FILTERED):
                 require(expected.pop(item.name, None) == digest, 'Different filtered base64 archive')
+            elif filtered_fixtures and (Path(item.name).name in kit_fixtures.ORIGINALS
+                                        or digest in kit_fixtures.REDUCED.values()):
+                require(expected.pop(item.name, None) == digest, 'Different filtered fixture archive')
             elif prefix in kit_source.PINS or digest in kit_source.DERIVED.values():
                 require((projected and expected.pop(item.name, None) == digest)
                         or (prefix not in projection_keys(projected) and kit_source.PINS.get(prefix) == digest),
@@ -326,16 +335,16 @@ def check_base64(packages, notices):
             'Different base64 compiler inputs or notices')
 
 
-def zbus_inputs(archive, source, required, *, projected=False, filtered_base64=False):
+def zbus_inputs(archive, source, required, *, projected=False, filtered_base64=False, filtered_fixtures=False):
     if required is not None:
         return zbus_original(source)
     with tarfile.open(source, 'r:') as kit:
-        check_retired_inputs(kit, windows=True, projected=projected, filtered_base64=filtered_base64)
+        check_retired_inputs(kit, windows=True, projected=projected, filtered_base64=filtered_base64, filtered_fixtures=filtered_fixtures)
     for label in ('x86_64', 'aarch64-experimental'):
         with ZipFile(archive('rust-linux-inputs-' + label)) as kit:
             require(kit.namelist().count('candidate/originals.tar') == 1, 'Expected one source TAR')
             with kit.open('candidate/originals.tar') as raw, tarfile.open(fileobj=raw, mode='r|') as inputs:
-                check_retired_inputs(inputs, projected=projected, filtered_base64=filtered_base64)
+                check_retired_inputs(inputs, projected=projected, filtered_base64=filtered_base64, filtered_fixtures=filtered_fixtures)
     return {}
 
 
@@ -1003,7 +1012,9 @@ def verify(verified, revision, *, file_review=False):
     required = zbus_required(revision)
     filtered = filtered_kit(revision)
     require(not filtered or required is None, 'Unexpected historical validation dependencies')
-    zbus = required, zbus_inputs(archive, source, required, projected=projected, filtered_base64=filtered)
+    fixtures = bool(fiat.provenance.git('ls-tree', '--name-only', revision, '--', kit_fixtures.MARKER))
+    zbus = required, zbus_inputs(archive, source, required, projected=projected, filtered_base64=filtered,
+                                 filtered_fixtures=fixtures)
     results, records = {}, {}
     for platform, reader in [('linux', linux), ('windows', windows)]:
         for arch in ['x64', 'arm64']:

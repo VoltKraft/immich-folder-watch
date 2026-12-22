@@ -42,6 +42,15 @@ class WindowsSourceKitTests(unittest.TestCase):
                 (projected, reviews.PROJECTED_RECEIPT, 'old')]:
             with self.subTest(desktop=desktop, worker=worker), self.assertRaisesRegex(ValueError, 'Mixed'):
                 vendor(record, desktop, worker)
+        selection = kit['kit_fixtures']
+        current = dict(inputs, projectedArchives=selection.REDUCED)
+        self.assertEqual(vendor(current, selection.RECEIPT, new),
+                         (selection.VENDOR, kit['PROJECTED_WORKER_TAR']))
+        for record, receipt, worker in [(projected, selection.RECEIPT, new),
+                                        (current, reviews.PROJECTED_RECEIPT, new),
+                                        (current, selection.RECEIPT, 'old')]:
+            with self.assertRaisesRegex(ValueError, 'Mixed fixture'):
+                vendor(record, receipt, worker)
         historical = {name: 'old' for name in inputs['locks']}
         for revision, expected in kit['WORKER_VENDOR_TARS'].items():
             self.assertEqual(vendor(dict(locks=historical, revision=revision), 'old', 'old'),

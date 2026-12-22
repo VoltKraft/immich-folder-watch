@@ -5,7 +5,7 @@ import runpy
 REGISTRY = 'artifacts/rust/assessment-cache/registry/cache/reviewed'
 
 
-def verify(manifest, *, filtered_base64=True):
+def verify(manifest, *, filtered_base64=True, filtered_fixtures=True):
     # Both kit assemblers and both offline replays hash every regular file first.
     # Include alternate names and locations when looking for retained originals.
     review = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'kit_sources.py'))
@@ -16,6 +16,12 @@ def verify(manifest, *, filtered_base64=True):
         base = runpy.run_path(str(Path(__file__).with_name('kit_base64.py')))
         expected[base['FILE']] = base['FILTERED']
         known.add(base['ORIGINAL'])
+    if filtered_fixtures:
+        if not filtered_base64:
+            raise ValueError('Different projected archive generation')
+        fixtures = runpy.run_path(str(Path(__file__).with_name('kit_fixtures.py')))
+        expected.update(fixtures['REDUCED'])
+        known.update(fixtures['ORIGINALS'].values())
     if inputs.get('projectedArchives') != expected or inputs['registry'] != REGISTRY:
         raise ValueError('Different projected archive selection')
     known.update(expected.values())

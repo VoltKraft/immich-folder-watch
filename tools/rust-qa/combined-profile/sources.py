@@ -102,7 +102,7 @@ def ensure_archive(name, version, checksum, locations, cache, fetch):
     prefix = f"{name}-{version}"
     filename = prefix + ".crate"
     kit_sources.require(re.fullmatch(r"[a-zA-Z0-9_.+-]+", filename), "Invalid Cargo archive name")
-    accepted = {checksum}
+    accepted = {checksum, yaml_prepare.fixture_checksum(prefix, checksum)}
     kit_sources.require(yaml_prepare.matches_archive(prefix, checksum, checksum),
                         f"Different upstream lock: {filename}")
     if prefix == yaml_prepare.BASE64_NAME:
@@ -122,6 +122,8 @@ def ensure_archive(name, version, checksum, locations, cache, fetch):
         public_archive(name, staged, checksum)
         if prefix in kit_sources.PINS:
             staged.write_bytes(kit_sources.archive(prefix, staged.read_bytes()))
+        elif prefix in yaml_prepare.FIXTURES:
+            staged.write_bytes(yaml_prepare.fixture_archive(prefix, checksum, staged.read_bytes()))
         try:
             os.link(staged, cache / filename)
         except FileExistsError:
@@ -171,13 +173,15 @@ def prepare_registry(work, registries, fetch, allowed, *, jobs=4, stock=False):
         # A current GUI cache can also be present during historical replay.
         # Only the historical locks use the unreduced crates.
         candidates = (directory / archive.name for directory in locations)
+        fixture = prefix in yaml_prepare.FIXTURES
+        projected_sha = yaml_prepare.fixture_checksum(prefix, checksum) if fixture else kit_sources.DERIVED.get(prefix)
         original = next((p for p in candidates if p.is_file() and not (
-            historical and prefix in kit_sources.PINS and sha256(p) == kit_sources.DERIVED[prefix])), None)
+            historical and projected_sha and sha256(p) == projected_sha)), None)
         reduced = prefix in kit_sources.PINS and not historical
         if original is None and not fetch:
             raise FileNotFoundError(f"Missing {archive.name} in the private Cargo caches")
-        if reduced:
-            if checksum != kit_sources.PINS[prefix]:
+        if reduced or (fixture and not historical):
+            if reduced and checksum != kit_sources.PINS[prefix]:
                 raise ValueError(f"Different reduced source lock for {prefix}")
             # Never write an upstream copy into the outgoing registry cache.
             if original is None:
@@ -186,8 +190,11 @@ def prepare_registry(work, registries, fetch, allowed, *, jobs=4, stock=False):
                     public_archive(name, download, checksum)
                     raw = download.read_bytes()
             else:
+                if fixture and original.is_symlink():
+                    raise ValueError(f"Linked source archive: {archive.name}")
                 raw = original.read_bytes()
-            archive.write_bytes(kit_sources.archive(prefix, raw))
+            archive.write_bytes(kit_sources.archive(prefix, raw) if reduced
+                                else yaml_prepare.fixture_archive(prefix, checksum, raw))
         elif original is not None:
             if prefix == yaml_prepare.BASE64_NAME and original.is_symlink():
                 raise ValueError(f"Linked source archive: {archive.name}")
@@ -210,7 +217,7 @@ def prepare_registry(work, registries, fetch, allowed, *, jobs=4, stock=False):
         elif corrected_adapter:
             files, changes = accesskit_source.registry_files(archive, checksum)
         else:
-            files, changes = yaml_prepare.source_files(archive, prefix, checksum)
+            files, changes = yaml_prepare.source_files(archive, prefix, checksum, historical=historical)
         hashes = {path: yaml_prepare.digest(data) for path, data in files.items()}
         filtered = yaml_prepare.digest(yaml_prepare.canonical(hashes))
         review = yaml.get((name, version))

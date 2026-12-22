@@ -17,8 +17,8 @@ from sources import ensure_archive, kit_sources, local_caches, locked, prepare_r
 PRE_LOCKSTEP_STOCK_SHA256 = "1fde2469c1e00f08882bb863eca1110eb1c45fe78fe55e4b7767fcd3db0388e3"
 PRE_LOCKSTEP_RECEIPT_SHA256 = "6a169a3b2c15a259d24ee23f10fc4625876808ae121e2edd15469ab1e96d0478"
 GUI_RECEIPT_SHA256 = "0a4cc8dc3db5daee67b22898a0b4b3ca09a15fd157691e3d19eb72c134f885fe"
-RECEIPT_SHA256 = "162cf9823310d5c086fd2969f993c23af208db6f38622f6c1d3262e84432bbb2"
-CORRECTED_RECEIPT_SHA256 = "5beb13199662f9f654c636124bbb149feac3a723ef7c0e2d035f479f2e55de02"
+RECEIPT_SHA256 = "f6ab3bbe86d37c9fba2179af080b784d6a0d62187de58b5abdb5151f01e0a5ae"
+CORRECTED_RECEIPT_SHA256 = "adbbb53211d380ec9862c22434c06ee02b643b6d570b44ae47f0f453bdd9c1f7"
 STOCK_RECEIPTS = {
     PRE_LOCKSTEP_RECEIPT_SHA256: PRE_LOCKSTEP_STOCK_SHA256,
     CORRECTED_RECEIPT_SHA256: RECEIPT_SHA256,
@@ -96,6 +96,11 @@ def verify_sources(vendor, selected, catalog):
             _, changes = yaml_prepare.source_files(archive, key, checksum)
             if changes != expected["transformations"]:
                 raise ValueError(f"Different base64 compiler receipt for {key}")
+        if key in yaml_prepare.FIXTURES:
+            historical = ("zbus-lockstep", "0.5.2") in selected
+            required = checksum if historical else yaml_prepare.fixture_checksum(key, checksum)
+            if sha256(archive) != required:
+                raise ValueError(f"Different compiler fixture archive for {key}")
         hashes = {}
         for entry in root.rglob("*"):
             if entry.is_symlink() or not (entry.is_file() or entry.is_dir()):

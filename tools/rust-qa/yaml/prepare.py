@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import argparse
+from functools import cache
 import hashlib
 import io
 import json
 from pathlib import Path, PurePosixPath
+import runpy
 import subprocess
 import tarfile
 import tomllib
@@ -19,6 +21,7 @@ BASE64_ORIGINAL = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18
 BASE64_FILTERED = "2f882cd974de201e9015dfef84513ac3eb3c240c377b983fb08dee23352d9a2b"
 BASE64_TREE = "1d1ab85ec3be094c4f0aeb79301b51a72f40f98ab8493cdc015f8e7822bce475"
 YAML_REVIEW = "6b72c432d9c9330d4c72d1c46bb26c764374423fca24a30a57ee3bd69769de7f"
+FIXTURES = {"libloading-0.8.9", "wit-bindgen-0.57.1"}
 PROMOTION = (b'<a href="https://www.jetbrains.com/?from=rust-base64"><img src="/icon_CLion.svg" height="40px"/></a>\n\n'
              b'Made with CLion. Thanks to JetBrains for supporting open source!\n\n')
 
@@ -51,10 +54,38 @@ def is_filtered(name: str, checksum: str, actual: str) -> bool:
     return name == BASE64_NAME and checksum == BASE64_ORIGINAL and actual == BASE64_FILTERED
 
 
+@cache
+def fixture_reader():
+    # Standalone YAML and transport replays need no GUI fixture inputs.
+    return runpy.run_path(str(HERE.parent / "prototype/offline/windows/fixture_archives.py"))
+
+
+def fixture_checksum(name: str, checksum: str) -> str:
+    if name not in FIXTURES:
+        return checksum
+    reader = fixture_reader()
+    if reader["ORIGINALS"][name + ".crate"] != checksum:
+        raise ValueError("Wrong upstream fixture lock for " + name)
+    return reader["REDUCED"][name + ".crate"]
+
+
+def fixture_archive(name: str, checksum: str, raw: bytes) -> bytes:
+    """Keep the upstream lock identity while reproducing the reviewed fixture-free archive."""
+    if name not in FIXTURES:
+        raise ValueError("Unexpected fixture package")
+    if digest(raw) == fixture_checksum(name, checksum):
+        return raw
+    return fixture_reader()["reduce_archive"](name + ".crate", raw)
+
+
 def matches_archive(name: str, checksum: str, actual: str) -> bool:
     """Check a reviewed registry lock and the archive selected for distribution."""
     if name == BASE64_NAME:
         return checksum == actual == BASE64_ORIGINAL or is_filtered(name, checksum, actual)
+    if name in FIXTURES:
+        reader = fixture_reader()
+        filename = name + ".crate"
+        return checksum == reader["ORIGINALS"][filename] and actual in (checksum, reader["REDUCED"][filename])
     return checksum == actual and actual != BASE64_FILTERED
 
 
@@ -72,10 +103,15 @@ def base64_changes(files: dict[str, bytes]) -> list[dict]:
     return review["source_filter"]
 
 
-def source_files(archive: Path, name: str, checksum: str) -> tuple[dict[str, bytes], list[dict]]:
+def source_files(archive: Path, name: str, checksum: str, *, historical=False) -> tuple[dict[str, bytes], list[dict]]:
     if archive.is_symlink():
         raise ValueError("linked source archive")
     raw = archive.read_bytes()
+    if name in FIXTURES:
+        filtered = fixture_checksum(name, checksum)
+        if not historical:
+            raw = fixture_archive(name, checksum, raw)
+            checksum = filtered
     actual = digest(raw)
     projected = is_filtered(name, checksum, actual)
     if not projected and (actual != checksum or actual == BASE64_FILTERED):

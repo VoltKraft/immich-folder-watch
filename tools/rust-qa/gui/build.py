@@ -110,6 +110,7 @@ def compile_gui(args, build, staging):
                HERE.parent / "combined-profile/sources.py", HERE.parent / "kit_sources.py", HERE.parent / "yaml/prepare.py",
                HERE.parent / "kit-sources.json", HERE.parent / "kit_samples.py", HERE.parent / "kit-keysym.rs", HERE.parent / "prototype/offline/libc_ioctl_trial.rs",
                HERE.parent / "prototype/offline/pxfm.py",
+               HERE.parent / "prototype/offline/windows/fixture_archives.py",
                HERE.parents[2] / "rust/audit/notices/pxfm-credits.txt",
                HERE.parent / "prototype/offline/vello_projection.py",
                HERE.parents[2] / "rust/audit/notices/vello-credits.txt",

@@ -229,6 +229,15 @@ class CandidatePacks(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'originals.tar'):
                     self.check()
 
+    def test_selected_workflow_pin_requires_the_corresponding_delivery_layout(self):
+        for generation in (project.inputs.base, audit.kit_fixtures):
+            with (self.subTest(generation=generation),
+                  patch.object(generation, 'STAGED', project.digest(self.originals())),
+                  patch.object(audit, 'delivery_paths', return_value={'windows': 'wrong'}) as delivery):
+                with self.assertRaisesRegex(ValueError, 'Different regular source archive'):
+                    self.check()
+                delivery.assert_called_once_with({}, filtered_fixtures=generation is audit.kit_fixtures)
+
     def test_all_four_project_downloads_restore_the_same_tree(self):
         report = self.check()
         self.assertEqual(len(report['sources']), 4)
@@ -295,6 +304,27 @@ class CandidatePacks(unittest.TestCase):
         plan[(cache / base.FILE).as_posix()][1] = base.FILTERED
         with self.assertRaisesRegex(ValueError, 'original source plan'):
             audit.delivery_paths(plan)
+
+    def test_fixture_crates_are_checked_at_both_cache_paths_in_current_generation(self):
+        cache = project.inputs.REGISTRY
+        sources = project.input_set.kit_sources
+        base = project.input_set.kit_base64
+        fixtures = audit.kit_fixtures
+        originals = {k + '.crate': v for k, v in sources.PINS.items()}
+        changes = {k + '.crate': v for k, v in sources.DERIVED.items()}
+        originals[base.FILE] = base.ORIGINAL
+        changes[base.FILE] = base.FILTERED
+        originals.update(fixtures.ORIGINALS)
+        plan = {(cache / k).as_posix(): ['unused', v] for k, v in originals.items()}
+        for filtered, variants in [(False, fixtures.ORIGINALS), (True, fixtures.REDUCED)]:
+            expected = audit.delivery_paths(plan, filtered_fixtures=filtered)
+            for platform, root, prefix in [('linux', cache, ''), ('windows', project.input_set.REGISTRY, 'inputs/')]:
+                paths = {prefix + (root / k).as_posix(): v for k, v in {**changes, **variants}.items()}
+                self.assertEqual(expected[platform], project.digest(project.encoded(paths)))
+        for name, digest in fixtures.REDUCED.items():
+            path = (cache / name).as_posix()
+            with patch.dict(plan, {path: ['unused', digest]}), self.assertRaisesRegex(ValueError, 'original source'):
+                audit.delivery_paths(plan, filtered_fixtures=True)
 
     def test_linux_input_scan_rejects_unaccounted_members(self):
         for name in ('unexpected', 'artifacts/../extra', 'artifacts//extra', 'artifacts/cache\\extra'):

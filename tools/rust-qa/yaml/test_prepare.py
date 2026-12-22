@@ -70,6 +70,36 @@ class SourceFilterTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "expected exact"):
             source_files(self.archive, "base64-0.23.1", checksum)
 
+    def test_fixture_filter_authenticates_the_archive_and_keeps_historical_files_separate(self):
+        reader = prepare.fixture_reader()
+        for prefix in prepare.FIXTURES:
+            filename = prefix + ".crate"
+            omitted = reader["REMOVALS"][prefix]
+            binaries = {name: b"inert " + name.encode() for name in omitted}
+            sources = {"LICENSE": b"test license", "src/lib.rs": b"// test"}
+            original = self.package([(prefix + "/" + k, v) for k, v in (sources | binaries).items()])
+            with (self.subTest(package=prefix), patch.dict(reader["ORIGINALS"], {filename: original}),
+                  patch.dict(omitted, {k: digest(v) for k, v in binaries.items()})):
+                raw = self.archive.read_bytes()
+                reduced = reader["_transform"](filename, raw)
+                with patch.dict(reader["REDUCED"], {filename: digest(reduced)}):
+                    self.assertTrue(prepare.matches_archive(prefix, original, original))
+                    self.assertTrue(prepare.matches_archive(prefix, original, digest(reduced)))
+                    self.assertFalse(prepare.matches_archive(prefix, digest(reduced), digest(reduced)))
+                    self.assertEqual(source_files(self.archive, prefix, original, historical=True)[0], sources | binaries)
+                    self.assertEqual(source_files(self.archive, prefix, original), (sources, []))
+                    self.archive.write_bytes(reduced)
+                    self.assertEqual(source_files(self.archive, prefix, original), (sources, []))
+                    with self.assertRaisesRegex(ValueError, "upstream fixture lock"):
+                        source_files(self.archive, prefix, digest(reduced))
+                    with self.assertRaisesRegex(ValueError, "upstream fixture lock"):
+                        source_files(self.archive, prefix, digest(reduced), historical=True)
+                    with self.assertRaisesRegex(ValueError, "checksum"):
+                        source_files(self.archive, prefix, original, historical=True)
+                    self.archive.write_bytes(reduced + b"changed")
+                    with self.assertRaisesRegex(ValueError, "Unexpected original archive"):
+                        source_files(self.archive, prefix, original)
+
     def test_only_the_upstream_lock_can_select_the_reviewed_base64_archive(self):
         review = (prepare.HERE / "inputs.json").read_bytes()
         self.assertEqual(digest(review), prepare.YAML_REVIEW)

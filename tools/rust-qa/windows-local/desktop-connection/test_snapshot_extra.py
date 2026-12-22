@@ -141,6 +141,7 @@ class SnapshotExtra(unittest.TestCase):
         with select(), patch.object(device, 'FILTERED_RECEIPT', device.digest(receipt)):
             self.assertEqual(device.diagnostic(revision), (receipt, image, facts))
         for change in (dict(target='x86_64-pc-windows-msvc'), dict(lockSha256=device.LOCK),
+                       dict(registryReceiptSha256='adbbb53211d380ec9862c22434c06ee02b643b6d570b44ae47f0f453bdd9c1f7'),
                        dict(qaSha256={}), dict(originalEditorSha256=current.TEXT_PAIR[device.GUI]),
                        dict(gnullvm=dict(replaySha256='a'*64))):
             with self.subTest(change=change), select(**change), \

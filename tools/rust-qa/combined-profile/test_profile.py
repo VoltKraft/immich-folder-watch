@@ -5,12 +5,17 @@ import tempfile
 import unittest
 
 import relink
-from sources import HERE, write
+from run import source_witness
+from sources import HERE, ROOT, sha256, write
 from units import compiler_units
 import unix_adapter
 
 
 class ProfileControls(unittest.TestCase):
+    def test_fixture_filter_is_part_of_build_evidence(self):
+        helper = "tools/rust-qa/prototype/offline/windows/fixture_archives.py"
+        self.assertEqual(source_witness()[helper], sha256(ROOT / helper))
+
     def test_backport_rejects_missing_edits_or_changed_license(self):
         review = json.loads(unix_adapter.atspi_source.REVIEW.read_bytes())
         tree = dict(originalSha256=review["archiveSha256"], files=review["compilerTree"]["files"],
