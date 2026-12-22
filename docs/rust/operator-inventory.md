@@ -4,6 +4,128 @@ The December 20 repository count discrepancy of 19 remains unresolved.
 Keep original observations, including entries now missing from GitHub.
 Further uploads or expiries are possible.
 
+## Additional transport copies through December 22
+
+**22,671 distinct listings across 3,673 runs.** At 02:56:29–02:57:03
+UTC on December 22, 2026 the 102 previously unfinished runs returned
+1,646 entries. All 1,590 earlier entries agreed, including scheduled
+expiry. No row was marked expired. The [new comparison](../../tools/rust-qa/prototype/offline/operator_followup.py)
+adds 56 Windows ARM64 entries to the three earlier worksheets. They
+came from desktop assessment runs 753–757. Keep the four worksheets
+separate. This is a lower bound on listings. The repository count
+discrepancy and actual downloads remain open.
+
+All 56 ZIPs and the earlier standalone probe from run 753 matched
+their listed sizes and SHA-256 values. Checks covered 14,024 outer
+members and the nested source ZIPs in four storage copies. No Windows
+program was executed. Four standalone probes were new. Four storage
+ZIPs repeated all 23 members of their corresponding probe ZIP, including
+the earlier run 753. Run 757 still had only seven entries on this target.
+
+### Windows runtime and notice findings
+
+The [earlier reviews](#nine-more-transport-programs) and this comparison
+identify **23 distinct transport programs in 45 ZIPs**. All 23 import
+150 symbols from 17 DLL names including nine from `VCRUNTIME140.dll`.
+The nine earliest storage copies also matched their original executable
+hashes and source records. Preserve both artifact IDs where the same
+image appears twice. Review [compiler, startup and runtime rights](microsoft-operator-e2845a6c.md#windows-test-files)
+for each use. These are historical test programs outside the product MSI.
+
+- Runs 726 and 757 had no corresponding ARM64 notices listing at the
+  observation time. For the other 21 programs the separate notice ZIP
+  appeared 3,230–3,737 seconds after the standalone probe, and four
+  to seven seconds before the storage upload.
+- All 21 verified manifests and their 1,587 members each concern
+  `ifw-combined-assessment.exe`. Its digest differs from the probe.
+  Each matched 118 of 121 upstream package archives and the notice
+  bytes for those packages. The missing package records were
+  `alloc-no-stdlib` 3.0.0, `alloc-stdlib` 0.3.0 and
+  `brotli-decompressor` 6.4.2.
+- Five of 215 probe inputs lacked a byte-identical standalone member in
+  every separate notice ZIP. These were two crate licenses, two upstream
+  decoder credits and the hyper-util patch. The probe ZIPs already
+  contained the upstream credits and patch. Review the actual combination
+  delivered. A dependency graph includes build inputs and does not
+  determine the license of every linked object.
+
+The private comparison retains all 215 inputs plus the project license.
+A clean anonymous acquisition matched 121 crate digests and all 2,369
+recorded source hashes for the 23 programs. [Six omitted legacy paths](#missing-local-source-hashes)
+were identical across all 23 revisions. Keep the entire project at each
+revision, dependency archives, modifications and build scripts available.
+A successful fetch today cannot establish earlier access or remedy.
+
+### Repeat the December 22 comparison
+
+Use an isolated Linux guest with Bash, Info-ZIP, Git, GNU coreutils,
+Python 3.13 and the full LF checkout. Keep `archives`, `review` and
+`proof` from the [previous worksheet comparison](#repeat-the-supplementary-comparison).
+The separate operator archive contains reports and notices only.
+Check the archive before reading or running any of its helper scripts.
+
+```bash
+set -euo pipefail
+umask 077
+qa=tools/rust-qa/prototype/offline
+latest=$(mktemp -d)
+record="$archives/IFW-4dfaed02-operator-followup.zip"
+echo "d8e8bd6b0be9f84313e02a160d42bc4bde571c70853780a1f07d4a892b0e83f7  $record" |
+    sha256sum --strict -c -
+unzip -q "$record" -d "$latest"
+(cd "$latest" && sha256sum --strict --quiet -c SHA256SUMS)
+python3.13 -IB "$qa/operator_followup.py" "$review/index" "$latest/by-run" \
+    "$proof"/{base,wix,check}.tsv "$latest/check.tsv" > "$latest/summary.json"
+cmp "$latest/check.tsv" "$latest/python3.tsv"
+cmp "$latest/summary.json" "$latest/python3-summary.json"
+python3.13 -IB "$latest/verify.py"
+python3.13 -IB "$latest/copies.py" "$archives/IFW-442f073f-private-probe-notices.zip" > "$latest/copies.json"
+cmp "$latest/copies.json" "$latest/copies-python3.json"
+python3.13 -IB "$latest/legacy.py" > "$latest/checked.json"
+cmp "$latest/checked.json" "$latest/legacy.json"
+```
+
+Expect 56 additions, 23 programs, 45 copies, 21 notice comparisons
+and 216 input hashes. For the optional file readback put the authorized
+original ZIPs in `originals` as `<artifact_id>.zip`. The private
+`README.md` lists the two selections of 57 and 30 with four shared IDs.
+Use the verified registry cache and keep all binaries outside the checkout.
+
+```bash
+cache=artifacts/rust/cargo-home/registry/cache/ifw-originals
+python3.13 -IB "$latest/readback.py" "$originals" "$cache" > "$latest/checked-files.json"
+cmp "$latest/checked-files.json" "$latest/python3.json"
+python3.13 -IB "$latest/near.py" "$originals" > "$latest/checked-notices.json"
+cmp "$latest/checked-notices.json" "$latest/near-python3.json"
+```
+
+For the optional anonymous source comparison mount the verified
+`public`, `public.py`, `revisions`, `crates`, `report.json`,
+`graph.json`, `legacy.py` and `legacy.json` files under `/proof`
+read-only in an empty Linux guest. Use Git, curl, Python 3.13 and
+Bubblewrap with user namespaces and public network access. Keep the
+product archives, private checkout and credentials out of the guest.
+Run `bash /proof/public > /tmp/observed`. Require 23 source matches,
+121 crate hashes and a successful offline comparison of the local
+legacy sources. Compare the output with `publiclog` separately.
+
+For another listing repeat the [102 individual queries](delayed-assessments.md#repeat-privately)
+in a fresh private directory. In the metadata block use
+`"$latest/by-run/ids"` for the loop input and keep `later` as the new
+listing directory. From the current observer run
+
+```bash
+previous=(--previous "$latest/python3.tsv" 7fbf93642270a88123eee8e3c477cf57a619076fe3297385cea4948e79370594)
+python3.13 -IB "$qa/operator_followup.py" "$review/index" "$later" \
+    "$proof"/{base,wix,check}.tsv "$later/new-ids.txt" "${previous[@]}" > "$later/changes.json"
+```
+
+Use `--previous` once for each additional frozen worksheet. An unchanged
+snapshot produced only a header when repeated. Investigate `missing`,
+`markedExpired` and `changedExpiry` without dropping prior evidence.
+Complete the [seven private evidence fields](#complete-a-private-working-copy)
+on separate copies.
+
 ## Later Windows uploads and five MSI copies
 
 **22,615 distinct artifact IDs across 3,673 runs** in three private

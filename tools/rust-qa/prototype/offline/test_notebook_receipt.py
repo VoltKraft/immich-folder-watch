@@ -2,6 +2,7 @@
 from hashlib import sha256
 import json
 from pathlib import Path
+import struct
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -17,13 +18,40 @@ LOCK = 'b' * 64
 FONT = b'test-font'
 LOCAL = {name: {root + '/src/main.rs': 'c' * 64} for name, root in receipt.FIRST_PARTY.items()}
 TOOLCHAIN = {'commit': 'd' * 40, 'targets': {receipt.TARGETS['windows'][0]: {'rust': {'sha256': 'e' * 64}}}}
+IMPORTS = {'VCRUNTIME140.dll': ['memcpy', 'memset'], 'api-ms-win-crt-math-l1-1-0.dll': ['cos'],
+           'KERNEL32.dll': ['CloseHandle'], 'kernel32.dll': ['Sleep']}
+
+
+def windows_image(entries, delay=(0, 0)):
+    """Inert PE32+ header with one section and a small import directory."""
+    data = bytearray(1536)
+    data[:2] = b'MZ'
+    struct.pack_into('<I', data, 60, 64)
+    struct.pack_into('<4sHH', data, 64, b'PE\0\0', 0x8664, 1)
+    struct.pack_into('<H', data, 84, 240)
+    struct.pack_into('<H', data, 88, 0x20b)
+    struct.pack_into('<I', data, 196, 16)
+    struct.pack_into('<II', data, 208, 4096, 20 * (len(entries) + 1))
+    struct.pack_into('<II', data, 304, *delay)
+    struct.pack_into('<IIII', data, 336, 1024, 4096, 1024, 512)
+    for i, (dll, names) in enumerate(entries):
+        thunk = 640 + 32 * i
+        name = 816 + 128 * i
+        struct.pack_into('<5I', data, 512 + 20 * i, thunk + 3584, 0, 0, name + 3584, 0)
+        data[name:name+len(dll)] = dll.encode()
+        for j, symbol in enumerate(names):
+            slot = name + 48 + 32 * j
+            struct.pack_into('<Q', data, thunk + 8 * j, slot + 3584)
+            data[slot+2:slot+2+len(symbol)] = symbol.encode()
+    return bytes(data) + FONT
 
 
 class NotebookReceipt(unittest.TestCase):
     def setUp(self):
         self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(patch.object(receipt, 'sources', return_value=(LOCK, LOCAL, FONT, TOOLCHAIN)))
-        self.enterContext(patch.object(receipt, 'windows_imports', return_value={'sample.dll': ['Entry']}))
+        pin = sha256(json.dumps(IMPORTS, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+        self.enterContext(patch.object(receipt, 'WINDOWS_IMPORTS', pin))
         self.filtered = self.enterContext(patch.object(receipt, 'fixture_filter', return_value=True))
         self.enterContext(patch.object(notebook_sources, 'blob', side_effect=lambda rev, path: path.encode()))
         self.enterContext(patch.object(notebook_sources, 'linux_notices', side_effect=self.notices))
@@ -57,12 +85,7 @@ class NotebookReceipt(unittest.TestCase):
                 compiler['compiler'] = '\n'.join(version)
                 self.files[platform]['NOTEBOOK-NOTICE.txt'] = b'notice'
             else:
-                data = bytearray(300)
-                data[:2] = b'MZ'
-                data[60:64] = (64).to_bytes(4, 'little')
-                data[64:70] = b'PE\0\0\x64\x86'
-                data[88:90] = b'\x0b\x02'
-                image = bytes(data) + FONT
+                image = windows_image(list(IMPORTS.items()))
                 compiler['sourceSha256'] = {'src/main.rs': 'c' * 64}
                 compiler['codegen'] = dict(linker='rust-lld.exe', coffTimestamp=0, debugDirectoryBytes=0,
                                            rustDistributionSha256='e' * 64, rustc=version, debugInfo=0,
@@ -145,7 +168,29 @@ class NotebookReceipt(unittest.TestCase):
         self.assertIn('NOTEBOOK-NOTICE.txt', result['linux']['sourceFiles'])
         self.assertNotIn('imports', result['linux'])
         self.assertEqual(result['windows']['tools']['windowsSdk'], '10.0.26100.0')
-        self.assertEqual(result['windows']['imports'], {'sample.dll': ['Entry']})
+        self.assertEqual(result['windows']['imports'], IMPORTS)
+        self.assertEqual(result['windows']['runtimeReview'],
+                         dict(importsSha256=receipt.WINDOWS_IMPORTS, directImports=5, vcImports=2,
+                              ucrtImports=1, delayImports=False, staticStartupRights='unverified'))
+
+    def test_windows_imports_preserve_case_pairs_and_detect_replaced_or_hidden_rows(self):
+        def verify_image(entries, delay=(0, 0)):
+            image = windows_image(entries, delay)
+            self.files['windows']['job-notebook.exe'] = image
+            self.compilers['windows']['executableSha256'] = sha256(image).hexdigest()
+            return self.verify()['windows']
+
+        rows = list(IMPORTS.items())
+        reordered = [(dll, names[::-1]) for dll, names in reversed(rows)]
+        self.assertEqual(verify_image(reordered)['imports'], dict(reordered))
+        for delay in ((1, 0), (0, 1)):
+            with self.assertRaisesRegex(ValueError, 'delay imports'):
+                verify_image(rows, delay)
+        with self.assertRaisesRegex(ValueError, 'descriptor count'):
+            verify_image([('VCRUNTIME140.dll', ['Hidden'])] + rows)
+        for dll, names in [('VCRUNTIME140.dll', ['memcpy', 'memcmp']), ('other.dll', rows[0][1])]:
+            with self.assertRaisesRegex(ValueError, 'DLLs and symbols'):
+                verify_image([(dll, names)] + rows[1:])
 
     def test_historical_pair_has_no_supplements_or_native_windows_receipt(self):
         self.compilers['windows'].pop('codegen')
@@ -155,6 +200,7 @@ class NotebookReceipt(unittest.TestCase):
         for report in self.verify(False).values():
             self.assertIsNone(report['compiledUnits'])
             self.assertEqual(report['sourceFiles'], {})
+            self.assertNotIn('runtimeReview', report)
         with self.assertRaises(ValueError):
             self.verify()
 

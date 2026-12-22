@@ -153,6 +153,36 @@ transfers request the report explicitly. Preserve their original ZIPs.
    is included. The [LLVM-MinGW alternative](windows-notebook-e2845a6c.md)
    and separate Windows GUI job have their own downloads.
 
+For a candidate with bundled source directions, check the MSVC
+Notebook separately from the five Windows x64 product images.
+Run this after the receipt command above.
+
+```bash
+python3 -IB - "$area/notebooks.json" <<'PYTHON'
+import hashlib, json, pathlib, sys
+windows = json.loads(pathlib.Path(sys.argv[1]).read_bytes())['windows']
+table = {dll: sorted(names) for dll, names in windows['imports'].items()}
+data = json.dumps(table, sort_keys=True, separators=(',', ':')).encode()
+pin = 'ef428f92d771f4df8e62b8da7ed70cc57b092070936d4968c4078fa858ab7ecb'
+expected = dict(importsSha256=pin, directImports=344, vcImports=9,
+                ucrtImports=79, delayImports=False, staticStartupRights='unverified')
+if hashlib.sha256(data).hexdigest() != pin or windows['runtimeReview'] != expected:
+    raise ValueError('Review MSVC Notebook imports and toolchain')
+print(windows['runtimeReview'])
+PYTHON
+```
+
+The reader checks the PE directory layout, descriptor count and
+every DLL and symbol against the seven original pairs. Sorting keeps
+case and multiplicity. A new dependency, a changed symbol, an extra
+descriptor or a delay import requires review of the actual build.
+The [historical reports](#what-the-original-transfers-show) retain
+their original fields without `runtimeReview`. Rechecking all 14
+original Notebook ZIPs against the repository manifests reproduced
+the seven reports from the reader at `4dfaed02`. No program ran.
+The import table cannot identify every dynamically loaded module,
+the linked startup objects or their redistribution rights.
+
 **Not run** on a new private hosted pair. Before any authorized delivery
 have an independent recipient follow SOURCE.txt using only the access
 available with the program. Verify the listed digest, complete project,

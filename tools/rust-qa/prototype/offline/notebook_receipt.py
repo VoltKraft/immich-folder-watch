@@ -35,6 +35,8 @@ LINUX_FEATURES = {
 }
 WINDOWS_LOCK = '26d4acb81231a39fbe6036571dcaf0f58a4e178b1f152c9c00c74efff6b1a9d3'
 WINDOWS_FEATURES = 'ab4523954bc9e00b70bd399e1c0ecc4ddb3ea2052ab1300c0121b89eec388558'
+# Seven authenticated MSVC transfers. Preserve 27 spellings including three case pairs.
+WINDOWS_IMPORTS = 'ef428f92d771f4df8e62b8da7ed70cc57b092070936d4968c4078fa858ab7ecb'
 # Normal/build packages in the reviewed x64 profiles, including the root.
 # See job-notebook-isolation.md and notebook-recipient-e2845a6c.md.
 COMPILED = {'linux': 235, 'windows': 138}
@@ -132,6 +134,25 @@ def windows_imports(archive, binary):
     return parser['pe_imports'](zipfile.Path(archive, binary), 0x8664)
 
 
+def runtime_review(image, imports):
+    """Compare every named import in the checked MSVC image, independent of order."""
+    opt = int.from_bytes(image[60:64], 'little') + 24
+    dirs = opt + 112
+    require(len(image) >= opt + 240 and int.from_bytes(image[opt-4:opt-2], 'little') == 240
+            and int.from_bytes(image[dirs-4:dirs], 'little') == 16
+            and image[dirs+104:dirs+112] == bytes(8), 'Review Notebook PE directories or delay imports')
+    # The reader indexes by exact DLL spelling. A repeated descriptor would overwrite a row.
+    require(int.from_bytes(image[dirs+12:dirs+16], 'little') == 20 * (len(imports) + 1),
+            'Unexpected Notebook import descriptor count')
+    table = {dll: sorted(names) for dll, names in imports.items()}
+    digest = sha256(json.dumps(table, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+    require(digest == WINDOWS_IMPORTS, 'Review changed Notebook DLLs and symbols')
+    return dict(importsSha256=digest, directImports=sum(map(len, table.values())),
+                vcImports=len(table['VCRUNTIME140.dll']),
+                ucrtImports=sum(len(names) for dll, names in table.items() if dll.startswith('api-ms-win-crt-')),
+                delayImports=False, staticStartupRights='unverified')
+
+
 def fixture_filter(revision):
     """The original Git tree selects the notice generation. Both use the same Cargo.lock."""
     return bool(subprocess.check_output(
@@ -157,7 +178,8 @@ def check(directory, records, revision, modern, *, windows_notices=False):
                     'Unexpected Notebook ZIP members')
             raw = archive.read(receipt)
             compiler = json.loads(raw)
-            verify(compiler, archive.read(binary), platform, revision, modern, lock, local, font, toolchain)
+            image = archive.read(binary)
+            verify(compiler, image, platform, revision, modern, lock, local, font, toolchain)
             extra = {}
             units, packages = None, None
             if modern:
@@ -180,6 +202,7 @@ def check(directory, records, revision, modern, *, windows_notices=False):
                 require(archive.read(name) == value, 'Different Notebook supplement ' + name)
             if platform == 'windows':
                 imports = windows_imports(archive, binary)
+                review = runtime_review(image, imports)
         report[platform] = dict(id=record['id'], run=record['run'], target=target, compilerSha256=sha256(raw).hexdigest(),
                                 executableSha256=compiler['executableSha256'], lockSha256=lock,
                                 packages=compiler['dependencies']['packages'],
@@ -189,6 +212,7 @@ def check(directory, records, revision, modern, *, windows_notices=False):
         if platform == 'windows':
             report[platform]['imports'] = imports
             if modern:
+                report[platform]['runtimeReview'] = review
                 report[platform]['tools'] = {key: compiler['codegen'][key]
                                              for key in ('windowsSdk', 'vcToolsVersion', 'linkerSha256')}
     return report

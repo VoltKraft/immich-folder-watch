@@ -13,6 +13,13 @@ for comparison only. The standalone [MSVC desktop](../../tools/rust-qa/prototype
 and [Notebook](notebook-downloads.md#separate-windows-x64-gui-download)
 have their own download checks. No native results are inferred from them.
 
+Check the [Notebook import report](notebook-downloads.md#what-to-verify-on-a-new-private-run)
+before testing on Windows. Verify the actual installed runtime, startup
+files and module loads on the licensed x64 guest. Do not copy a
+runtime from a build host. Preserve historical test archives for
+[operator review](operator-inventory.md#windows-runtime-and-notice-findings)
+without executing them.
+
 Test [standalone Linux recovery](regular-fixtures.md#standalone-linux-source-download)
 without either program and check [the five embedded fonts](../../tools/rust-qa/prototype/offline/package-fonts.md#new-private-imports)
 from the authenticated import. After native binding [verify the

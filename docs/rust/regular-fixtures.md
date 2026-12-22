@@ -45,9 +45,9 @@ GNU coreutils, `grep` and `cmp`. It checks all three source files and restores
 `4e5c443e` directions, verify the files before running the older block
 from `candidate/` and then set `export REVISION="$revision"`.
 
-For x64, continue from `candidate/` with the authenticated build tools
-and [Linux prerequisites](linux-recovery-9694c2ee.md#recover-the-regular-inputs).
-Check the host package versions against `native-packages.txt`.
+For x64, continue from `candidate/`. Take the expected inventory hash
+from the same authenticated source ZIP. Compare the build tools and
+libraries in the guest with `native-packages.txt` before compiling.
 
 ```bash
 set -euo pipefail
@@ -55,11 +55,13 @@ test "$(git -C project rev-parse HEAD)" = "$REVISION"
 test "$(git -C project rev-list --count HEAD)" = 1
 echo 'bd05c9b9f8aaf95576fc3deca72cd9af89f0216c3c742c225a97bfa39d92de4a  originals.tar' |
     sha256sum --strict -c -
+read -r INVENTORY_SHA256 _ < <(sha256sum ../combined-profile/runs/candidate/inventory.json)
+export INVENTORY_SHA256
 ```
 
 In the disconnected build guest mount a disposable writable copy of
 `project` at `/work` and
-`originals.tar` read-only at `/originals.tar`. Pass `REVISION` through to
+`originals.tar` read-only at `/originals.tar`. Pass `REVISION` and `INVENTORY_SHA256` through to
 that shell and continue at [Linux x64 build and relinking](#linux-x64-build-and-relinking).
 Skip acquisition below. This standalone route needs neither a Windows
 project download nor the other Linux programs. The [complete candidate
@@ -141,26 +143,90 @@ The MSVC programs themselves remain untested here.
 
 ## Linux x64 build and relinking
 
-Use the [Linux prerequisites](linux-recovery-9694c2ee.md#recover-the-regular-inputs).
-Mount another clean one-commit checkout at `/work`, the verified regular
-TAR at `/originals.tar`, Rust at `/host` and a new output directory at
-`/results`. Leave `REVISION` set to the current product. Stay offline.
+For a byte comparison reproduce the [Linux job](../../.github/workflows/rust-candidate-linux.yaml)
+on Ubuntu 24.04 x64 with its system Python 3.12 and the candidate's
+native package versions. Use Git, Bash, GNU coreutils, tar and the
+packages in the job's **Install native build tools** step, including
+binutils, Flatpak, OSTree and Python GI. In a separate preparation tree
+of the same revision run `bash tools/rust-qa/install-toolchain.sh x86_64-unknown-linux-gnu`.
+Mount its authenticated Rust 1.100.0 `artifacts/rust/toolchain` directory
+read-only at `/host`. Use a disposable writable one-commit checkout at
+`/work`, the verified regular TAR at `/originals.tar` and an empty
+`/results`. Use a private home without Cargo overrides, an executable
+temporary filesystem and an offline network namespace with only loopback.
+
+Use the full product commit as `REVISION` and the inventory hash from
+[the candidate source ZIP](#standalone-linux-source-download). For the
+separate Debian 13 and Python 3.13 control at `3fd136ff`, set
+`INVENTORY_SHA256=ec4198467af9b5a3f0c5c6887ab419869cdb3c977059017bd588fd47266596d9`.
+Keep that control separate from a comparison with hosted builds.
 
 ```bash
 set -euo pipefail
 cd /work
+[[ $REVISION =~ ^[a-f0-9]{40}$ && $INVENTORY_SHA256 =~ ^[a-f0-9]{64}$ ]]
+test "$(git rev-parse HEAD)" = "$REVISION"
+test "$(git rev-list --count HEAD)" = 1
 echo 'bd05c9b9f8aaf95576fc3deca72cd9af89f0216c3c742c225a97bfa39d92de4a  /originals.tar' |
     sha256sum --strict -c -
 tar -xf /originals.tar
 ln -s /host artifacts/rust/toolchain
 mkdir -p tools/rust-qa/gui/artifacts
-OBSERVER=$PWD/tools/rust-qa/prototype/offline
+export PATH="$PWD/artifacts/rust/toolchain/bin:/usr/bin:/bin"
+export CARGO_HOME="$PWD/artifacts/rust/cargo-home" CARGO_NET_OFFLINE=true LC_ALL=C.UTF-8
+q=tools/rust-qa
+review=artifacts/rust/combined-profile/runs/candidate
+/usr/bin/python3 -B "$q/workspace_sources.py" x86_64-unknown-linux-gnu > /results/worker-inputs.json
+/usr/bin/python3 -B -c 'import runpy; runpy.run_path("tools/codeql-rust/stage.py")["prepare_gui"](False)'
+/usr/bin/python3 -B "$q/native-notice-input.py" cache
+/usr/bin/python3 -B "$q/combined-profile/run.py" --output "$review"
+echo "$INVENTORY_SHA256  $review/inventory.json" | sha256sum --strict -c -
+/usr/bin/python3 -B "$q/prototype/build_linux.py" "$REVISION" --arch x86_64 --jobs 2 \
+    --consumer --replay-stage "ifw-prototype-build-${REVISION:0:8}" \
+    --notices "$review/inventory.json" --output /results/portable
+archive=/results/portable/immich-folder-watch-linux-x64.tar.gz
+read -r digest _ < <(sha256sum "$archive")
+/usr/bin/python3 -B "$q/prototype/flatpak/build.py" --revision "$REVISION" --arch x86_64 \
+    --archive "$archive" --sha256 "$digest" --notices "$review/inventory.json" \
+    --output /results/flatpak
+mkdir /results/unpacked
+tar -xzf "$archive" -C /results/unpacked
+(cd /results/unpacked/immich-folder-watch-linux-x64 && sha256sum --strict -c SHA256SUMS)
 ```
 
-[Build the portable package and Flatpak](linux-recovery-9694c2ee.md#build-and-check-the-actual-archives)
-and [relink both GUIs](linux-recovery-9694c2ee.md#relink-the-two-gui-programs)
-with this revision and observer. Use inventory SHA-256
-`ec4198467af9b5a3f0c5c6887ab419869cdb3c977059017bd588fd47266596d9`.
+Preserve the original outputs and receipts under `/results` for the
+[byte comparison](recipient-outputs.md#compare-the-rebuilt-files).
+Continue in the same shell and checkout. Keep the generated GUI registry
+and Cargo target cache. The relink test changes the build cache. Start
+later clean builds in another tree.
+
+```bash
+/usr/bin/python3 -IB "$q/prototype/offline/candidate_relink.py" "$REVISION" /results/portable \
+    --jobs 2 > /results/relink.json
+```
+
+Expect the marker `ifw_local_relink` in the modified editor and Notebook
+and unchanged hashes for all six original files in `/results/portable`.
+Keep the report and [relinking materials](linux-recipient-e2845a6c.md).
+An independent build and installation remain **unperformed**.
+
+On December 22, 2026 the Debian control at `4dfaed02` used the same
+inventory digest as `3fd136ff`. It restored one commit and staged
+the regular TAR locally. A separate offline Flatpak guest reimported
+the bundle. All 16 files matched, including the inventory with 343
+Cargo packages, five fonts and 1,937 notices. Both GUIs contained
+the marker after modifying `wayland-protocols-plasma` 0.3.12. The
+editor and Notebook matched 290 and 286 compiler units respectively.
+All six originals retained their hashes. The egui and hyper-util
+warnings remain. See the [private report reference](../status.md#later-assessment-copies-and-notebook-runtime).
+
+| Local result at `4dfaed02` | SHA-256 |
+| --- | --- |
+| Portable TAR | `06eb8e6e1b38feca426a667944ccc960b3640b7b5a51c1b14501024eaa40f523` |
+| Flatpak | `aa339a9d917320faa17c910ab5634f06590e675be08d241e0286965ac913942e` |
+| Relinked editor | `8b81ce664b6ffe6d8ee612e10dca2f4f06dbbd2341e91ead0f7b9cb53f7aba49` |
+| Relinked Notebook | `baf9ad1b4738ae9fa4b57d2fe9176da26b6bd7e75b4e5c6552d828e8af5c7a41` |
+
 The four offline graphs match the earlier reports after accounting for
 the two DLLs. The combined profile counts 507 native entries. The
 [regular worksheet](../../tools/rust-qa/prototype/offline/regular_decisions.py)

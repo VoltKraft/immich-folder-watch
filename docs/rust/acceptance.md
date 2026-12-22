@@ -8,6 +8,11 @@ This record owns the evidence matrix. A planned test, compiled artifact or exist
 C# test name does not establish a Rust/native pass. Only synthetic isolated data
 is permitted. The C# oracle is development tooling, never a candidate runtime.
 
+For RI-AC09 account for the [historical transport copies](operator-inventory.md#additional-transport-copies-through-december-22)
+and [standalone MSVC Notebook](notebook-downloads.md#what-to-verify-on-a-new-private-run)
+separately. The adjacent notices describe a different executable.
+Current source recovery leaves earlier access and use rights open.
+
 For RI-AC09 retain the [returned binding comparison](recipient-outputs.md#verify-the-returned-windows-binding)
 and [Windows import tables](recipient-outputs.md#compare-windows-imports-and-wix-binary-inputs).
 The `4e5c443e` cross-build covered five PE files. The binding used a

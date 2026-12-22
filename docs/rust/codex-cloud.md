@@ -10,6 +10,12 @@ and both compiler trees. Use `3fd136ff` or a reviewed successor for the
 corrected notices. Keep the [12-change TAR](regular-base64.md) and its
 separate 14-change trial with their original product revisions.
 
+For the [delayed upload review](operator-inventory.md#repeat-the-december-22-comparison)
+preserve every frozen worksheet and compare new listings separately.
+Keep all operator records outside Git. The [Linux rebuild](regular-fixtures.md#linux-x64-build-and-relinking)
+uses the candidate source inventory on the matching Ubuntu toolchain.
+Distinguish a Debian relink control from the native candidate.
+
 Use the [standalone recovery block](regular-fixtures.md#standalone-linux-source-download)
 in a fresh guest. Use separate directories for the candidate and
 WiX `verified.json` reports. Run [the Windows file comparison](recipient-outputs.md#compare-windows-imports-and-wix-binary-inputs)

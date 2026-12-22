@@ -199,6 +199,15 @@ crate. Preserve the compiler evidence for each appearance.
 
 ## Windows test files
 
+The [December 22 review](operator-inventory.md#windows-runtime-and-notice-findings)
+maps 23 historical ARM64 transport programs to 45 listed copies.
+The [Notebook import comparison](notebook-downloads.md#what-to-verify-on-a-new-private-run)
+covers seven standalone x64 MSVC images. Keep both sets distinct
+from the LLVM-MinGW product. Match tool use by account and date,
+the actual linked startup files, the applicable runtime grant and
+REDIST list for any separate DLL transfer. A dependency on the
+installed runtime alone does not establish such a transfer.
+
 Track the [two standalone MSVC GUI downloads](notebook-downloads.md#restore-both-standalone-msvc-notice-archives)
 separately from the historical inventory below. Their project packs and
 reconstructed notices cover the selected source graph. Retain the native

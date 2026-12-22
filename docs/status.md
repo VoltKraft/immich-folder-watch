@@ -1,5 +1,43 @@
 # Project Status
 
+## Later assessment copies and Notebook runtime
+
+On December 22, 2026 the [operator follow-up](rust/operator-inventory.md#additional-transport-copies-through-december-22)
+matched 1,590 earlier entries and added 56 across five older Windows
+ARM64 assessment runs. The four worksheets cover at least 22,671 IDs.
+Keep the [private comparison](rust/operator-inventory.md#repeat-the-december-22-comparison)
+with the earlier records. It maps 45 copies to 23 transport programs
+and compares 21 separate notices archives. These identify another
+executable. All 121 dependency archives and 2,369 recorded project
+hashes matched after fresh anonymous acquisition. This does not
+establish earlier source access.
+
+The [MSVC Notebook check](rust/notebook-downloads.md#what-to-verify-on-a-new-private-run)
+now rejects changed direct or delayed imports. The 14 historical
+ZIPs reproduced their original reports. Keep the nine VC runtime
+imports and 79 UCRT imports per Windows image separate from the
+LLVM-MinGW product. The signed terms, startup rights, runtime copies
+and prior WiX use remain [operator decisions](rust/recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence).
+
+The [Linux x64 instructions](rust/regular-fixtures.md#linux-x64-build-and-relinking)
+now select the inventory and native packages of the actual job.
+An offline Debian control at `4dfaed02` rebuilt the portable and
+Flatpak, checked the reimport and relinked both GUIs after a source
+edit. The six original files were unchanged. The private report
+`IFW-4dfaed02-linux-relink.zip` has SHA-256
+`28eeb3d79407ae233b044f552da747ba05a63f0e1f2645df8338ca42c9019df1`.
+The matching Ubuntu comparison remains unperformed.
+
+All 228 focused tests passed on each of Python 3.12 and 3.13.
+The broader runs counted 3,746 tests with 15 skips. Four pxfm cases
+passed with explicit sources. Eight Linux and three Windows guest
+checks lacked their historical inputs.
+
+**Not run** are the new authorized 23-download handoff, ordinary
+recipient trial, native Windows SDK build and MSI links, Windows x64
+installation and signed GNOME acceptance. The three file and package
+decisions for each MSI remain open.
+
 ## Recipient sources and Windows file checks
 
 The [standalone Linux instructions](rust/regular-fixtures.md#standalone-linux-source-download)
