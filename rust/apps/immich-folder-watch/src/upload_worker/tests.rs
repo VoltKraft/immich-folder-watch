@@ -1489,16 +1489,25 @@ async fn stop_during_upload_publishes_the_late_arrival_without_an_empty_generati
 
 #[tokio::test]
 async fn resumed_upload_accepts_a_live_replacement_after_the_first_inventory() {
+    if restart_ran_in_child() {
+        return;
+    }
     resumed_upload_replacement(ReplacementTime::AfterResume).await;
 }
 
 #[tokio::test]
 async fn resumed_upload_preserves_a_live_replacement_on_a_second_stop() {
+    if restart_ran_in_child() {
+        return;
+    }
     resumed_upload_replacement(ReplacementTime::BeforeStop).await;
 }
 
 #[tokio::test]
 async fn resumed_upload_rechecks_a_replacement_while_another_upload_is_active() {
+    if restart_ran_in_child() {
+        return;
+    }
     resumed_upload_replacement(ReplacementTime::BeforeTransfer {
         baseline_first: true,
     })
@@ -1507,22 +1516,68 @@ async fn resumed_upload_rechecks_a_replacement_while_another_upload_is_active() 
 
 #[tokio::test]
 async fn resumed_upload_defers_the_later_baseline_check_without_queuing_it_for_upload() {
+    if restart_ran_in_child() {
+        return;
+    }
     resumed_upload_replacement(ReplacementTime::BeforeTransfer {
         baseline_first: false,
     })
     .await;
 }
 
-enum ReplacementTime {
-    AfterResume,
-    BeforeStop,
-    BeforeTransfer { baseline_first: bool },
-}
-
-async fn resumed_upload_replacement(when: ReplacementTime) {
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn resumed_upload_detects_an_in_place_edit_while_waiting_for_the_reply() {
     if restart_ran_in_child() {
         return;
     }
+    for next in [
+        AfterReply::Scan,
+        AfterReply::Stop,
+        AfterReply::Reopen,
+        AfterReply::ReopenAfterRename,
+        AfterReply::ReopenAfterResize,
+        AfterReply::ReopenAfterRefusal,
+    ] {
+        resumed_upload_replacement(ReplacementTime::DuringTransfer(next)).await;
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Clone, Copy)]
+enum AfterReply {
+    Scan,
+    Stop,
+    Reopen,
+    ReopenAfterRename,
+    ReopenAfterResize,
+    ReopenAfterRefusal,
+}
+
+#[tokio::test]
+async fn resumed_upload_detects_a_live_replacement_after_the_last_retry() {
+    if restart_ran_in_child() {
+        return;
+    }
+    for stop in [false, true] {
+        resumed_upload_replacement(ReplacementTime::AfterFailure { stop }).await;
+    }
+}
+
+enum ReplacementTime {
+    AfterResume,
+    BeforeStop,
+    BeforeTransfer {
+        baseline_first: bool,
+    },
+    #[cfg(target_os = "linux")]
+    DuringTransfer(AfterReply),
+    AfterFailure {
+        stop: bool,
+    },
+}
+
+async fn resumed_upload_replacement(when: ReplacementTime) {
     let fixture = Fixture::new();
     let profile = fixture.0.join("profile");
     let start = |sequence| {
@@ -1578,6 +1633,11 @@ async fn resumed_upload_replacement(when: ReplacementTime) {
         1 + usize::from(gate)
     );
     assert!(server.uploads.borrow().is_empty());
+    let expected = match when {
+        #[cfg(target_os = "linux")]
+        ReplacementTime::DuringTransfer(AfterReply::ReopenAfterResize) => b"resized".as_slice(),
+        _ => b"DDDD".as_slice(),
+    };
     match when {
         ReplacementTime::AfterResume => {
             // Even when the original has settled, the replacement has not.
@@ -1596,6 +1656,68 @@ async fn resumed_upload_replacement(when: ReplacementTime) {
             storage.shutdown().unwrap();
             (worker, storage) = start(3);
             worker.scan_with(&server).await.unwrap();
+        }
+        #[cfg(target_os = "linux")]
+        ReplacementTime::DuringTransfer(next) => {
+            let signal = worker.stop_signal();
+            let stop = matches!(next, AfterReply::Stop);
+            let refused = matches!(next, AfterReply::ReopenAfterRefusal);
+            if refused {
+                server.refuse_album.set(Some("Test"));
+            }
+            server.on_upload.replace(Some(Box::new(move || {
+                if matches!(next, AfterReply::ReopenAfterRename) {
+                    replace(&live, expected, modified);
+                } else {
+                    write_upload_at(&live, expected, modified);
+                }
+                if stop {
+                    signal.store(true, Ordering::Release);
+                }
+            })));
+            advance(&mut worker);
+            let report = worker.scan_with(&server).await.unwrap();
+            assert_eq!(server.uploads.take(), [b"AAAA".to_vec()]);
+            assert_eq!(
+                (report.uploaded, report.failed, report.pending),
+                (0, usize::from(refused), 1)
+            );
+            server.refuse_album.set(None);
+            assert!(fixture.mapping(&worker, "live.jpg").is_none());
+            if !matches!(next, AfterReply::Scan) {
+                if stop {
+                    worker.preserve_uploads_on_stop().unwrap();
+                }
+                // Reopen also checks the durable journal without a final inventory.
+                drop(worker);
+                storage.shutdown().unwrap();
+                (worker, storage) = start(3);
+                worker.scan_with(&server).await.unwrap();
+            }
+        }
+        ReplacementTime::AfterFailure { stop } => {
+            worker.retries = 1;
+            server.fail_once.set(true);
+            advance(&mut worker);
+            assert_eq!(worker.scan_with(&server).await.unwrap().failed, 1);
+            advance(&mut worker);
+            assert_eq!(worker.scan_with(&server).await.unwrap().failed, 1);
+            assert_eq!(server.uploads.take(), [b"AAAA".to_vec()]);
+            replace(&live, b"DDDD", modified);
+            if stop {
+                worker.stop_signal().store(true, Ordering::Release);
+                worker.preserve_uploads_on_stop().unwrap();
+                drop(worker);
+                storage.shutdown().unwrap();
+                (worker, storage) = start(3);
+            }
+            let report = worker.scan_with(&server).await.unwrap();
+            // A restart also schedules the offline file for a baseline check.
+            assert_eq!(
+                (report.uploaded, report.failed, report.pending),
+                (0, 0, 1 + usize::from(stop))
+            );
+            assert!(server.uploads.borrow().is_empty());
         }
         ReplacementTime::BeforeTransfer { baseline_first } => {
             worker.oldest_first = true;
@@ -1617,7 +1739,7 @@ async fn resumed_upload_replacement(when: ReplacementTime) {
     let report = worker.scan_with(&server).await.unwrap();
     assert_eq!((report.uploaded, report.failed, report.pending), (1, 0, 0));
     assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 0);
-    assert_eq!(*server.uploads.borrow(), [b"DDDD".to_vec()]);
+    assert_eq!(*server.uploads.borrow(), [expected.to_vec()]);
     assert!(fixture.mapping(&worker, "live.jpg").is_some());
     assert!(fixture.mapping(&worker, "offline.jpg").is_none());
     assert!(!worker.has_pending_uploads().unwrap());

@@ -277,10 +277,9 @@ impl Source {
         }
         let mut admissions = Vec::new();
         for (relative, file) in inventory {
-            match self.stopping_stamp(&root, &relative, file) {
-                Ok(Some(stamp)) => {
-                    admissions.push((key(&self.resume_scope, root_id, &relative), stamp))
-                }
+            let key = key(&self.resume_scope, root_id, &relative);
+            match self.stopping_stamp(&root, &relative, file, journal.entries.contains_key(&key)) {
+                Ok(Some(stamp)) => admissions.push((key, stamp)),
                 Ok(None) => {}
                 Err(error) => report.error(&self.path.join(relative), &error.to_string()),
             }
@@ -301,6 +300,7 @@ impl Source {
         root: &Directory,
         relative: &Path,
         observed: io::Result<InventoryFile>,
+        journaled: bool,
     ) -> io::Result<Option<Token>> {
         if self
             .unreadable
@@ -310,7 +310,7 @@ impl Source {
             return observed.map(|_| None);
         }
         if let Some(previous) = self.files.get(relative)
-            && !previous.waiting_for_upload()
+            && !previous.pending_upload(journaled)
         {
             let observed = observed?;
             let rebound_edit = previous.baseline_file.as_ref().is_some_and(|mark| {

@@ -387,14 +387,16 @@ struct Observation {
 }
 
 impl Observation {
-    fn waiting_for_upload(&self) -> bool {
+    fn pending_upload(&self, journaled: bool) -> bool {
+        // An exhausted request stays failed until its admitted file changes.
+        // Baseline checks and completed uploads with failed cleanup have no pending token.
         matches!(
             self.state,
             State::Waiting {
                 baseline_only: false,
                 ..
             }
-        )
+        ) || (journaled && matches!(self.state, State::Failed(_)))
     }
 }
 
@@ -1258,7 +1260,7 @@ impl UploadWorker {
                 candidates,
                 operation,
             };
-            let result = match target {
+            let mut result = match target {
                 Ok(None) => Ok(Outcome::Unchanged),
                 Ok(Some(target)) => {
                     mappings_reusable = false;
@@ -1278,7 +1280,7 @@ impl UploadWorker {
                 Err(error) => Err(error),
             };
             if !candidate.baseline_only
-                && let Some((key, _)) = &candidate.pending_stamp
+                && let Some((key, expected)) = &candidate.pending_stamp
                 && let Some(journal) = &mut self.pending_uploads
             {
                 match &result {
@@ -1287,6 +1289,24 @@ impl UploadWorker {
                     // inventory must see the same version before using its slot.
                     Ok(Outcome::ChangedBeforeUpload(_, Some(stamp))) => {
                         journal.remember(*key, *stamp)?;
+                    }
+                    Ok(Outcome::ChangedAfterUpload) | Err(_) => {
+                        // The open upload handle may now refer to an unlinked file.
+                        // Save only the version observed at the watched name. An
+                        // unavailable file keeps the previous token and failure.
+                        if let Some(root) = &source.root
+                            && let Ok(current) = source.pending_stamp(root, &candidate.relative)
+                            && current != *expected
+                            && source.check_root(root)?
+                        {
+                            journal.remember(*key, current)?;
+                            if let Err(error) = &result {
+                                report
+                                    .error(&source.path.join(&candidate.relative), &error.message);
+                                error_message.clone_from(&report.sync_error);
+                                result = Ok(Outcome::ChangedAfterUpload);
+                            }
+                        }
                     }
                     _ => {}
                 }
@@ -1635,43 +1655,42 @@ impl Source {
             }
             let previous = self.files.get(&relative);
             let mut changed = previous.is_some_and(|old| file.differs_from(old));
-            let waiting = previous.is_some_and(Observation::waiting_for_upload);
+            let saved = key.and_then(|k| journal.as_ref()?.entries.get(&k).copied());
+            let waiting = previous.is_some_and(|old| old.pending_upload(saved.is_some()));
             if (previous.is_none() || changed || waiting)
                 && let (Some(journal), Some(key)) = (journal.as_deref_mut(), key)
+                && (!baseline_only || saved.is_some())
             {
-                let saved = journal.entries.get(&key).copied();
-                if !baseline_only || saved.is_some() {
-                    match self.pending_stamp(&root, &relative) {
-                        Ok(current) if baseline_only => {
-                            // Only the exact saved version can leave the startup baseline.
-                            // Once admitted, edits during this watch belong to the live queue,
-                            // including a replacement with unchanged length and mtime.
-                            if saved == Some(current) {
-                                baseline_only = false;
-                            } else {
-                                journal.forget(&key);
-                            }
+                match self.pending_stamp(&root, &relative) {
+                    Ok(current) if baseline_only => {
+                        // Only the exact saved version can leave the startup baseline.
+                        // Once admitted, edits during this watch belong to the live queue,
+                        // including a replacement with unchanged length and mtime.
+                        if saved == Some(current) {
+                            baseline_only = false;
+                        } else {
+                            journal.forget(&key);
                         }
-                        Ok(current) => {
-                            // A same-size edit with restored mtime must also settle again.
-                            changed |= waiting && saved.is_some_and(|stamp| stamp != current);
-                            journal.remember(key, current)?;
-                        }
-                        Err(e) => {
-                            report.error(
-                                &self.path.join(&relative),
-                                &format!("could not verify pending upload for restart: {e}"),
+                    }
+                    Ok(current) => {
+                        // A same-size edit with restored mtime must also settle again.
+                        changed |= waiting && saved.is_some_and(|stamp| stamp != current);
+                        journal.remember(key, current)?;
+                    }
+                    Err(e) => {
+                        report.error(
+                            &self.path.join(&relative),
+                            &format!("could not verify pending upload for restart: {e}"),
+                        );
+                        if baseline_only && saved.is_some() {
+                            self.unreadable.insert(
+                                relative,
+                                Unreadable {
+                                    since: now,
+                                    baseline_only: true,
+                                },
                             );
-                            if baseline_only && saved.is_some() {
-                                self.unreadable.insert(
-                                    relative,
-                                    Unreadable {
-                                        since: now,
-                                        baseline_only: true,
-                                    },
-                                );
-                                continue;
-                            }
+                            continue;
                         }
                     }
                 }
@@ -2303,23 +2322,23 @@ async fn process(
             "the replacement changed after comparison; both files retained",
         ));
     }
-    if let Some((_, expected)) = item.pending_stamp {
-        let root = source
-            .root
-            .as_ref()
-            .ok_or_else(|| io::Error::other("watch root is closed"))?;
+    let pending_change = |file: &VerifiedFile| -> io::Result<Option<pending::Token>> {
+        let Some((_, expected)) = item.pending_stamp else {
+            return Ok(None);
+        };
         let current = pending::stamp(
             root.directory_identity()?,
-            selected.identity(),
-            selected.change_stamp()?,
+            file.identity(),
+            file.change_stamp()?,
         );
-        if current != expected {
-            // A replacement since this inventory needs its own observation before transfer.
-            return Ok(Outcome::ChangedBeforeUpload(
-                Fingerprint::read(&selected)?,
-                Some(current),
-            ));
-        }
+        Ok((current != expected).then_some(current))
+    };
+    if let Some(current) = pending_change(&selected)? {
+        // A replacement since this inventory needs its own observation before transfer.
+        return Ok(Outcome::ChangedBeforeUpload(
+            Fingerprint::read(&selected)?,
+            Some(current),
+        ));
     }
     let fingerprint = Fingerprint::read(&selected)?;
     if fingerprint != item.fingerprint || !selected.is_current_entry()? {
@@ -2394,7 +2413,8 @@ async fn process(
     let mut selected = media
         .lock()
         .map_err(|_| io::Error::other("upload reader interrupted"))?;
-    if !still_selected(&selected)? {
+    // A writer may have restored both length and mtime while Immich was replying.
+    if !still_selected(&selected)? || pending_change(&selected)?.is_some() {
         return Ok(Outcome::ChangedAfterUpload);
     }
     if let Some(original) = &original_digest {

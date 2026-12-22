@@ -1,5 +1,29 @@
 # Project Status
 
+## Resumed candidate work on December 22, 2026
+
+Goal run `01a29e49-e29d-7f02-a13c-8636bebefb0d` continues
+[M-RUST-IMPLEMENTATION-20261114](project.md#m-rust-implementation-20261114)
+through RW-07. The clean branch advanced by 316 commits to the verified
+[draft PR](https://github.com/VoltKraft/immich-folder-watch/pull/46)
+head `b4922808`. GitHub reported public visibility. Keep candidate
+uploads disabled. The operator confirmed the local Server 2025 VM and
+planned Microsoft build tools for the trials. Historical grants and
+actual recipient access remain separate.
+
+Independent review found two missed `uploadNew` edits. Before the fix,
+the new tests recorded an old upload as current after an in-place edit
+and kept reporting an exhausted failure after a live replacement.
+A third control missed a rename when reopening without a final scan.
+All six [resume tests](rust/recovery-9694c2ee.md#two-data-integrity-regressions)
+now pass on Linux. Formatting and Clippy passed. The host exhausted
+its inotify quota in five tests. All 46 safe-fs unit and 32 handle
+tests passed with the same binaries on isolated UID 65532.
+
+The [next checks](rust/recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence)
+require a new product revision, private builds and native comparisons.
+Keep earlier packages as controls only. No release candidate yet.
+
 ## Checking private operator records
 
 On December 22, 2026 the [working copy check](rust/operator-inventory.md#compare-private-working-copies)

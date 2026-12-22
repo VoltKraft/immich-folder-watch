@@ -62,7 +62,16 @@ printf '%s\n' "$revision" >"$out/development/REVISION.txt"
 python3 -B "$qa/editor_disconnect.py" "$out/development/immich-folder-watch-worker" >"$out/disconnect.json"
 ```
 
-Expect seven stopped database tests. Expect four replacement regressions
+Expect seven stopped database tests. After the December 22 upload fix
+expect six resume tests on Linux and five on Windows. The extra Linux
+test edits the open upload while the server replies. Compare the next
+scan, Stop, and reopening without a final inventory after an in-place
+edit, atomic rename, size change or album refusal. Only the current
+bytes may receive the new mapping. On both targets exhaust the retry
+budget and check an unchanged failure, then a same-size, same-time
+replacement with and without a Stop. The offline control stays local.
+
+Earlier revisions have four replacement regressions
 from `dd4b966d` and three at the original recovery commit. In
 [run 50916551114](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50916551114)
 at `40b6e47b` the Linux x64 and Windows ARM64 jobs both reported one
