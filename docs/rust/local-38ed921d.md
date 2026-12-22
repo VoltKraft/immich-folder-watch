@@ -187,8 +187,8 @@ copying the original media, the [menu comparison](../../tools/rust-qa/prototype/
 verified all 46,063 entries and the signed Fedora base. Both
 [login preparations](../../tools/rust-qa/prototype/flatpak/login-guest/README.md)
 verified the same boot files, application and two runtime exports.
-Only the second selected logout during upload. All three records
-have `verified=false` pending guest execution.
+Only the second selected logout during upload. All three preflights
+have `verified=false`. The live guest results are separate.
 All 37 login tests passed with the historical archives mounted
 read-only. Separate checks passed for logout during upload (22),
 private menu inputs (two), mount handling (nine) and performance
@@ -199,6 +199,19 @@ tools (14).
 | Live menu | `f42e55798912330243970fdece8c7f122bac954e7a1d70e0b09476935c6b7687` |
 | Login | `aa1c5675b22b2b1f1343a19255b606210f29810fe7c02c7f595ae42faead707d` |
 | Logout during upload | `67208282a4fa89fca9affdd3f55124281bd73a2ad4f5f806c1c6a8730ab19b7a` |
+
+In the offline Fedora guest the same GNOME Shell observed the installed
+icon and its removal. Repair, profile retention and the transfer passed.
+The relay saw one upload and returned the same 378 bytes twice. SELinux
+was enforcing. The media matched before and after the run. The verified
+record SHA-256 is `6e1047cd41f99fbd0eb9169f445299ad68cdaff7bd7d3e5c5e3b82c42e62c84a`.
+This verifies the live grid in that guest. The host watch limit and
+the separate GDM startup checks remain distinct.
+
+The logout-during-upload control at this revision timed out before the
+second graphical session. The first sign-out completed. GDM was active
+on seat0 after three greeter events. The guest never reached the held
+upload. Repeat the two login trials with [0e273981](local-0e273981.md).
 
 ### Signed profile handover and transfer history
 

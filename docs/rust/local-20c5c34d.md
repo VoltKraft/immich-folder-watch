@@ -842,6 +842,47 @@ private report digest was
 The two five-minute notification trials also passed with a retained
 warning and with a restarted notification service.
 
+## Native MSI control at 107e3955
+
+The private 4096 MiB Server 2025 x64 guest verified the layout,
+installed Build Tools offline, rebooted and started the build in
+a standard interactive account. The same guest produced both
+installers for the [excluded worker](#edits-during-the-mapping-commit).
+The provisioning seed was detached before the build. There was no
+guest network adapter. Both encrypted disk disposal and key destruction
+were confirmed after shutdown.
+
+The nine exported files matched their serial digests. The effective
+WiX comparison used 179 SDK files and repeated two synthetic bindings.
+The first host reader refused a different compressed source digest.
+Fedora Python 3.15 with zlib-ng produced `45c5a749859704119554c91cd509288a4e0aa53864f4e630ffa82825f0b59cf5`.
+Ubuntu Python 3.12 with zlib 1.3 independently reproduced the Windows
+gzip file `02a3176573cd4d41a8b88b076c816540d913ab3209448f09027fd30471afadeb`.
+The complete uncompressed TARs were identical and hashed to
+`128a744a4fc8f1a216165f3fcf7d4ee9c26521011eaba28c3536c0634bca85d0`.
+The reader checked both receipts and all 1,029 source files before
+comparing the native receipt against the matching compression.
+
+Each inert database contained 22 tables, 27 streams, 106 validation
+rows and 12 cabinet files. The readback included the process guard,
+notices and a residual text comparison with `35097ab0`. One installer
+package and three files per architecture still have open SPDX
+conclusions. Neither MSI was installed in this build trial.
+
+| Private result | SHA-256 |
+| --- | --- |
+| x64 MSI 0.2.2761 | `91ad9d55a374788ce23f0a5cc2eea5af862075ac039f8b6b4e7fa364c7b7cabe` |
+| x64 build record | `3c44d36f17ca3e1917302698959e15cf80e4687fb63d39d5cb9ebb088cde76de` |
+| Experimental ARM64 MSI 0.2.2761 | `dfc2de68cb68b5d1a4f47acb97cc9295ccfadc59f3bd6c155c3ce5e3e2ae91d6` |
+| ARM64 build record | `5495e15b88af24fb4665c042f5070a35b21362e7121c046fd7afe607d54144d7` |
+| Guest result | `d1540cc1245432d3ff9bf0aabb22250a335be3b89147c2def2e082d1a04bc8e3` |
+| Independent local readback | `f345d2b686a54f0fea3a0e4b29db65e3fbfd67e2221d99b0b11afdc456437a5b` |
+
+Both separate Job Notebook builds reached native review. Comparing
+the results failed before the final runtime import check. The guest
+returned 1 and exported neither copy. A second trial needs to retain
+both builds and the comparison details even when they differ.
+
 ## Remaining work
 
 Repeat the native checks against [38ed921d](local-38ed921d.md), including

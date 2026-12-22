@@ -11,6 +11,17 @@ uploads disabled. The operator confirmed the local Server 2025 VM and
 planned Microsoft build tools for the trials. Historical grants and
 actual recipient access remain separate.
 
+The [product revision at 0e273981](rust/local-0e273981.md)
+passed CI and the local regression suite. The two Linux CodeQL
+findings on proxy Digest remain open. Both private Windows ZIPs
+matched on repetition. All four busy mapping and album trials passed
+with periodic scans and native Linux watches. Repeat them on NTFS.
+The new MSI preflight passed. Verify the native build and both MSI
+upgrade paths, then complete the Windows and GNOME acceptance checks.
+The [earlier MSI rehearsal](rust/local-20c5c34d.md#native-msi-control-at-107e3955)
+passed local readback on both targets. Its separate Job Notebook
+comparison failed. Preserve the comparison details in the next run.
+
 Exclude `38ed921d` after [three lost edits](rust/local-38ed921d.md#lost-edits-while-reading-or-reassigning-a-mapping)
 with a locked database or an overlapping album source. Periodic
 and native Linux checks reproduced all three. The first debug
@@ -29,8 +40,9 @@ selection at the [observer checkpoint](https://github.com/VoltKraft/immich-folde
 Linux CodeQL still fails on Digest. The new Linux x64 worker passed
 both commit and restart comparisons. The private GNOME trials include
 the installed update and rollback, accessibility and graphics recovery.
-Repeat live menu refresh and both login trials in the guest with
-the next package set. Keep earlier MSI rehearsals separate.
+The live Fedora menu passed. The logout control timed out at the
+greeter. Repeat menu refresh and both login trials in the guest
+with the next package set. Keep earlier MSI rehearsals separate.
 
 Exclude `20c5c34d` from release consideration. Five of the six new
 [edit and restart trials](../tools/rust-qa/prototype/upload_new_held_edits.py)

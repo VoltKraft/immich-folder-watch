@@ -66,6 +66,31 @@ def commit_receipt(worker):
     return data
 
 
+def mapping_receipt(worker):
+    """Keep distinct copies of each SQLite checkpoint, as in the guest JSON."""
+    data = dict(workerSha256=worker, cases={})
+    prev, edit, gate = (hashlib.sha256(body).hexdigest() for body in (b'prev', b'edit', b'gate'))
+    original = [['live.jpg', prev, 0, 0, '', 1, '2026-12-22T21:22:48.0991202+00:00']]
+    edited = [['live.jpg', edit, 0, 0, '', 1, '2026-12-22T21:22:50.0197446+00:00']]
+    locked = [['gate.jpg', gate, 0, 0, '', 2, '2026-12-22T21:22:50.0318610+00:00'], *edited]
+    assigned = [['Live.JPG', edit, 0, 0, 'A', 1, '2026-12-22T21:22:50.0197446+00:00']]
+    base = dict(passed=True, nativeWatchSources=1, periodicOnlySources=0, stopExit=0)
+    previous = dict(base, previous=original, afterStop=original, afterSave=original)
+    for case in ('locked', 'locked-stop'):
+        data['cases'][case] = dict(previous,
+            barrier=dict(processed=2, failed=2, gateStatus=503, mappingBusy=True, lockedThroughStop=case == 'locked-stop'),
+            received=[[201, 'prev'], [503, 'gate'], [201, 'edit'], [201, 'gate']],
+            scans=[dict(uploaded=n, mappings=locked, assignments=[]) for n in (2, 0)])
+    data['cases']['album'] = dict(previous, barrier=None, received=[[201, 'prev'], [201, 'sent'], [201, 'edit']],
+        scans=[dict(uploaded=1, mappings=assigned, assignments=[['one', edit]]),
+               dict(uploaded=0, mappings=edited, assignments=[['one', edit]])])
+    received = [[503, 'sent'], [201, 'edit']]
+    data['cases']['rejected-live'] = dict(base, barrier=dict(rejectedStatus=503, mappingBusy=True, pending=1),
+        staleReports=0, beforeStop=edited, afterStop=edited, received=received, receivedBeforeStop=received,
+        scans=[dict(uploaded=0, mappings=edited, assignments=[]) for _ in range(2)])
+    return json.loads(json.dumps(data))
+
+
 class ExtraSnapshots(unittest.TestCase):
     def test_in_place_observer_is_the_windows_helper(self):
         self.assertEqual(Path(ntfs.__file__).resolve(), install.HERE/'upload_new_in_place.py')
@@ -194,6 +219,53 @@ class ExtraSnapshots(unittest.TestCase):
         with patch.object(install.bootstrap, 'ISO_SHA', replay.digest(self.package)):
             self.check_in_place_media_and_replay()
 
+    def test_mapping_edit_media_and_replay(self):
+        self.assertEqual(ntfs.MAPPING_EDIT, '0e2739813656741a71b6a1222638ae322f29e89a')
+        self.pin, self.hashes = archive(self.package, self.receipt, ntfs.MAPPING_EDIT)
+        with patch.object(install.bootstrap, 'ISO_SHA', replay.digest(self.package)):
+            self.check_in_place_media_and_replay()
+
+    def test_mapping_edits_require_live_recovery_and_both_scans(self):
+        worker = self.hashes[ntfs.WORKER]
+        data = mapping_receipt(worker)
+        ntfs.verify_mapping_edits(data, worker)
+        repeated = deepcopy(data)
+        scan = repeated['cases']['album']['scans'][1]
+        scan['assignments'] *= 2
+        scan['mappings'][0][4] = 'A'
+        ntfs.verify_mapping_edits(repeated, worker)
+        prev = hashlib.sha256(b'prev').hexdigest()
+        for case in data['cases']:
+            missing = deepcopy(data)
+            del missing['cases'][case]
+            with self.subTest(missing=case), self.assertRaisesRegex(ValueError, 'mapping edits'):
+                ntfs.verify_mapping_edits(missing, worker)
+            invalid = [(('passed',), 1), (('nativeWatchSources',), 0), (('periodicOnlySources',), 1),
+                       (('stopExit',), False), (('received', 0, 0), 200), (('received', 1, 1), 'wrong'),
+                       (('afterStop', 0, 5), 2), (('afterStop', 0, 6), 'changed'),
+                       (('scans', 0, 'mappings', 0, 0), 'other.jpg'), (('scans', 0, 'mappings', 0, 1), prev),
+                       (('scans', 1, 'mappings', 0, 1), prev), (('scans', 0, 'uploaded'), 3),
+                       (('scans', 1, 'uploaded'), 1), (('scans', 1, 'assignments'), [['one', prev]])]
+            if case != 'rejected-live':
+                invalid += [(('previous', 0, 1), '0'*64), (('afterSave', 0, 4), 'A')]
+            if case.startswith('locked'):
+                invalid += [(('barrier', 'lockedThroughStop'), case == 'locked'), (('barrier', 'mappingBusy'), False),
+                            (('received', 2, 1), 'gate'), (('scans', 1, 'mappings', 1, 1), prev)]
+            elif case == 'album':
+                invalid += [(('scans', 0, 'assignments'), []), (('scans', 0, 'assignments'), [['one', prev]]),
+                            (('scans', 0, 'mappings', 0, 4), ''), (('scans', 1, 'mappings', 0, 4), 'B')]
+            else:
+                invalid += [(('beforeStop',), []), (('receivedBeforeStop',), [[503, 'sent']]),
+                            (('staleReports',), 3), (('barrier', 'pending'), 0)]
+            for path, value in invalid:
+                changed = deepcopy(data)
+                item = changed['cases'][case]
+                for key in path[:-1]:
+                    item = item[key]
+                item[path[-1]] = value
+                with self.subTest(case=case, path=path), self.assertRaisesRegex(ValueError, 'mapping edits'):
+                    ntfs.verify_mapping_edits(changed, worker)
+
     def test_commit_edits_reject_incomplete_or_inconsistent_checkpoints(self):
         worker = self.hashes[ntfs.WORKER]
         data = commit_receipt(worker)
@@ -247,12 +319,13 @@ class ExtraSnapshots(unittest.TestCase):
         with patch.object(install.runpy, 'run_path', return_value={'stage': stage}):
             inputs = self.prepare(ntfs.MODE, (kit, receipt))
         self.check_ntfs_result(inputs)
-        commit = self.pin['revision'] == ntfs.COMMIT_EDIT
+        mapping = self.pin['revision'] == ntfs.MAPPING_EDIT
+        commit = mapping or self.pin['revision'] == ntfs.COMMIT_EDIT
         queued = commit or self.pin['revision'] == ntfs.QUEUED_EDIT
         for script in ('upload_new_held_edits.py', 'upload_new_stop.py', 'upload_new_final_inventory.py',
-                       'worker_flow.py', 'upload_new_commit_edits.py'):
+                       'worker_flow.py', 'upload_new_commit_edits.py', 'upload_new_mapping_edits.py'):
             key = 'kit/' + script
-            required = commit if script == 'upload_new_commit_edits.py' else queued
+            required = {'upload_new_commit_edits.py': commit, 'upload_new_mapping_edits.py': mapping}.get(script, queued)
             self.assertEqual(key in inputs['files'], required)
             if required:
                 self.assertEqual(inputs['files'][key], replay.digest(install.QA/script))
@@ -266,6 +339,7 @@ class ExtraSnapshots(unittest.TestCase):
                 replay.extra_inventory(changed, {}, self.pin, self.hashes, (kit, receipt))
         for helper, reject in [('14359d70d8150e165084fd8a021386f624197dfaee1b618a558701d0e6bfbca9', queued),
                                ('2941e02cdf0630baa1fdef917dc8b8a42f74c81a69a3d05fa781ea94c56586e2', commit),
+                               ('d59da62004fef1d5a94d7eb2a173e373e9f4909ad33ba3d362537989e67bc372', mapping),
                                ('0'*64, True)]:
             old = deepcopy(inputs)
             old['files']['upload_new_in_place.py'] = helper
@@ -298,7 +372,7 @@ class ExtraSnapshots(unittest.TestCase):
                       sha256={k: v for k, v in self.hashes.items() if k.endswith('.exe')})
         desktop = dict(fs='NTFS', label='IFWDesktop', user='ifw-ui', administrator=False, session=1,
                        explorer=1, preparationMediumAbsent=True, logonCleanup=True)
-        if self.pin['revision'] in (ntfs.QUEUED_EDIT, ntfs.COMMIT_EDIT):
+        if self.pin['revision'] in (ntfs.QUEUED_EDIT, ntfs.COMMIT_EDIT, ntfs.MAPPING_EDIT):
             with self.assertRaisesRegex(ValueError, 'queued uploadNew'):
                 install.validate_result(inputs, desktop, report)
             report['heldEdits'] = held_receipt(self.hashes[ntfs.WORKER])
@@ -312,7 +386,7 @@ class ExtraSnapshots(unittest.TestCase):
         else:
             with self.assertRaisesRegex(ValueError, 'Unexpected queued'):
                 install.validate_result(inputs, desktop, dict(report, heldEdits=held_receipt(self.hashes[ntfs.WORKER])))
-        if self.pin['revision'] == ntfs.COMMIT_EDIT:
+        if self.pin['revision'] in (ntfs.COMMIT_EDIT, ntfs.MAPPING_EDIT):
             with self.assertRaisesRegex(ValueError, 'SQLite commit'):
                 install.validate_result(inputs, desktop, report)
             with self.assertRaisesRegex(ValueError, 'SQLite commit'):
@@ -321,6 +395,15 @@ class ExtraSnapshots(unittest.TestCase):
         else:
             with self.assertRaisesRegex(ValueError, 'Unexpected SQLite commit'):
                 install.validate_result(inputs, desktop, dict(report, commitEdits=commit_receipt(self.hashes[ntfs.WORKER])))
+        if self.pin['revision'] == ntfs.MAPPING_EDIT:
+            with self.assertRaisesRegex(ValueError, 'mapping edits'):
+                install.validate_result(inputs, desktop, report)
+            with self.assertRaisesRegex(ValueError, 'mapping edits'):
+                install.validate_result(inputs, desktop, dict(report, mappingEdits=mapping_receipt('0'*64)))
+            report['mappingEdits'] = mapping_receipt(self.hashes[ntfs.WORKER])
+        else:
+            with self.assertRaisesRegex(ValueError, 'Unexpected uploadNew mapping'):
+                install.validate_result(inputs, desktop, dict(report, mappingEdits=mapping_receipt(self.hashes[ntfs.WORKER])))
         raw = self.root/'native-ntfs-upload-new-in-place.json'
         install.write_json(raw, report)
         install.write_json(self.root/'result.json', report)

@@ -303,7 +303,8 @@ the RDP display test and SMB setup also require separate installations.
 
 ### Additional offline and Immich tests from a cold snapshot
 
-For [38ed921d](../../../../docs/rust/local-38ed921d.md#windows-x64-portable-inputs)
+For [0e273981](../../../../docs/rust/local-0e273981.md#windows-portable-checks),
+[38ed921d](../../../../docs/rust/local-38ed921d.md#windows-x64-portable-inputs)
 and the [earlier portable builds](../../../../docs/rust/local-20c5c34d.md#checks-at-107e3955),
 use the matching `windows-package.json` and both images
 from the repeated x64 ZIP. Add `session-end` before `pipe-loss` and
@@ -313,7 +314,8 @@ local diagnostic directory. Select `IFW_QA_DEVICE_COMPILER_SHA256` by revision.
 
 | Revision | Diagnostic receipt SHA-256 |
 | --- | --- |
-| `38ed921d` | `f0fd346b74653809cc70811414edd3bbdb1077a03d11827ac32cef26e34b4cdd` |
+| `0e273981` | `730c9c8c2be4fefd22de416d5b94bc1ee60974d942de34f192ce55e4b609303a` |
+| `38ed921d` (historical control) | `f0fd346b74653809cc70811414edd3bbdb1077a03d11827ac32cef26e34b4cdd` |
 | `107e3955` (historical control) | `f01d86cd49cf51ebcb178a670afc0d7090b3058718bafca8ec758655e619bca8` |
 | `20c5c34d` (historical control) | `38724ce9a03558fa8143e8949427072d5d7a02a38b1758000a92864af9f764fa` |
 
@@ -2076,6 +2078,15 @@ The unchanged control sends one original in total. The live watcher
 sends the edit before Stop. Each other edit uploads once on the
 first scan after Stop. Check the mapped asset ID immediately after
 Stop and on both scans. No second scan may upload a file.
+
+At `0e273981` require both earlier sets and the four
+[mapping trials](../../prototype/upload_new_mapping_edits.py) in `mappingEdits`.
+Release the SQLite lock before Stop in one trial and after Stop in the
+other. Both must upload the edit before retrying the refused photo.
+With an overlapping album, the first scan must assign only the edited
+asset. After a final refusal and a busy lookup, the original watcher
+must send the edit before Stop. Check both restart scans and require
+one native NTFS watch in each trial.
 
 Add `--service-profile-guards` to either Rust command to exercise the ordinary
 first launch before import, refusal with the default window open or login

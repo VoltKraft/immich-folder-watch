@@ -1318,8 +1318,11 @@ upload and the saved log from that session.
   group only trials with identical pre-login installation steps.
   The [mixed batch](tools/rust-qa/windows-local/desktop-connection/README.md#additional-offline-and-immich-tests-from-a-cold-snapshot)
   checks the separate local graphics diagnostic against its original
-  compiler and editor before device recovery at `38ed921d` or the
-  historical controls `107e3955` and `20c5c34d`. The batch
+  compiler and editor before device recovery at `0e273981` or the
+  historical controls `38ed921d`, `107e3955` and `20c5c34d`. For
+  [busy mapping reads](tools/rust-qa/prototype/upload_new_mapping_edits.py),
+  check both lock release times, the overlapping album and a live
+  retry after the last refusal on Linux and NTFS. The batch
   also supports [editor pipe loss](tools/rust-qa/windows-local/desktop-connection/README.md#loss-of-the-editor-during-upload-on-windows),
   an unchanged NTFS download and startup without a tray. Compare the
   [four exit cases](tools/rust-qa/prototype/editor-disconnect.md) on both

@@ -94,6 +94,11 @@ class SessionEnd(unittest.TestCase):
         self.assertIn(candidate.LOCAL_RECOVERY, pins)
         self.assertIn(candidate.QUEUED_EDIT, pins)
         self.assertIn(candidate.COMMIT_EDIT, pins)
+        self.assertIn(candidate.MAPPING_EDIT, pins)
+        for name in candidate.MAPPING_PAIR:
+            with self.subTest(mixed_mapping=name), self.assertRaises(ValueError):
+                trial.check_package(candidate.MAPPING_EDIT, candidate.MAPPING_PACKAGE,
+                                    {**candidate.MAPPING_PAIR, name: candidate.COMMIT_PAIR[name]})
         for name in candidate.COMMIT_PAIR:
             with self.subTest(mixed_commit=name), self.assertRaises(ValueError):
                 trial.check_package(candidate.COMMIT_EDIT, candidate.COMMIT_PACKAGE,

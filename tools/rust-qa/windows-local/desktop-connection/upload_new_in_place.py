@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import runpy
 import shutil
 import subprocess
@@ -23,13 +24,14 @@ MSI_INVENTORY = 'e76b89282d1d2eb9ff0fb9bc9aca08925d6d274961545cb4884107a8f253d1e
 OBSERVER_INVENTORY = 'add6c1dcc13413eef9b146d4a0a4941788a3740b8131ab9c9786173bd9a8869d'
 QUEUED_EDIT = '107e3955b6c62560ca9f5c94031367e427d46303'
 COMMIT_EDIT = '38ed921dfec50b5d487bc96c90ce2124aba99f7a'
+MAPPING_EDIT = '0e2739813656741a71b6a1222638ae322f29e89a'
 HELD_SCRIPTS = ('upload_new_held_edits.py', 'upload_new_stop.py', 'upload_new_final_inventory.py', 'worker_flow.py')
+COMMIT_SCRIPTS = HELD_SCRIPTS + ('upload_new_commit_edits.py',)
+MAPPING_SCRIPTS = COMMIT_SCRIPTS + ('upload_new_mapping_edits.py',)
 
 
 def edit_scripts(revision):
-    if revision == COMMIT_EDIT:
-        return HELD_SCRIPTS + ('upload_new_commit_edits.py',)
-    return HELD_SCRIPTS if revision == QUEUED_EDIT else ()
+    return {QUEUED_EDIT: HELD_SCRIPTS, COMMIT_EDIT: COMMIT_SCRIPTS, MAPPING_EDIT: MAPPING_SCRIPTS}.get(revision, ())
 
 
 def digest(path):
@@ -120,6 +122,62 @@ def verify_commit_edits(observed, worker_sha):
         raise ValueError(error)
 
 
+def verify_mapping_edits(observed, worker_sha):
+    """Reconstruct the busy lookup, album selection and live retry on the host."""
+    error = 'Missing or inconsistent uploadNew mapping edits on NTFS.'
+    expected = dict(workerSha256=worker_sha, cases={})
+    ids = {body: hashlib.sha256(body.encode('ascii')).hexdigest() for body in ('prev', 'edit', 'gate')}
+
+    def row(actual, body, album=''):
+        # Windows can preserve a different spelling of the same ASCII filename.
+        path, _, _, _, _, _, stamp = actual
+        name, index = ('gate.jpg', 2) if body == 'gate' else ('live.jpg', 1)
+        if (not isinstance(path, str) or not path.isascii() or path.lower() != name
+                or not isinstance(stamp, str) or not re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{7}\+00:00', stamp)):
+            raise ValueError(error)
+        return [path, ids[body], 0, 0, album, index, stamp]
+
+    for case in ('locked', 'locked-stop', 'album', 'rejected-live'):
+        record = dict(passed=True, nativeWatchSources=1, periodicOnlySources=0, stopExit=0)
+        expected['cases'][case] = record
+        try:
+            data = observed['cases'][case]
+            first, second = data['scans']
+            if case == 'rejected-live':
+                edited = [row(data['beforeStop'][0], 'edit')]
+                received = [[503, 'sent'], [201, 'edit']]
+                record.update(barrier=dict(rejectedStatus=503, mappingBusy=True, pending=1),
+                              staleReports=0, receivedBeforeStop=received, received=received,
+                              beforeStop=edited, afterStop=edited,
+                              scans=[dict(uploaded=0, mappings=edited, assignments=[]) for _ in range(2)])
+                continue
+            previous = [row(data['previous'][0], 'prev')]
+            record.update(previous=previous, afterStop=previous, afterSave=previous)
+            if case == 'album':
+                # The second source can refresh album metadata. Only the edit may be assigned.
+                assignment = [['one', ids['edit']]]
+                repeat = len(second['assignments'])
+                album = second['mappings'][0][4]
+                if repeat not in (1, 2) or album not in ('', 'A'):
+                    raise ValueError(error)
+                record.update(barrier=None, received=[[201, 'prev'], [201, 'sent'], [201, 'edit']],
+                              scans=[dict(uploaded=1, mappings=[row(first['mappings'][0], 'edit', 'A')],
+                                          assignments=assignment),
+                                     dict(uploaded=0, mappings=[row(second['mappings'][0], 'edit', album)],
+                                          assignments=assignment * repeat)])
+            else:
+                gate, live = first['mappings']
+                edited = [row(gate, 'gate'), row(live, 'edit')]
+                record.update(barrier=dict(processed=2, failed=2, gateStatus=503, mappingBusy=True,
+                                           lockedThroughStop=case == 'locked-stop'),
+                              received=[[201, 'prev'], [503, 'gate'], [201, 'edit'], [201, 'gate']],
+                              scans=[dict(uploaded=n, mappings=edited, assignments=[]) for n in (2, 0)])
+        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            raise ValueError(error) from exc
+    if json.dumps(observed, sort_keys=True) != json.dumps(expected, sort_keys=True):
+        raise ValueError(error)
+
+
 def verify(inputs, report, qa):
     expected = inputs['ntfsInputs']
     if (report['portable'] != expected['portable'] or report['msiInputs'] != expected['msiInputs']
@@ -153,14 +211,18 @@ def verify(inputs, report, qa):
             raise ValueError(f'{side} returned unexpected uploads or SQLite history across restart.')
     if report['sameAdmissions'] is not True or report['shipping']['admitted'] != report['rust']['admitted']:
         raise ValueError('The MSI and portable workers admitted different files. Both native observations were saved.')
-    if inputs['revision'] in (QUEUED_EDIT, COMMIT_EDIT):
+    if inputs['revision'] in (QUEUED_EDIT, COMMIT_EDIT, MAPPING_EDIT):
         verify_held_edits(report.get('heldEdits'), expected['portable']['workerSha256'])
     elif 'heldEdits' in report:
         raise ValueError('Unexpected queued edit observation for an earlier worker.')
-    if inputs['revision'] == COMMIT_EDIT:
+    if inputs['revision'] in (COMMIT_EDIT, MAPPING_EDIT):
         verify_commit_edits(report.get('commitEdits'), expected['portable']['workerSha256'])
     elif 'commitEdits' in report:
         raise ValueError('Unexpected SQLite commit edit observation for an earlier worker.')
+    if inputs['revision'] == MAPPING_EDIT:
+        verify_mapping_edits(report.get('mappingEdits'), expected['portable']['workerSha256'])
+    elif 'mappingEdits' in report:
+        raise ValueError('Unexpected uploadNew mapping edit observation for an earlier worker.')
 
 
 def main():
@@ -195,7 +257,8 @@ def main():
                     result[side] = dict(error=traceback.format_exc()[-3000:])
             result['sameAdmissions'] = (all('admitted' in result[side] for side in ('shipping', 'rust'))
                                         and result['shipping']['admitted'] == result['rust']['admitted'])
-        for field, helper in (('heldEdits', 'upload_new_held_edits.py'), ('commitEdits', 'upload_new_commit_edits.py')):
+        for field, helper in (('heldEdits', 'upload_new_held_edits.py'), ('commitEdits', 'upload_new_commit_edits.py'),
+                              ('mappingEdits', 'upload_new_mapping_edits.py')):
             if helper not in edit_scripts(portable['revision']):
                 continue
             try:
