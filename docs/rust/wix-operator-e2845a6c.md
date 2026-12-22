@@ -163,6 +163,12 @@ project. That package does not deliver the modified compiler sources
 or demonstrate access to the actual build tools. Record the separate
 provision of each required input.
 
+The [two-download recipe test](candidate-project-receipts.md#two-download-windows-x64-reconstruction)
+checks the generator and license references for current producers.
+Record the separate source retrieval, actual editable files, successful
+native rebuild and period of access for the ordinary recipient. Keep
+source delivery receipts separate from installer checksums.
+
 The [private candidate rehearsal](wix-candidate-rebuild.md) at
 `0ac609db` recovered the same editable source tree from public Git
 texts and from the operator TAR. It also checked the actual generator,

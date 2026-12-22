@@ -299,6 +299,12 @@ checks the x64 MSVC import library and both windows-rs texts before
 packaging. Keep the startup objects, host license and SDK under separate
 review. Check historical access against the original ZIPs.
 
+For a new MSVC Notebook use the [two native link maps](notebook-downloads.md#check-native-notebook-startup-objects)
+to identify startup object candidates in the selected libraries. Retain
+the two clean build records and resolve any name collisions and unmapped
+contributions before deciding which grant is needed. This pending check
+cannot establish the contents or permissions of earlier downloads.
+
 ### Replacement check for Job Notebook
 
 The [separate Windows Notebook trial](windows-notebook-e2845a6c.md)

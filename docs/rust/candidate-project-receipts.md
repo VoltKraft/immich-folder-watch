@@ -435,13 +435,27 @@ Check [Microsoft rights](microsoft-operator-e2845a6c.md) and
 [WiX coverage](wix-operator-e2845a6c.md#evidence-only-the-operator-can-supply)
 for the actual operator and dates.
 
+The observer now regenerates each installer SPDX document from the
+committed project, build, installed inventory, guard, portable notices
+and application evidence. Require byte equality including license fields,
+relationships, external reference and verification code. This check uses
+the reported cabinet layout. Keep the independent extraction and
+[database comparison](msi-decisions-e2845a6c.md#repeat-the-successor-link-and-database-comparisons).
+Both original companions at `e2845a6c` matched on December 22. On each
+target both Python versions rejected a substituted package license,
+removed file list, missing external reference, changed portable document
+and modified application evidence. Preserve the original open conclusions
+and record later decisions separately.
+
 ### Check the WiX source directions
 
-With `DIRECTIONS_FORMAT = 2` in the committed producer, both installer
+With format 2 or 3 in the committed producer, both installer
 stages on both targets must identify the WiX revision, recipes, modified
 generator, complete MS-RL and the separate MIT text for SimpleJson.
 The reader checks the 52-file recipe list and the additional source
-preparation script against the product tree. Five earlier producers keep
+preparation script against the product tree. Format 3 adds the
+[two-download procedure](#two-download-windows-x64-reconstruction)
+to x64. The reader retains format 2 for `56dae546`. Five earlier producers keep
 their original directions. Never retrofit a downloaded ZIP.
 
 In a clean guest run the [Git acquisition and disconnected text preparation](wix-candidate-rebuild.md#prepare-a-clean-project-and-editable-sources)
@@ -490,6 +504,80 @@ Follow [both source obligations](wix-operator-e2845a6c.md#two-different-source-o
 for any authorized transfer. The MS-RL condition depends on the code
 in each file. Merely running the compiler does not demonstrate that
 an installer contains WiX code.
+
+### Two-download Windows x64 reconstruction
+
+**Pending with real new downloads and an independent recipient.** An
+ordinary recipient can compare the x64 installer recipe without the
+producer's reports, intermediate payloads, support ZIP or compiler kit.
+The operator still needs the [full import](#verify-a-new-private-candidate)
+for all four targets. Keep the two procedures and reports separate.
+
+1. Use your own authorized account and empty profile. Authenticate the
+   product commit, Windows workflow and attempt, and the complete raw
+   13-entry Windows listing through an independent channel. Record
+   its SHA-256, download times, permissions, failures and any replacement
+   route privately. Keep both original ZIPs under their exact names,
+   `windows-project-sources-<revision>.zip` and
+   `private-rust-msi-x64-<revision>.zip`. Compare the directions beside
+   the MSI with the available downloads while access is live. The reader
+   accepts preserved expired records for forensic comparisons.
+2. On Linux x64 use a trusted full-history observer containing the product
+   commit, Git, Bash and Python 3.13. Use a separate clean product tree
+   from that authenticated commit to [build the portable ZIP](recipient-outputs.md#reassemble-windows-x64-on-linux)
+   with `extra=()` and [both support DLLs](recipient-outputs.md#rebuild-the-two-installer-dlls).
+   Obtain pinned dependencies independently. Retain the build reports.
+   Run the comparison disconnected in the observer root. Set `revision`
+   to the full product commit, `windows` to the listing path,
+   `listing_sha256` to its separately trusted lowercase digest,
+   `archives` to the two-ZIP directory and `work` to the build area.
+
+```bash
+set -euo pipefail
+umask 077
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_NO_REPLACE_OBJECTS=1
+area=$(mktemp -d)
+qa=tools/rust-qa/prototype/offline
+python3.13 -IB "$qa/recipient_installer.py" "$revision" "$windows" "$archives" \
+    "$work/out/local-inputs" "$area/x64" --listing-sha256 "$listing_sha256" > "$area/report.sha256"
+(cd "$area/x64" && sha256sum --strict -c ../report.sha256 && sha256sum project.pack build.json)
+cp -R "$work/out/local-inputs" "$area/x64/"
+```
+
+The [reader](../../tools/rust-qa/prototype/offline/recipient_installer.py)
+verifies the listing identities, order and expiry bounds for the two
+downloads, restores the six project files, checks the committed license,
+build number, SDK, host and source references and regenerates the installer
+SPDX using the locally built portable ZIP and guard. Preserve the report
+digest separately. Expect `scope=windows-x64-installer-only` and
+`fullCandidateVerified=false`. No intermediate ZIP hash is implied.
+
+3. Take a fresh copy of `$area/x64` to a disconnected guest. Authenticate
+   the revision and report digest separately. Follow the
+   [single-commit recipe](#offline-x64-comparison) and then the
+   [licensed Windows procedure](#disconnected-windows-x64-binding)
+   using **installer-inputs.json** in every place those commands read
+   `projects.json`. Always select `--local-inputs`. Require all five local
+   hashes, the version and package code. The native run must also match
+   both MSI links to the original. For the [returned record](recipient-outputs.md#verify-the-returned-windows-binding)
+   use the same limited report and omit Linux options. Expect
+   `allFiveFilesMatched=false` for this Windows-only comparison.
+4. Document actual [source provision](source-duties-e2845a6c.md#check-the-route-available-to-the-recipient),
+   including all required editable inputs and tools, and [WiX materials](wix-operator-e2845a6c.md#two-different-source-obligations)
+   separately. The two ZIPs alone omit dependencies and the edited SDK
+   source tree. Check the complete MS-RL and retained notices for supplied
+   WiX code. Keep Microsoft tools on authorized systems. Review each
+   [host and runtime grant](microsoft-operator-e2845a6c.md#hosted-use-and-local-reproduction)
+   before a transfer. A matching recipe cannot establish access, operator
+   coverage, distribution permission or the identity of the builder.
+
+**December 22 control.** Two synthetic Actions ZIPs for `440cff1e`
+used the actual six project files, rebuilt portable and support files,
+historical SDK and host records, synthetic cabinet IDs, an inert MSI
+placeholder and a synthetic listing. Python 3.12 and 3.13 returned
+identical reports. A clean one-commit checkout matched all five local
+inputs, version `0.2.2740` and the package code offline. No Windows
+binding, installation, new private candidate or third-party trial ran.
 
 ### Check the x64 recipe
 

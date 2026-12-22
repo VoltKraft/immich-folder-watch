@@ -34,7 +34,9 @@ class CompilerEvidence(unittest.TestCase):
             self.assertEqual(msi.source_format(revision), 1)
             git.assert_called_once_with('cat-file', 'blob', revision + ':tools/rust-qa/prototype/offline/candidate_msi_source.py')
             git.return_value = Path(msi.__file__).read_bytes()
-            self.assertEqual(msi.source_format(revision), 2)
+            self.assertEqual(msi.source_format(revision), 3)
+            with patch.object(msi, 'digest', return_value='72b1c5db7ec267732fef1cf58ca32b948e46539faae1951f425deb313d533cd0'):
+                self.assertEqual(msi.source_format(revision), 2)
             git.return_value = b'DIRECTIONS_FORMAT = 20\n'
             with self.assertRaisesRegex(ValueError, 'directions format'):
                 msi.source_format(revision)
@@ -64,6 +66,14 @@ class InstallerDirections(unittest.TestCase):
         self.workflow = self.enterContext(patch('candidate_receipt.workflow', return_value=b''))
         self.format = self.enterContext(patch.object(msi, 'source_format', return_value=1))
         checks, offline = msi.sdk_checks()
+        self.terms, self.generator = self.enterContext(msi.spdx_modules())
+        self.enterContext(patch.object(self.generator, 'project_evidence', side_effect=self.evidence))
+        import application_licenses
+        self.originals = {}
+        self.enterContext(patch.object(self.generator, 'portable_members',
+                                       side_effect=lambda image, facts: ({}, self.originals[image.read_bytes()][0])))
+        self.enterContext(patch.object(application_licenses, 'inspect',
+                                       side_effect=lambda image, *_: self.originals[image.read_bytes()][1]))
         self.sdk = checks.candidate.PRIVATE_SDK
         self.binder = dict(host='x64', compilerSha256=checks.sdk.binding.BINDER,
                            sourceSha256=checks.sdk.WIX_SOURCE, creator=checks.sdk.binding.CREATOR,
@@ -119,13 +129,20 @@ class InstallerDirections(unittest.TestCase):
         (directory / 'host.json').write_bytes(encoded(self.host))
         return directory
 
+    def evidence(self, facts, files, event):
+        return dict(revision=facts['revision'], messageSourceSha256=event['source']['sha256'],
+                    messageDllSha256=event['dll']['sha256'], reviewedResource=True, reviewedSource=True,
+                    documentCopyright='synthetic', documentGrant='test permission',
+                    documentSha256={n: files[n]['sha256'] for n in self.generator.DOCUMENT_LICENSES})
+
     def artifacts(self, arch, directory):
         path = directory / 'build.json'
         facts = json.loads(path.read_bytes())
         target = ('x86_64' if arch == 'x64' else 'aarch64') + '-pc-windows-'
         name = 'immich-folder-watch-windows-' + arch
         image, guard, event = name.encode(), b'guard', b'event'
-        files = {'LICENSE': msi.digest(b'project terms\n'), 'SHA256SUMS': msi.digest(b'sums')}
+        files = {k: msi.digest(k.encode()) for k in self.terms.INSTALLED - {msi.MESSAGE}}
+        files['LICENSE'] = msi.digest(b'project terms\n')
         native = dict(revision=self.revision, target=target + 'msvc')
         resource = dict(**native, dll=dict(name=msi.MESSAGE, sha256=msi.digest(event)),
                         source=dict(sha256=msi.digest(b'messages')))
@@ -142,19 +159,29 @@ class InstallerDirections(unittest.TestCase):
         if arch == 'x64':
             payload['windows-package.json'] = encoded(dict(
                 revision=self.revision, packageSha256=msi.digest(image), repeatSha256=msi.digest(image),
-                entries={'LICENSE': files['LICENSE']}))
+                entries={k: v for k, v in files.items() if k != 'SHA256SUMS'}))
         installed = files | {msi.MESSAGE: msi.digest(event)}
+        rows = {k: dict(sha256=v, sha1=self.generator.spdx_sha1(k.encode()), cabinetId=k, directory='test')
+                for k, v in installed.items()}
+        project = self.evidence(facts, rows, resource)
+        apps = {k: v for k, v in files.items() if k not in self.generator.DOCUMENT_LICENSES}
+        project['applications'] = dict(sha256=apps)
         inventory = dict(revision=self.revision, msiSha256=facts['sha256'], portableSha256=msi.digest(image),
-                         installed={k: dict(sha256=v) for k, v in installed.items()},
+                         installed=rows, projectLicenseEvidence=project,
                          installerAction=dict(sha256=msi.digest(guard), sourceCommit=self.revision,
+                                              license=self.generator.PROJECT_LICENSE,
                                               receiptSha256=msi.digest(encoded(receipt))))
-        installer = dict(name=name + '-msi', versionInfo=facts['version'],
-                         checksums=[dict(algorithm='SHA256', checksumValue=facts['sha256'])])
-        companion = {'inventory.json': encoded(inventory), 'installer.spdx.json': encoded(dict(packages=[installer])),
-                     'portable.spdx.json': encoded(dict(packages=[dict(name=name, versionInfo=self.revision)])),
+        portable = encoded(dict(creationInfo=dict(created='2026-01-01T00:00:00Z',
+                                                  creators=['Tool: immich-folder-watch-portable-sbom']),
+                                documentDescribes=['SPDXRef-PortablePackage'], documentNamespace='urn:test:' + arch,
+                                packages=[dict(name=name, versionInfo=self.revision)]))
+        self.originals[image] = portable, project['applications']
+        companion = {'inventory.json': encoded(inventory), 'portable.spdx.json': portable,
                      'project/message-compiler.json': encoded(resource), 'project/Messages.mc': b'messages',
                      'project/process-guard.json': encoded(receipt), 'project/process_guard.py': b'builder',
                      'project/process_guard.rs': b'source'}
+        installer = self.generator.spdx_document(facts, rows, guard, portable, b'messages', companion, project)
+        companion['installer.spdx.json'] = (json.dumps(installer, indent=2, sort_keys=True) + '\n').encode()
         return payload, companion
 
     def downloads(self, *, change=None, bad_manifest=False, link=None, mutate=None):
@@ -360,6 +387,47 @@ class InstallerDirections(unittest.TestCase):
             self.downloads(mutate=change)
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, error):
                 self.check()
+
+    def test_reject_rewritten_installer_spdx_with_refreshed_manifest(self):
+        for target in msi.LABELS:
+            for alter in (lambda d: d['packages'][0].update(licenseConcluded='MIT'),
+                          lambda d: d['files'][0].update(licenseConcluded='NONE'),
+                          lambda d: d['files'].pop(),
+                          lambda d: d['relationships'].pop(),
+                          lambda d: d['externalDocumentRefs'].clear(),
+                          lambda d: d['hasExtractedLicensingInfos'].clear()):
+                def change(arch, payload, companion):
+                    if arch == target:
+                        name = 'installer.spdx.json'
+                        doc = json.loads(companion[name])
+                        alter(doc)
+                        companion[name] = (json.dumps(doc, indent=2, sort_keys=True) + '\n').encode()
+
+                self.downloads(mutate=change)
+                with self.subTest(arch=target, alter=alter), self.assertRaisesRegex(ValueError, 'SPDX'):
+                    self.check()
+
+    def test_reject_changed_portable_and_application_evidence(self):
+        for target in ('portable', 'applications'):
+            def change(arch, payload, companion):
+                if target == 'portable':
+                    companion['portable.spdx.json'] += b' '
+                else:
+                    report = json.loads(companion['inventory.json'])
+                    report['projectLicenseEvidence']['applications']['other'] = True
+                    companion['inventory.json'] = encoded(report)
+            self.downloads(mutate=change)
+            with self.subTest(target=target), self.assertRaisesRegex(ValueError, 'portable SPDX|license evidence'):
+                self.check()
+
+    def test_reject_changed_license_evidence_with_intact_spdx(self):
+        def change(arch, payload, companion):
+            report = json.loads(companion['inventory.json'])
+            report['projectLicenseEvidence']['documentGrant'] = 'other'
+            companion['inventory.json'] = encoded(report)
+        self.downloads(mutate=change)
+        with self.assertRaisesRegex(ValueError, 'license evidence'):
+            self.check()
 
     def test_reject_changed_receipt_before_inventory(self):
         root = self.inputs('arm64')

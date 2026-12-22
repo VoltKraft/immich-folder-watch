@@ -1,5 +1,9 @@
 # Private x64 candidate checks
 
+Use the [two original x64 downloads](candidate-project-receipts.md#two-download-windows-x64-reconstruction)
+for a separate recipient test. Repeat the [Notebook startup comparison](notebook-downloads.md#check-native-notebook-startup-objects)
+on the licensed Windows VM. Neither replaces the full operator import.
+
 **Pending on both native systems.** Start with the [new product
 requirements](recovery-9694c2ee.md). Keep revision-specific commands
 and digests below with their original controls. Use observer `d4606e35` or a

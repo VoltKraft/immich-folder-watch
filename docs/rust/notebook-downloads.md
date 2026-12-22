@@ -191,12 +191,51 @@ Record account scope, access dates, terms, failures and any replacement
 access privately. A time-limited link or a successful producer test
 cannot establish continuous availability. Follow the [Windows import](../../tools/rust-qa/prototype/offline/candidate-project.md)
 and [native rebuild](../../tools/rust-qa/desktop-consumer/README.md#repeat-the-windows-compiler-check)
-in two clean directories. Preserve both compiler records and link maps.
+in two clean directories. Preserve both compiler records and the
+[private link maps](#check-native-notebook-startup-objects).
 Check the loaded VC runtime on the licensed Windows x64 VM. On Linux
 repeat the [rebuild and relink](notebook-recipient-e2845a6c.md#rebuild-and-relink)
 on the frozen revision only. Use the actual new commit and fresh hashes
 for a new trial. Run the [native checks](candidate-checks.md) with
 synthetic media and separate empty profiles. These steps remain open.
+
+### Check native Notebook startup objects
+
+**Pending on licensed Windows x64.** The ordinary MSVC compiler
+receipt records tool versions and imports. For each clean checkout
+above, keep the same PowerShell session and assessment cache. Use a
+revision containing the [local comparison](../../tools/rust-qa/gui/notebook_maps.py).
+After the ordinary build, disconnect networking. Set `$report` to the
+authenticated `notebooks.json` path and `$out` to a new short private
+directory outside the checkout, different for each run. Record the
+`LIB` search order privately. Keep raw paths, maps and compiler inputs
+off the upload route.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$original = (Get-Content -LiteralPath $report -Raw | ConvertFrom-Json).windows
+python -IB tools/rust-qa/gui/notebook_maps.py $original.executableSha256 $out
+if ($LASTEXITCODE) { throw 'Notebook map comparison failed' }
+$review = Get-Content -LiteralPath (Join-Path $out 'review.json') -Raw | ConvertFrom-Json
+$review.objects
+```
+
+The extra Cargo build passes both map options only to the final binary.
+Require the original executable digest, ordinary local compiler units,
+registry and tool metadata. Compare `review.json` across the two builds,
+including `objects`. Raw map hashes may reflect local paths. Investigate
+differences, unassigned sections and duplicate candidates using the
+original `symbols.map` and `sections.map`. The comparison groups nonempty
+`.obj` sections by basename and matches symbol library names to installed
+`.lib` members by name. `libIndex` is zero-based among nonempty `LIB`
+directories. A single candidate is still a lead. Unnamed symbols, duplicate
+basenames and imports can prevent definitive attribution. Check exact
+members and the [applicable grants](microsoft-operator-e2845a6c.md#windows-test-files)
+separately. Never use a mismatched build to resolve startup rights.
+
+The Linux control used two synthetic COFF objects, one inside a test
+library. The pinned Rust linker emitted both maps and the member digest
+matched. No Windows build, program execution or redistribution occurred.
 
 ## Rebuild the Windows notices independently
 

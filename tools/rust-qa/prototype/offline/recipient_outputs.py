@@ -10,6 +10,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[4]
+INSTALLER_ONLY = 'windows-x64-installer-only'
 TAR = 'portable/immich-folder-watch-linux-x64.tar.gz'
 BUNDLE = 'flatpak/immich-folder-watch.flatpak'
 BUILD = 'flatpak/build.json'
@@ -67,6 +68,10 @@ def compare(revision, report, report_sha256, linux=None, portable=None, linked=N
     products, receipts = {}, {}
     result = dict(revision=revision, tree=data['tree'], reportSha256=report_sha256, products=products,
                   receipts=receipts, independentRecipientVerified=False, accessVerified=False, distributionApproved=False)
+    if 'scope' in data:
+        require(data['scope'] == INSTALLER_ONLY and data.get('fullCandidateVerified') is False and not linux,
+                'Expected a Windows x64 installer comparison only')
+        result.update(scope=INSTALLER_ONLY, fullCandidateVerified=False)
     if portable or linked:
         row = data.get('installers', {}).get('x64', {})
         require('portableSha256' in row, 'Repeat the current private import with the updated reader')
@@ -105,8 +110,8 @@ def compare(revision, report, report_sha256, linux=None, portable=None, linked=N
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('revision')
-    parser.add_argument('report', type=Path, help='projects.json from the full verified candidate import')
-    parser.add_argument('--report-sha256', required=True, help='Separately authenticated projects.json SHA-256')
+    parser.add_argument('report', type=Path, help='projects.json or x64-only installer-inputs.json')
+    parser.add_argument('--report-sha256', required=True, help='Separately authenticated report SHA-256')
     parser.add_argument('--linux', type=Path, help='Linux results root with portable/ and flatpak/')
     parser.add_argument('--portable', type=Path, help='Inner Windows portable ZIP')
     parser.add_argument('--linked', type=Path, help='Directory with prototype.msi and build.json')

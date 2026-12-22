@@ -1,5 +1,30 @@
 # Project Status
 
+## Installer license evidence and x64 recipient recipe
+
+On December 22 the observer based on `56dae546` regenerated both
+[original MSI inventories](rust/candidate-project-receipts.md#verify-both-msi-downloads-and-the-x64-recipe)
+at `e2845a6c`. The previous import accepted a changed installer license
+even with the original programs. Both Python versions now reject five
+different changes on each architecture. The [two-download control](rust/candidate-project-receipts.md#two-download-windows-x64-reconstruction)
+at `440cff1e` reproduced the x64 package code from a single commit and
+five local inputs using a synthetic installer record. The [Notebook
+startup check](rust/notebook-downloads.md#check-native-notebook-startup-objects)
+matched a synthetic COFF library member on Linux.
+
+Private report `IFW-56dae546-installer-comparison.zip` has SHA-256
+`cdfcc866cd1bf28aa4ba415720a927affe259d3f3f8888d2e60f64b16c6dbf42`.
+The 542 focused tests passed. The broader run counted 3,781 tests with
+15 skips. Four pxfm cases passed separately. Eight older Linux and three
+Windows guest inputs remain unavailable.
+
+**Not run** are the new private builds and complete import, independent
+recipient trial, native MSVC maps, licensed Windows SDK and MSI rebuild,
+Windows x64 installation and signed GNOME acceptance. Reconcile the
+[operator records and source provision](rust/recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence)
+for actual transfers. Microsoft and WiX permissions and the three file
+decisions and package decision per new MSI remain open. No release candidate.
+
 ## Windows source and notice comparisons
 
 The [December 22 portable controls](rust/msi-decisions-e2845a6c.md#december-22-portable-controls)
