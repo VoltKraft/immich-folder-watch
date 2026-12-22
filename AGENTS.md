@@ -744,6 +744,11 @@ separate from any redistribution decision.
 For changes to the [private MSI process check](tools/rust-qa/prototype/msi/process-guard.md),
 compare the extracted Binary stream with both native builds. Verify
 refusal during GUI and worker-only operation, then repeat after Quit.
+For a [signed Flatpak update](tools/rust-qa/prototype/flatpak/README.md#authorize-an-installed-x64-successor),
+reproduce the previous helper before proposing a new package.
+When the [installed handover](tools/rust-qa/prototype/shipping-handover/installed_receipt.py)
+stops at the process check, verify both live executable probes and
+the separate profile lock refusal after Quit.
 For changes to the first-import dialog, exercise `--guided-import` with
 the signed Flatpak donor and the guided switch on the local Windows guest.
 Check the source and destination shown before consent, refusal while the old

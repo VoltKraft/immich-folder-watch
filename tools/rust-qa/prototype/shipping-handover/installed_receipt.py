@@ -78,6 +78,38 @@ def signed_origin(result):
                 and row['keyringSha256'] == baseline['keyringSha256'] and row['signingPolicy'] == policy, label)
 
 
+def restore_refusal(result):
+    """Distinguish a live lock refusal from a process guard followed by a separate lock test."""
+    message = refusal(result, 'restoreWhileWatching')
+    lock_message = 'The Flatpak profile is in use. Close its editor and worker before switching.'
+    locked = message in ('The Flatpak profile is in use.', lock_message)
+    if locked and 'restoreLiveEvidence' not in result:
+        # Historical reports have only the live lock refusal.
+        require('separateSharedLockRefusal' not in result, 'incomplete restore evidence')
+        return
+    observed = result.get('restoreLiveEvidence')
+    require(isinstance(observed, dict) and observed.get('markerBusy') is True, 'restore while watching')
+    require('separateSharedLockRefusal' in result and refusal(result, 'separateSharedLockRefusal') == lock_message,
+            'isolated profile lock')
+    if locked:
+        return
+    live = result['sessions'][1]
+    require(live['pid'] != live['workerPid'], 'live watcher identity')
+    probes = observed.get('probes')
+    require(isinstance(probes, list) and len(probes) == 2, 'live image probes')
+    for role, probe in zip(('pid', 'workerPid'), probes):
+        pid = live[role]
+        require(type(pid) is int and pid > 0 and isinstance(probe, dict)
+                and type(probe.get('pid')) is int and type(probe.get('exit')) is int
+                and probe == dict(role=role, pid=pid, exit=1, output='',
+                                  error=f'readlink: /proc/{pid}/exe: Permission denied'), 'live host image')
+    require(message in {
+        f"Cannot verify the executable of a matching process (PID {probe['pid']}). Close any running "
+        "Immich Folder Watch sessions or retry from a host session with access to that process. "
+        "Permission denied (os error 13)" for probe in probes
+    }, 'live process refusal')
+
+
 def desktop_refusals(result, sessions):
     """Bind the late .NET process refusal to the third signed desktop launch."""
     for session in sessions:
@@ -91,7 +123,7 @@ def desktop_refusals(result, sessions):
     require('.net' in late.lower() or f'matching process (PID {pid})' in late
             or ('Permission denied' in late and 'Permission denied' in result['latePredecessor']['hostImageProbe']),
             'late predecessor')
-    require('profile is in use' in refusal(result, 'restoreWhileWatching').lower(), 'restore while watching')
+    restore_refusal(result)
 
 
 def writer_exclusion(result, second):

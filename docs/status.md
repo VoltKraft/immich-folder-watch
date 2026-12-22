@@ -23,6 +23,13 @@ All three native feasibility jobs passed at `0a77dce0`. Windows CodeQL
 passed. Linux still reports two Digest findings. The [graphics repeat](rust/local-20c5c34d.md#graphics-recovery)
 passed six scenarios with loader dispatch after the original observer
 aborted in four trials. The five isolated Immich runs passed.
+Fedora passed live menu repair and background login. The third login
+after logout during an upload sent the late file once. The packaged
+worker recovered after disk pressure and resumed both older upload
+queues. The [signed profile handover](rust/local-20c5c34d.md#signed-profile-handover)
+preserved three and four rows with local helper pins. Both executable
+probes and a separate lock refusal explain the original reader failure.
+The first unprobed result still fails. Formal package approval stays open.
 
 The [queue comparison](rust/operator-inventory.md#december-22-queue-review-at-1623-utc)
 confirmed cancellation of 61 older pending desktop assessments with

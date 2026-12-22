@@ -642,6 +642,16 @@ probe against the request log. The upgrade also checks the signer, interrupted
 deployment and restored writer grant. Preserve incomplete reports and repeat
 the trial in a fresh directory if a required observation is missing.
 
+On hosts that deny access to the running editor's or worker's executable,
+the updater can refuse restoration before it checks the profile lock.
+For that result, require the exact process ID from the second installed
+session and independent permission denials for both executable links
+under the updater's namespace setup. Check that the marker is busy.
+After Quit, hold a separate shared lock on the marker and require the
+specific profile-in-use refusal. This separate control leaves the
+original live refusal intact. Earlier reports still require a live
+profile-in-use refusal.
+
 To check login startup of an imported profile with the `1311dc8c` desktop,
 pass its bundle as `--installed-profile-successor` and add
 `--check-registered-login`. Provide the `d26da4a7` or later compatible

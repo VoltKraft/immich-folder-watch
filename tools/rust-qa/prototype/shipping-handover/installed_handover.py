@@ -214,6 +214,16 @@ def trial(root, profile, launch, predecessor, pins, result):
                     second.refuse_live(result['secondRustPackage'], package, later_package, config, predecessor_commit)
                 refused = helper('--restore-parked-profile', '--original-donor-keep-rust-copy', refuse=True)
                 assert config.is_dir() and files(profile) == parked_files, refused
+                # The helper may refuse before taking the lock. Probe from the same user namespace setup.
+                assert marker_is_busy(config)
+                probes = []
+                for role in ('pid', 'workerPid'):
+                    pid = running[role]
+                    probe = subprocess.run([*ORIGIN_COMMAND[:-2], 'readlink', '-v', f'/proc/{pid}/exe'],
+                                           capture_output=True, text=True, timeout=5)
+                    probes.append(dict(role=role, pid=pid, exit=probe.returncode,
+                                       error=probe.stderr.strip(), output=probe.stdout.strip()))
+                result['restoreLiveEvidence'] = dict(markerBusy=marker_is_busy(config), probes=probes)
                 result['restoreWhileWatching'] = refused
                 with launch(profile, media, installation=alternate, image=old_image) as handle:
                     result['coldSignedSave'] = save_refused(root, handle, empty=True)
@@ -226,6 +236,18 @@ def trial(root, profile, launch, predecessor, pins, result):
                 (root / 'old-visit-finished').touch()
             future.result()
         sessions = json.loads((root / 'installed-gui.json').read_bytes())
+        assert not marker_is_busy(config)
+        # Separate lock-only control with both real processes stopped. The helper is unchanged.
+        fd = os.open(config, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            assert marker_is_busy(config)
+            denied = helper('--restore-parked-profile', '--original-donor-keep-rust-copy', refuse=True)
+            assert denied['exit'] == 1 and 'The Flatpak profile is in use.' in denied['message'], denied
+            assert files(profile) == parked_files and config.is_dir() and marker_is_busy(config)
+            result['separateSharedLockRefusal'] = denied
+        finally:
+            os.close(fd)
         assert not marker_is_busy(config)
         rust_rows = sessions[-1]['rows']
         assert rust_rows['sync_entries'][:-1] == donor_rows['sync_entries'] and peer.uploads == bodies[:2]

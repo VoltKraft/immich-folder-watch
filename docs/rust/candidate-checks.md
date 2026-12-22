@@ -103,7 +103,8 @@ for script in "$w/test_installed_receipt.py" "$w/test_signed_restart.py" \
 done
 ```
 
-Expect 46 tests. Both MSI observers must stop before producing evidence
+Expect 47 tests including the live process and lock comparison.
+Both MSI observers must stop before producing evidence
 when run with `-O`. On GNOME retain `inputs.json` and `result.json`
 for each route. Require the seven origin controls, six successful .NET
 exits, actual refusal reasons and a single final permission probe.

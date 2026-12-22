@@ -331,6 +331,23 @@ class HelperPins(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "already known"):
             pins.proposal(dict(candidate, revision=pins.APPROVED_6860E960), pin)
 
+    def test_reproduce_the_e2845a6c_helper_from_its_original_receipt(self):
+        candidate = dict(
+            revision="e2845a6cfe4b4f342c2170cfa41317ab2933a243",
+            commit="36d76b91576309fd4e709c0d754842abf15066a47c7577555ac3d181da532525",
+            bundleSha256="307239585e618e20ad6657d302e8837bb1495e55fcb9dd705c0526fb10346713",
+            bundleBytes=21_942_192, files={
+                "bin/immich-folder-watch": "269e3df86cfe7b3376d09b3cdfa730ee11d58b339a37037425feeb46797bd53e",
+                "bin/immich-folder-watch-worker": "9b1cef208f68fe0c070483793d03996ea7703dbfba73fc5cb6046068293f679f"})
+        pin = "33452c892a73844b012d4e565f8b6dace97222bf3f5dec8f62c200431a7b4bb8"
+        diff = pins.proposal(candidate, pin)
+        self.assertEqual(pins.build.sha(diff.encode()),
+                         "e73b18f4016c25dd8a6012ac7bfeedb8cac5342d8cdecf03372cebb1256d13f2")
+        for path, text in apply_in_scratch(candidate["revision"], diff).items():
+            self.assertEqual(text.encode(), pins.build.git("show", f"{pins.APPROVED_E2845A6C}:{path}"))
+        with self.assertRaisesRegex(ValueError, "already known"):
+            pins.proposal(dict(candidate, revision=pins.APPROVED_E2845A6C), pin)
+
     def test_updates_preserve_all_earlier_transitions(self):
         for revision, origin, expected in (
                 ("89770be31685d810e66b12843d9d9a5d41d1a5ae", "EB9E9ADB", pins.AFTER_EB9E9ADB),
@@ -344,7 +361,8 @@ class HelperPins(unittest.TestCase):
                 ("c77a5a00379ad3899d7860458a85ad81f07f77d2", "AF03720D", pins.AFTER_AF03720D),
                 ("35097ab0763ca096a4f72f31693caed26507bf6c", "C77A5A00", pins.AFTER_C77A5A00),
                 ("6860e9607a6d1a4e52ca5ead4f8699ad35b927c0", "35097AB0", pins.AFTER_35097AB0),
-                ("e2845a6cfe4b4f342c2170cfa41317ab2933a243", "6860E960", pins.AFTER_6860E960)):
+                ("e2845a6cfe4b4f342c2170cfa41317ab2933a243", "6860E960", pins.AFTER_6860E960),
+                ("20c5c34db724969e0a8f744ecb28a091fcebbca8", "E2845A6C", pins.AFTER_E2845A6C)):
             with self.subTest(revision=revision):
                 originals, previous = pins.reviewed_policy(revision)
                 self.assertEqual(previous, f"QA_{origin}_PROFILE_PACKAGE")

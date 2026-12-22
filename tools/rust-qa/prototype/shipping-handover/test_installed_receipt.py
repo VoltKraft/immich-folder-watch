@@ -177,6 +177,39 @@ class InstalledReports(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     check.verify(inputs, report, False)
 
+    def test_process_guard_needs_both_verified_images_and_an_independent_lock_refusal(self):
+        for upgrade in (False, True):
+            inputs, report = sample(upgrade)
+            result = report['installedProfileCopy']
+            live = result['sessions'][1]
+            probes = [dict(role=role, pid=live[role], exit=1, output='',
+                           error=f"readlink: /proc/{live[role]}/exe: Permission denied")
+                      for role in ('pid', 'workerPid')]
+            result['restoreLiveEvidence'] = dict(markerBusy=True, probes=probes)
+            result['separateSharedLockRefusal'] = dict(
+                exit=1, message='The Flatpak profile is in use. Close its editor and worker before switching.')
+            check.verify(inputs, report, upgrade)
+            refusal = result['restoreWhileWatching']
+            for role in ('pid', 'workerPid'):
+                refusal['message'] = (f"Cannot verify the executable of a matching process (PID {live[role]}). "
+                                      "Close any running Immich Folder Watch sessions or retry from a host session "
+                                      "with access to that process. Permission denied (os error 13)")
+                check.verify(inputs, report, upgrade)
+            for record, changes in (
+                    (result, {'restoreLiveEvidence': None}),
+                    (result['restoreLiveEvidence'], {'markerBusy': False}),
+                    (result['restoreLiveEvidence'], {'probes': probes[:1]}),
+                    (probes[0], {'exit': True}), (probes[1], {'pid': live['pid']}),
+                    (probes[1], {'error': 'Permission denied'}),
+                    (result['separateSharedLockRefusal'], {'message': 'Unrelated error'}),
+                    (result['separateSharedLockRefusal'], {'exit': 0}),
+                    (refusal, {'message': refusal['message'].replace(f"PID {live['workerPid']}", 'PID 999')}),
+                    (refusal, {'message': 'An unrelated profile is in use.'}),
+                    (refusal, {'message': 'Permission denied'})):
+                with self.subTest(upgrade=upgrade, changes=changes), patch.dict(record, changes):
+                    with self.assertRaises(ValueError):
+                        check.verify(inputs, report, upgrade)
+
     def test_last_signed_requests_must_confirm_one_permission_probe(self):
         inputs, report = sample(False)
         for statuses in ([], [200], [400, 400]):

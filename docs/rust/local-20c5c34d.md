@@ -85,6 +85,16 @@ offline tool medium passed a readback of all six archives. Its build
 scripts passed syntax checks. The separate temporary Windows guest is
 for Microsoft downloads only. Keep the installation guest offline.
 
+The download guest returned zero and shut down. Its original volume
+had a dirty flag and inconsistent free space accounting. A separate
+fresh FAT volume passed the filesystem check and a readback of all
+590 files. All 578 package hashes matched their identifiers and versions
+in the downloaded catalog. Five separately obtained VSIX files and the
+bootstrapper matched. The catalog also matched two direct downloads.
+Its size and SHA-256 differed from the channel listing. Only 258 package
+sizes matched the catalog. Keep these discrepancies open and require
+the installer's own offline verification.
+
 ## GNOME x64
 
 The private Wayland desktop passed autostart, tray activation, folder
@@ -105,7 +115,11 @@ profile. Two live refresh trials missed the entry. Only the second
 reported inotify error 28. Keep the fresh-Shell result separate.
 The [isolated live grid preflight](../../tools/rust-qa/prototype/flatpak/menu-guest/README.md#private-x64-package-at-20c5c34d)
 verified the signed Fedora base, two runtime commits, 46,063 extracted
-entries and all 15 observer files. A live guest result is still required.
+entries and all 15 observer files. In the Fedora guest one GNOME 51.2
+Shell retained its watches through install, launch, repair and removal.
+One upload and two original reads passed. Removal cleared the icon and
+kept the profile. The verified report SHA-256 is
+`352a7b53d6c3b9837c836b9f8789f10d83ae7da7de84b956d06b1ceffc6141df`.
 
 The ordinary editor passed startup settings, rapid Close and Open,
 connection history, Japanese composition with upload and restart,
@@ -133,8 +147,57 @@ result is separate from the granted folder comparison.
 The [Fedora login preflights](../../tools/rust-qa/prototype/flatpak/login-guest/README.md#private-x64-package-at-20c5c34d)
 verified the ISO, both runtime exports and the upload fixture before
 boot. All three local checks and 22 end-upload tests passed. Six
-historical comparisons lacked their original packages. Keep both
-login trials open until the guest has completed them.
+historical comparisons initially lacked their original packages.
+All six passed after retrieval and verification. The login trial
+passed across two GDM sessions on GNOME 51.0. The background owner
+uploaded once, survived activation and both original reads matched.
+
+The [held-upload logout trial](../../tools/rust-qa/prototype/flatpak/login-guest/README.md#end-the-session-during-an-upload)
+passed across three GDM sessions with a private loopback peer.
+The worker was still present when the desktop connection closed.
+Before the third login the database contained the mapping for
+`held.png`. On login the watcher uploaded `late.png` exactly once.
+The next scan did no work. Both originals were unchanged. The verified
+report SHA-256 is
+`fd1f2399f41e88d75cd228f42a174958459075740f22dddc15bd9a1dbd449ed6`.
+
+### Worker recovery
+
+The packaged worker passed the connection status, history, deadline
+and Stop checks. Six more checks passed after supplying the missing
+Python fixtures in a fresh container. These covered native watches,
+download order, overlapping sources, album removal, guarded moves and
+deletion beyond the first 256 files. The same worker resumed the saved
+upload queue from both `6860e960` and `e2845a6c` with the extension order
+reversed. Both original GitHub archives, their internal hashes and their
+revision files matched. Three private mount tests passed for a full
+volume, the streaming reserve and recovery from a partial download.
+
+### Signed profile handover
+
+The [helper generator](../../tools/rust-qa/prototype/flatpak/README.md#authorize-an-installed-x64-successor)
+reproduced the two files at `43062a49` from the original `e2845a6c`
+receipt. All 43 generator tests passed. The local successor helper was
+built in a private checkout. The product allowlist is unchanged.
+The new bundle lacks the independently authenticated Actions archive
+required for formal acceptance.
+
+The direct trial and the interrupted update via `e2845a6c` returned to
+the signed .NET desktop with three and four mappings respectively.
+The update stopped after the package changed and resumed from
+`updating` to `ready`. Each trial checked seven origin controls and
+six signed sessions. The first receipt reader rejected both live
+restores because the process check fired before the profile lock.
+
+The [observer](../../tools/rust-qa/prototype/shipping-handover/installed_handover.py)
+now checks the editor and worker PIDs in the second session. Both
+executable links returned permission denied. The updater named the
+editor PID and returned 1 while the marker was busy. After Quit a
+separate shared lock produced the expected profile-in-use refusal.
+The first report without the probes still fails. All 47 handover
+and installer reader tests passed. The two repeated report hashes are
+`d6a97dfb3e3db539a95e84da679e81cd96caaba5ec44812fb93ad6d4c22d1cc5`
+and `353c5b5500a5e9142ad94665ec1c180e1af55868cd51fbd046ecf5d01862c771`.
 
 ### Graphics recovery
 

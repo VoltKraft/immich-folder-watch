@@ -4118,6 +4118,16 @@ original report is
 
 #### Linux Digest proxy findings
 
+At [c75ceba3](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51110379159)
+both reports matched the Rust tree, all 252 source hashes per target
+and their SARIF digests. Both completed 40 queries. The
+[Windows report](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51110379159/artifacts/17570183305)
+had no findings. The
+[Linux report](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51110379159/artifacts/17571555442)
+still reports `rust/weak-sensitive-data-hashing` in `digest_proxy.rs`
+at lines 28 and 29. The gate failed. The
+[compatibility decision](../project.md#m-rust-implementation-20261114) is unchanged.
+
 At [0a77dce0](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51105372675)
 the [Windows report](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51105372675/artifacts/17567289721)
 passed with zero alerts. The [Linux report](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51105372675/artifacts/17567243758)

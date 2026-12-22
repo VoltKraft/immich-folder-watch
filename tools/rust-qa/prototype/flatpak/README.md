@@ -222,6 +222,13 @@ receipt hash from the independently authenticated Actions ZIP. The
 generator refuses a change to the original helper source or sandbox
 policy. It only creates a new file at the requested output path.
 
+For the successor to `e2845a6c`, check the two helper sources at
+`43062a49`. Replaying the historical receipt must reproduce both
+files exactly. The new proposal must preserve every earlier transition.
+The [local replay](../../../../docs/rust/local-20c5c34d.md#signed-profile-handover)
+uses a separate helper checkout. Keep its local pins out of the
+product until the independent package check above passes.
+
 ```sh
 python3 -B tools/rust-qa/prototype/flatpak/helper_pins.py \
   --revision "$full_revision" --receipt-sha256 "$receipt_sha256" \
