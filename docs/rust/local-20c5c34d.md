@@ -238,6 +238,12 @@ revocation data. On the host the two signed Microsoft revocation
 lists passed verification and the complete signer chain passed
 OpenSSL with `-crl_check_all`. No host trust settings changed.
 
+The offline Visual Studio installation returned 0. After the reboot
+both standard-user tasks still reported 267011 (never run). Neither
+the MSI build nor Job Notebook produced a result. The encrypted disk
+and its key were removed. The next guest uses the corrected package
+inputs and a standard interactive account after the tool installation.
+
 ## GNOME x64
 
 The private Wayland desktop passed autostart, tray activation, folder
@@ -256,7 +262,7 @@ checks. A fresh Shell saw the menu entry, launched the application
 through repair and lost the entry on uninstall while retaining the
 profile. Two live refresh trials missed the entry. Only the second
 reported inotify error 28. Keep the fresh-Shell result separate.
-The [isolated live grid preflight](../../tools/rust-qa/prototype/flatpak/menu-guest/README.md#private-x64-package-at-20c5c34d)
+The [isolated live grid preflight](../../tools/rust-qa/prototype/flatpak/menu-guest/README.md#private-x64-packages)
 verified the signed Fedora base, two runtime commits, 46,063 extracted
 entries and all 15 observer files. In the Fedora guest one GNOME 51.2
 Shell retained its watches through install, launch, repair and removal.
@@ -287,7 +293,7 @@ the original SQLite identity, saved mapping and account clock survived.
 The first launch logged a Documents warning. Its native chooser
 result is separate from the granted folder comparison.
 
-The [Fedora login preflights](../../tools/rust-qa/prototype/flatpak/login-guest/README.md#private-x64-package-at-20c5c34d)
+The [Fedora login preflights](../../tools/rust-qa/prototype/flatpak/login-guest/README.md#private-x64-packages)
 verified the ISO, both runtime exports and the upload fixture before
 boot. All three local checks and 22 end-upload tests passed. Six
 historical comparisons initially lacked their original packages.
@@ -571,6 +577,74 @@ on Stop. It now requires exit code 0 after the 503 response. Both
 Linux runs still matched their original reports exactly. The 23
 batch tests and the input check for 22 trials passed. Guest results
 remain pending.
+
+### Installed and portable GNOME checks at 107e3955
+
+The private Wayland desktop passed the ordinary chooser, tray,
+autostart and German settings checks. Both Orca traversals, Japanese
+composition, two monitor scales, rapid activation and the three
+initial graphics device outcomes passed. The six graphics trials
+included 333 healthy frames between two simulated losses. The first
+launcher failed to activate the accessibility bus in ten trials
+and passed an empty argument to six graphics calls. Direct invocation
+preserved the private desktop and the intended arguments.
+
+Separate Immich servers verified the first upload, interrupted
+profile creation, all three folder modes, HTTPS trust and a
+6,078,464-byte video. The video did not upload again after restart.
+The installed Flatpak passed the tray and both log delays, a
+single folder and an update from `20c5c34d`. Rollback and reapplication
+preserved history, including the tombstone after a live deletion.
+Ordinary removal retained the profile.
+
+The [camera comparison](../../tools/rust-qa/prototype/flatpak/mount-check/README.md)
+recorded two uploads each through the native folder and the granted
+directory with locking. The stock provider reported error 38 and
+zero uploads. All three mount removals passed. The running host
+Shell failed to show the installed icon after watch error 28.
+A new Shell found the application and launched it before and after
+repair. Another new Shell confirmed removal with the profile intact.
+
+The [Fedora menu preflight](../../tools/rust-qa/prototype/flatpak/menu-guest/README.md#private-x64-packages)
+matched all 46,063 extracted entries and the 15 observer files.
+The [login and held-upload preflights](../../tools/rust-qa/prototype/flatpak/login-guest/README.md#private-x64-packages)
+matched the two runtime exports and signed installation medium.
+The 32 menu tests, three private checks on each build, 22 logout
+tests and nine mount tests passed. All three prepared guest reports
+still have `verified=false`. Live guest checks remain open.
+
+The offline membership change, interruption before the recovery move
+and both SQLite journal interruptions passed on fresh profiles. A
+previous run ended before the observer wrote its report. The local
+index covers 38 records including the host menu failure. Its SHA-256
+is `14da959ed4ad68641497e7b8c76984d646fcb0628b463abc0381d59cdf159850`.
+
+The [signed profile handover](#signed-profile-handover) from .NET
+3.0.4 to Rust and back recorded three uploads for the direct move and
+four for the installed update. The two report digests were
+`78581121a942755ff582ad463544edc674f07a69d50bebaf2b3c8127104945a1`
+and `34dce31a88c588c6cbb133c92d1e0f587ca2f953a232931bfa623a7e0dd7dbd8`.
+All 79 host helper tests passed. These checks used private helper
+and observer pins. They provide no hosted build attestation.
+
+### Replay at 107e3955
+
+The Linux x64 replay with import checks matched all 16 profile files
+including the result. Both Windows targets reproduced the worker,
+editor and compiler receipts. The three-target comparison matched
+343 Cargo identities on Linux x64, 258 on Windows x64 and 257 on
+Windows ARM64. It retained 26 duplicate warnings and 140 parent
+requirements. All three notice archives matched after reconstruction.
+The [source comparison](../../tools/rust-qa/prototype/offline/notice-inventory.md)
+covered 269 open Cargo identities, 2,016 files, 2,768 ranges and
+101 grants. The summary SHA-256 was
+`9231ad0fca0ecb20ebe97e482ac2c012b074353b9f14f414a7c707e979da26b9`.
+The experimental Linux ARM64 comparison and SPDX conclusions remain open.
+
+At `eb9dddb0` [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51141468030)
+passed. [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51141467897)
+matched all 252 source hashes and 40 queries per target. The two
+Linux Digest findings remain. The Windows analysis passed.
 
 ## Remaining work
 

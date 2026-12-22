@@ -46,10 +46,16 @@ RETAINED_REVISION = "586c6c36fd6116e6927dae12b23f188ab5b7ae96"
 HIDDEN_REVISION = "bc7b7918849bf5d16f182fd3b583315599b774b5"
 DISCONNECT_REVISION = "d0e8d92e854256ad7416fcade700aa41049c9293"
 LOCAL_REVISION = "20c5c34db724969e0a8f744ecb28a091fcebbca8"
+RECOVERY_REVISION = "107e3955b6c62560ca9f5c94031367e427d46303"
+PRIVATE_REVISIONS = (LOCAL_REVISION, RECOVERY_REVISION)
 # The live host trial used the extended GNOME startup timeout from this revision.
 LOCAL_DRIVER = "0a77dce020dacd7389b5f6ec2570b6cfeb3e86ec"
 LOCAL_MEDIA_SHA = "1ef7a6eb98e948252ae89e63c2353bf970f47bb059f9300e53faef7a54de865e"
 PACKAGES = {
+    RECOVERY_REVISION: (
+        "7054084b8b7d60676cb7c7621ce9ae8558ec262db4d46d11c80a3c5e99b3a62b",
+        "ddf79d6c0ec4ecb031603ad774d40ad88ce2cf0163353e5c209fb27369bbb793",
+    ),
     LOCAL_REVISION: (
         "134bbc3c23d712c298475984c16972da8429f0f7796e403581e1960b9f1873c4",
         "7e9804301ef77e32668bd184e74543f151357af35c12c1d1e313eb2f14ff5ff9",
@@ -121,7 +127,7 @@ prototype/first_profile_start.py prototype/gnome_named_mirror.py""".split()
 
 def driver_revision(revision):
     require(revision in PACKAGES, "Select a reviewed x64 menu package")
-    if revision == LOCAL_REVISION:
+    if revision in PRIVATE_REVISIONS:
         return LOCAL_DRIVER
     matched = (PORTAL_REVISION, CREDITS_REVISION, RETRY_REVISION, CONFIRM_REVISION,
                DRIVE_REVISION, REMOVAL_REVISION, PEER_REVISION, TRAY_REVISION, RENDER_REVISION,
@@ -136,7 +142,7 @@ def source(name, revision=REVISION):
 
 def checks(revision):
     require(revision in PACKAGES, "Select a reviewed x64 menu package")
-    if revision == LOCAL_REVISION:
+    if revision in PRIVATE_REVISIONS:
         return private_root()/"checks"
     if revision == DISCONNECT_REVISION:
         collection = "local-1217"
@@ -153,7 +159,7 @@ def checks(revision):
 def package_inputs(revision):
     """Authenticate the selected live host record before using any deployment details."""
     directory = checks(revision)
-    if revision == LOCAL_REVISION:
+    if revision in PRIVATE_REVISIONS:
         original = directory/"menu-live2/inputs.json"
         bundle = directory.parent/"flatpak"/BUNDLE.name
     else:
@@ -214,8 +220,8 @@ def verify_desktop(directory, medium):
 
 
 def verify_inputs(media_hash, consume=None, *, revision=REVISION, medium_name=MEDIA.name):
-    if revision == LOCAL_REVISION or medium_name == PRIVATE_MEDIUM:
-        require(revision == LOCAL_REVISION and medium_name == PRIVATE_MEDIUM and media_hash == LOCAL_MEDIA_SHA,
+    if revision in PRIVATE_REVISIONS or medium_name == PRIVATE_MEDIUM:
+        require(revision in PRIVATE_REVISIONS and medium_name == PRIVATE_MEDIUM and media_hash == LOCAL_MEDIA_SHA,
                 "Select the reviewed private desktop medium and application together")
     medium = medium_directory(medium_name)
     require(medium.resolve(strict=True) == medium and not (medium/"media.json").is_symlink()

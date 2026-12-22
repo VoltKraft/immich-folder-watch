@@ -500,6 +500,8 @@ class Login(unittest.TestCase):
             area.mkdir(mode=0o700)
             self.assertEqual(launch.work_area(revision), area)
             self.assertEqual(sources.package_directory(revision), root/"flatpak")
+            self.assertEqual(launch.work_area(sources.RECOVERY_REVISION), area)
+            self.assertEqual(sources.package_directory(sources.RECOVERY_REVISION), root/"flatpak")
             self.assertEqual(launch.work_area(sources.NAMED_REVISION), sources.AREA)
             for peer in (None, 31):
                 args = launch.command("a"*32, peer, 32, area=area)
@@ -518,17 +520,28 @@ class Login(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("IFW_LOGIN_PACKAGE_ROOT"), "Private x64 package required")
     def test_private_candidate_against_its_own_receipt(self):
-        path, pin = sources.package(sources.LOCAL_REVISION)
+        receipt = json.loads((sources.private_root()/"flatpak/build.json").read_bytes())
+        revision = receipt["revision"]
+        self.assertIn(revision, sources.PRIVATE_REVISIONS)
+        path, pin = sources.package(revision)
         self.assertEqual(path.parent, sources.private_root()/"flatpak")
-        self.assertEqual(pin["commit"], "ca9a1698080bba89cad4d58c6ebae06e8ddfed04001d8598c55e1d1387a16515")
-        self.assertEqual(pin["images"], {
-            "immich-folder-watch": "246a7f2f75f144dc6b99f56bc762c714e19fdc00cf3f96f3f91f1ee1c58d9bc9",
-            "immich-folder-watch-worker": "1f208db8a1aeeaa679e475846ca97c804740abd38b1dc2e982e9a929f34080c0",
-        })
-        receipt = json.loads(path.with_name("build.json").read_bytes())
-        with self.assertRaises(ValueError):
-            sources.package_record(sources.NAMED_REVISION, receipt, path.stat().st_size)
-        self.reject_mixed_package(sources.LOCAL_REVISION, sources.NAMED_REVISION)
+        if revision == sources.RECOVERY_REVISION:
+            self.assertEqual(pin["commit"], "5f68fe6dd1efd2352653ebee9ea5cb793aae08111c39193224b8186b56205ed1")
+            self.assertEqual(pin["images"], {
+                "immich-folder-watch": "2672995ef838cb42f0ce32777e18de7e7a4a280e79d1da95542cdaf3721418b9",
+                "immich-folder-watch-worker": "ba784c0a45bece78956add0ebbd666cfe0695ca9b19b00be5760401a9d1fc4c7",
+            })
+        else:
+            self.assertEqual(pin["commit"], "ca9a1698080bba89cad4d58c6ebae06e8ddfed04001d8598c55e1d1387a16515")
+            self.assertEqual(pin["images"], {
+                "immich-folder-watch": "246a7f2f75f144dc6b99f56bc762c714e19fdc00cf3f96f3f91f1ee1c58d9bc9",
+                "immich-folder-watch-worker": "1f208db8a1aeeaa679e475846ca97c804740abd38b1dc2e982e9a929f34080c0",
+            })
+        for other in (sources.NAMED_REVISION, *sources.PRIVATE_REVISIONS):
+            if other != revision:
+                with self.assertRaises(ValueError):
+                    sources.package_record(other, receipt, path.stat().st_size)
+                self.reject_mixed_package(revision, other)
 
     def test_private_candidate_rejects_replaced_runtime_receipt(self):
         argv = ["launch", "--attempt", "1", "--revision", sources.LOCAL_REVISION]

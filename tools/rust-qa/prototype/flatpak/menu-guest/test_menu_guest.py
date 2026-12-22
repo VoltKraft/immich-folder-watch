@@ -64,6 +64,9 @@ class LiveMenu(unittest.TestCase):
                 run.package_inputs(revision)
             with patch.dict(run.PACKAGES, {revision: (media.sha(host), media.sha(receipt))}):
                 self.assertEqual(run.package_inputs(revision), (inputs, host, bundle))
+                with patch.dict(run.PACKAGES, {run.RECOVERY_REVISION: run.PACKAGES[revision]}):
+                    with self.assertRaisesRegex(ValueError, "Unexpected menu package"):
+                        run.package_inputs(run.RECOVERY_REVISION)
                 receipt.write_bytes(b"different")
                 with self.assertRaisesRegex(ValueError, "Unexpected menu package"):
                     run.package_inputs(revision)
@@ -534,6 +537,8 @@ class LiveMenu(unittest.TestCase):
     def test_private_medium_requires_the_reviewed_package_and_receipt(self):
         for revision, medium, digest in (
             (run.LOCAL_REVISION, "media-07", run.LOCAL_MEDIA_SHA),
+            (run.RECOVERY_REVISION, "media-07", run.LOCAL_MEDIA_SHA),
+            (run.RECOVERY_REVISION, media.PRIVATE_MEDIUM, "0"*64),
             (run.DISCONNECT_REVISION, media.PRIVATE_MEDIUM, run.LOCAL_MEDIA_SHA),
             (run.LOCAL_REVISION, media.PRIVATE_MEDIUM, "0"*64),
         ):

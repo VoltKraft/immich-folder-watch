@@ -22,6 +22,14 @@ Digest findings. The clean Linux x64 build reproduced 12 outputs and
 15 profile files. Both Windows ZIPs are ready for private testing.
 The [NTFS comparison](../tools/rust-qa/windows-local/desktop-connection/upload_new_in_place.py)
 now requires the six edit cases and clean Stop after a refused upload.
+The [GNOME checks](rust/local-20c5c34d.md#installed-and-portable-gnome-checks-at-107e3955)
+passed both journal recoveries, rollback after deletion and both
+signed handovers. The running host Shell missed the icon after watch
+error 28. Repeat live refresh and both login checks in Fedora when
+the guest slot is free. The earlier offline Windows installer passed
+layout verification and tool setup but neither build task started.
+The [three-target replay](rust/local-20c5c34d.md#replay-at-107e3955)
+retains all 269 open Cargo identities.
 Repeat the 22 Windows cases on a fresh base,
 including the login test, and verify both MSI builds and the experimental
 Linux ARM64 package. Keep installer checks separate from portable runs.

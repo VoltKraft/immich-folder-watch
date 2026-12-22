@@ -1,6 +1,6 @@
 # Fedora Workstation login check
 
-Use the [private x64 package at `20c5c34d`](#private-x64-package-at-20c5c34d)
+Use the [private x64 package at `107e3955`](#private-x64-packages)
 for the local login and upload shutdown checks. Retain the
 [`e2845a6c` procedure](../../../../../docs/rust/candidate-checks.md#gnome-at-e2845a6c)
 for that package.
@@ -115,7 +115,12 @@ names include the new short commit. Keep the application revision and
 `driverRevision` separate in the evidence. There is no flag for
 unreviewed packages or a different runtime.
 
-### Private x64 package at 20c5c34d
+### Private x64 packages
+
+Use [107e3955](../../../../../docs/rust/local-20c5c34d.md#checks-at-107e3955)
+for the current checks. To repeat the excluded control use a separate
+private root and set `candidate=20c5c34db724969e0a8f744ecb28a091fcebbca8`.
+Each revision has its own receipt and bundle digests.
 
 Set `IFW_LOGIN_PACKAGE_ROOT` to the absolute path of the private build
 outside the checkout. Use the same user and mode `0700` for this root,
@@ -132,7 +137,7 @@ qa=tools/rust-qa/prototype/flatpak/login-guest
 rev=00ef48f4fca976135323ff8f360a69aab3244cb1
 original="artifacts/rust/prototype/$rev/local-1214/checks/login-guest-prepare-01"
 out="$IFW_LOGIN_PACKAGE_ROOT/checks/login-guest-prepare-01"
-candidate=20c5c34db724969e0a8f744ecb28a091fcebbca8
+candidate=107e3955b6c62560ca9f5c94031367e427d46303
 mkdir -m 700 "$out" "$out/bundles" &&
   cp --reflink=auto "$original/Fedora-Workstation-Live-45-1.4.x86_64.iso" \
     "$original/Fedora-Workstation-45-1.4-x86_64-CHECKSUM" "$out/" &&
@@ -146,7 +151,8 @@ env HOME="$out" TMPDIR="$out" python3 -IB "$qa/launch.py" --revision "$candidate
 
 Check the regenerated `runtime-receipt.json` against the pinned
 SHA-256 `4c749c8ccb76b941edf1a6ca440be45e0fa87eee83556b611a44b7bc12cedfbb`.
-Inspect `preflight-20c5c34d-01` and `preflight-logout-upload-20c5c34d-01`.
+Inspect `preflight-107e3955-01` and `preflight-logout-upload-107e3955-01`.
+Use the selected revision prefix for the earlier control.
 Both must have the same application, signed runtimes and original
 observer revision. Only the latter should have `logoutUpload=true`
 and the four extra observer inputs from `d0e8d92e`. Both leave

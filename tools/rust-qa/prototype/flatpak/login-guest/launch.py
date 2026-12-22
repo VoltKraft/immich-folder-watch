@@ -32,7 +32,7 @@ STAGES = ("supervisor", "live", "live-account", "graphical", "first-session", "i
 
 
 def work_area(revision):
-    return src.private_root()/"checks"/AREA.name if revision == src.LOCAL_REVISION else AREA
+    return src.private_root()/"checks"/AREA.name if revision in src.PRIVATE_REVISIONS else AREA
 
 
 def capacity(extra, area=AREA):
@@ -268,7 +268,7 @@ def main():
     require(__debug__, "Keep Python checks enabled")
     os.umask(0o077)
     if args.export:
-        require(args.revision != src.LOCAL_REVISION, "Use the reviewed runtime exports for the private build")
+        require(args.revision not in src.PRIVATE_REVISIONS, "Use the reviewed runtime exports for the private build")
         require(not args.launch and args.attempt is None, "Separate export and boot")
         src.export_runtimes(RUNTIME_DIR)
         return
@@ -283,7 +283,7 @@ def main():
     out.mkdir(mode=0o700)
     receipt = area/"runtime-receipt.json"
     if args.launch:
-        if args.revision == src.LOCAL_REVISION:
+        if args.revision in src.PRIVATE_REVISIONS:
             src.checked(receipt, src.LOCAL_RUNTIME_RECEIPT)
         baseline = json.loads(receipt.read_bytes())
         require(baseline["verified"] is True, "Check both exported runtimes offline")
@@ -293,7 +293,7 @@ def main():
         if not receipt.exists():
             with receipt.open("x") as stream:
                 stream.write(json.dumps(dict(bundles=bundles, verified=True),indent=2)+"\n")
-        if args.revision == src.LOCAL_REVISION:
+        if args.revision in src.PRIVATE_REVISIONS:
             src.checked(receipt, src.LOCAL_RUNTIME_RECEIPT)
             require(json.loads(receipt.read_bytes())["bundles"] == bundles, "Different private runtime exports")
     with tempfile.TemporaryDirectory(dir=area) as tmp:

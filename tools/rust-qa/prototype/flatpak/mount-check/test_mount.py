@@ -19,7 +19,8 @@ class TestMount(unittest.TestCase):
         for revision in run.PACKAGES:
             with self.subTest(revision=revision):
                 stock = run.expected_provider(revision, 'stock-38')
-                self.assertEqual(stock == run.PROVIDER['stock-38'], revision != run.LOCAL_REVISION)
+                self.assertEqual(stock == run.PROVIDER['stock-38'],
+                                 revision not in (run.LOCAL_REVISION, run.RECOVERY_REVISION))
                 self.assertRegex(stock, '^[a-f0-9]{64}$')
                 self.assertNotEqual(stock, run.PROVIDER['documents'])
                 self.assertEqual(run.expected_provider(revision, 'documents'), run.PROVIDER['documents'])
