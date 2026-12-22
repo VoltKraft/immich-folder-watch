@@ -2053,6 +2053,15 @@ profile. The observer retains file IDs, sizes, restored modification times,
 uploads and SQLite history across restart. Both worker reports are saved in
 `native-ntfs-upload-new-in-place.json`, including when the file selections differ.
 
+At `107e3955` also inspect `heldEdits` in the same report. The
+[six queue trials](../../prototype/upload_new_held_edits.py) use
+separate directories on the same NTFS volume. Require one native
+watch per trial. After a refused upload, require a clean Stop even
+when the next launch recovers the edit. The host checks each body
+in order, the saved relative paths and asset IDs, and zero uploads
+on the repeated scan. Keep the two intentionally terminated batches
+and the interrupted remapping separate from normal Stop.
+
 Add `--service-profile-guards` to either Rust command to exercise the ordinary
 first launch before import, refusal with the default window open or login
 enabled, and the saved YAML, database, backup and pending-file controls.

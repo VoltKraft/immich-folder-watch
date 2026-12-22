@@ -18,8 +18,11 @@ lost an admitted edit on that worker. The
 passed all six with both periodic and native inventory on Linux x64.
 All 100 worker library tests passed with a private runtime directory.
 CI and native feasibility passed. Linux CodeQL still reports the two
-Digest findings. The Linux x64 Flatpak and both Windows ZIPs are ready
-for private testing. Repeat the 22 Windows cases on a fresh base,
+Digest findings. The clean Linux x64 build reproduced 12 outputs and
+15 profile files. Both Windows ZIPs are ready for private testing.
+The [NTFS comparison](../tools/rust-qa/windows-local/desktop-connection/upload_new_in_place.py)
+now requires the six edit cases and clean Stop after a refused upload.
+Repeat the 22 Windows cases on a fresh base,
 including the login test, and verify both MSI builds and the experimental
 Linux ARM64 package. Keep installer checks separate from portable runs.
 

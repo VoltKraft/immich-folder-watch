@@ -113,7 +113,16 @@ def extra_inventory(inputs, child, pin, hashes, ntfs_inputs, controls=install.RE
         require(inputs['ntfsInputs'] == receipt, 'Staged in-place receipt changed.')
         expected.update(files)
         expected['kit/candidate.zip'] = pin['packageSha256']
-        expected['upload_new_in_place.py'] = digest(install.HERE/'upload_new_in_place.py')
+        helper = 'upload_new_in_place.py'
+        expected[helper] = digest(install.HERE/helper)
+        if pin['revision'] == batch.ntfs.QUEUED_EDIT:
+            for name in batch.ntfs.HELD_SCRIPTS:
+                expected['kit/'+name] = digest(qa/name)
+        else:
+            # Retain exact replay of media sealed before the six NTFS queue trials.
+            previous = '14359d70d8150e165084fd8a021386f624197dfaee1b618a558701d0e6bfbca9'
+            if inputs['files'].get(helper) == previous:
+                expected[helper] = previous
         for name in ('shipping-handover/windows/upload_new_ntfs.py', 'shipping-handover/windows/upload_order.py',
                      'shipping-handover/windows/remote_time.py', 'windows_editor.py', 'windows_guest.py',
                      'upload_queue_order.py', 'upload_new_replacement.py', 'overlapping_uploads.py',

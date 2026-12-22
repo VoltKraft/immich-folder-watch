@@ -1,5 +1,6 @@
 """Use tiny synthetic media to check the second batch without starting a guest."""
 import hashlib
+from copy import deepcopy
 import json
 from pathlib import Path
 import runpy
@@ -26,6 +27,24 @@ def archive(path, receipt, revision):
     pin = dict(revision=revision, packageSha256=replay.digest(path))
     install.write_json(receipt, dict(pin, entries=hashes, repeatSha256=pin['packageSha256']))
     return pin, hashes
+
+
+def held_receipt(worker):
+    """Synthetic NTFS observations including a committed transfer and an interrupted request."""
+    data = dict(workerSha256=worker)
+    sequences = dict(mapped='prev sent edit', interrupted='sent next edit next',
+                     committed='sent next next', remapped='prev sent edit next next',
+                     debounce='prev edit', rejected='prev sent edit')
+    for case, sequence in sequences.items():
+        bodies = sequence.split()
+        names = ['live.jpg', 'next.jpg'] if 'next' in bodies else ['live.jpg']
+        if case in ('committed', 'interrupted'):
+            names = ['batch\\' + name for name in names]
+        contents = [b'sent' if case == 'committed' else b'edit', b'next']
+        rows = [[name, hashlib.sha256(body).hexdigest(), 0, 0] for name, body in zip(names, contents)]
+        data[case] = dict(nativeWatchSources=1, requests=len(bodies), received=bodies, afterRestart=rows,
+                          repeatedUploads=0)
+    return data
 
 
 class ExtraSnapshots(unittest.TestCase):
@@ -142,6 +161,15 @@ class ExtraSnapshots(unittest.TestCase):
         self.assertEqual(set(batch.PRESEAL), set(batch.TRIALS).intersection(install.DEFERRED_OBSERVERS))
 
     def test_in_place_media_and_replay(self):
+        self.check_in_place_media_and_replay()
+
+    def test_queued_edit_media_and_replay(self):
+        self.assertEqual(ntfs.QUEUED_EDIT, batch.candidate_pair.QUEUED_EDIT)
+        self.pin, self.hashes = archive(self.package, self.receipt, ntfs.QUEUED_EDIT)
+        with patch.object(install.bootstrap, 'ISO_SHA', replay.digest(self.package)):
+            self.check_in_place_media_and_replay()
+
+    def check_in_place_media_and_replay(self):
         kit = self.root/'kit'
         kit.mkdir()
         for name in ('QueueReference.dll', 'msi-worker.zip', 'runtime.zip'):
@@ -168,6 +196,25 @@ class ExtraSnapshots(unittest.TestCase):
         with patch.object(install.runpy, 'run_path', return_value={'stage': stage}):
             inputs = self.prepare(ntfs.MODE, (kit, receipt))
         self.check_ntfs_result(inputs)
+        queued = self.pin['revision'] == ntfs.QUEUED_EDIT
+        for script in ('upload_new_held_edits.py', 'upload_new_stop.py', 'upload_new_final_inventory.py', 'worker_flow.py'):
+            key = 'kit/' + script
+            self.assertEqual(key in inputs['files'], queued)
+            if queued:
+                self.assertEqual(inputs['files'][key], replay.digest(install.QA/script))
+                incomplete = deepcopy(inputs)
+                del incomplete['files'][key]
+                with self.assertRaisesRegex(ValueError, 'inventory'):
+                    replay.extra_inventory(incomplete, {}, self.pin, self.hashes, (kit, receipt))
+        old = deepcopy(inputs)
+        old['files']['upload_new_in_place.py'] = '14359d70d8150e165084fd8a021386f624197dfaee1b618a558701d0e6bfbca9'
+        manifest = json.dumps(install.manifest(old, old['files']), indent=2) + '\n'
+        old['manifestSha256'] = hashlib.sha256(manifest.encode()).hexdigest()
+        if queued:
+            with self.assertRaisesRegex(ValueError, 'inventory'):
+                replay.extra_inventory(old, {}, self.pin, self.hashes, (kit, receipt))
+        else:
+            replay.extra_inventory(old, {}, self.pin, self.hashes, (kit, receipt))
         inputs['files']['kit/candidate.zip'] = '0'*64
         with self.assertRaisesRegex(ValueError, 'inventory'):
             replay.extra_inventory(inputs, {}, self.pin, self.hashes, (kit, receipt))
@@ -190,6 +237,20 @@ class ExtraSnapshots(unittest.TestCase):
                       sha256={k: v for k, v in self.hashes.items() if k.endswith('.exe')})
         desktop = dict(fs='NTFS', label='IFWDesktop', user='ifw-ui', administrator=False, session=1,
                        explorer=1, preparationMediumAbsent=True, logonCleanup=True)
+        if self.pin['revision'] == ntfs.QUEUED_EDIT:
+            with self.assertRaisesRegex(ValueError, 'queued uploadNew'):
+                install.validate_result(inputs, desktop, report)
+            report['heldEdits'] = held_receipt(self.hashes[ntfs.WORKER])
+            for case, field, value in [('remapped', 'requests', 4), ('rejected', 'received', ['prev', 'sent']),
+                                       ('debounce', 'nativeWatchSources', 0), ('mapped', 'repeatedUploads', 1),
+                                       ('committed', 'afterRestart', []), ('interrupted', 'requests', 3)]:
+                wrong = deepcopy(report)
+                wrong['heldEdits'][case][field] = value
+                with self.subTest(case=case), self.assertRaisesRegex(ValueError, 'queued uploadNew'):
+                    install.validate_result(inputs, desktop, wrong)
+        else:
+            with self.assertRaisesRegex(ValueError, 'Unexpected queued'):
+                install.validate_result(inputs, desktop, dict(report, heldEdits=held_receipt(self.hashes[ntfs.WORKER])))
         raw = self.root/'native-ntfs-upload-new-in-place.json'
         install.write_json(raw, report)
         install.write_json(self.root/'result.json', report)

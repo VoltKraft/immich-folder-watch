@@ -21,6 +21,8 @@ MODE = 'upload-new-in-place'
 KIT_FILES = ('shipping-worker.json', 'msi-worker.zip', 'runtime.zip', 'queue-observer.json', 'QueueReference.dll')
 MSI_INVENTORY = 'e76b89282d1d2eb9ff0fb9bc9aca08925d6d274961545cb4884107a8f253d1ed'
 OBSERVER_INVENTORY = 'add6c1dcc13413eef9b146d4a0a4941788a3740b8131ab9c9786173bd9a8869d'
+QUEUED_EDIT = '107e3955b6c62560ca9f5c94031367e427d46303'
+HELD_SCRIPTS = ('upload_new_held_edits.py', 'upload_new_stop.py', 'upload_new_final_inventory.py', 'worker_flow.py')
 
 
 def digest(path):
@@ -40,6 +42,8 @@ def stage(job, qa, kit, preflight, package, receipt, files):
     scripts = ('shipping-handover/windows/upload_new_ntfs.py', 'shipping-handover/windows/upload_order.py',
                'shipping-handover/windows/remote_time.py', 'windows_editor.py', 'windows_guest.py',
                'upload_queue_order.py', 'upload_new_replacement.py', 'overlapping_uploads.py', 'dotnet/OverlapReference.cs')
+    if receipt['revision'] == QUEUED_EDIT:
+        scripts += HELD_SCRIPTS
     for source in [*(qa/name for name in scripts), *(kit/name for name in KIT_FILES)]:
         target = destination/source.name
         shutil.copyfile(source, target)
@@ -52,6 +56,29 @@ def stage(job, qa, kit, preflight, package, receipt, files):
     if json.loads(checked) != expected:
         raise ValueError('The staged MSI assemblies, observer, runtime or portable worker differ from the input receipt.')
     return expected
+
+
+def verify_held_edits(observed, worker_sha):
+    """Reconstruct the six native request sequences and NTFS mappings on the host."""
+    expected = dict(workerSha256=worker_sha)
+    sequences = {
+        'mapped': ['prev', 'sent', 'edit'],
+        'interrupted': ['sent', 'next', 'edit', 'next'],
+        'committed': ['sent', 'next', 'next'],
+        'remapped': ['prev', 'sent', 'edit', 'next', 'next'],
+        'debounce': ['prev', 'edit'],
+        'rejected': ['prev', 'sent', 'edit'],
+    }
+    for case, bodies in sequences.items():
+        prefix = 'batch\\' if case in ('committed', 'interrupted') else ''
+        live = b'sent' if case == 'committed' else b'edit'
+        rows = [[prefix + 'live.jpg', hashlib.sha256(live).hexdigest(), 0, 0]]
+        if 'next' in bodies:
+            rows.append([prefix + 'next.jpg', hashlib.sha256(b'next').hexdigest(), 0, 0])
+        expected[case] = dict(nativeWatchSources=1, requests=len(bodies), received=bodies,
+                              afterRestart=rows, repeatedUploads=0)
+    if json.dumps(observed, sort_keys=True) != json.dumps(expected, sort_keys=True):
+        raise ValueError('Missing or inconsistent queued uploadNew edits on NTFS.')
 
 
 def verify(inputs, report, qa):
@@ -87,6 +114,10 @@ def verify(inputs, report, qa):
             raise ValueError(f'{side} returned unexpected uploads or SQLite history across restart.')
     if report['sameAdmissions'] is not True or report['shipping']['admitted'] != report['rust']['admitted']:
         raise ValueError('The MSI and portable workers admitted different files. Both native observations were saved.')
+    if inputs['revision'] == QUEUED_EDIT:
+        verify_held_edits(report.get('heldEdits'), expected['portable']['workerSha256'])
+    elif 'heldEdits' in report:
+        raise ValueError('Unexpected queued edit observation for an earlier worker.')
 
 
 def main():
@@ -121,6 +152,13 @@ def main():
                     result[side] = dict(error=traceback.format_exc()[-3000:])
             result['sameAdmissions'] = (all('admitted' in result[side] for side in ('shipping', 'rust'))
                                         and result['shipping']['admitted'] == result['rust']['admitted'])
+        if portable['revision'] == QUEUED_EDIT:
+            try:
+                edits = runpy.run_path(str(kit/'upload_new_held_edits.py'))
+                result['heldEdits'] = edits['run'](worker, root=area)
+            except Exception:
+                # Preserve the preceding MSI comparison even if a queue assertion fails.
+                result['heldEdits'] = dict(error=traceback.format_exc()[-3000:])
     args.output.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
 
 

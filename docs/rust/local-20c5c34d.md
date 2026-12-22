@@ -545,6 +545,12 @@ installed measurement input checks and 14 observer tests passed.
 The portable Xwayland trial passed 24 ordinary cycles, 12 rapid
 closes and normal Quit. These are separate from installed timings.
 
+The clean offline Linux x64 build reproduced the 12 package outputs
+and 15 profile files byte for byte. The comparison SHA-256 was
+`84143ee5f2da93188eb41cf9937de83c0d54d0b502a91034b8d24b4a1f4c26e9`.
+The original review matched 45 owners, 85 files, 103 ranges,
+68 excerpts, six protocol grants and five embedded fonts.
+
 Two assemblies from each Windows compiler pair matched. Both notice
 and font checks passed against the recovered sources. The x64 source
 kit SHA-256 was `b9435cb46accb9400d24edb0096531d0b40652cd217957d5a60947f20db0993b`.
@@ -557,6 +563,14 @@ inputs. The complete ISO readback passed. The local MSI reader
 passed preflight with both templates, 48 tests, four altered receipts
 and the historical x64 database and cabinet control. These checks do
 not establish a native build or an installation.
+
+The [NTFS comparison](../../tools/rust-qa/windows-local/desktop-connection/upload_new_in_place.py)
+now stages the six queued edit cases with the original worker kit.
+Review found that the rejected upload case could accept any error
+on Stop. It now requires exit code 0 after the 503 response. Both
+Linux runs still matched their original reports exactly. The 23
+batch tests and the input check for 22 trials passed. Guest results
+remain pending.
 
 ## Remaining work
 

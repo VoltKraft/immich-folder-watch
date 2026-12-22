@@ -1,4 +1,4 @@
-"""Reopen uploadNew edits with stale transfer history or a terminated batch on Linux."""
+"""Reopen uploadNew edits with stale transfer history or a terminated batch."""
 import argparse
 from http.server import ThreadingHTTPServer
 import json
@@ -13,6 +13,9 @@ import threading
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import upload_new_stop as watch
 from upload_new_final_inventory import digest, mappings
+
+
+CASES = ("mapped", "interrupted", "committed", "remapped", "debounce", "rejected")
 
 
 class HeldReplies(watch.UploadPeer):
@@ -37,8 +40,10 @@ def write(path, data, stamp):
 
 def terminate_at_second(peer, proc):
     assert peer.second.wait(20), peer.receipts
+    assert proc.poll() is None
     proc.kill()
-    assert proc.wait(timeout=10) == -signal.SIGKILL
+    # Popen.kill uses TerminateProcess with exit code 1 on Windows.
+    assert proc.wait(timeout=10) == (1 if os.name == "nt" else -signal.SIGKILL)
     peer.interrupted.set()
 
 
@@ -100,7 +105,7 @@ def trial(worker, area, peer, case):
         if case == "committed":
             # The first response will commit while the two-entry queue may still
             # be on disk. Restart must never retransmit the confirmed original.
-            expected_before = [("batch/live.jpg", digest(b"sent"), 0, 0)]
+            expected_before = [(str(path.relative_to(media)), digest(b"sent"), 0, 0)]
         else:
             before = path.stat()
             write(path, b"edit", stamp)
@@ -116,14 +121,15 @@ def trial(worker, area, peer, case):
             proc.stdin.flush()
             peer.release.set()
             status = proc.wait(timeout=25)
-            assert status == 0 or (case == "rejected" and status == 1 and proc.stderr.read()), status
+            # The 503 belongs to the scan. Stop must still drain and save successfully.
+            assert status == 0, (case, status, proc.stderr.read())
     assert mappings(area) == expected_before, mappings(area)
     arrivals = [(201, b"sent"), (201, b"next")] if interrupt_first else [(201, b"prev")]
     if not interrupt_first and case != "debounce":
         arrivals.append((503 if case == "rejected" else 201, b"sent"))
     assert peer.receipts == arrivals, peer.receipts
     live = b"sent" if case == "committed" else b"edit"
-    expected = [(path.relative_to(media).as_posix(), digest(live), 0, 0)]
+    expected = [(str(path.relative_to(media)), digest(live), 0, 0)]
     if case == "remapped":
         # A previous mapping had this size and timestamp. After the new edit
         # commits, an interrupted batch must recognize the newer receipt.
@@ -136,7 +142,7 @@ def trial(worker, area, peer, case):
     if second_file:
         resumed.append(b"next")
         next_path = path.with_name("next.jpg")
-        expected.append((next_path.relative_to(media).as_posix(), digest(b"next"), 0, 0))
+        expected.append((str(next_path.relative_to(media)), digest(b"next"), 0, 0))
     for count in (len(resumed), 0):
         report = call("scan")
         assert report["uploaded"] == count and not report["failed"] and not report["pending"], (
@@ -151,18 +157,13 @@ def trial(worker, area, peer, case):
                 afterRestart=expected, repeatedUploads=0)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("worker", type=Path)
-    cases = ("mapped", "interrupted", "committed", "remapped", "debounce", "rejected")
-    parser.add_argument("--case", choices=cases)
-    args = parser.parse_args()
-    if not __debug__ or sys.platform != "linux":
-        parser.error("Use Linux with assertions enabled")
-    worker = args.worker.resolve(strict=True)
+def run(worker, cases=CASES, *, root=None):
+    """Keep each profile on the caller's test volume, including the offline NTFS guest."""
+    if not __debug__:
+        raise ValueError("The uploadNew observer requires enabled assertions.")
     result = dict(workerSha256=digest(worker.read_bytes()))
-    for name in ([args.case] if args.case else cases):
-        with ThreadingHTTPServer(("127.0.0.1", 0), HeldReplies) as peer, tempfile.TemporaryDirectory() as work:
+    for name in cases:
+        with ThreadingHTTPServer(("127.0.0.1", 0), HeldReplies) as peer, tempfile.TemporaryDirectory(dir=root) as work:
             peer.receipts, peer.reject = [], threading.Event()
             peer.received, peer.release = threading.Event(), threading.Event()
             peer.second, peer.interrupted = threading.Event(), threading.Event()
@@ -175,6 +176,17 @@ def main():
                 peer.interrupted.set()
                 peer.shutdown()
                 server.join()
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("worker", type=Path)
+    parser.add_argument("--case", choices=CASES)
+    args = parser.parse_args()
+    if not __debug__ or sys.platform != "linux":
+        parser.error("Use Linux with assertions enabled, or the Windows guest observer")
+    result = run(args.worker.resolve(strict=True), [args.case] if args.case else CASES)
     print(json.dumps(result, indent=2))
 
 
