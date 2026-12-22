@@ -166,6 +166,25 @@ operator still needs every original download, including the outer ZIP
 and its `windows-package.json`. The local binder verifies the rebuilt
 files against the imported report without copying the hosted ZIP.
 
+### Experimental ARM64 support on Linux
+
+Use the [ARM64 portable procedure](msi-decisions-e2845a6c.md#recheck-the-three-payload-files-before-a-new-msi-decision)
+in a separate guest with the same product revision. For the DLL block
+above mount `aarch64-pc-windows-msvc.tar.xz` at `/std.tar.xz`, add
+`--arch arm64` to `recipient_support.py` and copy only
+`immich-folder-watch-windows-arm64.zip` beside its four outputs.
+Keep x64 as the default. Check `target=aarch64-pc-windows-msvc` and
+`experimental=true` in the ARM64 report. Both DLLs must match their
+target-specific image hashes on two Linux links.
+
+The ARM64 message record uses the [archived event reference](../../tools/rust-qa/prototype/offline/windows/recipient_package.py).
+The guard reference is reconstructed from the named imports, pinned
+image and compiler metadata at `e2845a6c`. Keep the Linux report with
+the reconstructed records. No Windows program runs during these checks.
+The [x64 binding comparison](candidate-project-receipts.md#disconnected-windows-x64-binding)
+remains x64 only. The experimental target still needs its own successful
+MSI build on an authorized Windows host.
+
 ## Compare Windows imports and WiX binary inputs
 
 Use the operator's offline Linux x64 guest with GNU binutils for PE

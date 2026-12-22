@@ -127,6 +127,9 @@ For [current x64 recipient outputs](docs/rust/recipient-outputs.md)
 compare the inner Windows portable ZIP separately from the outer
 payload. Keep reconstructed starter metadata distinct from the original
 native record and verify the Linux bundle by importing it offline.
+For [experimental ARM64 support](docs/rust/recipient-outputs.md#experimental-arm64-support-on-linux)
+check the two Linux links per DLL against their own target and keep
+the reconstructed guard record separate from Windows build evidence.
 
 For [current private recipient inputs](docs/rust/recipient-inputs.md)
 verify both public Git selections independently. Match the effective

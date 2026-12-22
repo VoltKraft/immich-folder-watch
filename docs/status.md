@@ -34,6 +34,13 @@ The two [Digest alerts](rust/acceptance.md#linux-digest-proxy-findings)
 remain open. The coverage test, four startup audit checks and eleven
 Flatpak replay tests passed. Repeat CI on the committed sources.
 
+The [ARM64 support check](rust/recipient-outputs.md#experimental-arm64-support-on-linux)
+now verifies the guard and event DLLs separately from x64. With the
+`b4922808` product inputs the two links per starter and DLL matched
+all six image pins. Both wrong-target controls were refused. Five
+focused tests passed. Reconstructed metadata does not establish a
+Windows build. Bind both MSIs separately in the licensed guest.
+
 ## Checking private operator records
 
 On December 22, 2026 the [working copy check](rust/operator-inventory.md#compare-private-working-copies)
