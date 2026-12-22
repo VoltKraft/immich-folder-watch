@@ -11,12 +11,14 @@ the workflow assembles `windows-x64-sources.tar` with
 compiler directories archived separately with flat member names and the
 portable ZIP. It checks the three binaries and compiler receipts against
 the ZIP. The four locks retain the registry checksums. Of 472 registry
-archives the kit carries 461 originals and eleven modified archives under
-their existing filenames. `kit.json` records their actual SHA-256 digests
+archives the kit carries 460 originals and twelve modified archives under
+their existing filenames from `2d29029e`. `kit.json` records their actual SHA-256 digests
 in `inputs.projectedArchives`. The [source review](../../../kit-sources.json)
-pins the [modified inputs](../../../../../docs/rust/cargo-regular-2.md).
-Both assembly and replay reject an extra copy of any of these eleven
-original archives, including under another filename.
+pins the [first eleven](../../../../../docs/rust/cargo-regular-2.md).
+The [twelfth archive](../../../../../docs/rust/regular-base64.md) preserves
+the existing base64 compiler tree. Retain the original eleven-archive
+expectation for earlier products. Both assembly and replay reject an extra
+copy of any of the replaced original archives, including under another filename.
 
 | Current compiler input | Receipt SHA-256 | Vendor TAR SHA-256 |
 | --- | --- | --- |

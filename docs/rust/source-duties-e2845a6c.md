@@ -288,7 +288,9 @@ visibility at upload time, prior recipients, alternate offers or compliance.
   Keep the original evidence. For delivery supply the filtered tree with
   its change record, update any replay expecting the original archive
   and prove reconstruction without it, or establish [separate rights](rw02-storage-inputs.md#license-and-asset-findings).
-  Review prior access separately. Preserve the [other dated changes](../../rust/audit/notices/reduced-sources.md).
+  The [regular kits from 2d29029e](regular-base64.md) implement this
+  replacement. Historical downloads still require separate review.
+  Preserve the [other dated changes](../../rust/audit/notices/reduced-sources.md).
 - All four portable packages carry the matching license, revision,
   modification record, [adaptation credits](../../rust/audit/notices/ports-supplement.md)
   and GPLv3 text. Both Linux guides and notice archives identify KWin

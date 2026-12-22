@@ -6,6 +6,8 @@ on Linux with Python 3.11+, Git, Flatpak, OSTree, 7z and msiinfo. The script
 imports both bundles into temporary OSTree repositories, reads each MSI
 cabinet and removes temporary files. It does not install or run the product.
 
+For a new product use the [complete 23-download procedure](../../../../docs/rust/candidate-project-receipts.md#verify-a-new-private-candidate)
+first. The example below uses an older product.
 Use one complete, authenticated Actions download with the 20-entry
 `verified.json`, original ZIPs under `archives/` and extracted directories
 for both Flatpaks, both MSIs and `windows-x64-sources/`. The comparison
@@ -44,7 +46,11 @@ The Linux archive uses `cargo-home/registry/cache/reviewed` and the
 Windows archive uses `assessment-cache/registry/cache/reviewed`.
 Check 45 credited packages, 85 files, 103 ranges and 68 texts on Linux.
 On Windows expect 34 packages, 72 files, 85 ranges and 57 texts.
-Both kits carry all eleven modified archives. Only the Linux program
+Both kits carry all eleven modified archives. From `2d29029e` check
+[base64 as well](../../../../docs/rust/regular-base64.md) in both Linux
+TARs and the mixed Windows x64 kit. Match both preserved license texts,
+original checksum, compiler tree and transformations in all four portable
+notice archives. Only the Linux program
 records include quick-xml, x11rb and xkeysym. Compare both shader hashes
 and the MIT and sample credits for egui-wgpu. Its replacement shader
 has no upstream excerpt. The nine-archive review at `1ec515d9`

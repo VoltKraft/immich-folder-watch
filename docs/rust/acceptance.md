@@ -8,6 +8,12 @@ This record owns the evidence matrix. A planned test, compiled artifact or exist
 C# test name does not establish a Rust/native pass. Only synthetic isolated data
 is permitted. The C# oracle is development tooling, never a candidate runtime.
 
+The [regular source rebuilds](regular-base64.md) used `2d29029e` for
+Debian x64 and `7057f31f` for Windows x64 cross-compilation. Both Linux
+GUIs relinked with a modified protocol. These are separate Cloud trials.
+RI-AC09 still requires the current private packages, actual delivery
+and an independent recipient, plus native checks on the same product.
+
 The [Windows download check](windows-support-recovery.md) at
 `9e158880` covers both architectures and the mixed x64 source
 kit. The six helper hashes matched historical Windows files.

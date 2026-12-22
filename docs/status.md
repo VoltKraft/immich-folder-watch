@@ -1,5 +1,31 @@
 # Project Status
 
+## Regular source kits and operator evidence
+
+The [regular kits](rust/regular-base64.md) now exclude the promotional
+asset and README entry from base64. The `2d29029e` Debian x64 build
+produced a portable package and Flatpak. Both GUIs relinked with a
+modified protocol. Anonymous recovery at `7057f31f` reproduced the
+regular TAR. The two offline Windows x64 compiler trials produced
+identical editor and worker images. Only the editor receipt differed
+among the four output files. The additional six fixture exclusions
+remain a separate trial.
+
+The observer at `cd4d7cca` verifies both license texts and checks for
+embedded copies of six WiX inputs. The comparison covered 3,679 blobs,
+four expanded streams and eight windows-rs import libraries. The [private
+operator and recipient steps](rust/regular-base64.md#outstanding-delivery-and-local-checks)
+remain open. Keep the nine-file private report
+`IFW-7057f31f-regular-sources.zip` with SHA-256
+`b282d1abd382c5383166592029aa7f6ba10608bd0b5decfc7f9bce9c7861979d`.
+
+Local regression runs passed 3,527 cases across repeated interpreter
+runs with 15 skips. The [private Linux job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50929813655)
+skipped on the public repository. Both source-monitor cases failed in
+the [experimental Windows ARM64 observation](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50929813686).
+ARM64 requires only package builds. No new private pair or native
+acceptance is claimed.
+
 ## Windows source and notice checks
 
 The [updated downloads](rust/windows-support-recovery.md) at `9e158880`

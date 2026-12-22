@@ -103,7 +103,9 @@ against the four original notice archives using the historical inventory.
 Keep current inputs separate. Include `--review-17` in the
 [combined review](docs/rust/cargo-notice-review-07e3a7ef.md#offline-replay).
 For [ordinary kits](docs/rust/cargo-regular-2.md) check both upstream
-identity and the eleven modified archives. Reject retained originals
+identity and the eleven modified archives. From `2d29029e` also verify
+the [twelfth archive and both licenses](docs/rust/regular-base64.md).
+Keep the 14-change trial separate. Reject retained originals
 and verify the projected vendor trees, target notices and XML feature
 guard. Keep historical kits and license decisions separate. Check
 installed notices and Linux relink materials before distribution.

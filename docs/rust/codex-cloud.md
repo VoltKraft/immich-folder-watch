@@ -5,6 +5,10 @@ Use one Linux x64 environment for `VoltKraft/immich-folder-watch` on
 defines the work and the [status](../status.md) records the last verified
 results. The shipping .NET application stays on `main`.
 
+For products from `2d29029e` use the [regular 12-change TAR](regular-base64.md)
+and compare both license texts. Preserve the separate 14-change trial
+for comparison. Retain older hashes only with their original revisions.
+
 For a new authorized private Windows run follow the [isolated project recovery](../../tools/rust-qa/prototype/offline/candidate-project.md).
 Keep the dependency cache private. A public push must skip the candidate jobs.
 Repeat the [two-program trial](windows-project-recovery.md#rebuild-two-windows-x64-applications)

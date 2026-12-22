@@ -99,6 +99,24 @@ is `168db92d7537aa04508c75c64dfe2247619aa9a99fcf1eb822d32b41c4eef80d`.
 Keep the private cache separate. The verifier deletes its temporary TAR.
 Retain the result and failures. Recheck availability throughout access.
 
+## Regular dependency TAR
+
+For a project containing tools/rust-qa/prototype/offline/kit_base64.py
+also run the following command offline from the restored project root.
+
+```bash
+python3.13 -IB tools/rust-qa/prototype/offline/candidate_linux.py \
+  "$REVISION" "$PROJECT" "$work/downloads" "$work/originals.tar"
+```
+
+Check the digest against the Linux workflow at that revision. Expect
+486 inputs and twelve modified archives. Follow docs/rust/regular-base64.md
+for the two separate Windows x64 rebuilds and Linux relinking checks.
+The regular TAR omits the original base64 promotion. Two test libraries
+and four sample files remain in the regular inputs. Check the right to
+supply these and other prebuilt files before any transfer. The earlier
+14-change trial excludes those six as well.
+
 ## Separate Windows Notebook notices
 
 For a standalone Windows candidate use a separate restored tree with
