@@ -121,8 +121,10 @@ def extra_inventory(inputs, child, pin, hashes, ntfs_inputs, controls=install.RE
         original = '14359d70d8150e165084fd8a021386f624197dfaee1b618a558701d0e6bfbca9'
         queued = '2941e02cdf0630baa1fdef917dc8b8a42f74c81a69a3d05fa781ea94c56586e2'
         commit = 'd59da62004fef1d5a94d7eb2a173e373e9f4909ad33ba3d362537989e67bc372'
-        allowed = {batch.ntfs.MAPPING_EDIT: (), batch.ntfs.COMMIT_EDIT: (commit,),
-                   batch.ntfs.QUEUED_EDIT: (queued, commit)}.get(pin['revision'], (original, queued, commit))
+        mapping = 'd9baa3198ec5a3d04fed9fa22e01d37d09c3506da8eb6b2128a132f5b6aa85b9'
+        allowed = {batch.ntfs.INCOMPLETE_EDIT: (), batch.ntfs.MAPPING_EDIT: (mapping,),
+                   batch.ntfs.COMMIT_EDIT: (commit, mapping), batch.ntfs.QUEUED_EDIT: (queued, commit, mapping)
+                   }.get(pin['revision'], (original, queued, commit, mapping))
         if inputs['files'].get(helper) in allowed:
             expected[helper] = inputs['files'][helper]
         for name in ('shipping-handover/windows/upload_new_ntfs.py', 'shipping-handover/windows/upload_order.py',

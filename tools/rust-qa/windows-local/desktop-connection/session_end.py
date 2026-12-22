@@ -12,7 +12,7 @@ PINS = runpy.run_path(str(HERE/'candidate_pair.py'))
 REVISIONS = (PINS['DISCONNECT'], PINS['SESSION_MONITOR'], PINS['DIRECTORY_RECHECK'],
              PINS['STOP_CONTROL'], PINS['STOP_FIX'], PINS['PREVIOUS_MSVC'], PINS['FIRST_MINGW'],
              PINS['RUNTIME_CREDITS'], PINS['DIVISION'], PINS['TEXT'], PINS['REVISION'], PINS['LOCAL_RECOVERY'],
-             PINS['QUEUED_EDIT'], PINS['COMMIT_EDIT'], PINS['MAPPING_EDIT'])
+             PINS['QUEUED_EDIT'], PINS['COMMIT_EDIT'], PINS['MAPPING_EDIT'], PINS['INCOMPLETE_EDIT'])
 GUI, WORKER = 'immich-folder-watch.exe', 'immich-folder-watch-worker.exe'
 
 

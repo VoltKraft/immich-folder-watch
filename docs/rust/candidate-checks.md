@@ -19,7 +19,7 @@ on the licensed Windows VM. Neither replaces the full operator import.
 
 Keep [0e273981](local-0e273981.md#incomplete-owner-inventory) as a
 failed control. Repeat the [incomplete inventory checks](../../tools/rust-qa/prototype/upload_new_incomplete_owner.py)
-in both source orders on the new x64 pair. Select that revision's local
+in both source orders on the [98cc6afe pair](local-98cc6afe.md). Select that revision's local
 receipts for the [live menu](../../tools/rust-qa/prototype/flatpak/menu-guest/README.md#private-x64-packages)
 and [login](../../tools/rust-qa/prototype/flatpak/login-guest/README.md#private-x64-packages)
 tests. Use the x64 ZIP from the same commit for the

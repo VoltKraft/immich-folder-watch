@@ -4,20 +4,28 @@
 
 Goal run `01a29e49-e29d-7f02-a13c-8636bebefb0d` continues
 [M-RUST-IMPLEMENTATION-20261114](project.md#m-rust-implementation-20261114)
-through RW-07. The clean branch advanced by 316 commits to the verified
+through RW-07. The initial clean branch advanced by 316 commits to the
 [draft PR](https://github.com/VoltKraft/immich-folder-watch/pull/46)
-head `b4922808`. GitHub reported public visibility. Keep candidate
+head `b4922808` before these trials. GitHub reported public visibility. Keep candidate
 uploads disabled. The operator confirmed the local Server 2025 VM and
 planned Microsoft build tools for the trials. Historical grants and
 actual recipient access remain separate.
+
+The [product revision at 98cc6afe](rust/local-98cc6afe.md) passed CI.
+Both local Windows ZIPs matched on repetition. The MSI reader passed
+its preflight. The packaged Linux x64 worker uploaded the independent
+photo, then the edit, then nothing on a third scan in both source
+orders with periodic and native watches. Repeat the comparison on NTFS.
+Keep the two [Linux CodeQL findings](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51188250791)
+open. No external delivery or independent recipient check is recorded.
 
 Exclude `0e273981` after [two more missed uploads](rust/local-0e273981.md#incomplete-owner-inventory).
 An overlapping source changed the old mapping while the original
 folder inventory was incomplete. The corrected debug worker passed
 both source orders and four earlier cases in periodic and native
 Linux runs. All 255 default application tests and Clippy passed.
-Build a new four-target set. Repeat the six cases with packaged
-workers on Linux and NTFS. Keep the current MSI run as a control.
+The offline guest reported both MSI builds and nine exports for this
+earlier revision. Verify those files after guest shutdown as controls.
 
 The [historical product revision at 0e273981](rust/local-0e273981.md)
 passed CI and the local regression suite. The two Linux CodeQL

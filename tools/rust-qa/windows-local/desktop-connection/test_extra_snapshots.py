@@ -91,6 +91,25 @@ def mapping_receipt(worker):
     return json.loads(json.dumps(data))
 
 
+def incomplete_receipt(worker):
+    data = dict(workerSha256=worker, cases={})
+    prev, edit, free = (hashlib.sha256(body).hexdigest() for body in (b'prev', b'edit', b'free'))
+    previous = ['live.jpg', prev, 0, 0, '', 1, '2026-12-22T21:22:48.0991202+00:00']
+    other = ['new.jpg', free, 0, 0, '', 2, '2026-12-22T21:22:49.0991202+00:00']
+    assigned = ['live.jpg', edit, 0, 0, 'A', 1, '2026-12-22T21:22:50.0197446+00:00']
+    sent = [[201, body] for body in ('prev', 'sent', 'free')]
+    for order, album, calls in (('owner-first', 'A', 2), ('album-first', '', 1)):
+        last = [*assigned[:4], album, *assigned[5:]]
+        partial = dict(uploaded=1, failed=1, pending=0, downloaded=0, assignments=[], mappings=[previous, other],
+                       errors=[r'C:\work\media: watch tree exceeds 128 levels'], received=sent)
+        recovery = dict(uploaded=1, failed=0, pending=0, downloaded=0, assignments=[['one', edit]],
+                        mappings=[assigned, other], errors=[], received=sent + [[201, 'edit']])
+        repeat = dict(recovery, uploaded=0, assignments=[['one', edit]] * calls, mappings=[last, other])
+        data['cases'][order] = dict(passed=True, nativeWatchSources=1, periodicOnlySources=0, stopExit=0,
+                                    previous=[previous], scans=[partial, recovery, repeat])
+    return json.loads(json.dumps(data))
+
+
 class ExtraSnapshots(unittest.TestCase):
     def test_in_place_observer_is_the_windows_helper(self):
         self.assertEqual(Path(ntfs.__file__).resolve(), install.HERE/'upload_new_in_place.py')
@@ -225,6 +244,32 @@ class ExtraSnapshots(unittest.TestCase):
         with patch.object(install.bootstrap, 'ISO_SHA', replay.digest(self.package)):
             self.check_in_place_media_and_replay()
 
+    def test_incomplete_owner_media_and_replay(self):
+        self.assertEqual(ntfs.INCOMPLETE_EDIT, '98cc6afe2fbe5bb306585a733a246aff424912af')
+        self.pin, self.hashes = archive(self.package, self.receipt, ntfs.INCOMPLETE_EDIT)
+        with patch.object(install.bootstrap, 'ISO_SHA', replay.digest(self.package)):
+            self.check_in_place_media_and_replay()
+
+    def test_incomplete_owner_checks_each_checkpoint_in_both_orders(self):
+        worker = self.hashes[ntfs.WORKER]
+        data = incomplete_receipt(worker)
+        ntfs.verify_incomplete_owner(data, worker)
+        for case in data['cases']:
+            for path, replacement in (
+                    (('previous', 0, 1), '0'*64), (('nativeWatchSources',), 0), (('passed',), 1),
+                    (('scans', 0, 'errors'), ['other']), (('scans', 0, 'assignments'), [['one', 'prev']]),
+                    (('scans', 0, 'mappings', 0, 6), '2026-12-22T21:22:59.0991202+00:00'),
+                    (('scans', 0, 'received'), [[201, 'prev'], [201, 'sent']]),
+                    (('scans', 1, 'mappings', 1, 5), 3), (('scans', 1, 'assignments'), []),
+                    (('scans', 2, 'received', 3, 1), 'prev'), (('scans', 2, 'uploaded'), 1)):
+                changed = deepcopy(data)
+                target = changed['cases'][case]
+                for key in path[:-1]:
+                    target = target[key]
+                target[path[-1]] = replacement
+                with self.subTest(case=case, path=path), self.assertRaisesRegex(ValueError, 'incomplete owner'):
+                    ntfs.verify_incomplete_owner(changed, worker)
+
     def test_mapping_edits_require_live_recovery_and_both_scans(self):
         worker = self.hashes[ntfs.WORKER]
         data = mapping_receipt(worker)
@@ -319,13 +364,16 @@ class ExtraSnapshots(unittest.TestCase):
         with patch.object(install.runpy, 'run_path', return_value={'stage': stage}):
             inputs = self.prepare(ntfs.MODE, (kit, receipt))
         self.check_ntfs_result(inputs)
-        mapping = self.pin['revision'] == ntfs.MAPPING_EDIT
+        owner = self.pin['revision'] == ntfs.INCOMPLETE_EDIT
+        mapping = owner or self.pin['revision'] == ntfs.MAPPING_EDIT
         commit = mapping or self.pin['revision'] == ntfs.COMMIT_EDIT
         queued = commit or self.pin['revision'] == ntfs.QUEUED_EDIT
         for script in ('upload_new_held_edits.py', 'upload_new_stop.py', 'upload_new_final_inventory.py',
-                       'worker_flow.py', 'upload_new_commit_edits.py', 'upload_new_mapping_edits.py'):
+                       'worker_flow.py', 'upload_new_commit_edits.py', 'upload_new_mapping_edits.py',
+                       'upload_new_incomplete_owner.py'):
             key = 'kit/' + script
-            required = {'upload_new_commit_edits.py': commit, 'upload_new_mapping_edits.py': mapping}.get(script, queued)
+            required = {'upload_new_commit_edits.py': commit, 'upload_new_mapping_edits.py': mapping,
+                        'upload_new_incomplete_owner.py': owner}.get(script, queued)
             self.assertEqual(key in inputs['files'], required)
             if required:
                 self.assertEqual(inputs['files'][key], replay.digest(install.QA/script))
@@ -340,6 +388,7 @@ class ExtraSnapshots(unittest.TestCase):
         for helper, reject in [('14359d70d8150e165084fd8a021386f624197dfaee1b618a558701d0e6bfbca9', queued),
                                ('2941e02cdf0630baa1fdef917dc8b8a42f74c81a69a3d05fa781ea94c56586e2', commit),
                                ('d59da62004fef1d5a94d7eb2a173e373e9f4909ad33ba3d362537989e67bc372', mapping),
+                               ('d9baa3198ec5a3d04fed9fa22e01d37d09c3506da8eb6b2128a132f5b6aa85b9', owner),
                                ('0'*64, True)]:
             old = deepcopy(inputs)
             old['files']['upload_new_in_place.py'] = helper
@@ -372,7 +421,7 @@ class ExtraSnapshots(unittest.TestCase):
                       sha256={k: v for k, v in self.hashes.items() if k.endswith('.exe')})
         desktop = dict(fs='NTFS', label='IFWDesktop', user='ifw-ui', administrator=False, session=1,
                        explorer=1, preparationMediumAbsent=True, logonCleanup=True)
-        if self.pin['revision'] in (ntfs.QUEUED_EDIT, ntfs.COMMIT_EDIT, ntfs.MAPPING_EDIT):
+        if self.pin['revision'] in (ntfs.QUEUED_EDIT, ntfs.COMMIT_EDIT, ntfs.MAPPING_EDIT, ntfs.INCOMPLETE_EDIT):
             with self.assertRaisesRegex(ValueError, 'queued uploadNew'):
                 install.validate_result(inputs, desktop, report)
             report['heldEdits'] = held_receipt(self.hashes[ntfs.WORKER])
@@ -386,7 +435,7 @@ class ExtraSnapshots(unittest.TestCase):
         else:
             with self.assertRaisesRegex(ValueError, 'Unexpected queued'):
                 install.validate_result(inputs, desktop, dict(report, heldEdits=held_receipt(self.hashes[ntfs.WORKER])))
-        if self.pin['revision'] in (ntfs.COMMIT_EDIT, ntfs.MAPPING_EDIT):
+        if self.pin['revision'] in (ntfs.COMMIT_EDIT, ntfs.MAPPING_EDIT, ntfs.INCOMPLETE_EDIT):
             with self.assertRaisesRegex(ValueError, 'SQLite commit'):
                 install.validate_result(inputs, desktop, report)
             with self.assertRaisesRegex(ValueError, 'SQLite commit'):
@@ -395,7 +444,7 @@ class ExtraSnapshots(unittest.TestCase):
         else:
             with self.assertRaisesRegex(ValueError, 'Unexpected SQLite commit'):
                 install.validate_result(inputs, desktop, dict(report, commitEdits=commit_receipt(self.hashes[ntfs.WORKER])))
-        if self.pin['revision'] == ntfs.MAPPING_EDIT:
+        if self.pin['revision'] in (ntfs.MAPPING_EDIT, ntfs.INCOMPLETE_EDIT):
             with self.assertRaisesRegex(ValueError, 'mapping edits'):
                 install.validate_result(inputs, desktop, report)
             with self.assertRaisesRegex(ValueError, 'mapping edits'):
@@ -404,6 +453,15 @@ class ExtraSnapshots(unittest.TestCase):
         else:
             with self.assertRaisesRegex(ValueError, 'Unexpected uploadNew mapping'):
                 install.validate_result(inputs, desktop, dict(report, mappingEdits=mapping_receipt(self.hashes[ntfs.WORKER])))
+        if self.pin['revision'] == ntfs.INCOMPLETE_EDIT:
+            with self.assertRaisesRegex(ValueError, 'incomplete owner'):
+                install.validate_result(inputs, desktop, report)
+            with self.assertRaisesRegex(ValueError, 'incomplete owner'):
+                install.validate_result(inputs, desktop, dict(report, incompleteOwner=incomplete_receipt('0'*64)))
+            report['incompleteOwner'] = incomplete_receipt(self.hashes[ntfs.WORKER])
+        else:
+            with self.assertRaisesRegex(ValueError, 'Unexpected incomplete owner'):
+                install.validate_result(inputs, desktop, dict(report, incompleteOwner=incomplete_receipt(self.hashes[ntfs.WORKER])))
         raw = self.root/'native-ntfs-upload-new-in-place.json'
         install.write_json(raw, report)
         install.write_json(self.root/'result.json', report)

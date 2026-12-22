@@ -22,6 +22,15 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Local checks at 98cc6afe
+
+The [new package record](local-98cc6afe.md) tracks the correction to
+the incomplete inventory failures. Require the previous transfer row
+to survive the failed scan, the independent upload to finish, and
+the edited original to reach the album after recovery. Keep the
+[Windows observations](../../tools/rust-qa/windows-local/desktop-connection/README.md#edit-during-an-upload-mapping-commit)
+separate from Linux results. Earlier native trials remain controls.
+
 ## Local parity at 0e273981
 
 Exclude this revision after the [incomplete inventory failures](local-0e273981.md#incomplete-owner-inventory).
@@ -4178,6 +4187,12 @@ original report is
 [Windows x64 compiler archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896577).
 
 #### Linux Digest proxy findings
+
+At [98cc6afe](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51188250791)
+and [8d2c576b](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51182381552)
+both SARIF reports matched their source trees and all 252 file
+hashes. Each target completed 40 queries. The Linux proxy findings
+at lines 28 and 29 remain open. Windows reported zero findings.
 
 At [0e273981](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51173638969)
 and [76e3fe8e](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51179033442)

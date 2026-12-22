@@ -25,13 +25,16 @@ OBSERVER_INVENTORY = 'add6c1dcc13413eef9b146d4a0a4941788a3740b8131ab9c9786173bd9
 QUEUED_EDIT = '107e3955b6c62560ca9f5c94031367e427d46303'
 COMMIT_EDIT = '38ed921dfec50b5d487bc96c90ce2124aba99f7a'
 MAPPING_EDIT = '0e2739813656741a71b6a1222638ae322f29e89a'
+INCOMPLETE_EDIT = '98cc6afe2fbe5bb306585a733a246aff424912af'
 HELD_SCRIPTS = ('upload_new_held_edits.py', 'upload_new_stop.py', 'upload_new_final_inventory.py', 'worker_flow.py')
 COMMIT_SCRIPTS = HELD_SCRIPTS + ('upload_new_commit_edits.py',)
 MAPPING_SCRIPTS = COMMIT_SCRIPTS + ('upload_new_mapping_edits.py',)
+INCOMPLETE_SCRIPTS = MAPPING_SCRIPTS + ('upload_new_incomplete_owner.py',)
 
 
 def edit_scripts(revision):
-    return {QUEUED_EDIT: HELD_SCRIPTS, COMMIT_EDIT: COMMIT_SCRIPTS, MAPPING_EDIT: MAPPING_SCRIPTS}.get(revision, ())
+    return {QUEUED_EDIT: HELD_SCRIPTS, COMMIT_EDIT: COMMIT_SCRIPTS, MAPPING_EDIT: MAPPING_SCRIPTS,
+            INCOMPLETE_EDIT: INCOMPLETE_SCRIPTS}.get(revision, ())
 
 
 def digest(path):
@@ -178,6 +181,45 @@ def verify_mapping_edits(observed, worker_sha):
         raise ValueError(error)
 
 
+def verify_incomplete_owner(observed, worker_sha):
+    """Compare both orders with the prior row and all three scans, including the independent source."""
+    error = 'Missing or inconsistent incomplete owner inventory on NTFS.'
+    expected = dict(workerSha256=worker_sha, cases={})
+    ids = {body: hashlib.sha256(body.encode('ascii')).hexdigest() for body in ('prev', 'edit', 'free')}
+    initial = [[201, body] for body in ('prev', 'sent', 'free')]
+
+    def row(actual, body, album=''):
+        stamp = actual[6]
+        if not isinstance(stamp, str) or not re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{7}\+00:00', stamp):
+            raise ValueError(error)
+        name, index = ('new.jpg', 2) if body == 'free' else ('live.jpg', 1)
+        return [name, ids[body], 0, 0, album, index, stamp]
+
+    for case in ('owner-first', 'album-first'):
+        try:
+            data = observed['cases'][case]
+            partial, recovery, repeat = data['scans']
+            previous = row(data['previous'][0], 'prev')
+            free = row(partial['mappings'][1], 'free')
+            reason, = partial['errors']
+            if not isinstance(reason, str) or not reason.endswith(r'\media: watch tree exceeds 128 levels'):
+                raise ValueError(error)
+            scans = [dict(uploaded=1, failed=1, pending=0, downloaded=0, errors=[reason], mappings=[previous, free],
+                          assignments=[], received=initial)]
+            for scan, count in ((recovery, 1), (repeat, 0)):
+                album = 'A' if count or case == 'owner-first' else ''
+                edited = row(scan['mappings'][0], 'edit', album)
+                assignments = [['one', ids['edit']]] * (2 if not count and album else 1)
+                scans.append(dict(uploaded=count, failed=0, pending=0, downloaded=0, errors=[], mappings=[edited, free],
+                                  assignments=assignments, received=initial + [[201, 'edit']]))
+            expected['cases'][case] = dict(passed=True, nativeWatchSources=1, periodicOnlySources=0, stopExit=0,
+                                           previous=[previous], scans=scans)
+        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            raise ValueError(error) from exc
+    if json.dumps(observed, sort_keys=True) != json.dumps(expected, sort_keys=True):
+        raise ValueError(error)
+
+
 def verify(inputs, report, qa):
     expected = inputs['ntfsInputs']
     if (report['portable'] != expected['portable'] or report['msiInputs'] != expected['msiInputs']
@@ -211,18 +253,23 @@ def verify(inputs, report, qa):
             raise ValueError(f'{side} returned unexpected uploads or SQLite history across restart.')
     if report['sameAdmissions'] is not True or report['shipping']['admitted'] != report['rust']['admitted']:
         raise ValueError('The MSI and portable workers admitted different files. Both native observations were saved.')
-    if inputs['revision'] in (QUEUED_EDIT, COMMIT_EDIT, MAPPING_EDIT):
+    scripts = edit_scripts(inputs['revision'])
+    if 'upload_new_held_edits.py' in scripts:
         verify_held_edits(report.get('heldEdits'), expected['portable']['workerSha256'])
     elif 'heldEdits' in report:
         raise ValueError('Unexpected queued edit observation for an earlier worker.')
-    if inputs['revision'] in (COMMIT_EDIT, MAPPING_EDIT):
+    if 'upload_new_commit_edits.py' in scripts:
         verify_commit_edits(report.get('commitEdits'), expected['portable']['workerSha256'])
     elif 'commitEdits' in report:
         raise ValueError('Unexpected SQLite commit edit observation for an earlier worker.')
-    if inputs['revision'] == MAPPING_EDIT:
+    if 'upload_new_mapping_edits.py' in scripts:
         verify_mapping_edits(report.get('mappingEdits'), expected['portable']['workerSha256'])
     elif 'mappingEdits' in report:
         raise ValueError('Unexpected uploadNew mapping edit observation for an earlier worker.')
+    if 'upload_new_incomplete_owner.py' in scripts:
+        verify_incomplete_owner(report.get('incompleteOwner'), expected['portable']['workerSha256'])
+    elif 'incompleteOwner' in report:
+        raise ValueError('Unexpected incomplete owner inventory for an earlier worker.')
 
 
 def main():
@@ -258,7 +305,8 @@ def main():
             result['sameAdmissions'] = (all('admitted' in result[side] for side in ('shipping', 'rust'))
                                         and result['shipping']['admitted'] == result['rust']['admitted'])
         for field, helper in (('heldEdits', 'upload_new_held_edits.py'), ('commitEdits', 'upload_new_commit_edits.py'),
-                              ('mappingEdits', 'upload_new_mapping_edits.py')):
+                              ('mappingEdits', 'upload_new_mapping_edits.py'),
+                              ('incompleteOwner', 'upload_new_incomplete_owner.py')):
             if helper not in edit_scripts(portable['revision']):
                 continue
             try:
