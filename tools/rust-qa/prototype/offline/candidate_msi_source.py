@@ -213,7 +213,7 @@ def check(directory, records, revision):
             with ZipFile(BytesIO(last.read('companion.zip'))) as companion:
                 check_companion(companion, facts)
             result[arch] = dict(revision=revision, sourceId=source['id'], msiSha256=hashes['prototype.msi'],
-                                buildSha256=hashes['build.json'],
+                                buildSha256=hashes['build.json'], portableSha256=facts['archiveSha256'],
                                 version=facts['version'], directionsSha256=hashes['SOURCE.txt'],
                                 licenseSha256=hashes['LICENSE'])
     return result

@@ -8,6 +8,11 @@ This record owns the evidence matrix. A planned test, compiled artifact or exist
 C# test name does not establish a Rust/native pass. Only synthetic isolated data
 is permitted. The C# oracle is development tooling, never a candidate runtime.
 
+The [recipient output checks](recipient-outputs.md) cover three
+Linux outputs, the inner Windows ZIP and the linked x64 installer.
+Local file comparisons alone do not satisfy RI-AC09. Retain the
+original access, modification, installation and native evidence.
+
 The [strict comparison at `13cff805`](recipient-inputs.md#complete-comparison-at-13cff805)
 rejected incomplete managed reports and malformed native evidence.
 RI-AC09 still requires the separate source rebuild, verified native

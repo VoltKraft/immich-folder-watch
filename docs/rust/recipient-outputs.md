@@ -1,0 +1,234 @@
+# Compare the five x64 recipient outputs
+
+Use the [complete verified import](candidate-project-receipts.md#verify-a-new-private-candidate)
+from **one** authorized private product revision, including
+`--project-report` and `--notebook-report`. Use the updated observers
+in this checkout. Keep both original listings, all 23 ZIPs, the manifest
+and the three JSON reports. Authenticate the full revision and the
+SHA-256 of `projects.json` separately. Repeat the import if an older
+report lacks `consumer-compiler.json` or `portableSha256`. The pinned
+[historical observer](recipient-record-e2845a6c.md) remains specific to
+`e2845a6c`.
+
+The [reader](../../tools/rust-qa/prototype/offline/recipient_outputs.py)
+compares the program bytes inside the original downloads. Only the
+Windows payload's **inner** ZIP is a portable product. The outer
+`payloadSha256` includes the guard, event messages and build records.
+Keep that original download for binding.
+
+| Rebuilt file | Authenticated value in `projects.json` |
+| --- | --- |
+| Linux portable TAR | Linux x64 source hashes, `portable/immich-folder-watch-linux-x64.tar.gz` |
+| Flatpak | Linux x64 source hashes, `flatpak/immich-folder-watch.flatpak` |
+| Job Notebook | Linux x64 source hashes, `job-notebook` |
+| Windows portable ZIP | `installers.x64.portableSha256` |
+| Windows installer | `installers.x64.msiSha256` |
+
+The Linux x64 hashes are under `sources.rust-linux-inputs-x86_64.sha256`.
+The import checks the Notebook compiler against the same executable
+and workflow run. The MSI reader checks the inner ZIP against the
+MSI and repeat package receipts. The x64 and experimental ARM64
+installers retain separate records. Only successful package builds
+are required for both ARM64 platforms.
+
+## Reassemble Windows x64 on Linux
+
+In a fresh private Linux x64 environment use Bash, Git, Python 3.13,
+Bubblewrap, the pinned Rust host, LLVM-MinGW and the two different
+Windows target archives. Prepare the [regular 14-change TAR and
+Windows build](regular-fixtures.md#windows-x64-checks-in-linux-guests).
+Run the [regular guest block](regular-base64.md#windows-x64) to
+populate `$work/project` and `$work/out/pair`. Retain the generated
+registry and GUI inputs in the checkout. The pair must contain just
+the editor, worker and their two records. Reserve writable temporary
+space and use a local filesystem supporting hard links.
+
+Separately obtain `x86_64-pc-windows-msvc.tar.xz` under `$std` from
+the [pinned support inputs](windows-support-recovery.md#repeat-twelve-links-without-windows-tools).
+Use a separate preparation tree. This target provides only Rust metadata
+for the starter. The two applications use the GNU LLVM target.
+
+For a real candidate set `area` to the verified import directory and
+keep `archives` set to the original ZIP directory. The extra receipt
+must be the original from the same product. The following commands
+use the host and guest paths from the regular build. Leave the guest
+offline.
+
+```bash
+set -euo pipefail
+umask 077
+test "$revision" = "$REVISION"
+support="$archives/windows-support-x64-$REVISION.zip"
+python3 -IB - "$area/verified.json" "$support" <<'PYTHON'
+import hashlib, json, pathlib, sys
+verified, support = map(pathlib.Path, sys.argv[1:])
+row = json.loads(verified.read_bytes())['windows-support-x64']
+with support.open('rb') as stream:
+    if row['archive'] != support.name or hashlib.file_digest(stream, 'sha256').hexdigest() != row['sha256']:
+        raise ValueError('Different support archive')
+PYTHON
+receipt="$work/out/original-launcher.json"
+test ! -e "$receipt"
+unzip -p "$support" prototype-worker/launcher-compiler.json > "$receipt"
+extra=(--launcher-receipt /out/original-launcher.json)
+```
+
+For a source-only control without a private download skip that block
+and set `extra=()`. Keep the two cases distinct. Continue with new
+output paths and a checkout containing the updated readers.
+
+```bash
+set -euo pipefail
+umask 077
+bwrap --unshare-all --die-with-parent --new-session --clearenv \
+    --ro-bind /usr /usr --ro-bind /etc/alternatives /etc/alternatives \
+    --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+    --proc /proc --dev /dev --tmpfs /tmp --tmpfs /home --tmpfs /scratch \
+    --ro-bind "$host" /host --ro-bind "$std/x86_64-pc-windows-msvc.tar.xz" /std.tar.xz \
+    --bind "$work/project" /scratch/project --bind "$work/out" /out \
+    --setenv HOME /tmp --setenv PATH /host/bin:/usr/bin:/bin --setenv LC_ALL C.UTF-8 \
+    --setenv CARGO_NET_OFFLINE true --chdir /scratch/project \
+    -- /bin/bash -euo pipefail -s -- "$REVISION" "${extra[@]}" <<'GUEST'
+rev=$1
+shift
+test "$(git rev-parse HEAD)" = "$rev"
+export CARGO_HOME="$PWD/artifacts/rust/cargo-home"
+ln -s /host artifacts/rust/toolchain
+review=artifacts/rust/combined-profile/runs/candidate
+python3.13 -B tools/rust-qa/combined-profile/run.py --output "$review"
+python3.13 -IB tools/rust-qa/prototype/offline/windows/recipient_portable.py \
+    "$rev" /out/pair /host /std.tar.xz "$review/inventory.json" \
+    /out/immich-folder-watch-windows-x64.zip "$@" > /out/portable-check.json
+GUEST
+```
+
+The [assembly reader](../../tools/rust-qa/prototype/offline/windows/recipient_portable.py)
+links the starter twice with named OS imports and authenticates the
+Linux Rust tools and MSVC target archive. For the new revision it
+reconstructs the Windows compiler metadata. All other record fields
+must reproduce the original native reference after substituting its
+revision. Expect `nativeBuilt=false` and `reconstructedNativeReceipt=true`.
+Require `launcherReceiptMatched=true` for a real candidate. Neither a
+reconstructed record nor the resulting ZIP proves native compilation.
+Keep the control ZIP private.
+
+The two assembled ZIPs must agree byte for byte. Before retaining a ZIP
+the reader verifies the three programs, their compiler records, the
+notice manifest, selected grants, runtime terms and embedded data. Keep
+the full generated inventory directory, including the target graph,
+and the prepared GUI cache. A lone `inventory.json` is insufficient.
+Record the actual Microsoft imports separately from static runtime
+objects. The [MinGW terms](mingw-rights.md#runtime-terms-for-the-four-af03720d-files)
+cover only that component. No installer or cabinet is inspected here.
+
+## Compare the rebuilt files
+
+**Pending for a real private pair.** Use the [Linux recovery and relink
+commands](regular-fixtures.md#linux-x64-build-and-relinking) and the [disconnected Windows
+binding](candidate-project-receipts.md#disconnected-windows-x64-binding).
+Keep the original Linux results before modifying any source. Preserve
+the original binding report, comparison and private logs. In a separate
+private offline Linux x64 guest use Python 3.13, Git, Flatpak, OSTree
+and binutils. The observer checkout must contain the authenticated
+product commit and its Git tree. Use `/usr/bin` tools and a private
+writable `/tmp`. Retain the hashes and mismatch output before retrying.
+
+Set `projects` and `report_sha256` to the authenticated report path and
+digest. Set `linux_results` to the original build directory containing
+`portable/` and `flatpak/`. Set `portable` to the locally reassembled
+Windows ZIP and `linked` to the private Windows results directory with
+`prototype.msi` and `build.json`. Move files between systems only if
+authorized. Do not copy SDKs or operator credentials.
+
+```bash
+set -euo pipefail
+umask 077
+qa=tools/rust-qa/prototype/offline
+python3.13 -IB "$qa/recipient_outputs.py" "$REVISION" "$projects" \
+    --report-sha256 "$report_sha256" --linux "$linux_results" \
+    --portable "$portable" --linked "$linked" > "$area/outputs.json"
+```
+
+One or more of `--linux`, `--portable` and `--linked` may be used
+separately where the files reside. Only a check of all five programs
+can return `allFiveFilesMatched=true`. Expect three additional receipts
+for Flatpak, Notebook and MSI. Linux comparison reimports the verified
+bundle, rejects critical diagnostics, checks the application tree,
+runtime policy, ELF imports, licenses and SPDX inventory without
+installing it. Windows checks do not run any executable.
+
+An original file copied into a result directory will also match.
+Retain acquisition evidence, source hashes, commands, local changes,
+failed attempts and actual rebuild, relink and installation logs from
+the independent recipient. Keep `accessVerified`,
+`independentRecipientVerified` and `distributionApproved` false.
+Resolve [source access and operator rights](recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence)
+and [desktop acceptance](candidate-checks.md) separately.
+
+## December 22 control at 58ce4644
+
+The Windows cross-build used an anonymous one-commit checkout of
+`58ce464455a57ef9a420ba4ee3dae79e4ff7b931` and an offline guest.
+The 485 downloaded inputs and the tracked patch reproduced the regular
+TAR below. The Linux build and repeat packaging used locally staged
+inputs with that digest. The new observers were supplied separately.
+No private workflow ran.
+
+The first inventory command after the Windows build failed because
+its destination was outside `artifacts/rust/combined-profile/runs`.
+Partial caches also failed to supply the full graph and GUI registry.
+Two fresh packaging environments regenerated the four graphs in the
+correct directory. Each reused the same four newly compiled application
+files, linked the starter twice and assembled the ZIP twice. All four
+archives matched. The second run also checked the extracted license
+evidence against a separate read of the first archive.
+
+| Local result | SHA-256 |
+| --- | --- |
+| Regular TAR, 486 inputs and 14 modifications | `bd05c9b9f8aaf95576fc3deca72cd9af89f0216c3c742c225a97bfa39d92de4a` |
+| Windows x64 portable, 11 files | `3e55ed242c42395ed1b80406e259014c107b2f3759b0ce9aff830e5625c1288c` |
+| Nested notice ZIP | `d5006cecfb5fee62f659494958fcf4ddb0ad87f96a3b0d16812ed874d622e179` |
+| Linux x64 portable TAR | `2176b7c65607be44d8547d8d389ccd64fb6ce91882a2df32bcac827aa05fccd6` |
+| Flatpak | `f2bd90b41a67811766efea4e2e725c9b91d1c2c2ac675b3b450767ac3764983b` |
+| Job Notebook | `53582c8aa5cdaaa322cb5a19af1241f9af0899afca7f8c91a24bfc306dcda17e` |
+| Modified Wayland editor | `3892cba80ee07c892353b4cdf8d3afc7a25ba327140296eecf7e484fd2d3d04a` |
+| Modified Wayland Notebook | `c24b1dad1b4cae756be25f3bc7d57ed12f78487f31299cc51afc4e822c99f20a` |
+
+The Flatpak import verified 343 Cargo packages, 1,937 notices and five
+fonts. Both modified programs contained `ifw_local_relink`. Preserve
+the original binaries for the file comparison. The modified versions
+test whether a recipient can change and relink the component.
+
+### Microsoft and runtime evidence
+
+Only the editor selected the [windows-rs import library](recipient-inputs.md)
+with digest `7d7617eae9e20e8026c39861f3c59906772bc8370996b9de45d12f53e4c78465`.
+Retain its MIT terms. The ten editor and twelve worker CRT import
+names identify runtime dependencies. They cannot establish the origin
+of static code or authorize shipping a Microsoft DLL.
+
+| Link inputs | Editor | Worker |
+| --- | ---: | ---: |
+| MinGW startup and runtime objects including `crt2.o` | 34 | 31 |
+| LLVM libunwind objects | 5 | 5 |
+| SQLite objects | 0 | 1 |
+| ring objects | 0 | 24 |
+
+Keep the five [MinGW terms](mingw-rights.md#runtime-terms-for-the-four-af03720d-files)
+and the LLVM exception with the applicable notices. The reader also
+matched the five editor fonts, worker dictionary and 187 selected
+notice texts. Identifying the RFC 7932 dictionary or a notice text
+does not settle all reproduction rights. This trial changes no
+`NOASSERTION` for either MSI, its editor, worker or notice archive.
+It does not cover historical MSVC tools or WiX use.
+
+### Scope of the historical comparisons
+
+For `e2845a6c` the two fresh starter links and reconstructed compiler
+record matched the original support ZIP. The Linux comparison passed
+using the original three files and receipts from the 22-download
+import, with a locally computed report digest. This tests the reader
+only. No separately authenticated replacement report, original native
+starter record for `58ce4644`, new MSI or independent recipient was
+available. The five-file comparison against **new private downloads**
+remains unperformed.

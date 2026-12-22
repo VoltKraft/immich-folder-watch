@@ -1,5 +1,29 @@
 # Project Status
 
+## Windows portable rebuild and Linux relinking
+
+The [December 22 control at `58ce4644`](rust/recipient-outputs.md#december-22-control-at-58ce4644)
+produced four identical portable ZIPs from one freshly cross-compiled
+Windows x64 pair. The reader checked all three executables, compiler
+records and nested notices. The editor alone used the windows-rs
+import archive. The Linux x64 build produced a portable TAR, Flatpak
+and Job Notebook. Both GUIs relinked with a modified Wayland request.
+
+The [new comparison](rust/recipient-outputs.md) distinguishes the
+Windows ZIP from its outer download and binds the Linux Notebook
+compiler to its actual workflow run. Historical Linux readback and
+starter checks passed at `e2845a6c`. The suites reported 3,654 tests
+and 15 skips across runs. All 64 focused tests passed on each of
+Python 3.12 and 3.13. The private 15-file report archive
+`IFW-58ce4644-recipient-outputs.zip` has SHA-256
+`616c565e6bff3b19c9606cc2ab6600bc1d1e1009ef3f8d0b8a303945e6129e95`.
+
+**Still open** are [operator rights and actual source access](rust/recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence),
+including historical Microsoft and WiX use. **Not run** are the
+licensed native SDK build, new MSI links, independent five-file trial
+against 23 current downloads and Windows x64 and GNOME acceptance.
+Keep the three file and package conclusions open for each MSI.
+
 ## Private x64 installer and WiX evidence
 
 The [December 22 control at `13cff805`](rust/recipient-inputs.md#complete-comparison-at-13cff805)

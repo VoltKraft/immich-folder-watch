@@ -194,6 +194,12 @@ def main():
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import candidate_packs
         report = candidate_packs.audit(args.revision, args.archives, records)
+        if modern or args.notebook_report:
+            linux = report['sources']['rust-linux-inputs-x86_64']
+            if (notebooks['linux']['run'] != linux['run']
+                    or notebooks['linux']['executableSha256'] != linux['sha256']['job-notebook']):
+                raise ValueError('Different Linux Notebook download')
+            linux['sha256']['consumer-compiler.json'] = notebooks['linux']['compilerSha256']
         if b'candidate_msi_source.py stage' in definition:
             import candidate_msi_source
             report['installers'] = candidate_msi_source.check(args.archives, records, args.revision)

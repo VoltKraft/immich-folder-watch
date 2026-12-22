@@ -205,6 +205,14 @@ This checks only the MSI links from the supplied payload. It cannot
 establish who built the payload, whether the recipient could modify
 and relink it, or whether the source route remained available.
 
+## From the two application links to the ZIP
+
+[Reassemble the Windows portable archive](recipient-outputs.md#reassemble-windows-x64-on-linux)
+with two fresh starter links and the matching notice inventory.
+Compare the original Linux products and the separate Windows ZIP and
+MSI against the [same project report](recipient-outputs.md#compare-the-rebuilt-files).
+Use the private SDK only for the native installer step.
+
 ## Remaining native and operator evidence
 
 **Not performed.** Use the [new native command](wix-candidate-rebuild.md#native-comparison-still-required)

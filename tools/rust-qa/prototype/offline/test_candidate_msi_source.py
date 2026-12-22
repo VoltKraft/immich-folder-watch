@@ -141,6 +141,7 @@ class InstallerDirections(unittest.TestCase):
             self.assertEqual(report[arch], dict(
                 revision=self.revision, sourceId=321, version='0.2.2', directionsSha256=msi.digest(text),
                 licenseSha256=msi.digest(b'project terms\n'),
+                portableSha256=msi.digest(('immich-folder-watch-windows-' + arch).encode()),
                 buildSha256=msi.digest((root / 'build.json').read_bytes()),
                 msiSha256=msi.digest((root / 'prototype.msi').read_bytes())))
 

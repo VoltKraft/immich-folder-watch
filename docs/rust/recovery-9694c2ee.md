@@ -254,8 +254,9 @@ and [Linux jobs](../../.github/workflows/rust-candidate-linux.yaml).
    [Windows rebuild](windows-project-recovery.md#rebuild-two-windows-x64-applications),
    [native WiX binding](candidate-project-receipts.md#disconnected-windows-x64-binding)
    and [Linux build and relink](linux-recipient-e2845a6c.md).
-   Compare the Linux portable archive, Flatpak, Notebook, Windows
-   portable ZIP and MSI to their actual authenticated downloads.
+   [Compare the five x64 files](recipient-outputs.md) against their
+   actual authenticated downloads. Rebuild the portable ZIP with the
+   current starter source before comparing MSI outputs.
    Preserve `recipient.json` and the separate source build evidence.
    The [historical observer](recipient-record-e2845a6c.md) pins
    `e2845a6c` and cannot certify a new revision.

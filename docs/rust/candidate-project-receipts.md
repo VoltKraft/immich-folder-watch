@@ -260,6 +260,14 @@ python3 -IB "$qa/candidate_project.py" restore "$revision" "$area/verified.json"
     "$archives/windows-project-sources-$revision.zip" "$area/early"
 ```
 
+For [recipient output comparisons](recipient-outputs.md), retain
+`installers.x64.portableSha256` for the inner ZIP and
+`installers.x64.payloadSha256` for the original Actions archive.
+The Linux x64 source hash map now includes `consumer-compiler.json`
+when Notebook records are checked. Authenticate the complete new
+report digest. Adding fields to a previously signed report invalidates
+its digest.
+
 A new set must have 23 exact names. The original workflow revision
 determines which names are required. The Windows prerequisite must
 cover all twelve later listings. Each Linux source listing must cover

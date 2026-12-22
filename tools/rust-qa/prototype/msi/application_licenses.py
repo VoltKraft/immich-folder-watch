@@ -102,8 +102,13 @@ def inspect(portable, facts, files, grant):
     arch = facts['architecture']
     revision = facts['revision']
     target = facts['applicationTarget']
-    source = subprocess.check_output(['git', 'show', revision + ':' + starter.SOURCE.as_posix()], cwd=ROOT)
     pins = starter.IMAGE_SHA256 if 'generatedImportSha256' in facts.get('processGuard', {}) else starter.SDK_IMAGE_SHA256
+    return inspect_portable(portable, revision, arch, target, files, grant, pins)
+
+
+def inspect_portable(portable, revision, arch, target, files, grant, pins):
+    """Compare against caller-verified portable or cabinet hashes without inferring installation."""
+    source = subprocess.check_output(['git', 'show', revision + ':' + starter.SOURCE.as_posix()], cwd=ROOT)
     require(candidate.APPLICATION_TARGETS[arch] == target and digest(source) == starter.SOURCE_SHA256
             and files[STARTER]['sha256'] == pins[arch], 'Different starter source or image')
     prefix = 'immich-folder-watch-windows-' + arch + '/'

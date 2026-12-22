@@ -13,6 +13,11 @@ for comparison only. The standalone [MSVC desktop](../../tools/rust-qa/prototype
 and [Notebook](notebook-downloads.md#separate-windows-x64-gui-download)
 have their own download checks. No native results are inferred from them.
 
+[Compare all five x64 outputs](recipient-outputs.md) against the
+same verified import. Keep compiler, link and package records distinct.
+The cross-linked starter uses reconstructed Windows metadata.
+It cannot serve as the native compiler record.
+
 From `13cff805` require the [complete comparison](recipient-inputs.md#complete-comparison-at-13cff805)
 and `--wix` alongside `--rebuild`. Keep the unmodified native report,
 original SDK hash, both product hashes and separate `recipient.json`.

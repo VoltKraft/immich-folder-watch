@@ -123,6 +123,11 @@ the pinned reduced SDK with `--private` for new installer builds.
 Check the [modified generator](docs/rust/wix-sdk-build.md#private-database-generator)
 before binding and [compare the validation fields and residual text](docs/rust/wix-readback.md)
 on both products. Keep the original SDK receipts with their own revisions.
+For [current x64 recipient outputs](docs/rust/recipient-outputs.md)
+compare the inner Windows portable ZIP separately from the outer
+payload. Keep reconstructed starter metadata distinct from the original
+native record and verify the Linux bundle by importing it offline.
+
 For [current private recipient inputs](docs/rust/recipient-inputs.md)
 verify both public Git selections independently. Match the effective
 WiX TAR, tree, project pack and comparison mode. Recheck the native

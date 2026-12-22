@@ -157,6 +157,20 @@ class CandidatePacks(unittest.TestCase):
                 receipt.main()
             self.assertEqual(output.getvalue(), '')
 
+    def test_match_notebook_supplement_to_the_same_linux_source_run(self):
+        args, _, report = self.command()
+        command = args + ['--project-report', str(report), '--notebook-report', str(self.home / 'notebooks.json')]
+        row = dict(run=2, executableSha256=project.digest(b'notebook'), compilerSha256='a'*64)
+        with patch.object(sys, 'argv', command), patch.object(sys, 'stdout', io.StringIO()), \
+                patch('notebook_receipt.check', return_value={'linux': row}):
+            for bad in (dict(run=1), dict(executableSha256='b'*64)):
+                with patch.dict(row, bad), self.assertRaisesRegex(ValueError, 'Different Linux Notebook'):
+                    receipt.main()
+                self.assertFalse(report.exists())
+            receipt.main()
+        hashes = json.loads(report.read_bytes())['sources']['rust-linux-inputs-x86_64']['sha256']
+        self.assertEqual(hashes['consumer-compiler.json'], row['compilerSha256'])
+
     def test_new_workflow_checks_installer_directions_even_without_output_options(self):
         args, _, report = self.command()
         marker = b'name: windows-project-sources- candidate_msi_source.py stage\n' + self.linux_workflow.read_bytes()

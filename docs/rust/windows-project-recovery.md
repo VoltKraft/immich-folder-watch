@@ -150,6 +150,14 @@ MSI, notices after repair and [Windows and GNOME acceptance](candidate-checks.md
 separately. No native run, independent third-party action, signed
 operator statement or private hosted candidate was observed here.
 
+## Current Windows package
+
+For current deliveries follow the [regular source and portable
+procedure](recipient-outputs.md#reassemble-windows-x64-on-linux).
+Use the two newly compiled programs and the starter source from that
+product. Preserve the generated inventory, graph and GUI registry.
+A successful pair build alone does not check the delivered ZIP.
+
 ## Regression checks
 
 The updated receipt reader also reproduced the original

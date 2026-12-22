@@ -10,6 +10,11 @@ and both compiler trees. Use `3fd136ff` or a reviewed successor for the
 corrected notices. Keep the [12-change TAR](regular-base64.md) and its
 separate 14-change trial with their original product revisions.
 
+[Reassemble the portable Windows ZIP and verify the Linux import](recipient-outputs.md)
+in separate offline guests. Keep all generated inputs for packaging.
+Use `--notebook-report` when rechecking older Linux archives with
+the new output reader. An archived original is a readback control.
+
 For [current recipient inputs](recipient-inputs.md) check the Git-only
 Microsoft sources and the WiX subset separately. The managed comparison
 must reject `--save-private`. Exercise that export only during the
