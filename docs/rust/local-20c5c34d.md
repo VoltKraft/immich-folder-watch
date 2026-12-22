@@ -39,6 +39,12 @@ completed 40 queries per target. Both SARIF digests, the Rust tree
 and 252 source hashes per target matched. Windows passed and Linux
 failed on the same two lines in `digest_proxy.rs`.
 
+At `017aa15e` [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51122640640)
+and [native feasibility](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51122628337)
+passed. [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51122640607)
+matched all 252 source hashes and 40 queries per target. The two
+Linux findings remain open. Windows had no findings.
+
 The split Linux suite passed 723 Rust tests plus 46 filesystem tests
 and 32 handle tests under a separate UID after the host exhausted its
 inotify quota. The six deferred tests passed with private peers and
@@ -51,6 +57,8 @@ history reconstruction passed. See the [CodeQL results](acceptance.md#linux-dige
 | --- | --- |
 | Linux x64 TAR | `a6525bc0168b958753f0d87dab14bab4594551df0e4e4869cb21a844d9bb4cd8` |
 | Linux x64 Flatpak | `1b5f8873dd6d00a6b173204627a4ea78e60f15cdb26b0a4227df62dd66d3de2b` |
+| Experimental Linux ARM64 TAR | `0174fb2d4d18e91c212acd3afee477d42c54c52d0c20a5612f3403ae7d4e3869` |
+| Experimental Linux ARM64 Flatpak | `f5c7cb4901d217127b43e3d00735e716db34183d2c510425bbd93fdc2b555050` |
 | Windows x64 ZIP | `f0da50eacb5c5160edad12a36410178f303939238a9e3863afc083394d2041be` |
 | Experimental Windows ARM64 ZIP | `c910ecbb80a9c4de0b85648c8a2486fa8dff214fb31228161d9c5a641b1c882e` |
 
@@ -61,6 +69,17 @@ and 16 review files byte for byte. Flatpak import needed a private
 `/var/tmp` in the test namespace. Both package audits agreed. A separate
 Ubuntu relink with an edited Wayland dependency found the marker in
 both the editor and Job Notebook. Neither modified program was run.
+
+The experimental Ubuntu ARM64 release build ran under QEMU user
+emulation and resumed its build cache after two interruptions. Nested
+icon checks used the host's x64 Bubblewrap. Two Fedora readbacks
+verified the bundle without diagnostics, including OSTree commit
+`0d1d7b57f9106b80f26f5a11b14caa4d579451b12e061eecfc4df6455fb5611d`.
+The guest's Flatpak 1.14.6 import returned zero and fsck verified
+32 objects. The strict guest check failed on three GLib and OSTree
+diagnostics even with `--no-update-summary`. A synthetic import also
+produced the diagnostics seen in the [historical importer comparison](linux-public-e2845a6c.md#importer-comparison).
+No ARM64 runtime test was performed.
 
 The Windows ZIPs use the LLVM-MinGW route. Repeated support file links
 matched the pinned outputs. Reconstructed metadata does not establish
@@ -78,23 +97,46 @@ product MSI binding remain open.
 ### Source and notice replay
 
 The [source check](../../tools/rust-qa/prototype/offline/notice-inventory.md)
-matched all 486 inputs across both local source kits. Across three
+matched all 486 inputs across the local source kits. Across four
 targets the review counted 269 distinct open Cargo records, 2,016
 files, 2,768 ranges and 101 protocol mappings. Target rows overlap.
 
 | Target | Cargo packages checked | Open Cargo records | Files | Ranges |
 | --- | ---: | ---: | ---: | ---: |
 | Linux x64 | 343 | 264 | 1,954 | 2,595 |
+| Experimental Linux ARM64 | 342 | 263 | 1,953 | 2,594 |
 | Windows x64 | 258 | 193 | 1,795 | 2,491 |
 | Experimental Windows ARM64 | 257 | 192 | 1,794 | 2,490 |
 
-All three notice ZIPs including SPDX were reproduced byte for byte.
-The six program inventories passed the offline cargo-deny 0.22.3
-checks. All 26 duplicate warnings remain visible. Their 14 names
-traced to 138 parent edges, 140 requirements and 28 disjoint version
+All four notice ZIPs including SPDX were reproduced byte for byte.
+The eight program inventories passed the offline cargo-deny 0.22.3
+checks. All 39 duplicate warnings remain visible. Their 14 names
+traced to 216 parent edges, 220 requirements and 43 disjoint version
 pairs. Four Windows LLVM-MinGW relinks matched the original binaries
 and compiler receipts. These checks cover source and binary identity.
 The outstanding license conclusions remain open.
+
+The Windows source kit restored 458 unchanged and 14 projected
+archives. The four compiler records selected 512 Cargo RLIB inputs,
+491 of them in the captured links. Matching filename and SHA-256
+identified the versions for all 22 same-name comparisons. Two
+`miniz_oxide` 0.8.9 inputs were absent from the links. The later
+desktop compilation replaced 11 x64 and 12 ARM64 paths in the shared
+cache. The worker link archives retained the original bytes and
+matched the worker receipts and relinks. All 23 overwritten libraries
+were reproduced byte for byte from the mixed kit.
+
+The [excerpt index](../../tools/rust-qa/prototype/offline/notice-excerpt-index.md#replacement-shader)
+at the product revision refused the replacement shader. The corrected
+index matched 912 target rows, 1,272 excerpts, 85 single-range
+records, five protocol-only records and a separate shader replacement.
+All six changed worksheets were refused. The local ledger comparison
+matched 1,041 program rows and 272 manifest variants. All 44 notice
+and 97 Cargo tests passed. The `6d89e7d4` index was byte-identical.
+The local worksheet and index SHA-256 values were
+`46af4b5eab8fb963afbcf9e35098d6739118901134e710ce331bfa398fb12b8e`
+and `bec6f79b9663c66daf6369e25782858b7561b3688d5712d0d3e2b7007a224f19`.
+These comparisons do not supply the authenticated download set.
 
 ## Windows x64
 
@@ -117,8 +159,23 @@ exact pair. A separate local device recovery diagnostic pins the
 original compiler record, local builder, three observer files and
 the relinked image. The verifier rejected an older revision, a changed
 receipt and substitution of the ordinary editor. The 41 observer tests
-include an isolated PowerShell syntax check. Guest execution of the
-batch is pending.
+include an isolated PowerShell syntax check.
+
+The first 3072 MiB child passed [console sign-out](../../tools/rust-qa/windows-local/desktop-connection/session_end.md).
+The second login used the same standard account with a new logon ID.
+The peer returned the original ID for the retried photo and accepted
+the later photo once. Both mappings survived Quit and a scan without
+further posts. The COM1 SHA-256 was
+`601781c293685fc91aaae1a37c80a98bd58bf8218633b970ca5f3e07a87799a2`.
+Guest shutdown, disk removal and key destruction passed for this child.
+The batch exited with signal 15 during the next copy, before boot.
+It produced no overall cleanup or replay receipt. After checking that
+the processes had exited, seven temporary files and four empty
+directories were removed. The other 21 cases require a fresh base.
+
+Both sets of inputs for the six installed WPF handovers passed
+preflight. The offline media for performance, IME and display staged
+successfully. These nine guest cases remain open.
 
 The repeated diagnostic link matched both files byte for byte.
 The executable SHA-256 was
@@ -269,6 +326,22 @@ The large filtered mirror excluded 100,000 entries, uploaded one photo
 and downloaded another. Both survived restart. The combined report
 SHA-256 was `91dc91c8c8a5976f1461b88f39c000b4e69989b0a911a7ad177f2c6c40ab7334`.
 
+The supplemental report covered 16 portable and eight installed
+trials, including the private logout comparison below. Its SHA-256
+was `2bd077685b1d6404f224444827c20ca35d6e532c48432742d0a5981d690f0b0d`.
+All 17 real-server trials in the two reports verified disposal of
+the private containers, volumes and network. After the host exhausted
+its inotify quota, a separate UID with native watches passed the local
+removal of file 257. Only that asset went to recoverable trash.
+
+The [installed portal trials](../../tools/rust-qa/prototype/flatpak/README.md#existing-transfer-history-after-a-path-change)
+included three denied login changes and a notification replacement
+after 300.8 seconds. The stock Documents provider returned error 38.
+Four Undo operations preserved the grant through repair. With the
+qualified provider, normal and interrupted path edits preserved two
+upload rows and three mirror rows respectively across two reopens.
+Neither mode uploaded its old originals again.
+
 The first container lacked the package checksum list. With the full
 verified Linux x64 package the [interruption test](../../tools/rust-qa/prototype/offline_membership_interruption.py)
 passed eight cases. These covered process loss before and after the
@@ -291,6 +364,24 @@ and manifest writes. Each case refused twice and recovered after space
 was freed. These were Linux runs, including the NTFS capture replay.
 
 ### Signed profile handover
+
+The [historical import trials](../../tools/rust-qa/prototype/shipping-handover/README.md#import-the-archived-signed-worker-profiles)
+passed 115 current cases including expected refusals. The historical
+worker passed 24 separate controls. Five prior results were verified
+again without rerunning the tests. The private observer used the local
+package pin and current QA sources for empty archived scripts.
+The report SHA-256 was
+`c34c8be583568325b44e0ad0655a11db889fbc66aae7afe438884cf388a0596f`.
+All 122 files in the scoped checksum list matched.
+
+The tests covered 15 imports, three missing SHM refusals, 20
+interruption cases including seven large WAL files, 26 donor variants
+and 16 German and English desktop sessions. Three populated databases
+each held 320,000 historical points. Both the independently signed
+3.0.4 reader and the source build checked all 40 batches on closed
+copies. The hot rollback kept 384 unrelated account times. These
+trials used a loopback adapter for the .NET uploads. They did not
+run a live .NET watcher.
 
 The [helper generator](../../tools/rust-qa/prototype/flatpak/README.md#authorize-an-installed-x64-successor)
 reproduced the two files at `43062a49` from the original `e2845a6c`
@@ -358,7 +449,7 @@ No product changes were needed for this comparison.
 
 Repeat the missing native checks against the same product, including
 the Windows x64 installer lifecycle and the remaining GNOME comparisons.
-Verify both experimental ARM64 release packages. Preserve the
+Build and verify both Windows MSI packages. Preserve the
 [operator and recipient requirements](recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence).
 Local replay does not establish independent receipt or historical
 Microsoft and WiX permissions.

@@ -66,6 +66,8 @@ check the original half declaration on all four targets and both libxcb test cre
 Keep outstanding SPDX conclusions separate from these byte comparisons.
 Use [individual file review](tools/rust-qa/prototype/offline/notice-inventory.md#trace-the-open-records-to-individual-files)
 to check source ranges and cross-crate protocol grants against the original archives.
+For the [replacement shader](tools/rust-qa/prototype/offline/notice-excerpt-index.md#replacement-shader),
+match its reconstruction on all four targets and keep it separate from protocol grants.
 For the [01d41985 Cargo ledger](tools/rust-qa/prototype/offline/cargo-review-ledger.md),
 compare the four notice inventories and eight compiler roles. Keep the
 separate README acknowledgement outside the count of packaged excerpts.

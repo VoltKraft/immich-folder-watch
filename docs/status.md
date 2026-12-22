@@ -37,12 +37,22 @@ The first unprobed result still fails. Formal package approval stays open.
 The [Windows x64 batch](rust/local-20c5c34d.md#windows-x64) passed input
 checks for 22 trials, including a separately pinned graphics diagnostic.
 The first offline build guest stalled in Windows setup. Its encrypted
-disk and key were removed before starting the desktop batch. Repeat
-the native build after the guest slot is free.
+disk and key were removed before starting the desktop batch. The next
+build attaches the layout and output volumes after Windows Setup.
 The [GNOME recovery comparisons](rust/local-20c5c34d.md#graphics-recovery)
 passed cancelled and confirmed logout, 24 ordinary Close and Open
 cycles and 12 rapid closes. The installed measurement inputs passed
 preflight. Run the comparison after VM and build work finishes.
+
+The [Windows login test](rust/local-20c5c34d.md#windows-x64) retained
+both transfers after sign-out. The batch was interrupted while preparing
+the next copy. Repeat the other 21 cases on a fresh base. The signed
+profile review passed 115 additional current cases and 24 historical
+controls. Both [Linux Flatpaks](rust/local-20c5c34d.md#local-builds-and-replay)
+were built. The ARM64 guest import reported three diagnostics.
+The [four-target notice replay](rust/local-20c5c34d.md#source-and-notice-replay)
+now accounts for the replacement shader separately. All 269 open Cargo
+keys remain under review. No accepted installer or release candidate yet.
 
 The [queue comparison](rust/operator-inventory.md#december-22-queue-review-at-1623-utc)
 confirmed cancellation of 61 older pending desktop assessments with

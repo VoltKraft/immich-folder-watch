@@ -43,3 +43,20 @@ across 121 name/version keys.
 
 All 271 Cargo conclusions remain open. The queue describes citation
 counts only. It does not assess license terms or establish linkage.
+
+## Replacement shader
+
+The [reviewed egui-wgpu replacement](../../../../docs/rust/cargo-regular-8.md)
+at `20c5c34d` has no upstream excerpt. Check the original and supplied
+archives, the single replacement in `src/egui.wgsl` and the five notice
+texts during [source review](notice-inventory.md). Run the same index
+command with the new worksheet, its own digest and full revision.
+
+The index checks the four manifest row pins and reconstruction records.
+It fingerprints the compiler tree and notice map using sorted compact
+JSON and compares them with the reviewed inputs. Only the matching
+`egui-wgpu v0.37.0` entry may appear in `projectionOnly`. Its
+`sourceProjection` retains both the archive and review hashes. Count
+this key once in the open ledger and exclude it from `protocolOnly`
+and the excerpt totals. The historical index above has no such field.
+Require the original package checks before using the ledger for acceptance.

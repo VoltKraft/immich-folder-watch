@@ -8,6 +8,8 @@ import re
 
 
 TARGETS = ('linux-arm64', 'linux-x64', 'windows-arm64', 'windows-x64')
+SHADER = 'egui-wgpu v0.37.0'
+SHADER_ROW = '4d5002157c07e2b9508ed696f1a93887569e2e5f1b77c6598406b0b8e0ef5902'
 
 
 def require(condition, reason):
@@ -50,6 +52,29 @@ def group_files(groups, key, row):
     return ranges
 
 
+def check_shader(row, entry, targets):
+    """Only the reviewed replacement shader has neither upstream ranges nor XML grants."""
+    def fingerprint(value):
+        return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+    projection = dict(archiveSha256='a1377083903719a01aabeb8037ab9d74510e6a9d54ba69418edd12c17d246ab4',
+                      reviewSha256='ea9d678a93fd0ae66c65649e4310186c5390a99829c360cb7cb925b788259ba2')
+    # Pin all twelve compiler inputs and the replacement action, plus the five repository texts.
+    require(row['files'] == row['grants'] == {} and row['selected'] == 'MIT'
+            and entry.get('declared') == 'MIT OR Apache-2.0'
+            and row.get('sourceProjection') == projection
+            and row['archiveSha256'] == row['compilerTree'].get('originalSha256')
+            and fingerprint(row['compilerTree']) == '421237d5ce7a633c2a872d4e66ebc4bcfea44b8b5be42ad6f267e45f3324dbb5'
+            and fingerprint(row['notices']) == '340392c25288304ecd3199467d0fccc4335c71ae52fbf308c8ecd2fd6e31ea0c'
+            and row['targets'] == dict.fromkeys(TARGETS)
+            and entry['manifestRowSha256'] == dict.fromkeys(TARGETS, SHADER_ROW),
+            'Different replacement shader evidence')
+    for target in targets.values():
+        changed = target['modifiedSources'].get(SHADER)
+        require(isinstance(changed, dict) and changed.get('verifiedReconstruction') == projection,
+                'Missing or different replacement shader reconstruction')
+
+
 def index(raw, revision, sha256):
     """Verify the supplied report identity and cross-check its indexes without opening package files."""
     require(hashlib.sha256(raw).hexdigest() == sha256, 'Different worksheet SHA-256')
@@ -61,13 +86,19 @@ def index(raw, revision, sha256):
             'Missing or inconsistent file review')
     counts = Counter()
     groups, cargo, queue, protocols = {}, {}, [], []
+    projections = []
     for key, row in sorted(review.items()):
         entry = opened[key]
         pins = entry['manifestRowSha256']
+        projected = key == SHADER and (
+            'sourceProjection' in row or SHADER_ROW in pins.values()
+            or any(key in target['modifiedSources'] for target in targets.values()))
+        if projected:
+            check_shader(row, entry, targets)
         require(row['conclusion'] == 'NOASSERTION' and entry['selected'] == row['selected']
                 and entry['archiveSha256'] == digest(row['archiveSha256'])
                 and entry['notices'] == len(row['notices']) and entry['attributedSources'] == len(row['files'])
-                and entry['protocolGrants'] == len(row['grants']) and (row['files'] or row['grants']),
+                and entry['protocolGrants'] == len(row['grants']) and (row['files'] or row['grants'] or projected),
                 'Different open Cargo evidence for ' + key)
         require(pins and pins.keys() == row['targets'].keys() and pins.keys() <= targets.keys(),
                 'Different target selection for ' + key)
@@ -84,7 +115,10 @@ def index(raw, revision, sha256):
                           files=len(row['files']), ranges=len(ranges), protocolGrants=len(row['grants']))
         if len(ranges) == 1:
             queue.append(dict(cargo=key, excerptSha256=ranges[0]))
-        if not ranges:
+        if projected:
+            projections.append(key)
+            cargo[key]['sourceProjection'] = row['sourceProjection']
+        elif not ranges:
             protocols.append(key)
 
     manifests = {}
@@ -96,9 +130,13 @@ def index(raw, revision, sha256):
                    ranges=sum(c['ranges'] for c in cargo.values()), excerpts=len(groups),
                    sharedExcerpts=len(shared), cargoSharingExcerpts=len({r['cargo'] for g in shared for r in g['references']}),
                    singleRangeCargo=len(queue), protocolOnlyCargo=len(protocols))
-    return dict(revision=revision, worksheetSha256=sha256, counts=summary, targets=manifests, cargo=cargo,
-                excerpts=groups, singleRange=sorted(queue, key=lambda item: (item['excerptSha256'], item['cargo'])),
-                protocolOnly=protocols)
+    result = dict(revision=revision, worksheetSha256=sha256, counts=summary, targets=manifests, cargo=cargo,
+                  excerpts=groups, singleRange=sorted(queue, key=lambda item: (item['excerptSha256'], item['cargo'])),
+                  protocolOnly=protocols)
+    if projections:
+        summary['projectionOnlyCargo'] = len(projections)
+        result['projectionOnly'] = projections
+    return result
 
 
 if __name__ == '__main__':
