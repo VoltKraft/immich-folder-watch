@@ -22,6 +22,34 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Local parity at 0e273981
+
+Exclude this revision after the [incomplete inventory failures](local-0e273981.md#incomplete-owner-inventory).
+These observations remain historical. Repeat the x64 comparisons
+with the corrected package pair.
+
+The [package record](local-0e273981.md) identifies the product images.
+Observers `76e3fe8e` and `8d2c576b` have the same Rust tree as the
+product. These results cover parts of each requirement. None closes
+a work-package gate or carries an earlier package's results forward.
+
+| Requirement | Current Linux x64 evidence | Further comparisons |
+| --- | --- | --- |
+| PAR-01 Sources and modes | First launch, chooser and three folder modes | Compare the three modes and restart on NTFS |
+| PAR-02 Albums and deletion | Offline membership change and interrupted removal | Check album scope, recovery and surviving memberships on both desktops |
+| PAR-03 Filters and retries | Held replies, commit barriers, four mapping cases and pending filter edits | Repeat all three edit groups on NTFS |
+| PAR-04 History | Both journal interruptions and the 320,000-row reconstruction | Verify signed handover and WPF return |
+| PAR-05 Transport | HTTPS and video with isolated Immich | Exchange three photos between desktops and compare permissions |
+| PAR-06 Editor | Device creation, retry, outage, repeated loss, import and Quit | Check Windows recovery and both installed resource budgets |
+| PAR-07 Accessibility | English and German Orca, IBus and mixed monitor scales | Compare NVDA, composition, scaling and contrast |
+| PAR-08 Ownership | Tray restart, queued Quit, paused scan and trayless restore | Check graphical login, competing writers and both Job Notebook trials |
+| PAR-09 Packages | Offline rebuild and cold menu repair with retained profile | Verify live refresh, installed updates, both MSI paths and rollback |
+| PAR-10 Notifications | Native notification comparisons remain open | Check completion, replacement and the intended profile on both desktops |
+
+Keep the [Linux proxy findings](#linux-digest-proxy-findings), native
+acceptance, independent reviews and [recipient evidence](recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence)
+open. The Windows ZIP checks do not establish either MSI installation.
+
 ## Local parity at 107e3955
 
 The [package record](local-20c5c34d.md#checks-at-107e3955)
@@ -4150,6 +4178,14 @@ original report is
 [Windows x64 compiler archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896577).
 
 #### Linux Digest proxy findings
+
+At [0e273981](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51173638969)
+and [76e3fe8e](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51179033442)
+both platforms completed 40 queries. Each report matched its SARIF
+digest, Rust tree and 252 source hashes. Linux again reported
+`rust/weak-sensitive-data-hashing` on lines 28 and 29 of
+`digest_proxy.rs`. Windows reported no alerts. The compatibility
+requirement and the release gate remain unchanged.
 
 At [844d7f7e](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51160846063)
 the [Linux report](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51160846063/artifacts/17592525403)

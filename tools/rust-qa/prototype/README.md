@@ -595,6 +595,14 @@ exclusively during the next edit. Require the original watcher to
 upload the edit once after the lock is released. Neither restart
 should send the file again.
 
+Run `python3 -IB tools/rust-qa/prototype/upload_new_incomplete_owner.py PACKAGE/immich-folder-watch-worker`
+under both watch modes and on local NTFS. The [incomplete inventory trial](upload_new_incomplete_owner.py)
+uses a recursive source and an overlapping nonrecursive album in both
+orders. The first scan must report the depth error, upload one independent
+photo and retain the original mapping without assigning it. The next
+scan must upload the edit. The last scan sends no bytes. Check that the
+album received only the edited asset.
+
 To check pending `uploadNew` work, run the [normal stop and restart trial](upload_new_stop.py)
 with the extracted worker path. It observes four new files in a running watch,
 requests Stop after the first attempted transfer and counts the original bytes

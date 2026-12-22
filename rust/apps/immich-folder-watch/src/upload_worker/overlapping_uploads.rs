@@ -117,6 +117,26 @@ pub(super) struct Member {
     relative: PathBuf,
 }
 
+impl Candidate {
+    pub(super) fn waits_for_inventory(
+        &self,
+        sources: &[Source],
+        edits: &pending::Edits,
+    ) -> io::Result<bool> {
+        if edits.unavailable(&sources[self.source], &self.relative)? {
+            return Ok(true);
+        }
+        // Even a non-recursive peer can own the original SQLite label.
+        // Use the relative name under that peer's own directory handle.
+        for member in &self.others {
+            if edits.unavailable(&sources[member.index], &member.relative)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+}
+
 /// The first eligible source supplies the upload and album. Existing SQLite
 /// ownership survives a reordering of the configured sources.
 pub(super) struct Target {
@@ -132,6 +152,23 @@ pub(super) struct Target {
 }
 
 impl Target {
+    pub fn retries_cleanup(&self, item: &Candidate) -> bool {
+        self.delete_after
+            && self
+                .matching(item)
+                .is_some_and(|entry| entry.direction == TransferDirection::Upload)
+    }
+
+    pub fn waits_for_edit(&self, item: &Candidate, edits: &pending::Edits) -> bool {
+        // Only a verified cleanup retry uploads again. A previous download
+        // can still take the album-only branch in a delete-after source.
+        self.matching(item).is_some_and(|entry| {
+            !self.retries_cleanup(item)
+                && (edits.protects(entry)
+                    || self.duplicate_rows.iter().any(|row| edits.protects(row)))
+        })
+    }
+
     pub fn matching(&self, item: &Candidate) -> Option<&SyncEntry> {
         self.existing.as_ref().filter(|entry| {
             entry.status == EntryStatus::Synchronized

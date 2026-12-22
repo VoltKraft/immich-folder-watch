@@ -11,20 +11,28 @@ uploads disabled. The operator confirmed the local Server 2025 VM and
 planned Microsoft build tools for the trials. Historical grants and
 actual recipient access remain separate.
 
-The [product revision at 0e273981](rust/local-0e273981.md)
+Exclude `0e273981` after [two more missed uploads](rust/local-0e273981.md#incomplete-owner-inventory).
+An overlapping source changed the old mapping while the original
+folder inventory was incomplete. The corrected debug worker passed
+both source orders and four earlier cases in periodic and native
+Linux runs. All 255 default application tests and Clippy passed.
+Build a new four-target set. Repeat the six cases with packaged
+workers on Linux and NTFS. Keep the current MSI run as a control.
+
+The [historical product revision at 0e273981](rust/local-0e273981.md)
 passed CI and the local regression suite. The two Linux CodeQL
 findings on proxy Digest remain open. Both private Windows ZIPs
 matched on repetition. All four busy mapping and album trials passed
 with periodic scans and native Linux watches. Repeat them on NTFS.
-The new MSI preflight passed. Verify the native build and both MSI
-upgrade paths, then complete the Windows and GNOME acceptance checks.
+The MSI preflight passed. Windows installed the Build Tools offline.
 The [Windows observer](https://github.com/VoltKraft/immich-folder-watch/commit/76e3fe8e62f73b97f6224b41adadd866ee8539ae)
 passed [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51179033631).
 The [offline Linux rebuild](rust/local-0e273981.md#offline-rebuild-and-worker-checks)
 matched all 12 outputs and 15 review files. The first six GNOME
-trials and the cold menu control passed. Repeat live menu refresh
-and both login trials in the isolated Fedora guest when the Windows
-VM releases the shared slot.
+trials and the cold menu control passed. The experimental Linux ARM64
+Flatpak passed three separate readbacks. The four-target notice
+comparison passed with 269 Cargo conclusions open. Use the corrected
+revision for live menu refresh and the two Fedora login trials.
 The [earlier MSI rehearsal](rust/local-20c5c34d.md#native-msi-control-at-107e3955)
 passed local readback on both targets. Its separate Job Notebook
 comparison failed. Preserve the comparison details in the next run.

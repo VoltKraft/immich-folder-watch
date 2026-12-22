@@ -1631,6 +1631,122 @@ async fn resumed_upload_precedes_an_overlapping_album_assignment() {
 }
 
 #[tokio::test]
+async fn incomplete_upload_owner_protects_its_edit_from_album_reassignment() {
+    if restart_ran_in_child() {
+        return;
+    }
+    for (unresolved, nested, download) in [
+        (false, false, false),
+        (true, false, false),
+        (false, true, false),
+        (true, true, false),
+        (false, false, true),
+    ] {
+        let fixture = Fixture::new();
+        let profile = fixture.0.join("profile");
+        let start = |sequence| {
+            let mut yaml = String::from(
+                "immich: {serverApiUrl: 'https://synthetic.invalid/api', apiKey: synthetic-worker}\nwatch:\n  sources:\n    - {path: ../media, syncMode: uploadNew, includeSubdirectories: true, extensions: [jpg]}\n",
+            );
+            if sequence > 1 {
+                if nested {
+                    yaml.push_str("    - {path: ../media/sub, syncMode: uploadAll, albumName: Other, extensions: [jpg]}\n");
+                    yaml.push_str("    - {path: ../media, syncMode: uploadAll, includeSubdirectories: false, extensions: [jpg]}\n");
+                } else {
+                    let cleanup = download && sequence == 2;
+                    yaml.push_str(&format!("    - {{path: ../media, syncMode: uploadAll, albumName: Other, includeSubdirectories: false, deleteAfterUpload: {cleanup}, extensions: [jpg]}}\n"));
+                }
+            }
+            let (mut worker, storage) = fixture.start_config(&yaml, sequence);
+            worker
+                .resume_uploads(Directory::open_root(&profile).unwrap(), &profile, &[75; 32])
+                .unwrap();
+            (worker, storage)
+        };
+        let server = Server::default();
+        let name = if nested {
+            Path::new("sub").join("photo.jpg")
+        } else {
+            PathBuf::from("photo.jpg")
+        };
+        let relative = name.to_str().unwrap();
+        let path = fixture.0.join("media").join(relative);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let (mut worker, storage) = start(1);
+        worker.scan_with(&server).await.unwrap();
+        write_upload_at(&path, b"prev", 1_700_000_000);
+        worker.scan_with(&server).await.unwrap();
+        advance(&mut worker);
+        assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+        if download {
+            let mut row = fixture.mapping(&worker, relative).unwrap();
+            row.direction = TransferDirection::Download;
+            let stored = worker.sources[0]
+                .mapping()
+                .unwrap()
+                .validate_stored(&row)
+                .unwrap();
+            committed(storage.handle().try_upsert_mapping(stored)).unwrap();
+        }
+        let original = fixture.mapping(&worker, relative).unwrap();
+        write_upload_at(&path, b"sent", 1_700_000_001);
+        worker.scan_with(&server).await.unwrap();
+        write_upload_at(&path, b"edit", 1_700_000_000);
+        worker.preserve_uploads_on_stop().unwrap();
+        if unresolved {
+            let source = &worker.sources[0];
+            let root = source.root.as_ref().unwrap();
+            let key = pending::key(
+                &source.resume_scope,
+                root.directory_identity().unwrap(),
+                &name,
+            );
+            let stamp = source.pending_stamp(root, &name).unwrap();
+            let journal = worker.pending_uploads.as_mut().unwrap();
+            assert_eq!(journal.superseded(&key), Some(pending::transfer(&original)));
+            journal
+                .remember_edit(key, stamp, Some(pending::UNRESOLVED))
+                .unwrap();
+            journal.save().unwrap();
+        }
+        drop(worker);
+        storage.shutdown().unwrap();
+
+        let branch = fixture.0.join("media/deep");
+        fs::create_dir_all(branch.join(std::iter::repeat_n("x", 129).collect::<PathBuf>()))
+            .unwrap();
+        let (mut worker, mut storage) = start(2);
+        for _ in 0..2 {
+            let report = worker.scan_with(&server).await.unwrap();
+            assert!(report.errors.iter().any(|e| e.contains("128 levels")));
+            advance(&mut worker);
+        }
+        assert!(
+            server.placements.borrow().is_empty(),
+            "nested={nested} unresolved={unresolved} download={download}"
+        );
+        assert_eq!(fixture.mapping(&worker, relative), Some(original));
+        if download {
+            // Disable removal for recovery so a later verified cleanup upload
+            // cannot hide a missed edit by the original owner.
+            drop(worker);
+            storage.shutdown().unwrap();
+            (worker, storage) = start(3);
+        }
+        fs::remove_dir_all(branch).unwrap();
+        server.returned_id.set(Some("edited"));
+        for _ in 0..3 {
+            worker.scan_with(&server).await.unwrap();
+            advance(&mut worker);
+        }
+        assert_eq!(&*server.uploads.borrow(), &[b"prev", b"edit"]);
+        assert_eq!(&*server.placements.borrow(), &["Other"]);
+        assert!(!worker.has_pending_uploads().unwrap());
+        storage.shutdown().unwrap();
+    }
+}
+
+#[tokio::test]
 async fn unresolved_edits_share_the_mapping_before_the_first_commit() {
     if restart_ran_in_child() {
         return;

@@ -17,13 +17,15 @@ Use the [two original x64 downloads](candidate-project-receipts.md#two-download-
 for a separate recipient test. Repeat the [Notebook startup comparison](notebook-downloads.md#check-native-notebook-startup-objects)
 on the licensed Windows VM. Neither replaces the full operator import.
 
-For [0e273981](local-0e273981.md) select the local
+Keep [0e273981](local-0e273981.md#incomplete-owner-inventory) as a
+failed control. Repeat the [incomplete inventory checks](../../tools/rust-qa/prototype/upload_new_incomplete_owner.py)
+in both source orders on the new x64 pair. Select that revision's local
 receipts for the [live menu](../../tools/rust-qa/prototype/flatpak/menu-guest/README.md#private-x64-packages)
 and [login](../../tools/rust-qa/prototype/flatpak/login-guest/README.md#private-x64-packages)
 tests. Use the x64 ZIP from the same commit for the
 [Windows trials](../../tools/rust-qa/windows-local/desktop-connection/README.md#additional-offline-and-immich-tests-from-a-cold-snapshot).
 Follow the [new product requirements](recovery-9694c2ee.md) and
-[open comparisons](acceptance.md#local-parity-at-107e3955).
+[open comparisons](acceptance.md#local-parity-at-0e273981).
 Retain [107e3955](local-20c5c34d.md#checks-at-107e3955) and
 [38ed921d](local-38ed921d.md) as earlier controls. Check the four
 [mapping trials](../../tools/rust-qa/prototype/upload_new_mapping_edits.py)

@@ -1154,6 +1154,13 @@ impl UploadWorker {
             }
         }
         if let Some(journal) = &mut self.pending_uploads {
+            for (source, complete) in self.sources.iter().zip(&inventoried) {
+                if source.upload_new
+                    && (!complete || !source.unreadable.is_empty() || !source.blocked.is_empty())
+                {
+                    edits.protect_incomplete(journal, &source.resume_scope);
+                }
+            }
             journal.save()?;
         }
         if let Some(error) = report.sync_error.take() {
@@ -1230,6 +1237,18 @@ impl UploadWorker {
             }
             // All sources sharing an unresolved edit must pin the old
             // mapping before any one of them can commit a replacement.
+            match candidate.waits_for_inventory(&self.sources, &edits) {
+                Ok(false) => {}
+                Ok(true) => {
+                    waiting_for_edit += 1;
+                    continue;
+                }
+                Err(error) => {
+                    report.error(&self.sources[candidate.source].path, &error.to_string());
+                    operation.processed = operation.processed.saturating_add(1);
+                    continue;
+                }
+            }
             if edits.unresolved(&self.sources[candidate.source], &candidate.relative) {
                 report.pending += 1;
                 deferred = true;
@@ -1252,11 +1271,7 @@ impl UploadWorker {
                 })
                 .transpose();
             let selected = target.as_ref().ok().and_then(Option::as_ref);
-            if let Some(t) = selected
-                && !t.delete_after
-                && let Some(entry) = t.matching(&candidate)
-                && edits.protects(entry)
-            {
+            if selected.is_some_and(|t| t.waits_for_edit(&candidate, &edits)) {
                 // Leave this observation ready. Its album belongs to the new
                 // asset, even if the source is still on its startup baseline.
                 waiting_for_edit += 1;
@@ -1270,11 +1285,7 @@ impl UploadWorker {
             }
             let cleanup_retry = self.cleanup_sweeps
                 && (candidate.cleanup_due.is_some()
-                    || selected.is_some_and(|t| {
-                        t.delete_after
-                            && t.matching(&candidate)
-                                .is_some_and(|entry| entry.direction == TransferDirection::Upload)
-                    }));
+                    || selected.is_some_and(|t| t.retries_cleanup(&candidate)));
             let prior_transfer = candidate.pending_stamp.and_then(|_| match &target {
                 Err(_) => Some(pending::UNRESOLVED),
                 Ok(t) => t.as_ref()?.existing.as_ref().map(pending::transfer),
@@ -2378,8 +2389,7 @@ async fn process(
     let parent = Source::parent_from(root.clone(), &item.relative)?;
     let album = source.album_for(&item.relative)?;
     let matches = target.matching(item);
-    let retry_cleanup = target.delete_after
-        && matches.is_some_and(|entry| entry.direction == TransferDirection::Upload);
+    let retry_cleanup = target.retries_cleanup(item);
     let prior = cleanup::previous(cleanup_history.as_deref(), &target);
     let mut edited = None;
     if matches.is_some()

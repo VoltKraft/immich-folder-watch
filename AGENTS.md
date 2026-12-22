@@ -1324,7 +1324,10 @@ upload and the saved log from that session.
   historical controls `38ed921d`, `107e3955` and `20c5c34d`. For
   [busy mapping reads](tools/rust-qa/prototype/upload_new_mapping_edits.py),
   check both lock release times, the overlapping album and a live
-  retry after the last refusal on Linux and NTFS. The batch
+  retry after the last refusal on Linux and NTFS. With an
+  [incomplete recursive inventory](tools/rust-qa/prototype/upload_new_incomplete_owner.py),
+  check both source orders. Verify the independent photo, unchanged
+  original mapping and edited asset after recovery. The batch
   also supports [editor pipe loss](tools/rust-qa/windows-local/desktop-connection/README.md#loss-of-the-editor-during-upload-on-windows),
   an unchanged NTFS download and startup without a tray. Compare the
   [four exit cases](tools/rust-qa/prototype/editor-disconnect.md) on both

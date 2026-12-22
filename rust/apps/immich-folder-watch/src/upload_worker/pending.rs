@@ -71,9 +71,42 @@ pub(super) fn transfer(row: &ifw_persistence::SyncEntry) -> Token {
 pub(super) struct Edits {
     transfers: HashSet<Token>,
     unresolved: HashSet<std::path::PathBuf>,
+    unavailable: HashSet<[u8; 56]>,
 }
 
 impl Edits {
+    // An incomplete inventory never reaches track() for every saved edit.
+    // Match its journal companions by root identity and relative path digest,
+    // independently of the overlapping source's policy. These keys can only
+    // delay an operation. They cannot select or open a file.
+    pub(super) fn protect_incomplete(&mut self, journal: &Journal, scope: &Token) {
+        let mut low = [0; 88];
+        low[..32].copy_from_slice(scope);
+        let mut high = low;
+        high[32..].fill(255);
+        for (key, _) in journal.entries.range(low..=high) {
+            if let Some(prior) = journal.superseded(key) {
+                if prior == UNRESOLVED {
+                    self.unavailable.insert(key[32..].try_into().unwrap());
+                } else {
+                    self.transfers.insert(prior);
+                }
+            }
+        }
+    }
+
+    pub(super) fn unavailable(&self, source: &Source, relative: &Path) -> io::Result<bool> {
+        if self.unavailable.is_empty() {
+            return Ok(false);
+        }
+        let Some(root) = &source.root else {
+            // A peer without a handle cannot contribute a shared row.
+            return Ok(false);
+        };
+        let current = key(&source.resume_scope, root.directory_identity()?, relative);
+        Ok(self.unavailable.contains(&current[32..]))
+    }
+
     pub(super) fn track(&mut self, source: &Source, relative: &Path, prior: Token) {
         if prior == UNRESOLVED {
             self.unresolved.insert(source.destination_key(relative));
@@ -83,7 +116,7 @@ impl Edits {
     }
 
     pub(super) fn is_empty(&self) -> bool {
-        self.transfers.is_empty() && self.unresolved.is_empty()
+        self.transfers.is_empty() && self.unresolved.is_empty() && self.unavailable.is_empty()
     }
 
     pub(super) fn unresolved(&self, source: &Source, relative: &Path) -> bool {
