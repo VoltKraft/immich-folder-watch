@@ -18,6 +18,13 @@ matched on repetition. All four busy mapping and album trials passed
 with periodic scans and native Linux watches. Repeat them on NTFS.
 The new MSI preflight passed. Verify the native build and both MSI
 upgrade paths, then complete the Windows and GNOME acceptance checks.
+The [Windows observer](https://github.com/VoltKraft/immich-folder-watch/commit/76e3fe8e62f73b97f6224b41adadd866ee8539ae)
+passed [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51179033631).
+The [offline Linux rebuild](rust/local-0e273981.md#offline-rebuild-and-worker-checks)
+matched all 12 outputs and 15 review files. The first six GNOME
+trials and the cold menu control passed. Repeat live menu refresh
+and both login trials in the isolated Fedora guest when the Windows
+VM releases the shared slot.
 The [earlier MSI rehearsal](rust/local-20c5c34d.md#native-msi-control-at-107e3955)
 passed local readback on both targets. Its separate Job Notebook
 comparison failed. Preserve the comparison details in the next run.

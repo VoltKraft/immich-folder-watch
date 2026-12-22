@@ -26,6 +26,8 @@ RECOVERY_REVISION = '107e3955b6c62560ca9f5c94031367e427d46303'
 RECOVERY_RECEIPT = 'ddf79d6c0ec4ecb031603ad774d40ad88ce2cf0163353e5c209fb27369bbb793'
 MAPPING_REVISION = '38ed921dfec50b5d487bc96c90ce2124aba99f7a'
 MAPPING_RECEIPT = 'a5d6b178a79cfac1afac05922807e3f92890c4e4cd84f3fcbaffa8c9f7c9f27a'
+BUSY_REVISION = '0e2739813656741a71b6a1222638ae322f29e89a'
+BUSY_RECEIPT = '2cc7864612de6bfad5a55b233047117986f40d421962c346e9147c09876f9084'
 DEFAULT = ART / 'prototype' / REVISION / 'cloud-1219/rust-flatpak-x86_64/immich-folder-watch.flatpak'
 SYSTEM = Path('/tmp/private-flatpak-system')
 
@@ -59,7 +61,8 @@ def verified_build(candidate):
     raw = candidate.with_name('build.json').read_bytes()
     digest = sha256(raw).hexdigest()
     revision = {RECEIPT: REVISION, LOCAL_RECEIPT: LOCAL_REVISION,
-                RECOVERY_RECEIPT: RECOVERY_REVISION, MAPPING_RECEIPT: MAPPING_REVISION}.get(digest)
+                RECOVERY_RECEIPT: RECOVERY_REVISION, MAPPING_RECEIPT: MAPPING_REVISION,
+                BUSY_RECEIPT: BUSY_REVISION}.get(digest)
     require(revision is not None, 'Wrong Rust build receipt')
     build = json.loads(raw)
     require(build['revision'] == revision and sha(candidate) == build['bundleSha256'], 'Wrong Rust package')

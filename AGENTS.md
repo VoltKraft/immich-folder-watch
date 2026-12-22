@@ -421,6 +421,8 @@ For [Flatpak login on Fedora](tools/rust-qa/prototype/flatpak/login-guest/README
 verify the signed runtime exports and selected bundle before boot.
 For the [private login checks](tools/rust-qa/prototype/flatpak/login-guest/README.md#private-x64-packages)
 keep both preflights separate from completed logins.
+After logout, allow Return only while the same local GDM greeter
+remains alone on seat0. Stop sending keys when the session changes.
 Check the automatic start in the second GDM session before opening the editor.
 For [logout during an upload](tools/rust-qa/prototype/flatpak/login-guest/README.md#end-the-session-during-an-upload),
 check the held reply in the second session, the saved mapping before

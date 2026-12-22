@@ -239,22 +239,38 @@ def prepare():
     return first, shell
 
 
+def ready_greeter(records, previous):
+    """Only direct Return to an unambiguous local GDM seat after sign-out."""
+    seat = [s for s in records.values() if s.get("Seat") == "seat0"]
+    if previous in records or len(seat) != 1:
+        return None
+    session = seat[0]
+    if all(session.get(key) == value for key, value in (
+            ("Class", "greeter"), ("Service", "gdm-launch-environment"), ("Type", "wayland"),
+            ("Remote", "no"), ("State", "active"), ("Active", "yes"), ("LockedHint", "no"))):
+        return session.get("Id")
+
+
 def next_graphical(previous):
+    # logind can report an active seat before the Live user tile accepts keys.
+    delays = (4, 15, 25)
     presses = 0
+    greeter = due = None
 
     def next_session():
-        nonlocal presses
+        nonlocal presses, greeter, due
         now = graphical(previous)
-        if now:
+        if now or presses == len(delays):
             return now
-        greeter = any(s["Class"] == "greeter" and s["State"] == "active" and s["Seat"] == "seat0"
-                      for s in active().values())
-        if greeter and presses < 3:
-            time.sleep(4)
-            if any(s["Class"] == "greeter" and s["State"] == "active" and s["Seat"] == "seat0"
-                   for s in active().values()):
-                marker("greeter")
-                presses += 1
+        current = ready_greeter(active(), previous)
+        if current != greeter:
+            greeter = current
+            due = time.monotonic() + delays[presses]
+        elif greeter and time.monotonic() >= due:
+            marker("greeter")
+            presses += 1
+            if presses < len(delays):
+                due = time.monotonic() + delays[presses]
         return None
 
     return wait(next_session, 125)

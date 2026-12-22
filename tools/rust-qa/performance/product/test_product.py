@@ -104,7 +104,8 @@ class ProductBudget(unittest.TestCase):
             app = Path(name)/'candidate.flatpak'
             receipt = app.with_name('build.json')
             pins = {'RECEIPT': compare.REVISION, 'LOCAL_RECEIPT': compare.LOCAL_REVISION,
-                    'RECOVERY_RECEIPT': compare.RECOVERY_REVISION, 'MAPPING_RECEIPT': compare.MAPPING_REVISION}
+                    'RECOVERY_RECEIPT': compare.RECOVERY_REVISION, 'MAPPING_RECEIPT': compare.MAPPING_REVISION,
+                    'BUSY_RECEIPT': compare.BUSY_REVISION}
             for pin, revision in pins.items():
                 with self.subTest(pin=pin):
                     app.write_bytes(b'original')

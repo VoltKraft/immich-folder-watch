@@ -1,6 +1,6 @@
 # Fedora Workstation login check
 
-Use the [private x64 package at `38ed921d`](#private-x64-packages)
+Use the [private x64 package at `0e273981`](#private-x64-packages)
 for the local login and upload shutdown checks. Retain the
 [`e2845a6c` procedure](../../../../../docs/rust/candidate-checks.md#gnome-at-e2845a6c)
 for that package.
@@ -117,8 +117,9 @@ unreviewed packages or a different runtime.
 
 ### Private x64 packages
 
-Use [38ed921d](../../../../../docs/rust/local-38ed921d.md) for the current checks.
-Keep [107e3955](../../../../../docs/rust/local-20c5c34d.md#checks-at-107e3955)
+Use [0e273981](../../../../../docs/rust/local-0e273981.md) for the current checks.
+Keep [38ed921d](../../../../../docs/rust/local-38ed921d.md),
+[107e3955](../../../../../docs/rust/local-20c5c34d.md#checks-at-107e3955)
 and `20c5c34d` as excluded controls. To repeat a control, select its own
 private root and set `candidate` to the full commit from [sources.py](sources.py).
 Each revision has its own receipt and bundle digests.
@@ -138,7 +139,7 @@ qa=tools/rust-qa/prototype/flatpak/login-guest
 rev=00ef48f4fca976135323ff8f360a69aab3244cb1
 original="artifacts/rust/prototype/$rev/local-1214/checks/login-guest-prepare-01"
 out="$IFW_LOGIN_PACKAGE_ROOT/checks/login-guest-prepare-01"
-candidate=38ed921dfec50b5d487bc96c90ce2124aba99f7a
+candidate=0e2739813656741a71b6a1222638ae322f29e89a
 mkdir -m 700 "$out" "$out/bundles" &&
   cp --reflink=auto "$original/Fedora-Workstation-Live-45-1.4.x86_64.iso" \
     "$original/Fedora-Workstation-45-1.4-x86_64-CHECKSUM" "$out/" &&
@@ -152,7 +153,7 @@ env HOME="$out" TMPDIR="$out" python3 -IB "$qa/launch.py" --revision "$candidate
 
 Check the regenerated `runtime-receipt.json` against the pinned
 SHA-256 `4c749c8ccb76b941edf1a6ca440be45e0fa87eee83556b611a44b7bc12cedfbb`.
-Inspect `preflight-38ed921d-01` and `preflight-logout-upload-38ed921d-01`.
+Inspect `preflight-0e273981-01` and `preflight-logout-upload-0e273981-01`.
 Use the selected revision prefix for either earlier control.
 Both must have the same application, signed runtimes and original
 observer revision. Only the latter should have `logoutUpload=true`
@@ -203,8 +204,11 @@ SSH connection or adjustment to GDM or SELinux is part of the test.
    existing [login observer](../login_profiles.py). Quit the editor.
 2. Request logout through GNOME SessionManager. Require the first
    session and its Shell process to disappear. Place one synthetic PNG while signed out.
-   When logind reports the active GDM greeter, QEMU may send Return
-   up to three times to select the Live user. Stop on any other login
+   When logind reports only the unlocked local Wayland GDM greeter on
+   seat0, QEMU may send Return up to three times to select the Live user.
+   Wait four seconds before the first press, then 15 and 25 seconds
+   between attempts. Restart the current delay if the greeter changes.
+   Stop sending keys on login and stop the trial on any other login
    requirement. No automatic retry changes the account or policy.
 3. Require a different local graphical session ID and GNOME Shell bus
    owner for the same UID.

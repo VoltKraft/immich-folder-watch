@@ -174,6 +174,30 @@ class Foreground(unittest.TestCase):
         self.run_command = run.start()
         self.addCleanup(run.stop)
 
+    def test_space_greeter_presses_across_startup(self):
+        greeter = dict(self.greeter, LockedHint="no")
+        for changes in (dict(Active="no"), dict(Remote="yes"), dict(LockedHint="yes"),
+                        dict(Service="other"), dict(Class="user"), dict(Type="tty")):
+            self.assertIsNone(boot.ready_greeter({"3":dict(greeter, **changes)}, "2"))
+        self.assertIsNone(boot.ready_greeter({"3":greeter, "2":self.first}, "2"))
+        self.assertIsNone(boot.ready_greeter({"3":greeter, "4":self.online}, "2"))
+        self.active.return_value = {"3":greeter}
+        times = []
+        self.marker.side_effect = lambda name: times.append((name, boot.time.sleep.call_count))
+        with patch.object(boot.time, "monotonic", lambda: boot.time.sleep.call_count):
+            with self.assertRaises(TimeoutError):
+                boot.next_graphical("2")
+        self.assertEqual(times, [("greeter", 4), ("greeter", 19), ("greeter", 44)])
+
+    def test_changed_greeter_restarts_delay_and_login_cancels_return(self):
+        self.active.side_effect = [{"3":dict(self.greeter, LockedHint="no")}] * 4 + [
+            {"4":dict(self.greeter, Id="4", LockedHint="no")}] * 4
+        second = dict(self.first, Id="5", Service="gdm-password")
+        with patch.object(boot, "graphical", side_effect=[None]*8 + [second]), \
+                patch.object(boot.time, "monotonic", lambda: boot.time.sleep.call_count):
+            self.assertEqual(boot.next_graphical("2"), second)
+        self.marker.assert_not_called()
+
     def test_return_only_unlocked_original_autologin_to_foreground_once(self):
         self.active.side_effect = [self.before, self.before, self.after]
         boot.foreground("enable", self.first)
@@ -498,7 +522,7 @@ class Login(unittest.TestCase):
             area = root/"checks"/sources.AREA.name
             area.parent.mkdir(mode=0o700)
             area.mkdir(mode=0o700)
-            for candidate in (revision, sources.RECOVERY_REVISION, sources.MAPPING_REVISION):
+            for candidate in (revision, sources.RECOVERY_REVISION, sources.MAPPING_REVISION, sources.BUSY_REVISION):
                 with self.subTest(candidate=candidate):
                     self.assertEqual(launch.work_area(candidate), area)
                     self.assertEqual(sources.package_directory(candidate), root/"flatpak")
@@ -525,7 +549,13 @@ class Login(unittest.TestCase):
         self.assertIn(revision, sources.PRIVATE_REVISIONS)
         path, pin = sources.package(revision)
         self.assertEqual(path.parent, sources.private_root()/"flatpak")
-        if revision == sources.MAPPING_REVISION:
+        if revision == sources.BUSY_REVISION:
+            self.assertEqual(pin["commit"], "cf7059eff11e3ce3456d13a3b2827b7cbda110201f86f43b8fb17bb9c0cb6fa9")
+            self.assertEqual(pin["images"], {
+                "immich-folder-watch": "c9758a90fba83981199d65319480bf125cd3b219ce06cd9ae36bcb2ddf7d71fe",
+                "immich-folder-watch-worker": "343c63120e9391c1ca39abb026f951385b04454c6ac6ed439b8ebea3f475d915",
+            })
+        elif revision == sources.MAPPING_REVISION:
             self.assertEqual(pin["commit"], "18325eea50bb2739863227c58f1602552ec0d3e3e3a6a82573b81dc2c3591977")
             self.assertEqual(pin["images"], {
                 "immich-folder-watch": "25c8548cf828640280c0e6c7d543dae65453efecfae26c1a365e266f55da082b",
