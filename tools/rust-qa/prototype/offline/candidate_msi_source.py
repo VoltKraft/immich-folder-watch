@@ -38,11 +38,72 @@ def git(*args):
                                    env=dict(os.environ, GIT_ALLOW_PROTOCOL='', GIT_NO_LAZY_FETCH='1'))
 
 
-def files(revision, arch, source, build, hashes):
+def sdk_checks():
+    """Load the observer's reviewed WiX recipes, never code from a download."""
+    saved = sys.path[:]
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'msi'))
+        import private_receipts
+        import wix_sdk_offline
+        return private_receipts, wix_sdk_offline
+    finally:
+        sys.path[:] = saved
+
+
+def unique(pairs):
+    fields = dict(pairs)
+    require(len(fields) == len(pairs), 'Repeated MSI receipt field')
+    return fields
+
+
+def verify_sdk_record(record):
+    # Both original e2845a6c builds and the native recipient reader agree on
+    # every field except the two NuGet container digests before normalization.
+    package = record['package'].copy()
+    packs = package.pop('rawPackSha256')
+    require(isinstance(packs, list) and len(packs) == 2
+            and all(isinstance(v, str) and re.fullmatch('[a-f0-9]{64}', v) for v in packs),
+            'Invalid SDK pack hashes')
+    raw = (json.dumps(dict(record, package=package), sort_keys=True, indent=2) + '\n').encode()
+    require(digest(raw) == '1675cf3104b81125a564738fa552ea53bca7ae8a1201130601335348c18d33c4',
+            'Review changed SDK compilation inputs')
+
+
+def check_sdk(facts, sdk_raw, host_raw):
+    """Check the actual compiler inputs independently of the hosted image update cycle."""
+    checks, offline = sdk_checks()
+    host = json.loads(host_raw, object_pairs_hook=unique)
+    require(isinstance(host, dict) and host.keys() == checks.HOST.keys()
+            and all(isinstance(value, str) for value in host.values())
+            and all(host[key] == checks.HOST[key] for key in ('runner', 'image', 'product', 'channel'))
+            and re.fullmatch(r'[0-9]{8}\.[0-9]+\.[0-9]+', host['imageVersion'])
+            and re.fullmatch(r'18\.[0-9]+\.[0-9]+', host['displayVersion'])
+            and re.fullmatch(r'18\.[0-9]+\.[0-9]+\.[0-9]+', host['installationVersion'])
+            and host['displayVersion'].split('.')[:2] == host['installationVersion'].split('.')[:2],
+            'Review the hosted Visual Studio installation')
+    record = json.loads(sdk_raw, object_pairs_hook=unique)
+    try:
+        # Includes the 179-file layout, normalized package, both fixtures, native
+        # tools, managed references and packer. Raw NuGet ZIP hashes can vary.
+        files = offline.verify_build(checks, record)
+        package = record['package']
+        verify_sdk_record(record)
+        binder = dict(host='x64', compilerSha256=record['binding']['compilerSha256'],
+                      sourceSha256=record['sourceSha256'], creator=checks.sdk.binding.CREATOR,
+                      generatorSha256=record['generatorSha256'])
+        require(facts['sdkSha256'] == package['sha256'] and facts['sourceBinder'] == binder
+                and facts['sha256'] != record['binding']['targets'][facts['architecture']]['sha256'],
+                'Different product SDK or binder')
+        payload = [*facts['files'].values(), facts['processGuard']['sha256'], facts['eventMessages']['sha256']]
+        require(set(files.values()).isdisjoint(payload), 'SDK file in product')
+    except (AttributeError, IndexError, KeyError, TypeError) as error:
+        raise ValueError('Malformed MSI or SDK receipt') from error
+
+
+def files(revision, arch, source, facts, hashes):
     require(re.fullmatch('[a-f0-9]{40}', revision) and arch in LABELS
             and all(type(source[key]) is int and source[key] > 0 for key in ('id', 'run'))
             and re.fullmatch('[a-f0-9]{64}', source['sha256']), 'Invalid MSI source reference')
-    facts = json.loads(build)
     require(facts['revision'] == revision and facts['architecture'] == arch
             and facts['experimental'] is (arch == 'arm64')
             and facts['sha256'] == facts['repeatedSha256'] == hashes['prototype.msi'], 'Different MSI build')
@@ -94,11 +155,13 @@ def stage(mode, arch, root):
             and all(p.is_file() and not p.is_symlink() for p in root.iterdir()), 'Unexpected linked MSI files')
     source = dict(run=int(os.environ['GITHUB_RUN_ID']), id=int(os.environ['SOURCE_ID']),
                   sha256=os.environ['SOURCE_DIGEST'].removeprefix('sha256:'))
-    hashes = {}
-    for name in LINKED:
-        with (root / name).open('rb') as stream:
-            hashes[name] = hashlib.file_digest(stream, 'sha256').hexdigest()
-    extra = files(os.environ['GITHUB_SHA'], arch, source, (root / 'build.json').read_bytes(), hashes)
+    records = {name: (root / name).read_bytes() for name in LINKED if name.endswith('.json')}
+    hashes = {name: digest(raw) for name, raw in records.items()}
+    with (root / 'prototype.msi').open('rb') as stream:
+        hashes['prototype.msi'] = hashlib.file_digest(stream, 'sha256').hexdigest()
+    facts = json.loads(records['build.json'], object_pairs_hook=unique)
+    extra = files(os.environ['GITHUB_SHA'], arch, source, facts, hashes)
+    check_sdk(facts, records['sdk.json'], records['host.json'])
     for name, data in extra.items():
         if mode == 'stage':
             with (root / name).open('xb') as out:
@@ -202,17 +265,19 @@ def check(directory, records, revision):
             require(last.read('SHA256SUMS') == sums, 'Different final MSI manifest')
             require(all(member(first, name) == hashes[name] for name in (*LINKED, *ATTACHED)),
                     'Different linked and final MSI files')
-            build = first.read('build.json')
-            extra = files(revision, arch, source, build, hashes)
+            facts = json.loads(first.read('build.json'), object_pairs_hook=unique)
+            extra = files(revision, arch, source, facts, hashes)
             require(extra['LICENSE'] == license_text and all(digest(data) == hashes[name]
                                                              for name, data in extra.items()),
                     'Different MSI source directions or license')
-            facts = json.loads(build)
+            check_sdk(facts, first.read('sdk.json'), first.read('host.json'))
             with archive(directory, payload) as package:
                 check_payload(package, facts)
             with ZipFile(BytesIO(last.read('companion.zip'))) as companion:
                 check_companion(companion, facts)
             result[arch] = dict(revision=revision, sourceId=source['id'], msiSha256=hashes['prototype.msi'],
+                                sdkReceiptSha256=hashes['sdk.json'], hostSha256=hashes['host.json'],
+                                sdkSha256=facts['sdkSha256'],
                                 buildSha256=hashes['build.json'], portableSha256=facts['archiveSha256'],
                                 version=facts['version'], directionsSha256=hashes['SOURCE.txt'],
                                 licenseSha256=hashes['LICENSE'])

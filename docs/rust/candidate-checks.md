@@ -13,6 +13,11 @@ for comparison only. The standalone [MSVC desktop](../../tools/rust-qa/prototype
 and [Notebook](notebook-downloads.md#separate-windows-x64-gui-download)
 have their own download checks. No native results are inferred from them.
 
+For the recipient MSI use [the five local files](recipient-outputs.md#rebuild-the-two-installer-dlls)
+with `--local-inputs`. Check `usedLocalInputs=true` separately from
+`rebuilt=true`. The former identifies the inputs and the latter records
+the native links. Keep the original ZIP for the operator checks.
+
 [Compare all five x64 outputs](recipient-outputs.md) against the
 same verified import. Keep compiler, link and package records distinct.
 The cross-linked starter uses reconstructed Windows metadata.

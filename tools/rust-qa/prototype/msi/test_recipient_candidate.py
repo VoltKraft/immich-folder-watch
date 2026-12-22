@@ -78,6 +78,75 @@ class RecipientCandidate(unittest.TestCase):
             with self.subTest(version=version), self.assertRaisesRegex(ValueError, 'identity'):
                 self.verify()
 
+    def test_local_mode_binds_original_pack_portable_and_compiler_records_without_outer_zip(self):
+        self.payload.unlink()
+        self.row.update(portableSha256='1'*64, sdkSha256='2'*64)
+        self.write(archiveSha256='1'*64, files={'app': '3'*64}, sdkSha256='2'*64)
+        data = json.loads(self.report.read_bytes())
+        binary = dict(sourceId=10, files={'app': '3'*64}, supportFiles={'record': '4'*64})
+        data['windowsBinaries'] = {'x64': binary}
+
+        def verify():
+            self.report.write_text(json.dumps(data))
+            return reader.authenticate(self.report, reader.digest(self.report), self.revision,
+                                       self.receipt, self.payload, local_inputs=True)
+
+        self.assertEqual(verify()[2]['supportFiles'], binary['supportFiles'])
+        with patch.dict(data, windowsBinaries={}), self.assertRaisesRegex(ValueError, 'Repeat the private import'):
+            verify()
+        for record, change in [(binary, dict(sourceId=9)), (binary, dict(files={})),
+                               (data['installers']['x64'], dict(portableSha256='5'*64)),
+                               (data['installers']['x64'], dict(sdkSha256='6'*64))]:
+            with self.subTest(change=change), patch.dict(record, change), self.assertRaisesRegex(ValueError, 'references'):
+                verify()
+
+    def test_all_five_files_checked_before_recipe_and_only_local_inputs_staged(self):
+        import offline_msi_private as driver
+        folder = self.payload.parent / 'local'
+        offline = driver.offline
+        guard = dict(generatedImportSha256={'library': '1'*64})
+        sources = {driver.GUARD: b'guard', driver.GUARD_RECORD: json.dumps(guard).encode(),
+                   offline.MESSAGE: b'message', offline.COMPILER: b'record', offline.PORTABLE: b'zip'}
+        for name, value in sources.items():
+            dest = folder / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(value)
+        digests = {key: reader.digest(folder / key) for key in sources}
+        row = dict(self.row, portableSha256=digests[offline.PORTABLE],
+                   supportFiles={k: v for k, v in digests.items() if k != offline.PORTABLE})
+        facts = dict(self.facts, processGuard=guard)
+        expected = {k: v for k, v in facts.items() if k not in ('sha256', 'repeatedSha256')}
+        recipe = self.enterContext(patch.object(driver.inventory, 'windows_recipe', return_value=expected))
+        verify = self.enterContext(patch.object(driver.process_guard, 'verify_guard'))
+
+        def run():
+            work = Path(self.enterContext(tempfile.TemporaryDirectory()))
+            self.assertEqual(reader.inspect_local(driver, folder, work, row, facts), digests)
+            return work
+
+        for name in sources:
+            (folder / name).write_bytes(b'changed')
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'Different local'):
+                run()
+            (folder / name).write_bytes(sources[name])
+        extra = folder / 'windows-package.json'
+        extra.write_bytes(b'hosted')
+        with self.assertRaisesRegex(ValueError, 'Unexpected local'):
+            run()
+        extra.unlink()
+        verify.assert_not_called()
+        recipe.assert_not_called()
+        work = run()
+        self.assertFalse((work / 'payload' / driver.GUARD).exists())
+        self.assertEqual({p.relative_to(work / 'payload').as_posix() for p in (work / 'payload').rglob('*')
+                          if p.is_file()}, {offline.PORTABLE, offline.MESSAGE, offline.COMPILER})
+        verify.assert_called_once_with(work / driver.GUARD, 'x64', guard)
+        recipe.assert_called_once_with(work / 'payload', 'x64', self.revision, guard, private=True)
+        with patch.dict(recipe.return_value, packageCode='different'), self.assertRaisesRegex(ValueError, 'recipe'):
+            run()
+        with patch.dict(facts, processGuard={}), self.assertRaisesRegex(ValueError, 'process guard'):
+            run()
+
     def test_require_the_native_evidence_before_rebuilding(self):
         for options in (dict(rebuild=[self.report]*3), dict(wix=[self.report]*3)):
             with self.assertRaisesRegex(ValueError, 'together'):

@@ -8,6 +8,11 @@ This record owns the evidence matrix. A planned test, compiled artifact or exist
 C# test name does not establish a Rust/native pass. Only synthetic isolated data
 is permitted. The C# oracle is development tooling, never a candidate runtime.
 
+For RI-AC09 require [locally built MSI inputs](recipient-outputs.md#rebuild-the-two-installer-dlls)
+and retain the [SDK and host records](candidate-project-receipts.md#verify-both-msi-downloads-and-the-x64-recipe).
+The `32a3361f` comparison used synthetic receipts. No native binding
+or operator entitlement follows from that control.
+
 The [recipient output checks](recipient-outputs.md) cover three
 Linux outputs, the inner Windows ZIP and the linked x64 installer.
 Local file comparisons alone do not satisfy RI-AC09. Retain the

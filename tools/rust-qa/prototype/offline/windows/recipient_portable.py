@@ -54,8 +54,8 @@ def application(pair, role, revision):
     return files
 
 
-def launcher_record(revision, pins, image, imports):
-    """Reconstruct the native producer's CRLF record for packaging, separately from Linux link evidence."""
+def native_metadata(pins, image):
+    """Describe the pinned Windows producer separately from the Linux linker."""
     target = launcher.TARGET
     version = [f"rustc {pins['version']} ({pins['commit'][:9]} 2026-11-09)", 'binary: rustc',
                'commit-hash: ' + pins['commit'], 'commit-date: 2026-11-09', 'host: ' + target,
@@ -65,6 +65,14 @@ def launcher_record(revision, pins, image, imports):
                   linkFlags=code.LINK_FLAGS, debugInfo=0, remappedSourceRoots=['/ifw/source'],
                   **code.verify_image(image, [str(ROOT), str(image.parent)], target))
     process_guard.verify_codegen(native, target, named=True)
+    return native
+
+
+def launcher_record(revision, pins, image, imports):
+    """Reconstruct the native producer's CRLF record for packaging, separately from Linux link evidence."""
+    target = launcher.TARGET
+    native = native_metadata(pins, image)
+    version = native['rustc']
     record = dict(revision=revision, target=target, sha256=code.sha(image),
                   sourceSha256=code.sha(ROOT / launcher.SOURCE), entryPoint='ifw_start',
                   imports=launcher.inspect_image(image), rustc=version, linkerSha256=native['linkerSha256'],

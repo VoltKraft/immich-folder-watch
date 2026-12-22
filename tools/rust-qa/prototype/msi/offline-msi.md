@@ -1,5 +1,9 @@
 # Disconnected Windows x64 installer assembly
 
+For current independent builds use [the local inputs](../../../../docs/rust/recipient-outputs.md#rebuild-the-two-installer-dlls)
+and [the one-commit binder](../../../../docs/rust/candidate-project-receipts.md#disconnected-windows-x64-binding).
+The original download procedure below remains a separate control.
+
 ## Offline check with the source-built SDK
 
 Use [offline_msi_private.py](offline_msi_private.py) for the guarded

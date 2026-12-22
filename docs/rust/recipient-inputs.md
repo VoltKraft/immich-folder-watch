@@ -201,9 +201,10 @@ For the next native trial retain `recipient.json` with the original
 comparison and build logs. Recheck the independently authenticated
 `projects.json` hash, MSI and build hashes, and the original WiX report
 digest as in the [binding commands](candidate-project-receipts.md#disconnected-windows-x64-binding).
-This checks only the MSI links from the supplied payload. It cannot
-establish who built the payload, whether the recipient could modify
-and relink it, or whether the source route remained available.
+Use [the five local inputs](recipient-outputs.md#rebuild-the-two-installer-dlls)
+and require `usedLocalInputs=true` for this trial. The original
+download remains a separate control. Neither result establishes who
+built the files or whether the source route remained available.
 
 ## From the two application links to the ZIP
 

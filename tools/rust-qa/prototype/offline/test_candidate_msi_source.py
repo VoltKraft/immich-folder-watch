@@ -25,8 +25,38 @@ def companion_zip(files):
     return output.getvalue()
 
 
+class CompilerEvidence(unittest.TestCase):
+    def test_require_the_reviewed_layout_even_with_the_expected_sdk_digest(self):
+        checks, _ = msi.sdk_checks()
+        record = dict(generatorSha256=checks.sdk.text.MODIFIED,
+                      package=dict(sha256=checks.candidate.PRIVATE_SDK, files={}))
+        with self.assertRaisesRegex(ValueError, '179-file SDK layout'):
+            msi.check_sdk({}, encoded(record), encoded(checks.HOST))
+        with self.assertRaisesRegex(ValueError, 'Malformed'):
+            msi.check_sdk({}, b'{}', encoded(checks.HOST))
+        with self.assertRaisesRegex(ValueError, 'Repeated'):
+            msi.check_sdk({}, b'{"package":{},"package":{}}', encoded(checks.HOST))
+
+
+    def test_only_two_raw_pack_hashes_can_vary(self):
+        for packs in (['a'*64], ['a'*64, 'B'*64], '01', [True, 'a'*64]):
+            with self.subTest(packs=packs), self.assertRaisesRegex(ValueError, 'pack hashes'):
+                msi.verify_sdk_record(dict(package=dict(rawPackSha256=packs)))
+        with self.assertRaisesRegex(ValueError, 'SDK compilation'):
+            msi.verify_sdk_record(dict(package=dict(rawPackSha256=['a'*64, 'b'*64]), unreviewed=True))
+
+
 class InstallerDirections(unittest.TestCase):
     def setUp(self):
+        checks, offline = msi.sdk_checks()
+        self.sdk = checks.candidate.PRIVATE_SDK
+        self.binder = dict(host='x64', compilerSha256=checks.sdk.binding.BINDER,
+                           sourceSha256=checks.sdk.WIX_SOURCE, creator=checks.sdk.binding.CREATOR,
+                           generatorSha256=checks.sdk.text.MODIFIED)
+        self.host = checks.HOST | dict(imageVersion='20270102.123.4')
+        # No private SDK download is required for the synthetic upload tests.
+        self.enterContext(patch.object(msi, 'verify_sdk_record'))
+        self.verify_sdk = self.enterContext(patch.object(offline, 'verify_build', return_value={'tool': 'e'*64}))
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(patch.object(msi, 'ROOT', self.root))
         subprocess.run(['git', 'init', '-q', '--template=', self.root], check=True)
@@ -61,11 +91,17 @@ class InstallerDirections(unittest.TestCase):
         directory.mkdir(exist_ok=True)
         image = b'inert ' + arch.encode()
         build = dict(revision=self.revision, architecture=arch, experimental=arch == 'arm64', version='0.2.2',
+                     sdkSha256=self.sdk, sourceBinder=self.binder, files={},
+                     processGuard=dict(sha256='a'*64), eventMessages=dict(sha256='b'*64),
                      sha256=msi.digest(image), repeatedSha256=msi.digest(image))
         (directory / 'prototype.msi').write_bytes(image)
         (directory / 'build.json').write_bytes(json.dumps(build | change).encode() + b'\r\n')
-        for name in ('sdk.json', 'host.json'):
-            (directory / name).write_bytes(b'{}')
+        sdk = dict(sourceSha256=self.binder['sourceSha256'], generatorSha256=self.binder['generatorSha256'],
+                   package=dict(sha256=self.sdk, rawPackSha256=['c'*64, 'd'*64]),
+                   binding=dict(compilerSha256=self.binder['compilerSha256'],
+                                targets={target: dict(sha256='f'*64) for target in msi.LABELS}))
+        (directory / 'sdk.json').write_bytes(encoded(sdk))
+        (directory / 'host.json').write_bytes(encoded(self.host))
         return directory
 
     def artifacts(self, arch, directory):
@@ -141,9 +177,47 @@ class InstallerDirections(unittest.TestCase):
             self.assertEqual(report[arch], dict(
                 revision=self.revision, sourceId=321, version='0.2.2', directionsSha256=msi.digest(text),
                 licenseSha256=msi.digest(b'project terms\n'),
+                sdkSha256=self.sdk, sdkReceiptSha256=msi.digest((root / 'sdk.json').read_bytes()),
+                hostSha256=msi.digest((root / 'host.json').read_bytes()),
                 portableSha256=msi.digest(('immich-folder-watch-windows-' + arch).encode()),
                 buildSha256=msi.digest((root / 'build.json').read_bytes()),
                 msiSha256=msi.digest((root / 'prototype.msi').read_bytes())))
+        self.assertEqual(self.verify_sdk.call_count, 6)
+
+    def test_reject_invalid_host_or_unreviewed_compiler_before_upload(self):
+        root = self.inputs('arm64')
+        for change in (dict(runner='self-hosted'), dict(imageVersion=''), dict(image='linux'),
+                       dict(product='Community'), dict(channel='Preview'), dict(installationVersion='18.12.1.0'),
+                       dict(displayVersion=''), dict(extra='ignored')):
+            (root / 'host.json').write_bytes(encoded(self.host | change))
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, 'Visual Studio'):
+                msi.stage('stage', 'arm64', root)
+        (root / 'host.json').write_bytes(encoded(self.host))
+        self.verify_sdk.side_effect = ValueError('Different VC or Windows SDK tools')
+        with self.assertRaisesRegex(ValueError, 'Different VC'):
+            msi.stage('stage', 'arm64', root)
+        self.assertEqual({p.name for p in root.iterdir()}, set(msi.LINKED))
+
+    def test_reject_inconsistent_binder_and_sdk_payload(self):
+        for arch in msi.LABELS:
+            for change in (dict(sdkSha256='0'*64), dict(files={'program': 'e'*64}),
+                           *(dict(sourceBinder=self.binder | {key: 'changed'}) for key in self.binder)):
+                root = self.inputs(arch, **change)
+                with self.subTest(arch=arch, change=change), self.assertRaisesRegex(ValueError, 'SDK'):
+                    msi.stage('stage', arch, root)
+            root = self.inputs(arch)
+            path = root / 'sdk.json'
+            sdk = json.loads(path.read_bytes())
+            sdk['binding']['targets'][arch]['sha256'] = msi.digest((root / 'prototype.msi').read_bytes())
+            path.write_bytes(encoded(sdk))
+            with self.assertRaisesRegex(ValueError, 'product SDK'):
+                msi.stage('stage', arch, root)
+
+    def test_import_rechecks_sdk_despite_matching_outer_digests(self):
+        self.downloads()
+        self.verify_sdk.side_effect = ValueError('Different SDK layout')
+        with self.assertRaisesRegex(ValueError, 'SDK layout'):
+            self.check()
 
     def test_reject_wrong_build_before_writing(self):
         for change in (dict(version='0.2.1'), dict(revision='a'*40), dict(architecture='arm64'),

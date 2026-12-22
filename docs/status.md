@@ -1,5 +1,31 @@
 # Project Status
 
+## Local Windows installer inputs and compiler checks
+
+The [December 22 control at `32a3361f`](rust/recipient-outputs.md#installer-input-control-at-32a3361f)
+reconstructed the x64 MSI recipe with a fresh portable ZIP, two DLLs
+and two compiler records. The one-commit comparison used synthetic
+product receipts. It rejected a change to each input. A separate
+comparison with the original `e2845a6c` portable ZIP matched the
+historical MSI recipe. The native driver now uses the freshly linked
+message DLL after comparing it. Previously it used the downloaded
+copy for binding.
+
+The [operator checks](rust/candidate-project-receipts.md#verify-both-msi-downloads-and-the-x64-recipe)
+now verify the contents of both SDK and host records. The historical
+179-file receipts passed. Ten changed cases per target failed on each
+of Python 3.12 and 3.13. All 117 focused tests passed on each version.
+The broader runs reported 3,672 tests and 15 skips. The private 19-file
+report archive `IFW-32a3361f-msi-inputs.zip` has SHA-256
+`52edbb13fa3810f4d94d14158af0648d9fde52b9b1006e0afff81387b6bd952e`.
+
+**Not run** are the licensed native SDK build, actual MSI links,
+independent recipient rebuild, verified 23-download handoff and
+Windows x64 and signed GNOME acceptance. Follow the [outstanding
+operator steps](rust/recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence).
+Microsoft and prior WiX rights, source access history and the three
+file and package conclusions for each installer remain open.
+
 ## Windows portable rebuild and Linux relinking
 
 The [December 22 control at `58ce4644`](rust/recipient-outputs.md#december-22-control-at-58ce4644)

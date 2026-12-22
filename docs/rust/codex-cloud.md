@@ -10,6 +10,11 @@ and both compiler trees. Use `3fd136ff` or a reviewed successor for the
 corrected notices. Keep the [12-change TAR](regular-base64.md) and its
 separate 14-change trial with their original product revisions.
 
+Use [the installer DLL procedure](recipient-outputs.md#rebuild-the-two-installer-dlls)
+after the portable build. Keep enough free space for both assemblies
+on the output filesystem. In Cloud compare the local recipe only.
+The SDK and two MSI links still require licensed native Windows.
+
 [Reassemble the portable Windows ZIP and verify the Linux import](recipient-outputs.md)
 in separate offline guests. Keep all generated inputs for packaging.
 Use `--notebook-report` when rechecking older Linux archives with

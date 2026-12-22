@@ -94,6 +94,9 @@ def rebuild(work, facts, receipt_hash, sdk, output):
     check_guest()
     inputs = work / 'payload'
     rebuild_messages(inputs, work, facts)
+    # Bind the freshly compiled image. Keep the checked producer-format metadata
+    # because its original linker path and line endings affect the package UUID.
+    (work / offline.MESSAGE).replace(inputs / offline.MESSAGE)
     candidate.compile_msi(inputs, sdk, output, 'x64', facts['revision'], private=True)
     offline.check(output / 'prototype.msi', facts['sha256'])
     offline.check(output / 'build.json', receipt_hash)

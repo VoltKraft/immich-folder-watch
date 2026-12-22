@@ -416,12 +416,24 @@ class PrivateReplay(unittest.TestCase):
         sdk.write_bytes(b'local test only')
         self.enterContext(patch.object(private.candidate, 'PRIVATE_SDK', offline.digest(sdk)))
         self.enterContext(patch.object(private, 'check_guest'))
-        self.enterContext(patch.object(private, 'rebuild_messages'))
+
+        def messages(inputs, work, facts):
+            original = inputs / offline.MESSAGE
+            original.parent.mkdir(exist_ok=True, parents=True)
+            original.write_bytes(b'checked')
+            fresh = work / offline.MESSAGE
+            fresh.parent.mkdir(exist_ok=True)
+            fresh.write_bytes(original.read_bytes())
+            self.fresh_inode = fresh.stat().st_ino
+
+        self.enterContext(patch.object(private, 'rebuild_messages', side_effect=messages))
         link = self.enterContext(patch.object(private.candidate, 'compile_msi'))
         for wrong in ('prototype.msi', 'build.json', None):
             output = self.root / ('result-' + str(wrong))
 
             def repeat(*args, **kwargs):
+                self.assertEqual((args[0] / offline.MESSAGE).stat().st_ino, self.fresh_inode)
+                self.assertFalse((self.area / offline.MESSAGE).exists())
                 output.mkdir()
                 for name in ('prototype.msi', 'build.json'):
                     (output / name).write_bytes((name if name != wrong else 'changed').encode())

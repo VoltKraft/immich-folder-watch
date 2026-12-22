@@ -121,6 +121,51 @@ Record the actual Microsoft imports separately from static runtime
 objects. The [MinGW terms](mingw-rights.md#runtime-terms-for-the-four-af03720d-files)
 cover only that component. No installer or cabinet is inspected here.
 
+## Rebuild the two installer DLLs
+
+For the independent x64 procedure start with the regular build and
+portable ZIP above. Reserve at least 512 MiB of free working space
+on the portable output filesystem in addition to the compiler
+directories. On the same offline Linux guest run the following block
+from the same host shell. Use the verified Rust host and target
+archive from the starter step. Keep the source checkout read-only
+and use a fresh output directory.
+
+```bash
+set -euo pipefail
+umask 077
+test ! -e "$work/out/local-inputs"
+bwrap --unshare-all --die-with-parent --new-session --clearenv \
+    --ro-bind /usr /usr --ro-bind /etc/alternatives /etc/alternatives \
+    --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+    --proc /proc --dev /dev --tmpfs /tmp --tmpfs /home --tmpfs /scratch \
+    --ro-bind "$host" /host --ro-bind "$std/x86_64-pc-windows-msvc.tar.xz" /std.tar.xz \
+    --ro-bind "$work/project" /scratch/project --bind "$work/out" /out \
+    --setenv HOME /tmp --setenv PATH /host/bin:/usr/bin:/bin --setenv LC_ALL C.UTF-8 \
+    --chdir /scratch/project -- python3.13 -IB \
+    tools/rust-qa/prototype/offline/windows/recipient_support.py \
+    "$REVISION" /host /std.tar.xz /out/local-inputs > "$work/out/support-check.json"
+cp "$work/out/immich-folder-watch-windows-x64.zip" "$work/out/local-inputs/"
+(cd "$work/out/local-inputs" && sha256sum *.zip message-resource/* process-guard/*)
+```
+
+The [reader](../../tools/rust-qa/prototype/offline/windows/recipient_support.py)
+links the process guard with named imports and generates the event
+resource from `Messages.mc`. It uses no Microsoft SDK import libraries
+or Windows resource compiler. Require two matching links for each DLL,
+`reconstructedNativeReceipts=true` and `nativeBuilt=false`. The
+Windows records use the original metadata format, including the hosted
+linker path. A changed path or tool requires review.
+
+Use exactly these five files for the [offline recipe comparison](candidate-project-receipts.md#offline-x64-comparison)
+and [licensed Windows binding](candidate-project-receipts.md#disconnected-windows-x64-binding).
+Copy the directory beside the three verified handoff files only when
+permitted. Keep logs, support report, and application build evidence
+outside it. Require the exact five hashes in `localInputs`. The
+operator still needs every original download, including the outer ZIP
+and its `windows-package.json`. The local binder verifies the rebuilt
+files against the imported report without copying the hosted ZIP.
+
 ## Compare the rebuilt files
 
 **Pending for a real private pair.** Use the [Linux recovery and relink
@@ -164,6 +209,52 @@ the independent recipient. Keep `accessVerified`,
 `independentRecipientVerified` and `distributionApproved` false.
 Resolve [source access and operator rights](recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence)
 and [desktop acceptance](candidate-checks.md) separately.
+
+## Installer input control at 32a3361f
+
+The December 22 Linux guest fetched
+`32a3361f72bb5002ea38f804480e0eb20bdf6e95` without Git credentials.
+It reproduced the 486 inputs and the same 14-change regular TAR as
+`58ce4644`. The first run exhausted output space during packaging.
+A fresh acquisition and offline build with temporary assembly space
+reproduced the four application outputs from that first run. The two
+portable assemblies matched. The documented DLL command reproduced
+both DLLs and both reconstructed records. The observers were supplied
+separately from these product sources.
+
+| Local x64 input | SHA-256 |
+| --- | --- |
+| Portable ZIP | `71fd8411eb2ba7d60a5e8eafdcaa7b1c4657b9c667ab2d7e06d7de32d4e44244` |
+| Process guard DLL | `89c249c0f7ae67db9c6d8d1ad84c306a115d2d69895a46e29a4b82e0f3483657` |
+| Process guard record | `7046c43afe9986d6d6f028886b973472341d0e335e08e4f4c8182ab9f5cecab2` |
+| Event message DLL | `1570b4fb61b2e627c206789240e999ca5ec71793af364b0447265e36aae0eb54` |
+| Event message record | `7b5f1303debde4a3059df856b1ad0b6f80d9f3d0241030a2ea538572ef8cd6ab` |
+
+The full-history builder calculated version `0.2.2736`. A separate
+clean one-commit checkout reproduced its recipe and package code
+`{A1E2976C-3B5B-51AA-82BB-92218C5A83DF}`. Changing any one of the
+five files stopped the comparison. **This used synthetic project and
+build receipts with an all-zero placeholder MSI digest.** There was
+no original outer payload and no binding. Never use those receipts
+to authenticate a delivery.
+
+For `e2845a6c` two fresh links of each helper matched the original
+bytes. The guard and message files with the original portable ZIP
+reproduced the actual version `0.2.2526` recipe. The two archived
+SDK and host records passed inspection. Both installer staging and
+verification commands accepted the original four linked files with
+synthetic source references in disposable directories. These references
+prove no source availability. Each target rejected ten
+changes covering empty records, unreviewed fields, a changed generator,
+binder, SDK or host, an SDK file digest in the product and a malformed
+raw pack digest. No helper ran on Windows.
+
+The first test run exhausted temporary space. A new guest with separate
+temporary filesystems passed. Across both Python versions the general
+runs skipped four pxfm checks that passed with explicit inputs and
+eight checks needing retained `7dd1ec5`, `6a25a83` or `9b4e8e5`
+files. Three Windows guest checks lacked `6dc70469` or `589014bd`
+returns. PowerShell 7.7.1 parsed the native block only.
 
 ## December 22 control at 58ce4644
 

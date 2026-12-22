@@ -339,19 +339,38 @@ count. The [project report](../../tools/rust-qa/prototype/offline/candidate_rece
 also records both outer payload digests. Earlier workflows have no
 `installers` block. Keep their original readers and controls.
 
+The current reader checks `sdk.json` and `host.json` during staging,
+before inventory and during import. Each installer row retains
+`sdkReceiptSha256`, `hostSha256` and the separate `sdkSha256` of
+the normalized 179-file package. Reimport using the current reader if
+any field is absent. The SDK comparison covers both synthetic targets,
+compiler files, inputs, modified generator, managed references, native
+tools and package identity. The two raw NuGet pack hashes can vary.
+The check rejects a fixture in place of its product or an entire SDK
+file matching an installed file or action. Byte equality cannot detect
+every embedded portion.
+
+The host record must describe the hosted Windows image family, Visual
+Studio Enterprise release channel and consistent version fields. Record
+image updates separately. A successful comparison establishes neither
+who used an account nor an entitlement to operate or transfer the tools.
+Check [Microsoft rights](microsoft-operator-e2845a6c.md) and
+[WiX coverage](wix-operator-e2845a6c.md#evidence-only-the-operator-can-supply)
+for the actual operator and dates.
+
 On the Linux observer, continue in the same shell after a successful
-import. For the new x64 test copy only the verified project pack,
-project report, original outer payload ZIP and final `build.json`
-to a private directory. Compare every digest before sending and
-authenticate the revision and report SHA-256 separately to the recipient.
+import. For the independent x64 build provide the verified project pack,
+project report and final `build.json`. Retain the original outer
+payload ZIP on the observer for a separate download check. Compare
+every digest and authenticate the revision and report SHA-256
+separately to the recipient.
 
 ```bash
 handoff=$area/recipe
 mkdir "$handoff"
 cp "$area/early/project.pack" "$area/projects.json" "$handoff/"
-cp "$archives/windows-payload-x64-$revision.zip" "$handoff/payload.zip"
 unzip -p "$archives/private-rust-msi-x64-$revision.zip" build.json > "$handoff/build.json"
-(cd "$handoff" && sha256sum project.pack projects.json payload.zip build.json)
+(cd "$handoff" && sha256sum project.pack projects.json build.json)
 git --no-replace-objects rev-list --first-parent --count "$revision"
 ```
 
@@ -366,7 +385,9 @@ are available. Keep originals and the separately generated files apart.
 
 **New product and Windows binding not run.** On a clean disposable
 Linux x64 guest with Git and Python 3.13, disconnect networking.
-Start in the four-file directory. Set `revision` and `report_sha256`
+Start in the three-file directory. Add the independently prepared
+[local-inputs directory](recipient-outputs.md#rebuild-the-two-installer-dlls)
+beside the three files. Set `revision` and `report_sha256`
 from the independent channel, using full lowercase hex values.
 Verify the pack before executing restored code.
 
@@ -392,18 +413,27 @@ git index-pack --stdin < ../project.pack
 git -c core.autocrlf=false checkout -q --detach "$revision"
 git fsck --full --no-dangling
 python3.13 -IB tools/rust-qa/prototype/msi/recipient_candidate.py "$revision" \
-    ../projects.json ../payload.zip ../build.json --report-sha256 "$report_sha256"
+    ../projects.json ../local-inputs ../build.json --report-sha256 "$report_sha256" \
+    --local-inputs > ../recipe.json
 ```
 
-Expect `recipeMatched=true`, `rebuilt=false` and the verified version,
+Expect `recipeMatched=true`, `usedLocalInputs=true`, five SHA-256
+values in `localInputs`, `rebuilt=false` and the verified version,
 tree, package code and installer expectation. The [version provider](../../tools/rust-qa/prototype/msi/recipient_candidate.py)
 uses only the separately checked build number in place of Git history.
 It recalculates product and package identifiers with the unchanged
 builder and normalizes Windows XML through the existing recipe reader.
 
+For a separate control against the original download, use the same
+command with the verified `windows-payload-x64-<revision>.zip` path
+in place of `../local-inputs` and omit `--local-inputs`. Choose a
+different report path. Expect `usedLocalInputs=false` and the original
+outer ZIP hash. Keep the two results distinct.
+
 ### Disconnected Windows x64 binding
 
-**Not run.** Use a fresh copy of the four files on short local NTFS
+**Not run.** Use a fresh copy of the three files and the locally
+rebuilt `local-inputs` directory on short local NTFS
 paths, an authorized x64 Windows VM, Git, 64-bit Python 3.13 and
 PowerShell 7.4 or newer. Disable all guest adapters. Prepare [native
 Rust](windows-recipient-e2845a6c.md#prepare-native-rust-from-two-public-files)
@@ -418,7 +448,7 @@ effective subset hash separately from the producer reference.
 Set `$rust` to the verified Rust root and `$sdk` to the absolute path
 to `private.nupkg`. Keep `$pair`, `$subset` and `$native` from
 the native comparison. Pass the original `native.json`, never a summary
-or reformatted copy. From the four-file directory set `$revision` and
+or reformatted copy. From the handoff directory set `$revision` and
 `$reportSha256` independently as above. Use an isolated profile.
 
 ```powershell
@@ -438,11 +468,13 @@ cmd.exe /d /c 'git index-pack --stdin < ..\project.pack'
 git -c core.autocrlf=false -c core.longpaths=true checkout -q --detach $revision
 git fsck --full --no-dangling
 py -3.13 -IB tools/rust-qa/prototype/msi/recipient_candidate.py $revision `
-    ../projects.json ../payload.zip ../build.json --report-sha256 $reportSha256 `
+    ../projects.json ../local-inputs ../build.json --local-inputs --report-sha256 $reportSha256 `
     --rebuild $rust $sdk ../linked --wix $pair $subset $native
 $bound = Get-Content ../linked/recipient.json -Raw | ConvertFrom-Json
 $match = $bound.wixComparison
-if (!$bound.rebuilt -or $bound.reportSha256 -ne $reportSha256 -or $bound.tree -ne $data.tree -or
+if (!$bound.rebuilt -or !$bound.usedLocalInputs -or
+    $bound.localInputs.'immich-folder-watch-windows-x64.zip' -ne $data.installers.x64.portableSha256 -or
+    $bound.reportSha256 -ne $reportSha256 -or $bound.tree -ne $data.tree -or
     $match.projectPackSha256 -ne $pack -or $match.comparisonMode -ne 'native' -or
     !$match.sdkBuilt -or $match.verifiedSdkSha256 -ne (Get-FileHash $sdk).Hash -or
     $match.comparisonSha256 -ne (Get-FileHash $native).Hash) { throw 'Different binding record' }
@@ -455,8 +487,13 @@ Require `rebuilt=true`, two matching links and exact receipt and MSI
 hashes. The reader repeats the source and SDK comparison before linking.
 It writes `recipient.json` separately from compiler output after checking
 both files. Its nested WiX report describes the SDK stage only. The
-outer `rebuilt` field covers the two MSI links from the supplied payload.
-Independently [rebuild both applications](windows-project-recovery.md#rebuild-two-windows-x64-applications).
+outer `rebuilt` field covers the two MSI links. With `--local-inputs`
+the binder receives the locally assembled portable ZIP. It recompiles
+the guard and uses the freshly linked native message DLL after a byte
+comparison. It retains the verified producer-format compiler metadata
+because the path and line endings affect the package identifier.
+Keep the [application build logs](windows-project-recovery.md#rebuild-two-windows-x64-applications)
+and install tests separately. Matching bytes alone cannot identify the builder.
 Retain the output, warnings, failures and original downloaded
 MSI hash privately. The comparison never installs the MSI. Run the
 [separate acceptance tests](candidate-checks.md) on fresh snapshots.
