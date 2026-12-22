@@ -93,6 +93,11 @@ class SessionEnd(unittest.TestCase):
         self.assertEqual(pins, {r: candidate.PACKAGES[r][0] for r in trial.REVISIONS})
         self.assertIn(candidate.LOCAL_RECOVERY, pins)
         self.assertIn(candidate.QUEUED_EDIT, pins)
+        self.assertIn(candidate.COMMIT_EDIT, pins)
+        for name in candidate.COMMIT_PAIR:
+            with self.subTest(mixed_commit=name), self.assertRaises(ValueError):
+                trial.check_package(candidate.COMMIT_EDIT, candidate.COMMIT_PACKAGE,
+                                    {**candidate.COMMIT_PAIR, name: candidate.EDIT_PAIR[name]})
         for name in candidate.EDIT_PAIR:
             with self.subTest(mixed_edit=name), self.assertRaises(ValueError):
                 trial.check_package(candidate.QUEUED_EDIT, candidate.EDIT_PACKAGE,

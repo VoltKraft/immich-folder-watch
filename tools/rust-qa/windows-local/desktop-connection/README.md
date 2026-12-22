@@ -303,7 +303,8 @@ the RDP display test and SMB setup also require separate installations.
 
 ### Additional offline and Immich tests from a cold snapshot
 
-For the [local portable builds](../../../../docs/rust/local-20c5c34d.md#checks-at-107e3955),
+For [38ed921d](../../../../docs/rust/local-38ed921d.md#windows-x64-portable-inputs)
+and the [earlier portable builds](../../../../docs/rust/local-20c5c34d.md#checks-at-107e3955),
 use the matching `windows-package.json` and both images
 from the repeated x64 ZIP. Add `session-end` before `pipe-loss` and
 `album-names clock-notifications device-recovery` after `real-immich-video`
@@ -312,7 +313,8 @@ local diagnostic directory. Select `IFW_QA_DEVICE_COMPILER_SHA256` by revision.
 
 | Revision | Diagnostic receipt SHA-256 |
 | --- | --- |
-| `107e3955` | `f01d86cd49cf51ebcb178a670afc0d7090b3058718bafca8ec758655e619bca8` |
+| `38ed921d` | `f0fd346b74653809cc70811414edd3bbdb1077a03d11827ac32cef26e34b4cdd` |
+| `107e3955` (historical control) | `f01d86cd49cf51ebcb178a670afc0d7090b3058718bafca8ec758655e619bca8` |
 | `20c5c34d` (historical control) | `38724ce9a03558fa8143e8949427072d5d7a02a38b1758000a92864af9f764fa` |
 
 Keep both files and variables for replay. The [diagnostic reader](device_recovery.py)
@@ -2053,7 +2055,7 @@ profile. The observer retains file IDs, sizes, restored modification times,
 uploads and SQLite history across restart. Both worker reports are saved in
 `native-ntfs-upload-new-in-place.json`, including when the file selections differ.
 
-At `107e3955` also inspect `heldEdits` in the same report. The
+At `107e3955` and `38ed921d` also inspect `heldEdits` in the same report. The
 [six queue trials](../../prototype/upload_new_held_edits.py) use
 separate directories on the same NTFS volume. Require one native
 watch per trial. After a refused upload, require a clean Stop even
@@ -2061,6 +2063,19 @@ when the next launch recovers the edit. The host checks each body
 in order, the saved relative paths and asset IDs, and zero uploads
 on the repeated scan. Keep the two intentionally terminated batches
 and the interrupted remapping separate from normal Stop.
+
+#### Edit during an upload mapping commit
+
+At `38ed921d` require `commitEdits` as well. The
+[commit observer](../../prototype/upload_new_commit_edits.py)
+holds a read transaction until SQLite journals the previous pages.
+Use one native watch per test. The host checks both file IDs,
+timestamps and digests before accepting the report. Only replacement
+changes the file ID. Only the new-time control changes the mtime.
+The unchanged control sends one original in total. The live watcher
+sends the edit before Stop. Each other edit uploads once on the
+first scan after Stop. Check the mapped asset ID immediately after
+Stop and on both scans. No second scan may upload a file.
 
 Add `--service-profile-guards` to either Rust command to exercise the ordinary
 first launch before import, refusal with the default window open or login

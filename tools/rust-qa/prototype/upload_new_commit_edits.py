@@ -43,6 +43,8 @@ def block_commit(area, path, peer, proc, case):
     db = area / "profile/active/sync-state.db"
     journal = db.with_name(db.name + "-journal")
     before = path.stat()
+    original = path.read_bytes()
+    assert original == b"sent" and before.st_ino
     with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)) as reader:
         assert reader.execute("PRAGMA journal_mode").fetchone() == ("delete",)
         reader.execute("BEGIN")
@@ -70,17 +72,22 @@ def block_commit(area, path, peer, proc, case):
         elif case != "unchanged":
             write(path, b"edit", STAMP + int(case == "new-time"))
         after = path.stat()
+        current = path.read_bytes()
+        assert current == (b"sent" if case == "unchanged" else b"edit") and after.st_ino
         assert before.st_size == after.st_size
         assert (before.st_mtime_ns == after.st_mtime_ns) == (case != "new-time")
         assert os.path.samestat(before, after) == (case != "atomic")
-        if case != "unchanged":
+        # Windows reports creation time here. Compare the bytes and file IDs on both platforms.
+        if os.name != "nt" and case != "unchanged":
             assert after.st_ctime_ns != before.st_ctime_ns
         if case != "live":
             proc.stdin.write("stop\n")
             proc.stdin.flush()
         assert reader.execute(query).fetchall() == previous and journal.exists()
         reader.execute("ROLLBACK")
-    return size
+    return dict(journalBytes=size,
+                before=dict(file=before.st_ino, sha256=digest(original), mtimeNs=before.st_mtime_ns),
+                after=dict(file=after.st_ino, sha256=digest(current), mtimeNs=after.st_mtime_ns))
 
 
 def trial(worker, area, peer, case):
@@ -113,7 +120,7 @@ def trial(worker, area, peer, case):
             assert peer.receipts == [(201, b"prev")]
         write(path, b"sent", STAMP)
         assert peer.received.wait(20), peer.receipts
-        size = block_commit(area, path, peer, proc, case)
+        evidence = block_commit(area, path, peer, proc, case)
         if case == "live":
             peer.edited.wait(10)
             assert watch.stop(proc) == 0
@@ -127,7 +134,8 @@ def trial(worker, area, peer, case):
     after_stop = mappings(area)
     if case == "live":
         expected.append((201, current))
-    passed = peer.receipts == expected and (case != "live" or after_stop == target)
+    committed = [(path.name, digest(b"sent"), 0, 0)]
+    passed = peer.receipts == expected and after_stop == (target if case == "live" else committed)
     scans = []
     for count in (int(case not in ("unchanged", "live")), 0):
         if count:
@@ -139,22 +147,18 @@ def trial(worker, area, peer, case):
         passed &= report["uploaded"] == count and rows == target and peer.receipts == expected
     assert path.read_bytes() == current and baseline.read_bytes() == b"offline"
     return dict(passed=passed, nativeWatchSources=initial["nativeWatchSources"],
-                periodicOnlySources=initial["periodicOnlySources"], journalBytes=size,
+                periodicOnlySources=initial["periodicOnlySources"], **evidence,
                 received=[(code, body.decode("ascii")) for code, body in peer.receipts],
                 expectedId=digest(current), afterStop=after_stop, scans=scans)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("worker", type=Path)
-    parser.add_argument("--case", choices=CASES)
-    args = parser.parse_args()
-    if not __debug__ or sys.platform != "linux":
-        parser.error("Use Linux with assertions enabled")
-    worker = args.worker.resolve(strict=True)
+def run(worker, cases=CASES, *, root=None):
+    """Keep the original, replacement and SQLite database on the caller's test volume."""
+    if not __debug__:
+        raise ValueError("The uploadNew observer requires enabled assertions.")
     result = dict(workerSha256=digest(worker.read_bytes()), cases={})
-    for case in [args.case] if args.case else CASES:
-        with ThreadingHTTPServer(("127.0.0.1", 0), CommitPeer) as peer, tempfile.TemporaryDirectory() as work:
+    for case in cases:
+        with ThreadingHTTPServer(("127.0.0.1", 0), CommitPeer) as peer, tempfile.TemporaryDirectory(dir=root) as work:
             peer.receipts, peer.reject = [], threading.Event()
             peer.received, peer.release, peer.edited = threading.Event(), threading.Event(), threading.Event()
             server = threading.Thread(target=peer.serve_forever)
@@ -165,6 +169,17 @@ def main():
                 peer.release.set()
                 peer.shutdown()
                 server.join()
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("worker", type=Path)
+    parser.add_argument("--case", choices=CASES)
+    args = parser.parse_args()
+    if not __debug__ or sys.platform != "linux":
+        parser.error("Use Linux with assertions enabled, or the Windows guest observer")
+    result = run(args.worker.resolve(strict=True), [args.case] if args.case else CASES)
     print(json.dumps(result, indent=2))
     missed = [case for case, evidence in result["cases"].items() if not evidence["passed"]]
     if missed:

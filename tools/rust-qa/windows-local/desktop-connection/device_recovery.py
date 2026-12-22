@@ -34,6 +34,9 @@ LOCAL_COMPILER = '6e3c0d3f639a0cecde7893e626415ec8b5fb983d657e5b20e5aaf8b26114ee
 EDIT_RECEIPT = 'f01d86cd49cf51ebcb178a670afc0d7090b3058718bafca8ec758655e619bca8'
 EDIT_BUILDER = '024a120f8a26db539cd69ac4a2e42bb76667d96badf58bb68857f8402a945db8'
 EDIT_COMPILER = 'c42ca896ed8b67c9b056c40d8dda8e3f599ca2e07de30214fa5a9de30f8bed39'
+COMMIT_RECEIPT = 'f0fd346b74653809cc70811414edd3bbdb1077a03d11827ac32cef26e34b4cdd'
+COMMIT_BUILDER = 'eb364d6d99f3c0cbe42c9b3acddabfac4ca0d7fd1708283e11944428504de80a'
+COMMIT_COMPILER = '8b8710fe0c0a351c7ae231a8e793b50d15b69d7de2e622aad1153bc3f5b5af60'
 
 
 def require(condition, reason):
@@ -60,6 +63,7 @@ def diagnostic(revision):
     local = {
         pins['LOCAL_RECOVERY']: (LOCAL_RECEIPT, LOCAL_BUILDER, LOCAL_COMPILER),
         pins['QUEUED_EDIT']: (EDIT_RECEIPT, EDIT_BUILDER, EDIT_COMPILER),
+        pins['COMMIT_EDIT']: (COMMIT_RECEIPT, COMMIT_BUILDER, COMMIT_COMPILER),
     }.get(revision)
     if local or revision == FILTERED_REVISION:
         fixture, target = 'windows-device-recovery-gnullvm-v1', 'x86_64-pc-windows-gnullvm'

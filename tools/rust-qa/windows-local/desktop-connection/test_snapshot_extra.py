@@ -37,7 +37,7 @@ class SnapshotExtra(unittest.TestCase):
         self.assertEqual(set(batch.DEVICE_COMPILERS),
                          {current.PREVIOUS, current.DISCONNECT, current.SESSION_MONITOR, current.DIRECTORY_RECHECK,
                           current.STOP_CONTROL, current.STOP_FIX, current.REVISION, current.LOCAL_RECOVERY,
-                          current.QUEUED_EDIT})
+                          current.QUEUED_EDIT, current.COMMIT_EDIT})
         for trial in batch.EXTRA_OBSERVERS:
             observer = install.product_observer(trial)
             check = observer['check_package']
@@ -150,7 +150,8 @@ class SnapshotExtra(unittest.TestCase):
                 device.diagnostic(revision)
 
     def test_local_diagnostic_cannot_use_the_hosted_receipt_or_another_builder(self):
-        for revision, prefix in ((current.LOCAL_RECOVERY, 'LOCAL'), (current.QUEUED_EDIT, 'EDIT')):
+        for revision, prefix in ((current.LOCAL_RECOVERY, 'LOCAL'), (current.QUEUED_EDIT, 'EDIT'),
+                                 (current.COMMIT_EDIT, 'COMMIT')):
             with self.subTest(revision=revision):
                 self.check_local_diagnostic(revision, prefix)
 

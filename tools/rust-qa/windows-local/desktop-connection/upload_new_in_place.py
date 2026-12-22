@@ -22,7 +22,14 @@ KIT_FILES = ('shipping-worker.json', 'msi-worker.zip', 'runtime.zip', 'queue-obs
 MSI_INVENTORY = 'e76b89282d1d2eb9ff0fb9bc9aca08925d6d274961545cb4884107a8f253d1ed'
 OBSERVER_INVENTORY = 'add6c1dcc13413eef9b146d4a0a4941788a3740b8131ab9c9786173bd9a8869d'
 QUEUED_EDIT = '107e3955b6c62560ca9f5c94031367e427d46303'
+COMMIT_EDIT = '38ed921dfec50b5d487bc96c90ce2124aba99f7a'
 HELD_SCRIPTS = ('upload_new_held_edits.py', 'upload_new_stop.py', 'upload_new_final_inventory.py', 'worker_flow.py')
+
+
+def edit_scripts(revision):
+    if revision == COMMIT_EDIT:
+        return HELD_SCRIPTS + ('upload_new_commit_edits.py',)
+    return HELD_SCRIPTS if revision == QUEUED_EDIT else ()
 
 
 def digest(path):
@@ -42,8 +49,7 @@ def stage(job, qa, kit, preflight, package, receipt, files):
     scripts = ('shipping-handover/windows/upload_new_ntfs.py', 'shipping-handover/windows/upload_order.py',
                'shipping-handover/windows/remote_time.py', 'windows_editor.py', 'windows_guest.py',
                'upload_queue_order.py', 'upload_new_replacement.py', 'overlapping_uploads.py', 'dotnet/OverlapReference.cs')
-    if receipt['revision'] == QUEUED_EDIT:
-        scripts += HELD_SCRIPTS
+    scripts += edit_scripts(receipt['revision'])
     for source in [*(qa/name for name in scripts), *(kit/name for name in KIT_FILES)]:
         target = destination/source.name
         shutil.copyfile(source, target)
@@ -81,6 +87,39 @@ def verify_held_edits(observed, worker_sha):
         raise ValueError('Missing or inconsistent queued uploadNew edits on NTFS.')
 
 
+def verify_commit_edits(observed, worker_sha):
+    """Reconstruct HTTP bodies, NTFS identities and committed SQLite IDs at all three checkpoints."""
+    error = 'Missing or inconsistent SQLite commit edits on NTFS.'
+    if not isinstance(observed, dict) or not isinstance(observed.get('cases'), dict):
+        raise ValueError(error)
+    expected = dict(workerSha256=worker_sha, cases={})
+    sent = hashlib.sha256(b'sent').hexdigest()
+    edited = hashlib.sha256(b'edit').hexdigest()
+    stamp = 1700000001000000000
+    for case in ('in-place', 'atomic', 'previous', 'live', 'unchanged', 'new-time'):
+        record = observed['cases'].get(case)
+        if not isinstance(record, dict) or not all(isinstance(record.get(k), dict) for k in ('before', 'after')):
+            raise ValueError(error)
+        size = record.get('journalBytes')
+        before, after = (record[k].get('file') for k in ('before', 'after'))
+        if (type(size) is not int or size <= 512 or any(type(v) is not int or v <= 0 for v in (before, after))
+                or (before != after) != (case == 'atomic')):
+            raise ValueError(error)
+        bodies = (['prev'] if case == 'previous' else []) + ['sent'] + ([] if case == 'unchanged' else ['edit'])
+        current = sent if case == 'unchanged' else edited
+        rows = [['live.jpg', current, 0, 0]]
+        first = int(case not in ('live', 'unchanged'))
+        expected['cases'][case] = dict(
+            passed=True, nativeWatchSources=1, periodicOnlySources=0, journalBytes=size,
+            before=dict(file=before, sha256=sent, mtimeNs=stamp),
+            after=dict(file=after, sha256=current, mtimeNs=stamp + (10**9 if case == 'new-time' else 0)),
+            received=[[201, body] for body in bodies], expectedId=current,
+            afterStop=[['live.jpg', edited if case == 'live' else sent, 0, 0]],
+            scans=[dict(uploaded=first, mappings=rows), dict(uploaded=0, mappings=rows)])
+    if json.dumps(observed, sort_keys=True) != json.dumps(expected, sort_keys=True):
+        raise ValueError(error)
+
+
 def verify(inputs, report, qa):
     expected = inputs['ntfsInputs']
     if (report['portable'] != expected['portable'] or report['msiInputs'] != expected['msiInputs']
@@ -114,10 +153,14 @@ def verify(inputs, report, qa):
             raise ValueError(f'{side} returned unexpected uploads or SQLite history across restart.')
     if report['sameAdmissions'] is not True or report['shipping']['admitted'] != report['rust']['admitted']:
         raise ValueError('The MSI and portable workers admitted different files. Both native observations were saved.')
-    if inputs['revision'] == QUEUED_EDIT:
+    if inputs['revision'] in (QUEUED_EDIT, COMMIT_EDIT):
         verify_held_edits(report.get('heldEdits'), expected['portable']['workerSha256'])
     elif 'heldEdits' in report:
         raise ValueError('Unexpected queued edit observation for an earlier worker.')
+    if inputs['revision'] == COMMIT_EDIT:
+        verify_commit_edits(report.get('commitEdits'), expected['portable']['workerSha256'])
+    elif 'commitEdits' in report:
+        raise ValueError('Unexpected SQLite commit edit observation for an earlier worker.')
 
 
 def main():
@@ -152,13 +195,15 @@ def main():
                     result[side] = dict(error=traceback.format_exc()[-3000:])
             result['sameAdmissions'] = (all('admitted' in result[side] for side in ('shipping', 'rust'))
                                         and result['shipping']['admitted'] == result['rust']['admitted'])
-        if portable['revision'] == QUEUED_EDIT:
+        for field, helper in (('heldEdits', 'upload_new_held_edits.py'), ('commitEdits', 'upload_new_commit_edits.py')):
+            if helper not in edit_scripts(portable['revision']):
+                continue
             try:
-                edits = runpy.run_path(str(kit/'upload_new_held_edits.py'))
-                result['heldEdits'] = edits['run'](worker, root=area)
+                edits = runpy.run_path(str(kit/helper))
+                result[field] = edits['run'](worker, root=area)
             except Exception:
                 # Preserve the preceding MSI comparison even if a queue assertion fails.
-                result['heldEdits'] = dict(error=traceback.format_exc()[-3000:])
+                result[field] = dict(error=traceback.format_exc()[-3000:])
     args.output.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
 
 

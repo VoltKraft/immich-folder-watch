@@ -833,9 +833,18 @@ and `cf71d408081f7a33c76429dbb14c6bcb1431edff0553380e0179ad8566e6894e`.
 All 100 worker library tests passed. A change after the completion
 report with the original size and mtime is outside this comparison.
 
+### Historical migration controls
+
+At `107e3955` the signed reference comparison passed 99 worker and
+database cases, 16 GNOME cases and 24 historical controls. The
+private report digest was
+`1ecf8f5e0e3180fec21464ea3f94c34d5badbaf5506448adfae5f59ca918fcaf`.
+The two five-minute notification trials also passed with a retained
+warning and with a restarted notification service.
+
 ## Remaining work
 
-Repeat the native checks against the corrected product, including
+Repeat the native checks against [38ed921d](local-38ed921d.md), including
 the Windows x64 installer lifecycle and the remaining GNOME comparisons.
 Build and verify both Windows MSI packages. Preserve the
 [operator and recipient requirements](recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence).

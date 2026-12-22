@@ -16,6 +16,10 @@ remained local while the saved mapping still identified the prior
 upload. The corrected debug worker passed all six cases with both
 periodic and native observation. Build a fresh package set and
 repeat the native comparisons on the same product revision.
+The [new build at 38ed921d](rust/local-38ed921d.md) passed CI and
+the Windows ARM64 editor check. Linux CodeQL still fails on Digest.
+The two Windows x64 ZIPs matched and all 22 mixed VM cases passed
+input selection. Native execution remains open.
 
 Exclude `20c5c34d` from release consideration. Five of the six new
 [edit and restart trials](../tools/rust-qa/prototype/upload_new_held_edits.py)

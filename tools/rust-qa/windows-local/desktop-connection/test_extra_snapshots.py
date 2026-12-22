@@ -47,6 +47,25 @@ def held_receipt(worker):
     return data
 
 
+def commit_receipt(worker):
+    sent = hashlib.sha256(b'sent').hexdigest()
+    edit = hashlib.sha256(b'edit').hexdigest()
+    data = dict(workerSha256=worker, cases={})
+    for name, sequence, first in (
+            ('in-place', 'sent edit', 1), ('atomic', 'sent edit', 1), ('previous', 'prev sent edit', 1),
+            ('live', 'sent edit', 0), ('unchanged', 'sent', 0), ('new-time', 'sent edit', 1)):
+        current = edit if sequence.endswith('edit') else sent
+        stamp = 1700000002 if name == 'new-time' else 1700000001
+        data['cases'][name] = dict(
+            passed=True, nativeWatchSources=1, periodicOnlySources=0, journalBytes=4616,
+            before=dict(file=70, sha256=sent, mtimeNs=1700000001 * 10**9),
+            after=dict(file=71 if name == 'atomic' else 70, sha256=current, mtimeNs=stamp * 10**9),
+            received=[[201, value] for value in sequence.split()], expectedId=current,
+            afterStop=[['live.jpg', edit if name == 'live' else sent, 0, 0]],
+            scans=[dict(uploaded=n, mappings=[['live.jpg', current, 0, 0]]) for n in (first, 0)])
+    return data
+
+
 class ExtraSnapshots(unittest.TestCase):
     def test_in_place_observer_is_the_windows_helper(self):
         self.assertEqual(Path(ntfs.__file__).resolve(), install.HERE/'upload_new_in_place.py')
@@ -169,6 +188,38 @@ class ExtraSnapshots(unittest.TestCase):
         with patch.object(install.bootstrap, 'ISO_SHA', replay.digest(self.package)):
             self.check_in_place_media_and_replay()
 
+    def test_commit_edit_media_and_replay(self):
+        self.assertEqual(ntfs.COMMIT_EDIT, batch.candidate_pair.COMMIT_EDIT)
+        self.pin, self.hashes = archive(self.package, self.receipt, ntfs.COMMIT_EDIT)
+        with patch.object(install.bootstrap, 'ISO_SHA', replay.digest(self.package)):
+            self.check_in_place_media_and_replay()
+
+    def test_commit_edits_reject_incomplete_or_inconsistent_checkpoints(self):
+        worker = self.hashes[ntfs.WORKER]
+        data = commit_receipt(worker)
+        ntfs.verify_commit_edits(data, worker)
+        for case in data['cases']:
+            missing = deepcopy(data)
+            del missing['cases'][case]
+            with self.subTest(missing=case), self.assertRaisesRegex(ValueError, 'SQLite commit'):
+                ntfs.verify_commit_edits(missing, worker)
+            for path, invalid in ((('passed',), 1), (('nativeWatchSources',), 0), (('periodicOnlySources',), 1),
+                                  (('journalBytes',), 512), (('journalBytes',), 513.0),
+                                  (('before', 'file'), 0), (('after', 'file'), 70 if case == 'atomic' else 71),
+                                  (('after', 'mtimeNs'), 0), (('after', 'sha256'), '0'*64),
+                                  (('received', 0, 0), 200), (('received', 0, 1), 'edit'),
+                                  (('expectedId',), 'a'*64), (('afterStop', 0, 1), 'b'*64),
+                                  (('scans', 0, 'mappings', 0, 1), 'c'*64),
+                                  (('scans', 1, 'mappings', 0, 1), 'd'*64),
+                                  (('scans', 0, 'uploaded'), 2), (('scans', 1, 'uploaded'), 1)):
+                changed = deepcopy(data)
+                item = changed['cases'][case]
+                for key in path[:-1]:
+                    item = item[key]
+                item[path[-1]] = invalid
+                with self.subTest(case=case, path=path), self.assertRaisesRegex(ValueError, 'SQLite commit'):
+                    ntfs.verify_commit_edits(changed, worker)
+
     def check_in_place_media_and_replay(self):
         kit = self.root/'kit'
         kit.mkdir()
@@ -196,25 +247,35 @@ class ExtraSnapshots(unittest.TestCase):
         with patch.object(install.runpy, 'run_path', return_value={'stage': stage}):
             inputs = self.prepare(ntfs.MODE, (kit, receipt))
         self.check_ntfs_result(inputs)
-        queued = self.pin['revision'] == ntfs.QUEUED_EDIT
-        for script in ('upload_new_held_edits.py', 'upload_new_stop.py', 'upload_new_final_inventory.py', 'worker_flow.py'):
+        commit = self.pin['revision'] == ntfs.COMMIT_EDIT
+        queued = commit or self.pin['revision'] == ntfs.QUEUED_EDIT
+        for script in ('upload_new_held_edits.py', 'upload_new_stop.py', 'upload_new_final_inventory.py',
+                       'worker_flow.py', 'upload_new_commit_edits.py'):
             key = 'kit/' + script
-            self.assertEqual(key in inputs['files'], queued)
-            if queued:
+            required = commit if script == 'upload_new_commit_edits.py' else queued
+            self.assertEqual(key in inputs['files'], required)
+            if required:
                 self.assertEqual(inputs['files'][key], replay.digest(install.QA/script))
                 incomplete = deepcopy(inputs)
                 del incomplete['files'][key]
                 with self.assertRaisesRegex(ValueError, 'inventory'):
                     replay.extra_inventory(incomplete, {}, self.pin, self.hashes, (kit, receipt))
-        old = deepcopy(inputs)
-        old['files']['upload_new_in_place.py'] = '14359d70d8150e165084fd8a021386f624197dfaee1b618a558701d0e6bfbca9'
-        manifest = json.dumps(install.manifest(old, old['files']), indent=2) + '\n'
-        old['manifestSha256'] = hashlib.sha256(manifest.encode()).hexdigest()
-        if queued:
+            changed = deepcopy(inputs)
+            changed['files'][key] = '0'*64
             with self.assertRaisesRegex(ValueError, 'inventory'):
+                replay.extra_inventory(changed, {}, self.pin, self.hashes, (kit, receipt))
+        for helper, reject in [('14359d70d8150e165084fd8a021386f624197dfaee1b618a558701d0e6bfbca9', queued),
+                               ('2941e02cdf0630baa1fdef917dc8b8a42f74c81a69a3d05fa781ea94c56586e2', commit),
+                               ('0'*64, True)]:
+            old = deepcopy(inputs)
+            old['files']['upload_new_in_place.py'] = helper
+            manifest = json.dumps(install.manifest(old, old['files']), indent=2) + '\n'
+            old['manifestSha256'] = hashlib.sha256(manifest.encode()).hexdigest()
+            if reject:
+                with self.assertRaisesRegex(ValueError, 'inventory'):
+                    replay.extra_inventory(old, {}, self.pin, self.hashes, (kit, receipt))
+            else:
                 replay.extra_inventory(old, {}, self.pin, self.hashes, (kit, receipt))
-        else:
-            replay.extra_inventory(old, {}, self.pin, self.hashes, (kit, receipt))
         inputs['files']['kit/candidate.zip'] = '0'*64
         with self.assertRaisesRegex(ValueError, 'inventory'):
             replay.extra_inventory(inputs, {}, self.pin, self.hashes, (kit, receipt))
@@ -237,7 +298,7 @@ class ExtraSnapshots(unittest.TestCase):
                       sha256={k: v for k, v in self.hashes.items() if k.endswith('.exe')})
         desktop = dict(fs='NTFS', label='IFWDesktop', user='ifw-ui', administrator=False, session=1,
                        explorer=1, preparationMediumAbsent=True, logonCleanup=True)
-        if self.pin['revision'] == ntfs.QUEUED_EDIT:
+        if self.pin['revision'] in (ntfs.QUEUED_EDIT, ntfs.COMMIT_EDIT):
             with self.assertRaisesRegex(ValueError, 'queued uploadNew'):
                 install.validate_result(inputs, desktop, report)
             report['heldEdits'] = held_receipt(self.hashes[ntfs.WORKER])
@@ -251,6 +312,15 @@ class ExtraSnapshots(unittest.TestCase):
         else:
             with self.assertRaisesRegex(ValueError, 'Unexpected queued'):
                 install.validate_result(inputs, desktop, dict(report, heldEdits=held_receipt(self.hashes[ntfs.WORKER])))
+        if self.pin['revision'] == ntfs.COMMIT_EDIT:
+            with self.assertRaisesRegex(ValueError, 'SQLite commit'):
+                install.validate_result(inputs, desktop, report)
+            with self.assertRaisesRegex(ValueError, 'SQLite commit'):
+                install.validate_result(inputs, desktop, dict(report, commitEdits=commit_receipt('0'*64)))
+            report['commitEdits'] = commit_receipt(self.hashes[ntfs.WORKER])
+        else:
+            with self.assertRaisesRegex(ValueError, 'Unexpected SQLite commit'):
+                install.validate_result(inputs, desktop, dict(report, commitEdits=commit_receipt(self.hashes[ntfs.WORKER])))
         raw = self.root/'native-ntfs-upload-new-in-place.json'
         install.write_json(raw, report)
         install.write_json(self.root/'result.json', report)

@@ -115,14 +115,15 @@ def extra_inventory(inputs, child, pin, hashes, ntfs_inputs, controls=install.RE
         expected['kit/candidate.zip'] = pin['packageSha256']
         helper = 'upload_new_in_place.py'
         expected[helper] = digest(install.HERE/helper)
-        if pin['revision'] == batch.ntfs.QUEUED_EDIT:
-            for name in batch.ntfs.HELD_SCRIPTS:
-                expected['kit/'+name] = digest(qa/name)
-        else:
-            # Retain exact replay of media sealed before the six NTFS queue trials.
-            previous = '14359d70d8150e165084fd8a021386f624197dfaee1b618a558701d0e6bfbca9'
-            if inputs['files'].get(helper) == previous:
-                expected[helper] = previous
+        for name in batch.ntfs.edit_scripts(pin['revision']):
+            expected['kit/'+name] = digest(qa/name)
+        # Older media can only replay helpers that performed all trials required for that product.
+        original = '14359d70d8150e165084fd8a021386f624197dfaee1b618a558701d0e6bfbca9'
+        queued = '2941e02cdf0630baa1fdef917dc8b8a42f74c81a69a3d05fa781ea94c56586e2'
+        if pin['revision'] != batch.ntfs.COMMIT_EDIT:
+            allowed = (queued,) if pin['revision'] == batch.ntfs.QUEUED_EDIT else (original, queued)
+            if inputs['files'].get(helper) in allowed:
+                expected[helper] = inputs['files'][helper]
         for name in ('shipping-handover/windows/upload_new_ntfs.py', 'shipping-handover/windows/upload_order.py',
                      'shipping-handover/windows/remote_time.py', 'windows_editor.py', 'windows_guest.py',
                      'upload_queue_order.py', 'upload_new_replacement.py', 'overlapping_uploads.py',

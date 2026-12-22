@@ -14,7 +14,10 @@ exclude `20c5c34d` from release consideration. For the
 Linux replay, Windows portable builds and native installation results separate.
 Four [edits during a mapping commit](local-20c5c34d.md#edits-during-the-mapping-commit)
 also exclude `107e3955`. All results below for this revision are historical.
-The release matrix is incomplete.
+The [38ed921d package record](local-38ed921d.md) identifies the next
+comparison. Retest the six commit cases separately from the six
+held-response cases on both packaged workers. The release matrix
+is incomplete.
 
 ## Local parity at 107e3955
 
