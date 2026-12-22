@@ -66,7 +66,14 @@ PREVIOUS_PACKAGE = 'c2897b09587def96c2a58cb818705985370f635e9aae9ac08824398676e3
 PREVIOUS_PAIR = {'immich-folder-watch.exe': '29b1bd67475950f7b6495b785ac2126187269da95836a7ae458a79c31d869ef4',
                  'immich-folder-watch-worker.exe': 'd0de8ff8b87da88940e57c08a8abc33734a01985e44b2032f3c18446724d4b19'}
 
-PACKAGES = {REVISION: (PACKAGE, PAIR),
+# Local portable build only. MSI, device diagnostics and Job Notebook have separate pins.
+LOCAL_RECOVERY = '20c5c34db724969e0a8f744ecb28a091fcebbca8'
+LOCAL_PACKAGE = 'f0da50eacb5c5160edad12a36410178f303939238a9e3863afc083394d2041be'
+LOCAL_PAIR = {'immich-folder-watch.exe': '4e715d3ea0f3f5d5c7043f53abb9ba0bac8892956eb231dc1296c0ec1bd21b66',
+              'immich-folder-watch-worker.exe': 'b51578825d118f47aedc276d58077f33f4834f6bc3458c97a5ed5d46f6303840'}
+
+PACKAGES = {LOCAL_RECOVERY: (LOCAL_PACKAGE, LOCAL_PAIR),
+            REVISION: (PACKAGE, PAIR),
             TEXT: (TEXT_PACKAGE, TEXT_PAIR),
             DIVISION: (DIVISION_PACKAGE, DIVISION_PAIR),
             RUNTIME_CREDITS: (RUNTIME_CREDITS_PACKAGE, RUNTIME_CREDITS_PAIR),

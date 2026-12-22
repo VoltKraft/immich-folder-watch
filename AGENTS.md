@@ -1286,6 +1286,9 @@ upload and the saved log from that session.
   For [offline desktop tests with identical provisioning](tools/rust-qa/windows-local/desktop-connection/README.md#offline-desktop-tests-from-one-cold-snapshot),
   reuse a verified cold snapshot before the first standard login. Check
   the isolated copy and its disposal for each test.
+  For a [local portable pair](tools/rust-qa/windows-local/desktop-connection/candidate_pair.py),
+  verify the ZIP, editor and worker against the repeated package. Keep
+  the separate MSI, Job Notebook and recovery fixture checks.
   For a [console sign-out during upload](tools/rust-qa/windows-local/desktop-connection/session_end.md),
   check the pending request before sign-out and both mappings after the
   second login. Verify the standard account on the guest display before

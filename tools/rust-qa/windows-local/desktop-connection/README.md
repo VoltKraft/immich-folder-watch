@@ -303,6 +303,15 @@ the RDP display test and SMB setup also require separate installations.
 
 ### Additional offline and Immich tests from a cold snapshot
 
+For the [local portable build](../../../../docs/rust/local-20c5c34d.md#windows-x64)
+at `20c5c34d`, use the matching `windows-package.json` and both images
+from the repeated x64 ZIP. Add `session-end` before `pipe-loss` and
+`album-names clock-notifications` after `real-immich-video` in the
+full command below. Follow the [second sign-in check](session_end.md#prepare-and-launch)
+before resuming the first child. Replay all 21 cases in the same order.
+The portable pin does not supply an MSI, Job Notebook or a diagnostic
+build for the separate device recovery test.
+
 The full batch combines fourteen [offline cases](snapshot_batch.py)
 and four private Immich comparisons. Six need additional inputs outside
 the [e2845a6c transfer](../../../../docs/rust/candidate-e2845a6c.md#windows-x64).

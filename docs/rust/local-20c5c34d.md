@@ -79,6 +79,13 @@ normally. Shutdown and disposal of the encrypted guest passed.
 The trial receipt SHA-256 is
 `a2ef5fcd676d128e6b1b108a4e36dd4855d8da482214978cfb5030f650998ce2`.
 
+The [mixed Windows batch](../../tools/rust-qa/windows-local/desktop-connection/README.md#additional-offline-and-immich-tests-from-a-cold-snapshot)
+passed preflight for 21 cases, including the archived NTFS kit and
+the same video as on GNOME. The x64 editor and worker hashes matched
+the portable ZIP and repeat receipt. The two sign-in checks use that
+exact pair. The 40 observer tests include an isolated PowerShell syntax
+check. Guest execution of the batch is pending.
+
 The private MSI preparation reproduced both installer templates twice
 using the full history and the corresponding portable archives. The
 offline tool medium passed a readback of all six archives. Its build

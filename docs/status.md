@@ -30,6 +30,8 @@ queues. The [signed profile handover](rust/local-20c5c34d.md#signed-profile-hand
 preserved three and four rows with local helper pins. Both executable
 probes and a separate lock refusal explain the original reader failure.
 The first unprobed result still fails. Formal package approval stays open.
+The [Windows x64 batch](rust/local-20c5c34d.md#windows-x64) passed input
+checks for 21 trials. Run the batch after the offline build guest exits.
 
 The [queue comparison](rust/operator-inventory.md#december-22-queue-review-at-1623-utc)
 confirmed cancellation of 61 older pending desktop assessments with

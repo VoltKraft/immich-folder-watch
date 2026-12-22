@@ -91,6 +91,11 @@ class SessionEnd(unittest.TestCase):
         source = (trial.HERE/'session_end.ps1').read_text('ascii')
         pins = dict(re.findall(r"'([a-f0-9]{40})' = '([a-f0-9]{64})'", source))
         self.assertEqual(pins, {r: candidate.PACKAGES[r][0] for r in trial.REVISIONS})
+        self.assertIn(candidate.LOCAL_RECOVERY, pins)
+        for name in candidate.LOCAL_PAIR:
+            with self.subTest(local_image=name), self.assertRaises(ValueError):
+                trial.check_package(candidate.LOCAL_RECOVERY, candidate.LOCAL_PACKAGE,
+                                    {**candidate.LOCAL_PAIR, name: candidate.PAIR[name]})
         with self.assertRaises(ValueError):
             trial.check_package(candidate.PREVIOUS, candidate.PREVIOUS_PACKAGE, candidate.PREVIOUS_PAIR)
         for revision in pins:
