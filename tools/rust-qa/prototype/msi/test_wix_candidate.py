@@ -62,6 +62,59 @@ class CandidateReplay(unittest.TestCase):
             candidate.run(SimpleNamespace(build=self.home))
 
 
+class PrivateSdkHandoff(unittest.TestCase):
+    def setUp(self):
+        home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.output = home / 'private.nupkg'
+        self.native = home / 'native'
+        self.native.mkdir()
+        self.archive = self.native / 'private.nupkg'
+        self.archive.write_bytes(b'inert package')
+        self.pin = candidate.digest(self.archive)
+        self.args = SimpleNamespace(edited=False, notice_package=False, edit_generator=False,
+                                    managed_linux=None, build=home, save_private=self.output)
+        self.receipt = dict(sourceSha256='subset', binding=dict(compilerFiles=34),
+                            package=dict(files=dict.fromkeys(range(179)), sha256=self.pin))
+        self.report = dict(sdkBuilt=True, historicalPreviewMatched=True, sdkSha256=self.pin,
+                           inputs={'wix.tar.gz': 'subset'}, nativeReceipt=self.receipt)
+
+    def save(self):
+        candidate.save_private(self.native, self.output, self.report, self.pin)
+
+    def test_only_unedited_native_build_can_save(self):
+        candidate.check_modes(self.args)
+        for changes in (dict(build=None), dict(build=None, managed_linux=self.native), dict(edited=True)):
+            with self.subTest(changes), patch.dict(vars(self.args), changes):
+                with self.assertRaisesRegex(ValueError, 'unedited native'):
+                    candidate.check_modes(self.args)
+        self.assertFalse(self.output.exists())
+
+    def test_keep_only_checked_archive_and_never_overwrite(self):
+        self.save()
+        self.assertEqual(self.output.read_bytes(), self.archive.read_bytes())
+        self.output.write_bytes(b'other')
+        with self.assertRaisesRegex(ValueError, 'new private SDK'):
+            candidate.check_modes(self.args)
+        with self.assertRaises(FileExistsError):
+            self.save()
+        self.assertEqual(self.output.read_bytes(), b'other')
+
+    def test_no_archive_for_an_incomplete_or_different_comparison(self):
+        for row, changes in ((self.report, dict(historicalPreviewMatched=False)),
+                             (self.report, dict(editedDiagnostic={})),
+                             (self.receipt, dict(sourceSha256='full')),
+                             (self.receipt['package'], dict(files=dict.fromkeys(range(193)))),
+                             (self.receipt['binding'], dict(compilerFiles=33)),
+                             (self.receipt['package'], dict(sha256='other'))):
+            with self.subTest(changes), patch.dict(row, changes), self.assertRaisesRegex(ValueError, 'receipt'):
+                self.save()
+            self.assertFalse(self.output.exists())
+        self.archive.write_bytes(b'other')
+        with self.assertRaisesRegex(ValueError, 'Different private SDK archive'):
+            self.save()
+        self.assertFalse(self.output.exists())
+
+
 class EditedDiagnostic(unittest.TestCase):
     def setUp(self):
         self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))

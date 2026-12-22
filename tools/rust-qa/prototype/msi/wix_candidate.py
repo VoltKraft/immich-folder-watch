@@ -1,5 +1,6 @@
 """Rebuild private WiX inputs from one authenticated Windows candidate project and editable sources."""
 import argparse
+from hashlib import sha256
 from io import BytesIO
 import json
 import os
@@ -158,10 +159,33 @@ def compare_changes(work, texts, source):
 
 
 def check_modes(args):
+    if getattr(args, 'save_private', None) is not None:
+        require(args.build and not args.edited and not args.managed_linux,
+                'Saving the private SDK requires an unedited native build')
+        path = args.save_private
+        require(path.parent.is_dir() and not path.exists() and not path.is_symlink(),
+                'Choose a new private SDK file in an existing directory')
     require(not args.notice_package or args.edited and (args.managed_linux or args.build),
             'Notice packaging requires an edited build')
     require(not args.edit_generator or args.edited and args.managed_linux,
             'Generator comparison requires an edited Linux build')
+
+
+def save_private(native, output, report, expected):
+    """Keep the verified SDK for the separate local recipient binding."""
+    receipt = report['nativeReceipt']
+    package = receipt['package']
+    require(report['sdkBuilt'] and report['historicalPreviewMatched'] and 'editedDiagnostic' not in report
+            and receipt['sourceSha256'] == report['inputs']['wix.tar.gz']
+            and len(package['files']) == 179 and receipt['binding']['compilerFiles'] == 34
+            and package['sha256'] == report['sdkSha256'] == expected, 'Unexpected private SDK receipt')
+    archive = native / 'private.nupkg'
+    require(archive.is_file() and not archive.is_symlink(), 'Expected a regular SDK archive')
+    data = archive.read_bytes()
+    require(sha256(data).hexdigest() == expected, 'Different private SDK archive')
+    with output.open('xb') as stream:
+        stream.write(data)
+    require(digest(output) == expected, 'Different saved private SDK')
 
 
 def run(args):
@@ -232,6 +256,8 @@ def run(args):
                 report['adaptations']['creditInSelectionOnly'] = False
         if build:
             report['nativeReceipt'] = json.loads((root / 'native/sdk.json').read_bytes())
+            if args.save_private is not None:
+                save_private(root / 'native', args.save_private, report, checks.candidate.PRIVATE_SDK)
         return report
 
 
@@ -246,6 +272,8 @@ if __name__ == '__main__':
                         help='Twice pack and read back a disposable copy with the windows-sys MIT notice')
     parser.add_argument('--edit-generator', action='store_true',
                         help='Linux only, recompile a modified and a restored generator without executing either')
+    parser.add_argument('--save-private', type=Path, metavar='NEW_FILE',
+                        help='Keep the verified unedited --build SDK for local offline MSI binding')
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--managed-linux', type=Path, help='Linux .NET SDK root')
     modes.add_argument('--build', type=Path, metavar='VS', help='Disconnected local x64 VM only, synthetic bindings')
