@@ -328,6 +328,9 @@ in isolation against the original x64 ELF sources.
 
 For changes to the product renderer, compare the ordinary GNOME editor
 with and without [a single lost Vulkan submission](tools/rust-qa/prototype/README.md#restore-the-editor-after-graphics-device-loss).
+Use the [loader queue dispatchers](tools/rust-qa/graphics/queue_loader.rs)
+when the replacement device returns different function addresses.
+Keep the original observer results and check the matching one- or two-loss build.
 Check [first device creation](tools/rust-qa/prototype/gnome_first_device.md)
 with one refused request and with both requests refused.
 Check the draft, keyboard focus, new surface, original watcher and Quit.
@@ -411,6 +414,8 @@ verify the separate Fedora medium, host input record and matching
 observer revision before starting the guest.
 For [Flatpak login on Fedora](tools/rust-qa/prototype/flatpak/login-guest/README.md),
 verify the signed runtime exports and selected bundle before boot.
+For the [private login checks](tools/rust-qa/prototype/flatpak/login-guest/README.md#private-x64-package-at-20c5c34d)
+keep both preflights separate from completed logins.
 Check the automatic start in the second GDM session before opening the editor.
 For [logout during an upload](tools/rust-qa/prototype/flatpak/login-guest/README.md#end-the-session-during-an-upload),
 check the held reply in the second session, the saved mapping before

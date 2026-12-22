@@ -1,6 +1,7 @@
 """Public Fedora and signed Flathub inputs for a disposable Workstation login check."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -57,9 +58,16 @@ RUNTIME_REVISION = "c77a5a00379ad3899d7860458a85ad81f07f77d2"
 DIVISION_REVISION = "35097ab0763ca096a4f72f31693caed26507bf6c"
 DATABASE_REVISION = "6860e9607a6d1a4e52ca5ead4f8699ad35b927c0"
 NAMED_REVISION = "e2845a6cfe4b4f342c2170cfa41317ab2933a243"
+LOCAL_REVISION = "20c5c34db724969e0a8f744ecb28a091fcebbca8"
+LOCAL_RUNTIME_RECEIPT = "4c749c8ccb76b941edf1a6ca440be45e0fa87eee83556b611a44b7bc12cedfbb"
 LOGOUT_REVISIONS = (DISCONNECT_REVISION, SESSION_REVISION, DOCUMENTS_REVISION, PATHS_REVISION, STOP_REVISION,
-                    PAIRED_REVISION, RUNTIME_REVISION, DIVISION_REVISION, DATABASE_REVISION, NAMED_REVISION)
+                    PAIRED_REVISION, RUNTIME_REVISION, DIVISION_REVISION, DATABASE_REVISION, NAMED_REVISION,
+                    LOCAL_REVISION)
 PACKAGES = {
+    LOCAL_REVISION: (
+        "7e9804301ef77e32668bd184e74543f151357af35c12c1d1e313eb2f14ff5ff9",
+        "1b5f8873dd6d00a6b173204627a4ea78e60f15cdb26b0a4227df62dd66d3de2b",
+    ),
     NAMED_REVISION: (
         "33452c892a73844b012d4e565f8b6dace97222bf3f5dec8f62c200431a7b4bb8",
         "307239585e618e20ad6657d302e8837bb1495e55fcb9dd705c0526fb10346713",
@@ -160,11 +168,20 @@ def checked(path, expected):
     require(path.is_file() and path.resolve(strict=True) == path and sha(path) == expected, path.name)
 
 
-def verify_iso():
-    sums, image = AREA/SUMS, AREA/ISO
+def private_root():
+    root = Path(os.environ.get("IFW_LOGIN_PACKAGE_ROOT", ""))
+    require(root.is_absolute() and not root.is_relative_to(media.ROOT), "Use a private build outside the checkout")
+    for path in (root, root/"checks", root/"checks"/AREA.name):
+        require(path.is_dir() and path.resolve(strict=True) == path and path.stat().st_uid == os.getuid()
+                and not path.stat().st_mode & 0o077, "Expected private login test directories without symbolic links")
+    return root
+
+
+def verify_iso(area=AREA):
+    sums, image = area/SUMS, area/ISO
     checked(KEY, fedora.KEY_SHA)
     checked(sums, SUMS_SHA)
-    with tempfile.TemporaryDirectory(dir=AREA) as tmp:
+    with tempfile.TemporaryDirectory(dir=area) as tmp:
         result = subprocess.check_output(["gpgv", "--homedir", tmp, "--keyring", KEY,
                                           "--status-fd", "1", sums], text=True)
     require(f"[GNUPG:] VALIDSIG {fedora.FINGERPRINT} " in result, "Wrong Fedora signing key")
@@ -174,8 +191,8 @@ def verify_iso():
     checked(image, ISO_SHA)
 
 
-def boot_files(target):
-    with (AREA/ISO).open("rb") as source:
+def boot_files(target, area=None):
+    with ((area or AREA)/ISO).open("rb") as source:
         for name, (lba, size, expected) in BOOT.items():
             source.seek(lba * 2048)
             with (target/name).open("xb") as dest:
@@ -203,9 +220,9 @@ def package_record(revision, receipt, size):
                 images=images, receiptSha256=build_hash, entrySha256=desktop, coldMenu=False)
 
 
-def package(revision):
-    require(revision in PACKAGES, "Select a reviewed x64 application pair")
-    build_hash, expected = PACKAGES[revision]
+def package_directory(revision):
+    if revision == LOCAL_REVISION:
+        return private_root()/"flatpak"
     if revision == NAMED_REVISION:
         collection = "cloud-50667456778"
     elif revision == DATABASE_REVISION:
@@ -229,7 +246,13 @@ def package(revision):
         collection = "local-1215"
     else:
         collection = "local-1214"
-    folder = media.CHECKS.parents[2]/revision/collection/"rust-flatpak-x86_64"
+    return media.CHECKS.parents[2]/revision/collection/"rust-flatpak-x86_64"
+
+
+def package(revision):
+    require(revision in PACKAGES, "Select a reviewed x64 application pair")
+    build_hash, expected = PACKAGES[revision]
+    folder = package_directory(revision)
     receipt, bundle = folder/"build.json", folder/media.BUNDLE.name
     checked(receipt, build_hash)
     checked(bundle, expected)

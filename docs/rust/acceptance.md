@@ -4118,6 +4118,17 @@ original report is
 
 #### Linux Digest proxy findings
 
+At [0a77dce0](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51105372675)
+the [Windows report](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51105372675/artifacts/17567289721)
+passed with zero alerts. The [Linux report](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51105372675/artifacts/17567243758)
+still reports both Digest findings at lines 28 and 29. Each ran
+40 queries. Both Rust trees and 252 source hashes per target matched
+Git. The SARIF SHA-256 values were
+`027231e7f2b2807a51a20eb4b835d972541b9db07e31a5ceb2ef5d1dc567d33d`
+on Windows and
+`f2103f6c574bb172be0d99440c707413c99fa5029bf3c8db7f65ce0fb5f8f54d`
+on Linux.
+
 At [20c5c34d](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51096082563)
 both targets completed 40 queries and matched 252 source hashes each.
 The [Windows report](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51096082563/artifacts/17563208075)

@@ -491,6 +491,58 @@ class Login(unittest.TestCase):
             with self.assertRaises(ValueError):
                 sources.package_record(other, fresh, bundle.stat().st_size)
 
+    def test_private_candidate_directories_and_boot_image(self):
+        revision = sources.LOCAL_REVISION
+        with tempfile.TemporaryDirectory() as work, patch.dict(os.environ, IFW_LOGIN_PACKAGE_ROOT=work):
+            root = Path(work)
+            area = root/"checks"/sources.AREA.name
+            area.parent.mkdir(mode=0o700)
+            area.mkdir(mode=0o700)
+            self.assertEqual(launch.work_area(revision), area)
+            self.assertEqual(sources.package_directory(revision), root/"flatpak")
+            self.assertEqual(launch.work_area(sources.NAMED_REVISION), sources.AREA)
+            for peer in (None, 31):
+                args = launch.command("a"*32, peer, 32, area=area)
+                self.assertEqual(args[args.index("-cdrom")+1], str(area/sources.ISO))
+                self.assertEqual(args[args.index("-nic")+1], "none")
+            area.chmod(0o755)
+            with self.assertRaisesRegex(ValueError, "private login"):
+                launch.work_area(revision)
+            area.rmdir()
+            area.symlink_to(root)
+            with self.assertRaisesRegex(ValueError, "private login"):
+                launch.work_area(revision)
+        with patch.dict(os.environ, IFW_LOGIN_PACKAGE_ROOT=""):
+            with self.assertRaisesRegex(ValueError, "private build"):
+                sources.package(revision)
+
+    @unittest.skipUnless(os.environ.get("IFW_LOGIN_PACKAGE_ROOT"), "Private x64 package required")
+    def test_private_candidate_against_its_own_receipt(self):
+        path, pin = sources.package(sources.LOCAL_REVISION)
+        self.assertEqual(path.parent, sources.private_root()/"flatpak")
+        self.assertEqual(pin["commit"], "ca9a1698080bba89cad4d58c6ebae06e8ddfed04001d8598c55e1d1387a16515")
+        self.assertEqual(pin["images"], {
+            "immich-folder-watch": "246a7f2f75f144dc6b99f56bc762c714e19fdc00cf3f96f3f91f1ee1c58d9bc9",
+            "immich-folder-watch-worker": "1f208db8a1aeeaa679e475846ca97c804740abd38b1dc2e982e9a929f34080c0",
+        })
+        receipt = json.loads(path.with_name("build.json").read_bytes())
+        with self.assertRaises(ValueError):
+            sources.package_record(sources.NAMED_REVISION, receipt, path.stat().st_size)
+        self.reject_mixed_package(sources.LOCAL_REVISION, sources.NAMED_REVISION)
+
+    def test_private_candidate_rejects_replaced_runtime_receipt(self):
+        argv = ["launch", "--attempt", "1", "--revision", sources.LOCAL_REVISION]
+        with tempfile.TemporaryDirectory() as work, patch.dict(os.environ, IFW_LOGIN_PACKAGE_ROOT=work), \
+                patch.object(launch.sys, "argv", argv), patch.object(launch.os, "umask"), \
+                patch.object(launch.src, "verify_bundles", return_value={}), patch.object(launch, "prepare") as prepare:
+            area = Path(work)/"checks"/sources.AREA.name
+            area.parent.mkdir(mode=0o700)
+            area.mkdir(mode=0o700)
+            (area/"runtime-receipt.json").write_text('{"verified": true, "bundles": {}}')
+            with self.assertRaisesRegex(ValueError, "runtime-receipt.json"):
+                launch.main()
+            prepare.assert_not_called()
+
     def test_named_candidate_against_its_own_receipt(self):
         path, pin = sources.package(sources.NAMED_REVISION)
         self.assertEqual(path.parent.parent.name, "cloud-50667456778")

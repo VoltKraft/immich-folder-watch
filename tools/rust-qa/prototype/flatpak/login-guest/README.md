@@ -1,6 +1,9 @@
 # Fedora Workstation login check
 
-Use the x64 Flatpak at [`e2845a6c`](../../../../../docs/rust/candidate-checks.md#gnome-at-e2845a6c) for the upload shutdown check.
+Use the [private x64 package at `20c5c34d`](#private-x64-package-at-20c5c34d)
+for the local login and upload shutdown checks. Retain the
+[`e2845a6c` procedure](../../../../../docs/rust/candidate-checks.md#gnome-at-e2845a6c)
+for that package.
 `56a25007` is excluded because of the earlier shutdown failure.
 Historical controls include `00ef48f4`, `bb98cf11`, `37a79e77`,
 `2d37d918`, `58d54666`, `f6ca516c`, `83b43f00`, `ebfbe9f5`, `9bd98eb0`,
@@ -13,7 +16,7 @@ Historical controls include `00ef48f4`, `bb98cf11`, `37a79e77`,
 the `bcb582c1` session monitor, the `6db1b8ec` Documents portal fix, the
 `56a25007` recovery path change and the `07e3a7ef` upload fix. Retain the `af03720d`,
 `c77a5a00`, `35097ab0` and `6860e960` bundles for their own upgrade checks.
-The original observers and the private output directory stay at `00ef48f4`. The
+The original observers and historical output directory stay at `00ef48f4`. The
 [private menu check](../menu-guest/README.md) covers the app grid.
 The [two-profile comparison](../README.md) launches a GNOME login
 entry through GIO. This guest checks that GDM actually closes one
@@ -111,6 +114,45 @@ Pass `--revision FULL_COMMIT` to both preflight and launch. The output
 names include the new short commit. Keep the application revision and
 `driverRevision` separate in the evidence. There is no flag for
 unreviewed packages or a different runtime.
+
+### Private x64 package at 20c5c34d
+
+Set `IFW_LOGIN_PACKAGE_ROOT` to the absolute path of the private build
+outside the checkout. Use the same user and mode `0700` for this root,
+its `checks` directory and the preparation directory. Keep the original
+`flatpak/build.json` and `flatpak/immich-folder-watch.flatpak` together
+under the root. Keep the original menu record and Fedora keyring at
+`00ef48f4`. Copy the ISO, checksum and both exported bundles only once
+into an unused directory. Leave the historical receipts in place.
+
+```sh
+umask 077
+export IFW_LOGIN_PACKAGE_ROOT="${IFW_LOGIN_PACKAGE_ROOT:?}"
+qa=tools/rust-qa/prototype/flatpak/login-guest
+rev=00ef48f4fca976135323ff8f360a69aab3244cb1
+original="artifacts/rust/prototype/$rev/local-1214/checks/login-guest-prepare-01"
+out="$IFW_LOGIN_PACKAGE_ROOT/checks/login-guest-prepare-01"
+candidate=20c5c34db724969e0a8f744ecb28a091fcebbca8
+mkdir -m 700 "$out" "$out/bundles" &&
+  cp --reflink=auto "$original/Fedora-Workstation-Live-45-1.4.x86_64.iso" \
+    "$original/Fedora-Workstation-45-1.4-x86_64-CHECKSUM" "$out/" &&
+  cp --reflink=auto "$original/bundles/org.freedesktop.Platform.flatpak" \
+    "$original/bundles/org.freedesktop.Platform.GL.default.flatpak" "$out/bundles/"
+python3 -IB -m unittest discover -s "$qa" -p test_login.py -k test_private_candidate
+python3 -IB -m unittest discover -s "$qa" -p test_end_upload.py
+env HOME="$out" TMPDIR="$out" python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 1
+env HOME="$out" TMPDIR="$out" python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 1 --logout-upload
+```
+
+Check the regenerated `runtime-receipt.json` against the pinned
+SHA-256 `4c749c8ccb76b941edf1a6ca440be45e0fa87eee83556b611a44b7bc12cedfbb`.
+Inspect `preflight-20c5c34d-01` and `preflight-logout-upload-20c5c34d-01`.
+Both must have the same application, signed runtimes and original
+observer revision. Only the latter should have `logoutUpload=true`
+and the four extra observer inputs from `d0e8d92e`. Both leave
+`verified=false`. When the guest slot is free, run each launch separately
+with the same exported root, candidate and arguments, adding `--launch`
+and using the normal host home. Preserve both sets of results.
 
 ## One disposable boot
 

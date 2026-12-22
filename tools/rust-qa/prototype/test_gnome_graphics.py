@@ -1,10 +1,22 @@
 """Private GNOME software Vulkan observer checks."""
 import unittest
 
-from gnome_graphics import paired_signals, replaced
+from gnome_graphics import (
+    LOADER_OBSERVER, OBSERVER, PAIRED_LOADER_OBSERVER, PAIRED_OBSERVER,
+    observers, paired_signals, replaced,
+)
 
 
 class GraphicsLoss(unittest.TestCase):
+    def test_one_and_two_marker_observers_are_disjoint(self):
+        single = set(observers(False))
+        paired = set(observers(True))
+        self.assertEqual(single, {OBSERVER, LOADER_OBSERVER})
+        self.assertEqual(paired, {PAIRED_OBSERVER, PAIRED_LOADER_OBSERVER})
+        self.assertEqual(len(single | paired), 4)
+        for digest in single | paired:
+            self.assertRegex(digest, '^[a-f0-9]{64}$')
+
     def test_require_two_quiesced_queue_failures_in_order(self):
         idle = 'GRAPHICS_DRIVER_QUEUE_IDLE result=0 elapsed_us=5\n'
         lost = 'GRAPHICS_DRIVER_SIGNAL vkQueueSubmit returned VK_ERROR_DEVICE_LOST after VK_SUCCESS\n'

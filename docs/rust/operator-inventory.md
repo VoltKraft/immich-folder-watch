@@ -6,6 +6,26 @@ Further uploads or expiries are possible.
 
 ## Later Windows assessment jobs
 
+### December 22 queue review at 16:23 UTC
+
+Of the latest 300 desktop assessment runs on `rewrite/rust`, 133 were
+unfinished. The original workflow objects for 71 required a private
+repository at both relevant upload steps. Two older workflow objects
+covered the other 62. [Run 777](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50095644854)
+was already running and had completed both upload steps. It was left
+alone. No current jobs were selected.
+
+The operator authorized cancellation of only the 61 pending older
+runs. Each still had the same repository, branch, revision, attempt,
+workflow, artifact inventory and single pending Windows ARM64 job
+immediately before its ordinary cancellation request. The follow-up
+at 16:29 UTC confirmed all 61 cancellations. All 835 previously
+listed artifacts still matched by ID and digest. Keep their access
+and distribution records open. The 835 entries overlap earlier
+inventories and must not be added to the historical lower bound.
+
+### Earlier observation at 04:30 UTC
+
 **22,686 distinct listings across 3,673 runs** through the observation
 at 04:30:37–04:31:12 UTC on December 22, 2026. The 102 runs returned
 1,661 entries. All 1,646 earlier records remained listed with their

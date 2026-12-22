@@ -31,13 +31,24 @@ in the private editor process on Mesa lavapipe, without a hardware node.
 After a successful submission and queue drain it returns one simulated
 device loss. Do not inject a fault into the host compositor.
 
+For the [private trials at 20c5c34d](../../../docs/rust/local-20c5c34d.md)
+use the [queue dispatchers](../graphics/queue_loader.rs) exported by
+the system loader. A replacement device can return different function
+addresses for the same commands. The previous observer aborts on such
+a change. Keep that failure separate from application recovery. Build
+the single and paired observers in fresh directories. For a historical
+comparison keep the original single observer at
+`artifacts/rust/graphics/quiesced-submit-01/subject/submit-observer/libvulkan.so.1`
+and build the paired one without `--loader-queues`.
+
 ```sh
 qa=tools/rust-qa/prototype
-probe=artifacts/rust/graphics/quiesced-submit-01/subject/submit-observer/libvulkan.so.1
+python3 -B "$qa/../graphics/paired_submit.py" "$checks/single-submit" --loader-queues --single
+probe="$checks/single-submit/submit-observer/libvulkan.so.1"
 python3 -B "$qa/gnome_graphics.py" "$package/immich-folder-watch" "$probe" "$checks/control" --control
 python3 -B "$qa/gnome_graphics.py" "$package/immich-folder-watch" "$probe" "$checks/loss"
 python3 -B "$qa/gnome_graphics.py" "$package/immich-folder-watch" "$probe" "$checks/outage" --outage
-python3 -B "$qa/../graphics/paired_submit.py" "$checks/paired"
+python3 -B "$qa/../graphics/paired_submit.py" "$checks/paired" --loader-queues
 python3 -B "$qa/gnome_graphics.py" "$package/immich-folder-watch" \
   "$checks/paired/submit-observer/libvulkan.so.1" "$checks/twice" --second-loss
 for action in complete quit; do

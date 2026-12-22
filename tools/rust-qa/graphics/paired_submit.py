@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent
 ART = HERE.parents[2]/'artifacts/rust'
 
 
-def build(work):
+def build(work, *, loader_queues=False, single=False):
     # Keep the original one-shot observer and its pinned build recipe unchanged.
     driver = (HERE.parent/'performance/present.rs').read_text()
     site = '    let actual = unsafe { resolve(device, name) };'
@@ -22,6 +22,12 @@ def build(work):
     source.mkdir(mode=0o700, parents=True)
     (source/'driver.rs').write_text(driver+'\nmod submit_loss;\n')
     assert sha(source/'driver.rs') == 'f65dc70438f813a3ed975feb17938ccbc426382abe9e3de0ea270362a3dd2036'
+    if loader_queues:
+        resolver = HERE/'queue_loader.rs'
+        (source/'queue_loader.rs').write_bytes(resolver.read_bytes())
+        assert sha(source/'queue_loader.rs') == '44ac00726171d668174336a107e6794cc8c4b857ed33abf5ef19c37fe9e27892'
+        calls = site + '\n    let actual = unsafe { queue_loader::resolve(name, actual) };'
+        (source/'driver.rs').write_text(driver.replace(site, calls)+'\nmod submit_loss;\nmod queue_loader;\n')
     original = HERE/'submit_loss.rs'
     assert sha(original) == 'd6d82ec3c80cb7bcf23c4cad759e29770a2f34eb48816e6ac7f67b477a93af4d'
     # Each fault still requires a successful submit and an idle software queue.
@@ -40,7 +46,7 @@ def build(work):
             ('USED.store(true, Ordering::Release);', 'USED.fetch_add(1, Ordering::Release);')]:
         assert fault.count(before) == 1
         fault = fault.replace(before, after)
-    (source/'submit_loss.rs').write_text(fault)
+    (source/'submit_loss.rs').write_text(original.read_text() if single else fault)
     out = work/'submit-observer'
     out.mkdir(mode=0o700)
     command = ['bwrap', '--unshare-all', '--die-with-parent', '--new-session', '--clearenv',
@@ -58,6 +64,8 @@ def build(work):
                     '-Clink-arg=-Wl,-soname,libvulkan.so.1', 'driver.rs', '-o', '/out/libvulkan.so.1'], check=True)
     report = dict(driver=sha(source/'driver.rs'), fault=sha(source/'submit_loss.rs'), builder=sha(Path(__file__)),
                   observer=sha(out/'libvulkan.so.1'))
+    if loader_queues:
+        report.update(queueLoader=sha(source/'queue_loader.rs'), single=single)
     (work/'inputs.json').write_text(json.dumps(report, indent=2)+'\n')
     print(report['observer'])
 
@@ -67,4 +75,9 @@ if __name__ == '__main__':
         raise RuntimeError('Assertions required')
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('work', type=Path)
-    build(parser.parse_args().work.resolve())
+    parser.add_argument('--loader-queues', action='store_true', help='Dispatch calls through the system Vulkan loader')
+    parser.add_argument('--single', action='store_true', help='Arm only the first marker with --loader-queues')
+    args = parser.parse_args()
+    if args.single and not args.loader_queues:
+        parser.error('--single requires --loader-queues')
+    build(args.work.resolve(), loader_queues=args.loader_queues, single=args.single)

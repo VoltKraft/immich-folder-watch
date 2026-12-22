@@ -1,5 +1,6 @@
 """Offline preflight or a single locked Fedora Workstation Live login trial."""
 import argparse
+from functools import partial
 import json
 import os
 from pathlib import Path
@@ -30,25 +31,31 @@ STAGES = ("supervisor", "live", "live-account", "graphical", "first-session", "i
           "photo", "second-session", "reopen", "complete")
 
 
-def capacity(extra):
+def work_area(revision):
+    return src.private_root()/"checks"/AREA.name if revision == src.LOCAL_REVISION else AREA
+
+
+def capacity(extra, area=AREA):
     seen = set()
     total = 0
-    for path in media.entries(AREA):
+    for path in media.entries(area):
         stat = path.lstat()
         if path.is_file() and (stat.st_dev, stat.st_ino) not in seen:
             total += stat.st_size
             seen.add((stat.st_dev, stat.st_ino))
-    require(total+extra < BUDGET and shutil.disk_usage(AREA).free > extra, "Check the 6 GiB preparation budget")
+    require(total+extra < BUDGET and shutil.disk_usage(area).free > extra, "Check the 6 GiB preparation budget")
     return total+extra
 
 
 def prepare(build, trial, bundles, revision=media.REVISION, *, upload=False):
-    src.verify_iso()
+    area = work_area(revision)
+    runtime = area/RUNTIME_DIR.name
+    src.verify_iso(area)
     bundle, pin = src.package(revision)
     pins = src.original_inputs()
     require(set(bundles) == {s+".flatpak" for s in pins["runtime"]}, "Both reviewed runtime bundles required")
-    capacity(sum((RUNTIME_DIR/name).stat().st_size for name in bundles)+355*1024**2)
-    src.boot_files(build)
+    capacity(sum((runtime/name).stat().st_size for name in bundles)+355*1024**2, area)
+    src.boot_files(build, area)
     seed = build/"seed"
     seed.mkdir()
     (seed/"trial-id").write_text(trial+"\n")
@@ -70,8 +77,8 @@ def prepare(build, trial, bundles, revision=media.REVISION, *, upload=False):
     src.checked(seed/"flathub.gpg", src.TRUST_SHA)
     src.checked(seed/bundle.name, pin["sha256"])
     for name, digest in bundles.items():
-        src.checked(RUNTIME_DIR/name, digest)
-        os.link(RUNTIME_DIR/name, seed/name)
+        src.checked(runtime/name, digest)
+        os.link(runtime/name, seed/name)
     if upload:
         import end_host
         end_host.seed_files(seed, revision)
@@ -83,10 +90,10 @@ def prepare(build, trial, bundles, revision=media.REVISION, *, upload=False):
                 key=src.fedora.FINGERPRINT, boot={k:v[2] for k,v in src.BOOT.items()},
                 package=pin, runtimes=pins["runtime"], bundles=bundles,
                 inputs=sha(inputs), seed=sha(build/"seed.iso"), verified=False,
-                storeMiB=STORE_MIB, projectedBytes=capacity(STORE_BYTES+REPORT_ALLOWANCE))
+                storeMiB=STORE_MIB, projectedBytes=capacity(STORE_BYTES+REPORT_ALLOWANCE, area))
 
 
-def command(trial, peer, monitor):
+def command(trial, peer, monitor, *, area=AREA):
     require(re.fullmatch("[a-f0-9]{32}", trial), "Invalid trial identifier")
     # Keep the ISO's Live root and media self-test. The stock systemd generator
     # runs the guest-only helper as a regular service and powers down on exit.
@@ -97,7 +104,7 @@ def command(trial, peer, monitor):
             'systemd.run_success_action=poweroff systemd.run_failure_action=poweroff')
     return ["qemu-system-x86_64", "-machine", "q35,accel=kvm", "-cpu", "host", "-smp", "3", "-m", "4096",
             "-smbios", "type=1,product=IFW-Login-QA,serial="+trial,
-            "-kernel", "linux", "-initrd", "initrd", "-append", args, "-cdrom", str(AREA/ISO),
+            "-kernel", "linux", "-initrd", "initrd", "-append", args, "-cdrom", str(area/ISO),
             "-nic", "none", "-display", "none", "-vga", "virtio", "-serial", "stdio", "-no-reboot",
             "-drive", "file=seed.iso,if=virtio,format=raw,readonly=on",
             "-drive", "file=store.raw,if=virtio,format=raw",
@@ -214,13 +221,14 @@ def launch(build, out, report):
     with (build/"store.raw").open("xb") as disk:
         disk.truncate(STORE_BYTES)
     subprocess.run(["mkfs.ext4","-q","-L","IFWSTORE","-m","0","-N","100000",build/"store.raw"],check=True)
+    guest_command = partial(command, area=work_area(report["revision"]))
     if report.get("logoutUpload"):
         import end_host
-        return end_host.launch(build, out, report, command, consume)
+        return end_host.launch(build, out, report, guest_command, consume)
     events, trace, errors, counts = [], [], [], relay.observations()
     host, peer = socket.socketpair()
     keys, monitor = socket.socketpair()
-    args = command(report["trial"],peer.fileno(),monitor.fileno())
+    args = guest_command(report["trial"],peer.fileno(),monitor.fileno())
     with host, peer, keys, monitor, menu.SLOT["_locked_args"](args,menu.SLOT["SLOT"]) as (cmd,slot), \
             menu.fixture(build/"seed/drivers/prototype/immich_server.py") as (_,api), (out/"events.jsonl").open("x") as log:
         def pump():
@@ -260,6 +268,7 @@ def main():
     require(__debug__, "Keep Python checks enabled")
     os.umask(0o077)
     if args.export:
+        require(args.revision != src.LOCAL_REVISION, "Use the reviewed runtime exports for the private build")
         require(not args.launch and args.attempt is None, "Separate export and boot")
         src.export_runtimes(RUNTIME_DIR)
         return
@@ -269,17 +278,25 @@ def main():
         prefix += "-logout-upload"
     if args.revision != media.REVISION:
         prefix += "-"+args.revision[:8]
-    out = AREA/f"{prefix}-{args.attempt:02}"
+    area = work_area(args.revision)
+    out = area/f"{prefix}-{args.attempt:02}"
     out.mkdir(mode=0o700)
+    receipt = area/"runtime-receipt.json"
     if args.launch:
-        baseline = json.loads((AREA/"runtime-receipt.json").read_bytes())
+        if args.revision == src.LOCAL_REVISION:
+            src.checked(receipt, src.LOCAL_RUNTIME_RECEIPT)
+        baseline = json.loads(receipt.read_bytes())
         require(baseline["verified"] is True, "Check both exported runtimes offline")
         bundles = baseline["bundles"]
     else:
-        bundles = src.verify_bundles(RUNTIME_DIR)
-        if not (AREA/"runtime-receipt.json").exists():
-            (AREA/"runtime-receipt.json").write_text(json.dumps(dict(bundles=bundles, verified=True),indent=2)+"\n")
-    with tempfile.TemporaryDirectory(dir=AREA) as tmp:
+        bundles = src.verify_bundles(area/RUNTIME_DIR.name)
+        if not receipt.exists():
+            with receipt.open("x") as stream:
+                stream.write(json.dumps(dict(bundles=bundles, verified=True),indent=2)+"\n")
+        if args.revision == src.LOCAL_REVISION:
+            src.checked(receipt, src.LOCAL_RUNTIME_RECEIPT)
+            require(json.loads(receipt.read_bytes())["bundles"] == bundles, "Different private runtime exports")
+    with tempfile.TemporaryDirectory(dir=area) as tmp:
         build = Path(tmp)
         report = prepare(build, uuid.uuid4().hex, bundles, args.revision, upload=args.logout_upload)
         if args.logout_upload:
@@ -290,7 +307,7 @@ def main():
             try:
                 launch(build,out,report)
             finally:
-                src.verify_iso()
+                src.verify_iso(area)
                 src.checked(build/"seed.iso",report["seed"])
                 for name, digest in report["boot"].items():
                     src.checked(build/name,digest)

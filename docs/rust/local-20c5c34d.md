@@ -27,7 +27,7 @@ count and requires only the edited file to upload on restart. All seven
 resume tests passed with the revised test. Product code is unchanged.
 The [native Linux x64 repeat](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51105359900/job/157811204348)
 and [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51105372828)
-passed at `0a77dce0`. Both ARM64 native jobs passed at `20c5c34d`.
+passed at `0a77dce0`. Both ARM64 native jobs passed at both revisions.
 Those jobs do not build either release installer.
 
 The split Linux suite passed 723 Rust tests plus 46 filesystem tests
@@ -95,7 +95,7 @@ up to 45 seconds for Shell startup. Application deadlines are unchanged.
 The repeat covered 16 native sources and one periodic source, one
 upload across two starts, folder recursion before and after opt-in,
 and upload batching. Job Notebook completed its hidden job beside the
-ordinary editor. All 58 GNOME observer tests passed.
+ordinary editor. The expanded set of 59 GNOME observer tests passed.
 
 Installed Flatpak tests passed for the tray, logs at two delays, a
 single folder and an update from `8e4acc56` with rollback and trash
@@ -119,6 +119,45 @@ and the provider with locking each uploaded two photos without repeats.
 The stock 1.22.2 provider reported error 38 and zero uploads. All three
 trials detached the synthetic mount on exit. Nine mount tests and 32
 menu guest tests passed.
+
+Five private Wayland sessions used separate Immich 3.4.2 servers.
+The three-mode comparison matched the Windows counts and preserved
+the file identities through restart. With HTTP disabled, the unknown
+issuer was refused before authentication and the private issuer was
+accepted. The editor displayed the pending video name and both reads
+returned the same 6,078,464 bytes. After an interrupted first start,
+the original SQLite identity, saved mapping and account clock survived.
+The first launch logged a Documents warning. Its native chooser
+result is separate from the granted folder comparison.
+
+The [Fedora login preflights](../../tools/rust-qa/prototype/flatpak/login-guest/README.md#private-x64-package-at-20c5c34d)
+verified the ISO, both runtime exports and the upload fixture before
+boot. All three local checks and 22 end-upload tests passed. Six
+historical comparisons lacked their original packages. Keep both
+login trials open until the guest has completed them.
+
+### Graphics recovery
+
+Ordinary Close and Open, Quit during a check, paused scans, trayless
+restore and both queued Restart trials passed. First device creation
+passed normally, with one refusal and with both requests refused.
+
+The [graphics observer](../../tools/rust-qa/prototype/README.md#restore-the-editor-after-graphics-device-loss)
+passed the original control and import cancellation. The other four
+trials exited with SIGABRT. The single-loss stack reached the observer's
+`get_device`. Its guard aborts when a function address changes. Four
+new trials recorded changed addresses. This supports a test harness
+cause without proving the cause of every original exit.
+
+With the same desktop and worker hashes, dispatching the three queue
+commands through the system loader passed all six cases. These covered
+normal presentation, a lost submission, unavailable driver, both
+confirmed import outcomes and two losses. Between the two losses the
+editor presented 369 frames in 6.16 seconds. Both replacements were
+automatic. The watcher stayed the same, one photo arrived and the
+draft accepted another key after each recovery. An independent review
+matched the four observer hashes and all twelve sets of binary inputs.
+No product changes were needed for this comparison.
 
 ## Remaining work
 

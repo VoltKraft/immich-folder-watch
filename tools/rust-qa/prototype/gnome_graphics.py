@@ -17,6 +17,14 @@ import time
 ROOT = Path('/qa')
 OBSERVER = '23464be87e739c7e3cb7cedf47d066164e587e4450fce7b7eac990d1cc09b0f3'
 PAIRED_OBSERVER = 'aa519480912311106c97418edb8d7bc60a146b653f1f7c1b3fe2536856853e0b'
+LOADER_OBSERVER = '155c65d9ad8f11084cac10883edcd60a9636201f48ce20e887fcc8570cf462bb'
+PAIRED_LOADER_OBSERVER = 'ec0abdd2f72e15a28fa5bd04602e325a113b69224ca4a178d05746d0c56266c7'
+
+
+def observers(second_loss):
+    if second_loss:
+        return (PAIRED_OBSERVER, PAIRED_LOADER_OBSERVER)
+    return (OBSERVER, LOADER_OBSERVER)
 
 
 def sha(path):
@@ -43,7 +51,7 @@ def isolated(exe, observer, out, control, import_loss=None, outage=False, second
     qa = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(qa / 'performance'))
     from linux import namespace
-    assert exe.name == 'immich-folder-watch' and sha(observer) == (PAIRED_OBSERVER if second_loss else OBSERVER)
+    assert exe.name == 'immich-folder-watch' and sha(observer) in observers(second_loss)
     worker = exe.with_name('immich-folder-watch-worker')
     out.mkdir(mode=0o700, parents=True)
     spec = dict(control=control, importLoss=import_loss, outage=outage, secondLoss=second_loss,
@@ -87,8 +95,7 @@ def trial(stack):
     assert {name for _, name in socket.if_nameindex()} == {'lo'} and not Path('/dev/dri').exists()
     assert os.environ['DBUS_SESSION_BUS_ADDRESS'] == 'unix:path=/tmp/session-bus'
     assert os.environ['VK_DRIVER_FILES'].startswith('/usr/share/vulkan/icd.d/lvp_icd.')
-    expected = PAIRED_OBSERVER if spec['secondLoss'] else OBSERVER
-    assert sha(Path('/probe/libvulkan.so.1')) == spec['observer'] == expected
+    assert sha(Path('/probe/libvulkan.so.1')) == spec['observer'] in observers(spec['secondLoss'])
     for path in ('/tmp/runtime', '/tmp/home', '/tmp/media'):
         Path(path).mkdir(mode=0o700)
     os.environ['DBUS_SYSTEM_BUS_ADDRESS'] = os.environ['DBUS_SESSION_BUS_ADDRESS']
