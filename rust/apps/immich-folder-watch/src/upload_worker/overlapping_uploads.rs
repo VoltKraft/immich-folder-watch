@@ -132,11 +132,17 @@ pub(super) struct Target {
 }
 
 impl Target {
-    pub fn matching(&self, fingerprint: Fingerprint) -> Option<&SyncEntry> {
+    pub fn matching(&self, item: &Candidate) -> Option<&SyncEntry> {
         self.existing.as_ref().filter(|entry| {
             entry.status == EntryStatus::Synchronized
-                && entry.file_size == fingerprint.size
-                && entry.last_write_time_utc == fingerprint.modified
+                && entry.file_size == item.fingerprint.size
+                && entry.last_write_time_utc == item.fingerprint.modified
+                // A live edit can restore the size and time of an older upload.
+                // A new SQLite commit still wins after a crash before queue removal.
+                // Cleanup retries always re-upload and verify the original
+                // before assignment, even when the version changed.
+                && ((self.delete_after && entry.direction == TransferDirection::Upload)
+                    || item.superseded.is_none_or(|old| pending::transfer(entry) != old))
         })
     }
 

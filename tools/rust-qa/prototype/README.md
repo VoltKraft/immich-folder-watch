@@ -574,6 +574,14 @@ modification time and requests Stop. Require no stale mapping at exit,
 the new bytes and their matching asset ID on the first scan after
 restart and no further upload on the second scan.
 
+Run `python3 -IB tools/rust-qa/prototype/upload_new_held_edits.py PACKAGE/immich-folder-watch-worker`
+on Linux. The six cases include an earlier upload with the same size
+and timestamp as a later edit. Check the edit before transfer, after
+a refusal and during a held reply. Kill only the fixture's worker while
+the second response is outstanding. Check the exact bytes, transfer IDs
+and request counts after restart with an edited, committed or remapped
+first file. The second scan must send no additional bytes.
+
 To check pending `uploadNew` work, run the [normal stop and restart trial](upload_new_stop.py)
 with the extracted worker path. It observes four new files in a running watch,
 requests Stop after the first attempted transfer and counts the original bytes

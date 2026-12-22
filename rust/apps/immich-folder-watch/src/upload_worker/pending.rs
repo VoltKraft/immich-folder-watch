@@ -35,6 +35,31 @@ pub(super) fn stamp(root: FileIdentity, file: FileIdentity, changed: [u8; 16]) -
         .into()
 }
 
+// Keep the ordinary version token readable by older workers. A companion
+// record follows the same scope through filter reordering. Its path digest
+// starts from a NUL-prefixed input, which cannot name a media file.
+fn prior_key(key: &Key) -> Key {
+    let mut prior = *key;
+    prior[56..].copy_from_slice(
+        &Sha256::new()
+            .chain_update(b"\0prior-upload")
+            .chain_update(&key[56..])
+            .finalize(),
+    );
+    prior
+}
+
+pub(super) fn transfer(row: &ifw_persistence::SyncEntry) -> Token {
+    Sha256::new()
+        .chain_update(row.rowid.to_le_bytes())
+        .chain_update(row.last_synchronized_at_utc.ticks().to_le_bytes())
+        .chain_update(row.last_write_time_utc.ticks().to_le_bytes())
+        .chain_update(row.file_size.to_le_bytes())
+        .chain_update(row.asset_id.as_deref().unwrap_or_default())
+        .finalize()
+        .into()
+}
+
 fn corrupt() -> io::Error {
     io::Error::new(
         io::ErrorKind::InvalidData,
@@ -233,7 +258,8 @@ impl UploadWorker {
         };
         let mut report = ScanReport::default();
         for source in self.sources.iter_mut().filter(|s| s.upload_new) {
-            if let Err(error) = source.capture_stopping_uploads(journal, &mut report) {
+            if let Err(error) = source.capture_stopping_uploads(&self.storage, journal, &mut report)
+            {
                 report.error(&source.path, &error.to_string());
             }
         }
@@ -249,8 +275,39 @@ impl UploadWorker {
 }
 
 impl Source {
+    pub(super) fn observe_upload(
+        &self,
+        storage: &super::StorageHandle,
+        journal: &mut Journal,
+        relative: &Path,
+        key: Key,
+        current: Token,
+    ) -> io::Result<()> {
+        // A live edit can also arrive between attempts, including after the
+        // final refusal. An unchanged token might already have committed.
+        if journal
+            .entries
+            .get(&key)
+            .is_some_and(|saved| *saved != current)
+        {
+            let name = relative
+                .to_str()
+                .ok_or_else(|| io::Error::other("invalid relative media path"))?;
+            let file = self
+                .mapping()?
+                .clone()
+                .file(name)
+                .map_err(io::Error::other)?;
+            let row = super::committed(storage.try_get_mapping(file, super::READ_ONE))?;
+            journal.remember_edit(key, current, row.as_ref().map(transfer))
+        } else {
+            journal.remember(key, current)
+        }
+    }
+
     fn capture_stopping_uploads(
         &mut self,
+        storage: &super::StorageHandle,
         journal: &mut Journal,
         report: &mut ScanReport,
     ) -> io::Result<()> {
@@ -279,7 +336,7 @@ impl Source {
         for (relative, file) in inventory {
             let key = key(&self.resume_scope, root_id, &relative);
             match self.stopping_stamp(&root, &relative, file, journal.entries.contains_key(&key)) {
-                Ok(Some(stamp)) => admissions.push((key, stamp)),
+                Ok(Some(stamp)) => admissions.push((relative, key, stamp)),
                 Ok(None) => {}
                 Err(error) => report.error(&self.path.join(relative), &error.to_string()),
             }
@@ -289,8 +346,10 @@ impl Source {
                 "configured watch root changed during final inventory",
             ));
         }
-        for (key, stamp) in admissions {
-            journal.remember(key, stamp)?;
+        for (relative, key, stamp) in admissions {
+            if let Err(error) = self.observe_upload(storage, journal, &relative, key, stamp) {
+                report.error(&self.path.join(relative), &error.to_string());
+            }
         }
         Ok(())
     }
@@ -602,11 +661,37 @@ impl Journal {
             return;
         }
         for path in paths {
-            unseen.remove(&key(scope, root, path));
+            let current = key(scope, root, path);
+            if unseen.remove(&current) {
+                unseen.remove(&prior_key(&current));
+            }
         }
         for removed in unseen {
             self.forget(&removed);
         }
+    }
+
+    pub(super) fn superseded(&self, key: &Key) -> Option<Token> {
+        self.entries.get(&prior_key(key)).copied()
+    }
+
+    pub(super) fn forget_upload(&mut self, key: &Key) {
+        self.forget(key);
+        self.forget(&prior_key(key));
+    }
+
+    pub(super) fn remember_edit(
+        &mut self,
+        key: Key,
+        current: Token,
+        prior: Option<Token>,
+    ) -> io::Result<()> {
+        if let Some(previous) = prior {
+            self.remember(prior_key(&key), previous)?;
+        } else {
+            self.forget(&prior_key(&key));
+        }
+        self.remember(key, current)
     }
 
     pub(super) fn remember(&mut self, key: Key, value: Token) -> io::Result<()> {

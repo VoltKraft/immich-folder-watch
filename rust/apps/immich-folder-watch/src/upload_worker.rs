@@ -531,6 +531,7 @@ struct Candidate {
     cleanup_due: Option<Instant>,
     baseline_only: bool,
     pending_stamp: Option<(pending::Key, pending::Token)>,
+    superseded: Option<pending::Token>,
 }
 
 impl Candidate {
@@ -542,7 +543,7 @@ impl Candidate {
         if self.baseline_only || self.cleanup_due.is_some() {
             return false;
         }
-        if target.matching(self.fingerprint).is_none() {
+        if target.matching(self).is_none() {
             return true;
         }
         if !target.delete_after
@@ -1071,7 +1072,7 @@ impl UploadWorker {
                 continue;
             };
             if !item.needs_upload_batch(&target, self)
-                && let Some(row) = target.matching(item.fingerprint)
+                && let Some(row) = target.matching(item)
             {
                 item.already_unchanged = !target.delete_after
                     && cleanup::previous(self.cleanup_history.as_ref(), &target).is_none()
@@ -1250,9 +1251,14 @@ impl UploadWorker {
                 && (candidate.cleanup_due.is_some()
                     || selected.is_some_and(|t| {
                         t.delete_after
-                            && t.matching(candidate.fingerprint)
+                            && t.matching(&candidate)
                                 .is_some_and(|entry| entry.direction == TransferDirection::Upload)
                     }));
+            let prior_transfer = candidate.pending_stamp.and_then(|_| {
+                selected
+                    .and_then(|t| t.existing.as_ref())
+                    .map(pending::transfer)
+            });
             let source = &mut self.sources[candidate.source];
             let progress = CandidateProgress {
                 observer,
@@ -1284,11 +1290,12 @@ impl UploadWorker {
                 && let Some(journal) = &mut self.pending_uploads
             {
                 match &result {
-                    Ok(Outcome::Uploaded(_) | Outcome::Unchanged) => journal.forget(key),
+                    Ok(Outcome::Uploaded(_) | Outcome::Unchanged) => journal.forget_upload(key),
                     // This observation starts the stability window below. The next
                     // inventory must see the same version before using its slot.
                     Ok(Outcome::ChangedBeforeUpload(_, Some(stamp))) => {
-                        journal.remember(*key, *stamp)?;
+                        journal.remember_edit(*key, *stamp, prior_transfer)?;
+                        journal.save()?;
                     }
                     Ok(Outcome::ChangedAfterUpload) | Err(_) => {
                         // The open upload handle may now refer to an unlinked file.
@@ -1302,7 +1309,9 @@ impl UploadWorker {
                             // checkpointing their results at the end of this pass.
                             match source.check_root(root) {
                                 Ok(true) => {
-                                    journal.remember(*key, current)?;
+                                    journal.remember_edit(*key, current, prior_transfer)?;
+                                    // The next HTTP request may never return.
+                                    journal.save()?;
                                     if let Err(error) = &result {
                                         report.error(
                                             &source.path.join(&candidate.relative),
@@ -1610,7 +1619,9 @@ impl Source {
                         && let (Some(journal), Some(key)) = (journal.as_deref_mut(), key)
                     {
                         match self.pending_stamp(&root, &relative) {
-                            Ok(stamp) => journal.remember(key, stamp)?,
+                            Ok(stamp) => {
+                                self.observe_upload(storage, journal, &relative, key, stamp)?
+                            }
                             Err(e) => report.error(
                                 &self.path.join(&relative),
                                 &format!("could not preserve pending upload for restart: {e}"),
@@ -1682,13 +1693,13 @@ impl Source {
                         if saved == Some(current) {
                             baseline_only = false;
                         } else {
-                            journal.forget(&key);
+                            journal.forget_upload(&key);
                         }
                     }
                     Ok(current) => {
                         // A same-size edit with restored mtime must also settle again.
                         changed |= waiting && saved.is_some_and(|stamp| stamp != current);
-                        journal.remember(key, current)?;
+                        self.observe_upload(storage, journal, &relative, key, current)?;
                     }
                     Err(e) => {
                         report.error(
@@ -1787,6 +1798,7 @@ impl Source {
                 baseline_only,
                 cleanup_due,
                 pending_stamp: key.and_then(|k| journal.as_ref()?.entries.get(&k).map(|s| (k, *s))),
+                superseded: key.and_then(|k| journal.as_ref()?.superseded(&k)),
             });
         }
         if self.upload_new && !self.baseline_changes.finish_initial() {
@@ -2262,7 +2274,7 @@ async fn process(
     let root = source.held_root()?;
     let parent = Source::parent_from(root.clone(), &item.relative)?;
     let album = source.album_for(&item.relative)?;
-    let matches = target.matching(item.fingerprint);
+    let matches = target.matching(item);
     let retry_cleanup = target.delete_after
         && matches.is_some_and(|entry| entry.direction == TransferDirection::Upload);
     let prior = cleanup::previous(cleanup_history.as_deref(), &target);

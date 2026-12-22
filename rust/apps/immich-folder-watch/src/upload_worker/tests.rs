@@ -1488,6 +1488,64 @@ async fn stop_during_upload_publishes_the_late_arrival_without_an_empty_generati
 }
 
 #[tokio::test]
+async fn resumed_upload_distinguishes_a_rejected_edit_from_its_earlier_mapping() {
+    if restart_ran_in_child() {
+        return;
+    }
+    for stop in [false, true] {
+        let fixture = Fixture::new();
+        let profile = fixture.0.join("profile");
+        let start = |sequence| {
+            let (mut worker, storage) = fixture.start("uploadNew", sequence);
+            worker
+                .resume_uploads(Directory::open_root(&profile).unwrap(), &profile, &[75; 32])
+                .unwrap();
+            worker.retries = 1;
+            (worker, storage)
+        };
+        let server = Server::default();
+        let path = fixture.0.join("media/photo.jpg");
+        let (mut worker, mut storage) = start(1);
+        worker.scan_with(&server).await.unwrap();
+        write_upload_at(&path, b"prev", 1_700_000_000);
+        worker.scan_with(&server).await.unwrap();
+        advance(&mut worker);
+        assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+        let original = fixture.mapping(&worker, "photo.jpg").unwrap();
+        write_upload_at(&path, b"sent", 1_700_000_001);
+        worker.scan_with(&server).await.unwrap();
+        advance(&mut worker);
+        server.fail_once.set(true);
+        assert_eq!(worker.scan_with(&server).await.unwrap().failed, 1);
+        write_upload_at(&path, b"edit", 1_700_000_000);
+        if stop {
+            worker.stop_signal().store(true, Ordering::Release);
+            worker.preserve_uploads_on_stop().unwrap();
+            drop(worker);
+            storage.shutdown().unwrap();
+            (worker, storage) = start(2);
+        }
+        assert_eq!(worker.scan_with(&server).await.unwrap().pending, 1);
+        assert_eq!(fixture.mapping(&worker, "photo.jpg"), Some(original));
+        server.returned_id.set(Some("edited"));
+        advance(&mut worker);
+        assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+        assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 0);
+        assert!(!worker.has_pending_uploads().unwrap());
+        assert_eq!(
+            fixture
+                .mapping(&worker, "photo.jpg")
+                .unwrap()
+                .asset_id
+                .as_deref(),
+            Some("edited")
+        );
+        assert_eq!(&*server.uploads.borrow(), &[b"prev", b"sent", b"edit"]);
+        storage.shutdown().unwrap();
+    }
+}
+
+#[tokio::test]
 async fn resumed_upload_accepts_a_live_replacement_after_the_first_inventory() {
     if restart_ran_in_child() {
         return;
@@ -2596,6 +2654,12 @@ async fn cleanup_after_an_album_edit_assigns_the_replacement_to_its_new_album() 
     if restart_ran_in_child() {
         return;
     }
+    for pending_edit in [false, true] {
+        check_cleanup_after_album_edit(pending_edit).await;
+    }
+}
+
+async fn check_cleanup_after_album_edit(pending_edit: bool) {
     let fixture = Fixture::new();
     let yaml = "immich: {serverApiUrl: 'https://synthetic.invalid/api', apiKey: synthetic-worker}
 watch:
@@ -2639,7 +2703,32 @@ watch:
         .unwrap()
         .set_modified(modified)
         .unwrap();
-    let (mut worker, storage) = fixture.start_config(&yaml.replace("Before", "After"), 2);
+    let updated = yaml.replace("Before", "After");
+    let (mut worker, storage) = if pending_edit {
+        fixture.start_config(&updated.replace("uploadAll", "uploadNew"), 2)
+    } else {
+        fixture.start_config(&updated, 2)
+    };
+    if pending_edit {
+        let profile = fixture.0.join("profile");
+        worker
+            .resume_uploads(Directory::open_root(&profile).unwrap(), &profile, &[51; 32])
+            .unwrap();
+        let source = &mut worker.sources[0];
+        let root = source.held_root().unwrap();
+        let key = pending::key(
+            &source.resume_scope,
+            root.directory_identity().unwrap(),
+            Path::new(name),
+        );
+        let stamp = source.pending_stamp(&root, Path::new(name)).unwrap();
+        let journal = worker.pending_uploads.as_mut().unwrap();
+        journal.remember(key, stamp).unwrap();
+        journal
+            .remember_edit(key, stamp, Some(pending::transfer(&old)))
+            .unwrap();
+        journal.save().unwrap();
+    }
     server.returned_id.set(Some("new-asset"));
     worker.scan_with(&server).await.unwrap();
     advance(&mut worker);

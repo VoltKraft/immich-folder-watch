@@ -11,6 +11,13 @@ uploads disabled. The operator confirmed the local Server 2025 VM and
 planned Microsoft build tools for the trials. Historical grants and
 actual recipient access remain separate.
 
+Exclude `20c5c34d` from release consideration. Five of the six new
+[edit and restart trials](../tools/rust-qa/prototype/upload_new_held_edits.py)
+lost an admitted edit on that worker. The corrected debug worker passed
+all six with periodic inventory, including both committed-transfer
+controls. All 100 worker library tests passed with a private runtime
+directory. Rebuild all targets and repeat native checks with the fix.
+
 The [private builds and native results at 20c5c34d](rust/local-20c5c34d.md)
 include byte-identical Linux x64 package rebuilds and a held-response
 regression against the earlier worker. The Linux native job exposed an
