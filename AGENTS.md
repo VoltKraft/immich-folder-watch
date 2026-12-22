@@ -340,6 +340,8 @@ Run the [Orca traversal](tools/rust-qa/prototype/gnome_reader.md) and
 [IBus composition](tools/rust-qa/prototype/gnome_ime.py) on the paired package.
 Move the [same Wayland editor across two scales](tools/rust-qa/prototype/gnome-mixed-dpi.md).
 Check keyboard focus, draft edits and rendered pixels on both monitors.
+For a [local GNOME pair](tools/rust-qa/performance/product/README.md#local-pair-at-20c5c34d),
+match both portable images to the selected Flatpak before testing Close and Open.
 Use the [installed GNOME comparison](tools/rust-qa/performance/product/README.md)
 on an otherwise idle host. Keep Xwayland timings separate from Wayland trials.
 On the local Windows x64 VM compare the ordinary editor with the separate

@@ -75,6 +75,27 @@ the recorded inputs. The 18 Windows reference files and nine retained
 notice files were checked separately. Native SDK compilation and
 product MSI binding remain open.
 
+### Source and notice replay
+
+The [source check](../../tools/rust-qa/prototype/offline/notice-inventory.md)
+matched all 486 inputs across both local source kits. Across three
+targets the review counted 269 distinct open Cargo records, 2,016
+files, 2,768 ranges and 101 protocol mappings. Target rows overlap.
+
+| Target | Cargo packages checked | Open Cargo records | Files | Ranges |
+| --- | ---: | ---: | ---: | ---: |
+| Linux x64 | 343 | 264 | 1,954 | 2,595 |
+| Windows x64 | 258 | 193 | 1,795 | 2,491 |
+| Experimental Windows ARM64 | 257 | 192 | 1,794 | 2,490 |
+
+All three notice ZIPs including SPDX were reproduced byte for byte.
+The six program inventories passed the offline cargo-deny 0.22.3
+checks. All 26 duplicate warnings remain visible. Their 14 names
+traced to 138 parent edges, 140 requirements and 28 disjoint version
+pairs. Four Windows LLVM-MinGW relinks matched the original binaries
+and compiler receipts. These checks cover source and binary identity.
+The outstanding license conclusions remain open.
+
 ## Windows x64
 
 The [three-folder trial](../../tools/rust-qa/windows-local/desktop-connection/README.md)
@@ -239,6 +260,15 @@ variants of the account deletion test.
 
 ### Interrupted originals and SQLite recovery
 
+Six [GNOME mirror trials](../../tools/rust-qa/prototype/README.md#album-membership-changes-while-gnome-is-closed)
+passed with the same pair. The report matched 76 observer files at
+`a2625519`. One interrupted test run was repeated in a fresh directory.
+Five removal and journal cases retained the file identity, row IDs and
+the other album. There were no uploads or downloads on restart.
+The large filtered mirror excluded 100,000 entries, uploaded one photo
+and downloaded another. Both survived restart. The combined report
+SHA-256 was `91dc91c8c8a5976f1461b88f39c000b4e69989b0a911a7ad177f2c6c40ab7334`.
+
 The first container lacked the package checksum list. With the full
 verified Linux x64 package the [interruption test](../../tools/rust-qa/prototype/offline_membership_interruption.py)
 passed eight cases. These covered process loss before and after the
@@ -287,6 +317,21 @@ and installer reader tests passed. The two repeated report hashes are
 and `353c5b5500a5e9142ad94665ec1c180e1af55868cd51fbd046ecf5d01862c771`.
 
 ### Graphics recovery
+
+The [private logout comparison](../../tools/rust-qa/prototype/README.md#cancel-and-confirm-logout-on-a-private-desktop)
+passed with two starts and two stops. The first request returned
+after the watcher exited. After cancellation the second watcher
+closed its control connection before the held reply. The original
+was posted once and its mapping survived. All four observer tests passed.
+
+The [Xwayland close test](../../tools/rust-qa/performance/product/README.md#local-pair-at-20c5c34d)
+initially required an unavailable historical package, even for the
+launcher unit test. The unit test now uses a fixture. The explicit local
+bundle verified both images and the signed reference inputs. All 14
+observer tests passed. GNOME 51.2 kept the same X11 window and watcher
+across 24 ordinary and 12 rapid close trials, then quit normally.
+The result SHA-256 was `b11f21a6793ca31bdf7b774375b9b90a4199d01ba187c5f9004552644e749519`.
+The installed timing comparison still requires an idle host.
 
 Ordinary Close and Open, Quit during a check, paused scans, trayless
 restore and both queued Restart trials passed. First device creation

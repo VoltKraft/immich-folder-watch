@@ -1,5 +1,6 @@
 """Fixture-only tests. No Flatpak is launched and no display is opened."""
 from copy import deepcopy
+import json
 from pathlib import Path
 from types import SimpleNamespace
 import tempfile
@@ -8,6 +9,7 @@ from unittest.mock import patch
 
 import budget
 import compare
+import portable_close
 
 
 def trial():
@@ -97,10 +99,49 @@ class ProductBudget(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, 'Wrong Rust package'):
                     compare.inputs(app)
 
+    def test_receipt_selects_one_revision_and_exact_bundle(self):
+        with tempfile.TemporaryDirectory() as name:
+            app = Path(name)/'candidate.flatpak'
+            receipt = app.with_name('build.json')
+            for pin, revision in [('RECEIPT', compare.REVISION), ('LOCAL_RECEIPT', compare.LOCAL_REVISION)]:
+                with self.subTest(pin=pin):
+                    app.write_bytes(b'original')
+                    record = dict(revision=revision, bundleSha256=compare.sha(app))
+                    receipt.write_text(json.dumps(record))
+                    digest = compare.sha(receipt)
+                    other = 'RECEIPT' if pin == 'LOCAL_RECEIPT' else 'LOCAL_RECEIPT'
+                    with patch.object(compare, other, digest), self.assertRaisesRegex(RuntimeError, 'Wrong Rust package'):
+                        compare.verified_build(app)
+                    with patch.object(compare, pin, digest):
+                        self.assertEqual(compare.verified_build(app), (record, digest))
+                        app.write_bytes(b'changed')
+                        with self.assertRaisesRegex(RuntimeError, 'Wrong Rust package'):
+                            compare.verified_build(app)
+
+    def test_portable_close_rejects_either_unpaired_image_before_launch(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name)
+            bundle = path/'candidate.flatpak'
+            bundle.touch()
+            images = [path/portable_close.NAME, path/portable_close.WORKER.name]
+            for image in images:
+                image.write_text(image.name)
+            files = {'bin/'+p.name: compare.sha(p) for p in images}
+            for image in images:
+                with (self.subTest(image=image.name), patch.object(compare.os, 'umask'),
+                      patch.object(compare, 'inputs', return_value=({'candidate': {'files': files}}, [])),
+                      self.assertRaisesRegex(RuntimeError, 'Portable pair differs')):
+                    image.write_text('other build')
+                    portable_close.launch(*images, path/'out', bundle=bundle)
+                self.assertFalse((path/'out').exists())
+                image.write_text(image.name)
+
     def test_launcher_uses_only_the_private_session_and_network(self):
         with tempfile.TemporaryDirectory() as name:
             path = Path(name)/'fresh'
-            with (patch.object(compare.sys, 'argv', ['compare.py', '--output', str(path)]),
+            app = Path(name)/'fixture.flatpak'
+            app.touch()
+            with (patch.object(compare.sys, 'argv', ['compare.py', '--bundle', str(app), '--output', str(path)]),
                   patch.object(compare, 'inputs', return_value=({}, [])),
                   patch.object(compare.os, 'umask'),
                   patch.object(compare.subprocess, 'run', side_effect=RuntimeError('test stop')) as launch):

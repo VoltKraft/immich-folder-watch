@@ -39,6 +39,10 @@ checks for 22 trials, including a separately pinned graphics diagnostic.
 The first offline build guest stalled in Windows setup. Its encrypted
 disk and key were removed before starting the desktop batch. Repeat
 the native build after the guest slot is free.
+The [GNOME recovery comparisons](rust/local-20c5c34d.md#graphics-recovery)
+passed cancelled and confirmed logout, 24 ordinary Close and Open
+cycles and 12 rapid closes. The installed measurement inputs passed
+preflight. Run the comparison after VM and build work finishes.
 
 The [queue comparison](rust/operator-inventory.md#december-22-queue-review-at-1623-utc)
 confirmed cancellation of 61 older pending desktop assessments with

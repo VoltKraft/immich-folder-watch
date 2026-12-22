@@ -3,7 +3,7 @@
 This [RI-AC06](../../../../docs/project.md) comparison uses the signed
 3.0.4 Avalonia Flatpak and the original
 [Rust x64 Flatpak](../../../../docs/rust/candidate-artifacts.md)
-at the revision pinned in [compare.py](compare.py). Use the test
+at a revision pinned in [compare.py](compare.py). Use the test
 driver that pins the candidate, which can follow the package commit.
 Both run in the same disposable GNOME Wayland session on one rootful
 Xwayland display. The common X11 path gives both clients the same mapping,
@@ -26,6 +26,23 @@ For 12 more pairs of cycles, close 25 ms after the window becomes
 visible without waiting for damage. Require new damage on the following
 Open, the same X11 window and watcher throughout, no uploads and normal
 Quit. Use the installed comparison below for acceptance timings.
+
+### Local pair at 20c5c34d
+
+Set `bundle` to the [local Flatpak](../../../../docs/rust/local-20c5c34d.md#local-builds-and-replay)
+beside its original `build.json`. Set `checks` to a private directory.
+The portable trial checks each executable against its corresponding
+installed file digest before creating the test directory.
+
+```bash
+qa=tools/rust-qa/performance/product
+python3 -B "$qa/portable_close.py" "$bin/immich-folder-watch" \
+  "$bin/immich-folder-watch-worker" "$checks/portable-close" --bundle "$bundle"
+python3 -B "$qa/compare.py" --bundle "$bundle" --check-inputs
+```
+
+For installed trials append `--bundle "$bundle"` to each invocation of
+`compare.py` below. The default still selects the earlier hosted build.
 
 ## Run locally
 

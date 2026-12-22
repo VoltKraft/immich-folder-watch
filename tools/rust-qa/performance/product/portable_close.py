@@ -12,17 +12,20 @@ EDITOR = Path('/portable') / NAME
 WORKER = EDITOR.with_name(NAME + '-worker')
 
 
-def launch(editor, worker, out):
+def launch(editor, worker, out, *, bundle=None):
     import compare as host
     os.umask(0o077)
-    pins, mounts = host.inputs(host.DEFAULT)
-    out.mkdir(mode=0o700, parents=True, exist_ok=False)
+    pins, mounts = host.inputs(host.DEFAULT if bundle is None else bundle.resolve(strict=True))
     pins['portable'] = {NAME: host.sha(editor), WORKER.name: host.sha(worker)}
+    if bundle is not None:
+        host.require(all(pins['candidate']['files']['bin/'+name] == digest
+                         for name, digest in pins['portable'].items()), 'Portable pair differs from selected package')
+    out.mkdir(mode=0o700, parents=True, exist_ok=False)
     host.save(out / 'inputs.json', pins)
     # The portable HTTP adapter also initializes system trust on loopback.
     # This namespace has a private /etc and no distribution runtime.
-    bundle = Path('/etc/ssl/certs/ca-certificates.crt').resolve(strict=True)
-    mounts.append((bundle, '/etc/ssl/certs/ca-certificates.crt'))
+    trust = Path('/etc/ssl/certs/ca-certificates.crt').resolve(strict=True)
+    mounts.append((trust, '/etc/ssl/certs/ca-certificates.crt'))
     command = host.session_command(out, mounts + [(editor, EDITOR), (worker, WORKER)])
     command[-1] = '/driver/product/portable_close.py'
     with (out / 'session.log').open('xb') as log:
@@ -116,5 +119,6 @@ if __name__ == '__main__':
         parser = argparse.ArgumentParser(description=__doc__)
         for key in ('editor', 'worker', 'output'):
             parser.add_argument(key, type=Path)
+        parser.add_argument('--bundle', type=Path, help='Require both images to match this pinned Flatpak')
         args = parser.parse_args()
-        launch(args.editor.resolve(strict=True), args.worker.resolve(strict=True), args.output.resolve())
+        launch(args.editor.resolve(strict=True), args.worker.resolve(strict=True), args.output.resolve(), bundle=args.bundle)

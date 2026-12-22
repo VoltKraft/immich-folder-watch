@@ -1,5 +1,6 @@
 """Pair the two pinned, installed x64 Flatpaks in one disposable GNOME session."""
 import argparse
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -19,6 +20,8 @@ import paint
 
 REVISION = '07e3a7efc245916cccf2236985b6cb91d56fd93c'
 RECEIPT = '8cacbd4de654d40915e564479139d37e72978320c03aaf4eab11f8bade525009'
+LOCAL_REVISION = '20c5c34db724969e0a8f744ecb28a091fcebbca8'
+LOCAL_RECEIPT = '7e9804301ef77e32668bd184e74543f151357af35c12c1d1e313eb2f14ff5ff9'
 DEFAULT = ART / 'prototype' / REVISION / 'cloud-1219/rust-flatpak-x86_64/immich-folder-watch.flatpak'
 SYSTEM = Path('/tmp/private-flatpak-system')
 
@@ -48,12 +51,19 @@ def probes(directory, pins, mounts):
                          runtimeLoader=paint.LOADER_SHA)
 
 
+def verified_build(candidate):
+    raw = candidate.with_name('build.json').read_bytes()
+    digest = sha256(raw).hexdigest()
+    revision = {RECEIPT: REVISION, LOCAL_RECEIPT: LOCAL_REVISION}.get(digest)
+    require(revision is not None, 'Wrong Rust build receipt')
+    build = json.loads(raw)
+    require(build['revision'] == revision and sha(candidate) == build['bundleSha256'], 'Wrong Rust package')
+    return build, digest
+
+
 def inputs(candidate):
     require(platform.system() == 'Linux' and platform.machine() == 'x86_64', 'Requires native Linux x64')
-    receipt = candidate.with_name('build.json')
-    require(sha(receipt) == RECEIPT, 'Wrong Rust build receipt')
-    build = json.loads(receipt.read_bytes())
-    require(build['revision'] == REVISION and sha(candidate) == build['bundleSha256'], 'Wrong Rust package')
+    build, digest = verified_build(candidate)
     release = json.loads((HOST['LAUNCH'].parent/'release.json').read_bytes())['assets']['linux-x64']
     original = ART/'legacy-installer-inputs/v3.0.4'/release['name']
     meta = ART/'shipping-flatpak-launch/signature/3.0.4.commitmeta'
@@ -69,7 +79,7 @@ def inputs(candidate):
               (QA/'prototype/worker_flow.py', '/fixture/worker_flow.py')]
     pins = dict(architecture='x86_64', platform=pin, glRef=graphics['ref'], glCommit=graphics['commit'],
                 glMetadata=graphics['metadata_sha256'], ostree=HOST['COMMITS']['x86_64'], bundle=release,
-                signature=sha(meta), key=sha(key), candidate=build, receiptSha256=RECEIPT,
+                signature=sha(meta), key=sha(key), candidate=build, receiptSha256=digest,
                 host=system_identity(), outerNamespaces=HOST['namespaces'](), observer=sources())
     return pins, mounts
 
