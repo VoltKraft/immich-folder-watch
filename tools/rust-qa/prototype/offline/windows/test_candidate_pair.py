@@ -69,6 +69,43 @@ class CandidatePair(unittest.TestCase):
                                     text=True, capture_output=True)
             self.assertEqual(result.stdout.strip(), '5beb13199662f9f654c636124bbb149feac3a723ef7c0e2d035f479f2e55de02')
 
+    @unittest.skipUnless(hasattr(hashlib, 'file_digest'), 'requires Python with file_digest')
+    def test_guest_rejects_repacked_tar_and_inconsistent_workflow_before_writing(self):
+        import sys
+        import tarfile
+        block = BODY.split("<<'PY'\n", 1)[1].split('\nPY\n', 1)[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            out = root / 'out'
+            out.mkdir()
+            source = root / 'source'
+            source.write_bytes(b'checked')
+            archive = root / 'regular.tar'
+            with tarfile.open(archive, 'w:') as tar:
+                tar.add(source, arcname='payload')
+            original = archive.read_bytes()
+            pin = hashlib.sha256(original).hexdigest()
+            (root / 'candidate_project.py').write_text(
+                "from types import SimpleNamespace as NS\n"
+                f"inputs = NS(base=NS(STAGED='{pin}'))\n"
+                "def head(): return 'rev'\ndef inspect(path): return {}\n")
+
+            def trial(workflow):
+                (root / 'candidate_receipt.py').write_text(f"def linux_input_pin(rev): return '{workflow}'\n")
+                return subprocess.run([sys.executable, '-IB', '-', root, root, archive, 'regular'],
+                                      input=block, text=True, capture_output=True, cwd=out)
+
+            for data, workflow in [(original, '0' * 64), (original + bytes(512), pin)]:
+                archive.write_bytes(data)
+                result = trial(workflow)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('Different regular dependency TAR', result.stderr)
+                self.assertEqual(list(out.iterdir()), [])
+            archive.write_bytes(original)
+            result = trial(pin)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((out / 'payload').read_bytes(), b'checked')
+
     @unittest.skipUnless(shutil.which('git'), 'requires Git')
     def test_reduced_reconstruction_applies_to_the_current_readers(self):
         import runpy
