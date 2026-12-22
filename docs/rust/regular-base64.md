@@ -1,5 +1,8 @@
 # Regular source kits and independent rebuild procedure
 
+For products with `kit_fixtures.py` use the [14-change procedure](regular-fixtures.md).
+The two controls below predate that change.
+
 The three regular dependency sets from `2d29029e` omit the CLion image
 and the promotional README entry from `base64 0.23.1`. A disconnected
 Linux guest compiled the programs without the original archive. A second

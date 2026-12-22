@@ -105,7 +105,8 @@ Keep current inputs separate. Include `--review-17` in the
 For [ordinary kits](docs/rust/cargo-regular-2.md) check both upstream
 identity and the eleven modified archives. From `2d29029e` also verify
 the [twelfth archive and both licenses](docs/rust/regular-base64.md).
-Keep the 14-change trial separate. Reject retained originals
+From `8a82ffcb` require the [14 modified archives](docs/rust/regular-fixtures.md)
+in all three regular kits. Reject retained originals
 and verify the projected vendor trees, target notices and XML feature
 guard. Keep historical kits and license decisions separate. Check
 installed notices and Linux relink materials before distribution.
@@ -239,7 +240,8 @@ and recompute the version from full history before using the report
 in an isolated one-commit guest. Keep the regular builder unchanged.
 Run native binding only on the licensed disconnected Windows x64 VM.
 For the [regular Linux archive](docs/rust/linux-recovery-9694c2ee.md)
-compare both workflow TAR pins and keep the 14-change trial separate.
+compare both workflow TAR pins. Use the product tree to select the
+regular archive count. Preserve the earlier 14-change trials separately.
 Relink the editor and Notebook in a disposable build cache. Check the
 [standalone MSVC uploads](docs/rust/notebook-downloads.md#restore-both-standalone-msvc-notice-archives)
 separately. Verify their own project packs, platform-specific notices,
@@ -282,6 +284,9 @@ retain the seven additional records and separate the new compiler
 receipts from the packaged originals. Check the [embedded source
 fixtures](docs/rust/source-duties-e2845a6c.md#prebuilt-files-in-the-source-archives)
 and [Windows import sources](docs/rust/windows-imports-e2845a6c.md).
+For a new product [export the matched selection](docs/rust/regular-fixtures.md#microsoft-import-sources-and-permissions)
+from the candidate records. Rebuild all three GNU LLVM archives in a
+separate guest without the original libraries.
 Check [historical Util sources](docs/rust/wix-util-sources-e2845a6c.md)
 separately from retained symbols. Check the [Windows update](docs/rust/wix-update.md),
 [Candle metadata](docs/rust/wix-candle-sources.md#which-firegiant-inputs-still-need-confirmation)

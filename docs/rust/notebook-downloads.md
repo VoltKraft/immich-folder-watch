@@ -60,6 +60,11 @@ source and notice delivery separately.
 
 ## Restore both standalone MSVC notice archives
 
+For products using the [14 modified archives](regular-fixtures.md)
+check the new desktop registry and both notice ZIPs using the corrected
+readers at `3fd136ff` or a reviewed successor. Earlier ZIP hashes below
+refer to the original controls.
+
 The private GUI job stages two independent downloads. Each carries
 its own six project files before its upload starts. Keep both original
 ZIPs with their separate service records, even after a later job failure.

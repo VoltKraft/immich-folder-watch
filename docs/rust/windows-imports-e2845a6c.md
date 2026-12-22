@@ -28,6 +28,10 @@ application does not depend on them.
 
 ## Repeat the source selection
 
+For a new Windows product [select from the early project and authenticated
+crates](regular-fixtures.md#microsoft-import-sources-and-permissions).
+The following command requires the historical filtered kit.
+
 Use a private Linux x64 host with Python 3.13, Bash, GNU coreutils and
 curl. In the reviewed observer checkout set `kit` to the absolute path
 of the [filtered Windows TAR](windows-filtered-e2845a6c.md#stage-the-private-input).

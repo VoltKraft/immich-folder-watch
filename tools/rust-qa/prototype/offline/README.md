@@ -60,7 +60,8 @@ For a paired bundle append `--flatpak "$bundle" "$bundle_sha256"`.
 The input inventory must have its reviewed x86_64 target JSON alongside
 it. The kit retains the authenticated inventory and target features for
 both offline packaging steps. Expect 472 registry archives across the four
-locks. From `2d29029e` expect 460 originals and twelve modified archives.
+locks. From `8a82ffcb` expect 458 originals and [14 modified archives](../../../../docs/rust/regular-fixtures.md).
+The previous generation at `2d29029e` used 460 originals and twelve changes.
 The [source review](../../kit-sources.json) covers the [first eleven](../../../../docs/rust/cargo-regular-2.md).
 Compare the additional `base64-0.23.1.crate` digest to the [YAML review
 and archive check](../../../../docs/rust/regular-base64.md).

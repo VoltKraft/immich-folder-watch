@@ -50,7 +50,10 @@ Both kits carry all eleven modified archives. From `2d29029e` check
 [base64 as well](../../../../docs/rust/regular-base64.md) in both Linux
 TARs and the mixed Windows x64 kit. Match both preserved license texts,
 original checksum, compiler tree and transformations in all four portable
-notice archives. Only the Linux program
+notice archives. From `8a82ffcb` check [two more crates](../../../../docs/rust/regular-fixtures.md)
+and the reduced Windows desktop vendor tree. Require the libloading ISC
+notice and both dated DLL removals in every applicable program record.
+Only the Linux program
 records include quick-xml, x11rb and xkeysym. Compare both shader hashes
 and the MIT and sample credits for egui-wgpu. Its replacement shader
 has no upstream excerpt. The nine-archive review at `1ec515d9`

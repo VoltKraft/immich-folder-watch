@@ -8,6 +8,11 @@ This record owns the evidence matrix. A planned test, compiled artifact or exist
 C# test name does not establish a Rust/native pass. Only synthetic isolated data
 is permitted. The C# oracle is development tooling, never a candidate runtime.
 
+From `8a82ffcb` require [all 14 substitutions](regular-fixtures.md) in
+the two Linux source archives and the Windows x64 kit. Use `3fd136ff`
+or a reviewed successor for the corrected SPDX and standalone notices.
+Keep RI-AC09 open pending the independent and native checks below.
+
 The [regular source rebuilds](regular-base64.md) used `2d29029e` for
 Debian x64 and `7057f31f` for Windows x64 cross-compilation. Both Linux
 GUIs relinked with a modified protocol. These are separate Cloud trials.

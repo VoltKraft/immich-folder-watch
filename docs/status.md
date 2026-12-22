@@ -1,5 +1,37 @@
 # Project Status
 
+## Current source kits and Microsoft import reconstruction
+
+The [December 22 source checks](rust/regular-fixtures.md) cover the
+14 modified registry archives in both Linux input sets and the Windows
+x64 kit. `8a82ffcb` removed two DLLs and four Wasm files from the
+regular sources. Use `3fd136ff` or a reviewed successor for the
+corrected ISC notice, SPDX record and compiler selection. Anonymous
+recovery reproduced the pinned 486-input TAR. Disconnected Linux guests
+cross-compiled both Windows x64 applications and verified the mixed
+kit with a synthetic starter record. Both standalone MSVC notice ZIPs
+matched. The Debian x64 build produced a portable archive and Flatpak.
+Both GUIs relinked with a modified Wayland request.
+
+Observer `d4606e35` selected the Microsoft source TAR directly from the
+verified project inputs. Python 3.12 and 3.13 agreed. Eight libraries
+and two licenses matched upstream. A separate offline guest reproduced
+the three GNU LLVM libraries byte for byte. The WiX check reproduced
+161 of 179 paths, 26 assembly outputs and five binding checks. Keep
+the 26-file private log `IFW-3fd136ff-regular-fixtures.zip` with SHA-256
+`0bee282da20cdf59f1f2422c66dc747911c9db92c04cd4c1475bd76c696c9977`.
+
+Across repeated interpreter runs the test runner reported 3,601 tests,
+15 skips and no failures. Skips include a class and subtests. The pxfm
+archive and donor checks passed separately with explicit inputs. The
+older x64 corpus, portable packages, final link and Windows guest
+records needed for the other skips were unavailable. The [private Linux job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50938503807)
+skipped as required. **Not performed** were a new private package pair,
+native binding, independent recipient access and reconstruction, or
+Windows x64 and signed GNOME acceptance. The [operator evidence](rust/regular-fixtures.md#wix-comparison-and-outstanding-delivery)
+including Microsoft grants, earlier WiX use and actual source access
+remains outstanding. No distribution approval.
+
 ## Regular source kits and operator evidence
 
 The [regular kits](rust/regular-base64.md) now exclude the promotional

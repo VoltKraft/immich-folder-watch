@@ -280,9 +280,10 @@ the local workflow blob at that product revision.
 
 Starting at `2d29029e` also compare [both cache layouts](regular-base64.md)
 to the 486 paths and hashes derived from the authenticated early plan.
-The twelve substitutions apply to both Linux TARs and the Windows x64 kit.
-The public acquisition list keeps upstream checksums. A 14-change trial
-cannot replace any of those three deliveries.
+Use twelve substitutions until the product contains `kit_fixtures.py`.
+Then require [fourteen](regular-fixtures.md) in both Linux TARs and the
+Windows x64 kit. The public acquisition list keeps upstream checksums.
+Even when the trial digest matches, authenticate all three deliveries.
 
 The new receipt command checks all four packs before printing the
 receipt. Both Linux input ZIPs must also reproduce the exact SHA-256

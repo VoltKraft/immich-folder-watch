@@ -110,12 +110,12 @@ python3.13 -IB tools/rust-qa/prototype/offline/candidate_linux.py \
 ```
 
 Check the digest against the Linux workflow at that revision. Expect
-486 inputs and twelve modified archives. Follow docs/rust/regular-base64.md
-for the two separate Windows x64 rebuilds and Linux relinking checks.
-The regular TAR omits the original base64 promotion. Two test libraries
-and four sample files remain in the regular inputs. Check the right to
-supply these and other prebuilt files before any transfer. The earlier
-14-change trial excludes those six as well.
+486 inputs. For a project containing tools/rust-qa/prototype/offline/kit_fixtures.py
+require 14 modified archives and the same TAR digest as the trial above.
+Follow docs/rust/regular-fixtures.md to check the Windows x64 rebuild,
+Linux relinking and notice archives. Keep the other prebuilt files
+subject to separate rights checks. Earlier base64-only projections
+used twelve modified archives and retained the six fixtures.
 
 ## Separate Windows Notebook notices
 
@@ -133,6 +133,15 @@ python3.13 -IB tools/rust-qa/prototype/offline/notebook_windows.py \
 Compare this file with third-party-notices.zip inside the verified
 standalone download. Check all remaining native inputs and access
 separately. Start other trials in new trees.
+
+## Microsoft import library sources
+
+Follow docs/rust/regular-fixtures.md from the observer checkout with
+the product commit available. Use windows/candidate_terms.py with
+--import-sources and fresh private output paths. Preserve the two
+Microsoft license texts. Rebuild the three GNU LLVM archives in a
+second offline guest without the upstream binary libraries. Review the
+host and downstream grants separately.
 
 ## Separate WiX source trial
 

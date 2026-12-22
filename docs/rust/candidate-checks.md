@@ -2,9 +2,11 @@
 
 **Pending on both native systems.** Start with the [new product
 requirements](recovery-9694c2ee.md). Keep revision-specific commands
-and digests below with their original controls. Use observer `cd4d7cca` or a
-reviewed descendant for the [regular source and notice checks](regular-base64.md).
-Record the observer and product commits separately.
+and digests below with their original controls. Use observer `d4606e35` or a
+reviewed descendant for the [regular source and notice checks](regular-fixtures.md).
+Record the observer and product commits separately. Compare the
+[eight imports and three regenerated GNU LLVM archives](regular-fixtures.md#microsoft-import-sources-and-permissions)
+before reviewing the Windows link records.
 Verify the [complete private downloads](candidate-project-receipts.md#verify-a-new-private-candidate)
 and both source archive pins first. Use the [Debian trial](linux-recovery-9694c2ee.md)
 for comparison only. The standalone [MSVC desktop](../../tools/rust-qa/prototype/offline/desktop-gui.md)

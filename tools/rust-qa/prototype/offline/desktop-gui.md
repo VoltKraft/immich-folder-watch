@@ -6,6 +6,9 @@ against the workflow commit. Compare the SHA-256 of project/SHA256SUMS
 with SOURCE.txt. Keep this archive together including the six project files.
 The standalone desktop does not include the worker or the MSI.
 
+For the 14-change product compare [both MSVC notices](../../../../docs/rust/regular-fixtures.md)
+and use the desktop registry without the six prebuilt files.
+
 ## Restore and build
 
 Use a fresh private Windows x64 guest, a short path, Git Bash, PowerShell,
