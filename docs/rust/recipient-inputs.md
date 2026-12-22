@@ -150,6 +150,61 @@ required and left no package.
 | Managed report | `66cc5d0ad9b2bf01650f4bceacd9505e823ff3e600caad110999ca79fa6d6a21` |
 | Matched managed report | `c07fa5d4524d009b28a029b4bca7fe40934f030ab0b4b982a628c0b1717dbdde` |
 
+## Complete comparison at 13cff805
+
+The earlier checker could accept the correct input TAR with an empty
+managed layout, missing support packages or changed approval flags.
+Do not rely on its match summary. Verify the original report with the
+updated reader. For new evidence use the same revision for the source
+tree, comparison and binding. A successful match verifies file contents.
+Keep the recipient's identity, acquisition history and build logs
+separately. A copy of another person's valid report can also match.
+
+Two anonymous one-commit fetches of
+`13cff805b5c445cc9ca8d4e1d96b4f7bb5756644` agreed on all six project
+files and tree `e0f776d18e39b91db3752486279f9e64de142741`.
+The first supplied a clean checkout for WiX. The second recovered
+485 downloads plus the tracked patch and repeated both 486-input
+checks offline. The Microsoft operator comparison agreed with the
+earlier eight import libraries, notices and source TAR. The four
+expanded streams and all 3,688 files passed the limited whole-file
+check for four merge DLLs and two validation databases. This does
+not assess generated products or the right to supply any tool.
+
+| Private control | SHA-256 |
+| --- | --- |
+| Project pack | `2fd613c96997a36d2a78e2698f3440ca249d5250612d261051733d846b6c8e7f` |
+| Microsoft and WiX operator report | `05692af4c0859f18fce57807ba8bab2582199e3263a55aebb9fd32d1fc2c34b8` |
+| WiX preview | `76ddf471e0f30b537ec2638959335b3c8b3dc3981ee0f8343ff2045d34b42eb1` |
+| Linux managed build | `4dbef4620cc6eebf4b5b9ac603562e00df7b1d35b97fe3291410e263a5de2ac3` |
+| Matched preview | `e1c957641b9576950b224e774b4d7a4b880f20033f8983e66bcc4799149c16a3` |
+| Matched managed build | `3cf3da68cd9cec791e6df8a7a36083708ca20710e3a1b1a9609b2bcb9bdac588` |
+
+The same subset digest and all 161 managed paths matched. Only the
+revision, tree and project pack changed in the two original comparison
+reports from `8d59f015`. Both reference notice profiles passed. Keep
+the twelve CS0108, CS1701, SYSLIB0012 and SYSLIB0021 warnings. Export
+of a managed-only SDK failed as required.
+
+The new reader rejected ten invalid preview comparisons and thirteen
+invalid managed comparisons. They covered swapped modes, removed
+inputs, changed manifests, missing outputs, false claims and different
+trees. The [SDK receipt check](../../tools/rust-qa/prototype/offline/recipient_sdk.py)
+accepted both authenticated `e2845a6c` SDK receipts under their own
+full TAR identity. It rejected each with an incomplete x64 helper,
+malformed raw pack hashes or the subset identity. The check allows
+two variable raw NuGet pack hashes after validating their format. It
+compares the effective source separately before checking the remaining
+normalized receipt. No historical project hash is used for a new MSI.
+
+For the next native trial retain `recipient.json` with the original
+comparison and build logs. Recheck the independently authenticated
+`projects.json` hash, MSI and build hashes, and the original WiX report
+digest as in the [binding commands](candidate-project-receipts.md#disconnected-windows-x64-binding).
+This checks only the MSI links from the supplied payload. It cannot
+establish who built the payload, whether the recipient could modify
+and relink it, or whether the source route remained available.
+
 ## Remaining native and operator evidence
 
 **Not performed.** Use the [new native command](wix-candidate-rebuild.md#native-comparison-still-required)

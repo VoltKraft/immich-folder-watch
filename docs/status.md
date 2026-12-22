@@ -1,5 +1,31 @@
 # Project Status
 
+## Private x64 installer and WiX evidence
+
+The [December 22 control at `13cff805`](rust/recipient-inputs.md#complete-comparison-at-13cff805)
+fixed incomplete WiX comparisons and a misleading native SDK flag.
+Use the original reports for repeat checks. New local product links
+require an unedited native comparison from the same project and retain
+a separate `recipient.json`. The historical five-output reader applies
+only to `e2845a6c`.
+
+Both anonymous project fetches agreed. The offline checks matched
+486 inputs, eight Microsoft libraries, the selected source TAR and
+161 managed WiX paths. The two original historical SDK records passed
+with their own archive digest. Missing native metadata, invalid pack
+hashes and all 23 changed preview or managed comparisons failed.
+The suites reported 3,632 tests and 15 skips across runs. All 72 focused
+cases passed on each of Python 3.12 and 3.13. PowerShell 7.7.1 parsed
+both local command blocks. The private 19-file report archive
+`IFW-13cff805-wix-comparisons.zip` has SHA-256
+`873263d1f967c483a4a94773d9bec48765274fe651761c2593f9f3152fbab007`.
+
+**Not run** are the native SDK export, current MSI links, independent
+recipient trial and Windows x64 and signed GNOME acceptance. Follow
+the [operator and recipient steps](rust/recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence).
+Microsoft and WiX permissions, source access history, new private
+products and their file and package conclusions remain open.
+
 ## Microsoft Git acquisition and private WiX handoff
 
 The [December 22 recipient controls](rust/recipient-inputs.md) at

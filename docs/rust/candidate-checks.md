@@ -13,6 +13,11 @@ for comparison only. The standalone [MSVC desktop](../../tools/rust-qa/prototype
 and [Notebook](notebook-downloads.md#separate-windows-x64-gui-download)
 have their own download checks. No native results are inferred from them.
 
+From `13cff805` require the [complete comparison](recipient-inputs.md#complete-comparison-at-13cff805)
+and `--wix` alongside `--rebuild`. Keep the unmodified native report,
+original SDK hash, both product hashes and separate `recipient.json`.
+A managed comparison cannot qualify the native product.
+
 For products from `8d59f015` test the [source-only Git acquisitions](recipient-inputs.md)
 without the operator archives. On the [local Windows VM](wix-candidate-rebuild.md#native-comparison-still-required)
 verify the actual subset and retain the checked SDK for the separate

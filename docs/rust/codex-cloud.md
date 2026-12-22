@@ -15,6 +15,11 @@ Microsoft sources and the WiX subset separately. The managed comparison
 must reject `--save-private`. Exercise that export only during the
 disconnected local Windows x64 procedure.
 
+From `13cff805` check [each WiX mode](recipient-inputs.md#complete-comparison-at-13cff805)
+against the trusted tree and project pack. Keep raw reports. Check
+the two historical SDK records under their original TAR hash only.
+Leave native export and binding unperformed in Cloud.
+
 For a new authorized private Windows run follow the [isolated project recovery](../../tools/rust-qa/prototype/offline/candidate-project.md).
 Keep the dependency cache private. A public push must skip the candidate jobs.
 Repeat the [two-program trial](windows-project-recovery.md#rebuild-two-windows-x64-applications)
