@@ -110,17 +110,25 @@ use the independently authenticated SHA-256 of `project.pack` as
 agreed on `f2ecabbccd84b36ed412c59510201ef0664de672d1e7be4100ce91989276ee2c`.
 For an actual candidate use the value in the authenticated `projects.json`
 under `sources.windows-project-sources.sha256.project.pack`, where
-`project.pack` is a single key. Keep the original build reports.
+`project.pack` is a single key. Set `tree` from the same authenticated
+report's top-level `tree`. For a public control use `git rev-parse
+"$REVISION^{tree}"` in the verified checkout. Keep the original build
+reports byte for byte. Run this with the updated reader and matching
+checkout. Historical checks use their original command syntax.
 
 ```bash
 for kind in preview managed; do
     python3.13 -IB "$reader/wix_recipient_subset.py" --verify "$area/pair" "$area/subset" \
-        --match "$area/$kind.json" "$REVISION" "$packSha256" > "$area/match-$kind.json"
+        --match "$kind" "$area/$kind.json" "$REVISION" "$tree" "$packSha256" \
+        > "$area/match-$kind.json"
 done
 ```
 
-The check binds the effective source digest to the revision, project
-pack, original reference, unedited inputs and comparison report. It
+The current check binds the effective source digest to the revision,
+tree, project pack, original reference, unedited inputs and comparison
+report. Supply the intended mode explicitly. It checks the complete
+preview, input set, adaptations and both manifests. Managed mode also
+requires the Linux compiler and reference record, patch and full layout. It
 does not authenticate the producer or grant build rights. In the
 Cloud run Python 3.12 and 3.13 agreed on the subset. The managed build
 used Python 3.13, verified Windows .NET SDKs, the retained Linux SDK,

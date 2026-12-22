@@ -160,7 +160,10 @@ Keep the source and build records separate from product installation tests.
 In the local Windows x64 VM follow the native instructions in
 docs/rust/wix-candidate-rebuild.md. Use --save-private only during
 the unedited native build. Check the actual TAR and saved package
-using wix_recipient_subset.py before binding. Keep them private.
+using wix_recipient_subset.py before binding. Use --match native
+with the trusted revision, tree and project pack digest. Supply the
+same pair, subset and original native report to --wix with --rebuild.
+Retain the separate recipient.json and logs privately.
 
 ## What still needs to accompany a program
 

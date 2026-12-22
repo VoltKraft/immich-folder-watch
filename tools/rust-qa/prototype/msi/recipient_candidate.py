@@ -41,7 +41,9 @@ def authenticate(report, expected, revision, receipt, payload):
             and facts['revision'] == revision and facts['experimental'] is False
             and facts['sha256'] == facts['repeatedSha256'] == row['msiSha256'],
             'Different x64 installer identity')
-    return data['tree'], row, facts
+    pack = data['sources']['windows-project-sources']['sha256']['project.pack']
+    require(re.fullmatch('[a-f0-9]{64}', pack), 'Invalid project pack digest')
+    return data['tree'], pack, row, facts
 
 
 def identity(candidate, row, arch, revision):
@@ -63,8 +65,26 @@ def checkout(revision, tree):
             and not git('status', '--porcelain', '--ignored'), 'Use a clean one-commit checkout')
 
 
-def compare(revision, report, report_sha256, payload, receipt, rebuild=None):
-    tree, row, facts = authenticate(report, report_sha256, revision, receipt, payload)
+def native_match(wix, sdk, revision, tree, pack):
+    import wix_recipient_subset as observer
+    pair, subset, native = wix
+    return observer.match(observer.verify(pair, subset), native.read_bytes(), 'native', revision, tree, pack, sdk)
+
+
+def record_binding(output, result, row, matched):
+    """Keep process output separate from the machine-readable private record."""
+    installer = digest(output / 'prototype.msi')
+    build = digest(output / 'build.json')
+    require(installer == row['msiSha256'] and build == row['buildSha256'], 'Different linked files')
+    result.update(rebuilt=True, msiSha256=installer, buildSha256=build, wixComparison=matched)
+    with (output / 'recipient.json').open('x', encoding='utf-8', newline='\n') as stream:
+        json.dump(result, stream, indent=2, sort_keys=True)
+        stream.write('\n')
+
+
+def compare(revision, report, report_sha256, payload, receipt, rebuild=None, wix=None):
+    require(bool(rebuild) == bool(wix), 'Use --rebuild and --wix together')
+    tree, pack, row, facts = authenticate(report, report_sha256, revision, receipt, payload)
     for name in list(os.environ):
         if name.upper().startswith('GIT_'):
             del os.environ[name]
@@ -86,10 +106,17 @@ def compare(revision, report, report_sha256, payload, receipt, rebuild=None):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             compared = driver.inspect(payload, receipt, revision, row['payloadSha256'], row['buildSha256'], work)
+            result = dict(revision=revision, tree=tree, projectPackSha256=pack, version=row['version'],
+                          recipeMatched=True, rebuilt=False, expectedMsiSha256=row['msiSha256'],
+                          payloadSha256=row['payloadSha256'], reportSha256=report_sha256,
+                          builderSha256=facts['builderSha256'], versionProviderSha256=digest(Path(__file__)),
+                          packageCode=compared['packageCode'], independentRecipient=False, distributionApproved=False)
             if rebuild:
                 driver.check_guest()
                 rust, sdk, output = (path.resolve() for path in rebuild)
                 require(not project.is_relative_to(rust) and not output.exists(), 'Use separate tools and fresh output')
+                matched = native_match(wix, sdk, revision, tree, pack)
+                require(matched['verifiedSdkSha256'] == compared['sdkSha256'], 'Different recipe SDK')
                 toolchain = project / 'artifacts/rust/toolchain'
                 shutil.copytree(rust, toolchain)
                 os.environ['GITHUB_WORKSPACE'] = str(project)
@@ -99,9 +126,9 @@ def compare(revision, report, report_sha256, payload, receipt, rebuild=None):
     finally:
         candidate.identity = original
     require(digest(builder) == facts['builderSha256'], 'Builder changed')
-    return dict(revision=revision, tree=tree, version=row['version'], recipeMatched=True, rebuilt=bool(rebuild),
-                expectedMsiSha256=row['msiSha256'], reportSha256=report_sha256, builderSha256=facts['builderSha256'],
-                versionProviderSha256=digest(Path(__file__)), packageCode=compared['packageCode'])
+    if rebuild:
+        record_binding(output, result, row, matched)
+    return result
 
 
 if __name__ == '__main__':
@@ -113,6 +140,8 @@ if __name__ == '__main__':
     parser.add_argument('--report-sha256', required=True, help='Separately authenticated projects.json SHA-256')
     parser.add_argument('--rebuild', nargs=3, type=Path, metavar=('RUST', 'SDK', 'OUTPUT'),
                         help='Also bind twice in a licensed disconnected Windows x64 VM')
+    parser.add_argument('--wix', nargs=3, type=Path, metavar=('PAIR', 'SUBSET', 'NATIVE_REPORT'),
+                        help='Required with --rebuild, from the unedited native WiX comparison')
     if not sys.flags.isolated or not sys.dont_write_bytecode:
         parser.error('Use python -IB')
     print(json.dumps(compare(**vars(parser.parse_args())), indent=2, sort_keys=True))

@@ -252,8 +252,8 @@ use the following block. The Windows comparison requires its own
 `texts-originals.zip` and verified icon as well as the editable texts.
 Set `$originals` to the absolute path of that ZIP and `$work` to an
 existing empty private directory outside the checkout and all inputs.
-Set `$packSha256` independently from the authenticated project listing
-in `projects.json`. Use PowerShell 7.4 or newer with Python 3.13.
+Set `$packSha256` and `$tree` independently from the authenticated
+project listing and top-level tree in `projects.json`. Use PowerShell 7.4 or newer with Python 3.13.
 Retain the SDK only within this disposable VM for the binding step.
 
 ```powershell
@@ -284,7 +284,7 @@ if (!$r.sdkBuilt -or !$r.historicalPreviewMatched -or $r.productMsiBuilt -or
     $s.package.files.Count -ne 179 -or $s.binding.compilerFiles -ne 34 -or
     $r.sdkSha256 -ne '2e82a559aa68abc79d296e0640f0c284ca95f887e24b5356b80d9a4e451e9ce0') { throw 'Unexpected result' }
 py -3.13 -IB "$m/wix_recipient_subset.py" --verify $pair $subset `
-    --match $native $revision $packSha256 --sdk $sdk > (Join-Path $work 'matched.json')
+    --match native $native $revision $tree $packSha256 --sdk $sdk > (Join-Path $work 'matched.json')
 if ($LASTEXITCODE) { throw 'Different SDK or source receipt' }
 Get-FileHash $native, $log, $sdk
 ```
@@ -292,14 +292,18 @@ Get-FileHash $native, $log, $sdk
 Expect the remaining 18 native paths and repeated synthetic bindings
 for x64 and ARM64. Never install fixtures. Require the exact SDK
 digest before [binding the current product](candidate-project-receipts.md#disconnected-windows-x64-binding).
-Keep the report, matching receipt, private tool records and logs.
+Keep the unmodified report, matching receipt, private tool records and
+logs. Expect `comparisonMode=native`, `sdkBuilt=true` and
+`productMsiBuilt=false` at this stage. Retain the absolute paths in
+`$pair`, `$subset`, `$native` and `$sdk` until binding finishes.
 Discard the disposable SDK and comparison TAR with the private VM after
 testing. Do not send these files with the product. For an older control
 use that revision's original command without `--save-private`.
 The [historical procedure](wix-sdk-selected.md#local-windows-comparison)
-uses a separate `e2845a6c` project pack and SDK build. Record access,
-costs, failures, an actual source edit, rebuild, installation and
-relinking through the [recipient procedure](recipient-record-e2845a6c.md).
+uses a separate `e2845a6c` project pack and SDK build. Its
+[recipient observer](recipient-record-e2845a6c.md) accepts only that
+historical product. Record access, costs, failures, an actual source edit,
+rebuild, installation and relinking for the [current delivery](recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence).
 Another interpreter on the same service cannot establish independent access.
 
 ## Edited source and credit comparison

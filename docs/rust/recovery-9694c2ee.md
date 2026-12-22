@@ -252,9 +252,13 @@ and [Linux jobs](../../.github/workflows/rust-candidate-linux.yaml).
    accounts and tools without the producer cache. Preserve originals,
    acquisition records and failed attempts. Repeat the disconnected
    [Windows rebuild](windows-project-recovery.md#rebuild-two-windows-x64-applications),
-   [native WiX binding](windows-recipient-e2845a6c.md#repeat-native-binding-without-earlier-commits)
+   [native WiX binding](candidate-project-receipts.md#disconnected-windows-x64-binding)
    and [Linux build and relink](linux-recipient-e2845a6c.md).
-   Use the new package records and compare all [five outputs](recipient-record-e2845a6c.md).
+   Compare the Linux portable archive, Flatpak, Notebook, Windows
+   portable ZIP and MSI to their actual authenticated downloads.
+   Preserve `recipient.json` and the separate source build evidence.
+   The [historical observer](recipient-record-e2845a6c.md) pins
+   `e2845a6c` and cannot certify a new revision.
    Verify actual edits and installation, then review the recipient's
    own logs and hashes independently. Recreate revision-bound inputs
    and pins before using any historical recipe.

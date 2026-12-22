@@ -105,37 +105,79 @@ class ComparisonInputs(unittest.TestCase):
         self.sdk = self.home / 'private.nupkg'
         self.sdk.write_bytes(b'checked')
         self.report = trial.receipt('subset')
-        self.record = dict(self.report, revision='a' * 40, projectPackSha256='b' * 64,
-                           historicalPreviewMatched=True, inputs={'wix.tar.gz': 'subset'})
+        self.record = dict(revision='a'*40, tree='c'*40, projectPackSha256='b'*64,
+                           historicalPreviewMatched=True, inputs={'wix.tar.gz': 'subset', 'support': 'pin'},
+                           recipeManifestSha256=trial.recipes.MANIFEST, sourceManifestSha256=trial.editable.MANIFEST,
+                           adaptations={}, comparisonRevision='reference', nativeUnits={}, stagedSha256='stage',
+                           suppliedSha256='supplied', files={'notices/SimpleJson.txt': pins.NOTICE})
+        for key in ('originalReferenceSha256', 'originalTextsSha256', 'iconSha256', 'selectedPathsSha256',
+                    'contentsSha256', 'sdkBuilt', 'distributionApproved', 'productMsiBuilt', 'independentRecipient'):
+            self.record[key] = self.report[key]
+        preview = {k: self.record[k] for k in ('files', 'nativeUnits', 'stagedSha256', 'suppliedSha256')}
+        preview.update(inputs={'wix.tar.gz': pins.UPSTREAM, 'support': 'pin'}, revision='reference',
+                       sdkBuilt=False, productMsiBuilt=False, distributionApproved=False)
+        self.enterContext(patch.object(pins, 'PREFLIGHT', pins.digest(pins.encode(preview))))
+        self.enterContext(patch.object(trial, 'ADAPTATIONS', source.sdk.binding.canonical({})))
 
-    def compare(self, sdk=None):
-        return trial.match(self.report, pins.encode(self.record), 'a' * 40, 'b' * 64, sdk)
+    def compare(self, mode='preview', sdk=None, raw=None):
+        return trial.match(self.report, raw or pins.encode(self.record), mode, 'a'*40, 'c'*40, 'b'*64, sdk)
 
     def test_require_the_particular_project_and_effective_inputs(self):
         self.assertEqual(self.compare()['comparisonSha256'], pins.digest(pins.encode(self.record)))
-        for key, bad in [('revision', 'b' * 40), ('projectPackSha256', 'c' * 64), ('originalTextsSha256', 'wrong'),
-                         ('editedDiagnostic', {}), ('inputs', {'wix.tar.gz': pins.UPSTREAM}),
-                         ('historicalPreviewMatched', False), ('sdkBuilt', True)]:
+        for key, bad in [('revision', 'b'*40), ('tree', 'd'*40), ('projectPackSha256', 'c'*64),
+                         ('originalTextsSha256', 'wrong'), ('editedDiagnostic', {}), ('adaptations', {'edit': True}),
+                         ('inputs', {'wix.tar.gz': pins.UPSTREAM, 'support': 'pin'}), ('inputs', {'wix.tar.gz': 'subset'}),
+                         ('sourceManifestSha256', 'other'), ('recipeManifestSha256', 'other'), ('stagedSha256', 'other'),
+                         ('historicalPreviewMatched', False), ('sdkBuilt', True), ('sdkBuilt', 0),
+                         ('independentRecipient', True), ('distributionApproved', True), ('productMsiBuilt', True)]:
             with self.subTest(key=key), patch.dict(self.record, {key: bad}), self.assertRaises(ValueError):
                 self.compare()
         with self.assertRaises(ValueError):
-            self.compare(self.sdk)
+            self.compare(sdk=self.sdk)
+        with self.assertRaises(ValueError):
+            self.compare(raw=b'{"sdkBuilt":true,' + pins.encode(self.record)[1:])
+
+    def test_managed_requires_all_layout_and_assembly_details_and_explicit_mode(self):
+        with self.assertRaises(ValueError):
+            self.compare('managed')
+        layout, managed = {'path': 'hash'}, {'assemblies': {'file': 'hash'}, 'bindings': {'key': 'hash'}}
+        canonical = source.sdk.binding.canonical
+        self.record.update(layout=layout, managed=managed, layoutSha256=canonical(layout), patchSha256=trial.offline.PATCH)
+        with patch.object(trial.offline, 'LAYOUT', canonical(layout)), patch.object(trial, 'LINUX_MANAGED', canonical(managed)):
+            self.assertEqual(self.compare('managed')['comparisonMode'], 'managed')
+            with self.assertRaises(ValueError):
+                self.compare()
+            for change in (dict(layout={}), dict(managed={}), dict(layoutSha256='x'), dict(patchSha256='x'),
+                           dict(managed=dict(managed, bindings={}))):
+                with patch.dict(self.record, change), self.assertRaisesRegex(ValueError, 'managed comparison'):
+                    self.compare('managed')
 
     def test_compare_native_receipt_and_require_the_saved_package(self):
         expected = pins.digest(self.sdk.read_bytes())
-        self.record.update(sdkBuilt=True, nativeReceipt={'sourceSha256': 'subset'}, sdkSha256=expected)
+        native = dict(sourceSha256='subset', package={'rawPackSha256': ['a'*64, 'b'*64]}, native={'x64': {'unit': 1}})
+        normalized = dict(native, sourceSha256=trial.recipient_sdk.TAR, package={})
+        self.record.update(sdkBuilt=True, nativeReceipt=native, sdkSha256=expected)
         with self.assertRaisesRegex(ValueError, 'saved SDK'):
-            self.compare()
+            self.compare('native')
         with patch.object(trial.offline, 'verify_build') as check, \
+                patch.object(trial.recipient_sdk, 'RECEIPT', pins.digest(pins.encode(normalized))), \
                 patch.object(source.private_receipts.candidate, 'PRIVATE_SDK', expected):
-            self.assertEqual(self.compare(self.sdk)['verifiedSdkSha256'], expected)
-            check.assert_called_once_with(source.private_receipts, self.record['nativeReceipt'])
+            result = self.compare('native', self.sdk)
+            self.assertEqual(result['verifiedSdkSha256'], expected)
+            self.assertTrue(result['sdkBuilt'])
+            self.assertFalse(result['productMsiBuilt'])
+            check.assert_called_once_with(source.private_receipts, native)
+            for change in (dict(sourceSha256=pins.UPSTREAM), dict(package={'rawPackSha256': '!!'}),
+                           dict(native={'x64': {}})):
+                with patch.dict(native, change), self.assertRaises(ValueError):
+                    self.compare('native', self.sdk)
+            self.assertEqual(check.call_count, 1)
             self.sdk.write_bytes(b'other')
             with self.assertRaisesRegex(ValueError, 'private.nupkg'):
-                self.compare(self.sdk)
+                self.compare('native', self.sdk)
             check.side_effect = ValueError('bad native receipt')
             with self.assertRaisesRegex(ValueError, 'bad native receipt'):
-                self.compare(self.sdk)
+                self.compare('native', self.sdk)
         self.assertEqual(source.sdk.WIX_SOURCE, pins.UPSTREAM)
 
 

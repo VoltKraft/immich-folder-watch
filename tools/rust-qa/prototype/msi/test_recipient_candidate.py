@@ -30,7 +30,7 @@ class RecipientCandidate(unittest.TestCase):
     def write(self, **changes):
         self.receipt.write_bytes(json.dumps(self.facts | changes).encode())
         self.row['buildSha256'] = reader.digest(self.receipt)
-        report = dict(revision=self.revision, tree='c'*40, sources={'windows-project-sources': dict(id=10)},
+        report = dict(revision=self.revision, tree='c'*40, sources={'windows-project-sources': dict(id=10, sha256={'project.pack': 'd'*64})},
                       installers=dict(x64=self.row))
         self.report.write_bytes(json.dumps(report).encode())
         self.expected = reader.digest(self.report)
@@ -39,7 +39,8 @@ class RecipientCandidate(unittest.TestCase):
         return reader.authenticate(self.report, self.expected, self.revision, self.receipt, self.payload)
 
     def test_build_number_from_full_history_and_fresh_identifiers_from_builder(self):
-        tree, row, facts = self.verify()
+        tree, pack, row, facts = self.verify()
+        self.assertEqual(pack, 'd'*64)
         self.assertEqual((tree, row, facts), ('c'*40, self.row, self.facts))
         family = uuid.UUID('12345678-abcd-4321-8888-001122334455')
         candidate = SimpleNamespace(FAMILIES={'x64': family}, TARGETS={'x64': 'x86_64-pc-windows-msvc'})
@@ -76,6 +77,38 @@ class RecipientCandidate(unittest.TestCase):
             self.write(version=version)
             with self.subTest(version=version), self.assertRaisesRegex(ValueError, 'identity'):
                 self.verify()
+
+    def test_require_the_native_evidence_before_rebuilding(self):
+        for options in (dict(rebuild=[self.report]*3), dict(wix=[self.report]*3)):
+            with self.assertRaisesRegex(ValueError, 'together'):
+                reader.compare(self.revision, self.report, self.expected, self.payload, self.receipt, **options)
+
+    def test_match_uses_authenticated_tree_and_pack_and_original_report(self):
+        import wix_recipient_subset as observer
+        tree, pack, _, _ = self.verify()
+        paths = (self.payload, self.report, self.receipt)
+        with patch.object(observer, 'verify', return_value='checked') as verify, patch.object(observer, 'match') as match:
+            reader.native_match(paths, self.payload, self.revision, tree, pack)
+            verify.assert_called_once_with(*paths[:2])
+            match.assert_called_once_with('checked', self.receipt.read_bytes(), 'native', self.revision, tree,
+                                          pack, self.payload)
+
+    def test_binding_records_only_verified_files_and_never_replaces_evidence(self):
+        folder = self.payload.parent
+        target = folder / 'recipient.json'
+        image = folder / 'prototype.msi'
+        image.write_bytes(b'wrong')
+        with self.assertRaisesRegex(ValueError, 'linked files'):
+            reader.record_binding(folder, {}, self.row, {})
+        self.assertFalse(target.exists())
+        self.row['msiSha256'] = reader.digest(image)
+        matched = dict(comparisonMode='native', verifiedSdkSha256='f'*64)
+        result = dict(rebuilt=False, reportSha256=self.expected)
+        reader.record_binding(folder, result, self.row, matched)
+        self.assertEqual(json.loads(target.read_bytes()), dict(rebuilt=True, reportSha256=self.expected,
+                         buildSha256=reader.digest(self.receipt), msiSha256=reader.digest(image), wixComparison=matched))
+        with self.assertRaises(FileExistsError):
+            reader.record_binding(folder, {}, self.row, {})
 
     def test_checkout_requires_clean_single_commit_and_expected_tree(self):
         git = [self.revision, 'c'*40, '1', 'true', '']

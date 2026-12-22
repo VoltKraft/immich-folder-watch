@@ -10,11 +10,14 @@ from tempfile import TemporaryDirectory
 HERE = Path(__file__).resolve().parent
 if __name__ == '__main__':
     sys.path.insert(0, str(HERE))
+import wix_candidate_sources as editable
+import wix_project_texts as recipes
 import wix_sdk_selected as pins
 import wix_sources as source
 import wix_sdk_offline as offline
 
 sys.path.insert(0, str(HERE.parent / 'offline'))
+import recipient_sdk
 import recipient_subset as observer
 sys.path.pop(0)
 
@@ -71,28 +74,52 @@ def prepare(folder, output):
     return report
 
 
-def match(report, raw, revision, pack_sha256, sdk=None):
-    """Match the effective TAR to a particular project and, for native runs, the saved binder."""
+# Common to the original, unedited replays at 3fd136ff and 8d59f015.
+ADAPTATIONS = '5f60c35c2a96c62de04a8ab7ceb9c1ab8a5cd994c27a8d33e84fecbe914ec0a5'
+LINUX_MANAGED = 'a707f5ffdd10fd49d6c3d8e567a2053c9ac202c1d4efd4a3a005fd9be160e22b'
+MODES = {'preview': set(), 'managed': {'managed', 'layout', 'layoutSha256', 'patchSha256'},
+         'native': {'nativeReceipt', 'sdkSha256'}}
+
+
+def match(report, raw, mode, revision, tree, pack_sha256, sdk=None):
+    """Match the original report to a specific project, comparison mode and effective TAR."""
     record = json.loads(raw)
-    pins.require(re.fullmatch('[a-f0-9]{40}', revision) and record['revision'] == revision
-                 and re.fullmatch('[a-f0-9]{64}', pack_sha256) and record['projectPackSha256'] == pack_sha256,
-                 'Different candidate revision or project pack')
-    keys = ('originalReferenceSha256', 'originalTextsSha256', 'iconSha256', 'selectedPathsSha256', 'contentsSha256')
-    pins.require('editedDiagnostic' not in record and record['historicalPreviewMatched'] is True
-                 and all(record[k] == report[k] for k in keys)
-                 and record['inputs']['wix.tar.gz'] == report['sourceSha256'],
-                 'Different WiX comparison inputs')
-    pins.require(record['sdkBuilt'] is (sdk is not None) and ('nativeReceipt' in record) == (sdk is not None),
+    pins.require(mode in MODES and (mode == 'native') == (sdk is not None),
                  'Supply the saved SDK for native comparisons only')
-    result = dict(report, revision=revision, projectPackSha256=pack_sha256, comparisonSha256=pins.digest(raw))
-    if sdk is not None:
+    pins.require(re.fullmatch('[a-f0-9]{40}', revision) and re.fullmatch('[a-f0-9]{40}', tree)
+                 and re.fullmatch('[a-f0-9]{64}', pack_sha256), 'Invalid project identity')
+    identity = dict(revision=revision, tree=tree, projectPackSha256=pack_sha256)
+    keys = ('originalReferenceSha256', 'originalTextsSha256', 'iconSha256', 'selectedPathsSha256', 'contentsSha256')
+    expected = dict(identity, **{k: report[k] for k in keys}, historicalPreviewMatched=True,
+                    recipeManifestSha256=recipes.MANIFEST, sourceManifestSha256=editable.MANIFEST,
+                    sdkBuilt=mode == 'native', independentRecipient=False, productMsiBuilt=False,
+                    distributionApproved=False)
+    preview = {'files', 'nativeUnits', 'stagedSha256', 'suppliedSha256'}
+    fields = preview | expected.keys() | {'adaptations', 'inputs', 'comparisonRevision'} | MODES[mode]
+    canonical = source.sdk.binding.canonical
+    pins.require(raw == pins.encode(record) and set(record) == fields
+                 and pins.encode({k: record[k] for k in expected}) == pins.encode(expected)
+                 and canonical(record['adaptations']) == ADAPTATIONS
+                 and record['inputs']['wix.tar.gz'] == report['sourceSha256'],
+                 'Different WiX comparison inputs or mode')
+    pins.compare_preview({k: record[k] for k in preview}, record['inputs'], record['comparisonRevision'])
+    result = dict(report, **identity, comparisonSha256=pins.digest(raw), comparisonMode=mode,
+                  sdkBuilt=record['sdkBuilt'])
+    if mode == 'managed':
+        pins.require(record['layoutSha256'] == canonical(record['layout']) == offline.LAYOUT
+                     and record['patchSha256'] == offline.PATCH and canonical(record['managed']) == LINUX_MANAGED,
+                     'Different Linux managed comparison')
+    if mode == 'native':
+        native = record['nativeReceipt']
+        # The nested object is serialized with LF. The SDK reader expects Windows receipt bytes.
+        recipient_sdk.sdk_record(pins.encode(native).replace(b'\n', b'\r\n'), report['sourceSha256'])
         checks = source.private_receipts
         with pins.subset_identity(source.sdk, report['sourceSha256']):
-            offline.verify_build(checks, record['nativeReceipt'])
-        expected = checks.candidate.PRIVATE_SDK
-        pins.require(record['sdkSha256'] == expected, 'Unexpected SDK digest')
-        pins.checked(sdk, expected)
-        result['verifiedSdkSha256'] = expected
+            offline.verify_build(checks, native)
+        expected_sdk = checks.candidate.PRIVATE_SDK
+        pins.require(record['sdkSha256'] == expected_sdk, 'Unexpected SDK digest')
+        pins.checked(sdk, expected_sdk)
+        result['verifiedSdkSha256'] = expected_sdk
     return result
 
 
@@ -101,8 +128,8 @@ if __name__ == '__main__':
     parser.add_argument('inputs', type=Path, help='Directory with only texts-originals.zip and stub.ico')
     parser.add_argument('output', type=Path, help='Private directory for wix.tar.gz and receipt.json')
     parser.add_argument('--verify', action='store_true', help='Repeat the comparison against existing files')
-    parser.add_argument('--match', nargs=3, metavar=('REPORT', 'REVISION', 'PACK_SHA256'),
-                        help='Match an original candidate comparison during verification')
+    parser.add_argument('--match', nargs=5, metavar=('MODE', 'REPORT', 'REVISION', 'TREE', 'PACK_SHA256'),
+                        help='Verify the original preview, managed or native comparison')
     parser.add_argument('--sdk', type=Path, help='Saved private.nupkg for a native comparison')
     args = parser.parse_args()
     if args.match and not args.verify or args.sdk and not args.match:
@@ -111,6 +138,6 @@ if __name__ == '__main__':
     run = verify if args.verify else prepare
     checked = run(args.inputs, args.output)
     if args.match:
-        path, revision, pack = args.match
-        checked = match(checked, Path(path).read_bytes(), revision, pack, args.sdk)
+        mode, path, revision, tree, pack = args.match
+        checked = match(checked, Path(path).read_bytes(), mode, revision, tree, pack, args.sdk)
     sys.stdout.buffer.write(pins.encode(checked))

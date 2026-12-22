@@ -403,12 +403,14 @@ and the [matching 179-file SDK](wix-candidate-rebuild.md#native-comparison-still
 from the current candidate. Keep the diagnostic SDK separate.
 Use the [verified host session](wix-vs-inputs.md#windows-guest)
 without a developer prompt and allow space for a second Rust tree.
-For products from `8d59f015` keep the [matching subset report](recipient-inputs.md#wix-subset-and-build-record)
+With the current reader keep the [matching subset report](recipient-inputs.md#wix-subset-and-build-record)
 and the native `--save-private` output on the same VM. Match the
 project pack against the verified `projects.json` and retain the
 effective subset hash separately from the producer reference.
 Set `$rust` to the verified Rust root and `$sdk` to the absolute path
-to `private.nupkg`. From the four-file directory set `$revision` and
+to `private.nupkg`. Keep `$pair`, `$subset` and `$native` from
+the native comparison. Pass the original `native.json`, never a summary
+or reformatted copy. From the four-file directory set `$revision` and
 `$reportSha256` independently as above. Use an isolated profile.
 
 ```powershell
@@ -429,13 +431,24 @@ git -c core.autocrlf=false -c core.longpaths=true checkout -q --detach $revision
 git fsck --full --no-dangling
 py -3.13 -IB tools/rust-qa/prototype/msi/recipient_candidate.py $revision `
     ../projects.json ../payload.zip ../build.json --report-sha256 $reportSha256 `
-    --rebuild $rust $sdk ../linked
+    --rebuild $rust $sdk ../linked --wix $pair $subset $native
+$bound = Get-Content ../linked/recipient.json -Raw | ConvertFrom-Json
+$match = $bound.wixComparison
+if (!$bound.rebuilt -or $bound.reportSha256 -ne $reportSha256 -or $bound.tree -ne $data.tree -or
+    $match.projectPackSha256 -ne $pack -or $match.comparisonMode -ne 'native' -or
+    !$match.sdkBuilt -or $match.verifiedSdkSha256 -ne (Get-FileHash $sdk).Hash -or
+    $match.comparisonSha256 -ne (Get-FileHash $native).Hash) { throw 'Different binding record' }
 if ((Get-FileHash ../linked/prototype.msi).Hash -ne $data.installers.x64.msiSha256) { throw 'Different MSI' }
 if ((Get-FileHash ../linked/build.json).Hash -ne $data.installers.x64.buildSha256) { throw 'Different build' }
-Get-FileHash ../linked/prototype.msi, ../linked/build.json
+Get-FileHash ../linked/prototype.msi, ../linked/build.json, ../linked/recipient.json
 ```
 
 Require `rebuilt=true`, two matching links and exact receipt and MSI
-hashes. Retain the output, warnings, failures and original downloaded
+hashes. The reader repeats the source and SDK comparison before linking.
+It writes `recipient.json` separately from compiler output after checking
+both files. Its nested WiX report describes the SDK stage only. The
+outer `rebuilt` field covers the two MSI links from the supplied payload.
+Independently [rebuild both applications](windows-project-recovery.md#rebuild-two-windows-x64-applications).
+Retain the output, warnings, failures and original downloaded
 MSI hash privately. The comparison never installs the MSI. Run the
 [separate acceptance tests](candidate-checks.md) on fresh snapshots.
