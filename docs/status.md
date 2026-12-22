@@ -23,6 +23,10 @@ All three native feasibility jobs passed at `0a77dce0`. Windows CodeQL
 passed. Linux still reports two Digest findings. The [graphics repeat](rust/local-20c5c34d.md#graphics-recovery)
 passed six scenarios with loader dispatch after the original observer
 aborted in four trials. The five isolated Immich runs passed.
+The [additional GNOME and worker trials](rust/local-20c5c34d.md#additional-desktop-and-worker-trials)
+include 25 desktop checks and the first transfer with 100,001 eligible
+files. The [SQLite recovery runs](rust/local-20c5c34d.md#interrupted-originals-and-sqlite-recovery)
+passed on Linux.
 Fedora passed live menu repair and background login. The third login
 after logout during an upload sent the late file once. The packaged
 worker recovered after disk pressure and resumed both older upload
@@ -31,7 +35,10 @@ preserved three and four rows with local helper pins. Both executable
 probes and a separate lock refusal explain the original reader failure.
 The first unprobed result still fails. Formal package approval stays open.
 The [Windows x64 batch](rust/local-20c5c34d.md#windows-x64) passed input
-checks for 21 trials. Run the batch after the offline build guest exits.
+checks for 22 trials, including a separately pinned graphics diagnostic.
+The first offline build guest stalled in Windows setup. Its encrypted
+disk and key were removed before starting the desktop batch. Repeat
+the native build after the guest slot is free.
 
 The [queue comparison](rust/operator-inventory.md#december-22-queue-review-at-1623-utc)
 confirmed cancellation of 61 older pending desktop assessments with

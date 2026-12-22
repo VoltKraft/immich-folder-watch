@@ -29,6 +29,15 @@ The [native Linux x64 repeat](https://github.com/VoltKraft/immich-folder-watch/a
 and [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51105372828)
 passed at `0a77dce0`. Both ARM64 native jobs passed at both revisions.
 Those jobs do not build either release installer.
+At `c75ceba3` the [native feasibility run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51110356345)
+and [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51110379144)
+passed. [CI at 510b43ef](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51114993932)
+and [native feasibility](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51114969394)
+also passed. [CI at a2625519](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51117220180)
+passed. [CodeQL at a2625519](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51117220261)
+completed 40 queries per target. Both SARIF digests, the Rust tree
+and 252 source hashes per target matched. Windows passed and Linux
+failed on the same two lines in `digest_proxy.rs`.
 
 The split Linux suite passed 723 Rust tests plus 46 filesystem tests
 and 32 handle tests under a separate UID after the host exhausted its
@@ -80,11 +89,21 @@ The trial receipt SHA-256 is
 `a2ef5fcd676d128e6b1b108a4e36dd4855d8da482214978cfb5030f650998ce2`.
 
 The [mixed Windows batch](../../tools/rust-qa/windows-local/desktop-connection/README.md#additional-offline-and-immich-tests-from-a-cold-snapshot)
-passed preflight for 21 cases, including the archived NTFS kit and
+passed preflight for 22 cases, including the archived NTFS kit and
 the same video as on GNOME. The x64 editor and worker hashes matched
 the portable ZIP and repeat receipt. The two sign-in checks use that
-exact pair. The 40 observer tests include an isolated PowerShell syntax
-check. Guest execution of the batch is pending.
+exact pair. A separate local device recovery diagnostic pins the
+original compiler record, local builder, three observer files and
+the relinked image. The verifier rejected an older revision, a changed
+receipt and substitution of the ordinary editor. The 41 observer tests
+include an isolated PowerShell syntax check. Guest execution of the
+batch is pending.
+
+The repeated diagnostic link matched both files byte for byte.
+The executable SHA-256 was
+`3e32622489e446d78981b555be576ef57ae24ccd6cf7e2ebc354da2ba652f050`.
+The repeat resumed a private cache after two interrupted attempts.
+It does not establish a fresh build from source.
 
 The private MSI preparation reproduced both installer templates twice
 using the full history and the corresponding portable archives. The
@@ -101,6 +120,13 @@ bootstrapper matched. The catalog also matched two direct downloads.
 Its size and SHA-256 differed from the channel listing. Only 258 package
 sizes matched the catalog. Keep these discrepancies open and require
 the installer's own offline verification.
+
+The first offline build guest stopped advancing at 75 percent in
+Windows Setup. The console stayed unchanged, with 17,887,874,048
+bytes written to the system disk and no reported I/O errors. After
+the ACPI request had no visible effect the supervisor's guest was
+terminated. Disk disposal and key destruction passed. No tool
+verification or MSI build ran in that guest.
 
 ## GNOME x64
 
@@ -179,6 +205,60 @@ upload queue from both `6860e960` and `e2845a6c` with the extension order
 reversed. Both original GitHub archives, their internal hashes and their
 revision files matched. Three private mount tests passed for a full
 volume, the streaming reserve and recovery from a partial download.
+
+The [large inventory trials](../../tools/rust-qa/prototype/README.md#upload-all-from-a-large-local-folder)
+included 100,001 eligible photos, one eligible photo among 100,000
+exclusions and 100,001 saved mappings. With all photos eligible the
+first batch uploaded the oldest and left 100,000 pending. The active
+history tests covered 100,001 rows, 99,999 wider rows and 320,000
+rows in a 259,747,840-byte database. All three passed on reopening.
+The album selection comparison passed 18 cases including replacement,
+unavailable originals, an ambiguous name and a busy writer.
+
+### Additional desktop and worker trials
+
+The private GNOME report covers 24 existing trials and one additional
+server change. Its SHA-256 is
+`4d731a51781e6e006f7cd6f167e67da8e48c38b3dbcbb4442457c42db2bcb76e`.
+All 77 recorded observer hashes matched `510b43ef`. Changing the
+server address without supplying a new key made no TCP connection
+during Check or Apply. With a fresh key one original arrived. Other
+passes included permission denials, undoing folder removal, recovery
+after a refused save and a literal backslash in a Linux exclusion.
+The same watcher recovered from HTTP 403 after a periodic scan,
+with one warning and one completion. Its folder lacked an inotify
+watch. This case does not establish a native notification.
+
+The [large upload trial](../../tools/rust-qa/prototype/large_upload_inventory.py)
+reported 100,001 pending files and selected the oldest original first.
+The first overlap test environment lacked the first-claim helper.
+The initial isolated repeat could not reach its loopback peer.
+With the required files mounted read-only the empty-album and
+overlapping deletion trials passed, as did the asset and path
+variants of the account deletion test.
+
+### Interrupted originals and SQLite recovery
+
+The first container lacked the package checksum list. With the full
+verified Linux x64 package the [interruption test](../../tools/rust-qa/prototype/offline_membership_interruption.py)
+passed eight cases. These covered process loss before and after the
+move, all three directory flush failures with the original and an
+edited recovery file, restored membership before and after the move,
+a replacement and a new file at the vacated path. The expiry checks
+used the stored deadline.
+
+The [NTFS database and journal](../../tools/rust-qa/prototype/rollback_recovery.py)
+were unchanged after recovery on disposable copies. The old worker
+at `7de7cdf` refused the interrupted pair. The new one recovered the
+four tables, retained row IDs and accepted a further transfer.
+The Linux [hot journal trials](../../tools/rust-qa/prototype/hot_journal_recovery.py)
+passed four recorded insert and replacement cases plus an interrupted
+live SQLite writer. The .NET 3.0.4 reader on runtime 10.0.12 matched
+the account times. On both a fresh and a recorded pair the
+[4 MiB tests](../../tools/rust-qa/prototype/hot_journal_space.py)
+filled the private filesystem during staging, retention, configuration
+and manifest writes. Each case refused twice and recovered after space
+was freed. These were Linux runs, including the NTFS capture replay.
 
 ### Signed profile handover
 

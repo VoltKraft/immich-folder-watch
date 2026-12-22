@@ -306,11 +306,16 @@ the RDP display test and SMB setup also require separate installations.
 For the [local portable build](../../../../docs/rust/local-20c5c34d.md#windows-x64)
 at `20c5c34d`, use the matching `windows-package.json` and both images
 from the repeated x64 ZIP. Add `session-end` before `pipe-loss` and
-`album-names clock-notifications` after `real-immich-video` in the
-full command below. Follow the [second sign-in check](session_end.md#prepare-and-launch)
-before resuming the first child. Replay all 21 cases in the same order.
-The portable pin does not supply an MSI, Job Notebook or a diagnostic
-build for the separate device recovery test.
+`album-names clock-notifications device-recovery` after `real-immich-video`
+in the full command below. Set `IFW_QA_DEVICE_INPUT` to the separate
+local diagnostic directory. Set `IFW_QA_DEVICE_COMPILER_SHA256` to
+`38724ce9a03558fa8143e8949427072d5d7a02a38b1758000a92864af9f764fa`.
+Keep both files and variables for replay. The [diagnostic reader](device_recovery.py)
+checks the original editor, compiler, builder and diagnostic link.
+If these inputs are missing, omit only `device-recovery` and leave it open.
+Follow the [second sign-in check](session_end.md#prepare-and-launch)
+before resuming the first child. Replay all selected cases in the same order.
+The portable pin does not supply an MSI or Job Notebook.
 
 The full batch combines fourteen [offline cases](snapshot_batch.py)
 and four private Immich comparisons. Six need additional inputs outside

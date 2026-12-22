@@ -1296,6 +1296,8 @@ upload and the saved log from that session.
   For [installed WPF handovers](tools/rust-qa/windows-local/desktop-connection/guided-snapshot.md),
   group only trials with identical pre-login installation steps.
   The [mixed batch](tools/rust-qa/windows-local/desktop-connection/README.md#additional-offline-and-immich-tests-from-a-cold-snapshot)
+  checks the separate local graphics diagnostic against its original
+  compiler and editor before device recovery at `20c5c34d`. The batch
   also supports [editor pipe loss](tools/rust-qa/windows-local/desktop-connection/README.md#loss-of-the-editor-during-upload-on-windows),
   an unchanged NTFS download and startup without a tray. Compare the
   [four exit cases](tools/rust-qa/prototype/editor-disconnect.md) on both

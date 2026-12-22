@@ -28,6 +28,9 @@ LOCK = '37f9211466c4f3b37e736b0c56a934e98013dc1e79809e4e2feb62cfe694fe21'
 REGISTRY = '6a169a3b2c15a259d24ee23f10fc4625876808ae121e2edd15469ab1e96d0478'
 FILTERED_REVISION = 'e2845a6cfe4b4f342c2170cfa41317ab2933a243'
 FILTERED_RECEIPT = 'f7f05007f210980ef8350d2488d547503907003e7a37515ebf440c451dff2ae6'
+LOCAL_RECEIPT = '38724ce9a03558fa8143e8949427072d5d7a02a38b1758000a92864af9f764fa'
+LOCAL_BUILDER = '9aec0e6f106cca9a468506358c0422660c911dbe11dbed34cb826f71d1b1f98c'
+LOCAL_COMPILER = '6e3c0d3f639a0cecde7893e626415ec8b5fb983d657e5b20e5aaf8b26114eea7'
 
 
 def require(condition, reason):
@@ -51,12 +54,16 @@ def diagnostic(revision):
     sources = {n: sha256((qa/n).read_text('utf-8').encode()).hexdigest() for n in ('build.py', 'device_qa.rs')}
     fixture, target = 'windows-device-recovery-v1', 'x86_64-pc-windows-msvc'
     lock, registry = LOCK, REGISTRY
-    if revision == FILTERED_REVISION:
+    local = revision == pins['LOCAL_RECOVERY']
+    if local or revision == FILTERED_REVISION:
         fixture, target = 'windows-device-recovery-gnullvm-v1', 'x86_64-pc-windows-gnullvm'
-        observer = FILTERED_REVISION
+        observer = revision
         sources['filtered.py'] = digest(qa/'filtered.py')
         lock = 'a64064e5eab61ad723b6e8c3cbca368b66778bf16bd898b1179a0e039030398f'
         registry = '5beb13199662f9f654c636124bbb149feac3a723ef7c0e2d035f479f2e55de02'
+        if local:
+            fixture = 'windows-device-recovery-gnullvm-local-v1'
+            registry = 'adbbb53211d380ec9862c22434c06ee02b643b6d570b44ae47f0f453bdd9c1f7'
     elif revision == pins['PREVIOUS']:
         observer = '0cc5ec4dd63d1ddb0f2d3f93075d678e0f9bd41a'
         sources['build.py'] = '8d5f523e74f1aa5e13eda748292fedb287bff09a4b68af2ae16595ed4d20ff57'
@@ -83,8 +90,8 @@ def diagnostic(revision):
     raw = receipt.read_bytes()
     checksum = sha256(raw).hexdigest()
     require(checksum == os.environ['IFW_QA_DEVICE_COMPILER_SHA256'], 'Wrong diagnostic input.')
-    if revision == FILTERED_REVISION:
-        require(checksum == FILTERED_RECEIPT, 'Different filtered diagnostic receipt.')
+    if local or revision == FILTERED_REVISION:
+        require(checksum == (LOCAL_RECEIPT if local else FILTERED_RECEIPT), 'Different filtered diagnostic receipt.')
     info = json.loads(raw)
     require(info['fixture'] == fixture and info['target'] == target
             and info['revision'] == revision and info['observerRevision'] == observer
@@ -92,7 +99,10 @@ def diagnostic(revision):
             and info['qaSha256'] == sources and digest(exe) == info['executableSha256']
             and all(info['executableSha256'] != pair[GUI] for _, pair in pins['PACKAGES'].values()),
             'Unexpected recovery compiler receipt.')
-    if revision == FILTERED_REVISION:
+    if local:
+        require(info.get('localBuilderSha256') == LOCAL_BUILDER and info.get('originalCompilerSha256') == LOCAL_COMPILER,
+                'Different local diagnostic builder or original compiler receipt.')
+    if local or revision == FILTERED_REVISION:
         require(info['originalEditorSha256'] == pins['PACKAGES'][revision][1][GUI]
                 and info['gnullvm']['replaySha256'] == info['executableSha256'],
                 'Different original editor or diagnostic link.')
