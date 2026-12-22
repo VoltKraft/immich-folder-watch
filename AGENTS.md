@@ -314,6 +314,8 @@ compile the distribution class separately and check the 3.11.1 control.
 For a later [assessment listing](docs/rust/assessment-access-e2845a6c.md#compare-a-later-listing)
 compare the original TSVs with `--baseline`. Keep agreements, the [operator worksheet](docs/rust/candidate-access-e2845a6c.md#private-operator-worksheet)
 and the detailed access inventory outside Git.
+[Compare private working copies](docs/rust/operator-inventory.md#compare-private-working-copies)
+against every frozen worksheet. Check the referenced evidence separately.
 
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check

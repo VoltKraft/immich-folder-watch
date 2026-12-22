@@ -40,7 +40,7 @@ Check the [Notebook import report](notebook-downloads.md#what-to-verify-on-a-new
 before testing on Windows. Verify the actual installed runtime, startup
 files and module loads on the licensed x64 guest. Do not copy a
 runtime from a build host. Preserve historical test archives for
-[operator review](operator-inventory.md#windows-runtime-and-notice-findings)
+[operator review](operator-inventory.md#later-windows-assessment-jobs)
 without executing them.
 
 Test [standalone Linux recovery](regular-fixtures.md#standalone-linux-source-download)

@@ -199,10 +199,10 @@ and recheck the 21 embedded projects against the [seven retained transfers](cand
 The new 23-archive workflow still lacks a real private delivery record.
 Perform these checks separately for historical downloads and the present
 products. The QA transfer is not a source distribution.
-Use the [private worksheet](operator-inventory.md) to record evidence
-for the 22,484 original IDs, twelve WiX diagnostics and
-[119 additional listings](operator-inventory.md#later-windows-uploads-and-five-msi-copies).
-Check the 17 new transport copies and the five ARM64 installer listings
+Compare the [five private working copies](operator-inventory.md#compare-private-working-copies)
+covering 22,484 original IDs, twelve WiX diagnostics, [119 earlier additions](operator-inventory.md#later-windows-uploads-and-five-msi-copies)
+and 71 later listings. Review any further supplements as well.
+Check all 47 historical transport copies and the five ARM64 installer listings
 without a separate Windows kit. Recovery from public sources at `f9414b2f`
 covered imports and probe inputs. Actual delivery and independent
 compilation remain open. Keep unknown recipients and later uploads

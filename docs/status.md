@@ -1,5 +1,22 @@
 # Project Status
 
+## Checking private operator records
+
+On December 22, 2026 the [working copy check](rust/operator-inventory.md#compare-private-working-copies)
+matched all 22,686 listings across five frozen worksheets and their
+blank copies. Python 3.12 and 3.13 agreed after reordering rows,
+adding synthetic references and one synthetic supplement. Repeating
+the supplement failed as expected. The check reports counts only.
+Blank controls say nothing about evidence held by the operator.
+
+All 20 operator tests passed on each interpreter. The broader Linux
+run counted 3,851 tests with 15 skips after moving to a private guest
+with namespace support and temporary storage. No operator agreements
+or completed evidence records were supplied. Verify the actual
+Microsoft and WiX grants, notices and source access per transfer.
+[Independent rebuilding, private packages and native x64 checks](rust/recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence)
+remain unperformed for the new candidate. No release candidate.
+
 ## Windows assessment uploads and WiX source rehearsal
 
 On December 22, 2026 the [operator inventory](rust/operator-inventory.md#later-windows-assessment-jobs)

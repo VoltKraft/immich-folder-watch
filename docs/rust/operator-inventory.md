@@ -646,6 +646,48 @@ Rehearse [independent reconstruction](recipient-record-e2845a6c.md)
 with the [actual SDK inputs](recipient-sdk-e2845a6c.md) and independently
 licensed tools. Access, grant, delivery and trial records remain open.
 
+### Compare private working copies
+
+After the [five-sheet comparison](#repeat-the-five-sheet-comparison)
+keep the original TSVs read-only. Use a private working directory
+outside the checkout with 10 MiB free. The following Bash commands
+make fresh blank copies for a control. For an ongoing review, set
+`working` to the directory containing the five edited files and skip
+the creation and copy commands. Export as UTF-8 tab-separated text
+with the original header. Sort only whole rows. Keep unknowns empty
+and use short private record identifiers without leading or trailing
+spaces, control characters or initial `=`, `+`, `-` or `@`.
+
+```bash
+set -euo pipefail
+umask 077
+working=$(mktemp -d)
+cp "$proof"/{base,wix,check}.tsv "$working/"
+cp "$latest/python3.tsv" "$working/fourth.tsv"
+cp "$queue/python3.tsv" "$working/fifth.tsv"
+python3.13 -IB "$qa/operator_references.py" \
+    "$proof/base.tsv" "$working/base.tsv" \
+    "$proof/wix.tsv" "$working/wix.tsv" \
+    "$proof/check.tsv" "$working/check.tsv" \
+    "$latest/python3.tsv" "$working/fourth.tsv" \
+    "$queue/python3.tsv" "$working/fifth.tsv"
+```
+
+For each later supplement append `--later ORIGINAL SHA256 COPY` with
+the independent digest from the frozen observation. The reader checks
+all fifteen listing fields for each artifact in its original sheet.
+Stop on missing, repeated, moved or changed records. Correct the export
+against the trusted originals and repeat. Never overwrite a frozen
+sheet or repin an edited copy.
+
+For the blank control expect 22,686 listings, 22,686 rows without
+references and 22,686 blanks in each of seven columns. On working
+copies the counts identify unfilled fields. Keep the results private.
+The reader neither opens nor prints referenced material. It cannot
+detect a valid identifier assigned to the wrong delivery. Check every
+reference against the underlying dated evidence. Even with no blanks,
+access, independent reconstruction and distribution remain unverified.
+
 ## Reproduce the private comparisons
 
 Use an LF checkout at `ae723beb9a3dc7ee13a0a218ac0f541e3e44b9f5`

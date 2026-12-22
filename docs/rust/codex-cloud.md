@@ -36,8 +36,10 @@ in a disconnected Linux guest. Prepare both target archives and
 the GUI registry before the header probe. Keep the two portable
 assemblies separate from the pending native installer comparison.
 
-For the [delayed upload review](operator-inventory.md#repeat-the-december-22-comparison)
+For the [delayed upload review](operator-inventory.md#repeat-the-five-sheet-comparison)
 preserve every frozen worksheet and compare new listings separately.
+[Compare working copies](operator-inventory.md#compare-private-working-copies)
+before reviewing private evidence references.
 Keep all operator records outside Git. The [Linux rebuild](regular-fixtures.md#linux-x64-build-and-relinking)
 uses the candidate source inventory on the matching Ubuntu toolchain.
 Distinguish a Debian relink control from the native candidate.
