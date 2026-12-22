@@ -130,12 +130,17 @@ class ArchivedLinuxBuildTests(unittest.TestCase):
         sbom.sha.return_value = 'lock'
         adapter = Mock()
         adapter.correction.return_value = adapter.atspi_correction.return_value = 'correction'
-        scope = dict(vendor=vendor, CACHE=Path('cache'), json=json, sbom=sbom, unix_adapter=adapter)
+        # Neither accessibility crate has the libloading fixture exclusions.
+        source_notices = Mock(spec=['fixture_exclusions'])
+        source_notices.fixture_exclusions.return_value = None
+        scope = dict(vendor=vendor, CACHE=Path('cache'), json=json, sbom=sbom, unix_adapter=adapter,
+                     source_notices=source_notices)
         exec(compile(ast.Module(body=[function], type_ignores=[]), str(path), 'exec'), scope)
         for name in ('accesskit_unix', 'atspi-common'):
             row = dict(name=name, version='1', registryCorrection='correction', archiveSha256='crate',
                        supplementalNotices={}, notices={}, compilerTree={})
             scope['patched_inputs'](row, ARCHIVED, {}, {})
+            vendor.compiler_directory.assert_called_with(Path('cache/assessment-cache/registry'))
             vendor.verify_sources.assert_called_with(directory, {(name, '1'): 'crate'}, {name + '-1': {}})
         vendor.compiler_directory.side_effect = ValueError('Different registry')
         with self.assertRaisesRegex(ValueError, 'Different registry'):

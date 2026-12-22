@@ -119,20 +119,20 @@ impl LegacyRuntime {
 
     /// Publish an already-listening socket without replacing any existing entry.
     pub fn claim(self) -> io::Result<LegacyEndpoint> {
-        let nonce = SystemTime::now()
+        self.claim_at(SystemTime::now())
+    }
+
+    fn claim_at(self, time: SystemTime) -> io::Result<LegacyEndpoint> {
+        let timestamp = time
             .duration_since(SystemTime::UNIX_EPOCH)
             .map_err(io::Error::other)?
             .as_nanos();
-        self.claim_with_nonce(nonce)
-    }
-
-    fn claim_with_nonce(self, nonce: u128) -> io::Result<LegacyEndpoint> {
         self.verify()?;
         let anchor = self.anchor();
         // Concurrent claims can read the same clock tick. Each owns a distinct
         // directory descriptor until its staged name has been removed.
         let staged = anchor.join(format!(
-            ".ifw-listener-{}-{}-{nonce:x}",
+            ".ifw-listener-{}-{}-{timestamp:x}",
             std::process::id(),
             self.directory.as_raw_fd()
         ));
@@ -348,13 +348,14 @@ mod tests {
     {
         let dir = Private::new("compete")?;
         let gate = Arc::new(Barrier::new(2));
+        let tick = SystemTime::now();
         let handles = [dir.runtime()?, dir.runtime()?].map(|runtime| {
             let gate = Arc::clone(&gate);
             thread::spawn(move || {
                 gate.wait();
                 // Force the same timestamp for both contenders so that only
                 // publication of the public name decides the winner.
-                runtime.claim_with_nonce(123)
+                runtime.claim_at(tick)
             })
         });
         let [left, right] = handles.map(|h| h.join().unwrap());

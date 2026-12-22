@@ -24,6 +24,16 @@ The [next checks](rust/recovery-9694c2ee.md#outstanding-operator-and-recipient-e
 require a new product revision, private builds and native comparisons.
 Keep earlier packages as controls only. No release candidate yet.
 
+After `5ac4e1d1` the local Linux build passed all 98 application
+library tests, including the four legacy socket tests with a shared
+clock tick. The two original [CodeQL reports](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50974892925)
+at `b4922808` each matched 252 source coverage rows after classifying
+the Linux-only session, log portal and session monitor modules.
+The alert on a fixed test timestamp prompted a typed time parameter.
+The two [Digest alerts](rust/acceptance.md#linux-digest-proxy-findings)
+remain open. The coverage test, four startup audit checks and eleven
+Flatpak replay tests passed. Repeat CI on the committed sources.
+
 ## Checking private operator records
 
 On December 22, 2026 the [working copy check](rust/operator-inventory.md#compare-private-working-copies)
