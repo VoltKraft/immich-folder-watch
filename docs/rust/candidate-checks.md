@@ -17,9 +17,15 @@ Use the [two original x64 downloads](candidate-project-receipts.md#two-download-
 for a separate recipient test. Repeat the [Notebook startup comparison](notebook-downloads.md#check-native-notebook-startup-objects)
 on the licensed Windows VM. Neither replaces the full operator import.
 
-**Pending on both native systems.** Start with the [new product
-requirements](recovery-9694c2ee.md). Keep revision-specific commands
-and digests below with their original controls. Use observer `d4606e35` or a
+For [107e3955](local-20c5c34d.md#checks-at-107e3955) select the local
+receipts for the [live menu](../../tools/rust-qa/prototype/flatpak/menu-guest/README.md#private-x64-packages)
+and [login](../../tools/rust-qa/prototype/flatpak/login-guest/README.md#private-x64-packages)
+tests. Use the x64 ZIP from the same commit for the
+[Windows trials](../../tools/rust-qa/windows-local/desktop-connection/README.md#additional-offline-and-immich-tests-from-a-cold-snapshot).
+Follow the [new product requirements](recovery-9694c2ee.md) and
+[open comparisons](acceptance.md#local-parity-at-107e3955).
+Keep revision-specific commands and digests below with their original
+controls. Use observer `d4606e35` or a
 reviewed descendant for the [regular source and notice checks](regular-fixtures.md).
 Record the observer and product commits separately. Compare the
 [eight imports and three regenerated GNU LLVM archives](regular-fixtures.md#microsoft-import-sources-and-permissions)

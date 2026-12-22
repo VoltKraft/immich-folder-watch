@@ -4,8 +4,12 @@
 [Review the actual access history](candidate-access-e2845a6c.md).
 Signed-in readers may be able to download artifacts from public repositories.
 
-The [corrected worker and persistence layer](recovery-9694c2ee.md)
-require a new set of four packages. All entries below are historical.
+The [local artifact digests at 107e3955](local-20c5c34d.md#checks-at-107e3955)
+identify the corrected worker and the private test packages. Keep
+the [excluded 20c5c34d control](local-20c5c34d.md#edits-after-an-earlier-upload)
+separate. Release requires all four packages on one revision and
+the [reconstruction and access evidence](recovery-9694c2ee.md).
+The hosted downloads below are historical.
 
 ## Named imports at e2845a6c
 

@@ -14,6 +14,29 @@ exclude `20c5c34d` from release consideration. For the
 Linux replay, Windows portable builds and native installation results separate.
 The release matrix is incomplete.
 
+## Local parity at 107e3955
+
+The [package record](local-20c5c34d.md#checks-at-107e3955)
+identifies the x64 executables. Each row remains open for its Windows
+x64 comparison. The [additional checks](local-20c5c34d.md#desktop-profiles-and-notifications)
+and [installed GNOME results](local-20c5c34d.md#installed-and-portable-gnome-checks-at-107e3955)
+are local observations. No row inherits a result from an excluded build.
+
+| Requirement | Linux x64 evidence | Further comparisons |
+| --- | --- | --- |
+| PAR-01 Sources and modes | All three folder modes, chooser and path repair | Repeat all three modes on NTFS |
+| PAR-02 Albums and deletion | Offline membership changes and installed trash rollback | Compare local and remote removal, recovery and surviving albums |
+| PAR-03 Filters and retries | Six queued edits on both periodic and watched sources, reordered filters | Repeat the six cases and compare upload order and batching |
+| PAR-04 History | Both SQLite journal interruptions, two signed returns | Compare historical imports, active histories and WPF return |
+| PAR-05 Transport | HTTPS trust, video and isolated Immich transfer | [Exchange three photos](candidate-checks.md#both-x64-desktops) and compare permission changes |
+| PAR-06 Editor | Device creation, recovery, appearance, pending scans and logs | Check both resource budgets and Windows device recovery |
+| PAR-07 Accessibility | English and German Orca, Japanese composition and mixed scaling | Check NVDA, input methods, scaling and contrast |
+| PAR-08 Ownership | Tray, logout, login replacement and Job Notebook | Verify graphical login, hidden startup and competing writers |
+| PAR-09 Packages | Installed update, repair in fresh Shell sessions, retained profile and rollback | Verify live refresh and the Windows installer lifecycle |
+| PAR-10 Notifications | Warning replacement and opening the original editor | Check completion, replacement and the intended profile in Explorer |
+
+## Package and recipient evidence
+
 For RI-AC09 check the [retained Windows notices](wix-candidate-rebuild.md#verify-the-retained-windows-notices)
 against the WiX inputs. The offline file comparison and managed Linux
 rehearsal passed at `d806e0b2`. Include the [later Windows jobs](operator-inventory.md#later-windows-assessment-jobs)
@@ -4119,6 +4142,15 @@ original report is
 [Windows x64 compiler archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896577).
 
 #### Linux Digest proxy findings
+
+At [25cf97dd](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51147247311)
+the [Linux report](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51147247311/artifacts/17587040758)
+still flags lines 28 and 29 of `digest_proxy.rs`. The
+[Windows report](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51147247311/artifacts/17586206783)
+has no alerts. Both analyses completed 40 queries. Each report matched
+its SARIF hash, Git tree and 252 source hashes. The Rust tree was
+unchanged from `107e3955`. The gate remains open under the
+[proxy compatibility decision](../project.md#m-rust-implementation-20261114).
 
 At [c75ceba3](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51110379159)
 both reports matched the Rust tree, all 252 source hashes per target

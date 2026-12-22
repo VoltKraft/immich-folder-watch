@@ -30,6 +30,12 @@ the guest slot is free. The earlier offline Windows installer passed
 layout verification and tool setup but neither build task started.
 The [three-target replay](rust/local-20c5c34d.md#replay-at-107e3955)
 retains all 269 open Cargo identities.
+At observer `25cf97dd` the [Linux regression](rust/local-20c5c34d.md#linux-regression-at-107e3955)
+passed 808 Rust tests including the four TLS cases. The
+[desktop comparisons](rust/local-20c5c34d.md#desktop-profiles-and-notifications)
+passed both interrupted path edits, warning replacement, the refused
+login change and Job Notebook coexistence. Track the remaining
+[native comparisons](rust/acceptance.md#local-parity-at-107e3955) separately.
 Repeat the 22 Windows cases on a fresh base,
 including the login test, and verify both MSI builds and the experimental
 Linux ARM64 package. Keep installer checks separate from portable runs.

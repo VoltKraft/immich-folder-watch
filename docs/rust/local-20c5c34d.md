@@ -627,6 +627,44 @@ and `34dce31a88c588c6cbb133c92d1e0f587ca2f953a232931bfa623a7e0dd7dbd8`.
 All 79 host helper tests passed. These checks used private helper
 and observer pins. They provide no hosted build attestation.
 
+### Desktop profiles and notifications
+
+The [additional GNOME trials](../../tools/rust-qa/prototype/README.md)
+at `107e3955` passed 26 cases. These included the connection log
+after restart, permission changes, appearance, pending scans, source
+edits and two isolated Immich runs. Two interrupted attempts at the
+draft test were kept apart from the completed third run. The report
+SHA-256 was `3adbfdd9e1bb9c260dfe478475237f52095b6a60db98ae9088ed4536ac5960b9`.
+
+The [two installed writer trials](../../tools/rust-qa/prototype/flatpak/README.md#a-writer-outside-the-documents-portal)
+retained the edited original and had no further uploads on restart.
+All four Undo actions kept the original grant. In the
+[path changes with history](../../tools/rust-qa/prototype/flatpak/README.md#existing-transfer-history-after-a-path-change),
+the upload and bidirectional modes recorded four and five transfers
+respectively, both with and without interruption. Both interrupted
+saves kept the account clock, refused the replacement folder and
+reopened twice with the original folder. They retained two and three
+historical rows respectively.
+
+The [installed notifications](../../tools/rust-qa/prototype/flatpak/installed-notification.md)
+opened the original editor with the unsaved draft intact. The second
+trial replaced the unread warning after 300.59 seconds. Both actions
+used the portal. The [chooser and login refusals](../../tools/rust-qa/prototype/flatpak/installed-portal.md)
+passed. After [two imports](../../tools/rust-qa/prototype/flatpak/retired-portal.md)
+the denied change preserved the first registration. The second
+registration then succeeded and was disabled. The portal returned
+1, 0 and 0 in that order. All eight observer tests passed.
+
+[Job Notebook](../../tools/rust-qa/desktop-consumer/README.md#native-checks)
+completed a hidden 40-batch job beside the editor with sum 22140.
+The product stayed open when the notebook quit. The Linux x64 and
+Windows x64 graphs resolved 253 and 162 packages respectively. Both
+used the same four shared first-party libraries. All nine Linux tests
+passed including the private bind-mount check. The desktop report
+SHA-256 was `8e9c728dbdb61ea5424a86b6fd5fa5ec7661cf367bd3be8daf8d1fd8c2902c67`.
+The index for these 12 installed and coexistence checks had SHA-256
+`67069ec137f9145de9ade29a9eaaabb627b7bf1cea8afc6692d0da7c0fb503ae`.
+
 ### Replay at 107e3955
 
 The Linux x64 replay with import checks matched all 16 profile files
@@ -641,10 +679,61 @@ covered 269 open Cargo identities, 2,016 files, 2,768 ranges and
 `9231ad0fca0ecb20ebe97e482ac2c012b074353b9f14f414a7c707e979da26b9`.
 The experimental Linux ARM64 comparison and SPDX conclusions remain open.
 
+The two Windows worker rebuilds matched all 11 overwritten x64
+libraries, all 12 overwritten ARM64 libraries and the original workers.
+The links used 184 and 186 inputs respectively. The updated summary
+including both repeats had SHA-256
+`0fe9f7ed24c3190ec59e68121d7c7de9c7c0c4808aa4afffa0e873b49775523f`.
+
 At `eb9dddb0` [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51141468030)
 passed. [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51141467897)
 matched all 252 source hashes and 40 queries per target. The two
 Linux Digest findings remain. The Windows analysis passed.
+The [native feasibility run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51141453106)
+also passed.
+
+### Linux regression at 107e3955
+
+The Rust tree at observer `25cf97dd` matched the product tree
+`d755edd843e4afd8387d32f74e41e8820a4fc2cb`. Formatting, workspace
+Clippy and boundary checks passed. The split runs passed 808 Rust
+tests across 331 library, 252 application, 78 filesystem, 134 desktop,
+nine Job Notebook and four private TLS tests. The desktop included
+the private D-Bus case. The filesystem trials ran under a separate
+UID in a networkless container after watch error 28.
+
+The first TLS setup refused an output directory outside
+`artifacts/rust`. Both peers passed in fresh private directories
+under that root. All six loopback trials, 36 Python tests and the
+independent 320,000-row reconstruction passed. The local index
+retains the initial refusals and both TLS receipts. Its SHA-256
+was `cda143824c70a87e1305bf7c232a33ef99911accf446610c00e5876162f84024`.
+The [CI run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51147247508)
+passed. [CodeQL](acceptance.md#linux-digest-proxy-findings) still
+failed on the two Linux Digest findings.
+
+### Native folder watches at 107e3955
+
+A single empty folder returned error 28 under the desktop account.
+The [isolated GNOME trials](../../tools/rust-qa/prototype/gnome-inventory-uid.md)
+ran under UID 65532 after separate preflights. All 11 observer tests
+passed. The new folder first uploaded only `root.jpg`. After opting
+into subdirectories and restarting, only the two new child photos
+joined it in the upload log and database. Three watchers were observed.
+
+In the batch trial Overview showed one pending file twice. The first
+transfer occurred 17.31 seconds after launch. A full batch followed
+4.24 seconds later and the next partial batch waited 16.02 seconds.
+The restart retained all five mappings. A separate manual scan sent
+the sixth photo.
+
+After 257 downloads the worker had 256 open photos. Only the last
+asset received a recoverable trash request. The other 256 remained
+unchanged. A [separate Immich 3.4.2 trial](../../tools/rust-qa/prototype/gnome-inventory-uid.md#verify-the-originals-against-immich)
+checked all 257 originals including the trashed photo and found 256
+active album members. The desktop and server report digests were
+`1843844714a69933f09b03fd033b309229ec29573e2dae27886ffb059a497a3f`
+and `c5b0ddd64293afcfaa65df69d64deb0f4e8da37982e33a41ca35bf8c1a74fdaa`.
 
 ## Remaining work
 
