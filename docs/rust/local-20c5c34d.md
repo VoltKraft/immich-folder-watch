@@ -25,6 +25,10 @@ pending. Checking the baseline first leaves only the edit pending.
 The revised test selects both orders explicitly, checks the unchanged
 count and requires only the edited file to upload on restart. All seven
 resume tests passed with the revised test. Product code is unchanged.
+The [native Linux x64 repeat](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51105359900/job/157811204348)
+and [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51105372828)
+passed at `0a77dce0`. Both ARM64 native jobs passed at `20c5c34d`.
+Those jobs do not build either release installer.
 
 The split Linux suite passed 723 Rust tests plus 46 filesystem tests
 and 32 handle tests under a separate UID after the host exhausted its
@@ -62,6 +66,25 @@ the recorded inputs. The 18 Windows reference files and nine retained
 notice files were checked separately. Native SDK compilation and
 product MSI binding remain open.
 
+## Windows x64
+
+The [three-folder trial](../../tools/rust-qa/windows-local/desktop-connection/README.md)
+ran the x64 ZIP on a fresh offline Server 2025 guest with a standard
+account. The verified system UCRT was present and no separate Visual C++
+runtime was installed. All six NTFS snapshots matched isolated Immich
+3.4.2 across initial setup, stop, pause, resume, live monitoring and
+restart. The trial observed seven photos, three uploads, two downloads
+and two inventory reads after restart. The two editor sessions ended
+normally. Shutdown and disposal of the encrypted guest passed.
+The trial receipt SHA-256 is
+`a2ef5fcd676d128e6b1b108a4e36dd4855d8da482214978cfb5030f650998ce2`.
+
+The private MSI preparation reproduced both installer templates twice
+using the full history and the corresponding portable archives. The
+offline tool medium passed a readback of all six archives. Its build
+scripts passed syntax checks. The separate temporary Windows guest is
+for Microsoft downloads only. Keep the installation guest offline.
+
 ## GNOME x64
 
 The private Wayland desktop passed autostart, tray activation, folder
@@ -80,6 +103,22 @@ checks. A fresh Shell saw the menu entry, launched the application
 through repair and lost the entry on uninstall while retaining the
 profile. Two live refresh trials missed the entry. Only the second
 reported inotify error 28. Keep the fresh-Shell result separate.
+The [isolated live grid preflight](../../tools/rust-qa/prototype/flatpak/menu-guest/README.md#private-x64-package-at-20c5c34d)
+verified the signed Fedora base, two runtime commits, 46,063 extracted
+entries and all 15 observer files. A live guest result is still required.
+
+The ordinary editor passed startup settings, rapid Close and Open,
+connection history, Japanese composition with upload and restart,
+mixed scaling and Orca in German and English. First launch with
+isolated Immich 3.4.2 preserved one original through restart.
+
+The [camera folder observer](../../tools/rust-qa/prototype/flatpak/mount-check/README.md)
+initially refused the unlisted package. After checking both binaries
+and the stock provider against the Fedora RPM record, the native path
+and the provider with locking each uploaded two photos without repeats.
+The stock 1.22.2 provider reported error 38 and zero uploads. All three
+trials detached the synthetic mount on exit. Nine mount tests and 32
+menu guest tests passed.
 
 ## Remaining work
 

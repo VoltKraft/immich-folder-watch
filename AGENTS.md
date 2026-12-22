@@ -406,6 +406,9 @@ compare the installed icon, worker and transfer before and after repair.
 Check the absent icon and retained profile after removal.
 If the desktop account cannot register watches, keep the fresh-Shell
 control and [check live refresh in the isolated guest](tools/rust-qa/prototype/flatpak/menu-guest/README.md).
+For [the local x64 package](tools/rust-qa/prototype/flatpak/menu-guest/README.md#private-x64-package-at-20c5c34d)
+verify the separate Fedora medium, host input record and matching
+observer revision before starting the guest.
 For [Flatpak login on Fedora](tools/rust-qa/prototype/flatpak/login-guest/README.md),
 verify the signed runtime exports and selected bundle before boot.
 Check the automatic start in the second GDM session before opening the editor.

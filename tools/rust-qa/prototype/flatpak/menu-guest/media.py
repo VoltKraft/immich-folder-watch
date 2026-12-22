@@ -15,7 +15,8 @@ ROOT = QA.parents[1]
 REVISION = "00ef48f4fca976135323ff8f360a69aab3244cb1"
 CHECKS = ROOT / "artifacts/rust/prototype" / REVISION / "local-1214/checks"
 MEDIA = CHECKS / "menu-guest-prepare-01/media-06"
-MEDIA_NAMES = (MEDIA.name, "media-07")
+PRIVATE_MEDIUM = "media-08"
+MEDIA_NAMES = (MEDIA.name, "media-07", PRIVATE_MEDIUM)
 BUNDLE = CHECKS.parent / "rust-flatpak-x86_64/immich-folder-watch.flatpak"
 BUILD = "31736c9361c8d7b0bc877e9f0d0023a45759701b94017b69ca6b0bd6e1e2afe7"
 PLATFORM = "org.freedesktop.Platform"
@@ -84,8 +85,22 @@ def require(value, message):
         raise ValueError(message)
 
 
+def private_root():
+    """Keep local packages and guest output in the operator's private build area."""
+    root = Path(os.environ.get("IFW_MENU_PACKAGE_ROOT", ""))
+    require(root.is_absolute() and root.is_dir() and root.resolve(strict=True) == root
+            and not root.is_relative_to(ROOT) and root.stat().st_uid == os.getuid()
+            and not root.stat().st_mode & 0o077,
+            "Set IFW_MENU_PACKAGE_ROOT to a private build directory outside the checkout")
+    area = root/"checks"/MEDIA.parent.name
+    require(area.resolve() == area, "Use a private guest directory without symbolic links")
+    return root
+
+
 def medium_directory(name):
     require(name in MEDIA_NAMES, "Unknown desktop medium")
+    if name == PRIVATE_MEDIUM:
+        return private_root()/"checks"/MEDIA.parent.name/name
     return MEDIA.with_name(name)
 
 

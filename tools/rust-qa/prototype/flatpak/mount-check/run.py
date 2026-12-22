@@ -10,7 +10,12 @@ import tempfile
 from volume import Drive, digest, identity, lock_errno, require_absent, require_private
 
 HERE = Path(__file__).resolve().parent
+LOCAL_REVISION = '20c5c34db724969e0a8f744ecb28a091fcebbca8'
 PACKAGES = {
+    LOCAL_REVISION: {
+        'immich-folder-watch': '246a7f2f75f144dc6b99f56bc762c714e19fdc00cf3f96f3f91f1ee1c58d9bc9',
+        'immich-folder-watch-worker': '1f208db8a1aeeaa679e475846ca97c804740abd38b1dc2e982e9a929f34080c0',
+    },
     'e2845a6cfe4b4f342c2170cfa41317ab2933a243': {
         'immich-folder-watch': '269e3df86cfe7b3376d09b3cdfa730ee11d58b339a37037425feeb46797bd53e',
         'immich-folder-watch-worker': '9b1cef208f68fe0c070483793d03996ea7703dbfba73fc5cb6046068293f679f',
@@ -40,6 +45,13 @@ PROVIDER = {
     'documents': 'd58417869c6961c5ea318744b563ec728fa6101af9e228a83dd332ac371f90b6',
     'stock-38': 'dd0b626dd10ac8673482fb00f7dcd733dad723aba0781dd8bd4966eaa1b753b1',
 }
+
+
+def expected_provider(revision, mode):
+    if revision == LOCAL_REVISION and mode == 'stock-38':
+        # Fedora 45 xdg-desktop-portal-1.22.2-1.fc45.x86_64.
+        return '600a70bdcc94b678053664807fb7b82850b0f2a7d1e2487a3283b296a03f8e2f'
+    return PROVIDER.get(mode)
 
 
 def package(exe):
@@ -86,7 +98,7 @@ def inside(args):
         revision, images = package(args.exe)
         result = dict(revision=revision, executables=images, mode=args.mode)
         def trial(*parameters):
-            observe(*parameters, evidence=result, expected_provider=PROVIDER.get(args.mode))
+            observe(*parameters, evidence=result, expected_provider=expected_provider(revision, args.mode))
         # Reuse the deferred-launch observer slot so no default watcher starts.
         with patch.object(gnome_upload_queue_order, 'verify', trial):
             gnome_desktop.private_trial(args.exe, args.output, work, False, False, False, None, False,

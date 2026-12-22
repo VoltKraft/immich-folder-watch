@@ -23,7 +23,7 @@ import uuid
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fedora
 import relay
-from media import MEDIA_NAMES, medium_directory
+from media import MEDIA_NAMES, PRIVATE_MEDIUM, medium_directory, private_root
 from media import HERE, QA, ROOT, CHECKS, REVISION, BUNDLE, BUILD, MEDIA, XKB, check_launchers, desktop_inputs, require, sha, verify_medium, entries
 
 FEDORA = MEDIA.parent/"fedora-cloud"
@@ -45,7 +45,15 @@ REDRAW_REVISION = "89770be31685d810e66b12843d9d9a5d41d1a5ae"
 RETAINED_REVISION = "586c6c36fd6116e6927dae12b23f188ab5b7ae96"
 HIDDEN_REVISION = "bc7b7918849bf5d16f182fd3b583315599b774b5"
 DISCONNECT_REVISION = "d0e8d92e854256ad7416fcade700aa41049c9293"
+LOCAL_REVISION = "20c5c34db724969e0a8f744ecb28a091fcebbca8"
+# The live host trial used the extended GNOME startup timeout from this revision.
+LOCAL_DRIVER = "0a77dce020dacd7389b5f6ec2570b6cfeb3e86ec"
+LOCAL_MEDIA_SHA = "1ef7a6eb98e948252ae89e63c2353bf970f47bb059f9300e53faef7a54de865e"
 PACKAGES = {
+    LOCAL_REVISION: (
+        "134bbc3c23d712c298475984c16972da8429f0f7796e403581e1960b9f1873c4",
+        "7e9804301ef77e32668bd184e74543f151357af35c12c1d1e313eb2f14ff5ff9",
+    ),
     DISCONNECT_REVISION: (
         "65861ad5375a15c2aecf4c24438c3d318ad7dc0e3b14b8faed4ab0c4f721271d",
         "901894dee7d810ea50956e7ac067c9cad2e831df682a213dff36c8594f913686",
@@ -113,6 +121,8 @@ prototype/first_profile_start.py prototype/gnome_named_mirror.py""".split()
 
 def driver_revision(revision):
     require(revision in PACKAGES, "Select a reviewed x64 menu package")
+    if revision == LOCAL_REVISION:
+        return LOCAL_DRIVER
     matched = (PORTAL_REVISION, CREDITS_REVISION, RETRY_REVISION, CONFIRM_REVISION,
                DRIVE_REVISION, REMOVAL_REVISION, PEER_REVISION, TRAY_REVISION, RENDER_REVISION,
                REDRAW_REVISION, RETAINED_REVISION, HIDDEN_REVISION, DISCONNECT_REVISION)
@@ -120,11 +130,14 @@ def driver_revision(revision):
 
 
 def source(name, revision=REVISION):
-    return subprocess.check_output(["git", "show", f"{driver_revision(revision)}:tools/rust-qa/{name}"], cwd=ROOT)
+    return subprocess.check_output(["git", "--no-replace-objects", "show",
+                                    f"{driver_revision(revision)}:tools/rust-qa/{name}"], cwd=ROOT)
 
 
 def checks(revision):
     require(revision in PACKAGES, "Select a reviewed x64 menu package")
+    if revision == LOCAL_REVISION:
+        return private_root()/"checks"
     if revision == DISCONNECT_REVISION:
         collection = "local-1217"
     elif revision in (DRIVE_REVISION, REMOVAL_REVISION, PEER_REVISION, TRAY_REVISION, RENDER_REVISION,
@@ -140,8 +153,12 @@ def checks(revision):
 def package_inputs(revision):
     """Authenticate the selected live host record before using any deployment details."""
     directory = checks(revision)
-    original = directory/INPUTS.relative_to(CHECKS)
-    bundle = directory.parent/BUNDLE.relative_to(CHECKS.parent)
+    if revision == LOCAL_REVISION:
+        original = directory/"menu-live2/inputs.json"
+        bundle = directory.parent/"flatpak"/BUNDLE.name
+    else:
+        original = directory/INPUTS.relative_to(CHECKS)
+        bundle = directory.parent/BUNDLE.relative_to(CHECKS.parent)
     expected, build = PACKAGES[revision]
     data = original.read_bytes()
     require(hashlib.sha256(data).hexdigest() == expected, "Review the original live menu inputs")
@@ -197,6 +214,9 @@ def verify_desktop(directory, medium):
 
 
 def verify_inputs(media_hash, consume=None, *, revision=REVISION, medium_name=MEDIA.name):
+    if revision == LOCAL_REVISION or medium_name == PRIVATE_MEDIUM:
+        require(revision == LOCAL_REVISION and medium_name == PRIVATE_MEDIUM and media_hash == LOCAL_MEDIA_SHA,
+                "Select the reviewed private desktop medium and application together")
     medium = medium_directory(medium_name)
     require(medium.resolve(strict=True) == medium and not (medium/"media.json").is_symlink()
             and sha(medium/"media.json") == media_hash, "Select the reviewed local media receipt")
@@ -495,7 +515,7 @@ def main():
     parser.add_argument("--media-sha256", required=True)
     parser.add_argument("--medium", choices=MEDIA_NAMES, default=MEDIA.name)
     parser.add_argument("--revision", choices=sorted(PACKAGES), default=REVISION,
-                        help="Select the reviewed x64 application without changing the desktop image or drivers")
+                        help="Select the reviewed x64 application and its matching test scripts")
     parser.add_argument("--fedora-cloud", action="store_true", required=True, help="Use the signed Fedora 45 Cloud Generic image")
     parser.add_argument("--launch", action="store_true", help="Acquire the shared slot and run the installed application")
     parser.add_argument("--attempt", type=int, default=1)

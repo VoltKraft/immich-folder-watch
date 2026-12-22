@@ -44,6 +44,41 @@ def example(revision=media.REVISION):
 
 
 class LiveMenu(unittest.TestCase):
+    def test_private_package_keeps_product_and_observer_revisions_separate(self):
+        revision = run.LOCAL_REVISION
+        self.assertEqual(run.driver_revision(revision), "0a77dce020dacd7389b5f6ec2570b6cfeb3e86ec")
+        with tempfile.TemporaryDirectory() as work, patch.dict(os.environ, IFW_MENU_PACKAGE_ROOT=work):
+            root = Path(work)
+            host = root/"checks/menu-live2/inputs.json"
+            host.parent.mkdir(parents=True)
+            bundle = root/"flatpak"/media.BUNDLE.name
+            bundle.parent.mkdir()
+            bundle.write_bytes(b"fixture")
+            receipt = bundle.with_name("build.json")
+            receipt.write_bytes(b"build")
+            pin = dict(coldMenu=False, revision=revision, name=bundle.name, receiptSha256=media.sha(receipt),
+                       sha256=media.sha(bundle))
+            inputs = dict(mode="menu-repair", bundles=[pin])
+            host.write_text(json.dumps(inputs))
+            with self.assertRaisesRegex(ValueError, "original live menu inputs"):
+                run.package_inputs(revision)
+            with patch.dict(run.PACKAGES, {revision: (media.sha(host), media.sha(receipt))}):
+                self.assertEqual(run.package_inputs(revision), (inputs, host, bundle))
+                receipt.write_bytes(b"different")
+                with self.assertRaisesRegex(ValueError, "Unexpected menu package"):
+                    run.package_inputs(revision)
+            self.assertEqual(media.medium_directory(media.PRIVATE_MEDIUM),
+                             root/"checks/menu-guest-prepare-01/media-08")
+            self.assertEqual(run.checks(media.REVISION), media.CHECKS)
+            guest = root/"checks/menu-guest-prepare-01"
+            guest.symlink_to(root/"flatpak")
+            with self.assertRaisesRegex(ValueError, "symbolic links"):
+                media.medium_directory(media.PRIVATE_MEDIUM)
+            guest.unlink()
+            root.chmod(0o755)
+            with self.assertRaisesRegex(ValueError, "private build directory"):
+                run.checks(revision)
+
     def test_portal_bundle_uses_the_matching_installed_observer(self):
         for revision, expected in (
                 (run.PORTAL_REVISION, "a4375f1f4d18ccc78aab7f8e096b4e567c50a1e1622884e1b216dd05fd230eaa"),
@@ -495,6 +530,15 @@ class LiveMenu(unittest.TestCase):
             (output/"console.log").write_text("SQUASHFS error: Failed to read block")
             with self.assertRaisesRegex(ValueError, "SquashFS read error"):
                 run.check_completion(output, "abcd")
+
+    def test_private_medium_requires_the_reviewed_package_and_receipt(self):
+        for revision, medium, digest in (
+            (run.LOCAL_REVISION, "media-07", run.LOCAL_MEDIA_SHA),
+            (run.DISCONNECT_REVISION, media.PRIVATE_MEDIUM, run.LOCAL_MEDIA_SHA),
+            (run.LOCAL_REVISION, media.PRIVATE_MEDIUM, "0"*64),
+        ):
+            with self.subTest(revision=revision, medium=medium), self.assertRaisesRegex(ValueError, "private desktop medium"):
+                run.verify_inputs(digest, revision=revision, medium_name=medium)
 
     def test_select_desktop_medium_without_falling_back(self):
         record = dict(fullCheck=dict(strict=True), revision=media.REVISION, runtime={})

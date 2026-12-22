@@ -15,7 +15,11 @@ The [private builds and native results at 20c5c34d](rust/local-20c5c34d.md)
 include byte-identical Linux x64 package rebuilds and a held-response
 regression against the earlier worker. The Linux native job exposed an
 order-dependent test expectation. Both stop orders now pass locally.
-Windows CodeQL passed. Linux still reports two Digest findings.
+The [Linux x64 repeat](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51105359900/job/157811204348)
+passed at `0a77dce0`. The offline Windows x64 guest passed all six
+three-folder checkpoints. GNOME passed English and German Orca,
+Japanese input, mixed scaling and the three private mount cases.
+Windows CodeQL passed at `20c5c34d`. Linux still reports two Digest findings.
 
 Independent review found two missed `uploadNew` edits. Before the fix,
 the new tests recorded an old upload as current after an in-place edit

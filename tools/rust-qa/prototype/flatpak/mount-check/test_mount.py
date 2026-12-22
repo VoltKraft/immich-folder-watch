@@ -15,6 +15,16 @@ from volume import require_absent
 
 
 class TestMount(unittest.TestCase):
+    def test_only_the_local_stock_control_selects_the_new_documents_binary(self):
+        for revision in run.PACKAGES:
+            with self.subTest(revision=revision):
+                stock = run.expected_provider(revision, 'stock-38')
+                self.assertEqual(stock == run.PROVIDER['stock-38'], revision != run.LOCAL_REVISION)
+                self.assertRegex(stock, '^[a-f0-9]{64}$')
+                self.assertNotEqual(stock, run.PROVIDER['documents'])
+                self.assertEqual(run.expected_provider(revision, 'documents'), run.PROVIDER['documents'])
+                self.assertIsNone(run.expected_provider(revision, 'native'))
+
     def setUp(self):
         self.source = Path('/synthetic/doc/123/export/slot/Camera')
         self.asset = 'uploaded-' + ORIGINAL

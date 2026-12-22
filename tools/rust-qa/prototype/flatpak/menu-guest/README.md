@@ -9,7 +9,9 @@ This run does not cover a physical click, a display manager login or the host's 
 
 ## Required local inputs
 
-* Use the original x64 package at `00ef48f4`, `bb98cf11`, `37a79e77`,
+* For the private x64 build at `20c5c34d`, use the
+  [local package and desktop medium](#private-x64-package-at-20c5c34d).
+  For historical runs use the original x64 package at `00ef48f4`, `bb98cf11`, `37a79e77`,
   `2d37d918`, `58d54666`, `f6ca516c`, `83b43f00`, `ebfbe9f5`, `9bd98eb0`,
   `3c272064`, `eb9e9adb`, `89770be3`, `586c6c36`, `bc7b7918` or `d0e8d92e`.
   Keep each `rust-flatpak-x86_64` directory and the host run's unmodified
@@ -69,7 +71,8 @@ time zone data in `media-04`, `run-03` reached the installed worker's
 though the image digest matched. **Keep all four former images for
 diagnosis only. Never boot them or run the Shell from them.**
 
-Use only a freshly verified `media-06` or `media-07`. The builder stages regular files,
+Use only a freshly verified `media-06` or `media-07` for historical packages
+and `media-08` for the private build. The builder stages regular files,
 directories and symbolic links directly from the checked originals.
 It uses the zstd SquashFS format with compression of data, metadata and
 IDs disabled. It also disables fragments, hard link merging and duplicate
@@ -117,7 +120,7 @@ sha256sum "$out"/media-06/{media.json,rpm.json,contents.json,system.sqfs}
 At preparation, preflight, before every boot and again after the guest
 stops, the host rechecks the RPM inventory and both signed runtime trees.
 It extracts the **entire** image with `unsquashfs -strict-errors` into
-a new private directory on the project filesystem. It compares all paths,
+a new private directory beside the medium. It compares all paths,
 types, normalized modes, regular file lengths and SHA-256 values with
 the originals. Directories use mode `0755`. Regular files retain the
 original read, write and execute permissions with setuid, setgid and
@@ -149,7 +152,7 @@ for preflight and launch. The launcher never falls back to another image.
 
 The [launcher](run.py) defaults to `00ef48f4`. Set `--revision` to the
 full application commit for both preflight and launch. The package,
-host record and output directories follow that commit. Both media
+host record and output directories follow that commit. All three media
 use the same signed Fedora base. The default remains `media-06`.
 The [login guest](../login-guest/README.md) keeps its own package
 selection. The standalone Shell and relay diagnostics below use the
@@ -234,6 +237,47 @@ media_sha256=28bc0572c957cad0243b13517e571b2cb541cf298cf1f033f4f59a474f5097c7
 python3 -IB "$qa/run.py" --fedora-cloud --medium "$medium" --media-sha256 "$media_sha256" \
   --revision "$revision" --attempt 2
 ```
+
+### Private x64 package at 20c5c34d
+
+Set `IFW_MENU_PACKAGE_ROOT` to the absolute path of the private build
+directory outside the checkout, owned by the test user with mode `0700`.
+Keep `flatpak/immich-folder-watch.flatpak`, `flatpak/build.json` and
+`checks/menu-live2/inputs.json` together under that root. The launcher
+checks the live host record and both package hashes. The host exhausted
+its inotify watches (error 28). Keep the successful fresh-Shell control
+separate. The guest uses all 15 scripts from Git at
+`0a77dce020dacd7389b5f6ec2570b6cfeb3e86ec`, including the extended
+GNOME startup timeout used on the host.
+
+The local Fedora inventory changed since `media-07`. Of the 25,130
+current paths, 4,050 were new or changed. Another 81 old paths were
+absent. Keep the old image intact. The separate `media-08` uses the
+same signed runtime commits. Its SquashFS SHA-256 is
+`e44b249d4b089405f79fb40c5ab603b3164aa9ba3f9663606789f2f625fa46e7`.
+The receipt binds all 46,063 extracted entries. To build a comparison
+image in a new private area, create `checks/menu-guest-prepare-01`
+under that root and use the preparation command above with
+`media.py --medium media-08`. Keep any different receipt separate.
+
+Run the preflight against the reviewed image with an unused attempt
+number. Keep the same environment and arguments for the separate
+[live launch](#run-only-with-the-guest-slot-free).
+
+```sh
+umask 077
+export IFW_MENU_PACKAGE_ROOT="${IFW_MENU_PACKAGE_ROOT:?}"
+qa=tools/rust-qa/prototype/flatpak/menu-guest
+revision=20c5c34db724969e0a8f744ecb28a091fcebbca8
+medium=media-08
+media_sha256=1ef7a6eb98e948252ae89e63c2353bf970f47bb059f9300e53faef7a54de865e
+python3 -IB "$qa/run.py" --fedora-cloud --medium "$medium" --media-sha256 "$media_sha256" \
+  --revision "$revision" --attempt 1
+```
+
+Inspect `checks/menu-guest-prepare-01/preflight-01/prepared.json` and
+`inputs.sha256` under the private root. A preflight leaves `verified`
+false. Only the live run can establish refresh in the same Shell.
 
 ## Check GNOME startup in a private namespace
 
