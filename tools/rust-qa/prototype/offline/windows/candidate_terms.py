@@ -22,7 +22,7 @@ import candidate_project as project
 from candidate_project import require
 
 
-def microsoft(records, cache, upstream):
+def microsoft(records, cache, upstream, sources=None):
     require(imports.inputs.sha(upstream) == imports.UPSTREAM, 'Different windows-rs archive')
     reference = imports.references(upstream)
     libraries = {}
@@ -42,8 +42,25 @@ def microsoft(records, cache, upstream):
                 require(item.isfile() and item.name != path and path not in files, 'Unexpected import member')
                 files[path] = archive.extractfile(item).read()
         libraries[target] = imports.compare(target, files, reference)
-    return dict(libraries=libraries, notices={name: imports.sha(reference[name])
-                for name in ('license-mit', 'license-apache-2.0')})
+    report = dict(libraries=libraries, notices={name: imports.sha(reference[name])
+                  for name in ('license-mit', 'license-apache-2.0')})
+    if sources is not None:
+        report['sourceTarSha256'] = select_sources(libraries, upstream, reference, sources)
+    return report
+
+
+def select_sources(libraries, upstream, reference, output):
+    """Reuse the reviewed GNU LLVM rebuild without requiring a historical Windows kit."""
+    require(set(libraries) == set(imports.TARGETS) and
+            all(libraries[target] == value for target, value in imports.EXPECTED.items()),
+            'Different candidate import libraries')
+    with tempfile.TemporaryDirectory() as work:
+        bundle = imports.selection(upstream.resolve(), reference, Path(work))
+        data = bundle.read_bytes()
+        require(imports.sha(data) == imports.SELECTION, 'Changed import source selection')
+        with output.open('xb') as stream:
+            stream.write(data)
+    return imports.SELECTION
 
 
 def tree(revision):
@@ -128,13 +145,15 @@ def main():
     parser.add_argument('revision')
     for name in ('early', 'downloads', 'windows_rs', 'wix'):
         parser.add_argument(name, type=Path)
+    parser.add_argument('--import-sources', type=Path, help='New private source TAR for recipient_imports.py rebuild')
     args = parser.parse_args()
     revision = args.revision
     records = project.inspect(args.early, revision)
     with tempfile.TemporaryDirectory() as tmp:
         project.check_pack(args.early / 'project.pack', revision, Path(tmp) / 'restored')
     report = dict(revision=revision, project=compare(tree(revision), wix_inputs(args.wix)),
-                  windowsRs=microsoft(records, args.downloads, args.windows_rs), distributionApproved=False)
+                  windowsRs=microsoft(records, args.downloads, args.windows_rs, args.import_sources),
+                  distributionApproved=False)
     print(json.dumps(report, indent=2, sort_keys=True))
 
 

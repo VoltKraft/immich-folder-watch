@@ -4,6 +4,7 @@ import lzma
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import zlib
 
 import candidate_terms as terms
@@ -56,3 +57,25 @@ class CandidateTerms(unittest.TestCase):
             archive.write_bytes(b'changed')
             with self.assertRaisesRegex(ValueError, 'windows-rs archive'):
                 terms.microsoft({}, Path(tmp), archive)
+
+    def test_import_sources_require_all_targets_and_the_regeneration_pins(self):
+        imports = terms.imports
+        pins = dict.fromkeys(imports.TARGETS, 'checked') | imports.EXPECTED
+        with tempfile.TemporaryDirectory() as tmp, patch.object(imports, 'selection') as select:
+            area = Path(tmp)
+            out = area / 'new.tar'
+            for bad in (imports.EXPECTED, pins | {'x86_64_gnullvm': 'different'}):
+                with self.assertRaisesRegex(ValueError, 'candidate import'):
+                    terms.select_sources(bad, area, {}, out)
+            select.assert_not_called()
+            select.return_value = area / 'trial'
+            select.return_value.write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError, 'source selection'):
+                terms.select_sources(pins, area, {}, out)
+            self.assertFalse(out.exists())
+            with patch.object(imports, 'SELECTION', imports.sha(b'checked')):
+                select.return_value.write_bytes(b'checked')
+                digest = terms.select_sources(pins, area, {}, out)
+                self.assertEqual(imports.sha(out.read_bytes()), digest)
+                with self.assertRaises(FileExistsError):
+                    terms.select_sources(pins, area, {}, out)
