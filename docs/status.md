@@ -15,7 +15,10 @@ Independent review found two missed `uploadNew` edits. Before the fix,
 the new tests recorded an old upload as current after an in-place edit
 and kept reporting an exhausted failure after a live replacement.
 A third control missed a rename when reopening without a final scan.
-All six [resume tests](rust/recovery-9694c2ee.md#two-data-integrity-regressions)
+A two-folder test at `8e4acc56` then reproduced a scan abort when a
+root disappeared during the server reply. The worker now reports the
+source error and saves the other folder's successful transfer.
+All seven [resume tests](rust/recovery-9694c2ee.md#two-data-integrity-regressions)
 now pass on Linux. Formatting and Clippy passed. The host exhausted
 its inotify quota in five tests. All 46 safe-fs unit and 32 handle
 tests passed with the same binaries on isolated UID 65532.

@@ -1527,6 +1527,63 @@ async fn resumed_upload_defers_the_later_baseline_check_without_queuing_it_for_u
 
 #[cfg(target_os = "linux")]
 #[tokio::test]
+async fn resumed_upload_keeps_the_other_source_when_a_reply_loses_its_root() {
+    let fixture = Fixture::new();
+    let profile = fixture.0.join("profile");
+    let media = fixture.0.join("media");
+    let moved = fixture.0.join("moved");
+    let other = fixture.0.join("other");
+    fs::create_dir(&other).unwrap();
+    let (mut worker, storage) = fixture.start_config(
+        "immich: {serverApiUrl: 'https://synthetic.invalid/api', apiKey: synthetic-worker}
+watch:
+  sources:
+    - {path: ../media, syncMode: uploadNew, extensions: [jpg]}
+    - {path: ../other, syncMode: uploadNew, extensions: [jpg]}
+",
+        1,
+    );
+    worker
+        .resume_uploads(Directory::open_root(&profile).unwrap(), &profile, &[51; 32])
+        .unwrap();
+    worker.oldest_first = true;
+    worker.batch = 2;
+    let server = Server::default();
+    worker.scan_with(&server).await.unwrap();
+    write_upload_at(&media.join("held.jpg"), b"sent", 1_600_000_000);
+    write_upload_at(&other.join("other.jpg"), b"other", 1_600_000_001);
+    worker.scan_with(&server).await.unwrap();
+    let original = worker.pending_uploads.as_ref().unwrap().entries.clone();
+    assert_eq!(original.len(), 2);
+    server.on_upload.replace(Some(Box::new(move || {
+        write_upload_at(&media.join("held.jpg"), b"edit", 1_600_000_000);
+        fs::rename(media, moved).unwrap();
+    })));
+    advance(&mut worker);
+    let report = worker.scan_with(&server).await.unwrap();
+    assert_eq!((report.uploaded, report.failed), (1, 1));
+    assert!(report.errors[0].contains("held.jpg"));
+    assert_eq!(
+        *server.uploads.borrow(),
+        [b"sent".to_vec(), b"other".to_vec()]
+    );
+    assert!(fixture.mapping(&worker, "held.jpg").is_none());
+    let saved = pending::Journal::open(
+        Directory::open_root(&profile).unwrap(),
+        &profile,
+        &[51; 32],
+        &worker.account,
+    )
+    .unwrap()
+    .entries;
+    assert_eq!(saved.len(), 1);
+    let (key, stamp) = saved.first_key_value().unwrap();
+    assert_eq!(original.get(key), Some(stamp));
+    storage.shutdown().unwrap();
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
 async fn resumed_upload_detects_an_in_place_edit_while_waiting_for_the_reply() {
     if restart_ran_in_child() {
         return;

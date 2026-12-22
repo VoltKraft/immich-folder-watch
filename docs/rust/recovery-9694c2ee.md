@@ -63,8 +63,11 @@ python3 -B "$qa/editor_disconnect.py" "$out/development/immich-folder-watch-work
 ```
 
 Expect seven stopped database tests. After the December 22 upload fix
-expect six resume tests on Linux and five on Windows. The extra Linux
-test edits the open upload while the server replies. Compare the next
+expect seven resume tests on Linux and five on Windows. On Linux,
+rename one root during the server reply and edit the file through the
+detached directory. Check that the watcher reports the error and still
+saves the other source's transfer. In the other Linux test, edit the
+open upload while the server replies. Compare the next
 scan, Stop, and reopening without a final inventory after an in-place
 edit, atomic rename, size change or album refusal. Only the current
 bytes may receive the new mapping. On both targets exhaust the retry

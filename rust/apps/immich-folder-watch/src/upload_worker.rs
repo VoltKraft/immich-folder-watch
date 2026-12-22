@@ -1297,14 +1297,27 @@ impl UploadWorker {
                         if let Some(root) = &source.root
                             && let Ok(current) = source.pending_stamp(root, &candidate.relative)
                             && current != *expected
-                            && source.check_root(root)?
                         {
-                            journal.remember(*key, current)?;
-                            if let Err(error) = &result {
-                                report
-                                    .error(&source.path.join(&candidate.relative), &error.message);
-                                error_message.clone_from(&report.sync_error);
-                                result = Ok(Outcome::ChangedAfterUpload);
+                            // A detached source must not prevent other sources from
+                            // checkpointing their results at the end of this pass.
+                            match source.check_root(root) {
+                                Ok(true) => {
+                                    journal.remember(*key, current)?;
+                                    if let Err(error) = &result {
+                                        report.error(
+                                            &source.path.join(&candidate.relative),
+                                            &error.message,
+                                        );
+                                        error_message.clone_from(&report.sync_error);
+                                        result = Ok(Outcome::ChangedAfterUpload);
+                                    }
+                                }
+                                Ok(false) => {
+                                    result = Err(reconcile::problem(
+                                        "configured watch root changed identity",
+                                    ))
+                                }
+                                Err(error) => result = Err(error.into()),
                             }
                         }
                     }
