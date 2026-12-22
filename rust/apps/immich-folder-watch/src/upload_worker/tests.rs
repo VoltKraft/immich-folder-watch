@@ -1590,7 +1590,12 @@ async fn resumed_upload_detects_an_in_place_edit_while_waiting_for_the_reply() {
     }
     for next in [
         AfterReply::Scan,
-        AfterReply::Stop,
+        AfterReply::Stop {
+            baseline_first: false,
+        },
+        AfterReply::Stop {
+            baseline_first: true,
+        },
         AfterReply::Reopen,
         AfterReply::ReopenAfterRename,
         AfterReply::ReopenAfterResize,
@@ -1604,7 +1609,7 @@ async fn resumed_upload_detects_an_in_place_edit_while_waiting_for_the_reply() {
 #[derive(Clone, Copy)]
 enum AfterReply {
     Scan,
-    Stop,
+    Stop { baseline_first: bool },
     Reopen,
     ReopenAfterRename,
     ReopenAfterResize,
@@ -1651,6 +1656,14 @@ async fn resumed_upload_replacement(when: ReplacementTime) {
     // A changed transfer pauses the rest of the batch, including any unchecked
     // baseline. Order the two candidates explicitly instead of relying on readdir.
     let offline_time = match when {
+        #[cfg(target_os = "linux")]
+        ReplacementTime::DuringTransfer(AfterReply::Stop { baseline_first }) => {
+            if baseline_first {
+                modified - 1
+            } else {
+                modified + 1
+            }
+        }
         ReplacementTime::BeforeTransfer {
             baseline_first: true,
         } => modified - 1,
@@ -1717,7 +1730,10 @@ async fn resumed_upload_replacement(when: ReplacementTime) {
         #[cfg(target_os = "linux")]
         ReplacementTime::DuringTransfer(next) => {
             let signal = worker.stop_signal();
-            let stop = matches!(next, AfterReply::Stop);
+            let stop = matches!(next, AfterReply::Stop { .. });
+            if stop {
+                worker.oldest_first = true;
+            }
             let refused = matches!(next, AfterReply::ReopenAfterRefusal);
             if refused {
                 server.refuse_album.set(Some("Test"));
@@ -1735,9 +1751,16 @@ async fn resumed_upload_replacement(when: ReplacementTime) {
             advance(&mut worker);
             let report = worker.scan_with(&server).await.unwrap();
             assert_eq!(server.uploads.take(), [b"AAAA".to_vec()]);
+            // Stop leaves a later baseline check pending alongside the live edit.
+            let deferred = if let AfterReply::Stop { baseline_first } = next {
+                assert_eq!(report.unchanged, usize::from(baseline_first));
+                !baseline_first
+            } else {
+                false
+            };
             assert_eq!(
                 (report.uploaded, report.failed, report.pending),
-                (0, usize::from(refused), 1)
+                (0, usize::from(refused), 1 + usize::from(deferred))
             );
             server.refuse_album.set(None);
             assert!(fixture.mapping(&worker, "live.jpg").is_none());

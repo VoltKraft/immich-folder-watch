@@ -11,6 +11,12 @@ uploads disabled. The operator confirmed the local Server 2025 VM and
 planned Microsoft build tools for the trials. Historical grants and
 actual recipient access remain separate.
 
+The [private builds and native results at 20c5c34d](rust/local-20c5c34d.md)
+include byte-identical Linux x64 package rebuilds and a held-response
+regression against the earlier worker. The Linux native job exposed an
+order-dependent test expectation. Both stop orders now pass locally.
+Windows CodeQL passed. Linux still reports two Digest findings.
+
 Independent review found two missed `uploadNew` edits. Before the fix,
 the new tests recorded an old upload as current after an in-place edit
 and kept reporting an exhausted failure after a live replacement.
@@ -23,8 +29,8 @@ now pass on Linux. Formatting and Clippy passed. The host exhausted
 its inotify quota in five tests. All 46 safe-fs unit and 32 handle
 tests passed with the same binaries on isolated UID 65532.
 
-The [next checks](rust/recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence)
-require a new product revision, private builds and native comparisons.
+The [remaining checks](rust/recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence)
+include native Windows MSI builds, desktop comparisons and recipient evidence.
 Keep earlier packages as controls only. No release candidate yet.
 
 After `5ac4e1d1` the local Linux build passed all 98 application

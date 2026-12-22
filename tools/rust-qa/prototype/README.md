@@ -555,6 +555,14 @@ check a live same-size replacement with restored modification time at
 inventory, on another stop and while another transfer is active. Keep
 the offline replacement control separate.
 
+On Linux run `python3 -IB tools/rust-qa/prototype/upload_new_held_reply.py PACKAGE/immich-folder-watch-worker`
+with the extracted worker and its adjacent `REVISION.txt` in a private
+loopback session. The peer holds the first successful upload response
+while the observer edits or replaces the file, preserves its size and
+modification time and requests Stop. Require no stale mapping at exit,
+the new bytes and their matching asset ID on the first scan after
+restart and no further upload on the second scan.
+
 To check pending `uploadNew` work, run the [normal stop and restart trial](upload_new_stop.py)
 with the extracted worker path. It observes four new files in a running watch,
 requests Stop after the first attempted transfer and counts the original bytes

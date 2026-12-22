@@ -8,6 +8,10 @@ This record owns the evidence matrix. A planned test, compiled artifact or exist
 C# test name does not establish a Rust/native pass. Only synthetic isolated data
 is permitted. The C# oracle is development tooling, never a candidate runtime.
 
+For the [private trials at 20c5c34d](local-20c5c34d.md), keep the Linux
+replay, Windows portable builds and native installation results separate.
+The release matrix is incomplete.
+
 For RI-AC09 check the [retained Windows notices](wix-candidate-rebuild.md#verify-the-retained-windows-notices)
 against the WiX inputs. The offline file comparison and managed Linux
 rehearsal passed at `d806e0b2`. Include the [later Windows jobs](operator-inventory.md#later-windows-assessment-jobs)
@@ -4113,6 +4117,17 @@ original report is
 [Windows x64 compiler archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896577).
 
 #### Linux Digest proxy findings
+
+At [20c5c34d](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51096082563)
+both targets completed 40 queries and matched 252 source hashes each.
+The [Windows report](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51096082563/artifacts/17563208075)
+passed with zero alerts. The [Linux report](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51096082563/artifacts/17564177486)
+failed on `rust/weak-sensitive-data-hashing` in `digest_proxy.rs` lines
+28 and 29. The SARIF SHA-256 values were
+`7b0801e3c1fc3b1df58cc8020cfc4738e8424d1d29e1a36418c89ce5ca1bf181`
+on Windows and
+`802c2a753bec9ec3de44d81f3602b984e742b7b7f7cd1c166ca4aa928003a120`
+on Linux. Keep the compatibility decision and both findings visible.
 
 At [c4612411](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49088325437)
 the [Windows report](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49088325437/artifacts/16666097871)

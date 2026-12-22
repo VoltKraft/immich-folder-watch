@@ -686,6 +686,9 @@ with the previous worker to verify a saved queue across reordered filters, an
 album changed and restored before restart, and a replaced original. For a
 legacy queue left behind by a previously selected account or source, use
 [`--legacy-scope-from`](tools/rust-qa/prototype/upload_new_legacy_scope.py).
+On Linux [hold the first successful upload response](tools/rust-qa/prototype/upload_new_held_reply.py)
+while editing or replacing the file. Check the original bytes at the
+peer, the saved mapping after restart and the second scan.
 If the desktop account cannot register the 16 native watches, run
 the [isolated GNOME inventory](tools/rust-qa/prototype/gnome-inventory-uid.md)
 and verify the seventeenth source across Stop and two starts.
