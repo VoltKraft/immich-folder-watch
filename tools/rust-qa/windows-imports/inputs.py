@@ -104,6 +104,19 @@ def target_std(target, work, selected, acquire):
     return work / "sysroot", {"archiveSha256": pin["sha256"], "files": count}
 
 
+def source_path(name):
+    return name in PINNED or re.fullmatch(
+        r"crates/(?:targets/baseline/[\w.-]+\.c|libs/metadata/src/[\w]+\.rs)", name, re.ASCII
+    ) is not None
+
+
+def write_source_manifest(root, digests):
+    record = manifest(digests)
+    if len(digests) != 396 or hashlib.sha256(record).hexdigest() != SOURCE_DIGEST:
+        raise ValueError("Upstream metadata, reader, generator, baselines or notices changed")
+    (root / "source-sha256.txt").write_bytes(record)
+
+
 def upstream(root, acquire, filtered):
     package = filtered or (BASE / "input/windows-rs-db06b51.tar.gz")
     if filtered is not None and sha(filtered) != SOURCE_TAR:
@@ -117,10 +130,7 @@ def upstream(root, acquire, filtered):
             if not item.name.startswith(prefix):
                 continue
             name = item.name[len(prefix):]
-            if name not in PINNED and not re.fullmatch(
-                r"crates/(?:targets/baseline/[\w.-]+\.c|libs/metadata/src/[\w]+\.rs)", name,
-                re.ASCII,
-            ):
+            if not source_path(name):
                 continue
             if not item.isfile() or name in digests or item.size > 32 * 1024 * 1024:
                 raise ValueError(f"Unexpected upstream member {name!r}")
@@ -129,10 +139,7 @@ def upstream(root, acquire, filtered):
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(data)
             digests[name] = hashlib.sha256(data).hexdigest()
-    record = manifest(digests)
-    if len(digests) != 396 or hashlib.sha256(record).hexdigest() != SOURCE_DIGEST:
-        raise ValueError("Upstream metadata, reader, generator, baselines or notices changed")
-    (root / "source-sha256.txt").write_bytes(record)
+    write_source_manifest(root, digests)
     return {"revision": REVISION, "sourceFiles": len(digests), "sourceManifestSha256": SOURCE_DIGEST,
             "inputType": "filtered-tar" if filtered else "upstream-tarball", "inputSha256": sha(package)}
 
