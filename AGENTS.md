@@ -712,6 +712,12 @@ replacement, a previous mapping, continued watching and both controls.
 Use periodic and native watches on Linux and the
 [local NTFS trial](tools/rust-qa/windows-local/desktop-connection/README.md#edit-during-an-upload-mapping-commit)
 on Windows. Check request order and both scans after Stop.
+For [edits with a busy mapping or an overlapping album](tools/rust-qa/prototype/upload_new_mapping_edits.py)
+release the SQLite lock before and after Stop in separate trials.
+Check the edit before the refused file, the album asset ID on the
+first scan and no further upload on the second scan.
+After a rejected upload and a busy lookup, check that the original
+watcher transfers the edit before Stop.
 If the desktop account cannot register the 16 native watches, run
 the [isolated GNOME inventory](tools/rust-qa/prototype/gnome-inventory-uid.md)
 and verify the seventeenth source across Stop and two starts.

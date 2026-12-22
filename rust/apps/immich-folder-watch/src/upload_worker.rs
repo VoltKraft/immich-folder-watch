@@ -1110,6 +1110,7 @@ impl UploadWorker {
         claimed: &HashMap<PathBuf, usize>,
     ) -> io::Result<ScanReport> {
         let mut ready = Vec::new();
+        let mut edits = pending::Edits::default();
         let mut pause_batch = self.resume_batch_at.is_some_and(|due| Instant::now() < due);
         let mut inventoried = vec![false; self.sources.len()];
         let incomplete_sync = self
@@ -1139,7 +1140,7 @@ impl UploadWorker {
                 index,
                 &mut ready,
                 &mut report,
-                self.pending_uploads.as_mut(),
+                (self.pending_uploads.as_mut(), &mut edits),
                 self.cleanup_history.as_mut(),
             ) {
                 if error.kind() == io::ErrorKind::Interrupted
@@ -1206,7 +1207,9 @@ impl UploadWorker {
         });
         let mut transfers = 0;
         let flush_uploads = self.can_flush_uploads(&mut ready);
-        let mut mappings_reusable = true;
+        // Even a peer with the same album as the old row must see the
+        // replacement asset before its observation is marked complete.
+        let mut mappings_reusable = edits.is_empty();
         let mut queued_after_flush = false;
         let candidates = ready.len();
         let continuation = self.continued_upload.take();
@@ -1219,10 +1222,18 @@ impl UploadWorker {
             total: processed.saturating_add(candidates),
         };
         let mut deferred = false;
+        let mut waiting_for_edit = 0;
         for (index, candidate) in ready.into_iter().enumerate() {
             if self.stop_requested.load(Ordering::Acquire) {
                 report.pending += candidates - index;
                 break;
+            }
+            // All sources sharing an unresolved edit must pin the old
+            // mapping before any one of them can commit a replacement.
+            if edits.unresolved(&self.sources[candidate.source], &candidate.relative) {
+                report.pending += 1;
+                deferred = true;
+                continue;
             }
             if pause_batch || transfers >= self.batch {
                 if self.batch_window.is_some() && flush_uploads && !queued_after_flush {
@@ -1241,6 +1252,16 @@ impl UploadWorker {
                 })
                 .transpose();
             let selected = target.as_ref().ok().and_then(Option::as_ref);
+            if let Some(t) = selected
+                && !t.delete_after
+                && let Some(entry) = t.matching(&candidate)
+                && edits.protects(entry)
+            {
+                // Leave this observation ready. Its album belongs to the new
+                // asset, even if the source is still on its startup baseline.
+                waiting_for_edit += 1;
+                continue;
+            }
             if !flush_uploads && selected.is_some_and(|t| candidate.needs_upload_batch(t, self)) {
                 self.retain_upload_place(&candidate)?;
                 report.pending += 1;
@@ -1254,10 +1275,9 @@ impl UploadWorker {
                             && t.matching(&candidate)
                                 .is_some_and(|entry| entry.direction == TransferDirection::Upload)
                     }));
-            let prior_transfer = candidate.pending_stamp.and_then(|_| {
-                selected
-                    .and_then(|t| t.existing.as_ref())
-                    .map(pending::transfer)
+            let prior_transfer = candidate.pending_stamp.and_then(|_| match &target {
+                Err(_) => Some(pending::UNRESOLVED),
+                Ok(t) => t.as_ref()?.existing.as_ref().map(pending::transfer),
             });
             let source = &mut self.sources[candidate.source];
             let progress = CandidateProgress {
@@ -1304,6 +1324,7 @@ impl UploadWorker {
                                     &candidate.relative,
                                     *key,
                                     current,
+                                    &mut report,
                                 )?;
                                 journal.save()?;
                                 revisit_after_commit = true;
@@ -1365,6 +1386,15 @@ impl UploadWorker {
                     }
                     _ => {}
                 }
+            }
+            if let Some((key, _)) = candidate.pending_stamp
+                && let Some(prior) = self
+                    .pending_uploads
+                    .as_ref()
+                    .and_then(|j| j.superseded(&key))
+            {
+                edits.track(source, &candidate.relative, prior);
+                mappings_reusable = false;
             }
             if !matches!(result, Ok(Outcome::ChangedBeforeUpload(..))) {
                 operation.processed = operation.processed.saturating_add(1);
@@ -1481,6 +1511,14 @@ impl UploadWorker {
                 report.pending += 1;
             }
         }
+        // A failed owner already reports the reason. Do not keep a manual
+        // scan spinning solely on a dependent album assignment.
+        if report.uploaded != 0 || report.pending != 0 {
+            report.pending += waiting_for_edit;
+            deferred |= waiting_for_edit != 0;
+        } else {
+            operation.total = operation.total.saturating_sub(waiting_for_edit);
+        }
         if candidates != 0 && show_upload {
             self.last_operation = Some(operation);
             if let Some(error) = &error_message {
@@ -1578,7 +1616,7 @@ impl Source {
         index: usize,
         ready: &mut Vec<Candidate>,
         report: &mut ScanReport,
-        journal: Option<&mut pending::Journal>,
+        (journal, edits): (Option<&mut pending::Journal>, &mut pending::Edits),
         cleanup_history: Option<&mut cleanup::History>,
     ) -> io::Result<()> {
         let root = self.held_root()?;
@@ -1662,9 +1700,8 @@ impl Source {
                         && let (Some(journal), Some(key)) = (journal.as_deref_mut(), key)
                     {
                         match self.pending_stamp(&root, &relative) {
-                            Ok(stamp) => {
-                                self.observe_upload(storage, journal, &relative, key, stamp)?
-                            }
+                            Ok(stamp) => self
+                                .observe_upload(storage, journal, &relative, key, stamp, report)?,
                             Err(e) => report.error(
                                 &self.path.join(&relative),
                                 &format!("could not preserve pending upload for restart: {e}"),
@@ -1729,6 +1766,13 @@ impl Source {
                 && (!baseline_only || saved.is_some())
             {
                 match self.pending_stamp(&root, &relative) {
+                    Ok(current)
+                        if saved == Some(current)
+                            && journal.superseded(&key) == Some(pending::UNRESOLVED) =>
+                    {
+                        baseline_only = false;
+                        self.record_edit(storage, journal, &relative, key, current, report)?;
+                    }
                     Ok(current) if baseline_only => {
                         // Only the exact saved version can leave the startup baseline.
                         // Once admitted, edits during this watch belong to the live queue,
@@ -1742,7 +1786,7 @@ impl Source {
                     Ok(current) => {
                         // A same-size edit with restored mtime must also settle again.
                         changed |= waiting && saved.is_some_and(|stamp| stamp != current);
-                        self.observe_upload(storage, journal, &relative, key, current)?;
+                        self.observe_upload(storage, journal, &relative, key, current, report)?;
                     }
                     Err(e) => {
                         report.error(
@@ -1761,6 +1805,10 @@ impl Source {
                         }
                     }
                 }
+            }
+            let superseded = key.and_then(|k| journal.as_ref()?.superseded(&k));
+            if let Some(prior) = superseded {
+                edits.track(self, &relative, prior);
             }
             let observed = self
                 .files
@@ -1841,7 +1889,7 @@ impl Source {
                 baseline_only,
                 cleanup_due,
                 pending_stamp: key.and_then(|k| journal.as_ref()?.entries.get(&k).map(|s| (k, *s))),
-                superseded: key.and_then(|k| journal.as_ref()?.superseded(&k)),
+                superseded,
             });
         }
         if self.upload_new && !self.baseline_changes.finish_initial() {

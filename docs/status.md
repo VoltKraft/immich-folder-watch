@@ -11,6 +11,12 @@ uploads disabled. The operator confirmed the local Server 2025 VM and
 planned Microsoft build tools for the trials. Historical grants and
 actual recipient access remain separate.
 
+Exclude `38ed921d` after [three lost edits](rust/local-38ed921d.md#lost-edits-while-reading-or-reassigning-a-mapping)
+with a locked database or an overlapping album source. Periodic
+and native Linux checks reproduced all three. The first debug
+correction passed both sets and the combined controls. Repeat with
+fresh packages on Linux x64 and the offline Windows x64 VM.
+
 Exclude `107e3955` after four [edits during SQLite commit](rust/local-20c5c34d.md#edits-during-the-mapping-commit)
 remained local while the saved mapping still identified the prior
 upload. The corrected debug worker passed all six cases with both
@@ -23,8 +29,8 @@ selection at the [observer checkpoint](https://github.com/VoltKraft/immich-folde
 Linux CodeQL still fails on Digest. The new Linux x64 worker passed
 both commit and restart comparisons. The private GNOME trials include
 the installed update and rollback, accessibility and graphics recovery.
-Repeat live menu refresh and both login trials in the guest. Keep
-the earlier MSI rehearsal separate from the corrected pair.
+Repeat live menu refresh and both login trials in the guest with
+the next package set. Keep earlier MSI rehearsals separate.
 
 Exclude `20c5c34d` from release consideration. Five of the six new
 [edit and restart trials](../tools/rust-qa/prototype/upload_new_held_edits.py)

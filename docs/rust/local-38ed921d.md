@@ -66,6 +66,20 @@ worker only sent the second file on restart. A separate control still
 missed an edit made **after** the success report when both size and
 modification time were restored. The local edit survived.
 
+### Clean Linux reconstruction
+
+A second Ubuntu x64 build reproduced 12 outputs and 15 profile files.
+The portable programs, TAR, Flatpak and receipts matched byte for byte.
+Both offline import and audit passed. A separate relink with a changed
+Plasma XML file retained the test marker in the editor and Job Notebook.
+The compiler comparison covered 290 and 286 units respectively.
+
+| Private record | SHA-256 |
+| --- | --- |
+| Comparison | `54a28066224c615fa5cf166cf85157579a2e23ca586f3e8424ecae77216cb729` |
+| Offline audit | `af620b6e48c59a23723922bf92fdb01c6f56086e2b33fcee5effe90b238a8dd9` |
+| Relink | `6d612dd947e3116d799f15c4e52afdfc986e593ddfa3788dbd7afad3ac29d1fa` |
+
 ## Windows x64 portable inputs
 
 Both offline Linux runs of the ZIP assembler produced the same bytes.
@@ -185,6 +199,112 @@ tools (14).
 | Live menu | `f42e55798912330243970fdece8c7f122bac954e7a1d70e0b09476935c6b7687` |
 | Login | `aa1c5675b22b2b1f1343a19255b606210f29810fe7c02c7f595ae42faead707d` |
 | Logout during upload | `67208282a4fa89fca9affdd3f55124281bd73a2ad4f5f806c1c6a8730ab19b7a` |
+
+### Signed profile handover and transfer history
+
+The [local helper procedure](../../tools/rust-qa/prototype/flatpak/README.md#authorize-an-installed-x64-successor)
+used separate private helper and observer trees. The initial format
+check missed the Rust workspace configuration. The first helper build
+lacked its generated GUI inputs. With those restored, 79 Rust tests
+and 62 observer tests passed. The Ubuntu helper SHA-256 was
+`b4ccab4280522494cfe4504022a944d3278aa6b729c961d32d68907068b9be66`.
+No private helper pin was added to the application.
+
+The signed .NET 3.0.4 desktop handed over to the installed Rust
+package and resumed the profile again. Both independent receipt
+checks passed. The direct transition recorded three uploads and
+the update through `e2845a6c` recorded four.
+
+| Local report | SHA-256 |
+| --- | --- |
+| Direct | `5c39e4665473c0b9b2f26c824fe2ddc730c1d7a2aadb9ebf59c9c1348ca0ccfa` |
+| Installed update | `46848baf2b5e59db435d024b5781461e7ec94bd127f5beb37815093e054878f0` |
+| [Login after two imports](../../tools/rust-qa/prototype/flatpak/retired-portal.md) | `2cddb011c7d4702af791524d4d2321386f7323ac194b622e4e5d80ce4b9fc8e8` |
+
+Both installed writer cases, Undo and four history checks passed,
+including interrupted saves for upload and bidirectional sources.
+On the portable desktop, first launch, interrupted setup, HTTPS,
+video and the three folder modes passed against isolated Immich.
+The offline membership change, interruption before the recovery
+move and both rollback journal cases passed. All five Quit, restart
+and tray restoration checks passed. The initial large upload command
+sent a desktop flag to the separate account launcher. The corrected
+desktop run passed, as did the separate final inventory check.
+
+The [historical comparisons](acceptance.md) used closed copies and
+loopback peers. All 99 worker and database cases and 16 GNOME cases
+passed, alongside 24 historical controls. Each .NET reader checked
+320,000 mappings in 40 batches. The next row was 320,001. Input checks
+covered 223 reader files and 416 signed OSTree objects. The verification
+record SHA-256 is `b6bdb73b23bf210d527a6a028c1347f525c768a030f93764a0f52a08b8f777e2`.
+
+The GNOME index covers 120 reports across the portable and installed
+trials and preserves four unsuccessful attempts. Its SHA-256 is
+`ea3dc4d80b1d84088d7bb29cc0747d3cdeaedfea1d9feaee7d96bbc6799b41bf`.
+The installed notification repeat took 300.614 seconds. The login
+portal returned one denial and two approvals. Switching servers made
+no connection before the replacement key and uploaded one original
+after the key was entered.
+
+## Three package notice inventories
+
+The [notice comparison](../../tools/rust-qa/prototype/offline/notice-inventory.md)
+covered Linux x64 and both Windows targets. The two source kits,
+six Cargo lists, 26 duplicate warnings and 140 parent requirements
+were checked separately. Both Windows workers and editors matched
+after relinking. Each Windows architecture had 96 runtime receipts.
+The [SPDX comparison](rw02-combined-notices.md) checked 1,224
+relationships. The 269 open Cargo records still need license review.
+
+| Private comparison | SHA-256 |
+| --- | --- |
+| 21 records for three targets | `16bc1ab54d83c5069dedd64db46272382803ea820ce47d073705ee00f5a331d7` |
+| SPDX | `b9ef1016e1b0bac57c5b400137cfead18be034ca2fbd39e80d5bfa2839f90fcc` |
+| Four additional Microsoft import comparisons | `f5c90e5b34d3343b95a53d4414cc3393b74afefa374342bea827dd201457cb20` |
+
+## Lost edits while reading or reassigning a mapping
+
+Exclude `38ed921d`. The first three [regression cases](../../tools/rust-qa/prototype/upload_new_mapping_edits.py)
+failed under both periodic and native Linux observation. After an
+earlier upload, the edited file had the same length and modification
+time as the original. The local bytes survived all three cases.
+
+* With a second upload refused and the SQLite lookup blocked, Stop
+  succeeded. Only the refused file reached the server on restart.
+  Holding the lock through Stop produced the same result.
+* Adding an overlapping source with album A before the original
+  source advanced the old mapping's synchronization time. Both scans
+  assigned the old asset to A. Neither uploaded the edit.
+
+Removing the lock or placing the new source last restored the upload.
+The first corrected debug worker retained an unresolved previous
+mapping until a successful lookup and deferred the album assignment.
+The lock cases uploaded the edit and then the refused file. The album
+case uploaded the edit once and assigned only its new ID. All second
+scans uploaded nothing. The two combined controls also passed.
+
+| Worker | Periodic report SHA-256 | Native report SHA-256 |
+| --- | --- | --- |
+| `38ed921d` | `942abce67f285b7e8aac62ccce0ff47af5e4c28466bce20a5fe0db93a0bd22ae` | `dc6c5713461da3928505bc339880337e5990ff8143d27bb80e0daf7f6c4b48c4` |
+| Debug `52a7eb7b` | `c98a527800200939293fdf464b67d561c6830da99cfae688dd5ebefaba5e7fdf` | `de194060b5cd109bd95ceee1538de683f7f785e07bc0c36e07965013a57d7e79` |
+
+The additional `rejected-live` case exposed a stall in debug build
+`52a7eb7b`. After a refusal and a busy lookup, three reports still
+showed the exhausted attempt. Only restarting sent the edit. The
+next correction finished admitting the edit and retried the lookup
+during inventory before any source could replace the old row.
+Debug build `b3bf551a` passed all four cases under both Linux watch
+conditions. The edit reached the peer in the original watcher and
+neither restart uploaded it again. The verification manifest SHA-256
+is `d55e2a3eda26e51afeaf6358d092cf857a97e1b48751618f35df5611718c5f0c`.
+
+The worker tests also covered two unresolved sources, assignment
+from an overlapping upload-all source, a batch deadline with an
+already matching album and the completed two-item counter. All
+254 application tests selected by the default Cargo run passed
+with a private runtime directory. Four TLS cases require their
+separate fixture. The first run under a temporary directory failed
+four legacy socket tests on directory trust or socket permissions.
 
 ## Outstanding checks
 

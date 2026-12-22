@@ -582,6 +582,19 @@ the second response is outstanding. Check the exact bytes, transfer IDs
 and request counts after restart with an edited, committed or remapped
 first file. The second scan must send no additional bytes.
 
+Run `python3 -IB tools/rust-qa/prototype/upload_new_mapping_edits.py PACKAGE/immich-folder-watch-worker`
+under periodic and native Linux observation. In `locked` and
+`locked-stop` check both the HTTP refusal and the SQLite busy error.
+Release the writer lock before Stop in the first case and after exit
+in the second. The first scan must upload the edit before the refused
+file. In `album` insert a source with album A before the saved source.
+Check that the first scan assigns only the new ID. In all three
+cases compare the local bytes and the saved IDs after a second start.
+For `rejected-live`, exhaust the first attempt and hold SQLite
+exclusively during the next edit. Require the original watcher to
+upload the edit once after the lock is released. Neither restart
+should send the file again.
+
 To check pending `uploadNew` work, run the [normal stop and restart trial](upload_new_stop.py)
 with the extracted worker path. It observes four new files in a running watch,
 requests Stop after the first attempted transfer and counts the original bytes

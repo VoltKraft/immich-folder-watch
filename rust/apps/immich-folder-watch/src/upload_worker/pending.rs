@@ -12,6 +12,9 @@ use std::{
 };
 
 pub(super) type Token = [u8; 32];
+// A busy mapping lookup cannot establish that no previous upload exists.
+// Resolve this companion before issuing the next request for the edit.
+pub(super) const UNRESOLVED: Token = [0; 32];
 pub(super) type Key = [u8; 88];
 const ROW: usize = 88 + 32;
 const MAGIC: &[u8; 8] = b"IFWNEW01";
@@ -58,6 +61,38 @@ pub(super) fn transfer(row: &ifw_persistence::SyncEntry) -> Token {
         .chain_update(row.asset_id.as_deref().unwrap_or_default())
         .finalize()
         .into()
+}
+
+// Index the transfers superseded during this inventory, including edits
+// still waiting for stability or retry. A second source can otherwise
+// change just the album, advancing the timestamp of the old transfer.
+// SQLite can retain a previous spelling of the name on Windows.
+#[derive(Default)]
+pub(super) struct Edits {
+    transfers: HashSet<Token>,
+    unresolved: HashSet<std::path::PathBuf>,
+}
+
+impl Edits {
+    pub(super) fn track(&mut self, source: &Source, relative: &Path, prior: Token) {
+        if prior == UNRESOLVED {
+            self.unresolved.insert(source.destination_key(relative));
+        } else {
+            self.transfers.insert(prior);
+        }
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.transfers.is_empty() && self.unresolved.is_empty()
+    }
+
+    pub(super) fn unresolved(&self, source: &Source, relative: &Path) -> bool {
+        !self.unresolved.is_empty() && self.unresolved.contains(&source.destination_key(relative))
+    }
+
+    pub(super) fn protects(&self, row: &ifw_persistence::SyncEntry) -> bool {
+        !self.transfers.is_empty() && self.transfers.contains(&transfer(row))
+    }
 }
 
 fn corrupt() -> io::Error {
@@ -282,6 +317,7 @@ impl Source {
         relative: &Path,
         key: Key,
         current: Token,
+        report: &mut ScanReport,
     ) -> io::Result<()> {
         // A live edit can also arrive between attempts, including after the
         // final refusal. An unchanged token might already have committed.
@@ -290,19 +326,41 @@ impl Source {
             .get(&key)
             .is_some_and(|saved| *saved != current)
         {
-            let name = relative
-                .to_str()
-                .ok_or_else(|| io::Error::other("invalid relative media path"))?;
-            let file = self
-                .mapping()?
-                .clone()
-                .file(name)
-                .map_err(io::Error::other)?;
-            let row = super::committed(storage.try_get_mapping(file, super::READ_ONE))?;
-            journal.remember_edit(key, current, row.as_ref().map(transfer))
+            self.record_edit(storage, journal, relative, key, current, report)
         } else {
             journal.remember(key, current)
         }
+    }
+
+    pub(super) fn record_edit(
+        &self,
+        storage: &super::StorageHandle,
+        journal: &mut Journal,
+        relative: &Path,
+        key: Key,
+        current: Token,
+        report: &mut ScanReport,
+    ) -> io::Result<()> {
+        let name = relative
+            .to_str()
+            .ok_or_else(|| io::Error::other("invalid relative media path"))?;
+        let file = self
+            .mapping()?
+            .clone()
+            .file(name)
+            .map_err(io::Error::other)?;
+        let row = match super::committed(storage.try_get_mapping(file, super::READ_ONE)) {
+            Ok(row) => row,
+            Err(error) => {
+                // Finish admitting the observed edit even if the lookup
+                // failed. Its new stamp must not leave the old attempt
+                // exhausted in memory while the watcher keeps running.
+                journal.remember_edit(key, current, Some(UNRESOLVED))?;
+                report.error(&self.path.join(relative), &error.to_string());
+                return Ok(());
+            }
+        };
+        journal.remember_edit(key, current, row.as_ref().map(transfer))
     }
 
     fn capture_stopping_uploads(
@@ -347,7 +405,8 @@ impl Source {
             ));
         }
         for (relative, key, stamp) in admissions {
-            if let Err(error) = self.observe_upload(storage, journal, &relative, key, stamp) {
+            if let Err(error) = self.observe_upload(storage, journal, &relative, key, stamp, report)
+            {
                 report.error(&self.path.join(relative), &error.to_string());
             }
         }

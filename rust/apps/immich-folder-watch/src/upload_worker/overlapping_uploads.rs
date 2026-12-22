@@ -142,7 +142,9 @@ impl Target {
                 // Cleanup retries always re-upload and verify the original
                 // before assignment, even when the version changed.
                 && ((self.delete_after && entry.direction == TransferDirection::Upload)
-                    || item.superseded.is_none_or(|old| pending::transfer(entry) != old))
+                    || item.superseded.is_none_or(|old| {
+                        old != pending::UNRESOLVED && pending::transfer(entry) != old
+                    }))
         })
     }
 

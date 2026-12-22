@@ -14,8 +14,9 @@ exclude `20c5c34d` from release consideration. For the
 Linux replay, Windows portable builds and native installation results separate.
 Four [edits during a mapping commit](local-20c5c34d.md#edits-during-the-mapping-commit)
 also exclude `107e3955`. All results below for this revision are historical.
-The [38ed921d package record](local-38ed921d.md) covers the current
-comparison. The packaged Linux x64 worker passed both sets of six
+The [38ed921d package record](local-38ed921d.md) is historical after
+[three more lost edits](local-38ed921d.md#lost-edits-while-reading-or-reassigning-a-mapping).
+The packaged Linux x64 worker passed both earlier sets of six
 cases with periodic and native inventory. Repeat them separately on
 NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource

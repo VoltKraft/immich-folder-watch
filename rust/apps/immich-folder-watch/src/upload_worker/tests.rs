@@ -1546,6 +1546,149 @@ async fn resumed_upload_distinguishes_a_rejected_edit_from_its_earlier_mapping()
 }
 
 #[tokio::test]
+async fn resumed_upload_precedes_an_overlapping_album_assignment() {
+    if restart_ran_in_child() {
+        return;
+    }
+    for (mode, batching) in [
+        ("uploadNew", false),
+        ("uploadAll", false),
+        ("uploadAll", true),
+    ] {
+        let fixture = Fixture::new();
+        let profile = fixture.0.join("profile");
+        let start = |sequence| {
+            let mut yaml = String::from(
+                "immich: {serverApiUrl: 'https://synthetic.invalid/api', apiKey: synthetic-worker}\nwatch:\n  sources:\n",
+            );
+            if sequence > 1 {
+                yaml.push_str(&format!("    - {{path: ../media, syncMode: {mode}, albumName: Other, extensions: [jpg]}}\n"));
+            }
+            yaml.push_str("    - {path: ../media, syncMode: uploadNew, extensions: [jpg]}\n");
+            if sequence == 1 && batching {
+                yaml.push_str("    - {path: ../media, syncMode: uploadAll, albumName: Other, extensions: [jpg]}\n");
+            }
+            let (mut worker, storage) = fixture.start_config(&yaml, sequence);
+            worker
+                .resume_uploads(Directory::open_root(&profile).unwrap(), &profile, &[75; 32])
+                .unwrap();
+            (worker, storage)
+        };
+        let server = Server::default();
+        let path = fixture.0.join("media/photo.jpg");
+        let (mut worker, storage) = start(1);
+        if !batching {
+            worker.scan_with(&server).await.unwrap();
+        }
+        write_upload_at(&path, b"prev", 1_700_000_000);
+        worker.scan_with(&server).await.unwrap();
+        advance(&mut worker);
+        assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+        if batching {
+            assert_eq!(server.placements.take(), ["Other"]);
+        }
+        write_upload_at(&path, b"sent", 1_700_000_001);
+        worker.scan_with(&server).await.unwrap();
+        write_upload_at(&path, b"edit", 1_700_000_000);
+        worker.preserve_uploads_on_stop().unwrap();
+        drop(worker);
+        storage.shutdown().unwrap();
+        let (mut worker, storage) = start(2);
+        server.returned_id.set(Some("edited"));
+        if batching {
+            worker.batch = 2;
+            worker.enable_upload_batching(Duration::from_secs(60));
+        }
+        worker.scan_with(&server).await.unwrap();
+        advance(&mut worker);
+        if batching {
+            let waiting = worker.scan_with(&server).await.unwrap();
+            assert_eq!(
+                (
+                    waiting.uploaded,
+                    waiting.pending,
+                    waiting.waiting_for_upload_batch
+                ),
+                (0, 2, 1)
+            );
+            worker.batch_window.as_mut().unwrap().deadline = Some(Instant::now());
+        }
+        let first = worker.scan_with(&server).await.unwrap();
+        assert_eq!(first.uploaded, 1);
+        // A queued upload has priority at the batch deadline. Its peer
+        // then sees the new mapping in the very same pass.
+        assert_eq!(first.pending, usize::from(!batching));
+        assert_eq!(server.placements.borrow().len(), usize::from(batching));
+        let second = worker.scan_with(&server).await.unwrap();
+        assert_eq!((second.uploaded, second.pending, second.failed), (0, 0, 0));
+        let counts = second.operation.unwrap();
+        assert_eq!((counts.processed, counts.total), (2, 2));
+        assert_eq!(&*server.placements.borrow(), &["Other"]);
+        assert_eq!(&*server.uploads.borrow(), &[b"prev", b"edit"]);
+        assert!(!worker.has_pending_uploads().unwrap());
+        storage.shutdown().unwrap();
+    }
+}
+
+#[tokio::test]
+async fn unresolved_edits_share_the_mapping_before_the_first_commit() {
+    if restart_ran_in_child() {
+        return;
+    }
+    let fixture = Fixture::new();
+    let profile = fixture.0.join("profile");
+    let start = |sequence| {
+        let (mut worker, storage) = fixture.start_config(
+            "immich: {serverApiUrl: 'https://synthetic.invalid/api', apiKey: synthetic-worker}\nwatch:\n  sources:\n    - {path: ../media, syncMode: uploadNew, extensions: [jpg]}\n    - {path: ../media, syncMode: uploadNew, albumName: Other, extensions: [jpg]}\n",
+            sequence,
+        );
+        worker
+            .resume_uploads(Directory::open_root(&profile).unwrap(), &profile, &[75; 32])
+            .unwrap();
+        (worker, storage)
+    };
+    let server = Server::default();
+    let name = Path::new("photo.jpg");
+    let path = fixture.0.join("media").join(name);
+    let (mut worker, storage) = start(1);
+    worker.scan_with(&server).await.unwrap();
+    write_upload_at(&path, b"prev", 1_700_000_000);
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+    assert_eq!(server.placements.take(), ["Other"]);
+    write_upload_at(&path, b"edit", 1_700_000_000);
+    // Both lookups failed before Stop. Persist the exact inventory tokens
+    // without holding the test process inside an SQLite timeout.
+    let journal = worker.pending_uploads.as_mut().unwrap();
+    for source in &worker.sources {
+        let root = source.root.as_ref().unwrap();
+        let key = pending::key(
+            &source.resume_scope,
+            root.directory_identity().unwrap(),
+            name,
+        );
+        let stamp = source.pending_stamp(root, name).unwrap();
+        journal
+            .remember_edit(key, stamp, Some(pending::UNRESOLVED))
+            .unwrap();
+    }
+    journal.save().unwrap();
+    drop(worker);
+    storage.shutdown().unwrap();
+    let (mut worker, storage) = start(2);
+    server.returned_id.set(Some("edited"));
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    let report = worker.scan_with(&server).await.unwrap();
+    assert_eq!((report.uploaded, report.pending, report.failed), (1, 0, 0));
+    assert_eq!(&*server.placements.borrow(), &["Other"]);
+    assert_eq!(&*server.uploads.borrow(), &[b"prev", b"edit"]);
+    assert!(!worker.has_pending_uploads().unwrap());
+    storage.shutdown().unwrap();
+}
+
+#[tokio::test]
 async fn resumed_upload_accepts_a_live_replacement_after_the_first_inventory() {
     if restart_ran_in_child() {
         return;
