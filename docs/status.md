@@ -1,5 +1,33 @@
 # Project Status
 
+## Windows assessment uploads and WiX source rehearsal
+
+On December 22, 2026 the [operator inventory](rust/operator-inventory.md#later-windows-assessment-jobs)
+grew by 15 listings to at least 22,686. The comparison now identifies
+24 distinct transport programs in 47 ZIPs. Anonymous downloads matched
+all 24 source revisions and 121 crate archives. At the observation
+time 71 older Windows jobs were waiting and one was running with
+[earlier upload conditions](rust/operator-inventory.md#check-queued-uploads-before-relying-on-current-protections).
+No runs were changed. On Python 3.12 and 3.13 all 86 focused tests
+passed per interpreter. Repeating the comparison against the same
+listings added no duplicate rows.
+
+At `d806e0b2` two anonymous downloads produced identical project packs.
+The offline application comparison covered 486 inputs. The Linux
+[WiX rehearsal](rust/wix-candidate-rebuild.md#verify-the-retained-windows-notices)
+matched the retained Windows notices, 161 layout entries, 26 managed
+assemblies and five binding checks. Four compiler warning categories
+remain. Changing the SDK 6.0.428 license stopped the control before
+compilation. Private record `IFW-d806e0b2-wix-replay.zip` has SHA-256
+`a8235cb82338c57f69e35700d9c911ea597b8af7c84d1dc3b33ce70e3279d42f`.
+
+**Still open** are Microsoft and WiX permissions for actual uses and
+proof of source access for each delivery. **Not run** are a new
+private package import, licensed Windows SDK build and MSI binding,
+independent recipient rebuild, and installed Windows x64 and GNOME
+checks. Follow the [remaining steps](rust/recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence).
+No release candidate.
+
 ## Microsoft and WiX documents for the recipient build
 
 On December 22 the new [retained notice check](rust/wix-candidate-rebuild.md#verify-the-retained-windows-notices)

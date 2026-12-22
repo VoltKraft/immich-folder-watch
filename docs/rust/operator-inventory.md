@@ -4,6 +4,103 @@ The December 20 repository count discrepancy of 19 remains unresolved.
 Keep original observations, including entries now missing from GitHub.
 Further uploads or expiries are possible.
 
+## Later Windows assessment jobs
+
+**22,686 distinct listings across 3,673 runs** through the observation
+at 04:30:37–04:31:12 UTC on December 22, 2026. The 102 runs returned
+1,661 entries. All 1,646 earlier records remained listed with their
+original expiry, none marked expired. The fifth private worksheet adds
+seven Windows ARM64 records for run 757 and eight for 759. Keep all
+five sheets. This lower bound cannot establish who obtained a copy.
+
+The 15 new ZIPs and the earlier standalone program for 757 matched
+the listed sizes and hashes. Readback covered 3,539 outer entries.
+The storage ZIP repeated all 23 standalone members for 757. No
+downloaded program was executed. The new program from 759 brings
+the total to **24 transport programs in 47 ZIPs**.
+
+- All 24 have the [same imports](#windows-runtime-and-notice-findings).
+  Keep [Microsoft build and runtime evidence](microsoft-operator-e2845a6c.md#windows-test-files)
+  for these historical test files separate from both product MSIs.
+  An import does not establish distribution of a DLL.
+- The notice ZIP for 757 appeared 3,270 seconds after its probe.
+  Its 1,587 members cover a different executable. All 22 comparisons
+  show the same three absent package records and five absent standalone
+  files described below. No corresponding notice listing appeared for
+  726 or 759. Check the actual delivery including the project license.
+- Anonymous retrieval matched 2,472 source hashes across the 24
+  revisions and all 121 dependency archives. Six source paths omitted
+  from the records were identical across revisions. Preserve the
+  complete editable sources, patches, notices and scripts. Check the
+  [source route for each recipient](source-duties-e2845a6c.md#check-the-route-available-to-the-recipient)
+  over the full period of access. This retrieval cannot establish past
+  availability or an independent rebuild.
+
+### Check queued uploads before relying on current protections
+
+The last 300 desktop assessment runs on this branch at 04:32:52–04:33:04
+UTC included 153 unfinished runs. In 81 of them both relevant upload
+steps required a private repository. **72 earlier runs still used the
+old upload conditions.** The Windows ARM64 jobs checked at
+04:35:36–04:36:32 UTC matched those 72 run records by attempt and
+revision. 71 were pending and one was running. The older workflow
+can upload the standalone program after installation succeeds and
+includes the same directory in an unconditional storage upload.
+Newer guards do not change those queued definitions.
+
+Recheck the current run, attempt, original workflow, matrix jobs and
+artifact listings before any action. Preserve completed work. Obtain
+explicit authorization before cancellation. A cancellation cannot
+recall earlier uploads. No runs were changed in this observation.
+The separate queued feasibility run is outside these counts.
+
+### Repeat the five-sheet comparison
+
+First complete the [four-sheet comparison](#repeat-the-december-22-comparison).
+Keep its variables and a local checkout with the original Git objects.
+In the same private Bash session run
+
+```bash
+set -euo pipefail
+umask 077
+qa=tools/rust-qa/prototype/offline
+queue=$(mktemp -d)
+packet="$archives/IFW-d806e0b2-operator-queue.zip"
+echo "c73636c46e872f49ff9c8cb2e152fa83a532b74aee0638b95e7aec1e479b8ff4  $packet" |
+    sha256sum --strict -c -
+unzip -q "$packet" -d "$queue"
+(cd "$queue" && sha256sum --strict --quiet -c SHA256SUMS)
+previous=(--previous "$latest/python3.tsv" 7fbf93642270a88123eee8e3c477cf57a619076fe3297385cea4948e79370594)
+python3.13 -IB "$qa/operator_followup.py" "$review/index" "$queue/by-run" \
+    "$proof"/{base,wix,check}.tsv "$queue/checked.tsv" "${previous[@]}" > "$queue/summary.json"
+cmp "$queue/checked.tsv" "$queue/python3.tsv"
+cmp "$queue/summary.json" "$queue/python3-summary.json"
+python3.13 -IB "$queue/risks.py"
+python3.13 -IB "$queue/jobs.py"
+python3.13 -IB "$queue/verify.py"
+python3.13 -IB "$queue/copies.py" "$archives/IFW-442f073f-private-probe-notices.zip" > "$queue/copy-check.json"
+cmp "$queue/copy-check.json" "$queue/copies-python3.json"
+python3.13 -IB "$queue/legacy.py" > "$queue/legacy-check.json"
+cmp "$queue/legacy-check.json" "$queue/legacy.json"
+previous+=(--previous "$queue/python3.tsv" 620cebad188562ec037cc68fc414f6317c0fffd88b73b4eb3483ad3935ac3a46)
+```
+
+Expect 72 matching job states, 15 additions, 24 programs, 47 copies,
+22 notice comparisons and 216 input hashes. For the optional readback
+and anonymous comparison below use the files under `queue` in place
+of `latest`, the 16 ZIPs in `selection.json` and 24 source matches.
+For another listing keep **both** entries in `previous`. Use the
+[102 individual queries](delayed-assessments.md#repeat-privately) with
+`"$queue/by-run/ids"` in a fresh directory named by `later`, then run
+
+```bash
+python3.13 -IB "$qa/operator_followup.py" "$review/index" "$later" \
+    "$proof"/{base,wix,check}.tsv "$later/new-ids.txt" "${previous[@]}" > "$later/changes.json"
+```
+
+Investigate changes and complete the [private evidence fields](#complete-a-private-working-copy)
+on working copies. The original worksheets have no delivery approvals.
+
 ## Additional transport copies through December 22
 
 **22,671 distinct listings across 3,673 runs.** At 02:56:29–02:57:03
