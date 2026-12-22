@@ -3,12 +3,14 @@
 set -euo pipefail
 umask 077
 mode=reduced
-if [[ ${1:-} == --regular-tar ]]; then
+arch=x64
+if [[ ${1:-} == --regular-tar || ${1:-} == --regular-arm64-tar ]]; then
+    if [[ $1 == --regular-arm64-tar ]]; then arch=arm64; fi
     mode=regular
     shift
 fi
 if [[ $# != 3 || $(uname -sm) != 'Linux x86_64' ]]; then
-    echo 'Usage: candidate_pair.sh [--regular-tar] PROJECT DOWNLOADS_OR_TAR NEW_OUTPUT' >&2
+    echo 'Usage: candidate_pair.sh [--regular-tar|--regular-arm64-tar] PROJECT DOWNLOADS_OR_TAR NEW_OUTPUT' >&2
     exit 2
 fi
 project=$(realpath -e -- "$1")
@@ -25,8 +27,16 @@ sha256sum --strict -c - <<'SUMS'
 84d55d77232a921da96bcf2e1f78532ef5c5221803aae4448d9e220d48ebd808  /host/bin/cargo
 5073422953727c9427a76b7fce03aa9404da46315e5a1e4965389512a41e8db0  /host/bin/rustc
 7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be  /inputs/llvm.tar.xz
+SUMS
+if [[ $arch == arm64 ]]; then
+    sha256sum --strict -c - <<'SUMS'
+eec5ef64f34ff96f286349a7dc0add7c946a4a69cb02a960dd6016996c600d5f  /inputs/aarch64.tar.xz
+SUMS
+else
+    sha256sum --strict -c - <<'SUMS'
 5e63b95c73bd783864b4350792c27292d67aab8e3033bf49381d0e55ef4384cf  /inputs/x86_64.tar.xz
 SUMS
+fi
 python3.13 -IB - "$qa" "$project" "$cache" "$mode" <<'PY'
 from pathlib import Path
 import hashlib
@@ -87,5 +97,5 @@ $gui  artifacts/rust/gui-registry/$cache_dir/registry-sources.json
 8b43400a9b4ff6882ab8ffdc9fc49aacc357d1c34d4f7023f4e285199a7e9937  artifacts/rust/workspace-sources/8b43400a9b4ff6882ab8ffdc9fc49aacc357d1c34d4f7023f4e285199a7e9937/source-manifest.json
 SUMS
 mkdir -- "$output"
-python3.13 -IB tools/rust-qa/prototype/gnullvm.py build x64 "$revision" /inputs /home/runner/work/_temp/gnu-build "$output"
+python3.13 -IB tools/rust-qa/prototype/gnullvm.py build "$arch" "$revision" /inputs /home/runner/work/_temp/gnu-build "$output"
 (cd "$output" && sha256sum prototype-{desktop,worker}/*)

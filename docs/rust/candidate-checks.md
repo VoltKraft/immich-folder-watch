@@ -13,6 +13,12 @@ for comparison only. The standalone [MSVC desktop](../../tools/rust-qa/prototype
 and [Notebook](notebook-downloads.md#separate-windows-x64-gui-download)
 have their own download checks. No native results are inferred from them.
 
+Verify the [MSI directions](candidate-project-receipts.md#check-the-wix-source-directions)
+on both downloads. Compare the [three files](msi-decisions-e2845a6c.md#recheck-the-three-payload-files-before-a-new-msi-decision)
+with each authenticated inner portable ZIP. Preserve the controls and
+actual recipient outputs separately. Verify each new cabinet, embedded
+action and package decision against its own product hash.
+
 Check the [Notebook import report](notebook-downloads.md#what-to-verify-on-a-new-private-run)
 before testing on Windows. Verify the actual installed runtime, startup
 files and module loads on the licensed x64 guest. Do not copy a

@@ -33,26 +33,28 @@ class CandidatePair(unittest.TestCase):
                     source.write_bytes(path.encode())
                     files.append(source)
                     commands = commands.replace(pin, hashlib.sha256(source.read_bytes()).hexdigest())
-            self.assertEqual([p.name for p in files], ['cargo', 'rustc', 'llvm.tar.xz', 'x86_64.tar.xz'])
+            self.assertEqual([p.name for p in files], ['cargo', 'rustc', 'llvm.tar.xz', 'aarch64.tar.xz', 'x86_64.tar.xz'])
             commands = commands.replace('  /', '  ./')
 
-            def check():
-                return subprocess.run(['bash', '-eu'], cwd=root, input=commands, capture_output=True, text=True)
+            def check(arch):
+                return subprocess.run(['bash', '-eu'], cwd=root, input='arch=' + arch + '\n' + commands,
+                                      capture_output=True, text=True)
 
-            self.assertEqual(check().returncode, 0)
-            for path in files:
-                with self.subTest(path=path):
-                    previous = path.read_bytes()
-                    path.write_bytes(b'changed')
-                    self.assertNotEqual(check().returncode, 0)
-                    path.write_bytes(previous)
+            for arch, unused in [('x64', 'aarch64.tar.xz'), ('arm64', 'x86_64.tar.xz')]:
+                self.assertEqual(check(arch).returncode, 0)
+                for path in files:
+                    with self.subTest(path=path, arch=arch):
+                        previous = path.read_bytes()
+                        path.write_bytes(b'changed')
+                        self.assertEqual(check(arch).returncode == 0, path.name == unused)
+                        path.write_bytes(previous)
 
     def test_patches_only_follow_verified_reconstruction(self):
         steps = ['socket.if_nameindex()', 'git status --porcelain --ignored', 'git rev-list --count HEAD',
                  'sha256sum --strict', 'project.inspect(root)', 'project.inputs.reconstruct(',
                  "tarfile.open(archive, 'r:')", 'candidate-fixtures.patch',
                  'fixture-recipient.patch', 'base64-recipient.patch', 'linux-fixtures.patch',
-                 'native-notice-input.py cache', 'source-manifest.json', 'gnullvm.py build x64']
+                 'native-notice-input.py cache', 'source-manifest.json', 'gnullvm.py build "$arch"']
         self.assertEqual(sorted(steps, key=BODY.index), steps)
         self.assertNotIn('recipient_inventory.patch', BODY)
         self.assertNotIn('curl ', BODY)

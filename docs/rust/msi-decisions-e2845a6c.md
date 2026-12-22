@@ -42,6 +42,139 @@ the verification code. Keep the two MinGW public-domain identifiers
 with their original text. The package declaration, detection fields,
 copyright evidence and conclusions have distinct meanings.
 
+## Recheck the three payload files before a new MSI decision
+
+The [offline comparison](../../tools/rust-qa/prototype/msi/recipient_decisions.py)
+requires a separately authenticated inner portable ZIP. It does not
+read a new MSI or grant permission to distribute one. For each target
+use its own verified [download and installer reports](candidate-project-receipts.md#verify-both-msi-downloads-and-the-x64-recipe).
+Require the [WiX source comparison](candidate-project-receipts.md#check-the-wix-source-directions)
+and a [recipient comparison](recipient-outputs.md) before relying on
+an actual rebuild. A source-only control can use the locally repeated
+portable ZIP and the SHA-256 from its assembly record. Record which
+route supplied the input. Preserve the historical supplements.
+
+For the experimental ARM64 package use a fresh restored project,
+a separate workspace and the same [regular Windows procedure](regular-base64.md#windows-x64).
+Mount the pinned `aarch64.tar.xz` at `/inputs/aarch64.tar.xz` in place
+of the x64 target. Invoke `candidate_pair.sh --regular-arm64-tar /early /originals.tar /out/pair`.
+In the [assembly guest](recipient-outputs.md#reassemble-windows-x64-on-linux)
+mount `aarch64-pc-windows-msvc.tar.xz` at `/std.tar.xz`, select
+`--arch arm64` on `recipient_portable.py` and use the output basename
+`immich-folder-watch-windows-arm64.zip`. Use `extra=()` for a control.
+For an actual comparison use the matching ARM64 support download
+and its original launcher receipt. Keep the two architectures separate.
+No ARM64 execution is required.
+
+For the following commands use an isolated Linux x64 observer, Python
+3.13, Git, Bubblewrap, the pinned Rust compiler in `artifacts/rust/toolchain`
+and the [prepared regular sources](regular-fixtures.md#windows-x64-checks-in-linux-guests)
+including the original ring and SQLite crates, workspace vendor and
+the GUI registry `adbbb532…` containing `windows_aarch64_gnullvm-0.52.6`.
+The probe builds both targets. Set `inputs` to the directory containing
+`llvm.tar.xz`, `x86_64.tar.xz` and `aarch64.tar.xz`. Set `transfer` to
+the private directory with the [original and decision ZIPs](candidate-artifacts.md#named-imports-at-e2845a6c).
+Use a full product `revision` available in Git, a fresh private `reports`
+directory and absolute paths. Run the header control once per revision.
+
+```bash
+set -euo pipefail
+umask 077
+m=tools/rust-qa/prototype/msi
+python3.13 -IB -m unittest discover -s "$m" -p test_recipient_decisions.py
+bwrap --clearenv --unshare-all --new-session --die-with-parent \
+  --ro-bind /usr /usr --ro-bind /etc/ld.so.cache /etc/ld.so.cache \
+  --ro-bind /etc/alternatives /etc/alternatives --symlink usr/bin /bin \
+  --symlink usr/lib /lib --symlink usr/lib64 /lib64 --ro-bind "$PWD" /repo \
+  --ro-bind "$inputs" /inputs --proc /proc --dev /dev --tmpfs /tmp \
+  --tmpfs /home --dir /home/runner/work/_temp --setenv HOME /tmp \
+  --setenv PATH /usr/bin:/bin --chdir /repo -- python3.13 -IB \
+  "$m/worker_terms.py" --probe /inputs --without-headers "$revision" \
+  > "$reports/headers.json"
+sha256sum "$reports/headers.json"
+```
+
+Separately [regenerate the three GNU LLVM import libraries](recipient-inputs.md#microsoft-sources-from-git).
+Keep the exact `rebuilt.json` produced without the published libraries.
+Set `area` to its directory. The reader matches the selected architecture
+against each actual link and the historical use of that archive.
+
+Retain the header digest as `headers_sha256`. For each `arch` (`x64` or
+`arm64`) set `portable` to the inner ZIP and `portable_sha256` to
+`installers.<arch>.portableSha256` from the authenticated project
+report, or the separately recorded assembly digest for a control.
+
+```bash
+python3.13 -IB "$m/recipient_decisions.py" "$transfer" "$revision" "$arch" \
+  "$portable" "$portable_sha256" "$reports/headers.json" "$headers_sha256" "$area/rebuilt.json" \
+  > "$reports/$arch-comparison.json"
+sha256sum "$reports/$arch-comparison.json"
+```
+
+Expect matching Cargo units, both PE link receipts, the named starter,
+runtime objects, six unique SQLite code spans, bindings, both RBU
+controls and all retained compiled objects after removing one header
+and emptying six others. Preassembled objects must match directly.
+Check all original notice bytes. The two removed libloading fixtures
+must be the exact historical DLLs. Verify the retained ISC text,
+recreated manifest and portable SPDX including the commit time and
+namespace. Require equal binary occurrence counts and valid offsets
+inside unchanged stored members. Only the guide substitutes the
+commit in a reviewed range. Stop on any other change. A positive
+comparison does not cover unexamined code outside the ranges.
+
+### December 22 portable controls
+
+The Cloud control restored product `440cff1e5adaa6e3cd2c271cee0947c24748e568`
+from anonymous Git twice. Both restores produced project pack
+`bdfdfc196b8790e0c1d79cb742b99f4ab0f1a225c8dd63a7a7843e3d6054f672`.
+Both disconnected builds used the regular 14-change TAR. The x64
+build used the original reader. ARM64 used the updated observer.
+The initial ARM64 trial repeated its ZIP but rejected a valid worker
+link. The x64 worker has no windows-rs archive. The ARM64 worker and
+both editors do. The [updated reader](../../tools/rust-qa/prototype/offline/windows/recipient_portable.py)
+requires the right digest in each role.
+
+| Check | Windows x64 | Experimental Windows ARM64 |
+| --- | ---: | ---: |
+| Historical ranges located | 1,621 | 1,618 |
+| Changed positions | 1,175 | 1,177 |
+| Detections only | 445 | 443 |
+| Unchanged notice texts | 1,646 | 1,642 |
+| Matched compiled worker contributions | 13 | 21 |
+| Of those, changed since the historical build | 12 | 20 |
+| SQLite spans in each worker | 6 | 6 |
+
+The separate header control initially lacked the ARM64 registry.
+It used a cached copy of the exact target crate after verification
+of the upstream archive, file tree, both license texts and checksum
+list. The control matched each changed ring object. It also matched
+the historical SQLite object, default preprocessing and the positive
+RBU control. It does not settle permission for the original headers.
+
+Anonymous Git supplied 399 Microsoft source inputs. A disconnected
+Linux guest without the original libraries regenerated three GNU LLVM
+archives after checking 20,551 signatures in 371 libraries. The x64
+and ARM64 library hashes matched the corresponding compiler inputs.
+The i686 library remained outside the programs. Preserve the MIT
+permission and copyright for the [import descriptions](recipient-inputs.md#microsoft-sources-from-git).
+These are separate from rights to use or supply Microsoft tools, host
+images and runtimes. Retain the [operator records](recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence).
+
+| Private control | SHA-256 |
+| --- | --- |
+| x64 inner ZIP | `3a70bfe1b0315cd9d747403cb6a2ba1cefc5085a835b4ca56ceb6ab472e65117` |
+| ARM64 inner ZIP | `b06536d6b26a21c7611128139c3c69aef0686c38ed8506bdbba0c0ebf0f35c6c` |
+| Header comparison | `34e8ebeeadf55ce86e255185503da5fbe4adc77caa4cb319cb47c3ceb7d87237` |
+| Microsoft rebuild | `218a5f939c6202934640aaede95d9d012e6a499a1ffa9b9b35979499a2ee55ea` |
+| x64 report | `c81af11a11d83fd0694cda95ff2e9212b2493da024d1f149abe228a52c453780` |
+| ARM64 report | `52a5249c6e177262af49d5a007d12258b3b65b9ad0df5c8b455824917e8b8f17` |
+
+**Not performed** were the independent recipient handoff, new MSI
+links, cabinet and embedded action checks or Windows execution.
+All three file decisions and the package decision remain open for
+each new installer. Never apply the earlier document to a new hash.
+
 ## Successor checks
 
 Verify the [22 GitHub originals](candidate-e2845a6c.md#verify-the-transfer)

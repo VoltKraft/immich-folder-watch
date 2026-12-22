@@ -10,6 +10,12 @@ and both compiler trees. Use `3fd136ff` or a reviewed successor for the
 corrected notices. Keep the [12-change TAR](regular-base64.md) and its
 separate 14-change trial with their original product revisions.
 
+Use the [source preparation and two-stage check](candidate-project-receipts.md#check-the-wix-source-directions)
+for the edited WiX generator. Repeat the [native object and range checks](msi-decisions-e2845a6c.md#recheck-the-three-payload-files-before-a-new-msi-decision)
+in a disconnected Linux guest. Prepare both target archives and
+the GUI registry before the header probe. Keep the two portable
+assemblies separate from the pending native installer comparison.
+
 For the [delayed upload review](operator-inventory.md#repeat-the-december-22-comparison)
 preserve every frozen worksheet and compare new listings separately.
 Keep all operator records outside Git. The [Linux rebuild](regular-fixtures.md#linux-x64-build-and-relinking)

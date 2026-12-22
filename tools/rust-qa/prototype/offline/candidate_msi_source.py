@@ -22,6 +22,15 @@ ATTACHED = ('SOURCE.txt', 'LICENSE')
 FINAL = ('prototype.msi', 'companion.zip', 'build.json', 'sdk.json', 'host.json', *ATTACHED)
 MESSAGE = 'ImmichFolderWatchMessages.dll'
 GUARD = 'process-guard.dll'
+DIRECTIONS_FORMAT = 2
+# Product stagers that issued the original text, before the WiX source references.
+EARLIER_STAGERS = {
+    '662cd60971f56314ec6487367efe3a5a9bdd782dc3c70cc77859a4fe3c0562ab',  # dabdd611
+    '1dd0217a102ec7fd65ecd53ccbf0ebd08e516e9abe91fb92d0dccdcb3a6d66db',  # 6aaf2fa3
+    '346f2a2e5b02cf4b70df956e461caf5ef8353b7863d787da1a09c5c91d64a77b',  # 32a3361f
+    'd36723810a08890a33c60fe5c29fad201c0de5daba93da743096113a5dad1803',  # 729c4ea9
+    'ba104377924bf1020a490b5833106e36eb803d9517145df4660b27edf7ab9f40',  # 4e5c443e
+}
 
 
 def digest(data):
@@ -36,6 +45,62 @@ def require(condition, message):
 def git(*args):
     return subprocess.check_output(['git', '--no-replace-objects', *args], cwd=ROOT,
                                    env=dict(os.environ, GIT_ALLOW_PROTOCOL='', GIT_NO_LAZY_FETCH='1'))
+
+
+def source_format(revision):
+    """Choose directions from the committed producer, never from a supplied installer ZIP."""
+    raw = git('cat-file', 'blob', revision + ':tools/rust-qa/prototype/offline/candidate_msi_source.py')
+    if digest(raw) in EARLIER_STAGERS:
+        return 1
+    require(b'DIRECTIONS_FORMAT = 2' in raw.splitlines(), 'Review the MSI directions format')
+    return DIRECTIONS_FORMAT
+
+
+def wix_directions(revision, binder):
+    """Bind the retrieval instructions to the project's recipes and the actual generator."""
+    saved = sys.path[:]
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'msi'))
+        import wix_candidate_sources as editable
+        import wix_project_texts as recipes
+    finally:
+        sys.path[:] = saved
+    base = 'tools/rust-qa/prototype/msi/'
+    manifest = base + 'wix-edited-recipes.sha256'
+    license_path = base + editable.LICENSE.name
+    pins = recipes.paths(git('cat-file', 'blob', revision + ':' + manifest))
+    # This additional producer is newer than the 52-file recipe list.
+    pins[base + 'wix_candidate_sources.py'] = 'd7306380be2f7c94516a25b5eeaf4118a06936bc8c017e1240ca9880141090ba'
+    for path, pin in pins.items():
+        require(digest(git('cat-file', 'blob', revision + ':' + path)) == pin, 'Different WiX recipe ' + path)
+    require(pins[license_path] == editable.paths.MS_RL
+            and editable.wix_git_texts.REVISION == editable.sdk.WIX_REVISION
+            and binder['sourceSha256'] == editable.sdk.WIX_SOURCE
+            and binder['generatorSha256'] == editable.sdk.text.MODIFIED, 'Different WiX SDK source or generator')
+    return f"""
+WiX 6.0.2 source for the private 179-file SDK
+https://github.com/wixtoolset/wix/tree/{editable.sdk.WIX_REVISION}
+The project pack supplies the build recipes and the full Microsoft Reciprocal
+License (MS-RL). Obtain the matching editable source tree separately.
+SHA-256 {recipes.MANIFEST}  {manifest}
+SHA-256 {editable.paths.MS_RL}  {license_path}
+
+Follow "Prepare a clean project and editable sources" in the guide above.
+Use {base}wix_git_texts.py texts
+and wix_candidate_sources.py --original-texts with the separate dotnet/standard MIT text.
+https://raw.githubusercontent.com/dotnet/standard/18a36291e48808fa7ef2d00a764ceb1ec95645a5/LICENSE.TXT
+SHA-256 {editable.upstream.MIT}  dotnet/standard LICENSE.TXT
+
+Verify SHA256SUMS in the resulting 1,033-file selection before editing a copy.
+SHA-256 {editable.MANIFEST}  SHA256SUMS
+SHA-256 {binder['generatorSha256']}  adapted/{editable.paths.GENERATOR}
+Keep README.md, LICENSE.TXT (MS-RL), OSMFEULA.txt, notices/SimpleJson.txt,
+all original notices and the three adaptations together. The credited app.config
+differs from the serialized SDK configuration. Keep the SDK and upstream TAR private.
+For each distributed file containing WiX code, provide its source under MS-RL
+with the complete license. Report missing materials to the provider.
+
+"""
 
 
 def sdk_checks():
@@ -112,6 +177,7 @@ def files(revision, arch, source, facts, hashes):
     require(0 < count <= 65535 and facts['version'] == f'0.2.{count}', 'Different MSI build number')
     kit = (f'For x64 also verify windows-x64-sources-{revision}.zip.'
            if arch == 'x64' else 'ARM64 is experimental. The separate x64 compiler kit targets x64 only.')
+    wix = wix_directions(revision, facts['sourceBinder']) if source_format(revision) == 2 else ''
     text = f"""Immich Folder Watch private Windows installer for {LABELS[arch]}
 Revision {revision}
 Version {facts['version']} from first-parent count {count}
@@ -138,7 +204,7 @@ downloads for this commit. Verify the dependencies in inputs.json separately.
 The regular MSI builder requires full history for the build number.
 For the modified WiX 6.0.2 compiler see docs/rust/wix-candidate-rebuild.md.
 Obtain its matching sources and authorized Windows tools separately.
-Check the installed third-party-notices.zip and the final companion.zip.
+{wix}Check the installed third-party-notices.zip and the final companion.zip.
 The final installer download is
 private-rust-msi-{LABELS[arch]}-{revision}.zip
 This record does not establish complete source delivery or redistribution rights.

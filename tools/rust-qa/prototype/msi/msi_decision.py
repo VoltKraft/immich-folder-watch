@@ -27,13 +27,13 @@ REPORTS = dict(editor='bb512b44eda7cd6433e09d4a69c3dde8f5ee04992e5730d644eb34431
 HOSTS = {EDITOR: 'editor', WORKER: 'worker', NOTICES: 'supporting'}
 
 
-def inputs(transfer, revision, arch):
+def inputs(transfer, revision, arch, *, names=HOSTS):
     pins = ROOT / 'docs/rust' / ('candidate-' + revision[:8] + '.sha256')
     hashes = {k: v for v, k in (s.split() for s in pins.read_text().splitlines())}
     path = transfer / ('IFW-' + revision[:8] + '-private-qa.zip')
     portable, facts = payload(path, revision, hashes, arch)
     with archive(portable) as z:
-        data = {n: z.read(f'immich-folder-watch-windows-{arch}/' + n) for n in HOSTS}
+        data = {n: z.read(f'immich-folder-watch-windows-{arch}/' + n) for n in names}
     label = arch if arch == 'x64' else 'arm64-experimental'
     with archive(original(path, f'private-rust-msi-{label}-{revision}.zip', hashes)) as product:
         with archive(product.read('companion.zip')) as companion:
@@ -129,14 +129,14 @@ def review(transfer, reports, prior, arch, link_review=None):
     return result
 
 
-def remap_ranges(items, old, new, hosts):
+def remap_ranges(items, old, new, hosts, *, source=CURRENT, revision=SUCCESSOR):
     """Match every binary occurrence and every stored ZIP member independently."""
     before, offsets, _ = unpack(old[NOTICES])
     after, starts, _ = unpack(new[NOTICES])
     generated = {'NOTICE.txt', 'manifest.json', 'portable.spdx.json'}
     require(before.keys() == after.keys() and all(before[n] == after[n] for n in before.keys() - generated),
             'Changed notice or source inventory')
-    require(before['NOTICE.txt'].replace(CURRENT.encode(), SUCCESSOR.encode()) == after['NOTICE.txt'],
+    require(before['NOTICE.txt'].replace(source.encode(), revision.encode()) == after['NOTICE.txt'],
             'Changed notice guide')
     positions = sorted((offset, name) for name, offset in offsets.items())
     bounds = [pos for pos, _ in positions]

@@ -435,6 +435,64 @@ Check [Microsoft rights](microsoft-operator-e2845a6c.md) and
 [WiX coverage](wix-operator-e2845a6c.md#evidence-only-the-operator-can-supply)
 for the actual operator and dates.
 
+### Check the WiX source directions
+
+With `DIRECTIONS_FORMAT = 2` in the committed producer, both installer
+stages on both targets must identify the WiX revision, recipes, modified
+generator, complete MS-RL and the separate MIT text for SimpleJson.
+The reader checks the 52-file recipe list and the additional source
+preparation script against the product tree. Five earlier producers keep
+their original directions. Never retrofit a downloaded ZIP.
+
+In a clean guest run the [Git acquisition and disconnected text preparation](wix-candidate-rebuild.md#prepare-a-clean-project-and-editable-sources)
+using the project from this same download. Set `linked` and `final` to
+the verified intermediate and final ZIPs for one architecture. From the
+same shell, after reconstructing `texts`, run this once per pair.
+
+```bash
+set -euo pipefail
+python3 -IB - "$linked" "$final" "$texts" <<'PY'
+import hashlib, json, pathlib, sys, zipfile
+root = pathlib.Path(sys.argv[3])
+sys.path.insert(0, str(pathlib.Path('tools/rust-qa/prototype/msi').resolve()))
+import wix_candidate_sources
+wix_candidate_sources.verify(root)
+generator = 'adapted/src/wix/WixToolset.Core.WindowsInstaller/Bind/GenerateDatabaseCommand.cs'
+pins = {name: hashlib.sha256((root / name).read_bytes()).hexdigest()
+        for name in ('SHA256SUMS', 'LICENSE.TXT', generator)}
+for path in sys.argv[1:3]:
+    with zipfile.ZipFile(path) as download:
+        directions = download.read('SOURCE.txt').decode().splitlines()
+        binder = json.loads(download.read('build.json'))['sourceBinder']
+    for name, value in pins.items():
+        key = 'tools/rust-qa/prototype/msi/WiX-6.0.2-LICENSE.txt' if name == 'LICENSE.TXT' else name
+        if directions.count(f'SHA-256 {value}  {key}') != 1:
+            raise ValueError('Check the supplied source for ' + name)
+    if binder['generatorSha256'] != pins[generator]:
+        raise ValueError('Different generator in installer build')
+print('Both stages match the checked source selection')
+PY
+```
+
+An anonymous December 22 control recovered 1,028 paths from 1,025 Git
+blobs. Offline preparation verified 396 DTF messages, the edited
+generator and all 1,033 texts including the full MS-RL. The two
+`LICENSE.TXT` files serve different purposes. Keep the upstream WiX
+license in the selection and the dotnet/standard MIT permission with
+SimpleJson. Keep the corrected XML credit separate from the serialized
+SDK configuration.
+
+**Not run** against two actual new MSI downloads. Require an independent
+recipient to demonstrate access using the same download rights. Preserve
+each location, date, exact source and any remedy. The early project
+contains recipes and the MS-RL. It does not contain the WiX tree.
+Follow [both source obligations](wix-operator-e2845a6c.md#two-different-source-obligations)
+for any authorized transfer. The MS-RL condition depends on the code
+in each file. Merely running the compiler does not demonstrate that
+an installer contains WiX code.
+
+### Check the x64 recipe
+
 On the Linux observer, continue in the same shell after a successful
 import. For the independent x64 build provide the verified project pack,
 project report and final `build.json`. Retain the original outer

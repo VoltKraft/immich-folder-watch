@@ -8,6 +8,11 @@ This record owns the evidence matrix. A planned test, compiled artifact or exist
 C# test name does not establish a Rust/native pass. Only synthetic isolated data
 is permitted. The C# oracle is development tooling, never a candidate runtime.
 
+For RI-AC09 require the [WiX source check](candidate-project-receipts.md#check-the-wix-source-directions)
+and the [portable comparison](msi-decisions-e2845a6c.md#recheck-the-three-payload-files-before-a-new-msi-decision).
+The anonymous fetch and offline controls at `440cff1e` leave both
+installer decisions, prior rights and actual recipient access open.
+
 For RI-AC09 account for the [historical transport copies](operator-inventory.md#additional-transport-copies-through-december-22)
 and [standalone MSVC Notebook](notebook-downloads.md#what-to-verify-on-a-new-private-run)
 separately. The adjacent notices describe a different executable.

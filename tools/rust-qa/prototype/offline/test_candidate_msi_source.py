@@ -26,6 +26,19 @@ def companion_zip(files):
 
 
 class CompilerEvidence(unittest.TestCase):
+    def test_select_directions_only_from_the_committed_producer(self):
+        revision = 'a'*40
+        previous = b'previous producer'
+        with patch.object(msi, 'git', return_value=previous) as git, \
+                patch.object(msi, 'EARLIER_STAGERS', {msi.digest(previous)}):
+            self.assertEqual(msi.source_format(revision), 1)
+            git.assert_called_once_with('cat-file', 'blob', revision + ':tools/rust-qa/prototype/offline/candidate_msi_source.py')
+            git.return_value = Path(msi.__file__).read_bytes()
+            self.assertEqual(msi.source_format(revision), 2)
+            git.return_value = b'DIRECTIONS_FORMAT = 20\n'
+            with self.assertRaisesRegex(ValueError, 'directions format'):
+                msi.source_format(revision)
+
     def test_require_the_reviewed_layout_even_with_the_expected_sdk_digest(self):
         checks, _ = msi.sdk_checks()
         record = dict(generatorSha256=checks.sdk.text.MODIFIED,
@@ -49,6 +62,7 @@ class CompilerEvidence(unittest.TestCase):
 class InstallerDirections(unittest.TestCase):
     def setUp(self):
         self.workflow = self.enterContext(patch('candidate_receipt.workflow', return_value=b''))
+        self.format = self.enterContext(patch.object(msi, 'source_format', return_value=1))
         checks, offline = msi.sdk_checks()
         self.sdk = checks.candidate.PRIVATE_SDK
         self.binder = dict(host='x64', compilerSha256=checks.sdk.binding.BINDER,
@@ -163,6 +177,43 @@ class InstallerDirections(unittest.TestCase):
     def check(self):
         return msi.check(self.root, self.records, self.revision)
 
+    def test_require_the_matching_wix_sources_beside_both_installers(self):
+        # Supply only the pinned project text files, without an upstream download or SDK.
+        project = Path(msi.__file__).resolve().parents[4]
+
+        def blob(command, kind, ref):
+            revision, path = ref.split(':', 1)
+            self.assertEqual((command, kind, revision), ('cat-file', 'blob', self.revision))
+            raw = (project / path).read_bytes().replace(b'\r\n', b'\n')
+            return raw + b'changed' if path.endswith(changed) else raw
+
+        changed = ()
+        with patch.object(msi, 'git', side_effect=blob):
+            text = msi.wix_directions(self.revision, self.binder)
+            for key in ('generatorSha256', 'sourceSha256'):
+                with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'SDK source or generator'):
+                    msi.wix_directions(self.revision, self.binder | {key: 'f'*64})
+            for changed in ('wix-edited-recipes.sha256', 'WiX-6.0.2-LICENSE.txt', 'wix_git_texts.py',
+                            'wix_candidate_sources.py'):
+                with self.subTest(changed=changed), self.assertRaisesRegex(ValueError, 'recipe'):
+                    msi.wix_directions(self.revision, self.binder)
+        for item in ('wixtoolset/wix/tree/b3f340393117094a75ea8ced77f2357e4aa095e7',
+                     'WiX-6.0.2-LICENSE.txt', 'wix-edited-recipes.sha256', 'wix_git_texts.py texts',
+                     'wix_candidate_sources.py --original-texts', 'dotnet/standard/18a36291',
+                     'acc6e384e4a2f9cbd61426ff1cebbd31ae92fdc57d3c3de5445275260ac03c11  SHA256SUMS',
+                     self.binder['generatorSha256'] + '  adapted/', 'GenerateDatabaseCommand.cs',
+                     'app.config', 'MS-RL', 'OSMFEULA.txt', 'notices/SimpleJson.txt'):
+            self.assertIn(item, text)
+        self.format.return_value = 2
+        with patch.object(msi, 'wix_directions', return_value=text):
+            self.downloads()
+            self.assertEqual(set(self.check()), set(msi.LABELS))
+            for arch in msi.LABELS:
+                self.assertIn(text.encode(), (self.root / arch / 'SOURCE.txt').read_bytes())
+            self.format.return_value = 1
+            with self.assertRaisesRegex(ValueError, 'directions'):
+                self.check()
+
     def test_require_the_same_project_beside_both_payload_dll_pairs(self):
         import candidate_binaries
 
@@ -190,6 +241,7 @@ class InstallerDirections(unittest.TestCase):
             root = self.root / arch
             text = (root / 'SOURCE.txt').read_bytes()
             self.assertNotIn(b'\r', text)
+            self.assertNotIn(b'wix_candidate_sources.py', text)
             self.assertEqual((root / 'LICENSE').read_bytes(), b'project terms\n')
             for item in ('actions/runs/789/artifacts/321', self.records[msi.PROJECT]['archive'],
                          self.records[msi.PROJECT]['sha256'], 'windows-support-' + arch, 'wix-candidate-rebuild.md',

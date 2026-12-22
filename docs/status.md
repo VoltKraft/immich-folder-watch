@@ -1,5 +1,30 @@
 # Project Status
 
+## Windows source and notice comparisons
+
+The [December 22 portable controls](rust/msi-decisions-e2845a6c.md#december-22-portable-controls)
+at `440cff1e` matched all 1,621 x64 and 1,618 ARM64 historical ranges
+after checking the fixture removal, compiled objects and regenerated
+Microsoft imports. Both targets repeated their ZIP hashes. The ARM64
+worker uses the same windows-rs archive as its editor. The observer
+now checks that difference from x64. Keep the two [WiX source records](rust/candidate-project-receipts.md#check-the-wix-source-directions)
+with each future installer. A fresh public fetch and offline preparation
+matched the 1,033 texts and generator. The stage check passed on synthetic
+downloads and rejected a different generator.
+
+Private report `IFW-440cff1e-portable-comparison.zip` has SHA-256
+`d2237605cbd799c647a9be58bf4d5d5083d9eede122fbe508bf700d56db2004a`. Both Python versions agreed. The 524 focused tests passed.
+A broader run exposed an omitted x64 default in the support reader.
+After correction the full run counted 3,763 tests with 15 skips.
+Four pxfm cases passed separately. Eight historical Linux and three
+Windows guest inputs remain unavailable.
+
+**Not run** are the [authorized private import and ordinary recipient trial](rust/recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence),
+native Windows SDK and MSI builds, Windows x64 installation and signed
+GNOME acceptance for a new product. The three file and package
+decisions for each new MSI, earlier Microsoft and WiX use rights
+and evidence of actual source delivery remain open. No release candidate.
+
 ## Later assessment copies and Notebook runtime
 
 On December 22, 2026 the [operator follow-up](rust/operator-inventory.md#additional-transport-copies-through-december-22)

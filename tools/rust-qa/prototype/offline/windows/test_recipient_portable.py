@@ -15,14 +15,14 @@ class PortableTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(TemporaryDirectory()))
         self.revision = '1' * 40
-        self.output = self.root / trial.ARCHIVE
+        self.output = self.root / 'immich-folder-watch-windows-x64.zip'
         self.pair = self.root / 'pair'
         self.files = {trial.launcher.BINARY: b'starter', trial.LAUNCH: b'native\r\n'}
         for role, name in trial.gnullvm.BINARY.items():
             folder = self.pair / ('prototype-' + role)
             folder.mkdir(parents=True)
             (folder / name).write_bytes(role.encode())
-            receipt = dict(revision=self.revision, target=trial.TARGET, compilerUnits=dict(binary=name))
+            receipt = dict(revision=self.revision, target='x86_64-pc-windows-gnullvm', compilerUnits=dict(binary=name))
             label = 'compiler.json' if role == 'desktop' else 'build.json'
             (folder / label).write_bytes(json.dumps(receipt).encode())
 
@@ -38,14 +38,38 @@ class PortableTests(unittest.TestCase):
                 patch.object(trial.code, 'verify_image', return_value=metadata), \
                 patch.object(trial.launcher, 'inspect_image', return_value=imports):
             raw = trial.launcher_record(revision, pins, image, trial.named_imports.hashes(imports))
+            self.assertEqual(trial.native_metadata(pins, image), json.loads(raw)['codegen'])
             self.assertEqual(trial.rust.digest(raw), '76d8c30db3aa1b179a12bee73749552b15903d913353686e911368f81bd41ca2')
             with self.assertRaisesRegex(ValueError, 'starter metadata'):
-                with patch.object(trial, 'REFERENCE_RECEIPT', '0'*64):
+                with patch.dict(trial.REFERENCE_RECEIPTS, x64='0'*64):
                     trial.launcher_record(self.revision, pins, image, trial.named_imports.hashes(imports))
             current = trial.launcher_record(self.revision, pins, image, trial.named_imports.hashes(imports))
             self.assertEqual(current, raw.replace(revision.encode(), self.revision.encode()))
             with self.assertRaisesRegex(ValueError, 'named starter'):
                 trial.launcher_record(self.revision, pins, image, {})
+
+    def test_experimental_starter_and_imports_are_architecture_specific(self):
+        target = 'aarch64-pc-windows-gnullvm'
+        library = trial.gnullvm_notices.PINS[target]['library']
+        link = dict(inputs={'libwindows.0.52.0.a': library}, imports=[], objects=[])
+        self.assertEqual(trial.link_evidence('desktop', link, 'arm64')['windowsRsLibrarySha256'], library)
+        self.assertEqual(trial.link_evidence('worker', link, 'arm64')['windowsRsLibrarySha256'], library)
+        with self.assertRaisesRegex(ValueError, 'windows-rs'):
+            trial.link_evidence('worker', dict(link, inputs={}), 'arm64')
+        with self.assertRaisesRegex(ValueError, 'windows-rs'):
+            trial.link_evidence('desktop', link)
+        with self.assertRaisesRegex(ValueError, 'identity'):
+            trial.application(self.pair, 'worker', self.revision, 'arm64')
+        pins = json.loads((trial.ROOT / 'rust/toolchain-inputs.json').read_bytes())
+        image = self.root / trial.launcher.BINARY
+        sha = trial.code.sha
+        imports = trial.launcher.IMPORTS
+        with patch.object(trial.code, 'sha', lambda p: trial.launcher.IMAGE_SHA256['arm64'] if p == image else sha(p)), \
+                patch.object(trial.code, 'verify_image', return_value=dict(coffTimestamp=0, debugDirectoryBytes=0)), \
+                patch.object(trial.launcher, 'inspect_image', return_value=imports):
+            raw = trial.launcher_record(trial.REFERENCE, pins, image, trial.named_imports.hashes(imports), 'arm64')
+            self.assertEqual(trial.rust.digest(raw), trial.REFERENCE_RECEIPTS['arm64'])
+            self.assertEqual(json.loads(raw)['target'], 'aarch64-pc-windows-msvc')
 
     def test_require_both_links_and_exact_supplied_receipt(self):
         receipt = self.root / trial.LAUNCH
@@ -80,7 +104,7 @@ class PortableTests(unittest.TestCase):
             link.assert_not_called()
 
     def test_windows_rs_is_an_editor_input_not_a_worker_runtime(self):
-        library = trial.gnullvm_notices.PINS[trial.TARGET]['library']
+        library = trial.gnullvm_notices.PINS['x86_64-pc-windows-gnullvm']['library']
         link = dict(inputs={'libwindows.0.52.0.a': library}, imports=['api-ms-win-crt-test.dll', 'user32.dll'],
                     objects=[dict(library=None, object='crt2.o'), dict(library='libmsvcrt.a'),
                              dict(library='libring-1234567890abcdef.rlib')])
@@ -109,14 +133,15 @@ class PortableTests(unittest.TestCase):
     def rebuild(self, *outputs):
         builds = iter(outputs)
 
-        def assemble(work, inventory, folder):
+        def assemble(work, inventory, folder, arch):
+            self.assertEqual(arch, 'x64')
             with ZipFile(work / 'desktop.zip') as desktop, ZipFile(work / 'worker.zip') as worker:
                 self.assertEqual(set(desktop.namelist()), {'immich-folder-watch.exe', 'compiler.json'})
                 self.assertEqual(set(worker.namelist()), {'immich-folder-watch-worker.exe', 'build.json', *self.files})
                 for key, data in self.files.items():
                     self.assertEqual(worker.read(key), data)
             folder.mkdir()
-            result = folder / trial.ARCHIVE
+            result = folder / 'immich-folder-watch-windows-x64.zip'
             result.write_bytes(next(builds))
             return result
 
