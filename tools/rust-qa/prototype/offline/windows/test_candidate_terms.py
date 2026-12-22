@@ -1,7 +1,10 @@
 """Private project scope controls on inert synthetic files."""
+import gzip
+import lzma
 from pathlib import Path
 import tempfile
 import unittest
+import zlib
 
 import candidate_terms as terms
 
@@ -21,6 +24,25 @@ class CandidateTerms(unittest.TestCase):
         for value in (b'MZexample', b'library', b'database'):
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'binary'):
                 terms.compare(self.rows + [('unrelated.txt', value)], self.original)
+
+    def test_checks_complete_embedded_copies_in_project_and_expanded_fixtures(self):
+        for suffix, pack in [('.bin', bytes), ('.xz', lzma.compress), ('.tar.gz', gzip.compress),
+                             ('.zlib', zlib.compress)]:
+            name = 'nested' + suffix
+            report = terms.compare(self.rows + [(name, pack(b'ordinary'))], self.original)
+            if suffix != '.bin':
+                self.assertEqual(report['expandedStreams'][name]['bytes'], 8)
+            for raw in (b'MZfile', b'prefixlibrarysuffix', b'prefixdatabase'):
+                with self.subTest(name=name, raw=raw), self.assertRaisesRegex(ValueError, 'binary'):
+                    terms.compare(self.rows + [(name, pack(raw))], self.original)
+
+    def test_rejects_trailing_truncated_invalid_and_oversized_streams(self):
+        for name, pack in [('a.xz', lzma.compress), ('a.gz', gzip.compress), ('a.zlib', zlib.compress)]:
+            stream = pack(b'ordinary')
+            self.assertEqual(terms.expanded(name, stream, limit=8), b'ordinary')
+            for raw in (stream + stream, stream[:-1], b'bad', pack(b'oversized')):
+                with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'compressed input'):
+                    terms.expanded(name, raw, limit=8)
 
     def test_wrong_terms_missing_reference_and_duplicate_paths(self):
         for rows in [self.rows[:1], self.rows + self.rows, [(self.workflow, b'other'), self.rows[0]],

@@ -644,6 +644,35 @@ class SourceCreditTests(unittest.TestCase):
                     with patch.dict(row, change), self.assertRaises(ValueError):
                         check()
 
+    def test_base64_source_identity_and_both_preserved_licenses(self):
+        base = audit.kit_base64
+        texts = {'LICENSE-MIT': b'mit', 'LICENSE-APACHE': b'apache'}
+        notices = {'crates/' + base.NAME + '/' + k: v for k, v in texts.items()}
+        changes = [{'path': 'README.md'}, {'path': 'icon_CLion.svg'}]
+        review = dict(name='base64', archive_sha256=base.ORIGINAL, license_declared='MIT OR Apache-2.0',
+                      license_selected='MIT', filtered_tree_sha256='a'*64, source_filter=changes,
+                      notices=[dict(path=k, sha256=audit.sha(v)) for k, v in texts.items()])
+        tree = dict(originalSha256=base.ORIGINAL, compilerTreeSha256='a'*64, files=38, transformations=changes)
+        row = dict(archiveSha256=base.ORIGINAL, compilerTree=tree, licenseDeclared=review['license_declared'],
+                   licenseConcluded='MIT', reviewedTopLevelLicense='MIT', notices=sorted(notices))
+        packages = {'base64 v0.23.1': row}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(base, 'QA', Path(tmp)):
+            path = base.QA / 'yaml/inputs.json'
+            path.parent.mkdir()
+            path.write_bytes(json.dumps(dict(packages=[review])).encode())
+            with self.assertRaisesRegex(ValueError, 'base64 review'):
+                audit.check_base64(packages, notices)
+            with patch.dict(base.YAML, YAML_REVIEW=audit.sha(path.read_bytes())):
+                audit.check_base64(packages, notices)
+                for name in notices:
+                    with self.assertRaisesRegex(ValueError, 'base64 compiler'):
+                        audit.check_base64(packages, notices | {name: b'changed'})
+                for change in (dict(archiveSha256=base.FILTERED), dict(compilerTree=dict(tree, files=39)),
+                               dict(compilerTree=dict(tree, transformations=changes[:1])),
+                               dict(licenseConcluded='Apache-2.0'), dict(notices=row['notices'][:1])):
+                    with patch.dict(row, change), self.assertRaisesRegex(ValueError, 'base64 compiler'):
+                        audit.check_base64(packages, notices)
+
     def test_projected_kits_require_all_reviewed_archives_and_matching_vendor_tars(self):
         kit = audit.kit_source
         samples = {key: key.encode() for key in kit.PINS}

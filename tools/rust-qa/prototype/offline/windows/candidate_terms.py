@@ -3,11 +3,13 @@ import argparse
 from hashlib import sha256
 import io
 import json
+import lzma
 from pathlib import Path
 import subprocess
 import sys
 import tarfile
 import tempfile
+import zlib
 
 HERE = Path(__file__).resolve().parent
 if __name__ == '__main__':
@@ -73,26 +75,51 @@ def wix_inputs(path):
     return original
 
 
+def expanded(name, data, limit=16 * 1024 * 1024):
+    """Inspect one stream from each project fixture without mounting images or extracting files."""
+    try:
+        if name.endswith('.xz'):
+            reader = lzma.LZMADecompressor(format=lzma.FORMAT_XZ, memlimit=128 * 1024 * 1024)
+        elif name.endswith(('.gz', '.zlib')):
+            reader = zlib.decompressobj(31 if name.endswith('.gz') else 15)
+        else:
+            return None
+        raw = reader.decompress(data, max_length=limit + 1)
+    except (lzma.LZMAError, zlib.error) as error:
+        raise ValueError('Invalid compressed input ' + name) from error
+    require(len(raw) <= limit and reader.eof and not reader.unused_data,
+            'Incomplete, oversized or trailing compressed input ' + name)
+    return raw
+
+
 def compare(files, original):
     seen = set()
     nontext = {}
-    copied = {sha256(raw).hexdigest() for name, raw in original.items() if name.endswith(('.dll', '.cub'))}
+    streams = {}
+    copied = {raw for name, raw in original.items() if name.endswith(('.dll', '.cub'))}
+
+    def check(name, data):
+        require(not data.startswith(b'MZ') and not any(raw in data for raw in copied), 'Review binary ' + name)
+
     terms = 'tools/rust-qa/prototype/msi/WiX-6.0.2-LICENSE.txt'
     workflow = '.github/workflows/rust-candidate-windows.yaml'
     for name, data in files:
         require(name not in seen, 'Duplicate path')
         seen.add(name)
-        digest = sha256(data).hexdigest()
-        require(digest not in copied and not data.startswith(b'MZ'), 'Review binary ' + name)
+        check(name, data)
+        raw = expanded(name, data)
+        if raw is not None:
+            check(name, raw)
+            streams[name] = dict(bytes=len(raw), sha256=sha256(raw).hexdigest())
         if b'\0' in data:
-            nontext[name] = digest
+            nontext[name] = sha256(data).hexdigest()
         if name == terms:
             require(data == original['LICENSE.TXT'], 'Changed MS-RL')
         if name == workflow:
             require(wix.WIX_SOURCE.encode() in data and wix.WIX_REVISION.encode() in data,
                     'Review WiX source acquisition')
     require({terms, workflow} <= seen, 'Incomplete project')
-    return dict(paths=len(seen), nulContainingFiles=nontext, msRl=wix.MS_RL,
+    return dict(paths=len(seen), nulContainingFiles=nontext, expandedStreams=streams, msRl=wix.MS_RL,
                 wixSource=wix.WIX_SOURCE, checkedMergeAndValidationFiles=len(copied))
 
 

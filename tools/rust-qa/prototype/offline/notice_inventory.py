@@ -19,6 +19,7 @@ search = sys.path[:]
 try:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import candidate_receipt
+    import kit_base64
     import fiat_sources as fiat
     import package_fonts as fonts
     import zbus_removal as removed
@@ -276,7 +277,6 @@ def check_retired_inputs(kit, windows=False, *, projected=False, filtered_base64
         expected = {cache + key + '.crate': value for key, value in kit_source.DERIVED.items()
                     if key in projection_keys(projected)}
     if filtered_base64:
-        import kit_base64
         require(projected, 'Expected projected compiler inputs')
         retired.add(kit_base64.ORIGINAL)
         expected[cache + kit_base64.FILE] = kit_base64.FILTERED
@@ -304,16 +304,38 @@ def check_retired_inputs(kit, windows=False, *, projected=False, filtered_base64
     require(atspi == [removed.ATSPI_CRATE] and (not windows or not vendors), 'Incomplete AT-SPI source kit')
 
 
-def zbus_inputs(archive, source, required, *, projected=False):
+def filtered_kit(revision):
+    return bool(fiat.provenance.git('ls-tree', '--name-only', revision, '--', kit_base64.MARKER))
+
+
+def check_base64(packages, notices):
+    """Match the two preserved grants and both changes to the original YAML source review."""
+    raw = (kit_base64.QA / 'yaml/inputs.json').read_bytes()
+    require(sha(raw) == kit_base64.YAML['YAML_REVIEW'], 'Changed base64 review')
+    review, = (r for r in json.loads(raw)['packages'] if r['name'] == 'base64')
+    row = packages.get('base64 v0.23.1', {})
+    expected = {'crates/' + kit_base64.NAME + '/' + n['path']: n['sha256'] for n in review['notices']}
+    require(row.get('archiveSha256') == review['archive_sha256'] == kit_base64.ORIGINAL
+            and row.get('compilerTree') == dict(originalSha256=kit_base64.ORIGINAL, files=38,
+                                               compilerTreeSha256=review['filtered_tree_sha256'],
+                                               transformations=review['source_filter'])
+            and row.get('licenseConcluded') == row.get('reviewedTopLevelLicense') == review['license_selected']
+            and row.get('licenseDeclared') == review['license_declared']
+            and row.get('notices') == sorted(expected)
+            and all(name in notices and sha(notices[name]) == digest for name, digest in expected.items()),
+            'Different base64 compiler inputs or notices')
+
+
+def zbus_inputs(archive, source, required, *, projected=False, filtered_base64=False):
     if required is not None:
         return zbus_original(source)
     with tarfile.open(source, 'r:') as kit:
-        check_retired_inputs(kit, windows=True, projected=projected)
+        check_retired_inputs(kit, windows=True, projected=projected, filtered_base64=filtered_base64)
     for label in ('x86_64', 'aarch64-experimental'):
         with ZipFile(archive('rust-linux-inputs-' + label)) as kit:
             require(kit.namelist().count('candidate/originals.tar') == 1, 'Expected one source TAR')
             with kit.open('candidate/originals.tar') as raw, tarfile.open(fileobj=raw, mode='r|') as inputs:
-                check_retired_inputs(inputs, projected=projected)
+                check_retired_inputs(inputs, projected=projected, filtered_base64=filtered_base64)
     return {}
 
 
@@ -698,6 +720,8 @@ def inspect(raw, platform, revision, target, files, credits, excerpts, zbus):
     check_native(manifest, notices, doc, target, revision)
     review = projection_review(revision)
     rows = cargo_rows(manifest, doc['packages'], review=review)
+    if filtered_kit(revision):
+        check_base64(manifest['packages'], notices)
     check_projections(manifest['packages'], notices, platform, revision, review)
     ports = check_ports(revision, manifest['packages'], notices, platform)
     opened = Counter(p['SPDXID'].split('-')[1] for p in doc['packages'] if p['licenseConcluded'] == UNKNOWN)
@@ -977,7 +1001,9 @@ def verify(verified, revision, *, file_review=False):
     require(projected == (supplied if projection_keys(supplied) else None), 'Mixed credit and compiler inventories')
     files, excerpts = original_inputs(source, credits)
     required = zbus_required(revision)
-    zbus = required, zbus_inputs(archive, source, required, projected=projected)
+    filtered = filtered_kit(revision)
+    require(not filtered or required is None, 'Unexpected historical validation dependencies')
+    zbus = required, zbus_inputs(archive, source, required, projected=projected, filtered_base64=filtered)
     results, records = {}, {}
     for platform, reader in [('linux', linux), ('windows', windows)]:
         for arch in ['x64', 'arm64']:
