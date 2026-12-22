@@ -246,35 +246,61 @@ authorized inputs. Use only the VM prerequisites in the historical
 guide. Here `$project` contains six files, `$texts` has 1,033 texts
 plus `SHA256SUMS` without hard links, and `$support` contains the
 six packages, two ranges and icon. Use absolute paths.
-Start at the matching trusted LF checkout. Disable
-network adapters and retain only the report and log from this check.
+Start at the matching trusted LF checkout. Disable network adapters.
+For a product containing the [recipient handoff](recipient-inputs.md)
+use the following block. The Windows comparison requires its own
+`texts-originals.zip` and verified icon as well as the editable texts.
+Set `$originals` to the absolute path of that ZIP and `$work` to an
+existing empty private directory outside the checkout and all inputs.
+Set `$packSha256` independently from the authenticated project listing
+in `projects.json`. Use PowerShell 7.4 or newer with Python 3.13.
+Retain the SDK only within this disposable VM for the binding step.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = '1'
 $env:DOTNET_NOLOGO = '1'
 $m = 'tools/rust-qa/prototype/msi'
-py -3.13 -IB "$m/wix_candidate.py" $revision $project $texts $support $dotnet --build $vs > native.json 2> native.log
+if ($packSha256 -cnotmatch '^[a-f0-9]{64}$' -or
+    (Get-FileHash (Join-Path $project 'project.pack')).Hash -ne $packSha256) { throw 'Different project' }
+$pair = Join-Path $work 'pair'
+$subset = Join-Path $work 'subset'
+$sdk = Join-Path $work 'private.nupkg'
+$native = Join-Path $work 'native.json'
+$log = Join-Path $work 'native.log'
+New-Item -ItemType Directory $pair | Out-Null
+Copy-Item -LiteralPath $originals -Destination (Join-Path $pair 'texts-originals.zip')
+Copy-Item -LiteralPath (Join-Path $support 'stub.ico') -Destination $pair
+py -3.13 -IB "$m/wix_recipient_subset.py" $pair $subset
+py -3.13 -IB "$m/wix_candidate.py" $revision $project $texts $support $dotnet `
+    --build $vs --save-private $sdk > $native 2> $log
 if ($LASTEXITCODE) { throw 'WiX replay failed' }
-$r = Get-Content -Raw native.json | ConvertFrom-Json -AsHashtable
+$r = Get-Content -Raw $native | ConvertFrom-Json -AsHashtable
 $s = $r.nativeReceipt
 if (!$r.sdkBuilt -or !$r.historicalPreviewMatched -or $r.productMsiBuilt -or
     $r.revision -ne $revision -or $s.sourceSha256 -ne $r.inputs['wix.tar.gz'] -or
     $s.package.files.Count -ne 179 -or $s.binding.compilerFiles -ne 34 -or
     $r.sdkSha256 -ne '2e82a559aa68abc79d296e0640f0c284ca95f887e24b5356b80d9a4e451e9ce0') { throw 'Unexpected result' }
-Get-FileHash native.json, native.log
+py -3.13 -IB "$m/wix_recipient_subset.py" --verify $pair $subset `
+    --match $native $revision $packSha256 --sdk $sdk > (Join-Path $work 'matched.json')
+if ($LASTEXITCODE) { throw 'Different SDK or source receipt' }
+Get-FileHash $native, $log, $sdk
 ```
 
 Expect the remaining 18 native paths and repeated synthetic bindings
-for x64 and ARM64. Never install fixtures. Perform [product binding](windows-recipient-e2845a6c.md#repeat-native-binding-without-earlier-commits)
-separately for the original product. This diagnostic deletes its
-temporary `private.nupkg`. The historical procedure requires its own
-`e2845a6c` project pack and [separate SDK build](wix-sdk-selected.md#local-windows-comparison)
-in another directory. Record access, costs, failures,
-an actual source edit, rebuild, installation and relinking through
-the [recipient procedure](recipient-record-e2845a6c.md). A second
-interpreter on the same service cannot establish independent access.
+for x64 and ARM64. Never install fixtures. Require the exact SDK
+digest before [binding the current product](candidate-project-receipts.md#disconnected-windows-x64-binding).
+Keep the report, matching receipt, private tool records and logs.
+Discard the disposable SDK and comparison TAR with the private VM after
+testing. Do not send these files with the product. For an older control
+use that revision's original command without `--save-private`.
+The [historical procedure](wix-sdk-selected.md#local-windows-comparison)
+uses a separate `e2845a6c` project pack and SDK build. Record access,
+costs, failures, an actual source edit, rebuild, installation and
+relinking through the [recipient procedure](recipient-record-e2845a6c.md).
+Another interpreter on the same service cannot establish independent access.
 
 ## Edited source and credit comparison
 

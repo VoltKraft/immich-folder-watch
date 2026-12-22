@@ -136,6 +136,11 @@ separately. Start other trials in new trees.
 
 ## Microsoft import library sources
 
+For independent acquisition from Git use windows/git_imports.py as in
+docs/rust/recipient-inputs.md. It needs neither full upstream TAR.
+Keep the downloaded libraries out of the regeneration guest.
+
+For a separate operator comparison use the following procedure.
 Follow docs/rust/regular-fixtures.md from the observer checkout with
 the product commit available. Use windows/candidate_terms.py with
 --import-sources and fresh private output paths. Preserve the two
@@ -151,6 +156,11 @@ WiX text selection with the separate MIT text. Acquire the icon, packages
 and authorized toolchains separately. The early project includes the
 scripts but does not contain the WiX tree or grant Microsoft host rights.
 Keep the source and build records separate from product installation tests.
+
+In the local Windows x64 VM follow the native instructions in
+docs/rust/wix-candidate-rebuild.md. Use --save-private only during
+the unedited native build. Check the actual TAR and saved package
+using wix_recipient_subset.py before binding. Keep them private.
 
 ## What still needs to accompany a program
 

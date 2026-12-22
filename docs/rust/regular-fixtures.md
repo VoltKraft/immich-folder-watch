@@ -152,6 +152,10 @@ with the same inputs and tool versions. Archive metadata may vary.
 
 ## Microsoft import sources and permissions
 
+For a recipient without either full upstream TAR [acquire just the
+reviewed Microsoft sources](recipient-inputs.md#microsoft-sources-from-git).
+The following comparison is for the authorized operator.
+
 Use observer `d4606e35e327e42ffd698d669d6ca240542808eb` or a reviewed
 successor with the product commit available locally. [Acquire the two
 upstream TARs](windows-project-recovery.md#verify-the-microsoft-and-wix-inputs)

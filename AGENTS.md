@@ -123,6 +123,11 @@ the pinned reduced SDK with `--private` for new installer builds.
 Check the [modified generator](docs/rust/wix-sdk-build.md#private-database-generator)
 before binding and [compare the validation fields and residual text](docs/rust/wix-readback.md)
 on both products. Keep the original SDK receipts with their own revisions.
+For [current private recipient inputs](docs/rust/recipient-inputs.md)
+verify both public Git selections independently. Match the effective
+WiX TAR and project pack to the comparison. Preserve the 179-file SDK
+only for the [local VM binding](docs/rust/wix-candidate-rebuild.md#native-comparison-still-required).
+Keep edited and diagnostic packages separate.
 For [configuration notice diagnostics](docs/rust/wix-sdk-notices.md)
 check the three Framework configurations and both synthetic targets
 with `wix_sdk_notices.py`. For the [hosted comment comparison](docs/rust/wix-sdk-notices.md#hosted-comment-comparison)

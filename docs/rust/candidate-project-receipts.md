@@ -403,6 +403,10 @@ and the [matching 179-file SDK](wix-candidate-rebuild.md#native-comparison-still
 from the current candidate. Keep the diagnostic SDK separate.
 Use the [verified host session](wix-vs-inputs.md#windows-guest)
 without a developer prompt and allow space for a second Rust tree.
+For products from `8d59f015` keep the [matching subset report](recipient-inputs.md#wix-subset-and-build-record)
+and the native `--save-private` output on the same VM. Match the
+project pack against the verified `projects.json` and retain the
+effective subset hash separately from the producer reference.
 Set `$rust` to the verified Rust root and `$sdk` to the absolute path
 to `private.nupkg`. From the four-file directory set `$revision` and
 `$reportSha256` independently as above. Use an isolated profile.

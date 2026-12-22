@@ -10,6 +10,11 @@ and both compiler trees. Use `3fd136ff` or a reviewed successor for the
 corrected notices. Keep the [12-change TAR](regular-base64.md) and its
 separate 14-change trial with their original product revisions.
 
+For [current recipient inputs](recipient-inputs.md) check the Git-only
+Microsoft sources and the WiX subset separately. The managed comparison
+must reject `--save-private`. Exercise that export only during the
+disconnected local Windows x64 procedure.
+
 For a new authorized private Windows run follow the [isolated project recovery](../../tools/rust-qa/prototype/offline/candidate-project.md).
 Keep the dependency cache private. A public push must skip the candidate jobs.
 Repeat the [two-program trial](windows-project-recovery.md#rebuild-two-windows-x64-applications)

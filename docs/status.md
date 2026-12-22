@@ -1,5 +1,32 @@
 # Project Status
 
+## Microsoft Git acquisition and private WiX handoff
+
+The [December 22 recipient controls](rust/recipient-inputs.md) at
+`8d59f015` closed a gap between the SDK comparison and native MSI
+binding. The unedited native build can now save its pinned private
+SDK after successful checks. The matching reader verifies the project
+pack, effective WiX TAR and native receipt. The Linux guest rejected
+a managed export. **The Windows export and MSI links remain untested.**
+
+The direct Git acquisition at `59d958f1` selects 399 Microsoft files
+without the published import libraries. The three GNU LLVM archives
+rebuilt exactly. The operator export based on the verified 486 inputs
+gave the same source TAR digest. Both anonymous project acquisitions
+at `8d59f015` matched. The managed WiX build matched 161 paths, 26
+assembly outputs and five binding checks in both historical product
+records. Their full TAR identities failed the new subset comparison
+as intended. The remaining 18 native paths need the Windows VM.
+
+The local suites reported 3,624 tests and 15 skips across repeated
+interpreter runs. The 63 focused cases passed on each of Python 3.12
+and 3.13. PowerShell 7.7.1 parsed the native handoff commands.
+The 26-file private report `IFW-8d59f015-recipient-inputs.zip` has
+SHA-256 `cacca22eefcc0c8a162f316f88cf1a1e8eac8bd460acd36167c85706ee8860b2`.
+Obtain the [operator and recipient evidence](rust/recipient-inputs.md#remaining-native-and-operator-evidence),
+new authorized private packages and native Windows x64 and signed
+GNOME acceptance. No independent recipient trial or approval is recorded.
+
 ## Current source kits and Microsoft import reconstruction
 
 The [December 22 source checks](rust/regular-fixtures.md) cover the

@@ -8,6 +8,12 @@ This record owns the evidence matrix. A planned test, compiled artifact or exist
 C# test name does not establish a Rust/native pass. Only synthetic isolated data
 is permitted. The C# oracle is development tooling, never a candidate runtime.
 
+The [recipient comparison at `8d59f015`](recipient-inputs.md) regenerated
+the three GNU LLVM libraries from selected Git sources and matched
+161 WiX paths against the effective subset. The remaining 18 paths,
+native SDK handoff, current MSI links and independent recipient trial
+are **unperformed**. RI-AC09 remains open.
+
 From `8a82ffcb` require [all 14 substitutions](regular-fixtures.md) in
 the two Linux source archives and the Windows x64 kit. Use `3fd136ff`
 or a reviewed successor for the corrected SPDX and standalone notices.

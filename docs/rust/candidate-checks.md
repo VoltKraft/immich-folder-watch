@@ -13,6 +13,12 @@ for comparison only. The standalone [MSVC desktop](../../tools/rust-qa/prototype
 and [Notebook](notebook-downloads.md#separate-windows-x64-gui-download)
 have their own download checks. No native results are inferred from them.
 
+For products from `8d59f015` test the [source-only Git acquisitions](recipient-inputs.md)
+without the operator archives. On the [local Windows VM](wix-candidate-rebuild.md#native-comparison-still-required)
+verify the actual subset and retain the checked SDK for the separate
+[product binding](candidate-project-receipts.md#disconnected-windows-x64-binding).
+Keep the reports with the same project pack.
+
 For new packages use the [support and compiler checks](windows-support-recovery.md)
 on the original downloads. Verify the seven-member mixed kit and
 all twelve Linux links. Keep the six support files in a separate
