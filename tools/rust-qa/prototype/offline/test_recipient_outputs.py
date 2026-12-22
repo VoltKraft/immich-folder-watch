@@ -95,6 +95,20 @@ class Outputs(unittest.TestCase):
             self.check(linux=self.linux)
         self.verify.assert_not_called()
 
+    def test_explicit_binding_requires_both_windows_outputs_and_the_original_record(self):
+        binding = [self.home / 'native.json', 'd' * 64, 'e' * 64]
+        for group in ('portable', 'linked'):
+            with self.assertRaisesRegex(ValueError, 'both'):
+                self.check(binding=binding, **{group: getattr(self, group)})
+        self.assertNotIn('binding', self.check(linked=self.linked, portable=self.portable))
+        self.git.return_value = 'f' * 40
+        with self.assertRaisesRegex(ValueError, 'tree'):
+            self.check(linked=self.linked, portable=self.portable, binding=binding)
+        self.git.return_value = self.tree
+        with self.assertRaisesRegex(ValueError, 'recipient.json'):
+            self.check(linked=self.linked, portable=self.portable, binding=binding)
+        self.verify.assert_not_called()
+
     def test_failed_inventory_is_fatal(self):
         self.verify.side_effect = ValueError('failed import')
         with self.assertRaisesRegex(ValueError, 'failed import'):

@@ -1,11 +1,15 @@
 """Locate the five reviewed font originals in a private x64 Flatpak and MSI."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
+import re
 import runpy
 import subprocess
 import sys
+import tarfile
 import tempfile
+from zipfile import ZipFile
 
 QA = Path(__file__).resolve().parents[2]
 ROOT = QA.parents[1]
@@ -35,7 +39,7 @@ BASE = {'NotoSans-Regular.ttf', 'NotoSansMono-Regular.ttf'}
 EXTRA = {'NotoSansArabic-Regular.ttf', 'NotoSansCJKjp-Regular.otf', 'NotoSansSymbols2-Regular.ttf'}
 
 
-def originals(revision):
+def originals(revision, supplied=None):
     def blob(path):
         return subprocess.check_output(['git', '--no-replace-objects', '-C', ROOT, 'show', revision + ':' + path],
                                        env=dict(PATH='/usr/bin:/bin', GIT_CONFIG_NOSYSTEM='1',
@@ -54,7 +58,7 @@ def originals(revision):
                 require(row['path'] == 'assets/fonts/' + name, 'Unexpected base font path')
                 data = blob('rust/' + row['path'])
             else:
-                data = (QA/'gui/artifacts/fonts'/name).read_bytes()
+                data = (QA/'gui/artifacts/fonts'/name).read_bytes() if supplied is None else supplied[name]
                 require(len(data) == row['bytes'], 'Incorrect fallback size ' + name)
             require(sha(data) == row['sha256'], 'Incorrect original ' + name)
             fonts[name] = data
@@ -225,10 +229,68 @@ def authenticated(path, checksums):
     return digest, members(raw)
 
 
-def verify(archives, revision):
-    pin = flatpak.PINS['INPUTS'][revision]
-    manifest = (ROOT / 'docs/rust' / pin.manifest).read_bytes()
-    checksums = manifest.decode().splitlines()
+def imported(verified, expected, revision):
+    """Use only the original full import, independently authenticated outside the download directory."""
+    saved = sys.path[:]
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import candidate_receipt
+        import recipient_outputs
+    finally:
+        sys.path[:] = saved
+    raw = recipient_outputs.checked(verified, expected)
+    records = json.loads(raw, object_pairs_hook=recipient_outputs.unique)
+    require(candidate_receipt.complete(records, revision) and candidate_receipt.PROJECT in records,
+            'Expected the complete current candidate')
+    checksums = []
+    for kind, row in records.items():
+        name = f'{kind}-{revision}.zip'
+        require(row['archive'] == name and re.fullmatch('[a-f0-9]{64}', row['sha256']), 'Different archive identity')
+        checksums.append(row['sha256'] + '  ' + name)
+    manifest = ROOT / 'docs/rust' / f'candidate-{revision[:8]}.sha256'
+    if manifest.exists():
+        require(sorted(manifest.read_text().splitlines()) == sorted(checksums), 'Different repository manifest')
+    return checksums
+
+
+def delivered_fonts(source):
+    """Read the three fallback files without installing fonts or extracting other inputs."""
+    prefix = 'artifacts/rust/gui-source-inputs/'
+    names = {prefix + name for name in EXTRA}
+    result = {}
+    with tarfile.open(fileobj=source, mode='r|') as inputs:
+        for item in inputs:
+            if item.name in names:
+                name = item.name.removeprefix(prefix)
+                require(name not in result and item.isfile() and 0 < item.size <= 20 << 20,
+                        'Unexpected fallback font entry')
+                result[name] = inputs.extractfile(item).read()
+    require(result.keys() == EXTRA, 'Incomplete source fonts')
+    return result
+
+
+def current_linux(original):
+    portable = original('rust-portable-x86_64')
+    flat = original('rust-flatpak-x86_64')
+    name, bundle = flatpak.PORTABLE + '.tar.gz', DESKTOP + '.flatpak'
+    require(portable.keys() == {name, 'SOURCE.txt'} and flat.keys() == {bundle, 'build.json', 'SOURCE.txt'}
+            and portable['SOURCE.txt'] == flat['SOURCE.txt'] and portable['SOURCE.txt'],
+            'Unexpected Linux source attachments')
+    return portable[name], flat['build.json'], flat[bundle]
+
+
+def verify(archives, revision, verified=None, verified_sha256=None):
+    require(re.fullmatch('[a-f0-9]{40}', revision), 'Expected the full product revision')
+    if revision in flatpak.PINS['OUTPUTS']:
+        require(verified is None and verified_sha256 is None, 'Use the historical replay pins')
+        pin = flatpak.PINS['INPUTS'][revision]
+        manifest = (ROOT / 'docs/rust' / pin.manifest).read_bytes()
+        checksums = manifest.decode().splitlines()
+        provenance = dict(checksumManifestSha256=sha(manifest))
+    else:
+        require(verified and verified_sha256, 'Supply verified.json and its authenticated SHA-256')
+        checksums = imported(verified, verified_sha256, revision)
+        provenance = dict(verifiedSha256=verified_sha256)
     sources = {}
 
     def original(kind):
@@ -236,15 +298,28 @@ def verify(archives, revision):
         sources[name], contents = authenticated(archives/name, checksums)
         return contents
 
-    inputs = originals(revision)
-    tree = flatpak.verify(archives, revision)
-    tar = original('rust-portable-x86_64')[flatpak.PORTABLE + '.tar.gz']
-    bundle = original('rust-flatpak-x86_64')[DESKTOP + '.flatpak']
+    if verified is None:
+        inputs = originals(revision)
+        tree = flatpak.verify(archives, revision)
+        tar = original('rust-portable-x86_64')[flatpak.PORTABLE + '.tar.gz']
+        bundle = original('rust-flatpak-x86_64')[DESKTOP + '.flatpak']
+    else:
+        name = f'rust-linux-inputs-x86_64-{revision}.zip'
+        with (archives / name).open('rb') as stream:
+            sources[name] = hashlib.file_digest(stream, 'sha256').hexdigest()
+            require(sources[name] + '  ' + name in checksums, 'Different Linux font source ZIP')
+            stream.seek(0)
+            with ZipFile(stream) as archive:
+                require(archive.namelist().count('candidate/originals.tar') == 1, 'Expected one source TAR')
+                with archive.open('candidate/originals.tar') as source:
+                    inputs = originals(revision, delivered_fonts(source))
+        tar, receipt, bundle = current_linux(original)
+        tree = flatpak.verify_payload(revision, tar, receipt, bundle, reject_critical=True)
     require(tree['portableSha256'] == sha(tar) and tree['bundleSha256'] == sha(bundle), 'Different Flatpak inputs')
     linux = inspect(LINUX, flatpak.unpack_portable(tar), revision, inputs)
     windows_result = windows(original, revision, inputs)
     fonts, records, notices = inputs
-    return dict(revision=revision, archives=sources, checksumManifestSha256=sha(manifest),
+    return dict(revision=revision, archives=sources, **provenance,
                 originals={name: dict(row, bytes=len(fonts[name]), noticeSha256=sha(notices[row['notice']]))
                            for name, row in records.items()},
                 linux=dict(linux, ostreeCommit=tree['commit'], bundleSha256=sha(bundle), portableSha256=sha(tar)),
@@ -253,7 +328,9 @@ def verify(archives, revision):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--revision', required=True, choices=flatpak.PINS['OUTPUTS'])
-    parser.add_argument('archives', type=Path, help='Directory with the four original x64 Actions ZIPs')
+    parser.add_argument('--revision', required=True)
+    parser.add_argument('--verified', type=Path, help='verified.json from the full current import')
+    parser.add_argument('--verified-sha256', help='Separately authenticated verified.json SHA-256')
+    parser.add_argument('archives', type=Path, help='Original x64 program ZIPs and, for new imports, the Linux input ZIP')
     args = parser.parse_args()
-    print(json.dumps(verify(args.archives, args.revision), indent=2, sort_keys=True))
+    print(json.dumps(verify(**vars(args)), indent=2, sort_keys=True))

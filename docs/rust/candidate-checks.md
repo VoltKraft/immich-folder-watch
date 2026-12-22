@@ -13,6 +13,12 @@ for comparison only. The standalone [MSVC desktop](../../tools/rust-qa/prototype
 and [Notebook](notebook-downloads.md#separate-windows-x64-gui-download)
 have their own download checks. No native results are inferred from them.
 
+Test [standalone Linux recovery](regular-fixtures.md#standalone-linux-source-download)
+without either program and check [the five embedded fonts](../../tools/rust-qa/prototype/offline/package-fonts.md#new-private-imports)
+from the authenticated import. After native binding [verify the
+returned report](recipient-outputs.md#verify-the-returned-windows-binding)
+against all five local files. Keep SDK bytes on the authorized VM.
+
 For current packages [verify the six source pointers and complete x64 kit](candidate-project-receipts.md#verify-source-directions-and-the-windows-kit)
 before extracting any program. Check `linuxDirections` for both Linux
 architectures, `payloadTexts` in both Windows compiler results and

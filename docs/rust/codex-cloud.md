@@ -10,6 +10,12 @@ and both compiler trees. Use `3fd136ff` or a reviewed successor for the
 corrected notices. Keep the [12-change TAR](regular-base64.md) and its
 separate 14-change trial with their original product revisions.
 
+Use the [standalone recovery block](regular-fixtures.md#standalone-linux-source-download)
+in a fresh guest. Use separate directories for the candidate and
+WiX `verified.json` reports. Run [the Windows file comparison](recipient-outputs.md#compare-windows-imports-and-wix-binary-inputs)
+only in an authorized operator environment. In Cloud test the binding
+reader with inert fixtures and keep the native VM result pending.
+
 Check [the complete Windows kit and Linux source directions](candidate-project-receipts.md#verify-source-directions-and-the-windows-kit)
 before accepting new candidate receipts. Keep product bytes and
 observer controls separate. Use the workflow from the product commit

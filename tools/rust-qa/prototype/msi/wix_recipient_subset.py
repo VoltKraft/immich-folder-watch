@@ -83,9 +83,20 @@ MODES = {'preview': set(), 'managed': {'managed', 'layout', 'layoutSha256', 'pat
 
 def match(report, raw, mode, revision, tree, pack_sha256, sdk=None):
     """Match the original report to a specific project, comparison mode and effective TAR."""
-    record = json.loads(raw)
     pins.require(mode in MODES and (mode == 'native') == (sdk is not None),
                  'Supply the saved SDK for native comparisons only')
+    result = check_record(report, raw, mode, revision, tree, pack_sha256)
+    if mode == 'native':
+        expected = source.private_receipts.candidate.PRIVATE_SDK
+        pins.checked(sdk, expected)
+        result['verifiedSdkSha256'] = expected
+    return result
+
+
+def check_record(report, raw, mode, revision, tree, pack_sha256):
+    """Check the report alone. Only match() checks the saved SDK on the authorized host."""
+    pins.require(mode in MODES, 'Unknown comparison mode')
+    record = json.loads(raw)
     pins.require(re.fullmatch('[a-f0-9]{40}', revision) and re.fullmatch('[a-f0-9]{40}', tree)
                  and re.fullmatch('[a-f0-9]{64}', pack_sha256), 'Invalid project identity')
     identity = dict(revision=revision, tree=tree, projectPackSha256=pack_sha256)
@@ -118,8 +129,6 @@ def match(report, raw, mode, revision, tree, pack_sha256, sdk=None):
             offline.verify_build(checks, native)
         expected_sdk = checks.candidate.PRIVATE_SDK
         pins.require(record['sdkSha256'] == expected_sdk, 'Unexpected SDK digest')
-        pins.checked(sdk, expected_sdk)
-        result['verifiedSdkSha256'] = expected_sdk
     return result
 
 

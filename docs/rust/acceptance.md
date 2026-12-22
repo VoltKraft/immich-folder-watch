@@ -8,6 +8,12 @@ This record owns the evidence matrix. A planned test, compiled artifact or exist
 C# test name does not establish a Rust/native pass. Only synthetic isolated data
 is permitted. The C# oracle is development tooling, never a candidate runtime.
 
+For RI-AC09 retain the [returned binding comparison](recipient-outputs.md#verify-the-returned-windows-binding)
+and [Windows import tables](recipient-outputs.md#compare-windows-imports-and-wix-binary-inputs).
+The `4e5c443e` cross-build covered five PE files. The binding used a
+synthetic MSI input. Require the actual private pair, independent
+recipient records and separate host rights before closing the review.
+
 For RI-AC09 check [source availability and all kit files](candidate-project-receipts.md#verify-source-directions-and-the-windows-kit)
 separately. The 500-file reconstruction and synthetic download tests
 do not establish permission, recipient access or a native package pass.

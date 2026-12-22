@@ -6,6 +6,12 @@ The following decisions cover the exact [candidate](candidate-e2845a6c.md).
 Keep the [MSI license assessments](msi-decisions-e2845a6c.md) separate
 from host entitlement, previous builds and the rights to convey QA tools.
 
+The [later x64 cross-build](recipient-outputs.md#compare-windows-imports-and-wix-binary-inputs)
+matched CRT contracts against the compiler records. No separate
+Visual C++ runtime DLL accompanied that portable archive. Keep
+the static MinGW objects, Windows host entitlement and any actual
+redist copies on separate inventory rows.
+
 Match the [43 local x64 media references](operator-inventory.md#match-windows-installer-listings-to-sources-and-media)
 to host and copy rights separately from the hosted jobs. The
 [FireGiant action](wix-ui-history.md) has linker metadata but no

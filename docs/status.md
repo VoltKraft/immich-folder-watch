@@ -1,5 +1,37 @@
 # Project Status
 
+## Recipient sources and Windows file checks
+
+The [standalone Linux instructions](rust/regular-fixtures.md#standalone-linux-source-download)
+now check the three delivered files without either program download
+and export the revision needed by the build. The previous text left
+the starting directory and the continuation to the reader. Retain
+that original text for `4e5c443e`. For new x64 imports the [font check](../tools/rust-qa/prototype/offline/package-fonts.md#new-private-imports)
+uses the delivered sources. The pinned `e2845a6c` comparison matched
+all five fonts. The separate helper trial used synthetic source pointers.
+
+On December 22, 2026 the [Windows file check](rust/recipient-outputs.md#compare-windows-imports-and-wix-binary-inputs)
+matched the import tables of five cross-built files from `4e5c443e`.
+The two portable assemblies agreed. The six complete Microsoft files
+from WiX were absent from the checked outputs. No runtime DLL was
+bundled in the portable ZIP. The [binding observer](rust/recipient-outputs.md#verify-the-returned-windows-binding)
+rejected inconsistent synthetic returns. The new private report archive
+`IFW-4e5c443e-recipient-checks.zip` has SHA-256
+`6aea4326b351960cbf9c4ac3f287825245c6b4b9ddb95d7381d81051438d55d2`.
+
+All 191 focused checks passed on each of Python 3.12 and 3.13.
+The broader runs counted 3,736 tests with 15 skips. Four pxfm cases
+passed separately with explicit inputs. Eight historical Linux checks
+and three Windows guest checks lacked retained files. PowerShell on
+Linux parsed the native block and checked four synthetic returns.
+
+**Not run** are the [new 23-download handoff, independent recipient
+rebuild and native acceptance](rust/recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence).
+Keep the actual source access, Microsoft rights by host and copy,
+earlier WiX use, disconnected Windows SDK and MSI builds, Windows x64
+and GNOME checks open. No change to the three file conclusions or
+package conclusion for either MSI.
+
 ## Source directions and the Windows kit
 
 The [current private workflows](rust/candidate-project-receipts.md#verify-source-directions-and-the-windows-kit)

@@ -9,6 +9,8 @@ import re
 LABELS = {'x86_64': 'x64', 'aarch64-experimental': 'arm64'}
 BUNDLE = 'immich-folder-watch.flatpak'
 GUIDE = 'SOURCE.txt'
+SOURCE_FORMAT = 2
+FIRST_READER = 'dc694832abb17dff0e1fa61e516c4ca258d44437b90b211b65b6390ea4fb1d5f'
 
 
 def require(ok, message):
@@ -20,7 +22,63 @@ def portable_name(label):
     return f'immich-folder-watch-linux-{LABELS[label]}.tar.gz'
 
 
-def directions(revision, label, source, build, portable, bundle):
+def source_format(revision):
+    """Select the text from the committed staging recipe, never from a supplied ZIP."""
+    from candidate_msi_source import git
+
+    raw = git('cat-file', 'blob', revision + ':tools/rust-qa/prototype/offline/candidate_linux_source.py')
+    if hashlib.sha256(raw).hexdigest() == FIRST_READER:
+        return 1
+    require(b'SOURCE_FORMAT = 2' in raw.splitlines(), 'Review the Linux source directions format')
+    return SOURCE_FORMAT
+
+
+def restoration(revision, version):
+    if version == 1:  # Preserve the exact directions issued with 4e5c443e.
+        return f"""From the extracted candidate directory restore the project with Git in Bash.
+
+revision={revision}
+git init -q --template= project
+printf '%s\\n' "$revision" > project/.git/shallow
+git -C project index-pack --stdin < project.pack
+git -C project -c core.autocrlf=false checkout --detach "$revision"
+git -C project fsck --full --no-dangling
+
+In the restored project see .github/workflows/rust-candidate-linux.yaml
+for this architecture and docs/rust/regular-fixtures.md for source changes,
+build inputs and the x64 relinking procedure. Use the actual build revision
+and its native package versions. ARM64 is experimental."""
+    require(version == SOURCE_FORMAT, 'Unknown Linux source directions format')
+    return f"""In a fresh offline Linux guest start Bash at the extracted source ZIP root.
+Use Git, GNU coreutils, grep and cmp. Both program downloads may be absent.
+Check the three required source entries in SHA256SUMS in any order.
+
+set -euo pipefail
+umask 077
+export REVISION={revision} LC_ALL=C
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ALLOW_PROTOCOL='' GIT_NO_LAZY_FETCH=1
+[[ -d candidate && ! -L candidate ]]
+cd candidate
+for file in SHA256SUMS project.pack originals.tar native-packages.txt; do
+    [[ -f "$file" && ! -L "$file" ]]
+done
+sha256sum project.pack originals.tar native-packages.txt | sort |
+    cmp - <(grep -E '  (project[.]pack|originals[.]tar|native-packages[.]txt)$' SHA256SUMS | sort)
+mkdir project
+git -C project init -q --template= -b rewrite/rust
+printf '%s\\n' "$REVISION" > project/.git/shallow
+git -C project index-pack --stdin < project.pack
+git -C project -c core.autocrlf=false checkout --detach "$REVISION"
+git -C project fsck --full --no-dangling
+
+Use "Standalone Linux source download" in project/docs/rust/regular-fixtures.md
+to continue to "Linux x64 build and relinking" with this checkout and
+originals.tar. Match the toolchain and native package versions for the
+selected architecture in project/.github/workflows/rust-candidate-linux.yaml.
+ARM64 is experimental."""
+
+
+def directions(revision, label, source, build, portable, bundle, *, version=SOURCE_FORMAT):
     require(re.fullmatch('[a-f0-9]{40}', revision) and label in LABELS
             and all(type(source[k]) is int and source[k] > 0 for k in ('id', 'run'))
             and all(re.fullmatch('[a-f0-9]{64}', value) for value in (source['sha256'], portable, bundle)),
@@ -47,19 +105,7 @@ the matching materials. Keep this file and the notices with the program.
 Verify candidate/project.pack, candidate/originals.tar and
 candidate/native-packages.txt against candidate/SHA256SUMS. The portable/
 and flatpak/ entries refer to the two separate program downloads.
-From the extracted candidate directory restore the project with Git in Bash.
-
-revision={revision}
-git init -q --template= project
-printf '%s\\n' "$revision" > project/.git/shallow
-git -C project index-pack --stdin < project.pack
-git -C project -c core.autocrlf=false checkout --detach "$revision"
-git -C project fsck --full --no-dangling
-
-In the restored project see .github/workflows/rust-candidate-linux.yaml
-for this architecture and docs/rust/regular-fixtures.md for source changes,
-build inputs and the x64 relinking procedure. Use the actual build revision
-and its native package versions. ARM64 is experimental.
+{restoration(revision, version)}
 
 The project code uses GNU AGPL version 3 only. No warranty. Find LICENSE
 and third-party-notices.zip in the portable folder or inside the Flatpak
@@ -95,6 +141,7 @@ def check(directory, records, revision):
     from candidate_msi_source import members
     from candidate_packs import archive, member
 
+    version = source_format(revision)
     results = {}
     for label in LABELS:
         source = records['rust-linux-inputs-' + label]
@@ -106,7 +153,7 @@ def check(directory, records, revision):
             members(tar, {name, GUIDE}, 'Unexpected Linux portable ZIP members')
             members(bundle, {BUNDLE, 'build.json', GUIDE}, 'Unexpected Linux Flatpak ZIP members')
             text = directions(revision, label, source, json.loads(bundle.read('build.json')),
-                              member(tar, name), member(bundle, BUNDLE))
+                              member(tar, name), member(bundle, BUNDLE), version=version)
             require(tar.read(GUIDE) == bundle.read(GUIDE) == text, 'Different Linux source directions')
             results[label] = dict(run=source['run'], sourceId=source['id'], sourceSha256=source['sha256'],
                                   directionsSha256=hashlib.sha256(text).hexdigest())

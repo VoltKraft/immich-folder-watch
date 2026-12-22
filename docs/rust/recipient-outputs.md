@@ -166,6 +166,64 @@ operator still needs every original download, including the outer ZIP
 and its `windows-package.json`. The local binder verifies the rebuilt
 files against the imported report without copying the hosted ZIP.
 
+## Compare Windows imports and WiX binary inputs
+
+Use the operator's offline Linux x64 guest with GNU binutils for PE
+x86-64 at `/usr/bin/objdump`, Python 3.13 and the [pinned original
+WiX TAR](windows-project-recovery.md#verify-the-microsoft-and-wix-inputs)
+at `wix_tar`. Keep this archive outside the recipient build. Compare
+only authorized local copies. Use the five files and the two original
+Linux reports above. Authenticate their SHA-256 values independently
+from the build logs as `portable_pin` and `support_pin`.
+
+```bash
+set -euo pipefail
+umask 077
+qa=tools/rust-qa/prototype/offline/windows
+test ! -e "$area/pe.json"
+python3.13 -IB "$qa/recipient_pe.py" "$REVISION" "$work/out/local-inputs" "$wix_tar" \
+    --portable "$work/out/portable-check.json" "$portable_pin" \
+    --support "$work/out/support-check.json" "$support_pin" > "$area/pe.json"
+sha256sum "$area/pe.json"
+```
+
+The [reader](../../tools/rust-qa/prototype/offline/windows/recipient_pe.py)
+compares the import names with the compiler records. Review any delay
+imports, changed dependencies or direct runtime DLL requirement. It
+also checks the portable ZIP, its entries, the unpacked notices, both
+DLLs and their records for the exact bytes of four Microsoft Merge DLLs
+and two validation databases from WiX. No programs are executed.
+
+On December 22, 2026 a single-commit acquisition of `4e5c443e` and
+a disconnected cross-build produced the following results. Both
+assemblies gave portable SHA-256
+`eacb1d001df3e533decf5313015b39bb5a230f25a56a88f3263d170bdb6f5ace`.
+Python 3.12 and 3.13 produced identical PE report SHA-256
+`bc4ea3695aa748138edb2eaeab560d57fb874f307a5b2691387a5c9a612636b8`.
+
+| Local file | Imported DLL names | Of which api-ms-win-crt contracts |
+| --- | ---: | ---: |
+| Editor | 29 | 10 |
+| Worker | 25 | 12 |
+| Starter | 2 | 0 |
+| Process guard | 2 | 0 |
+| Event messages | 0 | 0 |
+
+No complete reference file matched, including in the 1,649 notice
+entries. The portable ZIP contained no runtime DLL. The Windows CRT
+contracts refer to OS services. The link maps separately retained
+nine and seven objects from the MinGW `libmsvcrt.a` for the editor
+and worker. Review the [static terms](mingw-rights.md) and actual
+host grants separately. The check cannot exclude transformed or
+partial copies, further nesting, dynamic loading or installer additions.
+
+The one-commit reader reproduced the full-history `0.2.2738` recipe.
+Changing any one of the five files failed the comparison. A second
+control used an inert MSI placeholder and a synthetic binding made
+from a preview and historical SDK metadata. Both Python versions
+rejected a different guard, numeric success value and contradictory
+WiX record. No new MSI, recipient access or Windows use was demonstrated.
+
 ## Compare the rebuilt files
 
 **Pending for a real private pair.** Use the [Linux recovery and relink
@@ -209,6 +267,45 @@ the independent recipient. Keep `accessVerified`,
 `independentRecipientVerified` and `distributionApproved` false.
 Resolve [source access and operator rights](recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence)
 and [desktop acceptance](candidate-checks.md) separately.
+
+## Verify the returned Windows binding
+
+**Not run on a new native build.** After the [licensed Windows
+binding](candidate-project-receipts.md#disconnected-windows-x64-binding)
+use the same offline observer and pins as above. Authenticate
+`recipient_sha256` separately from the received files against the
+original VM record. Set `subset_sha256` to the effective
+`sourceSha256` from the [independently verified WiX subset](recipient-inputs.md#wix-subset-and-build-record).
+Compression can affect this hash. The upstream TAR hash identifies
+different bytes. Use lowercase SHA-256 values.
+
+Keep the five rebuilt files in `local_inputs` in their original layout.
+Keep the unchanged `recipient.json` with the linked MSI and build record.
+Set `native` to the original `native.json`. Where copies are restricted,
+perform the comparison in an authorized environment and retain only
+permitted evidence. Keep the SDK on the licensed VM.
+
+```bash
+set -euo pipefail
+umask 077
+qa=tools/rust-qa/prototype/offline
+portable="$local_inputs/immich-folder-watch-windows-x64.zip"
+test ! -e "$area/binding.json"
+python3.13 -IB "$qa/recipient_outputs.py" "$REVISION" "$projects" \
+    --report-sha256 "$report_sha256" --portable "$portable" --linked "$linked" \
+    --binding "$native" "$recipient_sha256" "$subset_sha256" > "$area/binding.json"
+```
+
+Require `binding.bindingRecordMatched=true`, the same five input
+hashes, the two product hashes and the exact native comparison hash.
+The [observer](../../tools/rust-qa/prototype/msi/recipient_binding.py)
+checks the builder and version provider against Git and repeats the
+179-file SDK record comparison. The Windows reader alone checks
+the actual SDK, so expect `sdkBytesCheckedByObserver=false`.
+Adding `--linux "$linux_results"` before redirection also checks the
+other three products. Without it expect `allFiveFilesMatched=false`.
+Keep the separate recipient access, local build and host evidence.
+A matching report can be constructed from known hashes alone.
 
 ## Installer input control at 32a3361f
 

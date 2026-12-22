@@ -172,6 +172,9 @@ class ComparisonInputs(unittest.TestCase):
                 with patch.dict(native, change), self.assertRaises(ValueError):
                     self.compare('native', self.sdk)
             self.assertEqual(check.call_count, 1)
+            record = trial.check_record(self.report, pins.encode(self.record), 'native', 'a'*40, 'c'*40, 'b'*64)
+            self.assertNotIn('verifiedSdkSha256', record)
+            self.assertEqual(record, {k: v for k, v in result.items() if k != 'verifiedSdkSha256'})
             self.sdk.write_bytes(b'other')
             with self.assertRaisesRegex(ValueError, 'private.nupkg'):
                 self.compare('native', self.sdk)

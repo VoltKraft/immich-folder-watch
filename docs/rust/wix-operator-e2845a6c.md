@@ -9,6 +9,13 @@ permit this without the binary agreement. Installing the [resulting
 application](https://docs.firegiant.com/wix/osmf/faq/#do-our-customers-pay-when-they-install-software-we-built-with-wix)
 also incurs no maintenance fee. Neither finding resolves previous use.
 
+The [later file comparison](recipient-outputs.md#compare-windows-imports-and-wix-binary-inputs)
+covers local inputs only. For a new binding keep the original
+[VM and returned reports](recipient-outputs.md#verify-the-returned-windows-binding).
+Review the received source, modified generator, installation scripts,
+MS-RL text and credits separately from the permission to use a tool.
+The report alone cannot prove which tool ran or who obtained it.
+
 Use the [351 installer listings](operator-inventory.md#match-windows-installer-listings-to-sources-and-media)
 to match each Windows copy to the relevant action, SDK route, source
 timing and local x64 media. Check the [two FireGiant versions](wix-ui-history.md)

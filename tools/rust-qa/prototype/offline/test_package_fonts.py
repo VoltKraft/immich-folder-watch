@@ -1,9 +1,13 @@
 """Small offline controls for the installed x64 font evidence."""
 import copy
+import io
+import json
 from pathlib import Path
 import struct
+import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 import package_fonts as audit
@@ -67,6 +71,71 @@ class ImageChecks(unittest.TestCase):
             for rows in ([], [pin, pin], ['a' * 64 + '  input.zip'], [pin + '.bak']):
                 with self.subTest(rows=rows), self.assertRaisesRegex(ValueError, 'Actions archive'):
                     audit.authenticated(path, rows)
+
+
+class CurrentDownloads(unittest.TestCase):
+    def setUp(self):
+        self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.verify = self.home / 'verified.json'
+        self.revision = '4' * 40
+        self.enterContext(patch.object(audit, 'ROOT', self.home))
+        import candidate_receipt
+        self.names = candidate_receipt.LINUX | candidate_receipt.WINDOWS
+        self.enterContext(patch.object(candidate_receipt, 'expected_names', return_value=self.names))
+        self.rows = {k: dict(archive=k + '-' + self.revision + '.zip', sha256='b' * 64) for k in self.names}
+
+    def write(self):
+        raw = json.dumps(self.rows).encode()
+        self.verify.write_bytes(raw)
+        return audit.sha(raw)
+
+    def test_require_the_independent_receipt_and_all_archive_identities(self):
+        with self.assertRaisesRegex(ValueError, 'verified.json'):
+            audit.verify(self.home, self.revision)
+        self.assertEqual(len(audit.imported(self.verify, self.write(), self.revision)), 23)
+        with self.assertRaisesRegex(ValueError, 'verified.json'):
+            audit.imported(self.verify, '0' * 64, self.revision)
+        with patch.dict(self.rows['windows-payload-x64'], archive='other.zip'), self.assertRaises(ValueError):
+            audit.imported(self.verify, self.write(), self.revision)
+        del self.rows['windows-project-sources']
+        with self.assertRaises(ValueError):
+            audit.imported(self.verify, self.write(), self.revision)
+
+    def test_no_override_of_archived_manifest_or_replay_pins(self):
+        with self.assertRaisesRegex(ValueError, 'historical'):
+            audit.verify(self.home, next(iter(audit.flatpak.PINS['OUTPUTS'])), self.verify, self.write())
+        folder = self.home / 'docs/rust'
+        folder.mkdir(parents=True)
+        (folder / f'candidate-{self.revision[:8]}.sha256').write_text('other')
+        with self.assertRaisesRegex(ValueError, 'repository manifest'):
+            audit.imported(self.verify, self.write(), self.revision)
+
+    def test_require_the_three_actual_delivered_fonts(self):
+        def read(names):
+            stream = io.BytesIO()
+            with tarfile.open(fileobj=stream, mode='w') as archive:
+                for name in names:
+                    entry = tarfile.TarInfo('artifacts/rust/gui-source-inputs/' + name)
+                    entry.size = len(FACE)
+                    archive.addfile(entry, io.BytesIO(FACE))
+            stream.seek(0)
+            return audit.delivered_fonts(stream)
+
+        names = sorted(audit.EXTRA)
+        self.assertEqual(read(names), dict.fromkeys(names, FACE))
+        for bad in (names[1:], names + names[:1]):
+            with self.assertRaises(ValueError):
+                read(bad)
+
+    def test_exact_source_attachments_and_unchanged_program_bytes(self):
+        bundle = {'immich-folder-watch.flatpak': b'bundle', 'build.json': b'build', 'SOURCE.txt': b'text'}
+        portable = {audit.flatpak.PORTABLE + '.tar.gz': b'archive', 'SOURCE.txt': b'text'}
+        files = {'rust-portable-x86_64': portable, 'rust-flatpak-x86_64': bundle}
+        self.assertEqual(audit.current_linux(files.__getitem__), (b'archive', b'build', b'bundle'))
+        for rows in files.values():
+            for additions in ({'SOURCE.txt': b'different'}, {'other': b'file'}):
+                with patch.dict(rows, additions), self.assertRaises(ValueError):
+                    audit.current_linux(files.__getitem__)
 
 
 class EvidenceChecks(unittest.TestCase):

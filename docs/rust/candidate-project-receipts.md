@@ -522,7 +522,9 @@ With the current reader keep the [matching subset report](recipient-inputs.md#wi
 and the native `--save-private` output on the same VM. Match the
 project pack against the verified `projects.json` and retain the
 effective subset hash separately from the producer reference.
-Set `$rust` to the verified Rust root and `$sdk` to the absolute path
+Set `$subsetSha256` to the separately verified lowercase `sourceSha256`
+from the effective WiX subset receipt. Set `$rust` to the verified Rust root
+and `$sdk` to the absolute path
 to `private.nupkg`. Keep `$pair`, `$subset` and `$native` from
 the native comparison. Pass the original `native.json`, never a summary
 or reformatted copy. From the handoff directory set `$revision` and
@@ -549,17 +551,31 @@ py -3.13 -IB tools/rust-qa/prototype/msi/recipient_candidate.py $revision `
     --rebuild $rust $sdk ../linked --wix $pair $subset $native
 $bound = Get-Content ../linked/recipient.json -Raw | ConvertFrom-Json
 $match = $bound.wixComparison
-if (!$bound.rebuilt -or !$bound.usedLocalInputs -or
+$inputs = @('immich-folder-watch-windows-x64.zip', 'message-resource/ImmichFolderWatchMessages.dll',
+            'process-guard/process-guard.dll', 'process-guard/compiler.json', 'message-resource/compiler.json')
+if (@($bound.localInputs.PSObject.Properties).Count -ne $inputs.Count) { throw 'Wrong input count' }
+foreach ($name in $inputs) {
+    if ($bound.localInputs.$name -ne (Get-FileHash -LiteralPath "../local-inputs/$name").Hash) {
+        throw "Different local input $name"
+    }
+}
+if ($bound.rebuilt -isnot [bool] -or !$bound.rebuilt -or
+    $bound.recipeMatched -isnot [bool] -or !$bound.recipeMatched -or
+    $bound.usedLocalInputs -isnot [bool] -or !$bound.usedLocalInputs -or
+    $match.sdkBuilt -isnot [bool] -or !$match.sdkBuilt -or
+    $subsetSha256 -cnotmatch '^[a-f0-9]{64}$' -or $match.sourceSha256 -cne $subsetSha256 -or
     $bound.localInputs.'immich-folder-watch-windows-x64.zip' -ne $data.installers.x64.portableSha256 -or
     $bound.reportSha256 -ne $reportSha256 -or $bound.tree -ne $data.tree -or
     $match.projectPackSha256 -ne $pack -or $match.comparisonMode -ne 'native' -or
-    !$match.sdkBuilt -or $match.verifiedSdkSha256 -ne (Get-FileHash $sdk).Hash -or
+    $match.verifiedSdkSha256 -ne (Get-FileHash $sdk).Hash -or
     $match.comparisonSha256 -ne (Get-FileHash $native).Hash) { throw 'Different binding record' }
 if ((Get-FileHash ../linked/prototype.msi).Hash -ne $data.installers.x64.msiSha256) { throw 'Different MSI' }
 if ((Get-FileHash ../linked/build.json).Hash -ne $data.installers.x64.buildSha256) { throw 'Different build' }
-Get-FileHash ../linked/prototype.msi, ../linked/build.json, ../linked/recipient.json
+Get-FileHash ../linked/prototype.msi, ../linked/build.json, ../linked/recipient.json | Format-List Path, Hash
 ```
 
+Record the SHA-256 of `recipient.json` separately for the
+[return comparison](recipient-outputs.md#verify-the-returned-windows-binding).
 Require `rebuilt=true`, two matching links and exact receipt and MSI
 hashes. The reader repeats the source and SDK comparison before linking.
 It writes `recipient.json` separately from compiler output after checking

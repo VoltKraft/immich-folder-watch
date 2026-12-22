@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import runpy
@@ -37,6 +38,13 @@ def checked(path, expected):
     return raw
 
 
+def check_tree(revision, tree):
+    actual = subprocess.check_output(['git', '--no-replace-objects', 'rev-parse', '--verify', revision + '^{tree}'],
+                                     cwd=ROOT, text=True, env=dict(os.environ, GIT_ALLOW_PROTOCOL='',
+                                                                 GIT_NO_LAZY_FETCH='1')).strip()
+    require(actual == tree, 'Different project tree')
+
+
 def check_linux(revision, tree, root, hashes):
     # Check all five files before importing the authenticated bundle. Use those same bytes.
     files = {key: checked(root / ('portable/' + key if key in (NOTEBOOK, COMPILER) else key), hashes[key])
@@ -44,14 +52,14 @@ def check_linux(revision, tree, root, hashes):
     compiler = json.loads(files[COMPILER], object_pairs_hook=unique)
     require(compiler['revision'] == revision and compiler['target'] == 'x86_64-unknown-linux-gnu'
             and compiler['executableSha256'] == hashes[NOTEBOOK], 'Different Notebook identity')
-    actual = subprocess.check_output(['git', '--no-replace-objects', 'rev-parse', '--verify', revision + '^{tree}'],
-                                     cwd=ROOT, text=True).strip()
-    require(actual == tree, 'Different project tree')
+    check_tree(revision, tree)
     verify = runpy.run_path(str(Path(__file__).resolve().parent.parent / 'flatpak/verify_inventory.py'))
     return verify['verify_payload'](revision, files[TAR], files[BUILD], files[BUNDLE], reject_critical=True)
 
 
-def compare(revision, report, report_sha256, linux=None, portable=None, linked=None):
+def compare(revision, report, report_sha256, linux=None, portable=None, linked=None, binding=None):
+    if binding is not None:
+        require(linked and portable, 'Binding records require both --portable and --linked')
     require(linux or portable or linked, 'Select at least one set of results')
     data = json.loads(checked(report, report_sha256), object_pairs_hook=unique)
     require(re.fullmatch('[a-f0-9]{40}', revision) and data['revision'] == revision
@@ -75,6 +83,15 @@ def compare(revision, report, report_sha256, linux=None, portable=None, linked=N
                     and build['archiveSha256'] == row['portableSha256'], 'Different x64 MSI build')
             products[MSI] = row['msiSha256']
             receipts['windows/build.json'] = row['buildSha256']
+            if binding is not None:
+                check_tree(revision, data['tree'])
+                saved = sys.path[:]
+                try:
+                    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'msi'))
+                    import recipient_binding
+                    result['binding'] = recipient_binding.verify(data, report_sha256, build, linked, portable, *binding)
+                finally:
+                    sys.path[:] = saved
     if linux:
         hashes = data['sources']['rust-linux-inputs-x86_64']['sha256']
         require(COMPILER in hashes, 'Repeat the candidate import with --notebook-report')
@@ -93,6 +110,8 @@ if __name__ == '__main__':
     parser.add_argument('--linux', type=Path, help='Linux results root with portable/ and flatpak/')
     parser.add_argument('--portable', type=Path, help='Inner Windows portable ZIP')
     parser.add_argument('--linked', type=Path, help='Directory with prototype.msi and build.json')
+    parser.add_argument('--binding', nargs=3, metavar=('NATIVE_JSON', 'RECIPIENT_SHA256', 'SUBSET_SHA256'),
+                        help='Also verify the returned binding record against local inputs and the native WiX report')
     if not sys.flags.isolated or not sys.dont_write_bytecode:
         parser.error('Use python -IB')
     print(json.dumps(compare(**vars(parser.parse_args())), indent=2, sort_keys=True))

@@ -33,6 +33,39 @@ files](source-duties-e2845a6c.md#prebuilt-files-in-the-source-archives),
 including [ring](ring-recipient-e2845a6c.md), separately. Earlier copies
 keep their original review requirements.
 
+## Standalone Linux source download
+
+For a single portable or Flatpak download, authenticate its ZIP and the
+matching `rust-linux-inputs-<label>-<revision>.zip` against the original
+Actions listing. Check the source ID, run, full revision and SHA-256 in
+`SOURCE.txt`. Extract the source ZIP into a fresh private directory.
+Use the Bash block in the new `SOURCE.txt` from that directory with Git,
+GNU coreutils, `grep` and `cmp`. It checks all three source files and restores
+`candidate/project` without executing downloaded scripts. For the original
+`4e5c443e` directions, verify the files before running the older block
+from `candidate/` and then set `export REVISION="$revision"`.
+
+For x64, continue from `candidate/` with the authenticated build tools
+and [Linux prerequisites](linux-recovery-9694c2ee.md#recover-the-regular-inputs).
+Check the host package versions against `native-packages.txt`.
+
+```bash
+set -euo pipefail
+test "$(git -C project rev-parse HEAD)" = "$REVISION"
+test "$(git -C project rev-list --count HEAD)" = 1
+echo 'bd05c9b9f8aaf95576fc3deca72cd9af89f0216c3c742c225a97bfa39d92de4a  originals.tar' |
+    sha256sum --strict -c -
+```
+
+In the disconnected build guest mount a disposable writable copy of
+`project` at `/work` and
+`originals.tar` read-only at `/originals.tar`. Pass `REVISION` through to
+that shell and continue at [Linux x64 build and relinking](#linux-x64-build-and-relinking).
+Skip acquisition below. This standalone route needs neither a Windows
+project download nor the other Linux programs. The [complete candidate
+review](candidate-project-receipts.md#verify-a-new-private-candidate)
+still requires the full set and separate evidence of recipient access.
+
 ## Reconstruct the dependencies
 
 Use a fresh private Debian 13 x64 guest with Git, Bash, Python 3.13,
