@@ -8,6 +8,9 @@ This record owns the evidence matrix. A planned test, compiled artifact or exist
 C# test name does not establish a Rust/native pass. Only synthetic isolated data
 is permitted. The C# oracle is development tooling, never a candidate runtime.
 
+RI-AC09 now includes [reading back the selected installer sources](candidate-project-receipts.md#check-the-retrieved-installer-sources).
+The synthetic control passed. Actual delivery and operator records remain open.
+
 For RI-AC09 compare the [two-download x64 recipe](candidate-project-receipts.md#two-download-windows-x64-reconstruction)
 and [native Notebook maps](notebook-downloads.md#check-native-notebook-startup-objects).
 Only synthetic controls and the original installer inventory replay passed.

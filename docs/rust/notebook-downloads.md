@@ -228,14 +228,20 @@ differences, unassigned sections and duplicate candidates using the
 original `symbols.map` and `sections.map`. The comparison groups nonempty
 `.obj` sections by basename and matches symbol library names to installed
 `.lib` members by name. `libIndex` is zero-based among nonempty `LIB`
-directories. A single candidate is still a lead. Unnamed symbols, duplicate
-basenames and imports can prevent definitive attribution. Check exact
+directories. `memberIndex` counts all archive members from zero,
+including linker and long-name tables. Use both indices to locate
+duplicate names. The symbol parser keeps drive-qualified object names
+and spaces intact until it extracts the basename. A single candidate
+is still a lead. Unnamed symbols, duplicate basenames and imports can
+prevent definitive attribution. Check exact
 members and the [applicable grants](microsoft-operator-e2845a6c.md#windows-test-files)
 separately. Never use a mismatched build to resolve startup rights.
 
 The Linux control used two synthetic COFF objects, one inside a test
-library. The pinned Rust linker emitted both maps and the member digest
-matched. No Windows build, program execution or redistribution occurred.
+library. The pinned Rust linker emitted both maps. With full Windows
+member paths the previous reader lost the library name. The corrected
+reader matched both member digests in separate trials with and without
+spaces. No Windows build, program execution or redistribution occurred.
 
 ## Rebuild the Windows notices independently
 

@@ -17,6 +17,14 @@ python3 -IB tools/rust-qa/prototype/offline/candidate_project.py restore \
 Expect six regular files after a successful check. Keep the
 ZIP itself outside. Obtain the full trusted product commit separately.
 
+For the separate x64 MSI comparison, the observer can restore the six
+files from this ZIP and an independently authenticated full Windows
+listing before the local build. Use the restore and verify commands in
+"Check the retrieved installer sources" in docs/rust/candidate-project-receipts.md.
+Preserve the original listing and ZIP. The 486 inputs below omit the
+separate windows-rs source selection, edited WiX texts and build tools.
+Check those alongside the installer record before assessing delivery.
+
 ## Separate public availability test
 
 For a public commit containing this reader, an independent recipient
@@ -182,7 +190,8 @@ docs/rust/windows-project-recovery.md in the same project tree.
 Compare against your actual revision and authenticated producer records.
 Obtain the first-parent build number separately
 from verified full history. For a new private x64 MSI use the observer's
-authenticated projects.json and tools/rust-qa/prototype/msi/recipient_candidate.py
+authenticated projects.json or the separate installer-inputs.json
+with --local-inputs and tools/rust-qa/prototype/msi/recipient_candidate.py
 in a fresh one-commit checkout. See docs/rust/candidate-project-receipts.md
 for commands. Preserve the mixed x64 kit separately.
 The frozen procedures in docs/rust/windows-public-e2845a6c.md and

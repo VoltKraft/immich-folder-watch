@@ -523,7 +523,8 @@ for all four targets. Keep the two procedures and reports separate.
    the MSI with the available downloads while access is live. The reader
    accepts preserved expired records for forensic comparisons.
 2. On Linux x64 use a trusted full-history observer containing the product
-   commit, Git, Bash and Python 3.13. Use a separate clean product tree
+   commit, Git, Bash and Python 3.13. First [restore the early ZIP](#check-the-retrieved-installer-sources)
+   and prepare the sources. Use a separate clean product tree
    from that authenticated commit to [build the portable ZIP](recipient-outputs.md#reassemble-windows-x64-on-linux)
    with `extra=()` and [both support DLLs](recipient-outputs.md#rebuild-the-two-installer-dlls).
    Obtain pinned dependencies independently. Retain the build reports.
@@ -552,7 +553,8 @@ SPDX using the locally built portable ZIP and guard. Preserve the report
 digest separately. Expect `scope=windows-x64-installer-only` and
 `fullCandidateVerified=false`. No intermediate ZIP hash is implied.
 
-3. Take a fresh copy of `$area/x64` to a disconnected guest. Authenticate
+3. [Compare the actual source inputs](#check-the-retrieved-installer-sources)
+   with this report. Take a fresh copy of `$area/x64` to a disconnected guest. Authenticate
    the revision and report digest separately. Follow the
    [single-commit recipe](#offline-x64-comparison) and then the
    [licensed Windows procedure](#disconnected-windows-x64-binding)
@@ -578,6 +580,94 @@ placeholder and a synthetic listing. Python 3.12 and 3.13 returned
 identical reports. A clean one-commit checkout matched all five local
 inputs, version `0.2.2740` and the package code offline. No Windows
 binding, installation, new private candidate or third-party trial ran.
+
+### Check the retrieved installer sources
+
+For the [x64 recipe](#two-download-windows-x64-reconstruction), use the
+[offline source reader](../../tools/rust-qa/prototype/offline/recipient_installer_sources.py)
+in a trusted full-history observer. It can restore the project before
+the portable build. Keep its six files separate from the three-file
+installer handoff. Obtain the complete authenticated listing and revision
+as described above. Set absolute paths and reserve at least 2 GiB of
+private scratch space for reconstruction, plus space for toolchains,
+the clean builds and source acquisition.
+
+**Before compiling**, from the observer root run the following with a
+fresh destination. This step reads only the early ZIP and listing.
+Verify the original digest independently, including the run attempt.
+
+```bash
+set -euo pipefail
+umask 077
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_NO_REPLACE_OBJECTS=1
+evidence=$(mktemp -d)
+PROJECT=$evidence/early
+REVISION=$revision
+reader=tools/rust-qa/prototype/offline/recipient_installer_sources.py
+python3.13 -IB "$reader" restore "$revision" "$windows" "$archives" "$PROJECT" \
+    --listing-sha256 "$listing_sha256"
+(cd "$PROJECT" && sha256sum --strict -c SHA256SUMS)
+```
+
+Keep the observer variables in this shell. In separate clean guests,
+with no producer cache, prepare the following inputs. Use different
+working directories for each procedure and preserve the original outputs.
+
+- Follow the [single-commit restoration](../../tools/rust-qa/prototype/offline/candidate-project.md#restore-one-project-tree)
+  using this `PROJECT` and `REVISION`. Keep the acquired `downloads`
+  directory with the 485 public files and tracked patch.
+- Obtain the [Microsoft selection and independent rebuild](recipient-inputs.md#microsoft-sources-from-git).
+  Run the generator without access to the original libraries or crate
+  cache. Preserve the unmodified `sources.tar` and `rebuilt.json`.
+- Obtain the [editable WiX selection](wix-candidate-rebuild.md#prepare-a-clean-project-and-editable-sources).
+  Keep the separate dotnet/standard `LICENSE.TXT` beside the `texts`
+  directory under a common private path. Verify an unedited copy before
+  testing changes. Do not include an SDK or operator TAR.
+
+**After preparing the two-download report**, return to the observer and
+disconnect networking. Set `handoff` to the x64 directory with the
+original `installer-inputs.json`, `project.pack` and `build.json`.
+Set `report_sha256` independently. Set `downloads`, `sources_tar`,
+`rebuilt_json` and `wix_area` to the four inputs above. Retain build
+logs independently of the output. Only accept a successful exit.
+
+```bash
+set -euo pipefail
+umask 077
+test ! -e "$evidence/sources.json"
+python3.13 -IB "$reader" verify "$revision" "$PROJECT" "$downloads" \
+    "$sources_tar" "$rebuilt_json" "$wix_area" "$handoff" \
+    --report-sha256 "$report_sha256" > "$evidence/sources.json"
+sha256sum "$evidence/sources.json"
+```
+
+| Comparison | Required result |
+| --- | --- |
+| Project | Same commit, tree, project pack, installer report, build receipt and expected MSI. All 486 inputs reconstruct the reduced TAR after 14 changes. |
+| Microsoft | 399 selected source files and the generated manifest. The three GNU LLVM libraries and both license texts match the respective crates. Compare the 20,551 signatures with the separate regeneration log. |
+| WiX | 1,028 upstream texts, three adaptations, README and SimpleJson notice. Check all 396 DTF messages, generator, expanded properties, original and serialized configuration, credited XML, full MS-RL, OSMF terms and separate MIT text. |
+
+The [WiX comparison](../../tools/rust-qa/prototype/msi/recipient_wix_texts.py)
+replays the edits from the originals. It records separate configuration
+hashes because serialization drops the upstream XML credit. Review
+the omission before any SDK transfer. The Microsoft check reads a
+known rebuild record and compares its library digests to the actual
+archives. That record alone cannot establish that the recipient ran
+the generator. The five verification and approval flags stay false.
+Check the remaining tools, headers, libraries, relink files, installation
+instructions and permissions separately. Keep a dated record of actual
+access problems and their resolution. Do not distribute the cache.
+
+**December 22 rehearsal.** The observer based on `b2043076` restored
+the synthetic `440cff1e` project ZIP and matched all six files against
+fresh anonymous Git recovery. A separate disconnected guest regenerated
+the three import libraries from the Git selection. Both Python versions
+produced the same comparison SHA-256
+`ef27611bd9759313c7da599b5a33ad7c269ea3dc8f7d5d1333a98467f3b67be4`.
+This used the earlier locally assembled portable ZIP, regenerated support
+files and an inert MSI placeholder. A new private product, licensed
+Windows binding, independent recipient and proof of delivery remain
+**unverified**.
 
 ### Check the x64 recipe
 

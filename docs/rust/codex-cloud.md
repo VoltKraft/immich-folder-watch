@@ -10,6 +10,11 @@ and both compiler trees. Use `3fd136ff` or a reviewed successor for the
 corrected notices. Keep the [12-change TAR](regular-base64.md) and its
 separate 14-change trial with their original product revisions.
 
+Use the [installer source comparison](candidate-project-receipts.md#check-the-retrieved-installer-sources)
+with the original project pack, acquisition cache, Microsoft selection
+and locally reconstructed WiX texts. Regenerate imports in a separate
+guest without the original libraries.
+
 Rehearse the [limited x64 comparison](candidate-project-receipts.md#two-download-windows-x64-reconstruction)
 offline with synthetic listings. Keep its report separate from the
 operator import. The [MSVC map check](notebook-downloads.md#check-native-notebook-startup-objects)

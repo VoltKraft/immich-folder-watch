@@ -163,6 +163,12 @@ project. That package does not deliver the modified compiler sources
 or demonstrate access to the actual build tools. Record the separate
 provision of each required input.
 
+The [offline source comparison](candidate-project-receipts.md#check-the-retrieved-installer-sources)
+now reads the editable selection, repeats the three changes and checks
+the separate dotnet/standard MIT text. Keep the two configurations
+distinct. Neither their presence nor the OSMF file establishes coverage
+for previous binary use.
+
 The [two-download recipe test](candidate-project-receipts.md#two-download-windows-x64-reconstruction)
 checks the generator and license references for current producers.
 Record the separate source retrieval, actual editable files, successful

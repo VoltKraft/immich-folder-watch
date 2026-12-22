@@ -17,6 +17,10 @@ Use the independently verified full `REVISION`, not the current tip of
 a moving branch. Start in the restored project root. Retain the six
 project files in `PROJECT` with their verified pack hash.
 
+For a new x64 trial [check the acquired files together](candidate-project-receipts.md#check-the-retrieved-installer-sources)
+with the original project and installer recipe. Preserve the standalone
+rebuild output and keep the operator TAR away from the recipient.
+
 ## Microsoft sources from Git
 
 Use a fresh private Debian 13 x64 guest, Python 3.13, Bash, coreutils

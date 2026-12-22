@@ -1,5 +1,9 @@
 # Private x64 candidate checks
 
+Start the Windows recipient trial by [restoring the early project ZIP](candidate-project-receipts.md#check-the-retrieved-installer-sources).
+After the build, compare the actual Microsoft, WiX and project inputs
+against that same pack and the x64 recipe.
+
 Use the [two original x64 downloads](candidate-project-receipts.md#two-download-windows-x64-reconstruction)
 for a separate recipient test. Repeat the [Notebook startup comparison](notebook-downloads.md#check-native-notebook-startup-objects)
 on the licensed Windows VM. Neither replaces the full operator import.

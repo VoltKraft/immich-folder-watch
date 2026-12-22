@@ -30,12 +30,18 @@ def contributions(symbols, sections, directories):
     require('Lib:Object' in symbols and 'entry point at' in symbols
             and sections and sections.splitlines()[0].split() == ['Address', 'Size', 'Align', 'Out', 'In', 'Symbol'],
             'Expected both COFF maps')
+    # A COFF archive can preserve the full build path as its member name.
+    # Split at the library separator after the x64 address, before any drive letter.
+    origin = re.compile(r'^\s*[a-f0-9]{4}:[a-f0-9]{8}\s+.+?\s+[a-f0-9]{16}\s+'
+                        r'(?:[fi]\s+)*([a-z0-9_.-]+):(.+\.obj)\s*$', re.IGNORECASE)
     origins = {}
     for line in symbols.splitlines():
-        if re.match(r'^\s*[\da-fA-F]{4}:[\da-fA-F]{8}\s', line):
-            library, _, obj = line.split()[-1].rpartition(':')
-            if obj.lower().endswith('.obj') and re.fullmatch(r'[A-Za-z0-9_.-]+', library):
-                origins.setdefault(obj.lower(), set()).add(library.lower() + '.lib')
+        match = origin.match(line)
+        if match:
+            library, obj = match.groups()
+            if len(library) == 1 and obj.startswith(('\\', '/')):
+                continue  # A standalone drive-qualified object, with no library.
+            origins.setdefault(PureWindowsPath(obj).name.lower(), set()).add(library.lower() + '.lib')
     sizes = Counter()
     for line in sections.splitlines():
         fields = line.split(None, 3)
@@ -55,10 +61,10 @@ def contributions(symbols, sections, directories):
             if not path.is_file():
                 continue
             digest = code.sha(path)
-            for member in archive_members(path):
+            for ordinal, member in enumerate(archive_members(path)):
                 name = PureWindowsPath(member['name']).name.lower()
                 if name in sizes and library in origins.get(name, ()):
-                    objects[name]['candidates'].append(dict(libIndex=index, library=library,
+                    objects[name]['candidates'].append(dict(libIndex=index, library=library, memberIndex=ordinal,
                                                            librarySha256=digest, objectSha256=member['sha256']))
             require(code.sha(path) == digest, 'Library changed during review')
     require(any(row['candidates'] for row in objects.values()), 'No matching installed native library')

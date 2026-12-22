@@ -124,6 +124,13 @@ or historical access controls was obtained here. For subsequent work,
 verify access by actual recipients even in a private repository. Keep
 the local QA transfer and its historical extras out of any source offer.
 
+The [installer source comparison](candidate-project-receipts.md#check-the-retrieved-installer-sources)
+binds the three GNU LLVM archive hashes to the corresponding crates,
+upstream revision and both Microsoft license texts. Its scope excludes
+the other five import libraries and MSVC startup objects. Keep the
+[eight-library comparison](regular-fixtures.md#microsoft-import-sources-and-permissions)
+and host permissions separate.
+
 ## Windows product
 
 | Each image in the original receipts | x64 direct imports | Experimental ARM64 direct imports | Origin |

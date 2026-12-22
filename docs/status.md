@@ -1,5 +1,32 @@
 # Project Status
 
+## Windows x64 installer sources
+
+On December 22 the observer based on `b2043076` matched the
+[retrieved project, Microsoft and WiX inputs](rust/candidate-project-receipts.md#check-the-retrieved-installer-sources)
+against the synthetic `440cff1e` recipe. The project can now be restored
+from its own ZIP and an authenticated listing before compiling. Six
+project files matched anonymous recovery. Both Python versions verified
+486 application inputs, 399 Microsoft files, the three independently
+regenerated GNU LLVM libraries and 1,033 WiX texts. The reader compares
+the actual generator and records three configuration versions. The
+[Notebook comparison](rust/notebook-downloads.md#check-native-notebook-startup-objects)
+now handles Windows member paths with drive letters and spaces. Two
+synthetic COFF link trials passed.
+
+Private report `IFW-b2043076-installer-sources.zip` has SHA-256
+`764a7bb37ef59d5b92195e31fcae107603aa10e0b6283847ba06080708b17539`.
+The 560 focused tests passed. The broader run counted 3,799 tests
+with 15 skips. Four pxfm cases passed separately. Eight older Linux
+and three Windows guest inputs remain unavailable.
+
+**Not run** are a new private candidate import, real recipient trial,
+licensed Windows map comparison, SDK and MSI rebuild, Windows x64
+installation and signed GNOME acceptance. Check [actual operator rights
+and delivery](rust/recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence)
+separately. Microsoft and WiX records and the three file decisions
+and package decision per new MSI remain open. No release candidate.
+
 ## Installer license evidence and x64 recipient recipe
 
 On December 22 the observer based on `56dae546` regenerated both

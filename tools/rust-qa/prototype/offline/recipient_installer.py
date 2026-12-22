@@ -54,18 +54,23 @@ def selected(revision, listing):
     return downloads
 
 
-def prepare(revision, listing, listing_sha256, archives, local_inputs, output):
+def listed(revision, listing, listing_sha256):
     require(re.fullmatch('[a-f0-9]{40}', revision) and PROJECT in receipt.expected_names(revision),
             'Use a full revision with the early Windows project')
+    require(listing.is_file() and not listing.is_symlink(), 'Use a regular listing')
+    raw = listing.read_bytes()
+    require(digest(raw) == listing_sha256, 'Different Windows listing')
+    return selected(revision, json.loads(raw, object_pairs_hook=unique))
+
+
+def prepare(revision, listing, listing_sha256, archives, local_inputs, output):
+    downloads = listed(revision, listing, listing_sha256)
     require(not output.exists() and not output.is_symlink(), 'Use a fresh destination')
     guard = local_inputs / 'process-guard' / msi.GUARD
     portable = local_inputs / PORTABLE
     require(not local_inputs.is_symlink() and not guard.parent.is_symlink()
-            and all(path.is_file() and not path.is_symlink() for path in (listing, guard, portable)),
-            'Use regular listing and local files')
-    raw = listing.read_bytes()
-    require(digest(raw) == listing_sha256, 'Different Windows listing')
-    downloads = selected(revision, json.loads(raw, object_pairs_hook=unique))
+            and all(path.is_file() and not path.is_symlink() for path in (guard, portable)),
+            'Use regular local files')
     source, final = downloads[PROJECT], downloads[FINAL]
     path = archives / final['archive']
     require(path.is_file() and not path.is_symlink() and path.stat().st_size == final['bytes'],
