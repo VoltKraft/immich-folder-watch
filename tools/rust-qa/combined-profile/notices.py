@@ -66,6 +66,9 @@ def external_notices(row, inventory, revision, caches, members, reuse, target, *
     source = row.get("originalCrate", f"https://static.crates.io/crates/{row['name']}/{prefix}.crate")
     record = {"upstreamArchive": source, "upstreamArchiveSha256": row["archiveSha256"],
               "compilerTree": row["compilerTree"], "reviewedTopLevelLicense": row["selected"]}
+    exclusions = source_notices.fixture_exclusions(row)
+    if exclusions:
+        record["fixtureExclusions"] = exclusions
     if "sourceProjection" in row:
         record["sourceProjection"] = row["sourceProjection"]
     repository = dict(row["supplementalNotices"])

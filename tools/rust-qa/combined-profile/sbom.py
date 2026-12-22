@@ -299,7 +299,8 @@ def protocol_package(parent, path, info, row, extracted, reuse=None):
 
 def external_package(key, row, extracted):
     tree = row["compilerTree"]
-    private = bool(row.get("reconstructedSource") or tree.get("transformations"))
+    exclusions = source_notices.fixture_exclusions(row)
+    private = bool(exclusions or row.get("reconstructedSource") or tree.get("transformations"))
     declared = {"Apache-2.0/MIT": "Apache-2.0 OR MIT", "MIT/Apache-2.0": "MIT OR Apache-2.0"}.get(
         row["declared"], row["declared"])
     notices = {**row["notices"], **row["supplementalNotices"]}
@@ -326,6 +327,8 @@ def external_package(key, row, extracted):
     input_data = {"upstreamArchive": url, "upstreamArchiveSha256": row["archiveSha256"], "compilerTree": tree,
                   "retainedNativeInputs": row["native"], "retainedShaderInputs": row["shaders"],
                   "inventoryRowSha256": sha(canonical(row).encode())}
+    if exclusions:
+        input_data["fixtureExclusions"] = exclusions
     if "sourceProjection" in row:
         input_data["sourceProjection"] = row["sourceProjection"]
         entry["licenseConcluded"] = UNKNOWN

@@ -31,6 +31,9 @@ class DesktopGui(unittest.TestCase):
         for field in ('revision', 'target', 'lockSha256', 'registryReceiptSha256', 'executableSha256'):
             with self.subTest(field=field), self.assertRaisesRegex(ValueError, 'Different MSVC'):
                 gui.dependencies({**self.compiler, field: 'wrong'}, self.image, self.revision)
+        with self.assertRaisesRegex(ValueError, 'Different MSVC'):
+            gui.dependencies(dict(self.compiler, registryReceiptSha256=gui.win.PRE_FIXTURES_REGISTRY),
+                             self.image, self.revision)
         with self.assertRaisesRegex(ValueError, 'changed MSVC desktop packages'):
             gui.dependencies(self.compiler, self.image, self.revision)
         self.unit['compiledFor'] = ['host']

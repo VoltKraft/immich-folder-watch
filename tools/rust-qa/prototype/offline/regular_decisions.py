@@ -15,7 +15,9 @@ finally:
 
 HISTORY = '63888df8d5eff284b487ba89d4f5d1960a79a2cea6afcef76fa324e1d2b3d56d'
 NINE_REVISION = '1ec515d9c34cad30237b7fa9692b9949e8887ace'
-KIT = 'c5e800dadb27feb61e48badde65ef1d8441dc6504a060b18b9bcea1324728a8b'
+KIT = audit.kit_fixtures.STAGED
+BASE64_KIT = 'ea33fe3cb60640bcd7306bb6c80e68868c318432c08007b9696402f51d90513e'
+ELEVEN_KIT = 'c5e800dadb27feb61e48badde65ef1d8441dc6504a060b18b9bcea1324728a8b'
 NINE_KIT = '63aa2e70fdbfb20ca9708b6a375f5805b6bb595a6db900b7bccf0e9b4c391a88'
 PREVIOUS = {'zbus-lockstep v0.5.2', 'libm v0.2.16'}
 OPEN = {'pxfm v0.1.30', 'vello_common v0.2.0'}
@@ -42,17 +44,23 @@ def reconcile(history, inventory, archive):
     require(remaining == PREVIOUS | OPEN | REVIEW.keys(), 'Unexpected open sources')
     identity = sha(inventory)
     previous = identity == audit.NINE_INVENTORY
-    require(previous or identity == audit.PROJECTED_INVENTORY, 'Different package inventory')
+    current = identity == audit.PROJECTED_INVENTORY
+    require(previous or current or identity == audit.BEFORE_FIXTURES, 'Different package inventory')
     selected = REVIEW if previous else REVIEW | MATH
     projection = audit.NINE_CREDITS if previous else True
-    expected = NINE_KIT if previous else KIT
+    expected = NINE_KIT if previous else KIT if current else ELEVEN_KIT
     packages = {p['name'] + ' v' + p['version']: p for p in json.loads(inventory)['packages']}
     require('zbus-lockstep v0.5.2' not in packages, 'Retired lockstep dependency')
     with archive.open('rb') as stream:
-        require(hashlib.file_digest(stream, 'sha256').hexdigest() == expected, 'Different source TAR')
+        observed = hashlib.file_digest(stream, 'sha256').hexdigest()
+        # Eleven and twelve changes shared the same compiler inventory.
+        if identity == audit.BEFORE_FIXTURES and observed == BASE64_KIT:
+            expected = observed
+        require(observed == expected, 'Different source TAR')
         stream.seek(0)
         with tarfile.open(fileobj=stream, mode='r:') as tar:
-            audit.check_retired_inputs(tar, projected=projection)
+            audit.check_retired_inputs(tar, projected=projection, filtered_base64=current or expected == BASE64_KIT,
+                                       filtered_fixtures=current)
     records = {}
     for key in sorted(remaining - PREVIOUS):
         row = packages[key]

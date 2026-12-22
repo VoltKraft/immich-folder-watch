@@ -157,6 +157,9 @@ def compiler_source(row, revision):
 
 def patched_inputs(row, revision, members, text_review):
     name = row["name"]
+    exclusions = source_notices.fixture_exclusions(row)
+    if exclusions:
+        return exclusions
     reconstruction = row.get("reconstructedSource")
     if reconstruction:
         if name == "hyper-util":

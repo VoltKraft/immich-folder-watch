@@ -644,6 +644,29 @@ class SourceCreditTests(unittest.TestCase):
                     with patch.dict(row, change), self.assertRaises(ValueError):
                         check()
 
+    def test_libloading_rejects_restored_native_inputs_or_changed_isc(self):
+        helper = audit.kit_fixtures
+        archive = 'libloading-0.8.9.crate'
+        grant = 'crates/libloading-0.8.9/LICENSE'
+        text = {grant: b'synthetic'}
+        tree = dict(originalSha256=helper.ORIGINALS[archive], files=23, transformations=[],
+                    compilerTreeSha256='6c13fa02604e1b5f908a9aedef22bc0a67e9764266c5ff23f150f54f286c96f6')
+        changes = dict(modified='2026-12-22', archiveSha256=helper.REDUCED[archive],
+                       removedTestFiles=helper.REMOVALS['libloading-0.8.9'])
+        row = dict(archiveSha256=helper.ORIGINALS[archive], compilerTree=tree, verifiedReconstruction=changes,
+                   licenseDeclared='ISC', licenseConcluded='ISC', reviewedTopLevelLicense='ISC', notices=[grant])
+        packages = {'libloading v0.8.9': row}
+        with patch.object(audit, 'sha', return_value='b29f8b01452350c20dd1af16ef83b598fea3053578ccc1c7a0ef40e57be2620f'):
+            audit.check_fixture_notices(packages, text)
+            for change in (dict(retainedNativeInputs={}), dict(compilerTree=dict(tree, files=25)),
+                           dict(verifiedReconstruction=dict(changes, removedTestFiles={})), dict(licenseConcluded='MIT')):
+                with patch.dict(row, change), self.assertRaisesRegex(ValueError, 'ISC notice'):
+                    audit.check_fixture_notices(packages, text)
+            with self.assertRaisesRegex(ValueError, 'ISC notice'):
+                audit.check_fixture_notices(dict(packages, **{'wit-bindgen v0.57.1': {}}), text)
+        with self.assertRaisesRegex(ValueError, 'ISC notice'):
+            audit.check_fixture_notices(packages, text)
+
     def test_base64_source_identity_and_both_preserved_licenses(self):
         base = audit.kit_base64
         texts = {'LICENSE-MIT': b'mit', 'LICENSE-APACHE': b'apache'}
@@ -689,15 +712,30 @@ class SourceCreditTests(unittest.TestCase):
                 if windows:
                     entries.extend(vendors)
 
-                def check(items, projected=True, filtered=False):
+                def check(items, projected=True, filtered=False, fixtures=False):
                     raw = FileReviewTests.archive([atspi, *items], 'w')
                     with tarfile.open(fileobj=io.BytesIO(raw), mode='r|') as archive:
-                        audit.check_retired_inputs(archive, windows, projected=projected, filtered_base64=filtered)
+                        audit.check_retired_inputs(archive, windows, projected=projected,
+                                                   filtered_base64=filtered, filtered_fixtures=fixtures)
 
                 import kit_base64 as base
                 with patch.multiple(base, FILTERED=audit.sha(b'filtered'), ORIGINAL=audit.sha(b'promotion')):
                     current = [*entries, (cache + base.FILE, b'filtered')]
                     check(current, filtered=True)
+                    extra = audit.kit_fixtures
+                    with patch.multiple(extra, REDUCED={'a.crate': audit.sha(b'a'), 'b.crate': audit.sha(b'b')},
+                                        ORIGINALS={'a.crate': audit.sha(b'old')}, VENDOR=audit.sha(b'clean')):
+                        revised = [(name, b'clean' if name == 'desktop-vendor.tar' else raw) for name, raw in current]
+                        additions = [(cache + 'a.crate', b'a'), (cache + 'b.crate', b'b')]
+                        complete = revised + additions
+                        check(complete, filtered=True, fixtures=True)
+                        invalid = [complete[:-1], [*complete, ('renamed', b'old')], [*complete, ('copy', b'a')],
+                                   [*revised, additions[1], (cache + 'a.crate', b'bad')]]
+                        if windows:
+                            invalid.append(current + additions)
+                        for bad in invalid:
+                            with self.assertRaises(ValueError):
+                                check(bad, filtered=True, fixtures=True)
                     for bad in (entries, [*current, ('backup', b'promotion')], [*current, ('copy', b'filtered')],
                                 [*entries, (cache + base.FILE, b'wrong')]):
                         with self.assertRaises(ValueError):

@@ -30,6 +30,23 @@ HEADING = re.compile(rb"^(#{1,6})[ \t]+([^\r\n]+)", re.M)
 LEGAL_HEADING = re.compile(rb"\b(?:licen[cs]es?|licensing|attributions?|copyright|credits|legal)\b", re.I)
 
 
+def fixture_exclusions(row):
+    """Distinguish the new 23-file libloading tree from the historical compiler input."""
+    if (row["name"], row["version"]) != ("libloading", "0.8.9"):
+        return None
+    tree = row["compilerTree"]
+    if tree.get("compilerTreeSha256") != "6c13fa02604e1b5f908a9aedef22bc0a67e9764266c5ff23f150f54f286c96f6":
+        return None
+    review = yaml_prepare.fixture_reader()
+    name = review["LIB"]
+    archive = name + ".crate"
+    if (tree["files"] != 23 or row["native"] or row["archiveSha256"] != review["ORIGINALS"][archive]
+            or tree["originalSha256"] != row["archiveSha256"] or row["selected"] != "ISC"):
+        raise ValueError("Unexpected libloading fixture selection")
+    return {"modified": "2026-12-22", "archiveSha256": review["REDUCED"][archive],
+            "removedTestFiles": review["REMOVALS"][name]}
+
+
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 

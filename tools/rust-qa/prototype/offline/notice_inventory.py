@@ -335,6 +335,24 @@ def check_base64(packages, notices):
             'Different base64 compiler inputs or notices')
 
 
+def check_fixture_notices(packages, notices):
+    """The selected program includes libloading. WASI stays outside all four targets."""
+    name = 'libloading-0.8.9.crate'
+    row = packages.get('libloading v0.8.9', {})
+    license_path = 'crates/libloading-0.8.9/LICENSE'
+    changes = dict(modified='2026-12-22', archiveSha256=kit_fixtures.REDUCED[name],
+                   removedTestFiles=kit_fixtures.REMOVALS['libloading-0.8.9'])
+    require('wit-bindgen v0.57.1' not in packages and 'retainedNativeInputs' not in row
+            and row.get('verifiedReconstruction') == changes
+            and row.get('archiveSha256') == kit_fixtures.ORIGINALS[name]
+            and row.get('compilerTree') == dict(originalSha256=kit_fixtures.ORIGINALS[name], files=23,
+                compilerTreeSha256='6c13fa02604e1b5f908a9aedef22bc0a67e9764266c5ff23f150f54f286c96f6', transformations=[])
+            and row.get('licenseDeclared') == row.get('licenseConcluded') == row.get('reviewedTopLevelLicense') == 'ISC'
+            and row.get('notices') == [license_path]
+            and sha(notices.get(license_path, b'')) == 'b29f8b01452350c20dd1af16ef83b598fea3053578ccc1c7a0ef40e57be2620f',
+            'Different libloading source selection or ISC notice')
+
+
 def zbus_inputs(archive, source, required, *, projected=False, filtered_base64=False, filtered_fixtures=False):
     if required is not None:
         return zbus_original(source)
@@ -731,6 +749,8 @@ def inspect(raw, platform, revision, target, files, credits, excerpts, zbus):
     rows = cargo_rows(manifest, doc['packages'], review=review)
     if filtered_kit(revision):
         check_base64(manifest['packages'], notices)
+    if fiat.provenance.git('ls-tree', '--name-only', revision, '--', kit_fixtures.MARKER):
+        check_fixture_notices(manifest['packages'], notices)
     check_projections(manifest['packages'], notices, platform, revision, review)
     ports = check_ports(revision, manifest['packages'], notices, platform)
     opened = Counter(p['SPDXID'].split('-')[1] for p in doc['packages'] if p['licenseConcluded'] == UNKNOWN)

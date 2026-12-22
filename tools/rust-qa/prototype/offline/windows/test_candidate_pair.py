@@ -129,6 +129,8 @@ class CandidatePair(unittest.TestCase):
             second = subprocess.run(['bash', '-eu'], cwd=work, input=script.replace('mode=regular', 'mode=reduced'),
                                     text=True, capture_output=True, check=True)
             self.assertEqual(second.stdout.strip(), expected)
+            build = SCRIPT.with_name('gnullvm_build.sh').read_text(encoding='utf-8')
+            self.assertIn(f'/gui-registry/{expected}/registry/src/reviewed', build)
             for path in ('gui/startup/vendor.py', 'prototype/gnullvm.py'):
                 self.assertIn(expected, (work / 'tools/rust-qa' / path).read_text())
             reader = runpy.run_path(str(work / 'tools/rust-qa/yaml/prepare.py'))

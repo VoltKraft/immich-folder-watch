@@ -17,6 +17,30 @@ import source_notices
 
 
 class Controls(unittest.TestCase):
+    def test_fixture_free_isc_source_is_not_the_original_archive(self):
+        prefix = "libloading-0.8.9"
+        review = source_notices.yaml_prepare.fixture_reader()
+        pin = review["ORIGINALS"][prefix + ".crate"]
+        tree = dict(files=23, originalSha256=pin, transformations=[],
+                    compilerTreeSha256="6c13fa02604e1b5f908a9aedef22bc0a67e9764266c5ff23f150f54f286c96f6")
+        row = dict(name="libloading", version="0.8.9", declared="ISC", selected="ISC", compilerTree=tree,
+                   archiveSha256=pin, notices={"LICENSE": "a"*64}, supplementalNotices={}, native={}, shaders={})
+
+        def package():
+            return sbom.external_package("libloading v0.8.9", row, {})
+
+        current = package()
+        self.assertEqual(current["licenseConcluded"], "ISC")
+        self.assertNotIn("checksums", current)
+        self.assertEqual(current["downloadLocation"], sbom.UNKNOWN)
+        receipt = json.loads(current["sourceInfo"])["fixtureExclusions"]
+        self.assertEqual(receipt["archiveSha256"], review["REDUCED"][prefix + ".crate"])
+        self.assertEqual(receipt["removedTestFiles"], review["REMOVALS"][prefix])
+        with patch.dict(row, native=review["REMOVALS"][prefix]), self.assertRaises(ValueError):
+            package()
+        with patch.dict(tree, files=25, compilerTreeSha256="e3f33ac3665f041ade7ef4f7af48a8562a7186f69b5fdd65edb01161a092e31a"):
+            self.assertEqual(package()["checksums"][0]["checksumValue"], pin)
+
     def test_upstream_grants_require_the_original_crate_citation_and_repository_bytes(self):
         self.assertEqual(licenses.upstream_notices({"name": "unrelated"}, None), {})
         for name, (version, archive, citation, digest, expected) in licenses.UPSTREAM_NOTICES.items():

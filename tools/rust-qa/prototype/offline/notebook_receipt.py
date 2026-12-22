@@ -10,6 +10,7 @@ import subprocess
 import zipfile
 
 from candidate_project import require
+import kit_fixtures
 
 ROOT = Path(__file__).resolve().parents[4]
 CONSUMER = 'tools/rust-qa/desktop-consumer'
@@ -131,6 +132,13 @@ def windows_imports(archive, binary):
     return parser['pe_imports'](zipfile.Path(archive, binary), 0x8664)
 
 
+def fixture_filter(revision):
+    """The original Git tree selects the notice generation. Both use the same Cargo.lock."""
+    return bool(subprocess.check_output(
+        ['git', '--no-replace-objects', 'ls-tree', '--name-only', revision, '--', kit_fixtures.MARKER],
+        cwd=ROOT, env=dict(os.environ, GIT_ALLOW_PROTOCOL='', GIT_NO_LAZY_FETCH='1')))
+
+
 def check(directory, records, revision, modern, *, windows_notices=False):
     """Use authenticated candidate_receipt records. Verify new supplements only on the matching workflows."""
     import candidate_packs
@@ -165,7 +173,8 @@ def check(directory, records, revision, modern, *, windows_notices=False):
                 elif windows_notices:
                     import notebook_windows
                     require(notebook_windows.ARCHIVE in archive.namelist(), 'Missing Windows Notebook notices')
-                    extra.update(notebook_windows.supplements(compiler, archive.read(notebook_windows.ARCHIVE)))
+                    extra.update(notebook_windows.supplements(compiler, archive.read(notebook_windows.ARCHIVE),
+                                                              historical=not fixture_filter(revision)))
             require(set(archive.namelist()) == {binary, receipt, *extra}, 'Unexpected Notebook ZIP members')
             for name, value in extra.items():
                 require(archive.read(name) == value, 'Different Notebook supplement ' + name)

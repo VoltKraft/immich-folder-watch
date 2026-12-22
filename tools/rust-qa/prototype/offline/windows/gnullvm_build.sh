@@ -36,7 +36,7 @@ done
 export PATH="$host:/usr/bin:/bin:$work/llvm/bin"
 export HOME="$work/home" CARGO_HOME="$work/home/cargo" CARGO_TARGET_DIR="$work/target"
 export CARGO_BUILD_JOBS=4 CARGO_NET_OFFLINE=true
-registry="$root/artifacts/rust/gui-registry/5beb13199662f9f654c636124bbb149feac3a723ef7c0e2d035f479f2e55de02/registry/src/reviewed"
+registry="$root/artifacts/rust/gui-registry/adbbb53211d380ec9862c22434c06ee02b643b6d570b44ae47f0f453bdd9c1f7/registry/src/reviewed"
 for arch in "${arches[@]}"; do
     target=$arch-pc-windows-gnullvm
     key=${target//-/_}

@@ -38,7 +38,8 @@ class RegularReview(unittest.TestCase):
         with patch.object(review.audit, 'PROJECTED_INVENTORY', review.sha(data)), \
                 patch.object(review.audit, 'check_retired_inputs') as check:
             result = review.reconcile(self.history, data, self.tar)
-            check.assert_called_once_with(unittest.mock.ANY, projected=True)
+            check.assert_called_once_with(unittest.mock.ANY, projected=True, filtered_base64=True,
+                                          filtered_fixtures=True)
             return result
 
     def test_current_replacements_are_separate_from_distribution_approval(self):
@@ -49,6 +50,17 @@ class RegularReview(unittest.TestCase):
         for key, row in report['records'].items():
             self.assertNotEqual(row['kitSha256'], row['upstreamSha256'])
             self.assertIn('retainedTerms', row)
+
+    def test_historical_inventory_allows_only_the_two_earlier_kits(self):
+        data = json.dumps(dict(packages=self.packages)).encode()
+        with patch.object(review.audit, 'BEFORE_FIXTURES', review.sha(data)):
+            with self.assertRaisesRegex(ValueError, 'source TAR'):
+                review.reconcile(self.history, data, self.tar)
+            for name in ('ELEVEN_KIT', 'BASE64_KIT'):
+                with patch.object(review, name, review.KIT), patch.object(review.audit, 'check_retired_inputs') as check:
+                    review.reconcile(self.history, data, self.tar)
+                    check.assert_called_once_with(unittest.mock.ANY, projected=True, filtered_base64=name == 'BASE64_KIT',
+                                                  filtered_fixtures=False)
 
     def test_earlier_kit_keeps_two_open_and_rejects_mixed_inputs(self):
         for row in self.packages:

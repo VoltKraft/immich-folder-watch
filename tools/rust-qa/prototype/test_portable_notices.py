@@ -112,6 +112,22 @@ class RegeneratedSourceNotices(unittest.TestCase):
                 native = records["ring v0.17.14"]["ringTargetSelection"]["archSourceCandidates"]
                 self.assertEqual(len(native), 22 if platform.endswith("arm64") else 28)
 
+    def test_libloading_describes_the_reduced_compiler_source_on_all_targets(self):
+        for platform in portable.TARGETS:
+            with self.subTest(platform=platform):
+                key = "libloading v0.8.9"
+                files, rows, _ = portable.assemble(platform, HEAD, {key} | import_archive(platform), CURRENT)
+                info = rows[key]
+                self.assertEqual(info["licenseConcluded"], "ISC")
+                self.assertEqual(info["compilerTree"]["files"], 23)
+                self.assertEqual(portable.sbom.sha(files["crates/libloading-0.8.9/LICENSE"]),
+                                 "b29f8b01452350c20dd1af16ef83b598fea3053578ccc1c7a0ef40e57be2620f")
+                self.assertNotIn("retainedNativeInputs", info)
+                changes = info["verifiedReconstruction"]
+                self.assertEqual(set(changes["removedTestFiles"]), {"tests/nagisa32.dll", "tests/nagisa64.dll"})
+                self.assertEqual(changes["archiveSha256"], "4f06b19588878c9163d2d59674bedcb14b5f82728c4999f364032849ae425661")
+                self.assertIn(portable.sbom.canonical(changes), info["sourceInfo"])
+
     def test_kit_projections_and_original_lock_identities_on_each_target(self):
         pin = "tools/rust-qa/kit-sources.json"
         review = json.loads(portable.sbom.blob(HEAD, pin))

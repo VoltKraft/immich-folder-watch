@@ -24,6 +24,7 @@ class NotebookReceipt(unittest.TestCase):
         self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(patch.object(receipt, 'sources', return_value=(LOCK, LOCAL, FONT, TOOLCHAIN)))
         self.enterContext(patch.object(receipt, 'windows_imports', return_value={'sample.dll': ['Entry']}))
+        self.filtered = self.enterContext(patch.object(receipt, 'fixture_filter', return_value=True))
         self.enterContext(patch.object(notebook_sources, 'blob', side_effect=lambda rev, path: path.encode()))
         self.enterContext(patch.object(notebook_sources, 'linux_notices', side_effect=self.notices))
         self.records, self.files, self.compilers = {}, {}, {}
@@ -114,6 +115,25 @@ class NotebookReceipt(unittest.TestCase):
             self.verify(notices=True)
         with patch.dict(windows.__dict__, PACKAGES='0' * 64), self.assertRaisesRegex(ValueError, 'coverage'):
             self.verify(notices=True)
+
+        self.filtered.return_value = False
+        with self.assertRaisesRegex(ValueError, 'coverage'):
+            self.verify(notices=True)
+        compiler['registryReceiptSha256'] = windows.PRE_FIXTURES_REGISTRY
+        with self.assertRaisesRegex(ValueError, 'notice archive'):
+            self.verify(notices=True)
+        historical = b'earlier third-party archive'
+        digest = sha256(historical).hexdigest()
+        with patch.object(windows, 'PRE_FIXTURES_BUNDLE', digest):
+            files.update(windows.supplements(compiler, historical, historical=True))
+            self.assertEqual(self.verify(notices=True)['windows']['sourceFiles'][windows.ARCHIVE], digest)
+            self.filtered.assert_called_with(REVISION)
+            self.filtered.return_value = True
+            with self.assertRaisesRegex(ValueError, 'coverage'):
+                self.verify(notices=True)
+            compiler['registryReceiptSha256'] = windows.REGISTRY
+            with self.assertRaisesRegex(ValueError, 'notice archive'):
+                self.verify(notices=True)
 
     def test_both_recipient_archives(self):
         result = self.verify()

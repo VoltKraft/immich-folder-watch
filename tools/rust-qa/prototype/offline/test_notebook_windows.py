@@ -15,6 +15,18 @@ import notebook_windows as windows
 
 
 class WindowsTexts(unittest.TestCase):
+    def test_excluded_test_dlls_match_the_reviewed_msvc_dependency(self):
+        package = 'libloading v0.8.9'
+        data = windows.encode({package: ['license']}, {'license': b'ISC'}, {})
+        with ZipFile(BytesIO(data)) as archive:
+            record = json.loads(archive.read('manifest.json'))
+        self.assertEqual(record['registryReceiptSha256'], windows.kit_fixtures.RECEIPT)
+        excluded = record['fixtureExclusions']
+        self.assertEqual(set(excluded), {package})
+        self.assertEqual(excluded[package]['removedTestFiles'], windows.kit_fixtures.REMOVALS['libloading-0.8.9'])
+        self.assertEqual(excluded[package]['archiveSha256'], windows.kit_fixtures.REDUCED['libloading-0.8.9.crate'])
+        self.assertEqual(windows.fixture_exclusions({'other v1.0': []}), {})
+
     def test_portable_member_order_and_hashes(self):
         files = {'repository/LICENSE': b'license', 'crates/a/notice': b'terms'}
         mapping = {'local': ['repository/LICENSE'], 'a': ['crates/a/notice']}

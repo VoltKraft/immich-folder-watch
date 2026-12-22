@@ -12,15 +12,18 @@ from zipfile import ZipFile, ZipInfo
 if __name__ == '__main__':
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 from notebook_recipient import check
+import kit_fixtures
 import notebook_receipt
 
 ROOT = 'job-notebook v0.0.0'
 TARGET = 'x86_64-pc-windows-msvc'
 LOCK = notebook_receipt.WINDOWS_LOCK
-REGISTRY = '5beb13199662f9f654c636124bbb149feac3a723ef7c0e2d035f479f2e55de02'
+PRE_FIXTURES_REGISTRY = '5beb13199662f9f654c636124bbb149feac3a723ef7c0e2d035f479f2e55de02'
+REGISTRY = kit_fixtures.RECEIPT
 PACKAGES = '38364d9875df5194236c05196e9bc2f9c904652ec850181dc20f662faa735d86'
 # Fixed independently of revision, run, archive order in Cargo caches and host OS.
-BUNDLE = 'a4a0746d17516982219c1ba866a795c4516acf0e1f932c0696c94461535b6ec6'
+PRE_FIXTURES_BUNDLE = 'a4a0746d17516982219c1ba866a795c4516acf0e1f932c0696c94461535b6ec6'
+BUNDLE = '31de0a258d7fe6d8628e0206ddfb6759aadb38791bd7523aaa0a39b070de0fb9'
 ARCHIVE = 'third-party-notices.zip'
 SUPPLEMENTS = [
     'rust/audit/notices/' + name for name in (
@@ -32,11 +35,12 @@ SUPPLEMENTS = [
      'rust/assets/fonts/OFL-1.1.txt']
 
 
-def dependencies(compiler):
+def dependencies(compiler, *, historical=False):
     notebook_receipt.compiled(compiler, 'windows')
     packages = {unit['package'] for unit in compiler['compilerUnits']['units']}
+    expected = PRE_FIXTURES_REGISTRY if historical else REGISTRY
     check(compiler['target'] == TARGET and compiler['lockSha256'] == LOCK
-          and compiler['registryReceiptSha256'] == REGISTRY, 'Review changed Windows Notebook source coverage')
+          and compiler['registryReceiptSha256'] == expected, 'Review changed Windows Notebook source coverage')
     return reviewed(packages)
 
 
@@ -46,11 +50,22 @@ def reviewed(packages):
     return packages - {ROOT}
 
 
+def fixture_exclusions(mapping):
+    """Of the two filtered crates, only libloading occurs in the MSVC graphs."""
+    if 'libloading v0.8.9' not in mapping:
+        return {}
+    name = 'libloading-0.8.9'
+    return {'libloading v0.8.9': dict(modified='2026-12-22',
+                                     archiveSha256=kit_fixtures.REDUCED[name + '.crate'],
+                                     removedTestFiles=kit_fixtures.REMOVALS[name])}
+
+
 def encode(mapping, members, supplements):
     paths = {path for names in mapping.values() for path in names}
     check(paths == members.keys() and paths.isdisjoint(supplements), 'Conflicting Windows Notebook notices')
     files = members | supplements
     manifest = dict(target=TARGET, lockSha256=LOCK, registryReceiptSha256=REGISTRY,
+                    fixtureExclusions=fixture_exclusions(mapping),
                     packages={**mapping, ROOT: ['repository/LICENSE']}, supplements=sorted(supplements),
                     notices={name: sha256(data).hexdigest() for name, data in files.items()})
     files['manifest.json'] = (json.dumps(manifest, sort_keys=True, indent=2) + '\n').encode()
@@ -64,10 +79,11 @@ def encode(mapping, members, supplements):
     return output.getvalue()
 
 
-def supplements(compiler, bundle):
+def supplements(compiler, bundle, *, historical=False):
     # The receipt checker requires no producer cache and trusts no paths inside the ZIP.
-    dependencies(compiler)
-    check(sha256(bundle).hexdigest() == BUNDLE, 'Different Windows Notebook notice archive')
+    dependencies(compiler, historical=historical)
+    expected = PRE_FIXTURES_BUNDLE if historical else BUNDLE
+    check(sha256(bundle).hexdigest() == expected, 'Different Windows Notebook notice archive')
     text = f"""Job Notebook for Windows x64, MSVC
 Revision {compiler['revision']}
 

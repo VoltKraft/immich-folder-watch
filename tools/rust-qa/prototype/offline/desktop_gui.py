@@ -22,7 +22,7 @@ ROOT = 'immich-folder-watch-desktop v0.0.0'
 LOCK = 'a64064e5eab61ad723b6e8c3cbca368b66778bf16bd898b1179a0e039030398f'
 # Independently checked against the 0caf8165 native desktop receipt and frozen MSVC graph.
 PACKAGES = 'a67da4ed50e2fbc978afc7ac457bb1e2e235921160ddf743725076a7f545d648'
-BUNDLE = '4fc912ac586b41e1778658000083b47f0ba737bf5676193e91cddf185a948b02'
+BUNDLE = 'fee1f9e0357b362a0dbe67dd8245eb0f000352f162b9216d2a32edfb69c7f68a'
 CJK = 'rust/assets/fonts/OFL-CJK-1.1.txt'
 GUIDE = 'tools/rust-qa/prototype/offline/desktop-gui.md'
 
@@ -87,6 +87,7 @@ def notices(revision, packages, image, cache):
     require('repository/LICENSE' in files and files.keys().isdisjoint(supplements), 'Invalid desktop notices')
     files.update(supplements)
     manifest = dict(target=win.TARGET, lockSha256=LOCK, registryReceiptSha256=win.REGISTRY,
+                    fixtureExclusions=win.fixture_exclusions(mapping),
                     packages=mapping, supplements=sorted(supplements), fonts=fonts(revision, image, text),
                     notices={name: digest(data) for name, data in files.items()})
     files['manifest.json'] = (json.dumps(manifest, sort_keys=True, indent=2) + '\n').encode()
