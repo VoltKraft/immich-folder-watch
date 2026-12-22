@@ -86,6 +86,12 @@ class InstallerOnly(TestCase):
         with self.assertRaisesRegex(ValueError, 'fresh'):
             self.prepare()
 
+    def test_refuse_to_write_a_recipe_if_physical_readback_fails(self):
+        with patch.object(reader.msi, 'readback', side_effect=ValueError('Different embedded installer action')), \
+                self.assertRaisesRegex(ValueError, 'embedded installer action'):
+            self.prepare()
+        self.assertFalse(self.out.exists())
+
     def test_reject_wrong_listing_or_unverified_bytes(self):
         with self.assertRaisesRegex(ValueError, 'listing'):
             self.prepare('0'*64)

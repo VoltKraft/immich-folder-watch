@@ -1,5 +1,30 @@
 # Project Status
 
+## Installer database and license inventory
+
+The December 22 observer based on `3d4310b9` now checks [the physical
+MSI](rust/candidate-project-receipts.md#check-the-installed-files-against-the-msi)
+during full and x64-only imports. All four original x64 and experimental
+ARM64 MSI files at `6860e960` and `e2845a6c` matched on Python 3.12
+and 3.13. Each contained 27 streams, 22 tables, 12 installed files
+and the embedded process guard. The earlier companion comparison
+accepted a changed notice archive size or guard entry point. Both
+changes now fail on each `e2845a6c` target. Synthetic installer
+placeholders remain historical recipe controls only.
+
+Private report `IFW-3d4310b9-msi-readback.zip` has SHA-256
+`9841fcc1ab0849a0135a5118a041100356be5020a022bb93ccb51e90b68f634d`.
+The 572 focused tests passed. The broader run counted 3,811 tests
+with 15 skips. Four pxfm cases passed separately. Eight older Linux
+and three Windows guest inputs remain unavailable.
+
+**Not run** are a new private candidate build and import, independent
+recipient trial, native Windows maps, licensed SDK and MSI rebuild,
+Windows x64 installation and signed GNOME acceptance. The three file
+decisions and package decision per new MSI, Microsoft and WiX permissions
+and [evidence of source delivery](rust/recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence)
+remain open. No release candidate.
+
 ## Windows x64 installer sources
 
 On December 22 the observer based on `b2043076` matched the

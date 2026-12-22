@@ -69,6 +69,8 @@ class InstallerDirections(unittest.TestCase):
         self.terms, self.generator = self.enterContext(msi.spdx_modules())
         self.enterContext(patch.object(self.generator, 'project_evidence', side_effect=self.evidence))
         import application_licenses
+        # The inert fixture has no actual compound database. Only the external readback is stubbed.
+        self.readback = self.enterContext(patch.object(msi, 'readback', return_value={'fixture': True}))
         self.originals = {}
         self.enterContext(patch.object(self.generator, 'portable_members',
                                        side_effect=lambda image, facts: ({}, self.originals[image.read_bytes()][0])))
@@ -275,7 +277,7 @@ class InstallerDirections(unittest.TestCase):
                          'windows-x64-sources-' if arch == 'x64' else 'arm64-experimental'):
                 self.assertIn(item, text.decode())
             self.assertEqual(report[arch], dict(
-                revision=self.revision, sourceId=321, version='0.2.2', directionsSha256=msi.digest(text),
+                revision=self.revision, sourceId=321, version='0.2.2', container={'fixture': True}, directionsSha256=msi.digest(text),
                 licenseSha256=msi.digest(b'project terms\n'),
                 sdkSha256=self.sdk, sdkReceiptSha256=msi.digest((root / 'sdk.json').read_bytes()),
                 hostSha256=msi.digest((root / 'host.json').read_bytes()),
@@ -283,6 +285,16 @@ class InstallerDirections(unittest.TestCase):
                 buildSha256=msi.digest((root / 'build.json').read_bytes()),
                 msiSha256=msi.digest((root / 'prototype.msi').read_bytes())))
         self.assertEqual(self.verify_sdk.call_count, 6)
+
+    def test_reject_an_unverified_installer_despite_matching_companion(self):
+        self.downloads()
+        self.readback.side_effect = ValueError('Different installed cabinet inventory')
+        with self.assertRaisesRegex(ValueError, 'cabinet inventory'):
+            self.check()
+        raw, facts, inventory, guard = self.readback.call_args.args
+        self.assertEqual(msi.digest(raw), facts['sha256'])
+        self.assertEqual(msi.digest(guard), inventory['installerAction']['sha256'])
+        self.assertEqual(facts['sha256'], inventory['msiSha256'])
 
     def test_reject_invalid_host_or_unreviewed_compiler_before_upload(self):
         root = self.inputs('arm64')

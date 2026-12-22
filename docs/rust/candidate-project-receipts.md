@@ -217,7 +217,8 @@ Keep contracts and personal information outside it.
 
 ## Verify a new private candidate
 
-Use only authorized original downloads and an independently trusted
+Prepare the [physical MSI comparison](#check-the-installed-files-against-the-msi)
+on the observer first. Use only authorized original downloads and an independently trusted
 manifest for the complete product revision. Obtain both
 fresh [Actions listings](candidate-access-e2845a6c.md#retention-for-new-candidate-runs)
 and verify attempt, source, permissions and available periods separately.
@@ -439,13 +440,107 @@ The observer now regenerates each installer SPDX document from the
 committed project, build, installed inventory, guard, portable notices
 and application evidence. Require byte equality including license fields,
 relationships, external reference and verification code. This check uses
-the reported cabinet layout. Keep the independent extraction and
+the reported cabinet layout. The import now [compares the original MSI](#check-the-installed-files-against-the-msi)
+as well. Keep the independent extraction and
 [database comparison](msi-decisions-e2845a6c.md#repeat-the-successor-link-and-database-comparisons).
 Both original companions at `e2845a6c` matched on December 22. On each
 target both Python versions rejected a substituted package license,
 removed file list, missing external reference, changed portable document
 and modified application evidence. Preserve the original open conclusions
 and record later decisions separately.
+
+### Check the installed files against the MSI
+
+For both the [full import](#verify-a-new-private-candidate) and the
+[two-download x64 comparison](#two-download-windows-x64-reconstruction)
+use an isolated Linux x64 observer with Git, Python 3.12 or 3.13,
+`msiinfo` from msitools and 7-Zip with the Compound and Cab readers.
+The control used 7-Zip 25.01. Use a private writable temporary volume
+with at least 512 MiB free for this step, separate from the originals.
+Keep the checkout and downloads read-only, disable networking and
+use a fresh profile. Do not run the MSI or load its embedded DLL.
+Check the tool installation first.
+
+```bash
+set -euo pipefail
+umask 077
+command -v msiinfo
+formats=$(7z i)
+grep -w Compound <<< "$formats"
+grep -w Cab <<< "$formats"
+```
+
+The [reader](../../tools/rust-qa/prototype/msi/installer_readback.py)
+runs automatically on the original final MSI. It requires a matching
+product identity, recipe-derived package code and the same guard bytes
+as in the payload or local build. The [physical layout check](../../tools/rust-qa/prototype/msi/msi_layout.py)
+reconstructs all 22 tables and the summary. The raw cabinet, summary
+and action stream must match between 7-Zip and msitools. The MSI's
+12 installed files and one embedded guard are the 13 package members.
+Keep the accompanying project sources separate.
+
+- The four originals below have the same 20 fixed table digests.
+  Only the version and product code are replaced with markers when
+  comparing the 234 string IDs to each architecture's reference.
+  A change in table selection, actions or wording requires a fresh
+  comparison with the original authoring and the WiX generator.
+- For `File`, check the original file selection and compare sizes to the
+  actual cabinet. For `MsiFileHash`, recompute the four Windows Installer
+  compatibility fields per member. Verify SHA-256 separately against the
+  build. Compare complete inventory entries including the installation
+  directory, cabinet ID, byte count and SPDX SHA-1. Check all embedded
+  action fields including the registered entry point and source hashes.
+- In the new report require `installers.<arch>.container` with
+  `streams=27`, `tables=22`, `cabinetFiles=12` and SHA-256 values for
+  the layout report, cabinet and guard. Keep the original MSI hash too.
+  Use the original input ZIPs to regenerate a missing comparison.
+  Inert placeholders used in earlier recipe tests cannot pass this step.
+
+**Historical control.** Set `transfer` to the directory containing both
+authenticated private QA ZIPs. From the full trusted observer checkout
+run the following block offline. It reads only the corresponding payload
+and final installer ZIPs from each transfer. The older downloads predate
+the early project route. Keep their separate license assessments.
+
+```bash
+set -euo pipefail
+umask 077
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_NO_REPLACE_OBJECTS=1
+python3.13 -IB - "$transfer" <<'PY'
+from io import BytesIO
+import json
+from pathlib import Path
+import sys
+from zipfile import ZipFile
+sys.path.insert(0, str(Path('tools/rust-qa/prototype/offline').resolve()))
+import candidate_msi_source as reader
+with reader.spdx_modules():
+    from archive_rights import original
+for revision in ('6860e9607a6d1a4e52ca5ead4f8699ad35b927c0', 'e2845a6cfe4b4f342c2170cfa41317ab2933a243'):
+    ref = revision[:8]
+    bundle = Path(sys.argv[1]) / f'IFW-{ref}-private-qa.zip'
+    lines = Path(f'docs/rust/candidate-{ref}.sha256').read_text().splitlines()
+    pins = {name: sha for sha, name in (line.split() for line in lines)}
+    for arch, label in reader.LABELS.items():
+        with ZipFile(BytesIO(original(bundle, f'windows-payload-{arch}-{revision}.zip', pins))) as payload:
+            guard = payload.read('process-guard/process-guard.dll')
+        with ZipFile(BytesIO(original(bundle, f'private-rust-msi-{label}-{revision}.zip', pins))) as final:
+            facts = json.loads(final.read('build.json'), object_pairs_hook=reader.unique)
+            reader.require((facts['architecture'], facts['revision']) == (arch, revision), 'Different installer')
+            with ZipFile(BytesIO(final.read('companion.zip'))) as companion:
+                report = json.loads(companion.read('inventory.json'), object_pairs_hook=reader.unique)
+            result = reader.readback(final.read('prototype.msi'), facts, report, guard)
+        print(ref, arch, json.dumps(result, sort_keys=True))
+PY
+```
+
+On December 22 the four results matched under Python 3.12 and 3.13.
+At `e2845a6c` altering just the reported size of the notice ZIP or the
+guard entry point passed the previous companion comparison. Both targets
+rejected both changes with the physical check. This establishes which
+bytes and actions the original packages contain. A new private build,
+native installation, independent recipient comparison and evidence of
+actual permissions and delivery remain **pending**.
 
 ### Check the WiX source directions
 
@@ -522,7 +617,8 @@ for all four targets. Keep the two procedures and reports separate.
    `private-rust-msi-x64-<revision>.zip`. Compare the directions beside
    the MSI with the available downloads while access is live. The reader
    accepts preserved expired records for forensic comparisons.
-2. On Linux x64 use a trusted full-history observer containing the product
+2. Prepare [msiinfo and 7-Zip](#check-the-installed-files-against-the-msi).
+   On Linux x64 use a trusted full-history observer containing the product
    commit, Git, Bash and Python 3.13. First [restore the early ZIP](#check-the-retrieved-installer-sources)
    and prepare the sources. Use a separate clean product tree
    from that authenticated commit to [build the portable ZIP](recipient-outputs.md#reassemble-windows-x64-on-linux)
@@ -573,7 +669,7 @@ digest separately. Expect `scope=windows-x64-installer-only` and
    before a transfer. A matching recipe cannot establish access, operator
    coverage, distribution permission or the identity of the builder.
 
-**December 22 control.** Two synthetic Actions ZIPs for `440cff1e`
+**Earlier December 22 control before physical comparison.** Two synthetic Actions ZIPs for `440cff1e`
 used the actual six project files, rebuilt portable and support files,
 historical SDK and host records, synthetic cabinet IDs, an inert MSI
 placeholder and a synthetic listing. Python 3.12 and 3.13 returned

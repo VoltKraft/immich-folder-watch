@@ -356,6 +356,13 @@ def check_companion(archive, facts, guard_image, portable_image):
         terms.partition(expected, files, digest(guard_image))
     require(archive.read('installer.spdx.json') == (json.dumps(expected, indent=2, sort_keys=True) + '\n').encode(),
             'Different MSI companion SPDX document')
+    return report
+
+
+def readback(raw, facts, report, guard):
+    with spdx_modules():
+        import installer_readback
+        return installer_readback.verify(raw, facts, report, guard)
 
 
 def final_download(last, revision, arch, source, license_text, guard_image, portable_image, first=None):
@@ -376,9 +383,10 @@ def final_download(last, revision, arch, source, license_text, guard_image, port
             'Different MSI source directions or license')
     check_sdk(facts, last.read('sdk.json'), last.read('host.json'))
     with ZipFile(BytesIO(last.read('companion.zip'))) as companion:
-        check_companion(companion, facts, guard_image, portable_image)
+        report = check_companion(companion, facts, guard_image, portable_image)
         guard_record = member(companion, 'project/process-guard.json')
-    row = dict(revision=revision, sourceId=source['id'], msiSha256=hashes['prototype.msi'],
+    container = readback(last.read('prototype.msi'), facts, report, guard_image)
+    row = dict(revision=revision, sourceId=source['id'], msiSha256=hashes['prototype.msi'], container=container,
                sdkReceiptSha256=hashes['sdk.json'], hostSha256=hashes['host.json'],
                sdkSha256=facts['sdkSha256'],
                buildSha256=hashes['build.json'], portableSha256=facts['archiveSha256'],

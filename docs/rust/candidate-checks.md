@@ -1,5 +1,9 @@
 # Private x64 candidate checks
 
+Before import [check the MSI reader prerequisites](candidate-project-receipts.md#check-the-installed-files-against-the-msi).
+Require 12 cabinet files and one embedded action from each actual
+installer. Keep installation and source delivery checks separate.
+
 Start the Windows recipient trial by [restoring the early project ZIP](candidate-project-receipts.md#check-the-retrieved-installer-sources).
 After the build, compare the actual Microsoft, WiX and project inputs
 against that same pack and the x64 recipe.
