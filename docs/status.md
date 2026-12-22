@@ -19,6 +19,16 @@ orders with periodic and native watches. Repeat the comparison on NTFS.
 Keep the two [Linux CodeQL findings](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51188250791)
 open. No external delivery or independent recipient check is recorded.
 
+On December 23 the [Windows observer](https://github.com/VoltKraft/immich-folder-watch/commit/0338ec53bf61f177960d3514ed4b1d3b9b05f503)
+passed [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51196216466).
+Both Linux architectures produced private packages. The [Linux x64
+comparison](rust/local-98cc6afe.md#offline-comparison-and-installed-menu)
+matched all 12 outputs and 15 review files. The signed reference
+handover, installed update and return checks passed. The host could
+not register another inotify watch. Fresh-Shell repair passed.
+Run the live menu and login trials in separate Fedora guests after
+the Windows guest releases the slot.
+
 Exclude `0e273981` after [two more missed uploads](rust/local-0e273981.md#incomplete-owner-inventory).
 An overlapping source changed the old mapping while the original
 folder inventory was incomplete. The corrected debug worker passed

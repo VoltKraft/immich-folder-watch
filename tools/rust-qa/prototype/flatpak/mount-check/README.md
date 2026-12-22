@@ -1,7 +1,8 @@
 # Remove and reconnect a private Linux camera folder
 
-Use the [Linux x64 pair at 0e273981](../../../../../docs/rust/local-0e273981.md).
-Keep [38ed921d](../../../../../docs/rust/local-38ed921d.md),
+Use the [Linux x64 pair at 98cc6afe](../../../../../docs/rust/local-98cc6afe.md).
+Keep [0e273981](../../../../../docs/rust/local-0e273981.md),
+[38ed921d](../../../../../docs/rust/local-38ed921d.md),
 [107e3955](../../../../../docs/rust/local-20c5c34d.md#checks-at-107e3955)
 and `20c5c34d` as excluded local controls.
 For the earlier hosted comparison, extract the Linux x64 package at

@@ -145,3 +145,81 @@ They covered the chooser, tray, login setting, first upload, interrupted
 first start, HTTPS, video and the three folder modes. Four further
 trials passed after offline album removal, an interrupted removal,
 an interrupted SQLite transaction and a hot rollback journal.
+Orca traversal in both languages, mixed display scales, IBus
+composition and rapid activation passed on the same pair.
+
+### Signed reference and return
+
+The [historical comparisons](local-20c5c34d.md#historical-migration-controls)
+passed 99 worker and database cases, 16 GNOME trials and 24 historical
+controls. An independent reader checked 126 individual records and
+reconstructed the IDs, content digest and account clock for 320,000
+rows belonging to a former account. The active row was already present
+at import. It retained ID 320001 through upload and return to .NET.
+This check used saved reader inputs and reports. The temporary databases
+were no longer available for a second SQL read.
+
+The signed library readers operated on stopped copies. Four writable
+divergent histories retained rows 5 and 6 after one upload and none
+on the next scan. The reviewer also checked 20 interruptions, 20
+tombstone cases and refusal after replacement of the three large WAL
+families. The unknown backup file check alone says nothing about future
+database formats.
+
+Separate [installed profile trials](../../tools/rust-qa/prototype/shipping-handover/README.md)
+passed the direct handover from the signed reference with three uploads
+and the installed update with four. The local host helper was built
+in an isolated checkout for these trials. It is not part of the tested
+Flatpak. The retired portal comparison passed.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Historical summary | `7332210d09a5f968ea99f77fdcee568761d31dcd5f7c92ac47dd25746c377d40` |
+| Individual evidence manifest | `52919d93e837ce88d2208f150dfe5e0978d88640637b7bab62eb6752a0428d45` |
+| Direct handover receipt | `bc31b39a3b76530a95f9db8b13ef53448e54b46b9c28c498bec84efb81224de6` |
+| Installed update receipt | `9e1519c5e50f0fc39dbb8b4b73c05117d2fa69c0dd46756490ca8d2c7b5885b4` |
+| Retired portal result | `ed2fe62c311a5a3dd6b862d3f79a02d930c525b41b686d20cda85c591c608ff1` |
+
+### Offline comparison and installed menu
+
+The second build also passed the Ubuntu relink comparison for the
+editor and Job Notebook. The marker was present in both outputs.
+The comparison ran locally and did not execute those modified images.
+
+A live GNOME Shell could not register an export watch (inotify error
+28). The fresh-Shell control passed and the profile survived removal.
+The [menu guest](../../tools/rust-qa/prototype/flatpak/menu-guest/README.md#private-x64-packages)
+and both [login guest](../../tools/rust-qa/prototype/flatpak/login-guest/README.md#private-x64-packages)
+preparations passed. The login and held-upload variants checked 28
+and 33 files respectively. Boot and session observations remain open.
+The host passed 39 login, 22 logout, two private menu, nine mount
+and 14 performance observer tests.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Offline comparison | `7577dfcdca9ab1eb355fe9d9ddd0ab5859c73264d94aff5e37d76f810d9f7852` |
+| Relink | `ff38d3e86d257a3bfa17cee3c805dafab0ee1fd051a63fe77ad0452603a3af06` |
+| Live menu failure | `ab23167228c5729a25e3ce94b3ef2c2731193ee6f3928c61b78d6ea130c7ab13` |
+| Fresh Shell | `d50b2eb626b8caddcc90945bd8f5eb44e299dedf89606aa4e6b92a8063374536` |
+| Menu preflight | `c55c61e1a19f963237ed542ee257c48b946bc4093aa02b256809a4c6ff2356a1` |
+| Login preflight | `a9524b0342993b5e76e3d986400217b4e5eb358ca85c406000c27466aa7ab19b` |
+| Logout during upload preflight | `4f2d1b63121c1d94817be643b2ce1d7019b54fc09f2d4bfb701401d591906594` |
+
+## Experimental Linux ARM64 package
+
+QEMU user mode on x64 ran the ARM64 toolchain. All 11 first-party
+crates were rebuilt with a verified dependency cache. The product
+itself was not run. The Ubuntu Flatpak 1.14.6 import emitted three
+critical GLib and OSTree diagnostics in lines 6320, 6322 and 6324
+of the build log. Both Fedora imports and the Debian ARM64 import
+using Flatpak 1.16.6 completed without standard error. All 16 files
+matched. The inventories agree on 342 Cargo packages, 456 SPDX
+packages, 1,934 original notices and five font records.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Portable TAR | `f2dc1d6a34540312da0dbfdd29be0ce5025777cdaa9fb04a1bef9625f8ba6c09` |
+| Compiler record | `c2ed026b4236873db4fa7a881eb125175a096539deb87f69273e844610d219ee` |
+| Flatpak | `7945eaa2f79679a32a6b119caaa3318b1b77ebfc70c6b020d9159cf417771238` |
+| Strict readback | `74d56f8fb82e455ca3dc2a4b5dec2450552eb6d03d9612b993cc29c58fc2d4ae` |
+| Build log | `310778e6dfd8929a3bceb07ae7c1579536b973ea4d7c065eba3d813b5c72f766` |
