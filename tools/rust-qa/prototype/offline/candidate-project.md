@@ -189,7 +189,10 @@ current build stages. For the offline x64 application build follow
 docs/rust/windows-project-recovery.md in the same project tree.
 Compare against your actual revision and authenticated producer records.
 Obtain the first-parent build number separately
-from verified full history. For a new private x64 MSI use the observer's
+from verified full history. In a one-commit observer supply that number
+to recipient_installer.py with --first-parent-count for the limited
+x64 comparison. Authenticate it independently of both ZIPs. The full
+import still needs the history. For a new private x64 MSI use the observer's
 authenticated projects.json or the separate installer-inputs.json
 with --local-inputs and tools/rust-qa/prototype/msi/recipient_candidate.py
 in a fresh one-commit checkout. See docs/rust/candidate-project-receipts.md

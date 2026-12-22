@@ -524,11 +524,15 @@ for revision in ('6860e9607a6d1a4e52ca5ead4f8699ad35b927c0', 'e2845a6cfe4b4f342c
     for arch, label in reader.LABELS.items():
         with ZipFile(BytesIO(original(bundle, f'windows-payload-{arch}-{revision}.zip', pins))) as payload:
             guard = payload.read('process-guard/process-guard.dll')
+            portable = payload.read(f'immich-folder-watch-windows-{arch}.zip')
         with ZipFile(BytesIO(original(bundle, f'private-rust-msi-{label}-{revision}.zip', pins))) as final:
             facts = json.loads(final.read('build.json'), object_pairs_hook=reader.unique)
             reader.require((facts['architecture'], facts['revision']) == (arch, revision), 'Different installer')
             with ZipFile(BytesIO(final.read('companion.zip'))) as companion:
                 report = json.loads(companion.read('inventory.json'), object_pairs_hook=reader.unique)
+                if ref == 'e2845a6c':
+                    checked = reader.check_companion(companion, facts, guard, portable)
+                    reader.require(checked == report, 'Different companion')
             result = reader.readback(final.read('prototype.msi'), facts, report, guard)
         print(ref, arch, json.dumps(result, sort_keys=True))
 PY
@@ -541,6 +545,37 @@ rejected both changes with the physical check. This establishes which
 bytes and actions the original packages contain. A new private build,
 native installation, independent recipient comparison and evidence of
 actual permissions and delivery remain **pending**.
+
+### Match the installer sources to Git
+
+Both [import routes](#check-the-installed-files-against-the-msi)
+compare the guard source, guard builder and message definition from
+the companion with Git blobs at the authenticated product commit.
+Check the two MSI builders and the generator for named imports against
+that same tree. The [reader](../../tools/rust-qa/prototype/offline/candidate_msi_source.py)
+also checks the starter compiler record inside the portable ZIP with
+the guard and event tool records. A Windows SDK or VC version claim
+in the current event record requires investigation. A six-field
+inventory must match the producer encoding and regenerated license
+evidence. Keep later licensing decisions outside the original inventory.
+
+The historical command above applies this extra comparison only to
+`e2845a6c`. Its predecessor `6860e960` used SDK import libraries and
+a different message compiler. Preserve its [separate Microsoft review](microsoft-operator-e2845a6c.md).
+Both architectures at `e2845a6c` matched the six committed inputs
+on December 22. The same comparison succeeded against an isolated
+one-commit pack with build number 2526. Adding either
+`distributionApproved=true` or `licenseConcluded=MIT` to the inventory
+failed on both targets. No original archive was changed.
+
+For source delivery keep the entire project pack. Besides the six
+compared paths it supplies the message compiler, Windows code generation,
+import readers and Rust toolchain manifest. Check the
+[Microsoft input rights](microsoft-operator-e2845a6c.md#hosted-use-and-local-reproduction)
+for every tool or runtime copy and retain the
+[modified generator and notices](wix-operator-e2845a6c.md#two-different-source-obligations).
+An import comparison cannot establish those rights or replace a
+[working source route](source-duties-e2845a6c.md#check-the-route-available-to-the-recipient).
 
 ### Check the WiX source directions
 
@@ -618,8 +653,11 @@ for all four targets. Keep the two procedures and reports separate.
    the MSI with the available downloads while access is live. The reader
    accepts preserved expired records for forensic comparisons.
 2. Prepare [msiinfo and 7-Zip](#check-the-installed-files-against-the-msi).
-   On Linux x64 use a trusted full-history observer containing the product
-   commit, Git, Bash and Python 3.13. First [restore the early ZIP](#check-the-retrieved-installer-sources)
+   On Linux x64 use Git, Bash, Python 3.13 and a trusted observer
+   containing the product commit. With full history leave
+   `first_parent_count` unset. For a trusted one-commit checkout of
+   the product, authenticate the first-parent count separately.
+   First [restore the early ZIP](#check-the-retrieved-installer-sources)
    and prepare the sources. Use a separate clean product tree
    from that authenticated commit to [build the portable ZIP](recipient-outputs.md#reassemble-windows-x64-on-linux)
    with `extra=()` and [both support DLLs](recipient-outputs.md#rebuild-the-two-installer-dlls).
@@ -629,14 +667,33 @@ for all four targets. Keep the two procedures and reports separate.
    `listing_sha256` to its separately trusted lowercase digest,
    `archives` to the two-ZIP directory and `work` to the build area.
 
+**Before the one-commit run**, obtain the full commit and count
+from an independently trusted full history. On that separate machine
+confirm `git --no-replace-objects rev-parse --is-shallow-repository`
+prints `false` and run
+`git --no-replace-objects rev-list --first-parent --count "$revision"`.
+Transfer the pair through an authenticated channel. Set
+`first_parent_count` to that decimal number in the recipient shell.
+Never derive this input from the MSI, its directions or the depth-one
+history. If unavailable, use the full-history procedure. In the
+one-commit checkout require `HEAD` to match the full product revision.
+The limited report records `firstParentCount` and
+`historyCountVerified=false` for an external value. Expect `true`
+only when the observer counted the full history itself. The regular
+producer and full import still require history.
+
 ```bash
 set -euo pipefail
 umask 077
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_NO_REPLACE_OBJECTS=1
 area=$(mktemp -d)
 qa=tools/rust-qa/prototype/offline
+extra=()
+if [[ $(git --no-replace-objects rev-parse --is-shallow-repository) == true ]]; then
+    extra=(--first-parent-count "${first_parent_count:?authenticate the count separately}")
+fi
 python3.13 -IB "$qa/recipient_installer.py" "$revision" "$windows" "$archives" \
-    "$work/out/local-inputs" "$area/x64" --listing-sha256 "$listing_sha256" > "$area/report.sha256"
+    "$work/out/local-inputs" "$area/x64" --listing-sha256 "$listing_sha256" "${extra[@]}" > "$area/report.sha256"
 (cd "$area/x64" && sha256sum --strict -c ../report.sha256 && sha256sum project.pack build.json)
 cp -R "$work/out/local-inputs" "$area/x64/"
 ```
@@ -645,8 +702,10 @@ The [reader](../../tools/rust-qa/prototype/offline/recipient_installer.py)
 verifies the listing identities, order and expiry bounds for the two
 downloads, restores the six project files, checks the committed license,
 build number, SDK, host and source references and regenerates the installer
-SPDX using the locally built portable ZIP and guard. Preserve the report
-digest separately. Expect `scope=windows-x64-installer-only` and
+SPDX using the locally built portable ZIP and guard. Before issuing
+the report it requires exactly that ZIP, both locally built DLLs and
+both matching compiler records. Preserve the report digest separately.
+Expect `scope=windows-x64-installer-only` and
 `fullCandidateVerified=false`. No intermediate ZIP hash is implied.
 
 3. [Compare the actual source inputs](#check-the-retrieved-installer-sources)
@@ -681,7 +740,7 @@ binding, installation, new private candidate or third-party trial ran.
 
 For the [x64 recipe](#two-download-windows-x64-reconstruction), use the
 [offline source reader](../../tools/rust-qa/prototype/offline/recipient_installer_sources.py)
-in a trusted full-history observer. It can restore the project before
+in the trusted observer containing the product commit. It can restore the project before
 the portable build. Keep its six files separate from the three-file
 installer handoff. Obtain the complete authenticated listing and revision
 as described above. Set absolute paths and reserve at least 2 GiB of

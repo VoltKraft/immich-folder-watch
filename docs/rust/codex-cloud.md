@@ -13,7 +13,8 @@ separate 14-change trial with their original product revisions.
 Use a disconnected Linux guest with both Compound and Cab support in
 7-Zip and msitools for the [installer comparison](candidate-project-receipts.md#check-the-installed-files-against-the-msi).
 Use inert installer fixtures only in unit tests with simulated readback.
-Run the archived pairs without stubs.
+Run the archived pairs without stubs. The [source and compiler checks](candidate-project-receipts.md#match-the-installer-sources-to-git)
+apply to the later pair with generated imports.
 
 Use the [installer source comparison](candidate-project-receipts.md#check-the-retrieved-installer-sources)
 with the original project pack, acquisition cache, Microsoft selection

@@ -63,7 +63,7 @@ def listed(revision, listing, listing_sha256):
     return selected(revision, json.loads(raw, object_pairs_hook=unique))
 
 
-def prepare(revision, listing, listing_sha256, archives, local_inputs, output):
+def prepare(revision, listing, listing_sha256, archives, local_inputs, output, first_parent_count=None):
     downloads = listed(revision, listing, listing_sha256)
     require(not output.exists() and not output.is_symlink(), 'Use a fresh destination')
     guard = local_inputs / 'process-guard' / msi.GUARD
@@ -82,13 +82,17 @@ def prepare(revision, listing, listing_sha256, archives, local_inputs, output):
         result.mkdir(mode=0o700)
         with archive(archives, final) as last:
             row, facts, record = msi.final_download(last, revision, 'x64', source, (early / 'LICENSE').read_bytes(),
-                                                    guard.read_bytes(), portable.read_bytes())
+                                                    guard.read_bytes(), portable.read_bytes(),
+                                                    first_parent_count=first_parent_count)
             (result / 'build.json').write_bytes(last.read('build.json'))
         support = {'process-guard/' + msi.GUARD: facts['processGuard']['sha256'],
                    'process-guard/compiler.json': record,
                    'message-resource/' + msi.MESSAGE: facts['eventMessages']['sha256'],
                    'message-resource/compiler.json': facts['eventMessages']['compilerSha256']}
         binary = dict(sourceId=source['id'], files=facts['files'], supportFiles=support)
+        with msi.spdx_modules():
+            from recipient_binding import local_inputs as check_local_inputs
+            check_local_inputs(portable, binary, facts)
         pack = result / 'project.pack'
         (early / pack.name).rename(pack)
         with pack.open('rb') as stream:
@@ -96,6 +100,7 @@ def prepare(revision, listing, listing_sha256, archives, local_inputs, output):
         inputs = dict(id=source['id'], run=source['run'], sha256={pack.name: pin})
         tree = msi.git('rev-parse', revision + '^{tree}').decode('ascii').strip()
         report = dict(scope=INSTALLER_ONLY, revision=revision, tree=tree, listingSha256=listing_sha256,
+                      firstParentCount=int(row['version'][4:]), historyCountVerified=first_parent_count is None,
                       downloads=downloads, sources={PROJECT: inputs}, installers=dict(x64=row),
                       windowsBinaries=dict(x64=binary), fullCandidateVerified=False, accessVerified=False,
                       independentRecipientVerified=False, distributionApproved=False)
@@ -111,6 +116,8 @@ if __name__ == '__main__':
     for name in ('listing', 'archives', 'local_inputs', 'output'):
         parser.add_argument(name, type=Path)
     parser.add_argument('--listing-sha256', required=True, help='Independently authenticated Windows listing SHA-256')
+    parser.add_argument('--first-parent-count', type=int,
+                        help='Only in a one-commit checkout. Authenticate this count separately from both ZIPs.')
     args = parser.parse_args()
     os.umask(0o077)
     print(prepare(**vars(args)) + '  installer-inputs.json')

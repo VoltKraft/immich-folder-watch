@@ -1,6 +1,9 @@
 """No intermediate ZIPs, producer reports, private receipts or native tools in these checks."""
 import json
 import os
+import subprocess
+import sys
+from zipfile import ZipFile
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -39,7 +42,12 @@ class InstallerOnly(TestCase):
         self.guard = self.local / 'process-guard' / reader.msi.GUARD
         self.guard.parent.mkdir(parents=True)
         (self.local / reader.PORTABLE).write_bytes(b'immich-folder-watch-windows-x64')
-        self.guard.write_bytes(b'guard')
+        with ZipFile(self.root / case.records['windows-payload-x64']['archive']) as payload:
+            for name in payload.namelist():
+                if name.startswith(('process-guard/', 'message-resource/')):
+                    path = self.local / name
+                    path.parent.mkdir(exist_ok=True)
+                    path.write_bytes(payload.read(name))
         self.out = self.root / 'out'
         self.archives = self.root / 'originals'
         self.archives.mkdir()
@@ -58,11 +66,11 @@ class InstallerOnly(TestCase):
                            expires_at='2026-12-15T00:00:00Z' if kind == PROJECT else '2026-12-14T00:00:00Z')
             self.rows[kind] = row
 
-    def prepare(self, expected=None):
+    def prepare(self, expected=None, *, count=None):
         data = dict(artifacts=list(self.rows.values()), total_count=len(self.rows))
         self.listing.write_bytes(fixtures.encoded(data))
         return reader.prepare(self.rev, self.listing, expected or digest(self.listing.read_bytes()),
-                              self.archives, self.local, self.out)
+                              self.archives, self.local, self.out, first_parent_count=count)
 
     def test_recipe_scope_and_old_listing_without_claim_of_access(self):
         self.assertIn('recipient_installer.py', (self.root / 'x64/SOURCE.txt').read_text())
@@ -71,6 +79,8 @@ class InstallerOnly(TestCase):
         report = self.out / 'installer-inputs.json'
         self.assertEqual(digest(report.read_bytes()), pin)
         data = json.loads(report.read_bytes())
+        self.assertIs(data['historyCountVerified'], True)
+        self.assertEqual(data['firstParentCount'], 2)
         self.assertEqual(set(data['downloads']), {PROJECT, FINAL})
         self.assertTrue(data['downloads'][FINAL]['expired'])
         self.assertEqual(data['sources'][PROJECT]['sha256']['project.pack'], digest((self.out / 'project.pack').read_bytes()))
@@ -85,6 +95,48 @@ class InstallerOnly(TestCase):
             recipient_outputs.compare(self.rev, report, pin, linux=self.root)
         with self.assertRaisesRegex(ValueError, 'fresh'):
             self.prepare()
+
+    def test_cli_accepts_the_count_before_validating_the_revision(self):
+        command = [sys.executable, '-IB', reader.__file__, 'invalid', 'listing', 'archives', 'local', 'output',
+                   '--listing-sha256', 'a'*64, '--first-parent-count', '2526']
+        result = subprocess.run(command, capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Use a full revision', result.stderr)
+
+    def test_one_commit_requires_an_external_count_and_never_claims_history(self):
+        with self.assertRaisesRegex(ValueError, 'one-commit'):
+            self.prepare(count=2)
+        root = self.root / 'observer'
+        project.check_pack(self.root / 'early/project.pack', self.rev, root)
+        with patch.object(reader.msi, 'ROOT', root):
+            for count in (None, 0, True, 65536, 1, 3):
+                with self.subTest(count=count), self.assertRaises(ValueError):
+                    self.prepare(count=count)
+                self.assertFalse(self.out.exists())
+            self.prepare(count=2)
+        data = json.loads((self.out / 'installer-inputs.json').read_bytes())
+        self.assertIs(data['historyCountVerified'], False)
+        self.assertEqual(data['firstParentCount'], 2)
+        self.assertEqual(data['installers']['x64']['version'], '0.2.2')
+
+    def test_require_the_complete_local_build_before_issuing_a_report(self):
+        for name in ('process-guard/compiler.json', 'message-resource/compiler.json',
+                     'message-resource/' + reader.msi.MESSAGE):
+            path = self.local / name
+            original = path.read_bytes()
+            for data in (None, original + b'changed'):
+                if data is None:
+                    path.unlink()
+                else:
+                    path.write_bytes(data)
+                with self.subTest(name=name, missing=data is None), self.assertRaises(ValueError):
+                    self.prepare()
+                self.assertFalse(self.out.exists())
+            path.write_bytes(original)
+        (self.local / 'extra.dll').write_bytes(b'extra')
+        with self.assertRaisesRegex(ValueError, 'Unexpected local inputs'):
+            self.prepare()
+        self.assertFalse(self.out.exists())
 
     def test_refuse_to_write_a_recipe_if_physical_readback_fails(self):
         with patch.object(reader.msi, 'readback', side_effect=ValueError('Different embedded installer action')), \

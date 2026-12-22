@@ -1,5 +1,33 @@
 # Project Status
 
+## Windows installer sources and recipient checks
+
+On December 22 the observer based on `4d849ff9` matched
+[six committed inputs and the compiler records](rust/candidate-project-receipts.md#match-the-installer-sources-to-git)
+for both `e2845a6c` installers on Python 3.12 and 3.13. Repeating
+the source comparison against an isolated single commit matched
+build 2526. Added approval or license claims failed on each target.
+Both original pairs also passed physical readback.
+
+The [two-download reader](rust/candidate-project-receipts.md#two-download-windows-x64-reconstruction)
+now requires all five locally built files before issuing a report.
+A one-commit observer can use a separately authenticated first-parent
+count. The report distinguishes this from counting full history.
+Only the synthetic import exercises the new command option.
+
+Private report `IFW-4d849ff9-companion-sources.zip` has SHA-256
+`6dc946f0a90bc7acb831534719926ae5a53361aec586f109b425b4f2d11136fa`. All 584 focused tests passed.
+The broader run counted 3,823 tests with 15 skips, including four
+pxfm checks that passed separately. Eight older Linux inputs and
+three Windows guest inputs remain unavailable.
+
+**Still open** are Microsoft operator and redistribution grants,
+earlier WiX coverage, actual source access, an independent recipient
+rebuild, new private package and license assessments, the Windows
+x64 VM and signed GNOME checks. Follow the
+[operator and recipient procedures](rust/recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence).
+No release candidate.
+
 ## Installer database and license inventory
 
 The December 22 observer based on `3d4310b9` now checks [the physical

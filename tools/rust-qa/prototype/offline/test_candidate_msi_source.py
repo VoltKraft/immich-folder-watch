@@ -26,6 +26,21 @@ def companion_zip(files):
 
 
 class CompilerEvidence(unittest.TestCase):
+    def test_companion_rechecks_the_portable_starter_and_rejects_sdk_event_metadata(self):
+        starter = dict(revision='a'*40, target='x86_64-pc-windows-msvc')
+        facts = dict(starter, architecture='x64', processGuard={'guard': True})
+        filename = 'immich-folder-watch-windows-x64/Start-Immich-Folder-Watch-compiler.json'
+        image = BytesIO(companion_zip({filename: encoded(starter)}))
+        with patch('candidate_binaries.verify_tools') as verify:
+            msi.check_compilers(image, facts, {})
+            verify.assert_called_once_with('x64', starter, {}, facts['processGuard'])
+            for field in ('vcToolsVersion', 'windowsSdkVersion'):
+                with self.subTest(field=field), self.assertRaisesRegex(ValueError, 'compiler inputs'):
+                    msi.check_compilers(image, facts, {field: 'other'})
+            with self.assertRaisesRegex(ValueError, 'compiler inputs'):
+                msi.check_compilers(image, dict(facts, revision='b'*40), {})
+            self.assertEqual(verify.call_count, 1)
+
     def test_select_directions_only_from_the_committed_producer(self):
         revision = 'a'*40
         previous = b'previous producer'
@@ -69,7 +84,8 @@ class InstallerDirections(unittest.TestCase):
         self.terms, self.generator = self.enterContext(msi.spdx_modules())
         self.enterContext(patch.object(self.generator, 'project_evidence', side_effect=self.evidence))
         import application_licenses
-        # The inert fixture has no actual compound database. Only the external readback is stubbed.
+        # The inert fixtures contain neither executable programs nor a compound database.
+        self.compilers = self.enterContext(patch.object(msi, 'check_compilers'))
         self.readback = self.enterContext(patch.object(msi, 'readback', return_value={'fixture': True}))
         self.originals = {}
         self.enterContext(patch.object(self.generator, 'portable_members',
@@ -89,7 +105,15 @@ class InstallerDirections(unittest.TestCase):
         subprocess.run(['git', 'init', '-q', '--template=', self.root], check=True)
         license_file = self.root / 'LICENSE'
         license_file.write_bytes(b'project terms\n')
-        subprocess.run(['git', '-c', 'core.autocrlf=false', 'add', 'LICENSE'], cwd=self.root, check=True)
+        base = self.root / 'tools/rust-qa'
+        msi_dir = base / 'prototype/msi'
+        msi_dir.mkdir(parents=True)
+        for name, data in [('candidate.py', b'candidate'), ('build.py', b'base'), ('named_imports.py', b'imports'),
+                           ('process_guard.py', b'builder'), ('process_guard.rs', b'source')]:
+            (msi_dir / name).write_bytes(data)
+        (base / 'platform-logs').mkdir()
+        (base / 'platform-logs/Messages.mc').write_bytes(b'messages')
+        subprocess.run(['git', '-c', 'core.autocrlf=false', 'add', 'LICENSE', 'tools'], cwd=self.root, check=True)
         for subject in ('first', 'product'):
             subprocess.run(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
                             '-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '-qm', subject],
@@ -150,8 +174,9 @@ class InstallerDirections(unittest.TestCase):
                         source=dict(sha256=msi.digest(b'messages')))
         receipt = dict(**native, architecture=arch, name=msi.GUARD, sha256=msi.digest(guard),
                        repeatedSha256=msi.digest(guard), builderSha256=msi.digest(b'builder'),
-                       sourceSha256=msi.digest(b'source'))
+                       sourceSha256=msi.digest(b'source'), importBuilderSha256=msi.digest(b'imports'))
         facts.update(**native, applicationTarget=target + 'gnullvm', files=files,
+                     builderSha256=msi.digest(b'candidate'), baseBuilderSha256=msi.digest(b'base'),
                      archiveSha256=msi.digest(image), processGuard=receipt,
                      eventMessages=dict(**resource['dll'], compilerSha256=msi.digest(encoded(resource))))
         path.write_bytes(encoded(facts).replace(b'\n', b'\r\n'))
@@ -178,7 +203,8 @@ class InstallerDirections(unittest.TestCase):
                                 documentDescribes=['SPDXRef-PortablePackage'], documentNamespace='urn:test:' + arch,
                                 packages=[dict(name=name, versionInfo=self.revision)]))
         self.originals[image] = portable, project['applications']
-        companion = {'inventory.json': encoded(inventory), 'portable.spdx.json': portable,
+        companion = {'inventory.json': (json.dumps(inventory, indent=2, sort_keys=True) + '\n').encode(),
+                     'portable.spdx.json': portable,
                      'project/message-compiler.json': encoded(resource), 'project/Messages.mc': b'messages',
                      'project/process-guard.json': encoded(receipt), 'project/process_guard.py': b'builder',
                      'project/process_guard.rs': b'source'}
@@ -398,6 +424,30 @@ class InstallerDirections(unittest.TestCase):
 
             self.downloads(mutate=change)
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, error):
+                self.check()
+
+    def test_require_committed_sources_despite_consistent_companion_and_receipts(self):
+        self.downloads()
+        git = msi.git
+        for filename in ('candidate.py', 'build.py', 'named_imports.py', 'process_guard.py', 'process_guard.rs',
+                         'Messages.mc'):
+            def changed(*args):
+                raw = git(*args)
+                return raw + b'changed' if args[-1].endswith('/' + filename) else raw
+
+            with self.subTest(filename=filename), patch.object(msi, 'git', side_effect=changed), \
+                    self.assertRaisesRegex(ValueError, 'committed MSI source .*' + filename):
+                self.check()
+
+    def test_refuse_unreviewed_claims_in_the_inventory(self):
+        for field, value in [('distributionApproved', True), ('licenseConcluded', 'MIT')]:
+            def change(arch, payload, companion):
+                report = json.loads(companion['inventory.json'])
+                report[field] = value
+                companion['inventory.json'] = (json.dumps(report, indent=2, sort_keys=True) + '\n').encode()
+
+            self.downloads(mutate=change)
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, 'inventory fields'):
                 self.check()
 
     def test_reject_rewritten_installer_spdx_with_refreshed_manifest(self):
