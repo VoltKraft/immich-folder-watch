@@ -1285,11 +1285,44 @@ impl UploadWorker {
                 }
                 Err(error) => Err(error),
             };
+            let mut revisit_after_commit = false;
             if !candidate.baseline_only
                 && let Some((key, expected)) = &candidate.pending_stamp
                 && let Some(journal) = &mut self.pending_uploads
             {
                 match &result {
+                    Ok(Outcome::Uploaded(_) | Outcome::Unchanged) if !source.delete_after => {
+                        // SQLite may have waited for a reader after the last HTTP
+                        // check. Bind a new version at the watched name to the
+                        // row that actually committed, including its new rowid.
+                        match source.committed_upload_stamp(&candidate.relative) {
+                            Ok(current) if current == *expected => journal.forget_upload(key),
+                            Ok(current) => {
+                                source.observe_upload(
+                                    &self.storage,
+                                    journal,
+                                    &candidate.relative,
+                                    *key,
+                                    current,
+                                )?;
+                                journal.save()?;
+                                revisit_after_commit = true;
+                            }
+                            Err(error) => {
+                                // Keep the original token until inventory can confirm
+                                // the change or absence. Other folders must still run.
+                                revisit_after_commit = true;
+                                if error.kind() != io::ErrorKind::NotFound {
+                                    report.error(
+                                        &source.path.join(&candidate.relative),
+                                        &error.to_string(),
+                                    );
+                                    error_message.clone_from(&report.sync_error);
+                                }
+                            }
+                        }
+                    }
+                    // Cleanup owns a separate verified retry and removal.
                     Ok(Outcome::Uploaded(_) | Outcome::Unchanged) => journal.forget_upload(key),
                     // This observation starts the stability window below. The next
                     // inventory must see the same version before using its slot.
@@ -1436,6 +1469,16 @@ impl UploadWorker {
                         observation.state = State::Failed(error.message);
                     }
                 }
+            }
+            if revisit_after_commit {
+                let due = Instant::now() + DEBOUNCE;
+                observation.state = State::Waiting {
+                    due,
+                    attempts: 0,
+                    baseline_only: false,
+                };
+                report.wait_until(due);
+                report.pending += 1;
             }
         }
         if candidates != 0 && show_upload {
@@ -1809,6 +1852,18 @@ impl Source {
         }
         self.baseline = true;
         Ok(())
+    }
+
+    fn committed_upload_stamp(&self, relative: &Path) -> io::Result<pending::Token> {
+        let root = self
+            .root
+            .as_ref()
+            .ok_or_else(|| io::Error::other("configured watch root unavailable"))?;
+        let stamp = self.pending_stamp(root, relative)?;
+        if !self.check_root(root)? {
+            return Err(io::Error::other("configured watch root changed identity"));
+        }
+        Ok(stamp)
     }
 
     fn pending_stamp(&self, root: &Directory, relative: &Path) -> io::Result<pending::Token> {

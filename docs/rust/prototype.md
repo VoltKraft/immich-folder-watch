@@ -421,10 +421,13 @@ watcher retries automatically. It uploads the file currently at that path
 and checks the original again before removal. Immich can return the same
 asset ID when it receives the same photo. **Scan once** reports the error
 and finishes. Choose **Start watching** for automatic retries.
-Use completed synthetic files in that folder. On Linux a program that keeps
-a writable file open can ignore the advisory lock and modify it after the
-last comparison. Close the file in the program that creates it before using
-automatic cleanup. Across sync folders the
+Use completed synthetic files in that folder. On Linux the worker needs a
+read lease to exclude writers during removal. Close the file in the program
+that creates it. On FUSE, including Documents portal mounts, the worker
+keeps the original because it cannot exclude writers on the backing file.
+Use a directly accessible folder or turn off **Delete after upload**.
+
+Across sync folders the
 selected transfer order and download batch size apply to the combined list.
 If Immich lists a photo but cannot deliver its original, the activity log
 shows the failure. The watcher downloads other originals before retrying

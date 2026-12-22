@@ -98,7 +98,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The Rust watcher saves successful transfers from other folders when a watched folder disappears during an upload.
-- The Rust watcher keeps an edited `uploadNew` file pending when it changes during an upload or after the last failed attempt, even if its length and modification time stay the same.
+- The Rust watcher keeps an edited `uploadNew` file pending when it changes during an upload, while SQLite saves the transfer or after the last failed attempt, even if its length and modification time stay the same.
 - Candidate and Windows VM workflows now require private repository visibility for artifact transfers. Routine feasibility and desktop checks can run without sharing their files. The Linux archive replay uploads no artifacts.
 - The private Linux package checks now accept the reviewed revision-qualified MSI generator and still enforce the application evidence for both older LLVM generators.
 - The private package checks recognize the reviewed WiX database change and still reject unknown installer inventories. They now trace every remaining MSI string to its table fields and verify the full standalone Apache notices.

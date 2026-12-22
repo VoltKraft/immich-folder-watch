@@ -12,6 +12,8 @@ Five [lost edits](local-20c5c34d.md#edits-after-an-earlier-upload)
 exclude `20c5c34d` from release consideration. For the
 [checks at 107e3955](local-20c5c34d.md#checks-at-107e3955), keep the
 Linux replay, Windows portable builds and native installation results separate.
+Four [edits during a mapping commit](local-20c5c34d.md#edits-during-the-mapping-commit)
+also exclude `107e3955`. All results below for this revision are historical.
 The release matrix is incomplete.
 
 ## Local parity at 107e3955
@@ -25,14 +27,14 @@ are local observations. No row inherits a result from an excluded build.
 | Requirement | Linux x64 evidence | Further comparisons |
 | --- | --- | --- |
 | PAR-01 Sources and modes | All three folder modes, chooser and path repair | Repeat all three modes on NTFS |
-| PAR-02 Albums and deletion | Offline membership changes and installed trash rollback | Compare local and remote removal, recovery and surviving albums |
+| PAR-02 Albums and deletion | [GNOME duplicate names, reserved titles and offline removal](local-20c5c34d.md#additional-gnome-comparisons-at-107e3955), installed trash rollback | Compare local and remote removal, recovery and surviving albums |
 | PAR-03 Filters and retries | Six queued edits on both periodic and watched sources, reordered filters | Repeat the six cases and compare upload order and batching |
 | PAR-04 History | Both SQLite journal interruptions, two signed returns | Compare historical imports, active histories and WPF return |
 | PAR-05 Transport | HTTPS trust, video and isolated Immich transfer | [Exchange three photos](candidate-checks.md#both-x64-desktops) and compare permission changes |
 | PAR-06 Editor | Device creation, recovery, appearance, pending scans and logs | Check both resource budgets and Windows device recovery |
 | PAR-07 Accessibility | English and German Orca, Japanese composition and mixed scaling | Check NVDA, input methods, scaling and contrast |
 | PAR-08 Ownership | Tray, logout, login replacement and Job Notebook | Verify graphical login, hidden startup and competing writers |
-| PAR-09 Packages | Installed update, repair in fresh Shell sessions, retained profile and rollback | Verify live refresh and the Windows installer lifecycle |
+| PAR-09 Packages | Three portable updates with login, installed update, repair in fresh Shell sessions, retained profile and rollback | Verify live refresh and the Windows installer lifecycle |
 | PAR-10 Notifications | Warning replacement and opening the original editor | Check completion, replacement and the intended profile in Explorer |
 
 ## Package and recipient evidence

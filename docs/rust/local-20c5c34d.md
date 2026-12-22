@@ -511,7 +511,9 @@ downloaded inputs. The reconstructed source TAR SHA-256 was
 
 ### Checks at 107e3955
 
-The corrected revision is `107e3955b6c62560ca9f5c94031367e427d46303`.
+Revision `107e3955b6c62560ca9f5c94031367e427d46303` fixed the earlier
+cases. [Edits during the mapping commit](#edits-during-the-mapping-commit)
+subsequently excluded it from release consideration.
 [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51134825238),
 the [native feasibility run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51134810618)
 and the [Windows ARM64 editor check](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51134810610)
@@ -734,6 +736,102 @@ checked all 257 originals including the trashed photo and found 256
 active album members. The desktop and server report digests were
 `1843844714a69933f09b03fd033b309229ec29573e2dae27886ffb059a497a3f`
 and `c5b0ddd64293afcfaa65df69d64deb0f4e8da37982e33a41ca35bf8c1a74fdaa`.
+
+### Additional GNOME comparisons at 107e3955
+
+The [desktop trials](../../tools/rust-qa/prototype/README.md)
+at observer `25cf97dd` passed another 18 cases. The unnamed mirror
+covered ordinary albums, separators, reserved names, repeated
+filenames in Activity and many folders. The suggested album was
+checked separately. The named mirror retained a literal Linux
+backslash, handled 100,000 excluded files, changed its selection
+and recovered an offline removal with uploads enabled.
+
+The historical `explained` check timed out waiting for the old
+unsafe-name error on the new worker. The original `18f3d65` pair
+reproduced that error. Its report digest was
+`720a246e7ea7e07977486f4b29b53b8607b3342a97b0edb19d447c48476ce1fd`.
+Only the successful `linux-backslash` comparison counts for the
+new behavior.
+
+Other cases covered duplicate names and titles, recovery in a
+large album, independent deletion modes, overlapping uploads,
+native journal settings, upload order and remote times. The last
+report identifies the Git revision and records seven originals
+followed by zero on restart. The programs passed the package
+checksum check before the series. The other 17 reports also
+identify both executables by digest.
+
+At observer `f18d64c7`, three [portable updates](../../tools/rust-qa/prototype/gnome_portable_update.py)
+from `20c5c34d` verified both archives, executables and login stages.
+The compressed inventory retained three mappings. Removing the old
+installation and checking launch aliases each retained five mappings
+from an imported profile. The private index for all 21 cases has
+SHA-256 `a87cdfe1327aac5160f0766fb12e5902daf930f3f33f8b50ce24764de58fa686`.
+
+The full Fedora login observer suite initially lacked six historical
+archives. After checking their archive and member digests, all 37
+tests passed in an offline namespace with a read-only private input
+tree. The signed Ubuntu image for the ext4 comparison also passed
+the image consistency check. Both are preparation for live tests.
+
+### Worker and desktop follow-up at 107e3955
+
+The Linux x64 worker passed 80 additional checks, 35 on the host
+and 45 with a separate UID in an isolated container. The verifier
+rechecked the package, fixture inputs and reports. The index SHA-256
+was `142afde4b75b240148ce413c9394edfb25773d0143ae2ab802fe81ff5d45535e`.
+Two setup errors preceded the successful runs. The tests included
+four interrupted trash requests, remote polling, cleanup retries,
+large active histories and Linux replay of recorded NTFS databases.
+
+The [open writer comparison](../../tools/rust-qa/prototype/cleanup_open_writer.md)
+at `8eb2be54` lost the synthetic edit on close. The `107e3955` worker
+retained the original link during both a single scan and a live
+watch. The second version uploaded after the edit despite a restored
+mtime. Neither restart uploaded it again. The live test held the
+writer open for almost 12 seconds. Keeping a file after blocked
+cleanup, exporting it and the retry test also passed. The five
+report checksums have digest
+`992442f345d7883e24102c83d1ed414c6178569b39010d1c90a6211a9870e5ba`.
+
+The stock Documents portal returned lock error 38. GNOME reported
+both names and uploaded after direct selection. The qualified test
+portal supported the lock and the original grant. Upload all retained
+one asset for 100,001 source entries. Cleanup recovery, both disk
+reserve cases, access warnings in isolation and before sync warnings,
+live logs, the native log destination and realtime history passed.
+
+[CI at f18d64c7](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51150693777)
+passed. [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51150693673)
+matched both SARIF digests and 252 source hashes per target against
+the committed tree. Both targets ran 40 queries. Windows had no
+findings. Linux reported the two existing Digest findings.
+
+### Edits during the mapping commit
+
+The [SQLite comparison](../../tools/rust-qa/prototype/upload_new_commit_edits.py)
+holds a read transaction until the worker has created a rollback
+journal. It then edits the file before releasing the transaction.
+At `107e3955` the local edit survived but the remote original and the
+mapping stayed at the earlier version in four cases. These covered
+in-place editing, replacement, a previous mapping and continued
+watching. An unchanged original and a different mtime passed.
+
+The worker now rechecks the watched name and root after the write.
+It binds a changed version to the committed row and saves the queue
+before processing another request. A temporarily inaccessible file
+keeps its pending token for the next inventory. Delete after upload
+continues to use its separate cleanup checks.
+
+The corrected debug worker passed all six cases with periodic
+inventory and again with a native watch. The first restart sent
+only the pending edit. The live case sent it before Stop. No second
+scan repeated a transfer. The two report digests were
+`ebbf0d9ad00ce0b45c005bd4ca3b54cb7bb82d5838d2262b883352e0c6a479ce`
+and `cf71d408081f7a33c76429dbb14c6bcb1431edff0553380e0179ad8566e6894e`.
+All 100 worker library tests passed. A change after the completion
+report with the original size and mtime is outside this comparison.
 
 ## Remaining work
 

@@ -11,6 +11,12 @@ uploads disabled. The operator confirmed the local Server 2025 VM and
 planned Microsoft build tools for the trials. Historical grants and
 actual recipient access remain separate.
 
+Exclude `107e3955` after four [edits during SQLite commit](rust/local-20c5c34d.md#edits-during-the-mapping-commit)
+remained local while the saved mapping still identified the prior
+upload. The corrected debug worker passed all six cases with both
+periodic and native observation. Build a fresh package set and
+repeat the native comparisons on the same product revision.
+
 Exclude `20c5c34d` from release consideration. Five of the six new
 [edit and restart trials](../tools/rust-qa/prototype/upload_new_held_edits.py)
 lost an admitted edit on that worker. The
@@ -36,6 +42,10 @@ passed 808 Rust tests including the four TLS cases. The
 passed both interrupted path edits, warning replacement, the refused
 login change and Job Notebook coexistence. Track the remaining
 [native comparisons](rust/acceptance.md#local-parity-at-107e3955) separately.
+The [additional GNOME comparisons](rust/local-20c5c34d.md#additional-gnome-comparisons-at-107e3955)
+passed 18 desktop cases and three portable updates at `107e3955`.
+All 37 Fedora login observer tests passed with the six historical
+archives restored to the private test inputs.
 Repeat the 22 Windows cases on a fresh base,
 including the login test, and verify both MSI builds and the experimental
 Linux ARM64 package. Keep installer checks separate from portable runs.
