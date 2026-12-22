@@ -75,6 +75,7 @@ jobs:
           /usr/bin/python3 -B tools/rust-qa/prototype/test_build_linux.py
           /usr/bin/python3 -B tools/rust-qa/prototype/test_portable_notices.py
           /usr/bin/python3 -IB -m unittest discover -s tools/rust-qa/prototype/offline -p test_notice_inventory.py
+          /usr/bin/python3 -IB -m unittest discover -s tools/rust-qa/prototype/offline -p test_candidate_linux_source.py
           /usr/bin/python3 -B tools/rust-qa/prototype/flatpak/test_bundle_time.py
 
       - name: Compile the release pair offline and verify the reimported bundle
@@ -144,10 +145,19 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Include matching source directions with both Linux downloads
+        env:
+          SOURCE_ID: ${{ steps.sources.outputs.artifact-id }}
+          SOURCE_DIGEST: ${{ steps.sources.outputs.artifact-digest }}
+          LABEL: ${{ matrix.label }}
+        run: /usr/bin/python3 -IB tools/rust-qa/prototype/offline/candidate_linux_source.py stage "$LABEL" "$OUT"
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-portable-${{ matrix.label }}-${{ github.sha }}
-          path: artifacts/rust/candidate/portable/*.tar.gz
+          path: |
+            artifacts/rust/candidate/portable/*.tar.gz
+            artifacts/rust/candidate/portable/SOURCE.txt
           if-no-files-found: error
           retention-days: 13
 
@@ -157,6 +167,7 @@ jobs:
           path: |
             artifacts/rust/candidate/flatpak/build.json
             artifacts/rust/candidate/flatpak/*.flatpak
+            artifacts/rust/candidate/flatpak/SOURCE.txt
           if-no-files-found: error
           retention-days: 13
 

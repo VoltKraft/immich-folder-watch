@@ -49,6 +49,47 @@ def microsoft(records, cache, upstream, sources=None):
     return report
 
 
+def worker_imports(archive, reference):
+    """The worker keeps eight notice pairs but only one of these target libraries."""
+    expected = {}
+    for target in imports.TARGETS:
+        prefix = f'windows_{target}-0.52.6/'
+        for name in ('license-mit', 'license-apache-2.0'):
+            expected[prefix + name] = reference[name]
+        if target == 'aarch64_msvc':
+            name = imports.library(target)
+            expected[prefix + name] = reference['crates/targets/' + target + '/' + name]
+    found = {}
+    crates = {f'windows_{target}-0.52.6' for target in imports.TARGETS}
+    for item in archive:
+        crate, _, path = item.name.partition('/')
+        if crate in crates and (path.startswith('lib/') or path.startswith('license-')):
+            require(item.isfile() and item.name in expected and item.name not in found
+                    and archive.extractfile(item).read() == expected[item.name], 'Different worker import or notice')
+            found[item.name] = imports.sha(expected[item.name])
+    require(found.keys() == expected.keys(), 'Incomplete worker imports or notices')
+    return found
+
+
+def kit_imports(revision, kit, projects, expected, upstream, libraries):
+    """Use the separately authenticated import report, never a checksum from the TAR itself."""
+    import recipient_outputs
+    report = json.loads(recipient_outputs.checked(projects, expected), object_pairs_hook=recipient_outputs.unique)
+    require(report['revision'] == revision and report['windowsKitContents']['files'] == 500,
+            'Different Windows kit report')
+    checksum = report['windowsKit']['windows-x64-sources.tar']
+    require(kit.is_file() and not kit.is_symlink() and imports.inputs.sha(kit) == checksum,
+            'Different Windows kit')
+    reference = imports.references(upstream)
+    require(imports.registry(kit, reference) == libraries, 'Different kit and standalone imports')
+    with tarfile.open(kit, 'r:') as source, source.extractfile('worker-vendor.tar') as data, \
+            tarfile.open(fileobj=data, mode='r|') as worker:
+        found = worker_imports(worker, reference)
+    require(imports.inputs.sha(kit) == checksum, 'Changed Windows kit')
+    return dict(projectsSha256=expected, kitSha256=checksum, registryAndDesktopTargets=sorted(libraries),
+                workerFiles=found)
+
+
 def select_sources(libraries, upstream, reference, output):
     """Reuse the reviewed GNU LLVM rebuild without requiring a historical Windows kit."""
     require(set(libraries) == set(imports.TARGETS) and
@@ -146,7 +187,13 @@ def main():
     for name in ('early', 'downloads', 'windows_rs', 'wix'):
         parser.add_argument(name, type=Path)
     parser.add_argument('--import-sources', type=Path, help='New private source TAR for recipient_imports.py rebuild')
+    parser.add_argument('--windows-kit', type=Path, help='Also compare the archived Microsoft imports and notices')
+    parser.add_argument('--projects', type=Path, help='Verified projects.json from the same complete import')
+    parser.add_argument('--projects-sha256', help='Independently authenticated projects.json SHA-256')
     args = parser.parse_args()
+    checks = (args.windows_kit, args.projects, args.projects_sha256)
+    if any(v is not None for v in checks) and not all(checks):
+        parser.error('Supply the Windows TAR, project report and authenticated digest together')
     revision = args.revision
     records = project.inspect(args.early, revision)
     with tempfile.TemporaryDirectory() as tmp:
@@ -154,6 +201,8 @@ def main():
     report = dict(revision=revision, project=compare(tree(revision), wix_inputs(args.wix)),
                   windowsRs=microsoft(records, args.downloads, args.windows_rs, args.import_sources),
                   distributionApproved=False)
+    if args.windows_kit:
+        report['kitImports'] = kit_imports(revision, *checks, args.windows_rs, report['windowsRs']['libraries'])
     print(json.dumps(report, indent=2, sort_keys=True))
 
 

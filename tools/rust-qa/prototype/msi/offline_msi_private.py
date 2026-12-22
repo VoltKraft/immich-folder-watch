@@ -24,6 +24,12 @@ GUARD_RECORD = 'process-guard/compiler.json'
 PORTABLE_RECORD = 'windows-package.json'
 
 
+def payload_texts():
+    # This driver uses the authenticated package checkout, including its workflow.
+    workflow = candidate.ROOT / '.github/workflows/rust-candidate-windows.yaml'
+    return b'candidate_binaries.py payload' in workflow.read_bytes()
+
+
 def inspect(payload, receipt, revision, payload_hash, receipt_hash, work):
     """Authenticate before extraction. Keep the hosted guard outside the native build inputs."""
     offline.check(payload, payload_hash)
@@ -36,9 +42,16 @@ def inspect(payload, receipt, revision, payload_hash, receipt_hash, work):
             'Expected the source-built x64 double-build receipt at the requested revision')
     inputs = work / 'payload'
     names = [offline.PORTABLE, offline.MESSAGE, offline.COMPILER, PORTABLE_RECORD]
+    attached = ['LICENSE', 'SOURCE.txt'] if payload_texts() else []
     with ZipFile(payload) as package:
-        require(sorted(package.namelist()) == sorted(names + [GUARD, GUARD_RECORD]),
+        require(sorted(package.namelist()) == sorted(names + [GUARD, GUARD_RECORD] + attached),
                 'Unexpected x64 payload members')
+        # The operator import verified the complete directions against the early
+        # project download. Keep both texts out of the replay and its MSI inputs.
+        if attached:
+            heading = f'Immich Folder Watch private Windows installer inputs for x64\nRevision {revision}\n'
+            require(inventory.sha(package.read('LICENSE')) == facts['files']['LICENSE']
+                    and package.read('SOURCE.txt').startswith(heading.encode()), 'Different payload texts')
         for name in names:
             package.extract(name, inputs)
         guard = json.loads(package.read(GUARD_RECORD))

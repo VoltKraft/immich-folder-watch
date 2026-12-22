@@ -340,6 +340,7 @@ class PrivateReplay(unittest.TestCase):
         import test_process_guard
 
         self.private = private
+        self.payload_texts = self.enterContext(patch.object(private, 'payload_texts', return_value=False))
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
@@ -384,6 +385,22 @@ class PrivateReplay(unittest.TestCase):
         link.assert_not_called()
         self.assertFalse((self.area / 'payload' / self.private.GUARD).exists())
         self.assertFalse(list(self.area.rglob('*.nupkg')))
+
+    def test_require_the_two_download_texts_without_adding_them_to_the_msi(self):
+        self.payload_texts.return_value = True
+        with self.assertRaisesRegex(ValueError, 'members'):
+            self.verify()
+        self.members.update({'LICENSE': b'test', 'SOURCE.txt': (
+            f'Immich Folder Watch private Windows installer inputs for x64\nRevision {self.revision}\n').encode()})
+        for name in ('LICENSE', 'SOURCE.txt'):
+            with self.subTest(name=name), patch.dict(self.members, {name: b'wrong'}):
+                self.pack()
+                with self.assertRaisesRegex(ValueError, 'payload texts'):
+                    self.verify()
+        self.pack()
+        self.assertEqual(self.verify(), self.facts)
+        for name in ('LICENSE', 'SOURCE.txt'):
+            self.assertFalse((self.area / 'payload' / name).exists())
 
     def test_payload_and_receipt_hashes_are_both_checked_before_unpacking(self):
         for ph, rh in [('0'*64, offline.digest(self.receipt)), (offline.digest(self.payload), '0'*64)]:

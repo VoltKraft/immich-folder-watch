@@ -1,5 +1,36 @@
 # Project Status
 
+## Source directions and the Windows kit
+
+The [current private workflows](rust/candidate-project-receipts.md#verify-source-directions-and-the-windows-kit)
+add matching source directions beside four Linux packages and two
+Windows DLL payloads. The full import now checks all 500 entries of
+the x64 source TAR against the reviewed inputs and other downloads.
+The inner portable, Flatpak and installer recipes did not change.
+The WiX observer pins the reviewed workflow with the added staging step.
+
+On December 22, 2026 a disconnected control restored `32a3361f` from
+one commit and rebuilt the compiler source trees. Using the retained
+programs and records it reassembled the identical x64 portable ZIP
+and reconstructed the compiler ZIPs. The 500-file kit passed on
+Python 3.12 and 3.13. The [Microsoft comparison](rust/candidate-project-receipts.md#match-the-microsoft-files-in-the-delivered-kit)
+matched 17 library occurrences and 24 notice pairs. The two reports
+agreed on all 3,693 project paths and the six WiX comparison files.
+The control used local ZIP wrappers and a partial test report. The
+private 13-file `IFW-32a3361f-kit-controls.zip` has SHA-256
+`6da768edbb51f5cabeff0d9ee4cb7ae66f420fdd8bd3bd06d8c0f9575315cd12`.
+
+All 156 focused tests passed on each interpreter. Broader runs reported
+3,702 tests and 15 skips. The four skipped pxfm checks passed separately
+with explicit sources. Eight checks lacked retained Linux inputs and
+three lacked historical Windows guest results.
+
+**Not run** are the authorized 23-download handoff, actual recipient
+access, independent rebuild, native WiX export and MSI links, Windows
+x64 and signed GNOME acceptance. Follow the [outstanding steps](rust/recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence).
+Keep prior WiX use, Microsoft grants, delivery history and the three
+file and package conclusions for each MSI open.
+
 ## Local Windows installer inputs and compiler checks
 
 The [December 22 control at `32a3361f`](rust/recipient-outputs.md#installer-input-control-at-32a3361f)

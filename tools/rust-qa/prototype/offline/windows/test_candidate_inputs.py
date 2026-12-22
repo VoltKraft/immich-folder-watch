@@ -115,11 +115,12 @@ class CandidateInputs(unittest.TestCase):
                 candidate.paired_archives(self.verified, REVISION)
             self.assertFalse(self.output.exists())
 
-    def compiler_download(self, *, omit=(), kit=False, omit_kit=(), changed=None):
+    def compiler_download(self, *, omit=(), kit=False, omit_kit=(), changed=None, payload_texts=()):
         self.workflow.return_value = b'python3 -IB tools/rust-qa/prototype/offline/candidate_binaries.py applications '
         sources, payload, compiler = self.compiler_inputs()
         guard = {name: name.encode() for name in candidate.GUARD}
         attachments = {name: name.encode() for name in candidate.COMPILER_NOTICES}
+        payload.update({name: attachments[name] for name in payload_texts})
         if kit:
             self.workflow.return_value += b'\ncp artifacts/compiled/third-party-notices.zip artifacts/'
             sources[candidate.TAR] = b'synthetic sources'
@@ -136,6 +137,24 @@ class CandidateInputs(unittest.TestCase):
         self.write_archives(sources, payload | guard, compiler=compiler | extras)
         self.rows[PROJECT] = dict(archive=f'{PROJECT}-{REVISION}.zip', sha256='d' * 64, id=4, run=27)
         self.verified.write_text(json.dumps(self.rows))
+
+    def test_require_the_two_payload_texts_but_keep_them_out_of_the_replay(self):
+        marker = b'\ncandidate_binaries.py payload '
+        with (patch('candidate_binaries.check_compiler'), patch('candidate_binaries.check_kit'),
+              patch.object(candidate, 'check_package', return_value={}) as package):
+            for name in candidate.PAYLOAD_TEXTS:
+                self.compiler_download(kit=True, payload_texts=(name,))
+                self.workflow.return_value += marker
+                with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'ZIP members'):
+                    candidate.restore(self.verified, REVISION, self.output)
+            self.compiler_download(kit=True, payload_texts=candidate.PAYLOAD_TEXTS)
+            with self.assertRaisesRegex(ValueError, 'ZIP members'):
+                candidate.restore(self.verified, REVISION, self.output)
+            package.assert_not_called()
+            self.workflow.return_value += marker
+            candidate.restore(self.verified, REVISION, self.output)
+        for name in candidate.PAYLOAD_TEXTS:
+            self.assertFalse((self.output / 'payload' / name).exists())
 
     def test_check_new_compiler_download_before_unpacking_and_keep_side_files_out_of_replay(self):
         self.compiler_download()

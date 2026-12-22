@@ -673,6 +673,17 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
                         reference = "needs.window.outputs.project_" + key
                     self.assertIn("SOURCE_" + key.upper() + ": ${{ " + reference + " }}", workflow.split(step)[0])
 
+    def test_linux_package_directions_follow_the_matching_source_upload(self):
+        workflow = (WORKFLOWS / "rust-candidate-linux.yaml").read_text()
+        source, stage = workflow.split("name: rust-linux-inputs-", 1)[1].split("candidate_linux_source.py stage")
+        for key in ("id", "digest"):
+            self.assertIn("SOURCE_" + key.upper() + ": ${{ steps.sources.outputs.artifact-" + key + " }}", source)
+        self.assertIn("LABEL: ${{ matrix.label }}", source)
+        self.assertTrue(stage.startswith(' "$LABEL" "$OUT"'))
+        for kind in ("portable", "flatpak"):
+            upload = stage.split("name: rust-" + kind + "-", 1)[1].split("if-no-files-found:", 1)[0]
+            self.assertIn("artifacts/rust/candidate/" + kind + "/SOURCE.txt", upload)
+
     def test_support_and_compiler_carry_matching_project_and_application_notices(self):
         workflow = (WORKFLOWS / WINDOWS_CANDIDATE).read_text()
         compile_job, payload = workflow.split("\n  compile:\n", 1)[1].split("\n  payload:\n", 1)
@@ -680,7 +691,8 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         for job, mode, previous, following in [
                 (compile_job, "support", "build_windows_launcher.py", "name: windows-support-"),
                 (payload, "verify", "path: artifacts/compiled\n", "gnullvm.py build"),
-                (payload, "applications", "cmp artifacts/payload/", "cp artifacts/compiled/LICENSE")]:
+                (payload, "applications", "cmp artifacts/payload/", "cp artifacts/compiled/LICENSE"),
+                (payload, "payload", "name: windows-compiler-", "name: windows-payload-")]:
             step = f'candidate_binaries.py {mode} "$ARCH"'
             self.assertLess(job.index(previous), job.index(step))
             self.assertLess(job.index(step), job.index(following))

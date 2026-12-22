@@ -1,5 +1,8 @@
 """Private project scope controls on inert synthetic files."""
 import gzip
+import io
+import json
+import tarfile
 import lzma
 from pathlib import Path
 import tempfile
@@ -79,3 +82,41 @@ class CandidateTerms(unittest.TestCase):
                 self.assertEqual(imports.sha(out.read_bytes()), digest)
                 with self.assertRaises(FileExistsError):
                     terms.select_sources(pins, area, {}, out)
+
+    def test_worker_keeps_one_import_and_both_notices_for_each_target(self):
+        library = 'lib/windows.0.52.0.lib'
+        reference = {'license-mit': b'mit', 'license-apache-2.0': b'apache',
+                     'crates/targets/aarch64_msvc/' + library: b'import'}
+        files = {f'windows_{target}-0.52.6/' + name: reference[name] for target in terms.imports.TARGETS
+                 for name in ('license-mit', 'license-apache-2.0')}
+        files['windows_aarch64_msvc-0.52.6/' + library] = b'import'
+
+        def inspect(rows):
+            stream = io.BytesIO()
+            with tarfile.open(fileobj=stream, mode='w') as archive:
+                for name, value in rows:
+                    info = tarfile.TarInfo(name)
+                    info.size = len(value)
+                    archive.addfile(info, io.BytesIO(value))
+            stream.seek(0)
+            with tarfile.open(fileobj=stream, mode='r|') as archive:
+                return terms.worker_imports(archive, reference)
+
+        rows = list(files.items())
+        self.assertEqual(set(inspect(rows)), set(files))
+        for bad in (rows[1:], rows[:-1], rows + rows[:1], rows + [('windows_x86_64_msvc-0.52.6/' + library, b'x')],
+                    rows[:-1] + [(rows[-1][0], b'other')]):
+            with self.assertRaises(ValueError):
+                inspect(bad)
+
+    def test_different_report_revision_or_kit_fails_before_using_the_upstream_archive(self):
+        with tempfile.TemporaryDirectory() as work, patch.object(terms.imports, 'references') as read:
+            kit, projects = Path(work) / 'kit', Path(work) / 'projects'
+            kit.write_bytes(b'changed')
+            projects.write_text(json.dumps(dict(revision='a', windowsKitContents=dict(files=500),
+                                               windowsKit={'windows-x64-sources.tar': 'original'})))
+            pin = terms.imports.inputs.sha(projects)
+            for revision, expected in [('a', 'wrong'), ('other', pin), ('a', pin)]:
+                with self.assertRaises(ValueError):
+                    terms.kit_imports(revision, kit, projects, expected, None, {})
+            read.assert_not_called()

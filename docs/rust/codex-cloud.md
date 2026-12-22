@@ -10,6 +10,11 @@ and both compiler trees. Use `3fd136ff` or a reviewed successor for the
 corrected notices. Keep the [12-change TAR](regular-base64.md) and its
 separate 14-change trial with their original product revisions.
 
+Check [the complete Windows kit and Linux source directions](candidate-project-receipts.md#verify-source-directions-and-the-windows-kit)
+before accepting new candidate receipts. Keep product bytes and
+observer controls separate. Use the workflow from the product commit
+to select the original download format.
+
 Use [the installer DLL procedure](recipient-outputs.md#rebuild-the-two-installer-dlls)
 after the portable build. Keep enough free space for both assemblies
 on the output filesystem. In Cloud compare the local recipe only.

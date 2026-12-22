@@ -177,17 +177,14 @@ def members(package, names, message='Unexpected MSI download members'):
         message)
 
 
-def check_payload(payload, facts):
+def check_payload(payload, facts, source):
     """Bind the matching portable ZIP and both native compiler receipts to this MSI."""
+    from candidate_binaries import check_payload_texts
     from candidate_packs import member
 
     arch, revision = facts['architecture'], facts['revision']
     portable = f'immich-folder-watch-windows-{arch}.zip'
-    names = {portable, 'message-resource/' + MESSAGE, 'message-resource/compiler.json',
-             'process-guard/' + GUARD, 'process-guard/compiler.json'}
-    if arch == 'x64':
-        names.add('windows-package.json')
-    members(payload, names)
+    check_payload_texts(payload, revision, arch, source)
     target = {'x64': 'x86_64', 'arm64': 'aarch64'}[arch] + '-pc-windows-'
     require(facts['target'] == target + 'msvc' and facts['applicationTarget'] == target + 'gnullvm'
             and member(payload, portable) == facts['archiveSha256'], 'Different MSI portable payload')
@@ -272,7 +269,7 @@ def check(directory, records, revision):
                     'Different MSI source directions or license')
             check_sdk(facts, first.read('sdk.json'), first.read('host.json'))
             with archive(directory, payload) as package:
-                check_payload(package, facts)
+                check_payload(package, facts, source)
             with ZipFile(BytesIO(last.read('companion.zip'))) as companion:
                 check_companion(companion, facts)
             result[arch] = dict(revision=revision, sourceId=source['id'], msiSha256=hashes['prototype.msi'],

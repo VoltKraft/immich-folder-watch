@@ -201,6 +201,20 @@ class CandidatePacks(unittest.TestCase):
                 receipt.main()
             self.assertEqual(output.getvalue(), '')
 
+    def test_source_checks_are_required_before_printing_even_without_project_report(self):
+        args, _, _ = self.command()
+        for marker, module in [(b'candidate_linux_source.py stage', 'candidate_linux_source'),
+                               (b'candidate_binaries.py applications artifacts/compiled/third-party-notices.zip',
+                                'candidate_windows_kit')]:
+            workflow = b'name: windows-project-sources- ' + marker + b'\n' + self.linux_workflow.read_bytes()
+            with self.subTest(module=module), patch.object(receipt, 'workflow', return_value=workflow), \
+                    patch('candidate_binaries.check', return_value={}), patch('candidate_binaries.check_kit'), \
+                    patch(module + '.check', side_effect=ValueError('bad sources')), \
+                    patch.object(sys, 'argv', args), patch.object(sys, 'stdout', io.StringIO()) as output:
+                with self.assertRaisesRegex(ValueError, 'bad sources'):
+                    receipt.main()
+                self.assertEqual(output.getvalue(), '')
+
     def test_first_private_manifest_needs_a_separate_digest_and_cannot_replace_the_repository_copy(self):
         command, listing, report = self.command()
         external = self.home / 'independent.sha256'

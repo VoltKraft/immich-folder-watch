@@ -26,6 +26,14 @@ keep the archived ZIPs intact.
 | `windows-linked` | Original MSI, SDK, host and build records with the matching LICENSE and SOURCE.txt |
 | `private-rust-msi` | Identical linked files, companion and exact checksums for all seven files |
 
+For the workflow with `candidate_binaries.py payload` also require
+the [two payload attachments](candidate-project-receipts.md#verify-source-directions-and-the-windows-kit)
+on each architecture. Its reviewed Windows workflow SHA-256 is
+`29ec34a73556622973df32715e9619210da6cb097eab889b423809ccdae848c5`.
+The only workflow change from `729c4ea9` stages these texts between
+the compiler and payload uploads. Keep the historical observer and
+workflow together for earlier WiX comparisons.
+
 The [binary checks](../../tools/rust-qa/prototype/offline/candidate_binaries.py)
 compare the six support inputs across stages. For the starter and
 guard they check the named import route, pinned images and linker.

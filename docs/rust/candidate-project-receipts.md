@@ -319,6 +319,83 @@ the real `18d3aa6f` tree from a locally packaged ZIP with a synthetic
 receipt. No private hosted 23-file run, recipient account, native
 Windows installation or GNOME acceptance was exercised.
 
+## Verify source directions and the Windows kit
+
+Complete the [private import](#verify-a-new-private-candidate) first.
+Use its observer checkout, archives, full revision and private area.
+For the workflows with `candidate_linux_source.py stage` and
+`candidate_binaries.py payload` the following checks run even when
+the operator omits `--project-report`. Retain the report for the
+recipient. Do not add files to earlier downloads.
+
+- On both Linux targets the [reader](../../tools/rust-qa/prototype/offline/candidate_linux_source.py)
+  requires `SOURCE.txt` next to the portable TAR and in the Flatpak
+  ZIP. It checks both inner hashes and the Flatpak build record.
+  Both texts must reproduce the same source ID, run, ZIP digest and
+  project restoration commands. Compare `linuxDirections` with the two
+  original listings. Keep the notices inside the programs.
+- In both Windows payloads the loose message and process guard DLLs
+  now travel with `LICENSE` and their own `SOURCE.txt`. The texts
+  identify the early project, installer sources, two DLLs and two
+  compiler records. Verify `windowsBinaries.<arch>.payloadTexts`.
+  Keep both files with the download and outside the native MSI inputs.
+- For mixed x64 kits with the three root attachments, the
+  [TAR reader](../../tools/rust-qa/prototype/offline/candidate_windows_kit.py)
+  checks `windowsKitContents` before accepting the import. Expect 500
+  regular files. These include the 486 reviewed inputs, two pinned
+  editable Cargo trees, eight reference files, the project pack,
+  directions, replay script and manifest. The reader reconstructs the
+  manifest and package record from the checked files, revision and
+  other downloads. It also checks TAR headers and padding without
+  extracting or running any supplied code. A second TAR, unlisted file
+  or changed vendor archive invalidates the import even with new sums.
+
+### Match the Microsoft files in the delivered kit
+
+Use a disconnected Linux x64 observer with Python 3.13, Git, unzip
+and at least 2 GiB free. Use the absolute paths to the eight matching
+crates under `downloads`, the original windows-rs TAR under `windows_rs`
+and the authorized WiX TAR under `wix` from the
+[separate acquisition](windows-project-recovery.md#verify-the-microsoft-and-wix-inputs).
+Set `projects_sha256` to the independently authenticated digest of
+the complete `projects.json`. Continue in the same shell.
+
+```bash
+set -euo pipefail
+umask 077
+kit="$area/windows-x64-sources.tar"
+test ! -e "$kit"
+unzip -p "$archives/windows-x64-sources-$revision.zip" windows-x64-sources.tar > "$kit"
+python3.13 -IB "$qa/windows/candidate_terms.py" "$revision" "$area/early" \
+    "$downloads" "$windows_rs" "$wix" --windows-kit "$kit" \
+    --projects "$area/projects.json" --projects-sha256 "$projects_sha256" \
+    --import-sources "$area/import-sources.tar" > "$area/kit-terms.json"
+sha256sum "$area/kit-terms.json" "$area/import-sources.tar"
+```
+
+Expect eight matching `windows_*` 0.52.6 targets in both the registry
+and desktop tree. In `kitImports.workerFiles` expect 16 license files
+and just `windows_aarch64_msvc-0.52.6/lib/windows.0.52.0.lib`. Across
+these three copies that makes 17 library occurrences and 24 pairs of
+MIT and Apache texts. Keep both texts. Apply the
+[MIT selection](windows-imports-e2845a6c.md) only to the identified
+imports. A file in a source delivery does not establish a link into
+the worker or a grant for VC startup objects, SDKs or Windows images.
+Repeat the [import rebuild](regular-fixtures.md#microsoft-import-sources-and-permissions)
+and the [WiX comparisons](recipient-inputs.md) on their own inputs.
+Expect `distributionApproved=false`.
+
+For each of the six new source pointers, have an authorized ordinary
+recipient open the URL with their own account during the actual
+download window. Record the UTC time, permissions, source and binary
+IDs, digest, failure or success, any restoration and the time access
+ended. Keep evidence private. Check equivalent access at no extra
+charge, editable changes and relinking materials throughout the
+required period. Preserve an alternative source route if the chosen
+delivery requires longer availability. Recheck the
+[operator and recipient steps](recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence).
+A correct link cannot establish access or repair an earlier omission.
+
 ## Verify both MSI downloads and the x64 recipe
 
 For products including `dabdd611` the [Windows workflow](../../.github/workflows/rust-candidate-windows.yaml)

@@ -17,6 +17,8 @@ class CandidateReplay(unittest.TestCase):
         candidate.verify_recipe(candidate.HERE.parents[3])
         with self.assertRaisesRegex(ValueError, 'trusted project'):
             candidate.restore(self.home, 'HEAD', self.home / 'work', False)
+        with patch.object(candidate, 'WORKFLOW', '0' * 64), self.assertRaisesRegex(ValueError, 'workflow'):
+            candidate.verify_recipe(candidate.HERE.parents[3])
         with patch.object(candidate, 'SELECTOR', '0' * 64), self.assertRaisesRegex(ValueError, 'helpers'):
             candidate.verify_recipe(candidate.HERE.parents[3])
 

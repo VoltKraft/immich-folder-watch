@@ -13,6 +13,12 @@ for comparison only. The standalone [MSVC desktop](../../tools/rust-qa/prototype
 and [Notebook](notebook-downloads.md#separate-windows-x64-gui-download)
 have their own download checks. No native results are inferred from them.
 
+For current packages [verify the six source pointers and complete x64 kit](candidate-project-receipts.md#verify-source-directions-and-the-windows-kit)
+before extracting any program. Check `linuxDirections` for both Linux
+architectures, `payloadTexts` in both Windows compiler results and
+`windowsKitContents.files=500`. Require a separate access log from
+a recipient and a comparison of the delivered Microsoft imports.
+
 For the recipient MSI use [the five local files](recipient-outputs.md#rebuild-the-two-installer-dlls)
 with `--local-inputs`. Check `usedLocalInputs=true` separately from
 `rebuilt=true`. The former identifies the inputs and the latter records

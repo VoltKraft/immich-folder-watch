@@ -295,6 +295,12 @@ jobs:
           if-no-files-found: error
           retention-days: 13
 
+      - name: Keep source directions and the license beside the two installer DLLs
+        env:
+          SOURCE_ID: ${{ needs.window.outputs.project_id }}
+          SOURCE_DIGEST: ${{ needs.window.outputs.project_digest }}
+        run: python3 -IB tools/rust-qa/prototype/offline/candidate_binaries.py payload "$ARCH" artifacts/payload
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-payload-${{ matrix.arch }}-${{ github.sha }}

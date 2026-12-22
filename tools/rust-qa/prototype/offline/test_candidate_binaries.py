@@ -36,6 +36,7 @@ class WindowsBinaries(unittest.TestCase):
                                      SOURCE_DIGEST='sha256:' + self.source['sha256']))
         # Synthetic bytes stand in for the independently pinned Windows images.
         self.verify_tools = binaries.verify_tools
+        self.workflow = self.enterContext(patch('candidate_receipt.workflow', return_value=b''))
         self.enterContext(patch.object(binaries, 'verify_tools'))
         self.git = self.enterContext(patch.object(binaries, 'git', return_value=b'license\n'))
 
@@ -90,7 +91,10 @@ class WindowsBinaries(unittest.TestCase):
         package.write_bytes(raw)
         binaries.stage('applications', arch, root, package)
         self.write('windows-compiler-' + arch, {name: (root / name).read_bytes() for name in binaries.COMPILER})
-        self.write('windows-payload-' + arch, {package.name: raw} | {k: support[k] for k in binaries.RESOURCES})
+        payload = {package.name: raw} | {k: support[k] for k in binaries.RESOURCES}
+        if arch == 'x64':
+            payload['windows-package.json'] = b'{}'
+        self.write('windows-payload-' + arch, payload)
         self.write('private-rust-msi-' + binaries.LABELS[arch], {
             'companion.zip': archive({'portable.spdx.json': b'original'}),
             'build.json': encoded(dict(files={name: digest(data) for name, data in portable.items()}))})
@@ -98,6 +102,38 @@ class WindowsBinaries(unittest.TestCase):
 
     def check(self):
         return binaries.check(self.home, self.records, REVISION)
+
+    def test_loose_dll_directions_follow_the_candidate_workflow(self):
+        self.workflow.return_value = b'candidate_binaries.py payload'
+        for arch in binaries.LABELS:
+            self.compiler(arch)
+            key = 'windows-payload-' + arch
+            root = self.home / ('payload-' + arch)
+            with ZipFile(self.home / key) as package:
+                package.extractall(root)
+            original = {name: (root / name).read_bytes() for name in binaries.payload_files(arch)}
+            binaries.stage('payload', arch, root)
+            files = {path.relative_to(root).as_posix(): path.read_bytes() for path in root.rglob('*') if path.is_file()}
+            self.assertEqual({name: files[name] for name in original}, original)
+            self.assertEqual(files['LICENSE'], b'license\n')
+            self.assertIn(b'actions/runs/2/artifacts/1', files['SOURCE.txt'])
+            self.assertIn(self.source['sha256'].encode(), files['SOURCE.txt'])
+            for name in binaries.RESOURCES:
+                self.assertIn(f'{digest(original[name])}  {name}'.encode(), files['SOURCE.txt'])
+            with self.assertRaisesRegex(ValueError, 'Unexpected'):
+                binaries.stage('payload', arch, root)
+            for name in binaries.ATTACHED:
+                for altered in (files | {name: b'other'}, {k: v for k, v in files.items() if k != name}):
+                    self.write(key, altered)
+                    with self.subTest(arch=arch, name=name), self.assertRaisesRegex(ValueError, 'payload'):
+                        binaries.check_compiler(self.home, self.records, REVISION, arch)
+            self.write(key, files)
+        rows = self.check()
+        for arch in binaries.LABELS:
+            self.assertEqual(set(rows[arch]['payloadTexts']), set(binaries.ATTACHED))
+        self.workflow.return_value = b'candidate_binaries.py applications'
+        with self.assertRaisesRegex(ValueError, 'payload members'):
+            self.check()
 
     def test_exact_native_receipts_and_notice_archive_for_both_targets(self):
         for arch in binaries.LABELS:

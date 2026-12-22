@@ -34,6 +34,7 @@ PACKAGE = 'immich-folder-watch-windows-x64.zip'
 MESSAGES = ('message-resource/ImmichFolderWatchMessages.dll', 'message-resource/compiler.json')
 GUARD = ('process-guard/process-guard.dll', 'process-guard/compiler.json')
 COMPILER_NOTICES = ('LICENSE', 'SOURCE.txt', 'third-party-notices.zip')
+PAYLOAD_TEXTS = ('LICENSE', 'SOURCE.txt')
 COMPILER_FILES = {
     'desktop': ('compiler.json', 'immich-folder-watch.exe'),
     'worker': ('build.json', 'immich-folder-watch-worker.exe', 'launcher-compiler.json',
@@ -55,9 +56,10 @@ def select_downloads(verified, revision, verify_compiler):
         raise ValueError('Supply the complete candidate commit')
     workflow = candidate_receipt.workflow(revision)
     kit_notices = b'artifacts/compiled/third-party-notices.zip' in workflow
+    payload_texts = b'candidate_binaries.py payload' in workflow
     records = json.loads(verified.read_bytes())
-    required = (SOURCES, PAYLOAD, COMPILER) if verify_compiler or kit_notices else (SOURCES, PAYLOAD)
-    if kit_notices or (verify_compiler and b'candidate_binaries.py applications' in workflow):
+    required = (SOURCES, PAYLOAD, COMPILER) if verify_compiler or kit_notices or payload_texts else (SOURCES, PAYLOAD)
+    if kit_notices or payload_texts or (verify_compiler and b'candidate_binaries.py applications' in workflow):
         required += (candidate_receipt.PROJECT,)
     if not all(key in records for key in required):
         raise ValueError('Missing required Windows Actions artifact')
@@ -69,7 +71,7 @@ def select_downloads(verified, revision, verify_compiler):
     if (len({row['id'] for row in selected.values()}) != len(selected)
             or len({row['run'] for row in selected.values()}) != 1):
         raise ValueError('Expected distinct archives from the same Windows workflow run')
-    return selected, kit_notices
+    return selected, kit_notices, payload_texts
 
 
 def unpack_zip(directory, tag, record, target, *, notices=False):
@@ -82,8 +84,8 @@ def unpack_zip(directory, tag, record, target, *, notices=False):
             names = sorted(archive.namelist())
             # The separate download checks have already compared the notices.
             # Never copy them into the isolated three-input replay.
-            checked_only = COMPILER_NOTICES if notices else ()
-            if tag == COMPILER and notices:
+            checked_only = (PAYLOAD_TEXTS if tag == PAYLOAD else COMPILER_NOTICES) if notices else ()
+            if tag in (PAYLOAD, COMPILER) and notices:
                 expected += GUARD
             elif tag in (PAYLOAD, COMPILER) and names == sorted(expected + GUARD):
                 # Earlier installers could also build the guard at link time.
@@ -176,7 +178,7 @@ def check_package(revision, isolated, payload):
 
 
 def restore(verified, revision, output, *, verify_compiler=False):
-    selected, kit_notices = select_downloads(verified, revision, verify_compiler)
+    selected, kit_notices, payload_texts = select_downloads(verified, revision, verify_compiler)
     archives = verified.parent / 'archives'
     notices = candidate_receipt.PROJECT in selected
     if notices:
@@ -190,7 +192,7 @@ def restore(verified, revision, output, *, verify_compiler=False):
     with tempfile.TemporaryDirectory(dir=output) as name:
         stage = Path(name)
         unpack_zip(archives, SOURCES, selected[SOURCES], stage / 'isolated', notices=kit_notices)
-        unpack_zip(archives, PAYLOAD, selected[PAYLOAD], stage / 'payload')
+        unpack_zip(archives, PAYLOAD, selected[PAYLOAD], stage / 'payload', notices=payload_texts)
         if COMPILER in selected:
             unpack_zip(archives, COMPILER, selected[COMPILER], stage / 'compiler', notices=notices)
             check_compiler(stage / 'compiler', stage / 'isolated', stage / 'payload')

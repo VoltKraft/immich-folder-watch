@@ -48,6 +48,7 @@ class CompilerEvidence(unittest.TestCase):
 
 class InstallerDirections(unittest.TestCase):
     def setUp(self):
+        self.workflow = self.enterContext(patch('candidate_receipt.workflow', return_value=b''))
         checks, offline = msi.sdk_checks()
         self.sdk = checks.candidate.PRIVATE_SDK
         self.binder = dict(host='x64', compilerSha256=checks.sdk.binding.BINDER,
@@ -161,6 +162,26 @@ class InstallerDirections(unittest.TestCase):
 
     def check(self):
         return msi.check(self.root, self.records, self.revision)
+
+    def test_require_the_same_project_beside_both_payload_dll_pairs(self):
+        import candidate_binaries
+
+        def attach(arch, payload, companion):
+            payload.update(candidate_binaries.payload_evidence(
+                self.revision, arch, self.records[msi.PROJECT], payload.__getitem__))
+
+        self.workflow.return_value = b'candidate_binaries.py payload'
+        self.downloads(mutate=attach)
+        self.assertEqual(set(self.check()), set(msi.LABELS))
+        for target in msi.LABELS:
+            def other_project(arch, payload, companion):
+                attach(arch, payload, companion)
+                if arch == target:
+                    payload['SOURCE.txt'] = payload['SOURCE.txt'].replace(b'artifacts/321', b'artifacts/322')
+
+            self.downloads(mutate=other_project)
+            with self.subTest(target=target), self.assertRaisesRegex(ValueError, 'payload source'):
+                self.check()
 
     def test_both_downloads_use_the_original_project_and_committed_license(self):
         self.downloads()

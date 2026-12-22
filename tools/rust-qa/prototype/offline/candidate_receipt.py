@@ -194,6 +194,9 @@ def main():
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import candidate_packs
         report = candidate_packs.audit(args.revision, args.archives, records)
+        if b'candidate_linux_source.py stage' in workflow(args.revision, linux=True):
+            import candidate_linux_source
+            report['linuxDirections'] = candidate_linux_source.check(args.archives, records, args.revision)
         if modern or args.notebook_report:
             linux = report['sources']['rust-linux-inputs-x86_64']
             if (notebooks['linux']['run'] != linux['run']
@@ -210,6 +213,8 @@ def main():
             report['windowsBinaries'] = candidate_binaries.check(args.archives, records, args.revision)
             if b'artifacts/compiled/third-party-notices.zip' in definition:
                 report['windowsKit'] = candidate_binaries.check_kit(args.archives, records, args.revision)
+                import candidate_windows_kit
+                report['windowsKitContents'] = candidate_windows_kit.check(args.archives, records, report)
         if args.project_report:
             with args.project_report.open('x', encoding='utf-8', newline='\n') as stream:
                 print(json.dumps(report, indent=2, sort_keys=True), file=stream)

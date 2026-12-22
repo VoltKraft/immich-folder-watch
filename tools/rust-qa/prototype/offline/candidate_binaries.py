@@ -55,11 +55,70 @@ def verify_tools(arch, launcher, messages, guard):
             == messages['tools']['rust-lld.exe']['sha256'], 'Different event build or linker')
 
 
-def evidence(revision, arch, source, read):
-    """Use exactly the same six native files and two accompanying texts in both uploads."""
+def check_reference(revision, arch, source):
     require(re.fullmatch('[a-f0-9]{40}', revision) and arch in LABELS
             and all(type(source[k]) is int and source[k] > 0 for k in ('id', 'run'))
             and re.fullmatch('[a-f0-9]{64}', source['sha256']), 'Invalid native source reference')
+
+
+def payload_evidence(revision, arch, source, read):
+    """Keep instructions with the loose DLLs even when downloaded without the installer."""
+    check_reference(revision, arch, source)
+    target = ('x86_64' if arch == 'x64' else 'aarch64') + '-pc-windows-msvc'
+    hashes = {name: digest(read(name)) for name in RESOURCES}
+    event = json.loads(read('message-resource/compiler.json'))
+    guard = json.loads(read('process-guard/compiler.json'))
+    require(all(row['revision'] == revision and row['target'] == target for row in (event, guard))
+            and event['dll']['sha256'] == hashes[MESSAGE] and guard['architecture'] == arch
+            and guard['sha256'] == guard['repeatedSha256'] == hashes[GUARD], 'Different payload resources')
+    text = f"""Immich Folder Watch private Windows installer inputs for {LABELS[arch]}
+Revision {revision}
+The project uses GNU AGPL version 3 only. See LICENSE. No warranty.
+
+Download and verify the matching project with the same account
+https://github.com/VoltKraft/immich-folder-watch/actions/runs/{source['run']}/artifacts/{source['id']}
+{PROJECT}-{revision}.zip
+SHA-256 {source['sha256']}
+
+Check the original ZIPs against the authenticated Actions listing. The link
+expires. If access fails, contact the provider for the matching materials.
+Follow README.md in the project ZIP to restore project.pack and verify inputs.json.
+See .github/workflows/rust-candidate-windows.yaml and tools/rust-qa/prototype/msi/README.md.
+Keep tools/rust-qa/prototype/msi/process_guard.rs, process_guard.py and named_imports.py
+and tools/rust-qa/platform-logs/Messages.mc and build_message_dll.py with their inputs.
+For the editor, worker and starter keep the README.md, LICENSE and third-party-notices.zip
+inside immich-folder-watch-windows-{arch}.zip. Keep all notices with the programs.
+Obtain required dependency sources and authorized tools separately. For modified WiX
+see docs/rust/wix-candidate-rebuild.md. No SDK or runtime rights are granted.
+
+Installer DLLs and compiler records (SHA-256)
+"""
+    text += ''.join(f'{value}  {name}\n' for name, value in hashes.items())
+    return {'LICENSE': git('cat-file', 'blob', revision + ':LICENSE'), 'SOURCE.txt': text.encode()}
+
+
+def payload_files(arch):
+    names = {f'immich-folder-watch-windows-{arch}.zip', *RESOURCES}
+    if arch == 'x64':
+        names.add('windows-package.json')
+    return names
+
+
+def check_payload_texts(package, revision, arch, source):
+    """Require the format selected by the product workflow, independent of the supplied ZIP."""
+    import candidate_receipt
+    expected = payload_files(arch)
+    attached = b'candidate_binaries.py payload' in candidate_receipt.workflow(revision)
+    members(package, expected | set(ATTACHED) if attached else expected, 'Unexpected payload members')
+    if attached:
+        extra = payload_evidence(revision, arch, source, package.read)
+        require(all(package.read(name) == raw for name, raw in extra.items()), 'Different payload source directions')
+        return {name: digest(raw) for name, raw in extra.items()}
+
+
+def evidence(revision, arch, source, read):
+    """Use exactly the same six native files and two accompanying texts in both uploads."""
+    check_reference(revision, arch, source)
     target = ('x86_64' if arch == 'x64' else 'aarch64') + '-pc-windows-msvc'
     hashes = {name: digest(read(name)) for name in NATIVE}
     launcher = json.loads(read(LAUNCH))
@@ -141,13 +200,14 @@ def stage(mode, arch, root, payload=None):
     revision = os.environ['GITHUB_SHA']
     source = dict(run=int(os.environ['GITHUB_RUN_ID']), id=int(os.environ['SOURCE_ID']),
                   sha256=os.environ['SOURCE_DIGEST'].removeprefix('sha256:'))
-    require(mode in ('support', 'verify', 'applications') and (mode == 'applications') == (payload is not None),
+    require(mode in ('support', 'verify', 'applications', 'payload') and (mode == 'applications') == (payload is not None),
             'Supply a portable ZIP only for the applications')
     # The Windows workspace also contains the separate Notebook build. Upload only the three named folders.
     folders = [root / name for name in ('prototype-worker', 'message-resource', 'process-guard')]
     paths = ([p for folder in folders for p in (folder, *folder.rglob('*'))]
              if mode == 'support' else list(root.rglob('*')))
-    expected = set(NATIVE) if mode == 'support' else SUPPORT if mode == 'verify' else COMPILER - {NOTICES}
+    expected = {'support': set(NATIVE), 'verify': SUPPORT, 'payload': payload_files(arch),
+                'applications': COMPILER - {NOTICES}}[mode]
     require(not root.is_symlink() and all(not p.is_symlink() and (p.is_dir() or p.is_file()) for p in paths)
             and {p.relative_to(root).as_posix() for p in paths if p.is_file()} == expected,
             'Unexpected build input files')
@@ -155,8 +215,8 @@ def stage(mode, arch, root, payload=None):
     def read(name):
         return (root / name).read_bytes()
 
-    extra = evidence(revision, arch, source, read)
-    if mode == 'support':
+    extra = (payload_evidence if mode == 'payload' else evidence)(revision, arch, source, read)
+    if mode in ('support', 'payload'):
         require(all(not (root / n).exists() and not (root / n).is_symlink() for n in extra), 'Use fresh outputs')
     else:
         require(all(read(name) == data for name, data in extra.items()), 'Different native source directions')
@@ -182,11 +242,15 @@ def check_compiler(directory, records, revision, arch):
         extra = evidence(revision, arch, project, raw.read)
         require(all(raw.read(name) == data for name, data in extra.items()), 'Different compiler source directions')
         require(all(member(raw, name) == member(packed, name) for name in RESOURCES), 'Different payload resources')
+        texts = check_payload_texts(packed, revision, arch, project)
         with ZipFile(BytesIO(packed.read(f'immich-folder-watch-windows-{arch}.zip'))) as portable:
             original, files, spdx = notices(portable, revision, arch, raw.read)
         require(original == raw.read(NOTICES), 'Different compiler notices')
-        return dict(sourceId=project['id'], noticesSha256=digest(original), files=files, portableSpdxSha256=spdx,
-                    supportFiles={name: member(raw, name) for name in sorted(SUPPORT)})
+        row = dict(sourceId=project['id'], noticesSha256=digest(original), files=files, portableSpdxSha256=spdx,
+                   supportFiles={name: member(raw, name) for name in sorted(SUPPORT)})
+        if texts:
+            row['payloadTexts'] = texts
+        return row
 
 
 def check_kit(directory, records, revision):
@@ -244,7 +308,7 @@ def check(directory, records, revision):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', choices=('support', 'verify', 'applications'))
+    parser.add_argument('mode', choices=('support', 'verify', 'applications', 'payload'))
     parser.add_argument('arch', choices=LABELS)
     parser.add_argument('root', type=Path)
     parser.add_argument('payload', type=Path, nargs='?')

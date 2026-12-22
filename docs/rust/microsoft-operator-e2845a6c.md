@@ -39,6 +39,11 @@ The [thirteen Linux kits](candidate-project-receipts.md#microsoft-and-wix-files-
 also carry Windows import libraries. Account for the original source
 copies separately from application payloads and tool installations.
 
+For the current mixed kit [compare the two vendor trees](candidate-project-receipts.md#match-the-microsoft-files-in-the-delivered-kit)
+as well as the eight original target crates. Record the single ARM64
+MSVC library in the worker source tree separately from executable
+link evidence. Count source copies even for a target never run.
+
 The [95cd12f8 project check](windows-project-recovery.md#verify-the-microsoft-and-wix-inputs)
 compares all eight windows-rs imports and both notices. Check the six
 files in the original WiX acquisition separately from the project
