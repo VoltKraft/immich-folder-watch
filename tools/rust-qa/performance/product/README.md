@@ -27,11 +27,10 @@ visible without waiting for damage. Require new damage on the following
 Open, the same X11 window and watcher throughout, no uploads and normal
 Quit. Use the installed comparison below for acceptance timings.
 
-### Local pair at 20c5c34d
+### Private x64 packages
 
-Use the [corrected package at 107e3955](../../../../docs/rust/local-20c5c34d.md#checks-at-107e3955)
-for the current comparison. To repeat the earlier control, use
-the [excluded build](../../../../docs/rust/local-20c5c34d.md#local-builds-and-replay).
+Use the [package at 38ed921d](../../../../docs/rust/local-38ed921d.md)
+for the current comparison.
 Set `bundle` to the selected Flatpak
 beside its original `build.json`. Set `checks` to a private directory.
 The portable trial checks each executable against its corresponding
@@ -46,6 +45,13 @@ python3 -B "$qa/compare.py" --bundle "$bundle" --check-inputs
 
 For installed trials append `--bundle "$bundle"` to each invocation of
 `compare.py` below. The default still selects the earlier hosted build.
+
+### Local pair at 20c5c34d
+
+Keep [20c5c34d](../../../../docs/rust/local-20c5c34d.md#local-builds-and-replay)
+and [107e3955](../../../../docs/rust/local-20c5c34d.md#checks-at-107e3955)
+as excluded controls. To repeat either [private comparison](#private-x64-packages),
+select the portable files, bundle and receipt from the same build.
 
 ## Run locally
 

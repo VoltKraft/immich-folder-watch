@@ -14,10 +14,12 @@ exclude `20c5c34d` from release consideration. For the
 Linux replay, Windows portable builds and native installation results separate.
 Four [edits during a mapping commit](local-20c5c34d.md#edits-during-the-mapping-commit)
 also exclude `107e3955`. All results below for this revision are historical.
-The [38ed921d package record](local-38ed921d.md) identifies the next
-comparison. Retest the six commit cases separately from the six
-held-response cases on both packaged workers. The release matrix
-is incomplete.
+The [38ed921d package record](local-38ed921d.md) covers the current
+comparison. The packaged Linux x64 worker passed both sets of six
+cases with periodic and native inventory. Repeat them separately on
+NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
+include GNOME accessibility and graphics recovery. Installed resource
+measurements, native guest trials and the release matrix remain open.
 
 ## Local parity at 107e3955
 
@@ -4147,6 +4149,14 @@ original report is
 [Windows x64 compiler archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896577).
 
 #### Linux Digest proxy findings
+
+At [844d7f7e](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51160846063)
+the [Linux report](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51160846063/artifacts/17592525403)
+still reports `rust/weak-sensitive-data-hashing` on lines 28 and 29
+of `digest_proxy.rs`. The [Windows report](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51160846063/artifacts/17589704755)
+had no findings. Both completed 40 queries. The archive and SARIF
+digests, trees and 252 source hashes per platform matched. The
+application sources are unchanged from `38ed921d`.
 
 At [25cf97dd](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51147247311)
 the [Linux report](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51147247311/artifacts/17587040758)

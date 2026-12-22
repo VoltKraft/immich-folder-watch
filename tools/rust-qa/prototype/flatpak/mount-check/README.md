@@ -1,8 +1,9 @@
 # Remove and reconnect a private Linux camera folder
 
-Use the [Linux x64 pair at 107e3955](../../../../../docs/rust/local-20c5c34d.md#checks-at-107e3955),
-the excluded local control at `20c5c34d`
-or the extracted Linux x64 package at
+Use the [Linux x64 pair at 38ed921d](../../../../../docs/rust/local-38ed921d.md).
+Keep [107e3955](../../../../../docs/rust/local-20c5c34d.md#checks-at-107e3955)
+and `20c5c34d` as excluded local controls.
+For the earlier hosted comparison, extract the Linux x64 package at
 [`e2845a6c`](../../../../../docs/rust/candidate-checks.md#gnome-at-e2845a6c).
 The observer also accepts the historical `6860e960`, `35097ab0`, `c77a5a00`,
 `af03720d` and `07e3a7ef` pairs. It selects the two expected hashes using the package's
@@ -18,7 +19,7 @@ mount namespaces, util-linux, iproute2 and D-Bus. For both Documents cases
 provide access to `/dev/fuse` and the matching Documents service. The
 positive Documents test uses the [private provider with file
 locking](../README.md#use-an-external-test-folder). The stock control
-expects error 38 with the Fedora 45 1.22.2-1 binary for both local builds
+expects error 38 with the Fedora 45 1.22.2-1 binary for all three local builds
 and the previously measured 1.22.1 binary for older pairs. The launcher
 checks the executable hashes and package revision before starting GNOME
 and the actual provider hash before the first transfer.

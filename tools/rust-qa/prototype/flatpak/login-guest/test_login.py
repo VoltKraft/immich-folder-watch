@@ -498,10 +498,10 @@ class Login(unittest.TestCase):
             area = root/"checks"/sources.AREA.name
             area.parent.mkdir(mode=0o700)
             area.mkdir(mode=0o700)
-            self.assertEqual(launch.work_area(revision), area)
-            self.assertEqual(sources.package_directory(revision), root/"flatpak")
-            self.assertEqual(launch.work_area(sources.RECOVERY_REVISION), area)
-            self.assertEqual(sources.package_directory(sources.RECOVERY_REVISION), root/"flatpak")
+            for candidate in (revision, sources.RECOVERY_REVISION, sources.MAPPING_REVISION):
+                with self.subTest(candidate=candidate):
+                    self.assertEqual(launch.work_area(candidate), area)
+                    self.assertEqual(sources.package_directory(candidate), root/"flatpak")
             self.assertEqual(launch.work_area(sources.NAMED_REVISION), sources.AREA)
             for peer in (None, 31):
                 args = launch.command("a"*32, peer, 32, area=area)
@@ -525,7 +525,13 @@ class Login(unittest.TestCase):
         self.assertIn(revision, sources.PRIVATE_REVISIONS)
         path, pin = sources.package(revision)
         self.assertEqual(path.parent, sources.private_root()/"flatpak")
-        if revision == sources.RECOVERY_REVISION:
+        if revision == sources.MAPPING_REVISION:
+            self.assertEqual(pin["commit"], "18325eea50bb2739863227c58f1602552ec0d3e3e3a6a82573b81dc2c3591977")
+            self.assertEqual(pin["images"], {
+                "immich-folder-watch": "25c8548cf828640280c0e6c7d543dae65453efecfae26c1a365e266f55da082b",
+                "immich-folder-watch-worker": "a141e96a2762b8364ea7f3a014ad58e336f6936ed0d0b6722c91b00b42e34c47",
+            })
+        elif revision == sources.RECOVERY_REVISION:
             self.assertEqual(pin["commit"], "5f68fe6dd1efd2352653ebee9ea5cb793aae08111c39193224b8186b56205ed1")
             self.assertEqual(pin["images"], {
                 "immich-folder-watch": "2672995ef838cb42f0ce32777e18de7e7a4a280e79d1da95542cdaf3721418b9",

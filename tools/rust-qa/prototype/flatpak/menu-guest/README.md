@@ -9,7 +9,7 @@ This run does not cover a physical click, a display manager login or the host's 
 
 ## Required local inputs
 
-* For the private x64 builds at `107e3955` and `20c5c34d`, use the
+* For the private x64 builds at `38ed921d`, `107e3955` and `20c5c34d`, use the
   [local package and desktop medium](#private-x64-packages).
   For historical runs use the original x64 package at `00ef48f4`, `bb98cf11`, `37a79e77`,
   `2d37d918`, `58d54666`, `f6ca516c`, `83b43f00`, `ebfbe9f5`, `9bd98eb0`,
@@ -240,9 +240,10 @@ python3 -IB "$qa/run.py" --fedora-cloud --medium "$medium" --media-sha256 "$medi
 
 ### Private x64 packages
 
-Use [107e3955](../../../../../docs/rust/local-20c5c34d.md#checks-at-107e3955)
-for the current checks. To repeat the excluded control set
-`revision=20c5c34db724969e0a8f744ecb28a091fcebbca8`. Use its own private root,
+Use [38ed921d](../../../../../docs/rust/local-38ed921d.md) for the current checks.
+Keep [107e3955](../../../../../docs/rust/local-20c5c34d.md#checks-at-107e3955)
+and `20c5c34d` as excluded controls. To repeat a control, set `revision`
+to its full commit from [run.py](run.py) and select its own private root,
 build receipt and live menu record. The 15 driver files match
 the earlier observer byte for byte. Check the same `media-08`
 against the original receipt before boot.
@@ -275,7 +276,7 @@ number. Keep the same environment and arguments for the separate
 umask 077
 export IFW_MENU_PACKAGE_ROOT="${IFW_MENU_PACKAGE_ROOT:?}"
 qa=tools/rust-qa/prototype/flatpak/menu-guest
-revision=107e3955b6c62560ca9f5c94031367e427d46303
+revision=38ed921dfec50b5d487bc96c90ce2124aba99f7a
 medium=media-08
 media_sha256=1ef7a6eb98e948252ae89e63c2353bf970f47bb059f9300e53faef7a54de865e
 python3 -IB "$qa/run.py" --fedora-cloud --medium "$medium" --media-sha256 "$media_sha256" \

@@ -270,8 +270,8 @@ def verify(app, ui, media, profile, api, token, key, scope_case, worker):
         ui.wait(lambda: inventory_reads.count(album_id) > read_count, 'restarted watcher reads the named album')
         ui.click('Overview')
         scan = '0 uploaded  ·  0 downloaded  ·  2 unchanged  ·  0 pending  ·  0 failed'
-        ui.wait(lambda: any(n.get_role_name() == 'label' and n.get_name() == scan for n in ui.nodes()),
-                'completed restart reconciliation for both originals', 50)
+        # The previous application's AT-SPI objects can disappear during traversal.
+        ui.control(scan, ('label',), timeout=50)
         assert reopened.pid != app.pid and second_worker != first_worker
         reopened_state = ui.state()
         assert reopened_state['revision'] == saved['revision'] and reopened_state['sources'] == saved['sources']

@@ -111,6 +111,81 @@ The tools medium matched on readback. The independent reader passed
 preflight digest was
 `34a78e9a1bfb076875d4e7a1fe31e2ef97f4c7a73325134c4b85b06564236b97`.
 
+## Linux worker and desktop
+
+The private recovery series passed 22 stop, failure and retry cases
+and the two commit comparisons. Nine reports used periodic scans and
+15 used native observation in a separate account. The checksum list
+matched `c0dec4f91d537e784893829048cc880933a38f4e4aa72de1fa0830adbd953eca`.
+All 80 additional worker reports passed, including the 320,000-row
+history. The report index matched
+`6726b100acf9964589c26c8aa30a2823fc21194d354691233691d8a6f7c97010`.
+The four writer comparisons include the earlier cleanup retry.
+
+Twice the large filtered mirror observer received an AT-SPI error
+while traversing the tree after a normal restart. The
+[observer](../../tools/rust-qa/prototype/gnome_named_mirror.py)
+now uses the existing control lookup, which rereads the tree on a
+transient error. It still checks that both processes are alive and
+requires the exact label within 50 seconds. Three desktop observer
+tests passed. Two fresh runs on unchanged binaries checked 100,000
+excluded files, two original transfers, two mappings and two unchanged
+files with no new transfers on restart. Both editors exited normally
+in each run. Report digests were
+`05f05aafffc0513feb73e6a91d8683d61d2e3a669b35a42c7a129feedc179ae2`
+and `2bffb567f0b5faf3798dd8e9c951672754b9ec0fd460f04793685001d6fd9593`.
+
+The host returned inotify error 28 even for one empty directory.
+The [separate account](../../tools/rust-qa/prototype/gnome-inventory-uid.md)
+passed the last-file deletion, batch interval and folder scope trials.
+The isolated Immich comparison checked all 257 originals and found
+256 active album members after the removal. The native camera mount,
+qualified Documents grant and [stock refusal](../../tools/rust-qa/prototype/flatpak/mount-check/README.md)
+passed in private mount namespaces.
+
+Orca passed in English and German. The same Wayland editor went from
+scale 1 to 2 and back to 1. IBus composition and rapid reactivation
+passed. The portable update passed with a compressed inventory, an
+imported profile and launch aliases. The [Xwayland trial](../../tools/rust-qa/performance/product/README.md#private-x64-packages)
+recorded 24 ordinary and 12 rapid closes followed by normal Quit. The
+two installed input checks passed. Resource measurements remain open.
+
+All nine [device and graphics comparisons](../../tools/rust-qa/prototype/README.md#restore-the-editor-after-graphics-device-loss)
+passed. The baseline and the retry after one refused device each
+accepted keyboard edits and uploaded once. Refusing both requests
+exited with status 1 and zero frames. Control, loss, outage and two
+losses passed. Both confirmed imports retained the original owner
+until release and imported once. Continuing uploaded once and quitting
+uploaded nothing.
+
+### Installed Flatpak and guest preparation
+
+The installed tray, immediate and delayed logs, single folder and
+update with both rollback checks from `20c5c34d` passed. The live
+menu check failed to find the exported app after watch error 28.
+The [fresh Shell comparison](../../tools/rust-qa/prototype/flatpak/README.md#open-the-installed-app-from-the-gnome-grid-and-repair-it)
+passed launch, activation, repair and removal. The second Shell no
+longer showed the icon and the test profile survived. The live and
+fresh Shell report digests start with `9f40aad478` and `3fd737442f`.
+
+The first preflights lacked local copies of the guest media. After
+copying the original media, the [menu comparison](../../tools/rust-qa/prototype/flatpak/menu-guest/README.md)
+verified all 46,063 entries and the signed Fedora base. Both
+[login preparations](../../tools/rust-qa/prototype/flatpak/login-guest/README.md)
+verified the same boot files, application and two runtime exports.
+Only the second selected logout during upload. All three records
+have `verified=false` pending guest execution.
+All 37 login tests passed with the historical archives mounted
+read-only. Separate checks passed for logout during upload (22),
+private menu inputs (two), mount handling (nine) and performance
+tools (14).
+
+| Private preflight | SHA-256 of prepared.json |
+| --- | --- |
+| Live menu | `f42e55798912330243970fdece8c7f122bac954e7a1d70e0b09476935c6b7687` |
+| Login | `aa1c5675b22b2b1f1343a19255b606210f29810fe7c02c7f595ae42faead707d` |
+| Logout during upload | `67208282a4fa89fca9affdd3f55124281bd73a2ad4f5f806c1c6a8730ab19b7a` |
+
 ## Outstanding checks
 
 Keep both x64 platforms and the two experimental ARM64 package builds

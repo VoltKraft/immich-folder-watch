@@ -45,7 +45,11 @@ def example(revision=media.REVISION):
 
 class LiveMenu(unittest.TestCase):
     def test_private_package_keeps_product_and_observer_revisions_separate(self):
-        revision = run.LOCAL_REVISION
+        for revision in (run.LOCAL_REVISION, run.RECOVERY_REVISION, run.MAPPING_REVISION):
+            with self.subTest(revision=revision):
+                self.check_private_package(revision)
+
+    def check_private_package(self, revision):
         self.assertEqual(run.driver_revision(revision), "0a77dce020dacd7389b5f6ec2570b6cfeb3e86ec")
         with tempfile.TemporaryDirectory() as work, patch.dict(os.environ, IFW_MENU_PACKAGE_ROOT=work):
             root = Path(work)
@@ -64,9 +68,10 @@ class LiveMenu(unittest.TestCase):
                 run.package_inputs(revision)
             with patch.dict(run.PACKAGES, {revision: (media.sha(host), media.sha(receipt))}):
                 self.assertEqual(run.package_inputs(revision), (inputs, host, bundle))
-                with patch.dict(run.PACKAGES, {run.RECOVERY_REVISION: run.PACKAGES[revision]}):
-                    with self.assertRaisesRegex(ValueError, "Unexpected menu package"):
-                        run.package_inputs(run.RECOVERY_REVISION)
+                for other in set(run.PRIVATE_REVISIONS) - {revision}:
+                    with patch.dict(run.PACKAGES, {other: run.PACKAGES[revision]}):
+                        with self.assertRaisesRegex(ValueError, "Unexpected menu package"):
+                            run.package_inputs(other)
                 receipt.write_bytes(b"different")
                 with self.assertRaisesRegex(ValueError, "Unexpected menu package"):
                     run.package_inputs(revision)
@@ -539,6 +544,8 @@ class LiveMenu(unittest.TestCase):
             (run.LOCAL_REVISION, "media-07", run.LOCAL_MEDIA_SHA),
             (run.RECOVERY_REVISION, "media-07", run.LOCAL_MEDIA_SHA),
             (run.RECOVERY_REVISION, media.PRIVATE_MEDIUM, "0"*64),
+            (run.MAPPING_REVISION, "media-07", run.LOCAL_MEDIA_SHA),
+            (run.MAPPING_REVISION, media.PRIVATE_MEDIUM, "0"*64),
             (run.DISCONNECT_REVISION, media.PRIVATE_MEDIUM, run.LOCAL_MEDIA_SHA),
             (run.LOCAL_REVISION, media.PRIVATE_MEDIUM, "0"*64),
         ):

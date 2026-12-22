@@ -398,7 +398,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                 found.append(item)
                 queue.extend(item.get_child_at_index(i) for i in range(min(80, item.get_child_count())))
             return found
-        def control(name, roles=None, prefix=False):
+        def control(name, roles=None, prefix=False, *, timeout=18):
             def find():
                 try:
                     for item in nodes():
@@ -409,7 +409,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                     return None
                 return None
             try:
-                return wait_for(find, f'{roles or "control"} {name}')
+                return wait_for(find, f'{roles or "control"} {name}', timeout)
             except RuntimeError:
                 if key_display:
                     raise

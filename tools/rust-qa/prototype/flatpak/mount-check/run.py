@@ -12,7 +12,13 @@ from volume import Drive, digest, identity, lock_errno, require_absent, require_
 HERE = Path(__file__).resolve().parent
 LOCAL_REVISION = '20c5c34db724969e0a8f744ecb28a091fcebbca8'
 RECOVERY_REVISION = '107e3955b6c62560ca9f5c94031367e427d46303'
+MAPPING_REVISION = '38ed921dfec50b5d487bc96c90ce2124aba99f7a'
+PRIVATE_REVISIONS = (LOCAL_REVISION, RECOVERY_REVISION, MAPPING_REVISION)
 PACKAGES = {
+    MAPPING_REVISION: {
+        'immich-folder-watch': '25c8548cf828640280c0e6c7d543dae65453efecfae26c1a365e266f55da082b',
+        'immich-folder-watch-worker': 'a141e96a2762b8364ea7f3a014ad58e336f6936ed0d0b6722c91b00b42e34c47',
+    },
     RECOVERY_REVISION: {
         'immich-folder-watch': '2672995ef838cb42f0ce32777e18de7e7a4a280e79d1da95542cdaf3721418b9',
         'immich-folder-watch-worker': 'ba784c0a45bece78956add0ebbd666cfe0695ca9b19b00be5760401a9d1fc4c7',
@@ -53,7 +59,7 @@ PROVIDER = {
 
 
 def expected_provider(revision, mode):
-    if revision in (LOCAL_REVISION, RECOVERY_REVISION) and mode == 'stock-38':
+    if revision in PRIVATE_REVISIONS and mode == 'stock-38':
         # Fedora 45 xdg-desktop-portal-1.22.2-1.fc45.x86_64.
         return '600a70bdcc94b678053664807fb7b82850b0f2a7d1e2487a3283b296a03f8e2f'
     return PROVIDER.get(mode)
