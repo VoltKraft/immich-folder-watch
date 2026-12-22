@@ -152,6 +152,14 @@ class ComparisonInputs(unittest.TestCase):
                 with patch.dict(self.record, change), self.assertRaisesRegex(ValueError, 'managed comparison'):
                     self.compare('managed')
 
+    def test_preview_carries_only_a_complete_notice_record_when_supplied(self):
+        self.assertNotIn('windowsNotices', self.compare())
+        self.record['windowsNotices'] = trial.documents.expected()
+        self.assertEqual(self.compare()['windowsNotices'], self.record['windowsNotices'])
+        self.record['windowsNotices']['frameworkMitSha256'] = 'a'*64
+        with self.assertRaisesRegex(ValueError, 'notice record'):
+            self.compare()
+
     def test_compare_native_receipt_and_require_the_saved_package(self):
         expected = pins.digest(self.sdk.read_bytes())
         native = dict(sourceSha256='subset', package={'rawPackSha256': ['a'*64, 'b'*64]}, native={'x64': {'unit': 1}})
@@ -159,11 +167,20 @@ class ComparisonInputs(unittest.TestCase):
         self.record.update(sdkBuilt=True, nativeReceipt=native, sdkSha256=expected)
         with self.assertRaisesRegex(ValueError, 'saved SDK'):
             self.compare('native')
+        with self.assertRaisesRegex(ValueError, 'notice record'):
+            self.compare('native', self.sdk)
+        notices = trial.documents.expected()
+        self.record['windowsNotices'] = notices
+        for change in (dict(distributionApproved=True), dict(operatorRightsVerified=0), dict(sourceNotices={}),
+                       dict(windowsSdkNotices={}), dict(referenceZipSha256='0'*64)):
+            with patch.dict(notices, change), self.assertRaisesRegex(ValueError, 'notice record'):
+                self.compare('native', self.sdk)
         with patch.object(trial.offline, 'verify_build') as check, \
                 patch.object(trial.recipient_sdk, 'RECEIPT', pins.digest(pins.encode(normalized))), \
                 patch.object(source.private_receipts.candidate, 'PRIVATE_SDK', expected):
             result = self.compare('native', self.sdk)
             self.assertEqual(result['verifiedSdkSha256'], expected)
+            self.assertEqual(result['windowsNotices'], notices)
             self.assertTrue(result['sdkBuilt'])
             self.assertFalse(result['productMsiBuilt'])
             check.assert_called_once_with(source.private_receipts, native)

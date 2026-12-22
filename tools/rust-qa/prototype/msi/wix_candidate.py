@@ -44,7 +44,7 @@ def verify_recipe(project):
     require(digest(Path(offline.__file__)) == OFFLINE
             and digest(Path(recipes.__file__)) == digest(base / 'wix_project_texts.py'),
             'Review loaded observer helpers')
-    for name in ('wix_candidate.py', 'wix_candidate_sources.py', 'wix_candidate_trial.py'):
+    for name in ('wix_candidate.py', 'wix_candidate_sources.py', 'wix_candidate_trial.py', 'wix_candidate_terms.py'):
         require(digest(base / name) == digest(HERE / name), 'Use the matching candidate observer')
     require(digest(project / '.github/workflows/rust-candidate-windows.yaml') == WORKFLOW,
             'Review the candidate workflow')
@@ -165,6 +165,9 @@ def check_modes(args):
         path = args.save_private
         require(path.parent.is_dir() and not path.exists() and not path.is_symlink(),
                 'Choose a new private SDK file in an existing directory')
+    require(not args.build or args.edited or args.windows_notices is not None,
+            'A native recipient build requires the retained Windows notices')
+    require(args.windows_notices is None or not args.edited, 'Use the selected source route for Windows notices')
     require(not args.notice_package or args.edited and (args.managed_linux or args.build),
             'Notice packaging requires an edited build')
     require(not args.edit_generator or args.edited and args.managed_linux,
@@ -222,6 +225,11 @@ def run(args):
         else:
             texts = editable.verify(args.texts)
             files = prepare_inputs(inputs, args.support, texts, source, selector)
+        if args.windows_notices is not None:
+            import wix_candidate_terms as documents
+            require(documents.sdk is checks.sdk and Path(documents.__file__).parent == base
+                    and Path(documents.terms.__file__).parent == base, 'Different notice helpers')
+            verified = documents.verify(args.windows_notices, inputs, texts)
         work = root / 'build'
         work.mkdir()
         # The old revision is used solely for the frozen reference preview hash.
@@ -229,6 +237,8 @@ def run(args):
         options = argparse.Namespace(inputs=inputs, edited=args.edited, dotnet=args.windows, build=build,
                                      managed=None, managed_linux=args.managed_linux)
         report = selector.replay(options, work, source, checks, reference, offline, files)
+        if args.windows_notices is not None:
+            report['windowsNotices'] = verified
         report['comparisonRevision'] = report.pop('revision')
         report.update(revision=args.revision, tree=tree, projectPackSha256=digest(args.early / 'project.pack'),
                       recipeManifestSha256=recipes.MANIFEST,
@@ -272,6 +282,8 @@ if __name__ == '__main__':
                         help='Twice pack and read back a disposable copy with the windows-sys MIT notice')
     parser.add_argument('--edit-generator', action='store_true',
                         help='Linux only, recompile a modified and a restored generator without executing either')
+    parser.add_argument('--windows-notices', type=Path, metavar='DIRECTORY',
+                        help='Check the nine retained files before the selected build. Required for native replay.')
     parser.add_argument('--save-private', type=Path, metavar='NEW_FILE',
                         help='Keep the verified unedited --build SDK for local offline MSI binding')
     modes = parser.add_mutually_exclusive_group()

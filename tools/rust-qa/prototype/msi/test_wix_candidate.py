@@ -74,7 +74,7 @@ class PrivateSdkHandoff(unittest.TestCase):
         self.archive.write_bytes(b'inert package')
         self.pin = candidate.digest(self.archive)
         self.args = SimpleNamespace(edited=False, notice_package=False, edit_generator=False,
-                                    managed_linux=None, build=home, save_private=self.output)
+                                    managed_linux=None, build=home, windows_notices=home, save_private=self.output)
         self.receipt = dict(sourceSha256='subset', binding=dict(compilerFiles=34),
                             package=dict(files=dict.fromkeys(range(179)), sha256=self.pin))
         self.report = dict(sdkBuilt=True, historicalPreviewMatched=True, sdkSha256=self.pin,
@@ -82,6 +82,14 @@ class PrivateSdkHandoff(unittest.TestCase):
 
     def save(self):
         candidate.save_private(self.native, self.output, self.report, self.pin)
+
+    def test_check_notice_mode_before_any_compilation(self):
+        with patch.dict(vars(self.args), windows_notices=None), self.assertRaisesRegex(ValueError, 'retained'):
+            candidate.check_modes(self.args)
+        with patch.dict(vars(self.args), edited=True, save_private=None), self.assertRaisesRegex(ValueError, 'selected'):
+            candidate.check_modes(self.args)
+        with patch.dict(vars(self.args), build=None, save_private=None, windows_notices=None):
+            candidate.check_modes(self.args)
 
     def test_only_unedited_native_build_can_save(self):
         candidate.check_modes(self.args)

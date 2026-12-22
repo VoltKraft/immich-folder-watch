@@ -10,6 +10,10 @@ and both compiler trees. Use `3fd136ff` or a reviewed successor for the
 corrected notices. Keep the [12-change TAR](regular-base64.md) and its
 separate 14-change trial with their original product revisions.
 
+For a Windows recipient rehearsal, [compare the retained documents](wix-candidate-rebuild.md#verify-the-retained-windows-notices)
+against authenticated local packages and SDK ranges before compilation.
+Keep the reference ZIP and SDK texts outside the project and installer.
+
 Use a disconnected Linux guest with both Compound and Cab support in
 7-Zip and msitools for the [installer comparison](candidate-project-receipts.md#check-the-installed-files-against-the-msi).
 Use inert installer fixtures only in unit tests with simulated readback.

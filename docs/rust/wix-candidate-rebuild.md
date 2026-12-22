@@ -233,6 +233,69 @@ new MSI bindings, the actual recipient comparison and operator
 approval. The regular job still downloads the full WiX TAR. Do not
 transfer its Microsoft files or infer permission from this comparison.
 
+## Verify the retained Windows notices
+
+Use the current selected source route for the unedited 179-file
+comparison. Keep the nine compiler inputs separate from the nine
+retained files below. The [reader](../../tools/rust-qa/prototype/msi/wix_candidate_terms.py)
+requires the latter before the native build, including when saving the
+SDK for MSI binding. For an earlier revision use its own reader and
+preserve the original report. The edited diagnostic has its own notice
+set and cannot supply this comparison.
+
+Prepare `area` on the authorized disconnected machine as described
+[above](#rebuild-in-a-disconnected-linux-guest). Retain the project
+`LICENSE`, the three selected [WiX notices](wix-reference-terms.md#source-notices-before-use)
+and both original pairs of [Windows .NET texts](wix-reference-terms.md#windows-support-and-notices).
+Use the six verified packages in `area/inputs` and the separate net472
+MIT text. Generate the Windows profile in addition to any Linux profile.
+Skip the first command only if the original Windows ZIP already exists.
+Use a new private directory for each trial.
+
+```bash
+set -euo pipefail
+umask 077
+python3 -IB "$reader/wix_reference_terms.py" windows "$area"
+retained="$area/retained"
+mkdir "$retained"
+mkdir "$retained/terms"
+cp -R "$area"/{LICENSE,source-notices,reference-terms-windows.zip} "$retained/"
+cp -R "$area/terms"/{6.0.428,10.0.401} "$retained/terms/"
+(cd "$retained" && echo 'a7db1a43b643ca740672d7b1d702e8e162799ee1eb1be140ec1c2ef116debee3  reference-terms-windows.zip' | sha256sum --strict -c -)
+```
+
+To test before Windows binding, run the following in the same Linux
+shell after completing the [managed prerequisites](#rebuild-in-a-disconnected-linux-guest).
+Use fresh report paths. Check the two reports with the
+[subset reader](recipient-inputs.md#wix-subset-and-build-record), using
+`preview-notices.json` and `managed-notices.json` for the two inputs.
+The additional field changes the report digests.
+
+```bash
+args=("$REVISION" "$PROJECT" "$texts" "$support" "$area/windows" --windows-notices "$retained")
+python3 -IB "$reader/wix_candidate.py" "${args[@]}" > "$area/preview-notices.json"
+python3 -IB "$reader/wix_candidate.py" "${args[@]}" --managed-linux "$area/linux" \
+    > "$area/managed-notices.json" 2> "$area/managed-notices.log"
+```
+
+Require `windowsNotices` with the Windows ZIP digest, the net472 MIT
+digest, the project license, three WiX notice digests and four Windows
+SDK text digests. The reader compares NuSpec files, licenses and
+third-party texts against the staged packages. It compares the four
+original SDK documents to their compressed ranges. A machine's shared
+SDK license directory may describe another installation. Both
+`operatorRightsVerified` and `distributionApproved` must remain false.
+Keep original [service and package evidence](wix-nuget-e2845a6c.md#service-and-package-terms)
+and [host rights](wix-host-rights.md) separately. A missing text,
+indirect path, wrong profile or altered original must stop the check.
+
+On December 22, with the project at `75a2935c` and the new observer,
+fresh Git originals, the separate MIT text, both Windows SDK archives
+and the retained packages reproduced the expected notice set. Python
+3.12 and 3.13 independently rejected each of 17 single-file changes
+to the nine retained files, six packages and two ranges. No SDK or
+installer was supplied to another party.
+
 ## Native comparison still required
 
 **Not run.** Provision the [licensed disconnected Windows x64 VM](wix-sdk-offline-e2845a6c.md#build-in-the-windows-vm)
@@ -250,6 +313,10 @@ Start at the matching trusted LF checkout. Disable network adapters.
 For a product containing the [recipient handoff](recipient-inputs.md)
 use the following block. The Windows comparison requires its own
 `texts-originals.zip` and verified icon as well as the editable texts.
+Prepare the [retained notices](#verify-the-retained-windows-notices)
+from authorized originals and set `$retained` to that directory inside
+the guest. Preserve the files and both directories with original names
+and line endings. Do not copy a tool installation into the guest.
 Set `$originals` to the absolute path of that ZIP and `$work` to an
 existing empty private directory outside the checkout and all inputs.
 Set `$packSha256` and `$tree` independently from the authenticated
@@ -275,7 +342,7 @@ Copy-Item -LiteralPath $originals -Destination (Join-Path $pair 'texts-originals
 Copy-Item -LiteralPath (Join-Path $support 'stub.ico') -Destination $pair
 py -3.13 -IB "$m/wix_recipient_subset.py" $pair $subset
 py -3.13 -IB "$m/wix_candidate.py" $revision $project $texts $support $dotnet `
-    --build $vs --save-private $sdk > $native 2> $log
+    --windows-notices $retained --build $vs --save-private $sdk > $native 2> $log
 if ($LASTEXITCODE) { throw 'WiX replay failed' }
 $r = Get-Content -Raw $native | ConvertFrom-Json -AsHashtable
 $s = $r.nativeReceipt
@@ -289,6 +356,9 @@ if ($LASTEXITCODE) { throw 'Different SDK or source receipt' }
 Get-FileHash $native, $log, $sdk
 ```
 
+Require the same `windowsNotices` record in `native.json` and
+`matched.json`. The subset reader and the returned binding check
+reject missing or changed records. Keep the actual documents private.
 Expect the remaining 18 native paths and repeated synthetic bindings
 for x64 and ARM64. Never install fixtures. Require the exact SDK
 digest before [binding the current product](candidate-project-receipts.md#disconnected-windows-x64-binding).

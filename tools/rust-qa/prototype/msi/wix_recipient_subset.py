@@ -11,6 +11,7 @@ HERE = Path(__file__).resolve().parent
 if __name__ == '__main__':
     sys.path.insert(0, str(HERE))
 import wix_candidate_sources as editable
+import wix_candidate_terms as documents
 import wix_project_texts as recipes
 import wix_sdk_selected as pins
 import wix_sources as source
@@ -105,6 +106,10 @@ def check_record(report, raw, mode, revision, tree, pack_sha256):
                     recipeManifestSha256=recipes.MANIFEST, sourceManifestSha256=editable.MANIFEST,
                     sdkBuilt=mode == 'native', independentRecipient=False, productMsiBuilt=False,
                     distributionApproved=False)
+    if mode == 'native' or 'windowsNotices' in record:
+        pins.require('windowsNotices' in record and pins.encode(record['windowsNotices']) == pins.encode(documents.expected()),
+                     'Different or missing Windows notice record')
+        expected['windowsNotices'] = record['windowsNotices']
     preview = {'files', 'nativeUnits', 'stagedSha256', 'suppliedSha256'}
     fields = preview | expected.keys() | {'adaptations', 'inputs', 'comparisonRevision'} | MODES[mode]
     canonical = source.sdk.binding.canonical
@@ -116,6 +121,8 @@ def check_record(report, raw, mode, revision, tree, pack_sha256):
     pins.compare_preview({k: record[k] for k in preview}, record['inputs'], record['comparisonRevision'])
     result = dict(report, **identity, comparisonSha256=pins.digest(raw), comparisonMode=mode,
                   sdkBuilt=record['sdkBuilt'])
+    if 'windowsNotices' in record:
+        result['windowsNotices'] = record['windowsNotices']
     if mode == 'managed':
         pins.require(record['layoutSha256'] == canonical(record['layout']) == offline.LAYOUT
                      and record['patchSha256'] == offline.PATCH and canonical(record['managed']) == LINUX_MANAGED,

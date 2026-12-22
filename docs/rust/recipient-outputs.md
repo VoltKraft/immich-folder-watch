@@ -300,7 +300,9 @@ Require `binding.bindingRecordMatched=true`, the same five input
 hashes, the two product hashes and the exact native comparison hash.
 The [observer](../../tools/rust-qa/prototype/msi/recipient_binding.py)
 checks the builder and version provider against Git and repeats the
-179-file SDK record comparison. The Windows reader alone checks
+179-file SDK record comparison. For the current native route it
+also compares the [retained notice record](wix-candidate-rebuild.md#verify-the-retained-windows-notices).
+The Windows reader alone checks
 the actual SDK, so expect `sdkBytesCheckedByObserver=false`.
 Adding `--linux "$linux_results"` before redirection also checks the
 other three products. Without it expect `allFiveFilesMatched=false`.

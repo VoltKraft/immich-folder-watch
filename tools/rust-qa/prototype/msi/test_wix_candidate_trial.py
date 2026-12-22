@@ -18,6 +18,7 @@ class Modes(unittest.TestCase):
                 for package in (False, True):
                     for edit in (False, True):
                         args = SimpleNamespace(edited=edited, notice_package=package, edit_generator=edit,
+                                               windows_notices=None if edited else Path("notices"),
                                                managed_linux=platform == 'linux', build=platform == 'windows')
                         with self.subTest(**vars(args)):
                             if (edit and (not edited or platform != 'linux')

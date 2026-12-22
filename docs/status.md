@@ -1,5 +1,25 @@
 # Project Status
 
+## Microsoft and WiX documents for the recipient build
+
+On December 22 the new [retained notice check](rust/wix-candidate-rebuild.md#verify-the-retained-windows-notices)
+matched the nine retained files with the selected WiX sources and
+Windows support inputs for `75a2935c`. Python 3.12 and 3.13 rejected
+17 changes each. The unedited native recipient build now requires
+these documents. The returned comparison must preserve their digests
+and leave operator rights and distribution approval open.
+
+Private control `IFW-75a2935c-windows-notices.zip` has SHA-256
+`588e0c128e6063a794536b69a11e90c2a8a396de249ff5121f12fbe7b2e8c7b8`.
+All 664 focused tests passed. The broader run counted 3,837 tests
+with 15 skips. Four pxfm tests passed separately. Eight older Linux
+and three Windows guest inputs remain unavailable.
+
+**Not run** are the licensed native build and binding, a new private
+candidate import, independent recipient trial and installed Windows
+and GNOME checks. The [remaining rights and delivery evidence](rust/recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence)
+still requires the operator and recipients. No release candidate.
+
 ## Windows installer sources and recipient checks
 
 On December 22 the observer based on `4d849ff9` matched

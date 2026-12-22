@@ -1,5 +1,8 @@
 # Private x64 candidate checks
 
+Before rebuilding the private WiX SDK, [verify the nine retained files](wix-candidate-rebuild.md#verify-the-retained-windows-notices).
+Keep Microsoft tool authorization and notice comparisons separate.
+
 Before import [check the MSI reader prerequisites](candidate-project-receipts.md#check-the-installed-files-against-the-msi).
 Require 12 cabinet files and one embedded action from each actual
 installer. [Match the sources to Git](candidate-project-receipts.md#match-the-installer-sources-to-git)

@@ -8,6 +8,10 @@ This record owns the evidence matrix. A planned test, compiled artifact or exist
 C# test name does not establish a Rust/native pass. Only synthetic isolated data
 is permitted. The C# oracle is development tooling, never a candidate runtime.
 
+For RI-AC09 check the [retained Windows notices](wix-candidate-rebuild.md#verify-the-retained-windows-notices)
+against the WiX inputs. The offline file comparison passed. Native
+binding, operator permissions and independent access remain open.
+
 For RI-AC09 verify the [MSI database, installed files and embedded guard](candidate-project-receipts.md#check-the-installed-files-against-the-msi).
 The two archived pairs passed the static comparison. Both targets
 at `e2845a6c` also passed the [committed source comparison](candidate-project-receipts.md#match-the-installer-sources-to-git).
