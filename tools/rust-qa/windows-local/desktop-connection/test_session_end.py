@@ -92,6 +92,11 @@ class SessionEnd(unittest.TestCase):
         pins = dict(re.findall(r"'([a-f0-9]{40})' = '([a-f0-9]{64})'", source))
         self.assertEqual(pins, {r: candidate.PACKAGES[r][0] for r in trial.REVISIONS})
         self.assertIn(candidate.LOCAL_RECOVERY, pins)
+        self.assertIn(candidate.QUEUED_EDIT, pins)
+        for name in candidate.EDIT_PAIR:
+            with self.subTest(mixed_edit=name), self.assertRaises(ValueError):
+                trial.check_package(candidate.QUEUED_EDIT, candidate.EDIT_PACKAGE,
+                                    {**candidate.EDIT_PAIR, name: candidate.LOCAL_PAIR[name]})
         for name in candidate.LOCAL_PAIR:
             with self.subTest(local_image=name), self.assertRaises(ValueError):
                 trial.check_package(candidate.LOCAL_RECOVERY, candidate.LOCAL_PACKAGE,

@@ -13,10 +13,15 @@ actual recipient access remain separate.
 
 Exclude `20c5c34d` from release consideration. Five of the six new
 [edit and restart trials](../tools/rust-qa/prototype/upload_new_held_edits.py)
-lost an admitted edit on that worker. The corrected debug worker passed
-all six with periodic inventory, including both committed-transfer
-controls. All 100 worker library tests passed with a private runtime
-directory. Rebuild all targets and repeat native checks with the fix.
+lost an admitted edit on that worker. The
+[corrected package at 107e3955](rust/local-20c5c34d.md#checks-at-107e3955)
+passed all six with both periodic and native inventory on Linux x64.
+All 100 worker library tests passed with a private runtime directory.
+CI and native feasibility passed. Linux CodeQL still reports the two
+Digest findings. The Linux x64 Flatpak and both Windows ZIPs are ready
+for private testing. Repeat the 22 Windows cases on a fresh base,
+including the login test, and verify both MSI builds and the experimental
+Linux ARM64 package. Keep installer checks separate from portable runs.
 
 The [private builds and native results at 20c5c34d](rust/local-20c5c34d.md)
 include byte-identical Linux x64 package rebuilds and a held-response
@@ -53,7 +58,7 @@ preflight. Run the comparison after VM and build work finishes.
 
 The [Windows login test](rust/local-20c5c34d.md#windows-x64) retained
 both transfers after sign-out. The batch was interrupted while preparing
-the next copy. Repeat the other 21 cases on a fresh base. The signed
+the next copy. These results belong to the excluded build. The signed
 profile review passed 115 additional current cases and 24 historical
 controls. Both [Linux Flatpaks](rust/local-20c5c34d.md#local-builds-and-replay)
 were built. The ARM64 guest import reported three diagnostics.

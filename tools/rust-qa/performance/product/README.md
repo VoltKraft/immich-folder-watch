@@ -29,7 +29,10 @@ Quit. Use the installed comparison below for acceptance timings.
 
 ### Local pair at 20c5c34d
 
-Set `bundle` to the [local Flatpak](../../../../docs/rust/local-20c5c34d.md#local-builds-and-replay)
+Use the [corrected package at 107e3955](../../../../docs/rust/local-20c5c34d.md#checks-at-107e3955)
+for the current comparison. To repeat the earlier control, use
+the [excluded build](../../../../docs/rust/local-20c5c34d.md#local-builds-and-replay).
+Set `bundle` to the selected Flatpak
 beside its original `build.json`. Set `checks` to a private directory.
 The portable trial checks each executable against its corresponding
 installed file digest before creating the test directory.

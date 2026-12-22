@@ -701,6 +701,10 @@ legacy queue left behind by a previously selected account or source, use
 On Linux [hold the first successful upload response](tools/rust-qa/prototype/upload_new_held_reply.py)
 while editing or replacing the file. Check the original bytes at the
 peer, the saved mapping after restart and the second scan.
+For [edits with an earlier mapping](tools/rust-qa/prototype/upload_new_held_edits.py)
+repeat all six cases with periodic scans and with native watches.
+Compare the uploaded versions, the saved IDs and the next scan,
+including the interrupted request and committed controls.
 If the desktop account cannot register the 16 native watches, run
 the [isolated GNOME inventory](tools/rust-qa/prototype/gnome-inventory-uid.md)
 and verify the seventeenth source across Stop and two starts.
@@ -1301,7 +1305,8 @@ upload and the saved log from that session.
   group only trials with identical pre-login installation steps.
   The [mixed batch](tools/rust-qa/windows-local/desktop-connection/README.md#additional-offline-and-immich-tests-from-a-cold-snapshot)
   checks the separate local graphics diagnostic against its original
-  compiler and editor before device recovery at `20c5c34d`. The batch
+  compiler and editor before device recovery at `107e3955` or the
+  historical control `20c5c34d`. The batch
   also supports [editor pipe loss](tools/rust-qa/windows-local/desktop-connection/README.md#loss-of-the-editor-during-upload-on-windows),
   an unchanged NTFS download and startup without a tray. Compare the
   [four exit cases](tools/rust-qa/prototype/editor-disconnect.md) on both

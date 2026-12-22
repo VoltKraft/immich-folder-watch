@@ -103,15 +103,17 @@ class ProductBudget(unittest.TestCase):
         with tempfile.TemporaryDirectory() as name:
             app = Path(name)/'candidate.flatpak'
             receipt = app.with_name('build.json')
-            for pin, revision in [('RECEIPT', compare.REVISION), ('LOCAL_RECEIPT', compare.LOCAL_REVISION)]:
+            pins = {'RECEIPT': compare.REVISION, 'LOCAL_RECEIPT': compare.LOCAL_REVISION,
+                    'RECOVERY_RECEIPT': compare.RECOVERY_REVISION}
+            for pin, revision in pins.items():
                 with self.subTest(pin=pin):
                     app.write_bytes(b'original')
                     record = dict(revision=revision, bundleSha256=compare.sha(app))
                     receipt.write_text(json.dumps(record))
                     digest = compare.sha(receipt)
-                    other = 'RECEIPT' if pin == 'LOCAL_RECEIPT' else 'LOCAL_RECEIPT'
-                    with patch.object(compare, other, digest), self.assertRaisesRegex(RuntimeError, 'Wrong Rust package'):
-                        compare.verified_build(app)
+                    for other in pins.keys() - {pin}:
+                        with patch.object(compare, other, digest), self.assertRaisesRegex(RuntimeError, 'Wrong Rust package'):
+                            compare.verified_build(app)
                     with patch.object(compare, pin, digest):
                         self.assertEqual(compare.verified_build(app), (record, digest))
                         app.write_bytes(b'changed')

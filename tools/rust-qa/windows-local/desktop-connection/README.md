@@ -303,13 +303,18 @@ the RDP display test and SMB setup also require separate installations.
 
 ### Additional offline and Immich tests from a cold snapshot
 
-For the [local portable build](../../../../docs/rust/local-20c5c34d.md#windows-x64)
-at `20c5c34d`, use the matching `windows-package.json` and both images
+For the [local portable builds](../../../../docs/rust/local-20c5c34d.md#checks-at-107e3955),
+use the matching `windows-package.json` and both images
 from the repeated x64 ZIP. Add `session-end` before `pipe-loss` and
 `album-names clock-notifications device-recovery` after `real-immich-video`
 in the full command below. Set `IFW_QA_DEVICE_INPUT` to the separate
-local diagnostic directory. Set `IFW_QA_DEVICE_COMPILER_SHA256` to
-`38724ce9a03558fa8143e8949427072d5d7a02a38b1758000a92864af9f764fa`.
+local diagnostic directory. Select `IFW_QA_DEVICE_COMPILER_SHA256` by revision.
+
+| Revision | Diagnostic receipt SHA-256 |
+| --- | --- |
+| `107e3955` | `f01d86cd49cf51ebcb178a670afc0d7090b3058718bafca8ec758655e619bca8` |
+| `20c5c34d` (historical control) | `38724ce9a03558fa8143e8949427072d5d7a02a38b1758000a92864af9f764fa` |
+
 Keep both files and variables for replay. The [diagnostic reader](device_recovery.py)
 checks the original editor, compiler, builder and diagnostic link.
 If these inputs are missing, omit only `device-recovery` and leave it open.

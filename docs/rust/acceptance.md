@@ -8,8 +8,10 @@ This record owns the evidence matrix. A planned test, compiled artifact or exist
 C# test name does not establish a Rust/native pass. Only synthetic isolated data
 is permitted. The C# oracle is development tooling, never a candidate runtime.
 
-For the [private trials at 20c5c34d](local-20c5c34d.md), keep the Linux
-replay, Windows portable builds and native installation results separate.
+Five [lost edits](local-20c5c34d.md#edits-after-an-earlier-upload)
+exclude `20c5c34d` from release consideration. For the
+[checks at 107e3955](local-20c5c34d.md#checks-at-107e3955), keep the
+Linux replay, Windows portable builds and native installation results separate.
 The release matrix is incomplete.
 
 For RI-AC09 check the [retained Windows notices](wix-candidate-rebuild.md#verify-the-retained-windows-notices)

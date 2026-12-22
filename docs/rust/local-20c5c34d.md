@@ -3,7 +3,9 @@
 The product revision is `20c5c34db724969e0a8f744ecb28a091fcebbca8`.
 The operator approved local Windows tests and the build tools.
 The repository is public. Keep candidate artifact transfers disabled.
-These are local development packages. No release candidate yet.
+Exclude these local packages from release consideration. The
+[next worker](#edits-after-an-earlier-upload) addresses five missed
+edits reproduced with this version.
 
 ## Upload recovery and automation
 
@@ -45,6 +47,12 @@ passed. [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/5
 matched all 252 source hashes and 40 queries per target. The two
 Linux findings remain open. Windows had no findings.
 
+At `1f8f01ef` [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51128743346)
+and [native feasibility](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51128722703)
+passed. [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51128743804)
+again matched the 252 files and 40 queries per target. Windows passed.
+The same two Linux Digest findings remain open.
+
 The split Linux suite passed 723 Rust tests plus 46 filesystem tests
 and 32 handle tests under a separate UID after the host exhausted its
 inotify quota. The six deferred tests passed with private peers and
@@ -79,6 +87,12 @@ The guest's Flatpak 1.14.6 import returned zero and fsck verified
 32 objects. The strict guest check failed on three GLib and OSTree
 diagnostics even with `--no-update-summary`. A synthetic import also
 produced the diagnostics seen in the [historical importer comparison](linux-public-e2845a6c.md#importer-comparison).
+On the same emulated Debian ARM64 system with libostree 2025.2,
+Flatpak 1.14.6 reproduced the three diagnostics and 1.16.6 imported
+the identical bundle without diagnostics. Both imports yielded the
+same commit and file tree. The 1.16.6 strict report SHA-256 was
+`fadcaa1dff31cd8e7da93d79a04a70769a48397cbbe53ba6772a96d742ef6fbc`.
+OSTree also applied the original delta directly without diagnostics.
 No ARM64 runtime test was performed.
 
 The Windows ZIPs use the LLVM-MinGW route. Repeated support file links
@@ -205,6 +219,24 @@ bytes written to the system disk and no reported I/O errors. After
 the ACPI request had no visible effect the supervisor's guest was
 terminated. Disk disposal and key destruction passed. No tool
 verification or MSI build ran in that guest.
+
+Two later 4096 MiB guests reached the Visual Studio layout check.
+Both returned 5007. On the second guest both expected Microsoft roots
+were present and the signatures on both setup executables were valid.
+The installer reported an invalid certificate for `vs_installer.opc`.
+The diagnostic export matched the serial digest
+`b82f0199bb0a5271abce24e31414e258c9b4aa9a9244c6fa5d922d706d803172`.
+The OPC signature contains one certificate. With the Microsoft Windows
+Code Signing PCA 2024 intermediate from its issuer URL over HTTPS,
+OpenSSL verified the chain to the original Microsoft Root CA 2010.
+The intermediate SHA-256 was
+`fe229efc927f6d77b738896752a21803a59736baa17bf5be9a50c72e219cbcd2`.
+With that intermediate in the temporary guest CA store, the installer
+verified the unmodified layout with exit code 0. Both roots were
+already present. The guest chain check separately reported missing
+revocation data. On the host the two signed Microsoft revocation
+lists passed verification and the complete signer chain passed
+OpenSSL with `-crl_check_all`. No host trust settings changed.
 
 ## GNOME x64
 
@@ -445,9 +477,90 @@ draft accepted another key after each recovery. An independent review
 matched the four observer hashes and all twelve sets of binary inputs.
 No product changes were needed for this comparison.
 
+## Edits after an earlier upload
+
+The [six process trials](../../tools/rust-qa/prototype/upload_new_held_edits.py)
+reproduced five losses with the extracted `20c5c34d` worker. An edit
+could restore the size and time of an earlier upload before transmission,
+during the reply or after a refusal. The old mapping then hid the edit.
+In a second failure, killing the process during the next request left
+the first file's older version in the queue. The already committed
+control passed.
+
+At `107e3955` a companion journal entry identifies the previous transfer
+when a queued file changes. The worker saves an edit observed during
+transfer before the next request. The batch count and actual transfer
+both check the previous mapping. A later SQLite commit can still
+confirm the edit after a crash. Cleanup retries still require the
+original before assigning a replacement to an album.
+
+The debug worker passed all six cases using periodic inventory. The
+second scans sent no photos. The 100 library tests passed with a
+private runtime directory, including replacement during cleanup.
+The initial sandbox run failed four Unix socket tests. Worker Clippy
+passed with dependencies excluded. The anonymous source probe matched
+the new Git commit and tree. Offline verification reused the 486
+downloaded inputs. The reconstructed source TAR SHA-256 was
+`bd05c9b9f8aaf95576fc3deca72cd9af89f0216c3c742c225a97bfa39d92de4a`.
+
+### Checks at 107e3955
+
+The corrected revision is `107e3955b6c62560ca9f5c94031367e427d46303`.
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51134825238),
+the [native feasibility run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51134810618)
+and the [Windows ARM64 editor check](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51134810610)
+passed. [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51134824677)
+matched all 252 source hashes and 40 queries per target. Windows passed.
+The two Linux findings at lines 28 and 29 of `digest_proxy.rs` remain open.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Linux x64 TAR | `463566a20119601ed6cd7ebe4c6a508f7f663149b0e8ecdcd816a9254fef737d` |
+| Linux x64 Flatpak | `561e3c52417636030a6feb0cd59d7f8097218c149ba3aff2b0325091653dd7d9` |
+| Windows x64 ZIP | `0544d147eb00f8ad18a3740f72e341c71762dd4209c56388e45f7aefd39a529d` |
+| Experimental Windows ARM64 ZIP | `3f6079b7feeffd1869ca34aa1ecd71eabf39ba69dbe72ded86e402b85edbc5a8` |
+
+The extracted Linux x64 worker matched the compiler output. It passed
+all six new trials, both previous held-reply cases and all four editor
+disconnect cases. On the [separate GNOME account](../../tools/rust-qa/prototype/gnome-inventory-uid.md)
+16 native sources and one periodic source remained active. Stop took
+0.752 seconds. The late arrival uploaded once across two starts. The
+single mapping and normal Quit passed. Report SHA-256
+`9e58aa16bedee7741bdcdae94376bf163f67ff4cb4d249a8e73ee760625b6809`.
+
+All eight isolated host runs and 14 separate-account runs passed.
+With zero and one native registration the six trials recorded the
+same request counts of 3, 4, 3, 5, 2 and 3. They included an edit
+before the request, an edit during the reply and a restart after
+the next request began. The previous queues and legacy account and
+folder controls passed. The two large live inventories ran with
+opposite native and periodic watch counts.
+
+On GNOME the reordered filter trial recovered the queued file and
+retained both mappings. The large upload-new folder had 100,002
+entries after restart and one asset in isolated Immich. Cancellation
+and confirmed logout recorded two watcher starts, two stops, one
+mapping and exit code 0. Startup settings survived restart. Both
+installed measurement input checks and 14 observer tests passed.
+The portable Xwayland trial passed 24 ordinary cycles, 12 rapid
+closes and normal Quit. These are separate from installed timings.
+
+Two assemblies from each Windows compiler pair matched. Both notice
+and font checks passed against the recovered sources. The x64 source
+kit SHA-256 was `b9435cb46accb9400d24edb0096531d0b40652cd217957d5a60947f20db0993b`.
+The separate x64 graphics diagnostic matched across two links,
+including the compiler receipt. The reader compared 43,464 archive
+entries and 39 retained objects. The 38 observer tests included the
+PowerShell parser. Input checks passed for all 22 desktop trials.
+Job Notebook input checks matched 382 archives and 13 additional
+inputs. The complete ISO readback passed. The local MSI reader
+passed preflight with both templates, 48 tests, four altered receipts
+and the historical x64 database and cabinet control. These checks do
+not establish a native build or an installation.
+
 ## Remaining work
 
-Repeat the missing native checks against the same product, including
+Repeat the native checks against the corrected product, including
 the Windows x64 installer lifecycle and the remaining GNOME comparisons.
 Build and verify both Windows MSI packages. Preserve the
 [operator and recipient requirements](recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence).

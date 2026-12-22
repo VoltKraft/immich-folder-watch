@@ -36,7 +36,8 @@ class SnapshotExtra(unittest.TestCase):
     def test_only_exact_package_pairs(self):
         self.assertEqual(set(batch.DEVICE_COMPILERS),
                          {current.PREVIOUS, current.DISCONNECT, current.SESSION_MONITOR, current.DIRECTORY_RECHECK,
-                          current.STOP_CONTROL, current.STOP_FIX, current.REVISION, current.LOCAL_RECOVERY})
+                          current.STOP_CONTROL, current.STOP_FIX, current.REVISION, current.LOCAL_RECOVERY,
+                          current.QUEUED_EDIT})
         for trial in batch.EXTRA_OBSERVERS:
             observer = install.product_observer(trial)
             check = observer['check_package']
@@ -149,16 +150,22 @@ class SnapshotExtra(unittest.TestCase):
                 device.diagnostic(revision)
 
     def test_local_diagnostic_cannot_use_the_hosted_receipt_or_another_builder(self):
-        revision = current.LOCAL_RECOVERY
-        self.assertEqual(batch.DEVICE_COMPILERS[revision], device.LOCAL_RECEIPT)
+        for revision, prefix in ((current.LOCAL_RECOVERY, 'LOCAL'), (current.QUEUED_EDIT, 'EDIT')):
+            with self.subTest(revision=revision):
+                self.check_local_diagnostic(revision, prefix)
+
+    def check_local_diagnostic(self, revision, prefix):
+        pin = prefix + '_RECEIPT'
+        self.assertEqual(batch.DEVICE_COMPILERS[revision], getattr(device, pin))
         receipt, image = self.root/'compiler.json', self.root/device.GUI
         image.write_bytes(b'local diagnostic')
         fixture = device.HERE.parents[1]/'windows-device-recovery'
         qa = {name: device.digest(fixture/name) for name in ('build.py', 'device_qa.rs', 'filtered.py')}
         facts = dict(fixture='windows-device-recovery-gnullvm-local-v1', revision=revision, observerRevision=revision,
                      target='x86_64-pc-windows-gnullvm', qaSha256=qa, executableSha256=device.digest(image),
-                     originalEditorSha256=current.LOCAL_PAIR[device.GUI], gnullvm=dict(replaySha256=device.digest(image)),
-                     originalCompilerSha256=device.LOCAL_COMPILER, localBuilderSha256=device.LOCAL_BUILDER,
+                     originalEditorSha256=current.PACKAGES[revision][1][device.GUI], gnullvm=dict(replaySha256=device.digest(image)),
+                     originalCompilerSha256=getattr(device, prefix + '_COMPILER'),
+                     localBuilderSha256=getattr(device, prefix + '_BUILDER'),
                      lockSha256='a64064e5eab61ad723b6e8c3cbca368b66778bf16bd898b1179a0e039030398f',
                      registryReceiptSha256='adbbb53211d380ec9862c22434c06ee02b643b6d570b44ae47f0f453bdd9c1f7')
 
@@ -169,13 +176,13 @@ class SnapshotExtra(unittest.TestCase):
 
         with select(), self.assertRaisesRegex(ValueError, 'filtered diagnostic receipt'):
             device.diagnostic(revision)
-        with select(), patch.object(device, 'LOCAL_RECEIPT', device.digest(receipt)):
+        with select(), patch.object(device, pin, device.digest(receipt)):
             self.assertEqual(device.diagnostic(revision), (receipt, image, facts))
         for change in (dict(localBuilderSha256='0'*64), dict(originalCompilerSha256='1'*64),
                        dict(fixture='windows-device-recovery-gnullvm-v1'), dict(observerRevision=current.REVISION),
                        dict(originalEditorSha256=current.PAIR[device.GUI]), dict(gnullvm=dict(replaySha256='2'*64))):
             with self.subTest(change=change), select(**change), \
-                    patch.object(device, 'LOCAL_RECEIPT', device.digest(receipt)), self.assertRaises(ValueError):
+                    patch.object(device, pin, device.digest(receipt)), self.assertRaises(ValueError):
                 device.diagnostic(revision)
 
     def test_diagnostic_must_match_the_selected_observer_and_remain_available(self):
