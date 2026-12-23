@@ -2131,6 +2131,12 @@ enabled, and the saved YAML, database, backup and pending-file controls.
 The observer also places a separate SQLite database with one synthetic account
 clock in the empty per-user WPF directory under a quarantine filename. It checks
 the specific refusal, original bytes and NTFS identity before removing its fixture.
+If that check stops, inspect the exit code and diagnostic in the private
+observer failure record. A refusal for a different reason cannot confirm
+quarantine handling. An editor already present before either login toggle
+also stops the run. Check its process and session IDs, package match and
+autostart flag. Preserve the failure and use a fresh guest for another
+attempt. Record any delay between desktop readiness and loading the disc.
 After the same successful import and transfer, the observer tests explicit login
 repair against an empty slot and a foreign shortcut. The host checks both
 `firstStart` and `loginRepair` in the standard-account result.

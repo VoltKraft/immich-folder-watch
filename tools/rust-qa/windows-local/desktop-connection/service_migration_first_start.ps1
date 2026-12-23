@@ -23,7 +23,16 @@ function Wait-Toggle([string[]]$names) {
     } until((Get-Date) -ge $end)
     throw 'The ordinary settings control was not ready.'
 }
-if(@(Get-CimInstance Win32_Process -Filter "Name='immich-folder-watch.exe'").Count) {throw 'An editor was already running.'}
+$running = @(Get-CimInstance Win32_Process -Filter "Name='immich-folder-watch.exe'")
+if ($running.Count) {
+    # Keep command lines and profile paths out of the failure report.
+    $summary = foreach ($process in $running) {
+        $packaged = $process.ExecutablePath -ieq $gui
+        $autostart = $process.CommandLine -match '(?:^|\s)"?--autostart"?(?:\s|$)'
+        "pid=$($process.ProcessId) session=$($process.SessionId) packaged=$packaged autostart=$autostart"
+    }
+    throw "An editor was already running before $Action. $($summary -join ', ')"
+}
 $app=Start-Editor ''
 try {
     $null=$app.Handle

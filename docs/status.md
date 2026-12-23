@@ -53,8 +53,12 @@ Both large imports retained their history. A fresh offline Windows
 guest reproduced the [x64 MSI and build receipt](rust/local-d20952e9.md#disconnected-windows-x64-msi-reconstruction)
 byte for byte with both DLLs rebuilt. Both [Windows upgrades](rust/local-d20952e9.md#windows-x64-installer-trials)
 passed repair and uninstall while preserving the three originals
-and transfer history. Continue WPF and service migration, paired
-transfer and Windows desktop resource checks.
+and transfer history. All six [WPF handovers](rust/local-d20952e9.md#guided-wpf-migration-and-return)
+and the [WPF sessions](rust/local-d20952e9.md#same-windows-account-in-two-sessions)
+passed. The [portable service migration](rust/local-d20952e9.md#portable-service-migration)
+passed on the third guest with one upload and writer exclusion in
+both directions. Two earlier guest failures remain unexplained.
+Continue portable update, paired transfer and Windows desktop checks.
 The [combined corrections](rust/local-2017a1af.md#combined-correction-checks)
 passed 510 Rust tests, eight imports, a subfolder replacement,
 eight mount comparisons and 15 Save cases. Repeat the checks with

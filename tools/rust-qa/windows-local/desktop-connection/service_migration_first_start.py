@@ -22,6 +22,12 @@ def refused(exit_code):
     return type(exit_code) is int and exit_code != 0
 
 
+def check_quarantine_refusal(result):
+    if not refused(result['exit']) or 'database was quarantined' not in result['diagnostic']:
+        raise ValueError(f"Expected quarantine refusal, got exit {result['exit']} "
+                         f"and diagnostic {result['diagnostic']!r}")
+
+
 def tree(root):
     """NTFS identities and original file hashes, without traversing reparse points."""
     found = {}
@@ -153,7 +159,7 @@ def verify(editor, expected, migrate):
             quarantine = wpf / 'sync-state.db.corrupt-first-start'
             with control(quarantine, copy.read_bytes()) as staged:
                 refusal = denied()
-                assert 'database was quarantined' in refusal['diagnostic']
+                check_quarantine_refusal(refusal)
                 preserved = state(quarantine)
                 assert preserved == staged and len(tree(wpf)) == 2
                 quarantine_proof = dict(filename=quarantine.name, before=staged, after=preserved,
@@ -208,7 +214,7 @@ def verify_result(result):
     assert q['filename'] == 'sync-state.db.corrupt-first-start'
     assert q['before'] == q['after'] and q['after']['sha256'] == trial['refusals']['accountHistory']['file']['sha256']
     assert q['before']['fileId'] and q['userYamlAbsent'] and q['selectionAbsent'] and q['completionAbsent']
-    assert refused(q['result']['exit']) and 'database was quarantined' in q['result']['diagnostic']
+    check_quarantine_refusal(q['result'])
     assert login['journal'] == user['loginCompletion'] and login['registration']['sha256'] == user['selection']['selection']
     assert login['ordinaryWithoutShortcut']['exitCode'] == 0 and login['ordinaryWithoutShortcut']['sid'] == user['identity']['sid']
     assert refused(login['rejected']['exit']) and login['repaired']['exit'] == login['repeat']['exit'] == 0

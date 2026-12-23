@@ -12,6 +12,17 @@ OBSERVERS = {'service_migration_first_start.py', 'service_migration_first_start.
 
 
 class ServiceProfileGuardTests(unittest.TestCase):
+    def test_quarantine_requires_specific_diagnostic_and_observed_failure(self):
+        check = runpy.run_path(str(HERE/'service_migration_first_start.py'))['check_quarantine_refusal']
+        expected = 'The original database was quarantined. Recover it before importing.'
+        check(dict(exit=1, diagnostic=expected))
+        for code, message in [(0, expected), (None, expected), (True, expected),
+                              (1, ''), (1, 'Another profile is active.')]:
+            with self.subTest(code=code, message=message), self.assertRaisesRegex(
+                    ValueError, 'Expected quarantine refusal') as failure:
+                check(dict(exit=code, diagnostic=message))
+            self.assertIn(repr(message), str(failure.exception))
+
     def test_selected_observers_are_hashed_on_both_media_and_kept_out_of_the_default(self):
         for media in ('service-portable.json', 'service-successor.json'):
             for enabled in (False, True):

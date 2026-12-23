@@ -77,6 +77,12 @@ each matched the two downloaded archives, SARIF digests and 253 source
 hashes per platform. All 40 queries completed on each platform.
 The same Linux findings failed both runs. Windows reported none.
 
+The [installer record at 5bef2892](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51378017117)
+passed CI. The [coverage replay](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51378017178)
+matched both archives, SARIF reports and all 253 source hashes per
+platform. Both analyzers finished 40 queries. The Linux proxy findings
+still failed the gate.
+
 ## Linux x64 package
 
 The first archive and Flatpak matched the extracted pair and OSTree
@@ -652,3 +658,89 @@ upgrades. The WPF handover uses a separate shipping MSI.
 | Verification from 0.2.2526 | `27d9af08286b7261f5785a3a8bb0f74d6baafbb162c3bbf6791f62d97f85c230` |
 | From 0.1.4 | `a91127fb6696c086b3216e084d809f36f18ff25c9745e6ce9fe3da3ae0dad311` |
 | Verification from 0.1.4 | `6f9f10c31c6a8e1d1f8b415159083e2b655d9a35712acbe448c775cd03e8059d` |
+
+### Guided WPF migration and return
+
+The [offline handover batches](../../tools/rust-qa/windows-local/desktop-connection/guided_snapshot.py)
+used separate installations of WPF 3.0.4 before first login.
+All six tests and both host replays passed without retries.
+Each handover uploaded a seed with WPF, a new original after import
+and a further original on return to WPF. Refusal and ordinary reopen
+in both products sent no uploads.
+
+The first four tests covered checkpoint return, rollback journal
+recovery, batch scheduling and high contrast. The checkpoint reader
+verified two installed starts and a 120-second trash interval.
+The album membership comparison distinguished two native process
+stops from three histories reconstructed from the NTFS tombstone.
+
+The other two tests repeated the import. The album check recorded
+one upload and two downloads at both 512 and 513 directories.
+After restart all three originals were unchanged. The filtered
+mirror check compared 100,000 and 100,001 entries and reopened
+with two unchanged items, no transfers and no failures.
+
+| Private result | SHA-256 |
+| --- | --- |
+| First four handovers | `9bfac76f7362e8e2d29e698f7b84dd39ee3c8f5bbe20e8b012486d065a58646d` |
+| Two repeated imports | `83caed734b9d29eae366d92dca5a9b2a98c766f37e2b43a371273cd55f2b07d4` |
+| Album comparison | `3fb6efc850fa2f1c856550a4d5b35d885136f0eb6c83e70ab68ffcc741025229` |
+| Filtered mirror comparison | `2f9797deb19a85e20d4ffdf548bfc9edb70a56b47fb757c4571aff8d5157b537` |
+
+### Same Windows account in two sessions
+
+The [WPF guard](../../tools/rust-qa/windows-local/desktop-connection/wpf_rdp.py)
+passed in a separate guest. The standard account had console session 1
+and RDP session 2. A retained copy of the installed WPF application
+kept the donor open in the console. The RDP import refused to proceed.
+After WPF closed, the guided import succeeded. The RDP watcher then
+held both NTFS locks with error 33 on both probes. WPF could not take
+over. The same watcher sent one more original and released the locks
+on Stop. Reinstalled WPF recorded a fourth upload and none on reopen.
+
+The [standalone reader](../../tools/rust-qa/prototype/shipping-handover/windows/verify_fresh_handover.py)
+checked both sessions, the installed MSI receipts, shutdown and removal
+of the encrypted disk and key. The serial report has SHA-256
+`d0dda2e9c0f1d99034e5ce360d657970e1a690c20859c3dd5cee75b9d7a515f4`.
+The guest record has SHA-256
+`bc3f359edc992b4e7ca64d59fb1c90f0adde3aad16da3e83ba7364dc811e3431`.
+
+### Portable service migration
+
+The [service migration](../../tools/rust-qa/windows-local/desktop-connection/README.md#migrate-the-original-windows-service-profile)
+from 1.6.3 used three fresh guests. The first stopped at the quarantine
+diagnostic check. Import was refused, but the assertion did not retain
+the reason. The second stopped before disabling startup because the
+observer found an editor already running. Both guests shut down and
+the host removed their encrypted disks and keys. Neither reached the
+server transfer. Their upload-new replacement checks passed separately.
+
+The observer now reports the failed quarantine check with its exit
+code and diagnostic. An unexpected editor reports the process, session,
+package match and autostart flag. The refusal and file preservation
+requirements stayed the same. Eleven service tests and PowerShell
+parsing passed. In the third guest the host loaded the observer about
+200 seconds after desktop readiness. The delay does not establish
+the cause of either earlier failure.
+
+The third run passed with console session 1 and RDP session 2 under
+one standard account. The specific quarantine refusal preserved the
+database bytes and NTFS identity. The registered service, insufficient
+source permissions, active editor and enabled login each prevented
+import. After migration, both competing workers encountered lock
+error 33 on both files. Each normal stop released both locks.
+Login repair and the separate upload-new replacement check passed.
+
+Isolated Immich 3.4.2 received one upload. Both server reads matched
+the 378-byte sample, asset ID and guest observations. The same mapping,
+file identity and clock survived restart. Guest shutdown, scratch and
+encrypted disk removal, key destruction and removal of the test
+containers, volumes and network were verified.
+
+| Private result | SHA-256 |
+| --- | --- |
+| First failure | `5ac6a5284fd8c82851e91b3fd3a22eee8ba353274017765ecca12dba6cdd765b` |
+| Second failure | `f85e6343c9b72d971b1e1958611df55e873da886220f460777a9477276d3feec` |
+| Third serial report | `3e0d8adf91dbaad0757aa96a064b9e3a388a2a398e7ee372514e146f9a997d0e` |
+| Third guest record | `324e2da4d8fd309ee2269639713f6c4a8fdfe64dabd5d7b7cdaef8c3fe2b7b20` |
+| Server | `6ff1e8c0615a2dda54cacc3eb363bb334963eb85be085cd5f2565b81664a1b53` |
