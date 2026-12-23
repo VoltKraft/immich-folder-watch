@@ -627,3 +627,28 @@ confirmed scratch and encrypted disk removal and key destruction.
 | SMB serial report | `47e3d5abb6ff3f025485b6e9e0896f59ca776fa83bf96059e02b8fa6f3ad292d` |
 | SMB result | `5470e875c9620f50c09b8a513de3946679bb63aad36334f12cf011cd0c8c00f7` |
 | SMB guest record | `c50f1894218b34b50b30fa0947c8590193fbc0c38498a73d184a9e635af521bf` |
+
+### Windows x64 installer trials
+
+The [private MSI comparison](candidate-checks.md#repeat-the-private-msi-upgrade)
+upgraded `0.2.2526` and the earlier standalone `0.1.4` to `0.2.2783`
+in separate offline guests. Each had two virtual CPUs and 3,072 MiB.
+The first guest used the system UCRT with neither VC++ registry view
+populated. The standalone predecessor required its own VC++ runtime.
+
+Both trials returned 1603 when an active editor or worker prevented
+replacement. Install, repair, upgrade after Quit, repair of the new
+version and uninstall returned zero. The history grew from one row
+to two and then three. Both serial reports matched their saved results.
+The configuration hash, database identity, rows, clocks and three
+originals matched between restart and uninstall. Both guests shut
+down without retries. The host verified removal of both encrypted
+disks and destruction of their keys. These installers exercise Rust
+upgrades. The WPF handover uses a separate shipping MSI.
+
+| Private result | SHA-256 |
+| --- | --- |
+| From 0.2.2526 | `e66cb75c3970771e2c9c927ee1f9e5bd18d543b3155afcb87966e3e486bf00ee` |
+| Verification from 0.2.2526 | `27d9af08286b7261f5785a3a8bb0f74d6baafbb162c3bbf6791f62d97f85c230` |
+| From 0.1.4 | `a91127fb6696c086b3216e084d809f36f18ff25c9745e6ce9fe3da3ae0dad311` |
+| Verification from 0.1.4 | `6f9f10c31c6a8e1d1f8b415159083e2b655d9a35712acbe448c775cd03e8059d` |
