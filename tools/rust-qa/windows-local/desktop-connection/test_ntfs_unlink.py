@@ -14,6 +14,7 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
+import candidate_pair
 import install
 import ntfs_active_history as active
 import ntfs_profile_media as media
@@ -359,6 +360,26 @@ class Unlink(unittest.TestCase):
                 (root/'worker-guard-tests.exe').write_bytes(b'changed')
                 with self.assertRaisesRegex(ValueError, 'Different executable'):
                     trial.run_exact_tests(root, {}, report)
+
+    def test_replay_checks_workspace_receipt_against_the_original_archive(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            path = root/'workspace.zip'
+            sha = archive(path, trial.HARNESSES)
+            files = {}
+            receipt = trial.stage(root, install.QA, path, sha, REVISION, files)
+            inputs = dict(revision=REVISION, files=files, unlinkWorkspace=receipt)
+            trial.verify_workspace(path, sha, inputs)
+            for key in ('archiveSha256', 'compilerSha256'):
+                with self.subTest(key=key), patch.dict(receipt, {key: '0'*64}), self.assertRaises(ValueError):
+                    trial.verify_workspace(path, sha, inputs)
+            for target, (_, filename) in trial.HARNESSES.items():
+                entry = receipt['harnesses'][target]
+                with self.subTest(target=target), patch.dict(files, {filename: '0'*64}):
+                    with self.assertRaises(ValueError):
+                        trial.verify_workspace(path, sha, inputs)
+                    with patch.dict(entry, sha256='0'*64), self.assertRaises(ValueError):
+                        trial.verify_workspace(path, sha, inputs)
 
     def test_writer_commands_keep_distinct_reports_and_failures(self):
         with tempfile.TemporaryDirectory() as name, patch.object(transfers, 'CASES', ('cleanup_open_writer',)):
@@ -925,12 +946,13 @@ class Unlink(unittest.TestCase):
         self.assertIn('c77a5a00379ad3899d7860458a85ad81f07f77d2', trial.PEER_REVISIONS)
         self.assertIn('35097ab0763ca096a4f72f31693caed26507bf6c', trial.PEER_REVISIONS)
         self.assertIn('6860e9607a6d1a4e52ca5ead4f8699ad35b927c0', trial.PEER_REVISIONS)
-        revision = 'e2845a6cfe4b4f342c2170cfa41317ab2933a243'
-        self.assertIn(revision, trial.PEER_REVISIONS)
-        for group in (trial.ACTIVE_HISTORY_REVISIONS, trial.WAL_IMPORT_REVISIONS,
-                      trial.LARGE_IMPORT_REVISIONS, trial.SAVE_CHANGED_REVISIONS,
-                      trial.NTFS_RENAME_REVISIONS, trial.INDEXED_MOVE_REVISIONS):
-            self.assertIn(revision, group)
+        for revision in (candidate_pair.REVISION, candidate_pair.BATCH_EDIT):
+            for group in (trial.PEER_REVISIONS, trial.ACTIVE_HISTORY_REVISIONS,
+                          trial.WAL_IMPORT_REVISIONS, trial.LARGE_IMPORT_REVISIONS,
+                          trial.SAVE_CHANGED_REVISIONS, trial.NTFS_RENAME_REVISIONS,
+                          trial.INDEXED_MOVE_REVISIONS):
+                self.assertIn(revision, group)
+        revision = candidate_pair.BATCH_EDIT
         self.assertLessEqual(trial.PEER_REVISIONS, trial.REPLACEMENT_REVISIONS)
         self.assertNotIn(trial.PEER_INPUTS['revision'], trial.PEER_REVISIONS)
         worker = '5'*64

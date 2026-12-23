@@ -55,6 +55,13 @@ The Linux observer update at `228fa512` also passed
 The [source and query comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51212154152)
 again matched both file sets. Linux reported the same two findings.
 
+The expanded offline checks at `5ef6307b` passed
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51215656118)
+and [native feasibility](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51215646006).
+The [CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51215656233)
+failed with the same two Linux findings. Both reports matched all 252
+source files and completed 40 queries each. Windows had no findings.
+
 All 27 local regression steps passed. The 817 Rust checks comprise 331
 library tests, 261 application tests, 134 desktop tests, 78 filesystem
 tests, nine Notebook tests and four TLS cases. The filesystem trials
@@ -137,6 +144,29 @@ ID, asset ID, account clock and original stayed intact. The timestamp
 alone therefore cannot identify a new upload. The private report has
 SHA-256 `ba6a015953251b9a91d9077c3f480f861de7513871c119c5dd33ee7940280da8`.
 
+#### Conflicting choices about deleting the original
+
+A separate loopback comparison ran 16 Rust and 12 signed .NET cases
+with periodic scans. Each had two restarts. Both source orders were
+tested for a shared directory and for a parent and child.
+
+* With both sources requesting removal, Rust checked the original
+  and active status and assigned both albums while the file still
+  existed. After removal both restarts were quiet in all four cases.
+* With either source retaining the original, all eight Rust cases
+  preserved its identity, bytes, timestamp and mapping ID across
+  both restarts. Album requests repeated as above.
+* A 403 on the second assignment left the original intact with no
+  mapping or account clock in all four Rust cases. After access
+  returned the next start sent another POST, verified the original
+  and both assignments, then removed the file. The last start was quiet.
+
+The reference removed the original in several mixed-choice cases,
+including the shared directory when the second source requested
+retention. The private verification report has SHA-256
+`bd5be2f1e1f886c9f43c7b986675bbd54704f1bc7db137bf3b48be949e48ab51`.
+These observations cover periodic Linux scans only.
+
 ### Worker recovery
 
 The packaged worker passed 80 additional checks, 24 recovery checks
@@ -147,12 +177,35 @@ edited row across the next scan. The same held after an incomplete
 inventory. The edited asset received one assignment. In the combined
 lock case the additional assignment belonged to a different file.
 
+#### Edits after a successful upload
+
 One separate control still leaves a later change local. The periodic
 Linux worker had already reported success when the test edited the
 same inode and restored its previous modification time and size.
 The server and the saved row retained the original through two more
 scans. Local removal was disabled. The report SHA-256 is
 `eea637ef932a538926283cc12d296dddc40dbe2d19cf36cad298d975af73e1f6`.
+
+The native Linux comparison covered nine cases and 18 restarts.
+The Rust worker reported one native watch and no periodic-only sources.
+An independent observer saw the write, close and attribute events.
+The result was the same with and without a SQLite reader during the
+first upload. The signed .NET 3.0.4 reference also had a registered
+watch and reported polling. Each case kept its local file.
+
+| After the first success | Content received during the watch | Further uploads on two starts |
+| --- | --- | ---: |
+| Same length, previous modification time restored | Original only | 0 |
+| Same length, modification time advanced by one second | Original and edit | 0 |
+| Unchanged file | Original only | 0 |
+
+Both workers compare the saved length and modification time after
+success. A native wakeup by itself does not establish a new version.
+The earlier tests of edits while an upload was still pending cover
+a different interval. The native report SHA-256 is
+`c8886ba47078189e0a2f3c2b57bad31d5deb0c585ccc6168fcef8a49eaafee56`.
+The evidence manifest SHA-256 is
+`73d8a52fdf2f33a13f346f6a3ab0a47dc16d01b8fe483603431a3c53f6caba8c`.
 
 | Private result | SHA-256 |
 | --- | --- |
@@ -228,6 +281,53 @@ folder and the separate inventory preflight. Five Quit and restart
 checks passed. Counting the successful replacement of the failed
 cleanup trial once gives 34 result files and one preflight.
 
+Another 31 GNOME cases passed across six groups. They included
+overlapping sources, duplicate names, remote timestamps, folder
+access, retained files and a worker restart. Three more groups
+passed 24 cases including failure and recovery of an album query,
+removing and restoring folders, connection history, translated
+scan results, URL validation and imported exclusions.
+
+Even an empty test directory returned inotify error 28 under the
+desktop account. With a separate test UID the deletion, batch interval
+and new folder scope checks passed after their three preflights.
+The [isolated Immich comparison](../../tools/rust-qa/prototype/gnome-inventory-uid.md#verify-the-originals-against-immich)
+checked 257 uploaded originals including the one moved to trash.
+The album retained 256 active members. Job Notebook also passed
+beside the product on GNOME Wayland with a private tray host.
+
+| Private result | SHA-256 |
+| --- | --- |
+| All 257 originals | `a9f9da9a757a12f34534c45e4b5bc9f9b66160b5bb0b316e47b89fd1592dd767` |
+| Job Notebook with product | `c94e94a6820751b230518080593511bbf2b563ac5683158995c0b8c46fa2e26b` |
+
+The installed Flatpak passed tray activation, two log timing cases,
+the single-folder trial and the update from `20c5c34d`. The update
+included rollback and reapplication before and after the trash
+operation. The profile survived uninstall. The update report has
+SHA-256 `50c1b60e295cb5294c758b672993a4ce2dcc8b573d2b85630b38cfce98d4a7e3`.
+
+The installed app passed seven portal trials. They covered writer
+cleanup with the stock and qualified providers, undo and path changes
+with existing history in both modes. The qualified provider also
+covered interruption while saving each path change. All four mount
+controls passed, including the expected lock refusal with the stock
+provider. The three notification and portal trials passed. An unread
+warning was replaced after 300.212 seconds.
+
+Three portable updates passed, including a compressed inventory,
+an imported profile and launch aliases. The portable Xwayland
+comparison passed 24 cycles and 12 rapid closes, then quit normally.
+The [installed comparison](../../tools/rust-qa/performance/product/README.md)
+requires its own measurements. The private GNOME manifest covers
+119 reports and retains the cache and live menu failures separately.
+Its SHA-256 is `3bec1ac026cea5fe4402c3967881bfa7cd24a20efaa26dbeb5cf31304e4c298c`.
+The installed Xwayland smoke test passed with both render probes.
+All retained measurement inputs matched their checksums. The smoke
+report has SHA-256
+`86f943db69c4b692d06858965ec63b5bd52bca22eccc67f8c5369676d8fcf2ec`.
+It does not measure resource use.
+
 The running GNOME Shell could not register an export watch for the
 installed Flatpak (inotify error 28). Live menu refresh remains open.
 The [fresh Shell control](../../tools/rust-qa/prototype/flatpak/README.md#open-the-installed-app-from-the-gnome-grid-and-repair-it)
@@ -290,6 +390,29 @@ license conclusions and distribution permissions open.
 | Four inventories | `25631b8295d773b344d12ca839501154cdbd4b7fff281d6aaab103ca0b16dbbe` |
 | Digest comparison | `d7e23fba368ecd9e7b2c08a48677c4496f108836d84d139c20aae570749cc409` |
 | SPDX checks | `072ed1e862460f55a9a852f12dda219f214993346992c4c74be33e4d0b2a8f08` |
+
+### Windows worker object comparison
+
+The [header control](msi-decisions-e2845a6c.md#recheck-the-three-payload-files-before-a-new-msi-decision)
+ran under Linux x64 with Python 3.15.3 in place of 3.13. It omitted
+one MinGW header and supplied six empty headers. The default work
+directory produced different hashes for all 12 compiled x64 ring
+objects and all 20 ARM64 ring objects in the packages. Both SQLite
+objects matched. The differing objects contained absolute build paths.
+
+Repeating the control on isolated temporary filesystems at each
+target's original build path matched all 17 x64 and 25 ARM64 outputs.
+The compiler receipts confirmed all 13 x64 and 21 ARM64 compiled
+objects in the two packages. The 12 prebuilt x64 NASM objects matched
+the crate separately. Six SQLite code ranges per image matched. Four
+RBU names appeared only in the positive control. All 17 observer
+tests passed. These comparisons leave the license decisions open.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Default path | `5557a27c4042e03fed3a0d5ed4ae8b1c204f906c2f9ea869075594c0ca497169` |
+| Original paths | `cc7aae79f9dfb3e6ebe7648c6a79e377df3104635626dac9079fb24aa5c8b148` |
+| Compiler and image comparison | `d6519ba7734aebfba68070e1f97ce13cf8e0ae2459180b7e828244a033bf78bd` |
 
 ## Windows preparation
 
@@ -384,3 +507,75 @@ is `f2d91d4fea6f9b6424ee0a96f51e67f7e145074483ff2be4dc0e1b34d6ea9275`.
 | --- | --- |
 | Two paths | `bcb85a833bd7659ffc3e0516ee6e5129382799d841b443a0b260e59993fffef5` |
 | Fixed path | `6bee9ba0c14c150feb3961d005848a331baa0ad7312449e97690c377402fad40` |
+
+### Native Windows builds
+
+The offline Server 2025 x64 guest completed both MSI builds at
+`0.2.2776`. The console confirmed layout verification and build exit
+zero. The certificate check reported `RevocationStatusUnknown` and
+`OfflineRevocation`. The host verified all nine exports against the
+console digests and confirmed removal of the temporary disk and key.
+
+The independent local reader checked 22 tables, 27 streams and 106
+validation rows per MSI. Both payloads contained 11 files and five
+embedded fonts. The x64 package contained 1,646 notices and the
+experimental ARM64 package contained 1,642. Classic gzip and zlib-ng
+produced the same decompressed WiX TAR. The SDK comparison used the
+guest report. One installer package and three file conclusions per
+target remain open.
+
+Two fresh Job Notebook builds at the same Cargo root produced
+identical executables and compiler records. The guest comparison,
+both import checks and the host verification passed. This result
+does not establish equality across different checkout paths.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Windows x64 MSI | `5f93663b5312092a2a9c3887f15e79622993c305abfa58c552a4ce97c2a03297` |
+| Experimental Windows ARM64 MSI | `45c62db4d565c2de58f9d2f3ffc776b3b93d8ffb2e00065c95fc5a26a7441e2a` |
+| Guest export record | `a27b8b4ca280a57dd1d953584f98a263dcdaf345d79fd1970351baef932d93ec` |
+| Local installer verification | `3cf9a2aed04d5c34c10a6df4079285fca2cd5ece74dd08bcb8572f565ed28ccb` |
+| Installer observer manifest | `d02383e9a7475b323a123f17618516d63ba17da294f3564647554d1b7b9ce5ab` |
+| Notebook comparison | `be55a4ac7e4a1cf64b4b7af2690f9565786396bf91fe9aa88a627afc4d21eb1d` |
+| Notebook executable | `4a4402da7055d06fcde53665471d2ffa65476218319969198e54678ba8caaf84` |
+| Notebook compiler record | `0847038397a5f92aeddfdb4c76dc2240f5347c915eb8a93b2542850273a5227a` |
+
+The [historical MSVC control](candidate-artifacts.md#source-built-installer-at-0caf8165)
+matched the archived artifact, inner x64 ZIP and package receipt
+digests. The private host staged 11 files for the standalone Notebook
+trial and 23 for the portable login update with the original control.
+Both preparations included the verified Notebook executable and
+compiler record. The guest lifecycle checks remain separate.
+
+### Windows x64 installer trials
+
+On a fresh offline Server 2025 x64 desktop, the upgrade from
+`0.2.2526` to `0.2.2776` passed. The two attempts with the editor
+and worker active returned 1603 as expected. Installation, repair,
+upgrade, repair of the new version and uninstall returned zero.
+Both VC++ registry views were empty and all seven receipts matched
+the system UCRT digest. The two evidence channels agreed on the
+standard user's result with three uploads. The host verified shutdown,
+removal of the temporary encrypted disk and destruction of its key.
+The verifier wrote `verified.json` with SHA-256
+`ff2de7c3d1bcd1c8da258aa8324354a94398e938aa773c00954b24400cec0aa5`.
+
+### Local NTFS and SMB preparation
+
+The [native NTFS test selection](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md)
+omitted the peer comparison and the groups that depend on it for
+`44fb4fa4`. The new regression failed before adding the revision.
+The corrected host passed 51 NTFS tests and 16 SMB tests including
+PowerShell. The original `ebfbe9f5` worker, the peer observer and four
+fixture inventories matched. The test selection now includes all 19
+named tests. The archived `e2845a6c` run retains its own package pin.
+The replay now reads the original compiler stream and hashes all
+three test executables directly from the workspace ZIP. The extended
+52-test NTFS suite passed, including rejection of matching changes
+to the staged executable list and harness record.
+
+The offline workspace medium passed the Joliet readback and source
+checks covering 181 registry packages, the separate hyper-util source
+and 43 test targets. Its SHA-256 is
+`1a1859c71eddda743bf9ed8b8a535c47e3ca0f92fce9a1d5fea5f0518c8f05e9`.
+Compilation and native NTFS and SMB execution remain open.

@@ -17,19 +17,24 @@ x64 worker sent 18 requests for 18 originals in the 12 overlap cases.
 The offline repeat matched 12 outputs and 15 review files. The 80
 worker, 24 recovery, 12 mapping and 63 schema cases passed.
 The first 35 GNOME steps passed, including a fresh tray and chooser
-trial after a cache cleanup failure. Live menu refresh needs a guest
+trial after a cache cleanup failure. Another 55 GNOME cases passed.
+With a separate test UID the worker verified all 257 Immich originals
+including the trashed photo. Live menu refresh needs a guest
 because the host could not register an export watch. The fresh Shell
 control passed. The migration replay passed 99 worker and 16 desktop
 checks plus 24 historical controls. The signed .NET handover and the
 installed Flatpak update passed.
 
-The [package record](rust/local-44fb4fa4.md#four-target-notice-review)
+All [four private packages](rust/candidate-artifacts.md#local-packages-at-44fb4fa4)
+and their portable archives matched their build records. The
+[package record](rust/local-44fb4fa4.md#four-target-notice-review)
 now covers all eight compiler roles. The 269 Cargo conclusions remain
 open. The experimental Linux ARM64 package passed strict readback.
 The [two-album comparison](rust/local-44fb4fa4.md#two-distinct-named-albums)
-found repeated album requests in both workers. The periodic control
-still left a same-size edit local when its timestamp was restored
-after a successful upload.
+found repeated album requests in both workers. A same-size edit with
+its earlier timestamp restored [after a successful upload](rust/local-44fb4fa4.md#edits-after-a-successful-upload)
+stayed local in both the periodic and native Linux trials. The signed
+reference also missed this edit.
 The [stricter batch check](rust/local-44fb4fa4.md#linux-upload-batches)
 passed on the Rust package. A paired repeat failed in the shipping
 reference when it sent the same file twice.
@@ -38,13 +43,16 @@ Both local Windows ZIPs matched on repetition. All 63 snapshot tests
 and eight session tests passed on the host. The Windows reader also
 checks the full batch report and eight additional script inventories.
 The two [Linux CodeQL findings](rust/acceptance.md#linux-digest-proxy-findings)
-remain open. Native x64 installation, migration and desktop acceptance
-must use the new product binaries.
+remain open. The [Windows x64 upgrade](rust/local-44fb4fa4.md#windows-x64-installer-trials)
+from 0.2.2526 passed. The installed Flatpak passed both rollbacks.
+Complete remaining migration and desktop checks on the same binaries.
 
 Exclude [98cc6afe](rust/local-98cc6afe.md#overlapping-batch-failures).
 In 12 cases the Linux worker issued 30 requests for 18 originals.
 The corrected worker passed 261 regular application tests and Clippy.
-Complete both native MSI builds.
+Both [native MSI builds](rust/local-44fb4fa4.md#native-windows-builds)
+passed local verification. Two clean Windows Job Notebook builds at the
+same Cargo root produced identical executables and compiler records.
 Repeat the overlap trial on NTFS and complete the interrupted edits,
 migration and desktop trials on both x64 platforms.
 Keep the [failed Notebook repeat](rust/local-0e273981.md#native-installer-exports-and-failed-notebook-comparison)

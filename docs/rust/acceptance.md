@@ -31,6 +31,18 @@ one POST for each admitted original and the same mapping after restart.
 Check both source orders and retain earlier mapping and cleanup controls.
 Verify both native x64 packages independently. ARM64 remains experimental.
 
+The [four private packages](candidate-artifacts.md#local-packages-at-44fb4fa4)
+passed build verification on the same revision. The two ARM64 results
+cover builds only. The following evidence contributes to the named
+criteria. Keep each criterion open pending its remaining checks.
+
+| Criteria | Observed on this revision | Remaining evidence |
+| --- | --- | --- |
+| RI-AC02 and RI-AC08 | [Windows x64 upgrade](local-44fb4fa4.md#windows-x64-installer-trials) from 0.2.2526 and Linux x64 update with rollback | Complete installed migration, failure recovery and remaining x64 lifecycle checks |
+| RI-AC03 and RI-AC04 | [Linux migration](local-44fb4fa4.md#historical-migration), 18 originals in 18 overlap requests and [conflicting deletion choices](local-44fb4fa4.md#conflicting-choices-about-deleting-the-original) | Exercise NTFS history and file identity with the original worker and review the [post-upload limitation](local-44fb4fa4.md#edits-after-a-successful-upload) |
+| RI-AC05 to RI-AC07 | [GNOME](local-44fb4fa4.md#gnome-desktop) activation, device recovery, portal and Job Notebook trials | Guest login and live menu refresh, Windows desktop trials and both resource comparisons |
+| RI-AC09 and RI-AC10 | [Four notice inventories](local-44fb4fa4.md#four-target-notice-review) and separate compiled object comparisons | Resolve the outstanding license, delivery, independent recipient, CodeQL and final review items |
+
 ## Local checks at 98cc6afe
 
 Exclude this build after the [batch failures](local-98cc6afe.md#overlapping-batch-failures).

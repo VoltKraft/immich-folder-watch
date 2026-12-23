@@ -1311,7 +1311,17 @@ scans. On Linux, a recursive **Upload new files** source can watch up to
 or the system runs short of filesystem watches, the worker keeps watching
 the directories it has registered and retries the others. In a directory
 covered only by scans, an in-place edit that preserves the file size and
-modification time can go undetected. Some scan totals and
+modification time can go undetected.
+
+After **Upload new files** reports a successful upload, a later edit
+can also go undetected with native monitoring. This happens when the
+edited file has the same size and its earlier modification time is
+restored. A restart or manual scan may still show the file as unchanged.
+When editing a photo that has already uploaded, let the editor update
+its modification time. Keep the local copy until you have checked the
+new original in Immich. See the [Linux comparison](local-44fb4fa4.md#edits-after-a-successful-upload).
+
+Some scan totals and
 technical log messages appear in English with the German interface selected.
 
 Use a separate test profile throughout. On Windows x64 and Linux x64 the

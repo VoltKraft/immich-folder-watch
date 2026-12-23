@@ -9,6 +9,16 @@ compiler job on that same commit against its Actions SHA-256. The
 already includes this ZIP under `extra`. Keep the original artifact ZIP
 intact. Use a new evidence directory.
 
+For the [private 44fb4fa4 build](../../../../docs/rust/local-44fb4fa4.md#native-windows-builds),
+use the original portable ZIP and its double-build receipt. Set
+`revision=44fb4fa42b348de1486359c37bc80fbe2d0d8920`. Use a workspace ZIP
+compiled from that revision. Set `workspace_sha256` to the digest from
+the separate compiler guest. Keep the local export and its receipt
+separate from historical Actions artifacts. Use the original
+`ebfbe9f5` control and require all 19 native tests. Replace the
+historical input assignments below with the selected build's paths,
+revision and digest before running the installer command.
+
 For `e2845a6c` use the [x64 workspace archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50667456696/artifacts/17383157024)
 from the same revision. Keep the [earlier `d0e8d92e` workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50066321060/artifacts/17122733622)
 separate under `local-1217`. Its SHA-256 is
@@ -31,11 +41,11 @@ inputs=artifacts/rust/prototype/$revision/cloud-50667456778
 windows_package="$inputs/windows-payload-x64/immich-folder-watch-windows-x64.zip"
 windows_receipt="$inputs/windows-payload-x64/windows-package.json"
 workspace_zip="$inputs/extra/rust-workspace-windows-x64-$revision.zip"
-actions_sha256=e7441f8353ba73304181d120527e9f609fc2b20c7f548d3fa11e91cb20aec01e
+workspace_sha256=e7441f8353ba73304181d120527e9f609fc2b20c7f548d3fa11e91cb20aec01e
 python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
   "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
   --storage encrypted-local --guest-ram-mib 4096 --trial ntfs-unlink \
-  --unlink-workspace "$workspace_zip" "$actions_sha256"
+  --unlink-workspace "$workspace_zip" "$workspace_sha256"
 ```
 
 The supervisor compares the workspace archive, compiler stream, target,
@@ -147,7 +157,7 @@ private directories for each case. Earlier receipts omit this group.
 
 ## First scan with an upload-only child
 
-For packages in `PEER_REVISIONS`, including `0caf8165`, `af03720d`, `c77a5a00`, `35097ab0`, `6860e960` and `e2845a6c`,
+For packages in `PEER_REVISIONS`, including `0caf8165`, `af03720d`, `c77a5a00`, `35097ab0`, `6860e960`, `e2845a6c` and `44fb4fa4`,
 keep the earlier six imports and
 run the [one-shot comparison](../../prototype/peer_tombstone.py) on the
 same guest. Set `IFW_NTFS_PEER_CONTROL` before the command above if the
@@ -493,11 +503,11 @@ must exit successfully and print the candidate revision and 19 verified
 tests. A mismatch or missing result leaves this trial open.
 
 ```bash
-python3 -IB - "$new_evidence" "$windows_package" "$windows_receipt" "$workspace_zip" "$actions_sha256" <<'PYTHON'
+python3 -IB - "$new_evidence" "$windows_package" "$windows_receipt" "$workspace_zip" "$workspace_sha256" "$revision" <<'PYTHON'
 from pathlib import Path
 import json, sys
 sys.path.insert(0, 'tools/rust-qa/windows-local/desktop-connection')
-import candidate_pair, install, verify_snapshot_batch as replay
+import candidate_pair, install, ntfs_unlink, verify_snapshot_batch as replay
 
 out, archive, receipt, workspace = map(Path, sys.argv[1:5])
 pin, entries = replay.package(archive, receipt)
@@ -505,14 +515,18 @@ job = replay.read(out/'inputs.json')
 stats = replay.read(out/'installation.json')
 raw = out/'native-ntfs-unlink.json'
 assert job['trial'] == stats['trial'] == 'ntfs-unlink'
-assert job['revision'] == pin['revision'] == candidate_pair.REVISION
-assert job['packageSha256'] == pin['packageSha256'] == candidate_pair.PACKAGE
+revision = sys.argv[6]
+assert revision in (candidate_pair.REVISION, candidate_pair.BATCH_EDIT)
+assert job['revision'] == pin['revision'] == revision
+assert job['packageSha256'] == pin['packageSha256']
+candidate_pair.check_package(revision, pin['packageSha256'], entries)
 assert all(job['files']['app/'+n] == entries[n] for n in install.PACKAGE_FILES)
-assert job['unlinkWorkspace']['archiveSha256'] == replay.digest(workspace) == sys.argv[5]
+ntfs_unlink.verify_workspace(workspace, sys.argv[5], job)
 assert replay.digest(raw) == stats['nativeNtfsSha256']
 report = json.loads(raw.read_bytes())
 assert report == replay.read(out/'result.json')
 install.validate_result(job, stats['desktop'], report)
+assert len(report['tests']) == 19
 assert all(stats[k] is True for k in ('completed', 'shutdownAcknowledged', 'scratchRemoved', 'ntfsComparisonAccepted'))
 assert stats['encryptedDisk']['removed'] and stats['encryptedDisk']['keyDestroyed']
 print(job['revision'], len(report['tests']), 'NTFS tests verified')

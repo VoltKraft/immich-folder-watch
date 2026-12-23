@@ -72,6 +72,7 @@ PEER_REVISIONS = {
     '35097ab0763ca096a4f72f31693caed26507bf6c',
     '6860e9607a6d1a4e52ca5ead4f8699ad35b927c0',
     'e2845a6cfe4b4f342c2170cfa41317ab2933a243',
+    '44fb4fa42b348de1486359c37bc80fbe2d0d8920',
 }
 PEER_TESTS = {
     'peerRootSpelling': ('immich_folder_watch', 'upload_worker::tests::'
@@ -299,11 +300,12 @@ def stage_peer_control(job, qa, files):
         raise ValueError('Different upload peer control or observer.')
 
 
-def stage(job, qa, archive, expected, revision, files):
+def workspace_receipt(archive, expected, revision, job=None):
+    """Verify the original compiler stream and harness bytes, optionally staging them."""
     workspace = runpy.run_path(str(HERE.parent/'workspace.py'))
     sha = digest(archive)
     if sha != expected.removeprefix('sha256:'):
-        raise ValueError('The workspace archive differs from the Actions digest.')
+        raise ValueError('The workspace archive differs from the expected digest.')
     selected = {}
     with ZipFile(archive) as kit:
         manifest = json.loads(kit.read('build.json'))
@@ -323,15 +325,34 @@ def stage(job, qa, archive, expected, revision, files):
             entry = manifest['binaries'][name]
             if entry != dict(rows[name], sha256=entry['sha256']):
                 raise ValueError(f'Unexpected compiler target for {target}.')
-            destination = job/filename
-            with kit.open(name) as source, destination.open('xb') as output:
-                shutil.copyfileobj(source, output)
-            files[destination.name] = digest(destination)
-            if files[destination.name] != entry['sha256']:
+            with kit.open(name) as source:
+                if job is None:
+                    actual = hashlib.file_digest(source, 'sha256').hexdigest()
+                else:
+                    destination = job/filename
+                    with destination.open('xb') as output:
+                        shutil.copyfileobj(source, output)
+                    actual = digest(destination)
+            if actual != entry['sha256']:
                 raise ValueError(f'Unexpected executable hash for {target}.')
             selected[target] = dict(name=name, sha256=entry['sha256'])
         if rows[selected[WORKER_BIN]['name']]['package'] != rows[selected['immich_folder_watch']['name']]['package']:
             raise ValueError('The worker test harness must come from the application package.')
+    return dict(archiveSha256=sha, compilerSha256=manifest['compilerSha256'], harnesses=selected)
+
+
+def verify_workspace(archive, expected, inputs):
+    receipt = workspace_receipt(archive, expected, inputs['revision'])
+    if (any(inputs['unlinkWorkspace'].get(key) != value for key, value in receipt.items())
+            or any(inputs['files'].get(filename) != receipt['harnesses'][target]['sha256']
+                   for target, (_, filename) in HARNESSES.items())):
+        raise ValueError('The staged workspace differs from the original compiler archive.')
+
+
+def stage(job, qa, archive, expected, revision, files):
+    receipt = workspace_receipt(archive, expected, revision, job)
+    for target, (_, filename) in HARNESSES.items():
+        files[filename] = receipt['harnesses'][target]['sha256']
     transfers = HERE/'ntfs_transfers.py'
     scripts = set(SCRIPTS) | set(runpy.run_path(str(transfers))['SCRIPTS'])
     peer = revision in PEER_REVISIONS
@@ -376,7 +397,7 @@ def stage(job, qa, archive, expected, revision, files):
         raise ValueError('Different album history fixture.')
     if peer:
         stage_peer_control(job, qa, files)
-    return dict(archiveSha256=sha, compilerSha256=manifest['compilerSha256'], harnesses=selected,
+    return dict(receipt,
                 alignment54=True, lateLogClaim=True, guardTests=True, profileMediaSha256=files['ntfs_profile_media.py'],
                 transferSha256=files['ntfs_transfers.py'], indexTests=revision not in PRE_INDEX,
                 writerSha256=files['cleanup_open_writer.py'], keepAfterUpload=True, singleScan=True,
