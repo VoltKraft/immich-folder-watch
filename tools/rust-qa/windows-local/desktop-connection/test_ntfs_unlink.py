@@ -946,13 +946,17 @@ class Unlink(unittest.TestCase):
         self.assertIn('c77a5a00379ad3899d7860458a85ad81f07f77d2', trial.PEER_REVISIONS)
         self.assertIn('35097ab0763ca096a4f72f31693caed26507bf6c', trial.PEER_REVISIONS)
         self.assertIn('6860e9607a6d1a4e52ca5ead4f8699ad35b927c0', trial.PEER_REVISIONS)
-        for revision in (candidate_pair.REVISION, candidate_pair.BATCH_EDIT, candidate_pair.PARENT_EDIT):
+        for revision in (candidate_pair.REVISION, candidate_pair.BATCH_EDIT, candidate_pair.PARENT_EDIT,
+                         candidate_pair.CLOSE_EDIT):
             for group in (trial.PEER_REVISIONS, trial.ACTIVE_HISTORY_REVISIONS,
                           trial.WAL_IMPORT_REVISIONS, trial.LARGE_IMPORT_REVISIONS,
                           trial.SAVE_CHANGED_REVISIONS, trial.NTFS_RENAME_REVISIONS,
-                          trial.INDEXED_MOVE_REVISIONS):
+                          trial.INDEXED_MOVE_REVISIONS, trial.REPLACEMENT_REVISIONS,
+                          trial.ACCOUNT_TOMBSTONE_REVISIONS, trial.OFFLINE_EDIT_REVISIONS,
+                          trial.RENAME_CONFLICT_REVISIONS, trial.ALBUM_HISTORY_REVISIONS,
+                          trial.RESTORED_ALBUM_REVISIONS):
                 self.assertIn(revision, group)
-        revision = candidate_pair.PARENT_EDIT
+        revision = candidate_pair.CLOSE_EDIT
         self.assertLessEqual(trial.PEER_REVISIONS, trial.REPLACEMENT_REVISIONS)
         self.assertNotIn(trial.PEER_INPUTS['revision'], trial.PEER_REVISIONS)
         worker = '5'*64

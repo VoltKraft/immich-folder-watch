@@ -16,6 +16,24 @@ separate. Release requires all four packages on one revision and
 the [reconstruction and access evidence](recovery-9694c2ee.md).
 The hosted downloads below are historical.
 
+## Local packages at 43976a04
+
+Exclude this set after the [Linux retry failure](local-43976a04.md#linux-transfer-with-a-lost-response).
+
+The [private builds](local-43976a04.md#build-inputs) use revision
+`43976a0479b5139ecf1fe094486fcd25fff20d47`. The two Windows ZIPs
+matched their respective repeats. Keep the experimental ARM64 build
+separate from native x64 execution. No public delivery is authorized.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Windows x64 ZIP | `c0f1c241786b24a1ed1df83612cae6e5c2ff707b228aee1516398aa20e286c37` |
+| Windows ARM64 ZIP | `b03b9f50538d7e25561b8767972b5a6ce5106514c839912e33bcd41ff40ffffc` |
+| Linux x64 archive | `be285a5c57b1c84283553071e1a00ab90b240aec6c7a178b57a05011f207dad1` |
+| Linux x64 Flatpak | `70e60bb15f75b7641d0a98d92ee799e6cd84f410cf7d5280efb5c7c86d918acb` |
+| Linux ARM64 archive | `ba9bd78eeb3cee169876bb038b786d14f96c7744baa718c1c4787e7032cbe562` |
+| Linux ARM64 Flatpak | `717b978bd117c566e1690037194f64e0cd3025da7c5b21250f284d43c9ee306e` |
+
 ## Local packages at d20952e9
 
 The private manifest binds all eight files to four build records at

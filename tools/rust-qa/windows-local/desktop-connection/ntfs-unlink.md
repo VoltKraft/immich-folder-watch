@@ -9,7 +9,8 @@ compiler job on that same commit against its Actions SHA-256. The
 already includes this ZIP under `extra`. Keep the original artifact ZIP
 intact. Use a new evidence directory.
 
-For the private `d20952e9` build, set
+For the private `43976a04` build, set
+`revision=43976a0479b5139ecf1fe094486fcd25fff20d47`. For `d20952e9`, set
 `revision=d20952e97b6760df008c3c2ed99d5b7e6c6dc17d`. For the
 [44fb4fa4 control](../../../../docs/rust/local-44fb4fa4.md#native-windows-builds),
 set `revision=44fb4fa42b348de1486359c37bc80fbe2d0d8920`. Use the original
@@ -160,7 +161,7 @@ private directories for each case. Earlier receipts omit this group.
 ## First scan with an upload-only child
 
 For packages in `PEER_REVISIONS`, including `0caf8165`, `af03720d`, `c77a5a00`,
-`35097ab0`, `6860e960`, `e2845a6c`, `44fb4fa4` and `d20952e9`,
+`35097ab0`, `6860e960`, `e2845a6c`, `44fb4fa4`, `d20952e9` and `43976a04`,
 keep the earlier six imports and
 run the [one-shot comparison](../../prototype/peer_tombstone.py) on the
 same guest. Set `IFW_NTFS_PEER_CONTROL` before the command above if the
@@ -519,7 +520,8 @@ stats = replay.read(out/'installation.json')
 raw = out/'native-ntfs-unlink.json'
 assert job['trial'] == stats['trial'] == 'ntfs-unlink'
 revision = sys.argv[6]
-assert revision in (candidate_pair.REVISION, candidate_pair.BATCH_EDIT, candidate_pair.PARENT_EDIT)
+assert revision in (candidate_pair.REVISION, candidate_pair.BATCH_EDIT, candidate_pair.PARENT_EDIT,
+                    candidate_pair.CLOSE_EDIT)
 assert job['revision'] == pin['revision'] == revision
 assert job['packageSha256'] == pin['packageSha256']
 candidate_pair.check_package(revision, pin['packageSha256'], entries)

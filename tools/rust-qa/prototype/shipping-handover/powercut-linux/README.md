@@ -24,4 +24,15 @@ Add `--lost-upload-response` to the same command to cut power after the remote s
 
 The host reads the complete multipart request, extracts the original and commits it and its acceptance receipt to separate files before killing QEMU. It withholds the first response. Before the recovered guest starts *any* Rust process, it compares all SQLite rows with the shipping baseline and records the old clock, both media identities and the absence of the new mapping. A retry sends the multipart upload again. The same host peer compares the original bytes and metadata, then returns HTTP 200 with the first asset ID and `status: duplicate`. This models Immich’s created and duplicate upload responses.
 
+The pre-retry comparison opens only a temporary copy of the stopped
+destination database and any WAL, SHM and rollback journal files. The
+observer checks the original file identities, sizes, modification times
+and SHA-256 values before and after copying and again after reading the
+copy. The worker encounters the original index state on cold start.
+Run both guest observers' synthetic checks on the host without an image.
+
+```sh
+python3 -IB tools/rust-qa/prototype/shipping-handover/test_powercut_stopped_family.py
+```
+
 The worker must map the existing asset, advance its clock and create a readable checkpoint. A further worker process must report two unchanged photos and make no new upload request. The final result records both POSTs, one new server asset, its bytes and all other request methods. A destructive request fails the trial.

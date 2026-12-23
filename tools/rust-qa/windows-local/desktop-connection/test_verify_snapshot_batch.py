@@ -242,7 +242,7 @@ class ReplayTests(unittest.TestCase):
             check(pin)
             with self.assertRaisesRegex(ValueError, 'inventory'):
                 check(dict(pin, packageSha256='0'*64))
-        for revision in (pair.STOP_CONTROL, pair.BATCH_EDIT, pair.PARENT_EDIT):
+        for revision in (pair.STOP_CONTROL, pair.BATCH_EDIT, pair.PARENT_EDIT, pair.CLOSE_EDIT):
             with self.assertRaisesRegex(ValueError, 'inventory'):
                 check(dict(revision=revision, packageSha256=pair.PACKAGES[revision][0]))
         with self.assertRaisesRegex(ValueError, 'inventory'):
@@ -268,9 +268,44 @@ class ReplayTests(unittest.TestCase):
         for revision, package in ((pair.PARENT_EDIT, pair.PARENT_PACKAGE), (pair.BATCH_EDIT, '0'*64)):
             with self.assertRaisesRegex(ValueError, 'inventory'):
                 check(revision, package)
+        files.update(observer['PARENT_SOURCES'])
+        check(pair.PARENT_EDIT, pair.PARENT_PACKAGE)
+        for revision, package in ((pair.CLOSE_EDIT, pair.CLOSE_PACKAGE), (pair.PARENT_EDIT, '0'*64),
+                                  (pair.BATCH_EDIT, pair.BATCH_PACKAGE)):
+            with self.assertRaisesRegex(ValueError, 'inventory'):
+                check(revision, package)
         files['session_end_guest.py'] = '0'*64
         with self.assertRaisesRegex(ValueError, 'inventory'):
+            check(pair.PARENT_EDIT, pair.PARENT_PACKAGE)
+        files.update(observer['BATCH_SOURCES'])
+        with self.assertRaisesRegex(ValueError, 'inventory'):
             check(pair.BATCH_EDIT, pair.BATCH_PACKAGE)
+
+    def test_parent_dvd_observers_are_tied_to_the_exact_archive(self):
+        pair = replay.batch.candidate_pair
+        for trial, name, previous in (
+                ('clock-notifications', 'candidate_pair.py', 'f170856660dd8630df3a9a9553d79f5f657cfb71c3bfa3c9474405d92d4df039'),
+                ('device-recovery', 'device_recovery.py', 'e9948604eeef2ffc7c9c82e4454e759370f1e527b517acf93f95bacdd6c26027')):
+            def check(revision, package, selected):
+                pin = dict(revision=revision, packageSha256=package)
+                hashes = {**pair.PACKAGES[revision][1], 'REVISION.txt': '1'*64}
+                staged = {name: replay.digest(install.HERE/name)}
+                if trial == 'device-recovery':
+                    staged['device-compiler.json'] = replay.batch.DEVICE_COMPILERS[revision]
+                observer = {'stage': lambda folder, **kwargs: staged, 'RECEIPT': 'device-compiler.json',
+                            'control_archive': lambda controls: controls/'test.zip'}
+                files = {'app/'+k: hashes[k] for k in install.PACKAGE_FILES}
+                inputs = sealed(dict(pin, trial=trial, files={**files, **staged, name: selected}))
+                with patch.object(install, 'product_observer', return_value=observer):
+                    replay.extra_inventory(inputs, {}, pin, hashes, None)
+            check(pair.PARENT_EDIT, pair.PARENT_PACKAGE, previous)
+            check(pair.CLOSE_EDIT, pair.CLOSE_PACKAGE, replay.digest(install.HERE/name))
+            for revision, package in ((pair.CLOSE_EDIT, pair.CLOSE_PACKAGE), (pair.BATCH_EDIT, pair.BATCH_PACKAGE),
+                                      (pair.PARENT_EDIT, pair.CLOSE_PACKAGE)):
+                with self.subTest(trial=trial, revision=revision), self.assertRaisesRegex(ValueError, 'inventory'):
+                    check(revision, package, previous)
+            with self.assertRaisesRegex(ValueError, 'inventory'):
+                check(pair.PARENT_EDIT, pair.PARENT_PACKAGE, '0'*64)
 
     def test_batch_edit_checks_each_offline_observer_and_retry(self):
         batch = replay.batch

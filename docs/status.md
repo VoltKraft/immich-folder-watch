@@ -11,11 +11,20 @@ uploads disabled. The operator confirmed the local Server 2025 VM and
 planned Microsoft build tools for the trials. Historical grants and
 actual recipient access remain separate.
 
-Exclude `d20952e9`. Two [Windows checkpoint trials](rust/local-d20952e9.md#windows-power-loss)
+Exclude `43976a04`. After a [lost upload response on Linux](rust/local-43976a04.md#linux-transfer-with-a-lost-response),
+the worker refused the incomplete index. Preserve the journal checks
+and test index durability before transfer. The [acknowledged Windows transfer](rust/local-43976a04.md#acknowledged-windows-transfer)
+survived both power cuts with one upload and no repeat. The
+[Linux x64 repeat](rust/local-43976a04.md#linux-x64-reconstruction)
+matched all 12 outputs and 15 review files. The [automated checks](rust/local-43976a04.md#automated-checks)
+include 830 Rust tests and six loopback comparisons. Verify lost
+responses on both native filesystems before relying on recovery.
+
+Exclude `d20952e9`. Three [Windows checkpoint trials](rust/local-d20952e9.md#windows-power-loss)
 failed on the first attempt to read the profile after a second power
 cut. The second guest confirmed a journal refusal with both WAL and
-SHM present. Verify the corrected terminal close before selecting
-new packages. Retain the strict checks for damaged committed frames.
+SHM present. The third found zeroed index headers and recovered both
+mappings on a copy. Retain the strict checks for damaged committed frames.
 The [terminal checkpoint correction](rust/local-d20952e9.md#terminal-checkpoint-correction)
 passed 516 Linux storage and application tests, two bind mount refusals,
 the independent .NET readbacks and the three-generation deletion and

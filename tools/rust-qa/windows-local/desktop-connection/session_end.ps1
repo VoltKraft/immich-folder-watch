@@ -12,6 +12,7 @@ if ($env:COMPUTERNAME -ine 'IFW-DESKTOP-QA' -or $identity.Name -ine 'IFW-DESKTOP
     $Port.PortName -cne 'COM1' -or -not $Port.IsOpen) { throw 'Expected the disposable standard console and job DVD.' }
 $job = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'manifest.json') | ConvertFrom-Json
 $packages = @{
+    '43976a0479b5139ecf1fe094486fcd25fff20d47' = 'c0f1c241786b24a1ed1df83612cae6e5c2ff707b228aee1516398aa20e286c37'
     'd20952e97b6760df008c3c2ed99d5b7e6c6dc17d' = '333ffb91e623265422d34946534995d482ff01358bcd032bce3f90df7fe72a07'
     '44fb4fa42b348de1486359c37bc80fbe2d0d8920' = 'c2061d4441b5baee22e7dd9db5de740e6cee529e69ed0a124e9f672bb660b6cd'
     '98cc6afe2fbe5bb306585a733a246aff424912af' = '39edbfe58b40bff2b64b00c55302cb65ac7ee8798848a81dec6010f038dde3ac'

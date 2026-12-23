@@ -284,6 +284,12 @@ class ExtraSnapshots(unittest.TestCase):
         with patch.object(install.bootstrap, 'ISO_SHA', replay.digest(self.package)):
             self.check_in_place_media_and_replay()
 
+    def test_close_edit_media_and_replay(self):
+        self.assertEqual(ntfs.CLOSE_EDIT, batch.candidate_pair.CLOSE_EDIT)
+        self.pin, self.hashes = archive(self.package, self.receipt, ntfs.CLOSE_EDIT)
+        with patch.object(install.bootstrap, 'ISO_SHA', replay.digest(self.package)):
+            self.check_in_place_media_and_replay()
+
     def test_overlap_batch_checks_originals_timing_and_restart(self):
         worker = self.hashes[ntfs.WORKER]
         data = overlap_receipt(worker)
@@ -427,7 +433,7 @@ class ExtraSnapshots(unittest.TestCase):
         with patch.object(install.runpy, 'run_path', return_value={'stage': stage}):
             inputs = self.prepare(ntfs.MODE, (kit, receipt))
         self.check_ntfs_result(inputs)
-        parent = self.pin['revision'] == ntfs.PARENT_EDIT
+        parent = self.pin['revision'] in (ntfs.PARENT_EDIT, ntfs.CLOSE_EDIT)
         overlap = parent or self.pin['revision'] == ntfs.BATCH_EDIT
         owner = overlap or self.pin['revision'] == ntfs.INCOMPLETE_EDIT
         mapping = owner or self.pin['revision'] == ntfs.MAPPING_EDIT
@@ -461,17 +467,23 @@ class ExtraSnapshots(unittest.TestCase):
                     replay.extra_inventory(old, {}, self.pin, self.hashes, (kit, receipt))
             else:
                 replay.extra_inventory(old, {}, self.pin, self.hashes, (kit, receipt))
+        archived_parent = '51e66438413222df4508688b3f7dfd4afb7d914b2ac804fda0117d935038cc6c'
         for helper, reject in [('14359d70d8150e165084fd8a021386f624197dfaee1b618a558701d0e6bfbca9', queued),
                                ('2941e02cdf0630baa1fdef917dc8b8a42f74c81a69a3d05fa781ea94c56586e2', commit),
                                ('d59da62004fef1d5a94d7eb2a173e373e9f4909ad33ba3d362537989e67bc372', mapping),
                                ('d9baa3198ec5a3d04fed9fa22e01d37d09c3506da8eb6b2128a132f5b6aa85b9', owner),
                                ('4e667804ffbc32de17aa67f47d7191fe5771b6aa0cf0af9353aedf55e8554896', overlap),
                                ('c137be880e51543ab8a94c023a975f2419c6debb1d0e041143ca359b55f0632d', parent),
+                               (archived_parent, True),
                                ('0'*64, True)]:
             old = deepcopy(inputs)
             old['files']['upload_new_in_place.py'] = helper
             manifest = json.dumps(install.manifest(old, old['files']), indent=2) + '\n'
             old['manifestSha256'] = hashlib.sha256(manifest.encode()).hexdigest()
+            if helper == archived_parent and self.pin['revision'] == ntfs.PARENT_EDIT:
+                # The synthetic ZIP is accepted only when pinned as the exact parent package.
+                with patch.object(batch.candidate_pair, 'PARENT_PACKAGE', self.pin['packageSha256']):
+                    replay.extra_inventory(old, {}, self.pin, self.hashes, (kit, receipt))
             if reject:
                 with self.assertRaisesRegex(ValueError, 'inventory'):
                     replay.extra_inventory(old, {}, self.pin, self.hashes, (kit, receipt))
@@ -499,7 +511,7 @@ class ExtraSnapshots(unittest.TestCase):
                       sha256={k: v for k, v in self.hashes.items() if k.endswith('.exe')})
         desktop = dict(fs='NTFS', label='IFWDesktop', user='ifw-ui', administrator=False, session=1,
                        explorer=1, preparationMediumAbsent=True, logonCleanup=True)
-        overlap = self.pin['revision'] in (ntfs.BATCH_EDIT, ntfs.PARENT_EDIT)
+        overlap = self.pin['revision'] in (ntfs.BATCH_EDIT, ntfs.PARENT_EDIT, ntfs.CLOSE_EDIT)
         if overlap or self.pin['revision'] in (ntfs.QUEUED_EDIT, ntfs.COMMIT_EDIT, ntfs.MAPPING_EDIT, ntfs.INCOMPLETE_EDIT):
             with self.assertRaisesRegex(ValueError, 'queued uploadNew'):
                 install.validate_result(inputs, desktop, report)

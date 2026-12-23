@@ -9,7 +9,10 @@ import json
 import os
 from pathlib import Path
 import runpy
+import shutil
+import stat
 import subprocess
+import tempfile
 import threading
 
 PWR = runpy.run_path(str(Path(__file__).with_name('powercut_guest.py')))
@@ -85,11 +88,48 @@ def peer(seed):
             bridge.stdin.close()
 
 
+@contextmanager
+def stopped_family(active):
+    """Observe a stopped copy without letting SQLite rebuild the original WAL index."""
+    def fingerprints(directory):
+        files = {}
+        for suffix in ("", "-wal", "-shm", "-journal"):
+            path = directory / ("sync-state.db" + suffix)
+            try:
+                info = path.lstat()
+            except FileNotFoundError:
+                if not suffix:
+                    raise
+                continue
+            if not stat.S_ISREG(info.st_mode):
+                raise ValueError("Unexpected SQLite family member")
+            files[path.name] = (info.st_dev, info.st_ino, info.st_mtime_ns, info.st_size,
+                                hashlib.sha256(path.read_bytes()).digest())
+        return files
+
+    original = fingerprints(active)
+    with tempfile.TemporaryDirectory(prefix="ifw-before-retry-") as name:
+        copy = Path(name)
+        try:
+            for member in original:
+                shutil.copyfile(active / member, copy / member)
+            copied = fingerprints(copy)
+            if (fingerprints(active) != original or copied.keys() != original.keys()
+                    or any(item[3:] != original[key][3:] or item[:2] == original[key][:2]
+                           for key, item in copied.items())):
+                raise ValueError("Stopped SQLite family changed during copy")
+            yield copy
+        finally:
+            if fingerprints(active) != original:
+                raise ValueError("Stopped SQLite family changed during observation")
+
+
 def trial(context, seed, previous):
     rows, invoke, dest = TRIAL['rows'], TRIAL['invoke'], TRIAL['DEST']
     active = dest/'active'
     # This read precedes any product invocation on the recovered boot.
-    assert rows(active, stopped=True) == seed['before']
+    with stopped_family(active) as copy:
+        assert rows(copy, stopped=True) == seed['before']
     imported = invoke(dest, 'import-legacy', TRIAL['SOURCE'])
     assert imported['alreadyImported'] and imported['importedProfile'] == previous['imported']['importedProfile']
     if context['stage'] == 'cut-accepted':

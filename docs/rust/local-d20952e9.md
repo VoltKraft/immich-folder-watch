@@ -1,6 +1,6 @@
 # Private package checks at d20952e9
 
-Exclude this revision. The Windows worker twice failed to reopen the
+Exclude this revision. The Windows worker failed three times to reopen the
 active profile after [power loss following a checkpoint](#windows-power-loss).
 The following build and test results remain historical.
 
@@ -870,6 +870,16 @@ removal of the scratch area, encrypted disk and key. The failure
 record has SHA-256
 `5e01c9f96f928fb75b30728283f1b410a188f051ef78bb3bb3cf3b6977319459`.
 The sizes alone cannot establish the last committed state.
+
+The third guest reproduced the refusal at the same point with the
+same file sizes. Both index headers matched and contained only zeros.
+The WAL contained whole frames. After the failure the observer copied
+the database and WAL to a separate directory. SQLite found both expected
+mappings there and passed its integrity check. This result identifies
+the missing index state. It does not establish that the product could
+reopen the active profile. The host removed the encrypted disk, key and
+scratch area. The failure record has SHA-256
+`1b627be21b5bcc9ffc9f2f74726dee55153a9b663ab54deaaa8ad0cf78a399d1`.
 
 ### Terminal checkpoint correction
 

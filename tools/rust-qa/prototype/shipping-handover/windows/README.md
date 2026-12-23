@@ -320,9 +320,17 @@ multipart body to the host on a second serial port. A separate serial port
 carries the native observations. The VM has no network adapter. The
 [host peer](accepted_peer.py) parses the modern upload, persists the exact
 bytes and its generated asset ID, and withholds the HTTP reply. The
-supervisor then cuts power. The cold boot reads SQLite before invoking the
-worker and checks the old mapping and account clock against WPF. The host
-peer matches the retransmitted original and returns HTTP 200 with the same
+supervisor then cuts power. Before invoking the worker on the cold
+boot, the observer checks the old mapping and clock against WPF on a
+temporary copy of the stopped database and any WAL, SHM and rollback
+journal files. It compares original identities, lengths, modification
+times and SHA-256 values before copying, after copying and after reading
+the copy. SQLite can rebuild a missing or stale WAL index only on the
+copy. While an upload waits for its response the live read still uses
+the original database. The [host regression tests](../test_powercut_stopped_family.py)
+cover both Windows and Linux observers without a guest.
+
+The host peer matches the retransmitted original and returns HTTP 200 with the same
 asset ID and `duplicate`. Two further native scans must skip both originals.
 This peer models the current-server responses observed separately with the
 [real Immich fixture](../../accepted_upload.py).

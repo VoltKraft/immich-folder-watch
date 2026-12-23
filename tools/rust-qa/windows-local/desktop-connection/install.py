@@ -31,7 +31,7 @@ GIB = 1024**3
 MIB = 1024**2
 DEFAULT_GUEST_RAM_MIB = 2048
 RDP_ADAPTER_MAC = '52:54:00:49:46:57'
-PINNED_OBSERVERS = ('clock-notifications', 'album-names', 'device-recovery', 'no-tray', 'ntfs-unchanged', 'pipe-loss', 'session-end')
+PINNED_OBSERVERS = ('clock-notifications', 'album-names', 'device-recovery', 'no-tray', 'ntfs-unchanged', 'pipe-loss', 'session-end', 'folder-scope')
 PRODUCT_UI = ('screen-reader', 'product-ime', 'product-display', *PINNED_OBSERVERS)
 IME_CAB = 'Microsoft-Windows-LanguageFeatures-Basic-ja-jp-Package~31bf3856ad364e35~amd64~~.cab'
 IME_BYTES = 60_590_466
@@ -124,6 +124,8 @@ def observer_files(job, trial, output, *, contrast=False, compare_albums=False, 
     files = {}
     if trial == 'product-budget':
         return runpy.run_path(str(HERE/'product_budget/observer.py'))['stage'](job)
+    if trial == 'folder-scope':
+        return product_observer(trial)['stage'](job, output)
     if trial in PRODUCT_UI:
         files = product_observer(trial)['stage'](job)
         if trial == 'product-ime':
@@ -379,7 +381,7 @@ def manifest(inputs, files):
                 packageExecutables={n: inputs['files']['app/' + n] for n in PACKAGE_FILES if n.endswith('.exe')},
                 files=files, **{key: inputs[key] for key in
                                 ('checkpointReturn','contrast','portableUpdate','runtimeControl','msiSystemUcrt','firstStartControl','batchControl','clockControl','albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl','hotJournalControl','logTargetControl',
-                                 'photoSha256','consumerSha256','installedProfile','serviceProfileGuards','serviceRdpGuard','wpfRdpGuard','checkUploadNewReplacement','ntfsInputs','unlinkWorkspace','smbWorkspace','etwControllerSha256') if key in inputs})
+                                 'photoSha256','consumerSha256','installedProfile','serviceProfileGuards','serviceRdpGuard','wpfRdpGuard','checkUploadNewReplacement','ntfsInputs','unlinkWorkspace','smbWorkspace','etwControllerSha256','folderSessionSha256') if key in inputs})
 
 
 def read_worker_control(selection, package, receipt_file):
@@ -589,6 +591,10 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         if trial == 'guided-repeat':
             (seed/'repeat-import').touch()
     standard_seed(seed, python)
+    if trial == 'folder-scope':
+        if snapshot_files is not None:
+            raise ValueError('Folder scope requires its own fresh login medium.')
+        folder_session = product_observer(trial)['stage_session'](seed)
     if smb_workspace:
         (seed/'smb-loopback').touch()
     if snapshot_files is None:
@@ -629,6 +635,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
     inputs = dict(revision=receipt['revision'], packageSha256=receipt['packageSha256'], trial=trial,
                   files=files, isoSha256=bootstrap.ISO_SHA, pythonSha256=bootstrap.PYTHON_SHA,
                   nativeImports=imports)
+    if trial == 'folder-scope':
+        inputs['folderSessionSha256'] = folder_session
     if trial == 'clock-notifications':
         inputs['clockControl'] = product_observer(trial)['CONTROL']
     if contrast:
@@ -852,7 +860,7 @@ def launch(root, iso, max_file, drive, trial, disk_options=(), *, hot_space=Fals
         index = args.index('-nic')
         args[index:index + 2] = ['-netdev', 'user,id=ifwrdp,restrict=on',
                                  '-device', f'e1000e,netdev=ifwrdp,mac={RDP_ADAPTER_MAC}']
-    if service_peer or trial in (*FIRST_LAUNCH, 'three-folders', 'real-immich-video', 'album-selection'):
+    if service_peer or trial in (*FIRST_LAUNCH, 'three-folders', 'real-immich-video', 'album-selection', 'folder-scope'):
         rate = ',baudbase=9216000' if trial == 'real-immich-video' else ''
         args.extend(['-chardev', 'socket,id=immich,path=immich.sock,server=on,wait=off',
                      '-device', 'isa-serial,index=2,irq=5,chardev=immich'+rate])

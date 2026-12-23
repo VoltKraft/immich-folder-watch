@@ -24,7 +24,9 @@ try {
     $result=@{editorPid=$app.Id;phase=$mode}
     if ($mode -eq 'prepare'){
         $null=Wait-Label $app @('Stop watching') -Exact
-        $result.initial=(Wait-Label $app @('0 unchanged')).Current.Name
+        $scan=Wait-Scan $app @{uploaded=0;downloaded=0;unchanged=0;pending=0;failed=0}
+        $result.initial=$scan.visible
+        $result.scanHeading=$scan.heading
         Click-Label $app @('Stop watching')
         Require-Idle
         $result.displayed=Show-Source $env:IFW_SCAN_A
@@ -36,7 +38,9 @@ try {
             $result.overviewDiagnosis=(Wait-Label $app @('Sync error') -Exact).Current.Name
             $null=Wait-Label $app @('Reload saved profile') -Exact
         }else{
-            $result.outcome=(Wait-Label $app @('1 uploaded')).Current.Name
+            $scan=Wait-Scan $app @{uploaded=1;downloaded=0;unchanged=0;pending=0;failed=0}
+            $result.outcome=$scan.visible
+            $result.scanHeading=$scan.heading
         }
         Require-Idle
         $result.afterScan=Show-Source $env:IFW_SCAN_A
@@ -46,12 +50,16 @@ try {
         Require-Idle
     }elseif($mode -eq 'scan'){
         Click-Label $app @('Scan once')
-        $result.outcome=(Wait-Label $app @('1 uploaded')).Current.Name
+        $scan=Wait-Scan $app @{uploaded=1;downloaded=0;unchanged=0;pending=0;failed=0}
+        $result.outcome=$scan.visible
+        $result.scanHeading=$scan.heading
         $result.overviewAfterScan=(Wait-Label $app @('Inactive') -Exact).Current.Name
         Require-Idle
     }elseif($mode -eq 'restart'){
         $null=Wait-Label $app @('Stop watching') -Exact
-        $result.outcome=(Wait-Label $app @('1 unchanged')).Current.Name
+        $scan=Wait-Scan $app @{uploaded=0;downloaded=0;unchanged=1;pending=0;failed=0}
+        $result.outcome=$scan.visible
+        $result.scanHeading=$scan.heading
         $result.displayed=Show-Source $env:IFW_SCAN_B
     }elseif($mode -eq 'quit'){
         $heldHandle=$app.Handle

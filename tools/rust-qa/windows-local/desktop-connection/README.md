@@ -751,6 +751,60 @@ post-restart inventories. It reports the invalid-ID permission probe
 separately from original downloads and requires removal of the encrypted
 disk, its key and the guest's temporary directory.
 
+## Folder scope and a manual scan after an external edit
+
+Use the [pinned portable pair](candidate_pair.py), a new private evidence
+directory and the [local Immich fixture](#first-launch-with-a-private-immich-server).
+Run the installer on the host from the repository root.
+
+```sh
+vm=tools/rust-qa/windows-local/desktop-connection
+python3 -B "$vm/install.py" "$windows_iso" "$python_zip" "$windows_package" \
+  "$windows_receipt" "$new_evidence" --trial folder-scope --storage encrypted-local
+```
+
+Connect the peer in a second terminal when the printed scratch directory
+contains `immich.sock`. Keep the output directory under the same evidence
+root so that the peer can check both sealed originals.
+
+```sh
+vm=tools/rust-qa/windows-local/desktop-connection
+python3 -B "$vm/folder_scope_peer.py" "$scratch/immich.sock" \
+  "$new_evidence/external-original.png" "$new_evidence/immich"
+```
+
+This trial needs a fresh login. Only its seed copy of `session.ps1`
+includes the additional dispatch entry. The [observer](folder_scope.py)
+checks the standard script and derived copy against separate SHA-256
+values. The verifier regenerates the copy and compares it with both
+the recorded seed and the file read by the standard account.
+The shared snapshot seed remains unchanged.
+
+On the first profile the [folder observer](../../prototype/windows_folder_default.py)
+posts two root photos to a local fixture. The pre-existing nested photo
+stays local. The editor enables subfolders and uploads a new child photo
+before Quit and another after reopening. On a separate profile the
+[manual scan observer](../../prototype/shipping-handover/windows/README.md#manual-scan-after-an-external-folder-change)
+pauses monitoring and uses the packaged worker to change the source.
+The first scan must fail and reloading must leave the editor idle.
+Neither action may contact Immich. The explicit scan after reload must
+upload only the externally selected original. The peer checks the same
+asset and original bytes again after restart.
+
+After both commands exit successfully, compare the ZIP, original COM1
+report, five COM3 observations, NTFS identities, SQLite mapping, server
+cleanup and normal Windows shutdown. When using `--guest-ram-mib 3072`
+for the installer also pass `--ram 3072` to the verifier.
+
+```sh
+python3 -B "$vm/verify_folder_scope.py" "$new_evidence" "$windows_package" \
+  "$windows_receipt" "$revision"
+```
+
+Use a new guest after a failed observation and retain the original
+evidence. Run `python3 -B tools/rust-qa/windows-local/desktop-connection/test_folder_scope.py`
+for the synthetic checks without a guest or server.
+
 ## Change the selected album of a Windows mirror
 
 Start the portable editor trial on a fresh NTFS guest. Use a new evidence directory.

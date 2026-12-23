@@ -1,5 +1,5 @@
 """Drive the ordinary package on two independently mounted synthetic ext4 disks."""
-from contextlib import closing
+from contextlib import closing, contextmanager
 from http.server import ThreadingHTTPServer
 import hashlib
 import json
@@ -8,8 +8,10 @@ from pathlib import Path
 import shutil
 import signal
 import sqlite3
+import stat
 import subprocess
 import sys
+import tempfile
 import threading
 import traceback
 
@@ -56,6 +58,42 @@ def rows(directory):
         require(conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok", "SQLite integrity")
         tables = ("sync_entries", "sync_account_status", "sync_timestamp_repairs", "owned_albums")
         return {t: [dict(row) for row in conn.execute(f"SELECT rowid, * FROM {t} ORDER BY rowid")] for t in tables}
+
+
+@contextmanager
+def stopped_family(active):
+    """Observe a stopped copy without letting SQLite rebuild the original WAL index."""
+    def fingerprints(directory):
+        files = {}
+        for suffix in ("", "-wal", "-shm", "-journal"):
+            path = directory / ("sync-state.db" + suffix)
+            try:
+                info = path.lstat()
+            except FileNotFoundError:
+                if not suffix:
+                    raise
+                continue
+            if not stat.S_ISREG(info.st_mode):
+                raise ValueError("Unexpected SQLite family member")
+            files[path.name] = (info.st_dev, info.st_ino, info.st_mtime_ns, info.st_size,
+                                hashlib.sha256(path.read_bytes()).digest())
+        return files
+
+    original = fingerprints(active)
+    with tempfile.TemporaryDirectory(prefix="ifw-before-retry-") as name:
+        copy = Path(name)
+        try:
+            for member in original:
+                shutil.copyfile(active / member, copy / member)
+            copied = fingerprints(copy)
+            if (fingerprints(active) != original or copied.keys() != original.keys()
+                    or any(item[3:] != original[key][3:] or item[:2] == original[key][:2]
+                           for key, item in copied.items())):
+                raise ValueError("Stopped SQLite family changed during copy")
+            yield copy
+        finally:
+            if fingerprints(active) != original:
+                raise ValueError("Stopped SQLite family changed during observation")
 
 
 def identity(path):
@@ -108,9 +146,10 @@ def main(stage):
         require(json.loads(record.read_text()) == receipt, "Stored acknowledgement at " + str(record))
     interrupted = cfg.get("lostUploadResponse", False)
     if interrupted and stage == "recover":
-        before = rows(ACTIVE)
-        require(before == cfg["before"] and sha(ACTIVE / "config.yaml") == cfg["source"]["config.yaml"]
-                and identity(new) == recorded["transfer"]["baseline"]["new"], "Pre-retry database, clock and source file")
+        with stopped_family(ACTIVE) as copied:
+            before = rows(copied)
+            require(before == cfg["before"] and sha(ACTIVE / "config.yaml") == cfg["source"]["config.yaml"]
+                    and identity(new) == recorded["transfer"]["baseline"]["new"], "Pre-retry database, clock and source file")
         emit("beforeRetry", dict(rows=before, old=identity(old), new=identity(new), configSha256=sha(ACTIVE / "config.yaml")))
     repeat, = worker("import-legacy", SOURCE)
     require(repeat == dict(importedProfile=receipt, alreadyImported=True), "Idempotent handover")

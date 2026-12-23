@@ -112,6 +112,16 @@ def extra_inventory(inputs, child, pin, hashes, ntfs_inputs, controls=install.RE
             params['revision'] = pin['revision']
         with tempfile.TemporaryDirectory() as tmp:
             expected.update(install.product_observer(trial)['stage'](Path(tmp), **params))
+        # Only the original d20952e9 DVD used these archived observers with this pair.
+        previous = {'clock-notifications': ('candidate_pair.py',
+                    'f170856660dd8630df3a9a9553d79f5f657cfb71c3bfa3c9474405d92d4df039'),
+                    'device-recovery': ('device_recovery.py',
+                    'e9948604eeef2ffc7c9c82e4454e759370f1e527b517acf93f95bacdd6c26027')}
+        pair = batch.candidate_pair
+        if trial in previous and pin['revision'] == pair.PARENT_EDIT and pin['packageSha256'] == pair.PARENT_PACKAGE:
+            name, archived = previous[trial]
+            if inputs['files'].get(name) == archived:
+                expected[name] = archived
         observer = {}
     elif trial == batch.ntfs.MODE:
         receipt, files = batch.ntfs_inventory(ntfs_inputs, pin, hashes)
@@ -135,7 +145,10 @@ def extra_inventory(inputs, child, pin, hashes, ntfs_inputs, controls=install.RE
         mapping = 'd9baa3198ec5a3d04fed9fa22e01d37d09c3506da8eb6b2128a132f5b6aa85b9'
         incomplete = '4e667804ffbc32de17aa67f47d7191fe5771b6aa0cf0af9353aedf55e8554896'
         overlap = 'c137be880e51543ab8a94c023a975f2419c6debb1d0e041143ca359b55f0632d'
-        allowed = {batch.ntfs.PARENT_EDIT: (), batch.ntfs.BATCH_EDIT: (overlap,),
+        parent = '51e66438413222df4508688b3f7dfd4afb7d914b2ac804fda0117d935038cc6c'
+        allowed = {batch.ntfs.CLOSE_EDIT: (),
+                   batch.ntfs.PARENT_EDIT: (parent,) if pin['packageSha256'] == batch.candidate_pair.PARENT_PACKAGE else (),
+                   batch.ntfs.BATCH_EDIT: (overlap,),
                    batch.ntfs.INCOMPLETE_EDIT: (incomplete, overlap),
                    batch.ntfs.MAPPING_EDIT: (mapping, incomplete, overlap),
                    batch.ntfs.COMMIT_EDIT: (commit, mapping, incomplete, overlap),

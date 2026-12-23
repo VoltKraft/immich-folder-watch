@@ -1,6 +1,7 @@
 # Private package trials on December 22, 2026
 
-The [current private record](local-d20952e9.md) follows the
+The [current private record](local-43976a04.md) follows the
+[Windows checkpoint failure](local-d20952e9.md#windows-power-loss),
 [subfolder and import failures](local-2017a1af.md),
 [mount alias and Save failures](local-44fb4fa4.md#two-local-regressions) and
 [overlapping batch failures](local-98cc6afe.md#overlapping-batch-failures).
