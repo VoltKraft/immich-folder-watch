@@ -28,6 +28,46 @@ CASES = ("in-place", "atomic", "previous", "live", "unchanged", "new-time")
 STAMP = 1700000001
 
 
+def replace_on_ntfs(other, path):
+    """Replace the open, delete-shared target in one rename on Server 2025."""
+    import ctypes as c
+    from ctypes import wintypes as w
+
+    class Rename(c.Structure):
+        _fields_ = [("flags", w.DWORD), ("parent", w.HANDLE),
+                    ("length", w.DWORD), ("first", w.WCHAR)]
+
+    kernel = c.WinDLL("kernel32", use_last_error=True)
+    open_file = kernel.CreateFileW
+    open_file.argtypes = [w.LPCWSTR, w.DWORD, w.DWORD, w.LPVOID, w.DWORD, w.DWORD, w.HANDLE]
+    open_file.restype = w.HANDLE
+    set_info = kernel.SetFileInformationByHandle
+    set_info.argtypes = [w.HANDLE, c.c_int, w.LPVOID, w.DWORD]
+    set_info.restype = w.BOOL
+    close = kernel.CloseHandle
+    close.argtypes = [w.HANDLE]
+    close.restype = w.BOOL
+
+    # FileRenameInfoEx counts the UTF-16 bytes excluding the trailing NUL.
+    encoded = str(path.absolute()).encode("utf-16le")
+    size = max(c.sizeof(Rename), Rename.first.offset + len(encoded) + c.sizeof(w.WCHAR))
+    raw = c.create_string_buffer(size)
+    header = Rename.from_buffer(raw)
+    header.flags = 0x1 | 0x2  # REPLACE_IF_EXISTS | POSIX_SEMANTICS
+    header.length = len(encoded)
+    c.memmove(c.addressof(raw) + Rename.first.offset, encoded, len(encoded))
+    # DELETE, SHARE_ALL, OPEN_EXISTING, OPEN_REPARSE_POINT
+    handle = open_file(str(other), 0x10000, 7, None, 3, 0x00200000, None)
+    if handle == w.HANDLE(-1).value:
+        raise c.WinError(c.get_last_error())
+    try:
+        if not set_info(handle, 22, raw, size):
+            raise c.WinError(c.get_last_error())
+    finally:
+        if not close(handle):
+            raise c.WinError(c.get_last_error())
+
+
 class CommitPeer(watch.UploadPeer):
     def respond(self, code, data):
         if code == 201 and data["id"] == digest(b"sent"):
@@ -68,7 +108,12 @@ def block_commit(area, path, peer, proc, case):
         if case == "atomic":
             other = area / "replacement.jpg"
             write(other, b"edit", STAMP)
-            other.replace(path)
+            donor = other.stat()
+            if os.name == "nt":
+                replace_on_ntfs(other, path)
+            else:
+                other.replace(path)
+            assert os.path.samestat(donor, path.stat()) and not other.exists()
         elif case != "unchanged":
             write(path, b"edit", STAMP + int(case == "new-time"))
         after = path.stat()

@@ -11,17 +11,21 @@ uploads disabled. The operator confirmed the local Server 2025 VM and
 planned Microsoft build tools for the trials. Historical grants and
 actual recipient access remain separate.
 
-The [44fb4fa4 record](rust/local-44fb4fa4.md) tracks the new package
-comparisons. CI and all 27 local regression steps passed. The Linux
+Exclude [44fb4fa4](rust/local-44fb4fa4.md#two-local-regressions).
+The worker removed an original through a second mount despite the
+retention setting and replaced settings after an unsupported database
+change. Verify both fixes before repeating package acceptance.
+
+At that revision CI and all 27 local regression steps passed. The Linux
 x64 worker sent 18 requests for 18 originals in the 12 overlap cases.
 The offline repeat matched 12 outputs and 15 review files. The 80
 worker, 24 recovery, 12 mapping and 63 schema cases passed.
 The first 35 GNOME steps passed, including a fresh tray and chooser
 trial after a cache cleanup failure. Another 55 GNOME cases passed.
 With a separate test UID the worker verified all 257 Immich originals
-including the trashed photo. Live menu refresh needs a guest
-because the host could not register an export watch. The fresh Shell
-control passed. The migration replay passed 99 worker and 16 desktop
+including the trashed photo. The host could not register an export
+watch. The fresh Shell control and [three Fedora guests](rust/local-44fb4fa4.md#installed-menu-and-login)
+passed. The migration replay passed 99 worker and 16 desktop
 checks plus 24 historical controls. The signed .NET handover and the
 installed Flatpak update passed.
 
@@ -39,13 +43,19 @@ The [stricter batch check](rust/local-44fb4fa4.md#linux-upload-batches)
 passed on the Rust package. A paired repeat failed in the shipping
 reference when it sent the same file twice.
 
-Both local Windows ZIPs matched on repetition. All 63 snapshot tests
+Both local Windows ZIPs matched on repetition. A
+[disconnected x64 rebuild](rust/local-44fb4fa4.md#disconnected-windows-x64-reconstruction)
+reproduced the complete portable ZIP. All 63 snapshot tests
 and eight session tests passed on the host. The Windows reader also
 checks the full batch report and eight additional script inventories.
 The two [Linux CodeQL findings](rust/acceptance.md#linux-digest-proxy-findings)
-remain open. The [Windows x64 upgrade](rust/local-44fb4fa4.md#windows-x64-installer-trials)
-from 0.2.2526 passed. The installed Flatpak passed both rollbacks.
-Complete remaining migration and desktop checks on the same binaries.
+remain open. The [Windows x64 upgrades](rust/local-44fb4fa4.md#windows-x64-installer-trials)
+from 0.2.2526 and 0.1.4 passed. The installed Flatpak passed both
+rollbacks and all [11 Xwayland resource limits](rust/local-44fb4fa4.md#installed-xwayland-comparison).
+All [19 NTFS tests and three SMB cases](rust/local-44fb4fa4.md#windows-x64-file-identity-and-recovery)
+passed on separate Windows x64 guests with the local compiler archive.
+The [Windows desktop batch](rust/local-44fb4fa4.md#interrupted-windows-desktop-batch)
+stopped at the fifteenth case after the observer failed to replace an open file.
 
 Exclude [98cc6afe](rust/local-98cc6afe.md#overlapping-batch-failures).
 In 12 cases the Linux worker issued 30 requests for 18 originals.

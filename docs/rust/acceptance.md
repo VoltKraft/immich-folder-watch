@@ -24,7 +24,8 @@ measurements, native guest trials and the release matrix remain open.
 
 ## Local checks at 44fb4fa4
 
-The [product record](local-44fb4fa4.md) tracks the new private builds.
+The [alias and Save regressions](local-44fb4fa4.md#two-local-regressions)
+exclude this revision. Preserve these private builds as controls.
 The [12 batch cases](../../tools/rust-qa/prototype/upload_batch_overlap.py)
 add a shared-directory and nested-folder check to PAR-03. Require
 one POST for each admitted original and the same mapping after restart.
@@ -38,9 +39,9 @@ criteria. Keep each criterion open pending its remaining checks.
 
 | Criteria | Observed on this revision | Remaining evidence |
 | --- | --- | --- |
-| RI-AC02 and RI-AC08 | [Windows x64 upgrade](local-44fb4fa4.md#windows-x64-installer-trials) from 0.2.2526 and Linux x64 update with rollback | Complete installed migration, failure recovery and remaining x64 lifecycle checks |
-| RI-AC03 and RI-AC04 | [Linux migration](local-44fb4fa4.md#historical-migration), 18 originals in 18 overlap requests and [conflicting deletion choices](local-44fb4fa4.md#conflicting-choices-about-deleting-the-original) | Exercise NTFS history and file identity with the original worker and review the [post-upload limitation](local-44fb4fa4.md#edits-after-a-successful-upload) |
-| RI-AC05 to RI-AC07 | [GNOME](local-44fb4fa4.md#gnome-desktop) activation, device recovery, portal and Job Notebook trials | Guest login and live menu refresh, Windows desktop trials and both resource comparisons |
+| RI-AC02 and RI-AC08 | [Windows x64 upgrades](local-44fb4fa4.md#windows-x64-installer-trials) from 0.2.2526 and 0.1.4 and Linux x64 update with rollback | Complete installed migration, failure recovery and remaining x64 lifecycle checks |
+| RI-AC03 and RI-AC04 | [Linux migration](local-44fb4fa4.md#historical-migration), 18 originals in 18 overlap requests, [conflicting deletion choices](local-44fb4fa4.md#conflicting-choices-about-deleting-the-original) and [NTFS and SMB recovery](local-44fb4fa4.md#windows-x64-file-identity-and-recovery) | Repeat pending upload edits and batches on NTFS and review the [post-upload limitation](local-44fb4fa4.md#edits-after-a-successful-upload) |
+| RI-AC05 to RI-AC07 | [GNOME](local-44fb4fa4.md#gnome-desktop) activation, device recovery, portal and Job Notebook trials, [Fedora menu and login](local-44fb4fa4.md#installed-menu-and-login) and [11 Xwayland limits](local-44fb4fa4.md#installed-xwayland-comparison) | Repeat the [interrupted Windows batch](local-44fb4fa4.md#interrupted-windows-desktop-batch) and Windows resource comparison |
 | RI-AC09 and RI-AC10 | [Four notice inventories](local-44fb4fa4.md#four-target-notice-review) and separate compiled object comparisons | Resolve the outstanding license, delivery, independent recipient, CodeQL and final review items |
 
 ## Local checks at 98cc6afe

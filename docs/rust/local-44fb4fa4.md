@@ -1,9 +1,12 @@
 # Private package checks at 44fb4fa4
 
+Exclude this revision after the [two local regressions](#two-local-regressions).
+Keep all successful results below as historical controls.
+
 The [product revision](https://github.com/VoltKraft/immich-folder-watch/commit/44fb4fa42b348de1486359c37bc80fbe2d0d8920)
 counts each eligible upload path once. The [failed control](local-98cc6afe.md#overlapping-batch-failures)
-sent 30 requests for 18 originals. A source that retains its files
-prevents an overlapping inbox from removing them. The journal tracks
+sent 30 requests for 18 originals. With matching absolute paths a
+retaining source prevented removal by an overlapping inbox. The journal tracks
 edits against the previously committed row even when a nested source
 owns it. The on-disk format has not changed.
 
@@ -61,6 +64,13 @@ and [native feasibility](https://github.com/VoltKraft/immich-folder-watch/action
 The [CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51215656233)
 failed with the same two Linux findings. Both reports matched all 252
 source files and completed 40 queries each. Windows had no findings.
+
+The [NTFS replay update](https://github.com/VoltKraft/immich-folder-watch/commit/181525a19d0671861697a6a27bd0d48c9f70e918)
+passed [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51226453569)
+and [native feasibility](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51226442978).
+The [CodeQL gate](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51226453543)
+again failed on both Linux Digest proxy findings. Windows had none.
+Each analysis covered 252 verified source hashes and 40 queries.
 
 All 27 local regression steps passed. The 817 Rust checks comprise 331
 library tests, 261 application tests, 134 desktop tests, 78 filesystem
@@ -328,8 +338,35 @@ report has SHA-256
 `86f943db69c4b692d06858965ec63b5bd52bca22eccc67f8c5369676d8fcf2ec`.
 It does not measure resource use.
 
+#### Installed Xwayland comparison
+
+After both installer guests shut down, the signed 3.0.4 Avalonia
+Flatpak and the Rust Flatpak each completed three trials on the same
+private Xwayland display. All 11 decisions were within the measured
+limits. The comparison covered the two applications on Xwayland.
+Keep native Wayland behavior and Windows performance separate.
+
+| Metric | Rust | Limit |
+| --- | ---: | ---: |
+| Startup (ms) | 313.172 | 1,196.005 |
+| Visible CPU (% of one core) | 0.133 | 2.466 |
+| Hidden CPU (% of one core) | 0.133 | 2.466 |
+| Visible median RSS (MiB) | 140.227 | 251.828 |
+| Hidden median RSS (MiB) | 140.230 | 253.361 |
+| Visible damage rectangles per second | 0 | 0.067 |
+| Hidden damage rectangles per second | 0 | 0.067 |
+| Visible render passes per second | 0 | 0.067 |
+| Hidden render passes per second | 0 | 0.067 |
+| Close during scan, p95 (ms) | 7.966 | 18.884 |
+| Show during scan, p95 (ms) | 8.803 | 19.784 |
+
+All retained evidence hashes matched. The comparison report has
+SHA-256 `2a7b64f5a346f610bb715e38d76c40e8b113c2755cad32a0b6bf188e82fd4b30`.
+
+#### Installed menu and login
+
 The running GNOME Shell could not register an export watch for the
-installed Flatpak (inotify error 28). Live menu refresh remains open.
+installed Flatpak (inotify error 28).
 The [fresh Shell control](../../tools/rust-qa/prototype/flatpak/README.md#open-the-installed-app-from-the-gnome-grid-and-repair-it)
 passed. The profile survived uninstall. The result SHA-256 is
 `50881990fd7d3ef109b13f70842b9f014b0d8f47a6e3816a8b166015447df237`.
@@ -337,7 +374,7 @@ passed. The profile survived uninstall. The result SHA-256 is
 The [Fedora menu](../../tools/rust-qa/prototype/flatpak/menu-guest/README.md#private-x64-packages)
 and both [login variants](../../tools/rust-qa/prototype/flatpak/login-guest/README.md#private-x64-packages)
 passed preparation. The login and held-upload checks covered 28 and
-33 files. Boot and session observations remain open. The host passed
+33 files. The host passed
 39 login, 22 logout, two private menu, nine mount and 14 performance
 observer tests.
 
@@ -346,6 +383,27 @@ observer tests.
 | Menu | `937b22e4a0a345d44deaffecfa7401e2a879135ce884ffd77ac412758cc7e541` |
 | Login | `3291bfcf213189da65095f2eec1c6bda465a2a1e25be022d6c25214d013d18ac` |
 | Logout while uploading | `409a9861ed2ff479a64556226563e485db0c719ac9982c034c3cc4d4ecdf973f` |
+
+All three isolated Fedora 45 guests passed their host checks. The
+live Shell observed installation, repair and removal. The private
+profile remained after removal. Both the menu test and the separate
+automatic login test recorded one upload and two original readbacks.
+The third guest logged out during the held upload. It saved the first
+mapping and retained the late arrival in the pending journal. The
+third session sent the late file once. The repeated scan sent nothing.
+
+| Private verification | SHA-256 |
+| --- | --- |
+| Live menu | `50f440069193b406144d69554b0a4b123385c3165e8f404354dfb03e0d55b298` |
+| Login | `55abc96499f2cea9925be9e07f907f633474153deb78b3b488190878a5e1d674` |
+| Logout while uploading | `f90b7c6766cc037cbed3a4a1380a2f44a8e48d33e03a812ef5539f1185cdd0cb` |
+
+In a separate offline Ubuntu x64 guest the ext4 comparison recorded
+two distinct mount IDs. Both initial downloads completed. The cold
+scan and restart recorded no transfers or remote mutations. The
+observer detached the loop device and removed the temporary image.
+The host receipt SHA-256 is
+`a4f564bc9e244b73002848200178f9176deb3e58ffe0012e027299c5a521ec83`.
 
 ## Experimental Linux ARM64 package
 
@@ -482,6 +540,34 @@ The three additional imports belong to the separate diagnostic.
 | Diagnostic builder | `415798d5b7b6a95cee5510e3444b9f4adeb585ee031f88be65cad2f8326b6961` |
 | Repeated comparison | `7d636e3b7402e8e36bac3a4b5d727e846cefd7a6890ba6785c33b70e44f66cfe` |
 
+### Disconnected Windows x64 reconstruction
+
+A fresh local copy of the one-commit project reconstructed the
+regular source TAR from 486 inputs and 14 changes. The separate
+[source check](windows-project-recovery.md#verify-the-microsoft-and-wix-inputs)
+compared eight Windows import libraries and the six WiX control files
+with the relevant inputs and 3,733 project paths.
+
+The [application rebuild](windows-project-recovery.md#rebuild-two-windows-x64-applications)
+used Python 3.15.3 in place of 3.13 and the original absolute build
+directory inside an empty temporary filesystem. The compiler received
+the early project, regular TAR, Linux host tools and two GNU LLVM
+archives. The separate [assembly](recipient-outputs.md#reassemble-windows-x64-on-linux)
+used the new pair and MSVC target metadata. Only loopback was available.
+
+Both programs, their compiler records, the two relink checks,
+11 ZIP members and 1,649 nested entries matched. Both assemblies
+reproduced the complete ZIP digest `c2061d44…`. The starter receipt
+was reconstructed. This comparison used local tools and source copies.
+The independent download, native receipt and recipient checks remain open.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Microsoft and WiX source comparison | `5b7f904047e1934da72fae8bd185fbc384e9b349f8fa0c0fdfd0fce246b4194d` |
+| Reconstructed inventory | `4ef36dcaea939d063c657c4e6c1de01f98f7672c1f95a3951cb3d02edb6b7471` |
+| Full comparison | `c99dac616b234bf486bb1628d9c51d08870cc0b549abedb1f43221757fdbf4ff` |
+| Verified file list | `0831710c2ce607c6b50ee0ede69f3710b7fcab3ad07601f24db396a1c2b77c32` |
+
 ## Installer and Notebook controls
 
 In the [earlier Notebook comparison](local-0e273981.md#native-installer-exports-and-failed-notebook-comparison)
@@ -560,6 +646,17 @@ removal of the temporary encrypted disk and destruction of its key.
 The verifier wrote `verified.json` with SHA-256
 `ff2de7c3d1bcd1c8da258aa8324354a94398e938aa773c00954b24400cec0aa5`.
 
+The separate trial from the original standalone `0.1.4` package
+also passed on a new offline VM. Both trials used 3,072 MiB and
+two virtual CPUs. The seven installer return codes agreed. In each
+trial the history grew from one to two to three rows. The configuration
+digest, database identity, three originals, rows and clocks matched
+between restart and uninstall. Both guests shut down normally without
+an observer retry. The second verification record has SHA-256
+`50c726df3c8f768a8c87889ed4a164cc151c8739c8f811ff27fce8d12e7d4f11`.
+These trials use private installers. Migration from the shipping WPF
+product remains separate.
+
 ### Local NTFS and SMB preparation
 
 The [native NTFS test selection](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md)
@@ -578,4 +675,81 @@ The offline workspace medium passed the Joliet readback and source
 checks covering 181 registry packages, the separate hyper-util source
 and 43 test targets. Its SHA-256 is
 `1a1859c71eddda743bf9ed8b8a535c47e3ca0f92fce9a1d5fea5f0518c8f05e9`.
-Compilation and native NTFS and SMB execution remain open.
+
+On the offline Server 2025 x64 guest the standard account compiled
+43 MSVC test programs and the separate release snapshot reader. The
+guest used two virtual CPUs and 4,096 MiB. The host matched both
+exported files to the console digests, verified the compiler stream,
+checked the selected NTFS and SMB executables and repeated both
+staging checks. The guest shut down normally. The temporary disk and
+key were removed. The local compiler did not run the test programs.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Workspace ZIP | `a68d8cd6f8003d26b012ad9781a837327e11244214929b6f15fbb7b9ce6df034` |
+| Guest receipt | `284675fac17a11e80ca582fd298173087245be41ce3fb26d53a1ecedd5b08f3f` |
+| Host compiler verification | `7ff7dc2896a5153a3f8e5668c1ec3b7a2dc14a3029c137006aa8d06c19433573` |
+| Host staging verification | `79099bcb2013f5e4c3f38b04bc70e33d72242b89399dadf2ff6b7f900c8e83aa` |
+
+### Windows x64 file identity and recovery
+
+The fresh 4,096 MiB NTFS guest passed all 19 selected tests.
+The [replay](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md)
+checked the recorded files against the original x64 ZIP, workspace,
+compiler stream and three test executables. The serial report matched
+the saved result. The ordinary worker completed eight transfer cases
+including the download clock and an open writer during cleanup.
+The album trials included a surviving link, replacement, immediate
+and delayed moves and cancellation of deletion on the first and last
+file. Both large imports preserved their donors and histories.
+The database and snapshot each occupied 134,397,952 bytes for both
+the ordinary and WAL imports.
+
+The [separate UNC trial](../../tools/rust-qa/windows-local/desktop-connection/README.md#exercise-a-private-unc-share-on-the-fresh-windows-guest)
+used 2,048 MiB. The first open succeeded. The server observed one
+connection for the temporary share and the client reported that
+connection encrypted with SMB 3.1.1 on IPv6 loopback. The session-wide
+`sessionEncrypted` flag was false. The handle, settings refusal and
+legacy backup recovery trials passed. The controller removed the
+share, backing directory and test adapter. Both guests shut down
+normally and the host verified removal of both encrypted disks and keys.
+
+| Private result | SHA-256 |
+| --- | --- |
+| NTFS serial report | `05382c7d08edbe66a59ad25500425a7016aa7b521da698e9653c9e07a8b2ef22` |
+| NTFS result | `b901e0f53f00e57229f975a7e8d8d4de3ff4c01f053ba40fea631fe84fdaa882` |
+| NTFS guest record | `1676f0528e4a1b840658f846b182ee156fb9f64800b204e0b2955fb656da780b` |
+| SMB result | `3bd8d231cdf9611dfa3128f56f18db4237d4134970951b3a6727d96834510c8e` |
+| SMB guest record | `df551221324ce1adbbb756c5ece284fe9630a9b60d24b36cf4e03b7744811bea` |
+
+### Interrupted Windows desktop batch
+
+The first 14 of 22 guests passed their individual checks. An independent
+readback matched all 116 additional observer inputs. The host rejected
+the incomplete batch. The fifteenth guest's [commit observer](../../tools/rust-qa/prototype/upload_new_commit_edits.py)
+could not replace the open file with Python's ordinary rename on NTFS.
+WinError 5 occurred before the edit. The guest shut down normally.
+Keep the native report `5bc0b74c6469082951dd4d5ef2ef30a4e41e5f6c2c8c01eaf83e548df80c7296`
+with the observer at `181525a1`.
+
+The revised observer uses a single NTFS rename with POSIX replacement
+semantics. It compares the replacement's identity while holding the
+SQLite reader. All six Linux cases passed with periodic scans and with
+native watches. The 63 host snapshot tests and eight session checks
+passed. The Windows comparison still needs a fresh guest.
+
+## Two local regressions
+
+An independent review found a missing retention check for two bind
+mounts of the same directory. The Linux x64 package removed the shared
+photo in all six mixed-choice trials. In three it also reported that
+the second configured path had disappeared. The two independent
+directories with identically named photos behaved as expected.
+
+In another comparison the packaged worker accepted a draft before a
+change to the database schema. Saving the draft changed the retry
+count from five to seven before reporting an error in nine trials.
+It reported success with an unexpected table in three more trials.
+The cases covered rollback journals, closed WAL and committed records
+in a WAL. The private result SHA-256 is
+`2aa7a5ac533c6fadce8cb98b6b0d58c6c246c99aaf5af16255cfc3c7ed43ea1b`.

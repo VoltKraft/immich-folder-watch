@@ -2078,6 +2078,10 @@ and the interrupted remapping separate from normal Stop.
 At `38ed921d` require `commitEdits` as well. The
 [commit observer](../../prototype/upload_new_commit_edits.py)
 holds a read transaction until SQLite journals the previous pages.
+Use the [retained file comparison](../../instance/cross-session/retained-rename/README.md)
+for the NTFS rename behavior. Replace the open target in one
+`FileRenameInfoEx` call with replacement and POSIX semantics.
+Check the donor identity before releasing the SQLite reader.
 Use one native watch per test. The host checks both file IDs,
 timestamps and digests before accepting the report. Only replacement
 changes the file ID. Only the new-time control changes the mtime.
