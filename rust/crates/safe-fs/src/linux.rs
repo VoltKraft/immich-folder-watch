@@ -651,6 +651,21 @@ impl Directory {
         self.0.file.sync_all()
     }
 
+    /// Flush the filesystem containing this directory, including dirty shared
+    /// mappings. Unlike sync_entries this can wait for unrelated writes on the
+    /// same filesystem. Use only when opening a file would disturb live locks.
+    pub fn sync_filesystem(&self) -> io::Result<()> {
+        unsafe extern "C" {
+            fn syncfs(fd: c_int) -> c_int;
+        }
+        // SAFETY: Linux syncfs borrows the live directory descriptor for the
+        // synchronous call. It does not retain the fd or access Rust memory.
+        if unsafe { syncfs(self.0.file.as_raw_fd()) } != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(())
+    }
+
     /// Observe this pinned directory for comparison within a protected namespace.
     pub fn directory_identity(&self) -> io::Result<FileIdentity> {
         Ok(info(&self.0.file)?.identity)

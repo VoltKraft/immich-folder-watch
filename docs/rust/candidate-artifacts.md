@@ -22,7 +22,8 @@ Exclude this set after the [Linux retry failure](local-43976a04.md#linux-transfe
 
 The [private builds](local-43976a04.md#build-inputs) use revision
 `43976a0479b5139ecf1fe094486fcd25fff20d47`. The two Windows ZIPs
-matched their respective repeats. Keep the experimental ARM64 build
+matched their respective repeats. The team withdrew the [prepared MSI inputs](local-43976a04.md#windows-preparation)
+after finding an outdated source digest. Keep the experimental ARM64 build
 separate from native x64 execution. No public delivery is authorized.
 
 | Private artifact | SHA-256 |

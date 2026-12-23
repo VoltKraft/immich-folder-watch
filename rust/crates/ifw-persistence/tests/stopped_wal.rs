@@ -257,6 +257,89 @@ fn running_wal(p: &Profile, journal: SourceJournal) -> ProfileStorage<StorageWor
     storage.start().unwrap()
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn private_start_refuses_an_aliased_or_replaced_wal_pair() {
+    for (name, alias) in [
+        (SIBLINGS[3], true),
+        (SIBLINGS[3], false),
+        (SIBLINGS[2], false),
+    ] {
+        let p = Profile::new();
+        let lease = PrivateProfileWriter::acquire(&p.profile()).unwrap();
+        let (original, _) =
+            ActiveConfigFile::open(lease.directory(), LegacyTextProfile::IcuUnicode15_1).unwrap();
+        let (_, storage) = lease
+            .initialize_storage(
+                &original,
+                SourceJournal::QuiescentWal,
+                &p.backups(),
+                16,
+                PROFILE_ID,
+            )
+            .unwrap();
+        let other = p.0.join("original");
+        let source = p.profile().join(name);
+        if alias {
+            fs::hard_link(&source, &other).unwrap();
+        } else {
+            fs::rename(&source, &other).unwrap();
+            fs::copy(&other, &source).unwrap();
+        }
+        assert!(storage.start().is_err(), "{name}, alias {alias}");
+        assert!(other.is_file());
+        PrivateProfileWriter::acquire(&p.profile()).unwrap();
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn index_lock_held(p: &Profile) -> bool {
+    let path = p.profile().join(SIBLINGS[3]).canonicalize().unwrap();
+    fs::read_dir("/proc/self/fd").unwrap().flatten().any(|fd| {
+        fs::read_link(fd.path()).as_ref().ok() == Some(&path)
+            && fs::read_to_string(Path::new("/proc/self/fdinfo").join(fd.file_name())).is_ok_and(
+                |info| {
+                    info.lines().any(|line| {
+                        line.starts_with("lock:")
+                            && line.contains("POSIX")
+                            && line.contains("READ")
+                            && line.ends_with(" 128 128")
+                    })
+                },
+            )
+    })
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn flushing_the_index_keeps_sqlites_shared_dead_man_lock_until_close() {
+    // Opening and then closing the SHM in this process would itself release
+    // SQLite's POSIX locks. Inspect the existing descriptors through procfs.
+    let p = Profile::new();
+    assert!(!p.profile().join(SIBLINGS[3]).try_exists().unwrap());
+    let worker = running_wal(&p, SourceJournal::QuiescentWal);
+    assert!(index_lock_held(&p));
+    let stopped = worker.quiesce().unwrap();
+    assert!(index_lock_held(&p));
+    drop(stopped);
+    assert!(!index_lock_held(&p));
+}
+
+#[test]
+fn empty_wal_and_three_zero_index_bytes_still_require_inspection() {
+    let p = Profile::new();
+    fs::write(p.profile().join(SIBLINGS[2]), []).unwrap();
+    fs::write(p.profile().join(SIBLINGS[3]), [0; 3]).unwrap();
+    let before = p.family();
+    let directory = ConfigDirectory::open(&p.profile()).unwrap();
+    let err = read_profile_clock(&directory, ACCOUNT).unwrap_err();
+    assert_eq!(err.downcast_ref(), Some(&BackupError::UnsafeJournal));
+    let err = p.admit(SourceJournal::Wal).unwrap_err();
+    assert_eq!(err.cause, InitializationFailure::UnsafeJournal);
+    assert_eq!(err.outcome, SourceOutcome::Unchanged);
+    assert_eq!(p.family(), before);
+}
+
 #[test]
 fn terminal_checkpoint_closes_the_wal_before_a_cold_start() {
     let p = Profile::new();
@@ -374,6 +457,8 @@ fn terminal_checkpoint_refuses_a_reader_holding_back_the_latest_commit() {
         drained.final_checkpoint(17),
         Err(CheckpointError::Close(BackupError::Busy))
     );
+    #[cfg(target_os = "linux")]
+    assert!(index_lock_held(&p));
     reader.close().unwrap();
     verify_generation(&p.backups(), 17, PROFILE_ID).unwrap();
     let journal = SourceJournal::detect(&p.database()).unwrap();
@@ -407,6 +492,8 @@ fn terminal_checkpoint_requires_the_last_close_even_after_truncation() {
         fs::metadata(p.profile().join(SIBLINGS[2])).unwrap().len(),
         0
     );
+    #[cfg(target_os = "linux")]
+    assert!(index_lock_held(&p));
     reader.close().unwrap();
     assert_eq!(p.copy_state("checkpointed", false).clock, NEW_CLOCK);
     verify_generation(&p.backups(), 17, PROFILE_ID).unwrap();

@@ -11,14 +11,21 @@ uploads disabled. The operator confirmed the local Server 2025 VM and
 planned Microsoft build tools for the trials. Historical grants and
 actual recipient access remain separate.
 
+On December 24 the [Linux startup correction](rust/local-43976a04.md#linux-startup-correction)
+passed 833 Rust tests and six loopback checks. Rebuild from the new
+revision and exercise both abrupt stops with the copy-only observers.
+Discard the [previous MSI inputs](rust/local-43976a04.md#windows-preparation)
+from consideration after the source digest mismatch.
+
 Exclude `43976a04`. After a [lost upload response on Linux](rust/local-43976a04.md#linux-transfer-with-a-lost-response),
 the worker refused the incomplete index. Preserve the journal checks
 and test index durability before transfer. The [acknowledged Windows transfer](rust/local-43976a04.md#acknowledged-windows-transfer)
 survived both power cuts with one upload and no repeat. The
 [Linux x64 repeat](rust/local-43976a04.md#linux-x64-reconstruction)
 matched all 12 outputs and 15 review files. The [automated checks](rust/local-43976a04.md#automated-checks)
-include 830 Rust tests and six loopback comparisons. Verify lost
-responses on both native filesystems before relying on recovery.
+include 830 Rust tests and six loopback comparisons. The
+[Windows lost response](rust/local-43976a04.md#windows-transfer-with-a-lost-response)
+produced one asset from two complete requests and no later uploads.
 
 Exclude `d20952e9`. Three [Windows checkpoint trials](rust/local-d20952e9.md#windows-power-loss)
 failed on the first attempt to read the profile after a second power

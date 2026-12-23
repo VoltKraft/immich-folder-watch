@@ -236,7 +236,7 @@ pub(super) fn initialize(
         return Err(abort(tx, cause, Some(result.backup_path)));
     }
     commit_layout(tx, &result)?;
-    Ok((result, InitializedWriter(writer)))
+    Ok((result, InitializedWriter::new(writer)))
 }
 
 #[cfg(test)]

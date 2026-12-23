@@ -25,11 +25,14 @@ measurements, native guest trials and the release matrix remain open.
 ## Local checks at 43976a04
 
 The [acknowledged Windows transfer](local-43976a04.md#acknowledged-windows-transfer)
+and [Windows retry](local-43976a04.md#windows-transfer-with-a-lost-response)
 passed. The [Linux lost response](local-43976a04.md#linux-transfer-with-a-lost-response)
 failed on retry. Exclude these packages under RI-AC03 and RI-AC05.
 Keep the earlier desktop and installer
 results with the packages they exercised. The [build record](candidate-artifacts.md#local-packages-at-43976a04)
 covers the available artifacts only. All release decisions remain open.
+The [Linux startup change](local-43976a04.md#linux-startup-correction)
+passed source tests. Keep the two guest runs open for the next build.
 
 ## Local checks at d20952e9
 

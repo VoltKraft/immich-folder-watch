@@ -509,7 +509,7 @@ pub(super) fn initialize(
         failure.outcome = SourceOutcome::Uncertain;
         failure
     })?;
-    Ok((result, InitializedWriter(writer)))
+    Ok((result, InitializedWriter::new(writer)))
 }
 
 #[cfg(test)]

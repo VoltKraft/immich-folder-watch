@@ -51,13 +51,25 @@ pub struct Initialization {
 
 /// The same idle SQLite connection that committed the paired profile initialization.
 /// Dropping the writer closes the connection. The independent recovery receipt stays valid.
-pub struct InitializedWriter(Connection);
+pub struct InitializedWriter {
+    connection: Connection,
+    #[cfg(target_os = "linux")]
+    wal_pair: Option<io::Result<[safe_fs::FileIdentity; 2]>>,
+}
 
 impl InitializedWriter {
+    fn new(connection: Connection) -> Self {
+        Self {
+            connection,
+            #[cfg(target_os = "linux")]
+            wal_pair: None,
+        }
+    }
+
     /// Transfer the initialized connection directly to the bounded storage worker.
     /// A thread creation failure closes the connection. The caller retains the receipt.
     pub fn start(self) -> io::Result<StorageWorker> {
-        StorageWorker::start(self.0)
+        StorageWorker::start(self.connection)
     }
 }
 
@@ -118,8 +130,47 @@ impl ProfileStorage<InitializedWriter> {
             ProfileOwnership::Leased(owner) => Some(owner.clone()),
             ProfileOwnership::External(_) => None,
         };
-        self.transition(|writer| StorageWorker::start_for_profile(writer.0, lease))
+        #[cfg(target_os = "linux")]
+        if let Some(pair) = &self.storage.wal_pair {
+            let pair = pair
+                .as_ref()
+                .map_err(|error| io::Error::from(error.kind()))?;
+            let owner = lease
+                .as_ref()
+                .ok_or_else(|| io::Error::other("missing WAL owner"))?;
+            let check = || {
+                owner.check_current().map_err(io::Error::other)?;
+                let database = self
+                    .recovery
+                    .check_database_identity(owner)
+                    .map_err(io::Error::other)?;
+                let volume = owner.directory().directory_identity()?;
+                if !volume.same_volume(database)
+                    || pair.iter().any(|file| !volume.same_volume(*file))
+                    || &wal_identity(owner.directory())? != pair
+                {
+                    return Err(io::Error::other("SQLite WAL files changed during startup"));
+                }
+                Ok(())
+            };
+            check()?;
+            // SQLite resets SHM to three bytes before rebuilding it through
+            // mmap. FULL commits need not persist the index. Opening a second
+            // data descriptor and closing it would release *all* this process's
+            // POSIX locks, including those of a reader outliving the worker.
+            owner.directory().sync_filesystem()?;
+            check()?;
+        }
+        self.transition(|writer| StorageWorker::start_for_profile(writer.connection, lease))
     }
+}
+
+#[cfg(target_os = "linux")]
+fn wal_identity(directory: &safe_fs::Directory) -> io::Result<[safe_fs::FileIdentity; 2]> {
+    Ok([
+        directory.single_link_identity("sync-state.db-wal".as_ref())?,
+        directory.single_link_identity("sync-state.db-shm".as_ref())?,
+    ])
 }
 
 impl ProfileStorage<StorageWorker> {
@@ -1038,6 +1089,16 @@ fn initialize_selected_profile(
             |result| seal(result, &mut None),
         )?,
     };
+    // SQLite keeps both files open from initialization through handoff. Bind
+    // their identities here, before returning control to the caller. Report a
+    // selection failure at start so the caller still gets the committed receipt.
+    #[cfg(target_os = "linux")]
+    let writer = InitializedWriter {
+        wal_pair: (journal != SourceJournal::Rollback
+            && matches!(ownership, ProfileOwnership::Leased(_)))
+        .then(|| wal_identity(profile.directory())),
+        ..writer
+    };
     Ok((
         receipt,
         ProfileStorage {
@@ -1133,7 +1194,7 @@ fn initialize(
         ));
     }
     commit_layout(tx, &result)?;
-    Ok((result, InitializedWriter(writer)))
+    Ok((result, InitializedWriter::new(writer)))
 }
 
 fn commit_layout(tx: Transaction<'_>, result: &Initialization) -> Result<(), InitializationError> {
