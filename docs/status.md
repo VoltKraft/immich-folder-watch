@@ -11,7 +11,16 @@ uploads disabled. The operator confirmed the local Server 2025 VM and
 planned Microsoft build tools for the trials. Historical grants and
 actual recipient access remain separate.
 
-The [product revision at 98cc6afe](rust/local-98cc6afe.md) passed CI.
+Exclude [98cc6afe](rust/local-98cc6afe.md#overlapping-batch-failures).
+In 12 cases the Linux worker issued 30 requests for 18 originals.
+The corrected worker passed 261 regular application tests and Clippy.
+Rebuild all four packages together. Repeat the overlap comparisons,
+interrupted edits, migration and desktop trials on both x64 platforms.
+Keep the [failed Notebook repeat](rust/local-0e273981.md#native-installer-exports-and-failed-notebook-comparison)
+separate from the two verified native installers. Historical permissions,
+source delivery and independent recipient evidence remain open.
+
+The [historical product revision at 98cc6afe](rust/local-98cc6afe.md) passed CI.
 Both local Windows ZIPs matched on repetition. The MSI reader passed
 its preflight. The packaged Linux x64 worker uploaded the independent
 photo, then the edit, then nothing on a third scan in both source

@@ -474,6 +474,7 @@ struct Source {
     drive_missing: bool,
     startup_root: Option<Directory>,
     mapping: Option<MappingSource>,
+    upload_mappings: overlapping_uploads::MappingRoots,
     #[cfg(windows)]
     text_profile: LegacyTextProfile,
     root: Option<Directory>,
@@ -519,6 +520,7 @@ struct Source {
 
 struct Candidate {
     others: Vec<overlapping_uploads::Member>,
+    keep_for_sync: bool,
     /// A plain matching mapping checked during this pass's batch-size count.
     already_unchanged: bool,
     source: usize,
@@ -725,6 +727,7 @@ impl UploadWorker {
                 drive_missing: false,
                 startup_root: None,
                 mapping,
+                upload_mappings: Default::default(),
                 #[cfg(windows)]
                 text_profile,
                 root: None,
@@ -788,7 +791,7 @@ impl UploadWorker {
             layout_journal: None,
             storage: storage.handle(),
             account: account.to_owned(),
-            upload_roots: overlapping_uploads::Roots::new(&sources),
+            upload_roots: overlapping_uploads::Roots::new(&mut sources),
             next_upload_sequence: NonZeroU64::MIN,
             resume_batch_at: None,
             sources,
@@ -829,6 +832,7 @@ impl UploadWorker {
                         .flatten();
             }
             self.spellings = updated;
+            self.upload_roots = overlapping_uploads::Roots::new(&mut self.sources);
         }
     }
 
@@ -1039,14 +1043,17 @@ impl UploadWorker {
         .await
     }
 
-    fn ready_upload(&self, candidate: &Candidate) -> bool {
+    fn ready_upload(&self, candidate: &Candidate, edits: &pending::Edits) -> bool {
         !candidate.baseline_only
             && candidate.cleanup_due.is_none()
             && overlapping_uploads::Target::select(&self.storage, &self.sources, candidate)
-                .is_ok_and(|target| candidate.needs_upload_batch(&target, self))
+                .is_ok_and(|target| {
+                    !target.waits_for_edit(candidate, edits)
+                        && candidate.needs_upload_batch(&target, self)
+                })
     }
 
-    fn can_flush_uploads(&self, ready: &mut [Candidate]) -> bool {
+    fn can_flush_uploads(&self, ready: &mut [Candidate], edits: &pending::Edits) -> bool {
         let Some(window) = &self.batch_window else {
             return true;
         };
@@ -1058,12 +1065,17 @@ impl UploadWorker {
         if ready.len() < self.batch {
             return false;
         }
-        let mut count = 0;
+        let mut uploads = HashSet::new();
         for item in ready {
             if self.stop_requested.load(Ordering::Acquire) {
                 break;
             }
-            if item.baseline_only || item.cleanup_due.is_some() {
+            let source = &self.sources[item.source];
+            if item.baseline_only
+                || item.cleanup_due.is_some()
+                || !matches!(item.waits_for_inventory(&self.sources, edits), Ok(false))
+                || edits.unresolved(source, &item.relative)
+            {
                 continue;
             }
             let Ok(target) =
@@ -1071,6 +1083,9 @@ impl UploadWorker {
             else {
                 continue;
             };
+            if target.waits_for_edit(item, edits) {
+                continue;
+            }
             if !item.needs_upload_batch(&target, self)
                 && let Some(row) = target.matching(item)
             {
@@ -1081,8 +1096,8 @@ impl UploadWorker {
                         .album_for(&item.relative)
                         .is_ok_and(|album| album == row.album_name);
             } else {
-                count += 1;
-                if count == self.batch {
+                uploads.insert(source.destination_key(&item.relative));
+                if uploads.len() == self.batch {
                     return true;
                 }
             }
@@ -1213,7 +1228,9 @@ impl UploadWorker {
                 .then_with(|| left.admission_order().cmp(&right.admission_order()))
         });
         let mut transfers = 0;
-        let flush_uploads = self.can_flush_uploads(&mut ready);
+        let flush_uploads = self.can_flush_uploads(&mut ready, &edits);
+        let mut waiting_uploads = HashSet::new();
+        let mut shared_removals: HashMap<(usize, PathBuf), (State, bool)> = HashMap::new();
         // Even a peer with the same album as the old row must see the
         // replacement asset before its observation is marked complete.
         let mut mappings_reusable = edits.is_empty();
@@ -1234,6 +1251,31 @@ impl UploadWorker {
             if self.stop_requested.load(Ordering::Acquire) {
                 report.pending += candidates - index;
                 break;
+            }
+            if !shared_removals.is_empty()
+                && let Some((state, committed)) = shared_removals.remove(&(
+                    candidate.source,
+                    self.sources[candidate.source].path_key(&candidate.relative),
+                ))
+            {
+                // One verified removal or retry for all participating albums.
+                // A new arrival at this name needs a fresh inventory.
+                let observation = self.sources[candidate.source]
+                    .files
+                    .get_mut(&candidate.relative)
+                    .expect("inventory owns this candidate");
+                observation.state = state;
+                observation.queued = None;
+                if committed {
+                    if let Some((key, _)) = candidate.pending_stamp
+                        && let Some(journal) = &mut self.pending_uploads
+                    {
+                        journal.forget_upload(&key);
+                    }
+                    report.unchanged += 1;
+                }
+                operation.processed += 1;
+                continue;
             }
             // All sources sharing an unresolved edit must pin the old
             // mapping before any one of them can commit a replacement.
@@ -1256,7 +1298,7 @@ impl UploadWorker {
             }
             if pause_batch || transfers >= self.batch {
                 if self.batch_window.is_some() && flush_uploads && !queued_after_flush {
-                    queued_after_flush = self.ready_upload(&candidate);
+                    queued_after_flush = self.ready_upload(&candidate, &edits);
                 }
                 self.retain_upload_place(&candidate)?;
                 deferred = true;
@@ -1279,10 +1321,16 @@ impl UploadWorker {
             }
             if !flush_uploads && selected.is_some_and(|t| candidate.needs_upload_batch(t, self)) {
                 self.retain_upload_place(&candidate)?;
-                report.pending += 1;
-                report.waiting_for_upload_batch += 1;
+                if waiting_uploads
+                    .insert(self.sources[candidate.source].destination_key(&candidate.relative))
+                {
+                    report.pending += 1;
+                    report.waiting_for_upload_batch += 1;
+                }
                 continue;
             }
+            let delete_after = selected.is_some_and(|t| t.delete_after);
+            let shared_cleanup = selected.is_some_and(|t| t.shared_cleanup);
             let cleanup_retry = self.cleanup_sweeps
                 && (candidate.cleanup_due.is_some()
                     || selected.is_some_and(|t| t.retries_cleanup(&candidate)));
@@ -1317,12 +1365,14 @@ impl UploadWorker {
                 Err(error) => Err(error),
             };
             let mut revisit_after_commit = false;
+            let attempted_cleanup = !matches!(result, Ok(Outcome::Initial | Outcome::Unchanged));
+            let committed_upload = matches!(result, Ok(Outcome::Uploaded(_)));
             if !candidate.baseline_only
                 && let Some((key, expected)) = &candidate.pending_stamp
                 && let Some(journal) = &mut self.pending_uploads
             {
                 match &result {
-                    Ok(Outcome::Uploaded(_) | Outcome::Unchanged) if !source.delete_after => {
+                    Ok(Outcome::Uploaded(_) | Outcome::Unchanged) if !delete_after => {
                         // SQLite may have waited for a reader after the last HTTP
                         // check. Bind a new version at the watched name to the
                         // row that actually committed, including its new rowid.
@@ -1520,6 +1570,12 @@ impl UploadWorker {
                 };
                 report.wait_until(due);
                 report.pending += 1;
+            }
+            if attempted_cleanup && shared_cleanup {
+                let state = observation.state.clone();
+                for peer in candidate.cleanup_peers(&self.sources) {
+                    shared_removals.insert(peer, (state.clone(), committed_upload));
+                }
             }
         }
         // A failed owner already reports the reason. Do not keep a manual
@@ -1889,6 +1945,7 @@ impl Source {
             };
             ready.push(Candidate {
                 others: Vec::new(),
+                keep_for_sync: false,
                 already_unchanged: false,
                 source: index,
                 relative,
@@ -2405,6 +2462,9 @@ async fn process(
     {
         let mut current = &entry.album_name;
         for desired in std::iter::once(&album).chain(&target.also_assign) {
+            if desired.is_empty() && target.keep_album {
+                continue;
+            }
             if current != desired {
                 if let Some(id) = album_asset(desired, entry.asset_id.as_deref(), false)? {
                     http.assign(desired, id).await?;
@@ -2522,7 +2582,8 @@ async fn process(
         }
         Ok(())
     };
-    let cleanup_albums = retry_cleanup.then_some(target.also_assign.as_slice());
+    let cleanup_albums =
+        (retry_cleanup || target.shared_cleanup).then_some(target.also_assign.as_slice());
     let ConfirmedUpload {
         asset,
         original_digest,

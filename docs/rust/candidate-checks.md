@@ -17,9 +17,11 @@ Use the [two original x64 downloads](candidate-project-receipts.md#two-download-
 for a separate recipient test. Repeat the [Notebook startup comparison](notebook-downloads.md#check-native-notebook-startup-objects)
 on the licensed Windows VM. Neither replaces the full operator import.
 
-Keep [0e273981](local-0e273981.md#incomplete-owner-inventory) as a
-failed control. Repeat the [incomplete inventory checks](../../tools/rust-qa/prototype/upload_new_incomplete_owner.py)
-in both source orders on the [98cc6afe pair](local-98cc6afe.md). Select that revision's local
+Keep [0e273981](local-0e273981.md#incomplete-owner-inventory) and
+[98cc6afe](local-98cc6afe.md#overlapping-batch-failures) as failed controls.
+Repeat the [incomplete inventory checks](../../tools/rust-qa/prototype/upload_new_incomplete_owner.py)
+in both source orders and the [12 batch cases](../../tools/rust-qa/prototype/upload_batch_overlap.py)
+on the rebuilt pair. Select that revision's local
 receipts for the [live menu](../../tools/rust-qa/prototype/flatpak/menu-guest/README.md#private-x64-packages)
 and [login](../../tools/rust-qa/prototype/flatpak/login-guest/README.md#private-x64-packages)
 tests. Use the x64 ZIP from the same commit for the

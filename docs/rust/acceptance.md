@@ -24,6 +24,13 @@ measurements, native guest trials and the release matrix remain open.
 
 ## Local checks at 98cc6afe
 
+Exclude this build after the [batch failures](local-98cc6afe.md#overlapping-batch-failures).
+The [four-target review](local-98cc6afe.md#four-target-notice-review)
+records source matches and open licensing questions. The earlier
+[Notebook comparison](local-0e273981.md#native-installer-exports-and-failed-notebook-comparison)
+failed despite a zero guest exit. Verify both exported executables
+and their manifests independently of the installer exports.
+
 The [new package record](local-98cc6afe.md) tracks the correction to
 the incomplete inventory failures. Require the previous transfer row
 to survive the failed scan, the independent upload to finish, and

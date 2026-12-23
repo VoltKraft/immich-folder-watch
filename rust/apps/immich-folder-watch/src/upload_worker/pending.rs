@@ -374,15 +374,7 @@ impl Source {
         current: Token,
         report: &mut ScanReport,
     ) -> io::Result<()> {
-        let name = relative
-            .to_str()
-            .ok_or_else(|| io::Error::other("invalid relative media path"))?;
-        let file = self
-            .mapping()?
-            .clone()
-            .file(name)
-            .map_err(io::Error::other)?;
-        let row = match super::committed(storage.try_get_mapping(file, super::READ_ONE)) {
+        let row = match self.previous_upload(storage, relative) {
             Ok(row) => row,
             Err(error) => {
                 // Finish admitting the observed edit even if the lookup

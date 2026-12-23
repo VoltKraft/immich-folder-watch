@@ -1,5 +1,8 @@
 # Private package checks at 98cc6afe
 
+Exclude this package after [early and duplicate uploads](#overlapping-batch-failures).
+All native and build results here apply to the original revision.
+
 The [worker change](https://github.com/VoltKraft/immich-folder-watch/commit/98cc6afe2fbe5bb306585a733a246aff424912af)
 protects an admitted uploadNew edit while its recursive folder is
 unreadable. An overlapping album must leave the previous mapping
@@ -81,6 +84,11 @@ results. The two Linux findings at lines 28 and 29 of
 remain open. The project still requires MD5 and SHA-256 support for
 Digest proxies.
 
+The [observer CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51198634787)
+at `64c50e92` passed. Its [CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51198634759)
+again covered 252 files and 40 queries per target with the same two
+Linux results and none on Windows.
+
 ## Local regression
 
 The [regression suite](codex-cloud.md#portable-regression-tests)
@@ -147,6 +155,29 @@ trials passed after offline album removal, an interrupted removal,
 an interrupted SQLite transaction and a hot rollback journal.
 Orca traversal in both languages, mixed display scales, IBus
 composition and rapid activation passed on the same pair.
+Nine graphics cases, six pending upload checks and five Quit checks
+brought the total to 35 successful steps across seven groups. They
+produced 34 result files and one preflight. The observers used
+`98cc6afe`, `0338ec53` and `64c50e92` with the same Rust sources.
+
+### Future profile formats
+
+The CLI trial covered 63 independent profiles with a rollback journal,
+cleanly closed WAL or committed changes still in the WAL. All 42
+refusals preserved the selection and made no peer connection. No
+refused import activated its destination. An additional table allowed
+reading the account time but prevented import and scanning. Ten reads
+changed only the existing SHM index. Each matched a read-only SQLite
+control on a separate copy. The reader compared 139 database snapshots.
+
+Unknown YAML fields survived import, description and scanning. An
+explicit Save removed them. Both backups retained the exact original
+YAML. This test establishes the limits of compatibility. It does not
+establish that a future settings format round-trips through Save.
+The private evidence manifest is
+`26fa1042d61cd65c30141e8fe275d9c2f24f8ba4e0b875a561cb855b7bb4fc1d`.
+The independent verification digest is
+`6dc63111b72fdeb30acee351e98bd31a018f34c1a167a275ea1b53897a7fb4fa`.
 
 ### Signed reference and return
 
@@ -223,3 +254,63 @@ packages, 1,934 original notices and five font records.
 | Flatpak | `7945eaa2f79679a32a6b119caaa3318b1b77ebfc70c6b020d9159cf417771238` |
 | Strict readback | `74d56f8fb82e455ca3dc2a4b5dec2450552eb6d03d9612b993cc29c58fc2d4ae` |
 | Build log | `310778e6dfd8929a3bceb07ae7c1579536b973ea4d7c065eba3d813b5c72f766` |
+
+## Four-target notice review
+
+All eight compiler roles matched the four inventories. The repeat
+checked 1,041 entries, 272 variants, 39 duplicate warnings and 43
+version pairs. The SPDX reports contained 1,528 packages, 1,725
+relationships and 1,006 NOASSERTION values. Review remains open for
+269 Cargo records covering 2,016 files, 2,768 ranges and 1,272 excerpts.
+The Windows comparison covered eight original imports and three
+regenerated GNU LLVM archives, 371 libraries and 20,551 signatures.
+The review of bytes and symbols cannot determine distribution rights.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Combined record | `663a4e35714bac330db8d0fbc9a979f3d02edd8839236959907b426ecc85e750` |
+| Four inventories | `4a8ee988655d5c1ca9b8ae6a1a98c8051360b21fbd0595865985196ff49b3b9d` |
+| Digest comparison | `900890ba1816e44afa78dde00fd2de9f6a89e673e1b62e027253a9ac4faeae20` |
+| SPDX checks | `d679a6b680626d9cb66f5e0266ae6babd912f46900ecf844ff75b29f615d1e9f` |
+| Cargo worksheet | `474548e29316ccfc151889ffdf24434dd66b1de1cc999e45d5b169cef547ac7d` |
+
+## Overlapping batch failures
+
+With a two-file batch and a 16-second interval, a single photo in
+two uploadNew sources produced two pending observations and a POST
+within one second. A recursive source and its nested folder also
+produced two requests and two transfer rows for one original. This
+affected both source orders with uploadNew and uploadAll children.
+The [12-case trial](../../tools/rust-qa/prototype/upload_batch_overlap.py)
+recorded 30 POSTs for 18 originals. The original signed 3.0.4
+comparison recorded 18. Its winning source could vary by event order.
+The signed comparison was not consistently successful. A second
+instrumented run with the recursive uploadNew source first recorded
+two POSTs for one file at 16.075 and 16.188 seconds. It had one
+child mapping. The independent Rust trial passed and the combined
+run failed at the shipping assertion. Keep the one-request check.
+The private failed control digest is
+`4c539185dd8018444dc9745f4ceb44f8212acb259b0e4132ed01724161376529`.
+
+The correction counts distinct eligible paths before dispatch while
+keeping each source's initial inventory, pending edits and album
+selection separate. A failed inventory cannot fill another photo's
+batch. Use the existing mapping owner after restart. A retaining
+source or an overlapping mirror prevents removal. If both sources
+request removal, verify the original and the requested albums before
+unlinking. Exercise an album refusal and a new hard link after commit.
+Keep the initial stability checks and per-source progress separate
+from the count of distinct uploads waiting for the deadline.
+
+The corrected debug worker passed 261 regular application tests,
+Clippy and 12 isolated watch cases. It sent 18 originals, assigned
+18 album entries and retained 18 mappings through a second scan.
+The single-photo waits were 15.993 to 16.009 seconds. The full
+batches reached the peer in 0.963 to 1.025 seconds. The separate
+Notebook reader passed 31 tests. Repeat the product comparisons
+with packaged binaries on both x64 platforms.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Debug worker | `881ed0f46506eea8ecf4da1dc83219ade60980635c95d1cdd97cbbf41e9a71f0` |
+| Twelve watch cases | `f7fedf6cbfbe7a647f3d7073c3bda8c9ab1a4cc87d4cc884e7d1c470d72ee297` |

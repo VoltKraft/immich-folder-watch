@@ -1011,6 +1011,324 @@ async fn watch_waits_for_real_uploads_and_keeps_the_deadline_for_a_partial_tail(
 }
 
 #[tokio::test]
+async fn batch_counts_one_upload_for_two_sources_sharing_the_same_mapping() {
+    for expire in [false, true] {
+        let fixture = Fixture::new();
+        let (mut worker, storage) = fixture.start_config(
+            "immich: {serverApiUrl: 'https://synthetic.invalid/api', apiKey: synthetic-worker}\nwatch:\n  sources:\n    - {path: ../media, syncMode: uploadNew, extensions: [jpg]}\n    - {path: ../media, syncMode: uploadNew, albumName: Other, extensions: [jpg]}\n",
+            1,
+        );
+        worker.batch = 2;
+        worker.enable_upload_batching(Duration::from_secs(60));
+        let server = Server::default();
+        let deadline = worker
+            .scan_with(&server)
+            .await
+            .unwrap()
+            .upload_batch_deadline;
+        fixture.write("first.jpg", b"first");
+        worker.scan_with(&server).await.unwrap();
+        advance(&mut worker);
+        let short = worker.scan_with(&server).await.unwrap();
+        assert_eq!(short.uploaded, 0);
+        assert_eq!((short.pending, short.waiting_for_upload_batch), (1, 1));
+        assert_eq!(short.upload_batch_deadline, deadline);
+        assert!(server.uploads.borrow().is_empty());
+        assert!(server.placements.borrow().is_empty());
+        if expire {
+            worker.batch_window.as_mut().unwrap().deadline = Some(Instant::now());
+        } else {
+            fixture.write("second.jpg", b"second");
+            assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 0);
+            advance(&mut worker);
+        }
+        let expected = if expire { 1 } else { 2 };
+        let full = worker.scan_with(&server).await.unwrap();
+        assert_eq!((full.uploaded, full.failed), (expected, 0));
+        assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 0);
+        assert_eq!(server.uploads.borrow().len(), expected);
+        assert_eq!(*server.placements.borrow(), vec!["Other"; expected]);
+        storage.shutdown().unwrap();
+    }
+}
+
+#[tokio::test]
+async fn overlapping_new_uploads_share_one_path_and_respect_the_retaining_source() {
+    for (nested, peer) in [
+        (true, "uploadNew"),
+        (true, "uploadAll"),
+        (false, "uploadNew"),
+        (false, "uploadAll"),
+    ] {
+        for reverse in [false, true] {
+            let fixture = Fixture::new();
+            let profile = fixture.0.join("profile");
+            let name = Path::new("holidays").join("new.jpg");
+            let path = fixture.0.join("media").join(&name);
+            let owner = "    - {path: ../media, syncMode: uploadNew, includeSubdirectories: true, extensions: [jpg]}";
+            let suffix = if nested { "/holidays" } else { "" };
+            let second = format!(
+                "    - {{path: ../media{suffix}, syncMode: {peer}, albumName: Child, includeSubdirectories: true, extensions: [jpg], deleteAfterUpload: true}}"
+            );
+            let mut sources = [owner, &second];
+            if reverse {
+                sources.reverse();
+            }
+            let yaml = format!(
+                "immich: {{serverApiUrl: 'https://synthetic.invalid/api', apiKey: synthetic-worker}}\nwatch:\n  sources:\n{}\n{}\n",
+                sources[0], sources[1]
+            );
+            let (mut worker, storage) = fixture.start_config(&yaml, 1);
+            worker
+                .resume_uploads(Directory::open_root(&profile).unwrap(), &profile, &[75; 32])
+                .unwrap();
+            worker.batch = 2;
+            worker.enable_upload_batching(Duration::from_secs(60));
+            let server = Server::default();
+            server.original.replace(Some(b"prev".to_vec()));
+            worker.scan_with(&server).await.unwrap();
+            write_upload_at(&path, b"prev", 1_700_000_000);
+            worker.scan_with(&server).await.unwrap();
+            advance(&mut worker);
+            let short = worker.scan_with(&server).await.unwrap();
+            assert_eq!(
+                (
+                    short.pending,
+                    short.waiting_for_upload_batch,
+                    short.uploaded
+                ),
+                (1, 1, 0)
+            );
+            worker.batch_window.as_mut().unwrap().deadline = Some(Instant::now());
+            let full = worker.scan_with(&server).await.unwrap();
+            assert_eq!((full.uploaded, full.failed), (1, 0));
+            assert_eq!(&*server.uploads.borrow(), &[b"prev"]);
+            assert_eq!(&*server.placements.borrow(), &["Child"]);
+            assert_eq!(fs::read(&path).unwrap(), b"prev");
+            assert!(server.original_requests.borrow().is_empty());
+            assert!(!worker.has_pending_uploads().unwrap());
+            let root = fixture.mapping(&worker, name.to_str().unwrap());
+            if nested {
+                let child = worker.sources[usize::from(!reverse)]
+                    .mapping()
+                    .unwrap()
+                    .clone()
+                    .file("new.jpg")
+                    .unwrap();
+                let other = committed(worker.storage.try_get_mapping(child, READ_ONE)).unwrap();
+                assert_ne!(root.is_some(), other.is_some());
+            } else {
+                assert!(root.is_some());
+            }
+            write_upload_at(&path, b"sent", 1_700_000_001);
+            worker.scan_with(&server).await.unwrap();
+            write_upload_at(&path, b"edit", 1_700_000_000);
+            worker.preserve_uploads_on_stop().unwrap();
+            drop(worker);
+            storage.shutdown().unwrap();
+            let (mut worker, storage) = fixture.start_config(&yaml, 2);
+            worker
+                .resume_uploads(Directory::open_root(&profile).unwrap(), &profile, &[75; 32])
+                .unwrap();
+            server.returned_id.set(Some("edited"));
+            worker.scan_with(&server).await.unwrap();
+            advance(&mut worker);
+            for _ in 0..3 {
+                assert_eq!(worker.scan_with(&server).await.unwrap().failed, 0);
+                advance(&mut worker);
+            }
+            assert_eq!(
+                &*server.uploads.borrow(),
+                &[b"prev", b"edit"],
+                "{nested} {peer} {reverse}"
+            );
+            assert_eq!(fs::read(&path).unwrap(), b"edit");
+            assert!(!worker.has_pending_uploads().unwrap());
+            storage.shutdown().unwrap();
+        }
+    }
+}
+
+#[tokio::test]
+async fn overlapping_new_baseline_does_not_assign_the_other_sources_upload() {
+    for remove in [false, true] {
+        for reverse in [false, true] {
+            let fixture = Fixture::new();
+            let path = fixture.0.join("media/holidays/old.jpg");
+            write_upload_at(&path, b"prev", 1_700_000_000);
+            let parent = format!(
+                "    - {{path: ../media, syncMode: uploadAll, albumName: Parent, includeSubdirectories: true, extensions: [jpg], deleteAfterUpload: {remove}}}"
+            );
+            let child = format!(
+                "    - {{path: ../media/holidays, syncMode: uploadNew, albumName: Child, extensions: [jpg], deleteAfterUpload: {remove}}}"
+            );
+            let mut sources = [parent, child];
+            if reverse {
+                sources.reverse();
+            }
+            let yaml = format!(
+                "immich: {{serverApiUrl: 'https://synthetic.invalid/api', apiKey: synthetic-worker}}\nwatch:\n  sources:\n{}\n{}\n",
+                sources[0], sources[1]
+            );
+            let server = Server::default();
+            server.original.replace(Some(b"prev".to_vec()));
+            for step in 1..=2 {
+                let (mut worker, storage) = fixture.start_config(&yaml, step);
+                worker.scan_with(&server).await.unwrap();
+                advance(&mut worker);
+                assert_eq!(worker.scan_with(&server).await.unwrap().failed, 0);
+                assert_eq!(&*server.uploads.borrow(), &[b"prev"]);
+                assert_eq!(&*server.placements.borrow(), &["Parent"]);
+                assert_eq!(path.exists(), !remove);
+                storage.shutdown().unwrap();
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn overlapping_new_cleanup_cannot_consume_a_mirror_observation() {
+    let fixture = Fixture::new();
+    let (mut worker, storage) = fixture.start_config(
+        "immich: {serverApiUrl: 'https://synthetic.invalid/api', apiKey: synthetic-worker}
+watch:
+  sources:
+    - {path: ../media, syncMode: uploadNew, albumName: First, extensions: [jpg], deleteAfterUpload: true}
+    - {path: ../media, syncMode: uploadNew, albumName: Second, extensions: [jpg], deleteAfterUpload: true}
+    - {path: ../media, syncMode: sync, albumName: Mirror, extensions: [jpg]}", 1);
+    worker.sources[2].sync_inventory_complete = true;
+    worker.sources[2].sync_ready = true;
+    let server = Server::default();
+    server.original.replace(Some(b"file".to_vec()));
+    worker.scan_with(&server).await.unwrap();
+    fixture.write("new.jpg", b"file");
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    let result = worker.scan_with(&server).await.unwrap();
+    assert_eq!((result.uploaded, result.failed), (1, 0));
+    assert_eq!(&*server.placements.borrow(), &["First", "Second", "Mirror"]);
+    assert!(server.original_requests.borrow().is_empty());
+    assert_eq!(fs::read(fixture.0.join("media/new.jpg")).unwrap(), b"file");
+    storage.shutdown().unwrap();
+}
+
+#[tokio::test]
+async fn overlapping_new_cleanup_verifies_both_albums_before_one_removal() {
+    for (nested, refuse, hold) in [
+        (false, false, false),
+        (true, false, false),
+        (true, true, false),
+        (true, false, true),
+    ] {
+        let fixture = Fixture::new();
+        let profile = fixture.0.join("profile");
+        let path = fixture.0.join("media/holidays/new.jpg");
+        let suffix = if nested { "/holidays" } else { "" };
+        let yaml = format!(
+            "immich: {{serverApiUrl: 'https://synthetic.invalid/api', apiKey: synthetic-worker}}\nwatch:\n  sources:\n    - {{path: ../media, syncMode: uploadNew, albumName: Parent, includeSubdirectories: true, extensions: [jpg], deleteAfterUpload: true}}\n    - {{path: ../media{suffix}, syncMode: uploadNew, albumName: Child, includeSubdirectories: true, extensions: [jpg], deleteAfterUpload: true}}\n"
+        );
+        let (mut worker, storage) = fixture.start_config(&yaml, 1);
+        worker
+            .resume_uploads(Directory::open_root(&profile).unwrap(), &profile, &[75; 32])
+            .unwrap();
+        let server = Server::default();
+        server.original.replace(Some(b"prev".to_vec()));
+        worker.scan_with(&server).await.unwrap();
+        write_upload_at(&path, b"prev", 1_700_000_000);
+        worker.scan_with(&server).await.unwrap();
+        advance(&mut worker);
+        if refuse {
+            server.refuse_album.set(Some("Child"));
+            let denied = worker.scan_with(&server).await.unwrap();
+            assert_eq!(denied.uploaded, 0);
+            assert!(denied.failed > 0);
+            assert_eq!(fs::read(&path).unwrap(), b"prev");
+            assert!(worker.has_pending_uploads().unwrap());
+            assert_eq!(server.uploads.take(), &[b"prev"]);
+            assert_eq!(server.placements.take(), ["Parent", "Child"]);
+            server.refuse_album.set(None);
+            advance(&mut worker);
+        }
+        if hold {
+            let outside = fixture.0.join("outside.jpg");
+            let failed = worker
+                .scan_uploads(
+                    &server,
+                    ScanReport::default(),
+                    TransferObserver {
+                        progress: &|_| {},
+                        completed: &|_| fs::hard_link(&path, &outside).unwrap(),
+                    },
+                    &HashMap::new(),
+                )
+                .await
+                .unwrap();
+            assert_eq!((failed.uploaded, failed.failed), (1, 1));
+            assert!(failed.cleanup_deadline.is_some());
+            assert!(!worker.has_pending_uploads().unwrap());
+            assert_eq!(fs::read(&path).unwrap(), b"prev");
+            fs::remove_file(outside).unwrap();
+            advance(&mut worker);
+            server.uploads.take();
+            server.placements.take();
+        }
+        let result = worker.scan_with(&server).await.unwrap();
+        assert_eq!((result.uploaded, result.failed), (1, 0));
+        assert_eq!(&*server.uploads.borrow(), &[b"prev"]);
+        assert_eq!(&*server.placements.borrow(), &["Parent", "Child"]);
+        assert!(!path.exists());
+        assert_eq!(worker.scan_with(&server).await.unwrap().pending, 0);
+        assert!(!worker.has_pending_uploads().unwrap());
+        storage.shutdown().unwrap();
+    }
+}
+
+#[tokio::test]
+async fn batch_counts_only_eligible_files_during_incomplete_inventory() {
+    let fixture = Fixture::new();
+    let profile = fixture.0.join("profile");
+    let (mut worker, storage) = fixture.start_config(
+        "immich: {serverApiUrl: 'https://synthetic.invalid/api', apiKey: synthetic-worker}\nwatch:\n  sources:\n    - {path: ../media, syncMode: uploadNew, includeSubdirectories: true, extensions: [jpg]}\n    - {path: ../media, syncMode: uploadAll, includeSubdirectories: false, extensions: [jpg]}\n",
+        1,
+    );
+    worker.batch = 2;
+    worker.enable_upload_batching(Duration::from_secs(60));
+    worker
+        .resume_uploads(Directory::open_root(&profile).unwrap(), &profile, &[75; 32])
+        .unwrap();
+    let server = Server::default();
+    worker.scan_with(&server).await.unwrap();
+    fixture.write("blocked.jpg", b"blocked");
+    fixture.write("free.jpg", b"free");
+    let name = Path::new("blocked.jpg");
+    let source = &worker.sources[0];
+    let root = source.root.as_ref().unwrap();
+    let key = pending::key(
+        &source.resume_scope,
+        root.directory_identity().unwrap(),
+        name,
+    );
+    let stamp = source.pending_stamp(root, name).unwrap();
+    let journal = worker.pending_uploads.as_mut().unwrap();
+    journal
+        .remember_edit(key, stamp, Some(pending::UNRESOLVED))
+        .unwrap();
+    journal.save().unwrap();
+    let branch = fixture.0.join("media/deep");
+    fs::create_dir_all(branch.join(std::iter::repeat_n("x", 129).collect::<PathBuf>())).unwrap();
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    let short = worker.scan_with(&server).await.unwrap();
+    assert!(short.errors.iter().any(|e| e.contains("128 levels")));
+    assert_eq!((short.uploaded, short.waiting_for_upload_batch), (0, 1));
+    worker.batch_window.as_mut().unwrap().deadline = Some(Instant::now());
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+    assert_eq!(&*server.uploads.borrow(), &[b"free"]);
+    assert!(fixture.mapping(&worker, "blocked.jpg").is_none());
+    storage.shutdown().unwrap();
+}
+
+#[tokio::test]
 async fn watch_rechecks_a_previously_matching_mapping_after_an_upload() {
     let fixture = Fixture::new();
     let media = fixture.0.join("media");

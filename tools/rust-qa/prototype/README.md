@@ -270,6 +270,14 @@ Use `--sdk SDK_DIRECTORY --signed-package FLATPAK_ASSEMBLY_DIRECTORY`
 for the comparison with the shipping .NET worker. Both parameters use
 the same inputs as [the overlapping upload trial](overlapping_uploads.py).
 
+Run `python3 -B upload_batch_overlap.py WORKER --output REPORT.json`
+with two native watches. The 12 cases cover both source orders for the
+same directory and a nested uploadNew or uploadAll directory. One
+photo must wait for the deadline. Two distinct photos must fill the
+batch early. Check the POSTs, album and SQLite rows after a new scan.
+Use `--previous` only for the failed package at `98cc6afe`. Use the
+same SDK and signed package options for the separate .NET comparison.
+
 On GNOME, run `gnome_desktop.py --exe DESKTOP --upload-batch-interval
 --output DIRECTORY` to observe the pending counts in Overview. The
 test needs a native file watch for its early full-batch measurement.

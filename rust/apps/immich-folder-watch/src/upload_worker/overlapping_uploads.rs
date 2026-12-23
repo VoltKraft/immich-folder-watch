@@ -1,19 +1,18 @@
-//! One upload queue entry per native path shared by eligible upload-all sources.
+//! One transfer per native path, including independently admitted uploadNew edits.
 use super::*;
 use ifw_persistence::{SyncEntry, worker::MappingFile};
 
 pub(super) struct Roots(HashMap<PathBuf, Vec<usize>>);
+pub(super) type MappingRoots = Arc<HashMap<PathBuf, MappingSource>>;
 
 impl Roots {
-    pub fn new(sources: &[Source]) -> Self {
+    pub fn new(sources: &mut [Source]) -> Self {
         let mut roots: HashMap<_, Vec<_>> = HashMap::new();
         for (index, source) in sources.iter().enumerate() {
-            if !source.sync && !source.upload_new {
-                roots
-                    .entry(source.path_key(&source.path))
-                    .or_default()
-                    .push(index);
-            }
+            roots
+                .entry(source.path_key(&source.path))
+                .or_default()
+                .push(index);
         }
         let mut overlapping = HashSet::new();
         for (path, members) in &roots {
@@ -28,6 +27,22 @@ impl Roots {
             }
         }
         roots.retain(|root, _| overlapping.contains(root));
+        let mappings = Arc::new(
+            roots
+                .iter()
+                .filter_map(|(path, indices)| {
+                    let upload = indices.iter().find(|&&i| !sources[i].sync)?;
+                    Some((path.clone(), sources[*upload].mapping.clone()?))
+                })
+                .collect::<HashMap<_, _>>(),
+        );
+        for indices in roots.values() {
+            for &index in indices {
+                if sources[index].upload_new {
+                    sources[index].upload_mappings = Arc::clone(&mappings);
+                }
+            }
+        }
         Self(roots)
     }
 
@@ -38,13 +53,13 @@ impl Roots {
         let mut observed = HashMap::new();
         for members in self.0.values() {
             for &index in members {
-                if inventoried[index] {
+                if inventoried[index] && !sources[index].sync {
                     let source = &sources[index];
                     let paths = source
                         .files
                         .iter()
                         .filter(|(relative, _)| !source.unreadable.contains_key(*relative))
-                        .map(|(relative, entry)| (source.path_key(relative), entry.fingerprint))
+                        .map(|(relative, entry)| (source.path_key(relative), entry))
                         .collect::<HashMap<_, _>>();
                     observed.insert(index, paths);
                 }
@@ -54,7 +69,7 @@ impl Roots {
             let peers = self.members(sources, &observed, item);
             if peers
                 .iter()
-                .any(|member| member.eligible && member.index < item.source)
+                .any(|member| member.eligible && member.index < item.source && !member.independent)
             {
                 return false;
             }
@@ -66,11 +81,11 @@ impl Roots {
     fn members(
         &self,
         sources: &[Source],
-        observed: &HashMap<usize, HashMap<PathBuf, Fingerprint>>,
-        candidate: &Candidate,
+        observed: &HashMap<usize, HashMap<PathBuf, &Observation>>,
+        candidate: &mut Candidate,
     ) -> Vec<Member> {
         let source = &sources[candidate.source];
-        if source.sync || source.upload_new {
+        if source.sync {
             return Vec::new();
         }
         let full = source.path.join(&candidate.relative);
@@ -92,13 +107,31 @@ impl Roots {
                 let other = &sources[index];
                 let covered = (other.recursive || relative.components().count() == 1)
                     && other.filter.file(&relative);
-                let eligible = covered
-                    && observed
-                        .get(&index)
-                        .and_then(|files| files.get(&other.path_key(&relative)))
-                        == Some(&candidate.fingerprint);
+                if other.sync {
+                    // Mirrors retain their own files and never participate in
+                    // the upload-only mapping or cleanup transaction.
+                    candidate.keep_for_sync |= covered;
+                    continue;
+                }
+                let entry = observed
+                    .get(&index)
+                    .and_then(|files| files.get(&other.path_key(&relative)));
+                let eligible =
+                    covered && entry.is_some_and(|e| e.fingerprint == candidate.fingerprint);
                 others.push(Member {
                     index,
+                    baseline: entry.is_some_and(|e| {
+                        matches!(
+                            e.state,
+                            State::Initial
+                                | State::Waiting {
+                                    baseline_only: true,
+                                    ..
+                                }
+                        )
+                    }),
+                    independent: source.upload_new || other.upload_new,
+                    same_root: source.path_key(&source.path) == ancestor,
                     covered,
                     eligible,
                     relative: relative.clone(),
@@ -112,12 +145,64 @@ impl Roots {
 
 pub(super) struct Member {
     index: usize,
+    baseline: bool,
+    independent: bool,
+    same_root: bool,
     eligible: bool,
     covered: bool,
     relative: PathBuf,
 }
 
+impl Source {
+    // The pending token must identify the committed transfer even if a nested
+    // source owns the only SQLite row. These are database labels only. Target
+    // still verifies the two directory handles and file identities before use.
+    pub(super) fn previous_upload(
+        &self,
+        storage: &StorageHandle,
+        relative: &Path,
+    ) -> io::Result<Option<SyncEntry>> {
+        let lookup = |mapping: &MappingSource, path: &Path| {
+            let name = path
+                .to_str()
+                .ok_or_else(|| io::Error::other("invalid relative media path"))?;
+            let key = mapping.clone().file(name).map_err(io::Error::other)?;
+            committed(storage.try_get_mapping(key, READ_ONE))
+        };
+        let own = lookup(self.mapping()?, relative)?;
+        if own.is_some() || self.upload_mappings.is_empty() {
+            return Ok(own);
+        }
+        let full = self.path.join(relative);
+        let root = self.path_key(&self.path);
+        for ancestor in self.path_key(&full).ancestors().skip(1) {
+            if ancestor != root
+                && let Some(mapping) = self.upload_mappings.get(ancestor)
+            {
+                let path = full
+                    .components()
+                    .skip(ancestor.components().count())
+                    .collect::<PathBuf>();
+                if let Some(row) = lookup(mapping, &path)? {
+                    return Ok(Some(row));
+                }
+            }
+        }
+        Ok(None)
+    }
+}
+
 impl Candidate {
+    pub(super) fn cleanup_peers(
+        &self,
+        sources: &[Source],
+    ) -> impl Iterator<Item = (usize, PathBuf)> {
+        self.others
+            .iter()
+            .filter(|m| m.independent && m.eligible)
+            .map(|m| (m.index, sources[m.index].path_key(&m.relative)))
+    }
+
     pub(super) fn waits_for_inventory(
         &self,
         sources: &[Source],
@@ -148,7 +233,9 @@ pub(super) struct Target {
     pub source: PathBuf,
     pub relative: String,
     pub also_assign: Vec<String>,
+    pub keep_album: bool,
     pub delete_after: bool,
+    pub shared_cleanup: bool,
 }
 
 impl Target {
@@ -181,6 +268,7 @@ impl Target {
                 && ((self.delete_after && entry.direction == TransferDirection::Upload)
                     || item.superseded.is_none_or(|old| {
                         old != pending::UNRESOLVED && pending::transfer(entry) != old
+                            && !self.duplicate_rows.iter().any(|row| pending::transfer(row) == old)
                     }))
         })
     }
@@ -195,7 +283,9 @@ impl Target {
             .relative
             .to_str()
             .ok_or_else(|| io::Error::other("invalid relative media path"))?;
-        let shared = !item.others.is_empty();
+        // A second observation of the same slot needs no additional
+        // database read. It still has a say in retaining the original.
+        let shared = item.others.iter().any(|m| !m.independent || !m.same_root);
         let mut absent = Vec::new();
         let mut read = |source: &Source, relative: &str| -> io::Result<_> {
             let key = source
@@ -221,9 +311,23 @@ impl Target {
             source: owner.path.clone(),
             relative: relative.into(),
             also_assign: Vec::new(),
-            delete_after: owner.delete_after,
+            keep_album: false,
+            shared_cleanup: false,
+            // An unobserved configured peer cannot authorize removal.
+            delete_after: owner.delete_after
+                && !item.keep_for_sync
+                && item
+                    .others
+                    .iter()
+                    .all(|m| !m.covered || (m.eligible && sources[m.index].delete_after)),
         };
-        if item.others.is_empty() {
+        // A mapping under a different root cannot admit an existing file
+        // into this uploadNew source's initial inventory.
+        if item.baseline_only && target.existing.is_none() {
+            return Ok(target);
+        }
+        if !shared {
+            target.include_peer_albums(sources, item)?;
             return Ok(target);
         }
         let filename = item
@@ -232,18 +336,17 @@ impl Target {
             .ok_or_else(|| io::Error::other("missing upload filename"))?;
         let parent = owner.parent(&item.relative)?;
         let media = parent.open_file(filename)?;
-        for member in &item.others {
+        for member in item
+            .others
+            .iter()
+            .filter(|m| !m.independent || !m.same_root)
+        {
             let other = &sources[member.index];
             let relative = member
                 .relative
                 .to_str()
                 .ok_or_else(|| io::Error::other("invalid relative media path"))?;
             let historical = read(other, relative)?;
-            // An unobserved configured peer cannot authorize removal. A failure
-            // in that peer's tree must not block an independent retaining upload.
-            if member.covered && !member.eligible {
-                target.delete_after = false;
-            }
             // Changing a filter does not move or discard the old SQLite label.
             if !member.eligible && historical.is_none() {
                 continue;
@@ -267,7 +370,7 @@ impl Target {
                 .into());
             }
             target.delete_after &= member.eligible && other.delete_after;
-            if member.eligible {
+            if member.eligible && !member.independent {
                 target.also_assign.push(other.album_for(&member.relative)?);
             }
             let Some(row) = historical else { continue };
@@ -306,7 +409,33 @@ impl Target {
             target.source = PathBuf::from(&row.source_path);
         }
         target.absent = absent;
+        target.include_peer_albums(sources, item)?;
         Ok(target)
+    }
+
+    // Independent observations normally do their own album work. If the
+    // original will be removed there will be no second opportunity.
+    fn include_peer_albums(&mut self, sources: &[Source], item: &Candidate) -> Result<(), Failure> {
+        for peer in item.others.iter().filter(|m| m.independent && m.eligible) {
+            let album = sources[peer.index].album_for(&peer.relative)?;
+            // An empty album on one source does not remove a membership
+            // still requested by the other. Preserve its saved label too.
+            if !album.is_empty()
+                && self
+                    .existing
+                    .as_ref()
+                    .is_some_and(|row| row.album_name == album)
+            {
+                self.keep_album = true;
+            }
+            if self.delete_after {
+                if !peer.baseline {
+                    self.also_assign.push(album);
+                }
+                self.shared_cleanup = true;
+            }
+        }
+        Ok(())
     }
 
     /// A shared owner or one of its historical peers may change during HTTP.
