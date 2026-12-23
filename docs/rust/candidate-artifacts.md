@@ -16,6 +16,20 @@ separate. Release requires all four packages on one revision and
 the [reconstruction and access evidence](recovery-9694c2ee.md).
 The hosted downloads below are historical.
 
+## Local packages at 2953deb7
+
+The [private builds](local-2953deb7.md#build-inputs) use revision
+`2953deb7d2595ba06259705adc97449c282543d2`. The Linux x64 Flatpak
+commit is `4031ec499406b74c4b517685421534884915d1aad8929683dc97f288ee5d5495`.
+Keep ARM64 experimental. Distribution approval remains open.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Windows x64 ZIP | `26d4e545666243752a334232c74ab7f32b93cdcb640d508c2f9a0fbe7f86c175` |
+| Windows ARM64 ZIP | `f517a0b934bf534a1d9d533715c3b88818e62f883a373d166cfc6dde36ef0ec1` |
+| Linux x64 archive | `00e4e976c5a76686ff290090906977d65e3659eb1326c71e3b41b65fae4d1e59` |
+| Linux x64 Flatpak | `415c02e4aa53836ecde959805669360882a320a8c98084ffcb12f7bf6a411b78` |
+
 ## Local packages at 43976a04
 
 Exclude this set after the [Linux retry failure](local-43976a04.md#linux-transfer-with-a-lost-response).

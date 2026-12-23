@@ -22,6 +22,15 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Local checks at 2953deb7
+
+The [Linux x64 package](local-2953deb7.md#portable-and-linux-x64-checks)
+passed the checkpoint controls and independent readbacks. Verify
+the lost response on both native filesystems before closing RI-AC03
+or RI-AC05. The [Windows inputs](local-2953deb7.md#windows-preparation)
+passed preflight. Keep the two [hosted failures](local-2953deb7.md#automated-checks)
+and the independent recipient test open.
+
 ## Local checks at 43976a04
 
 The [acknowledged Windows transfer](local-43976a04.md#acknowledged-windows-transfer)

@@ -11,6 +11,15 @@ uploads disabled. The operator confirmed the local Server 2025 VM and
 planned Microsoft build tools for the trials. Historical grants and
 actual recipient access remain separate.
 
+The [private packages at 2953deb7](rust/candidate-artifacts.md#local-packages-at-2953deb7)
+include both portable Windows builds and the Linux x64 Flatpak.
+The [checkpoint and .NET comparisons](rust/local-2953deb7.md#portable-and-linux-x64-checks)
+passed. The corrected [MSI source notes](rust/local-2953deb7.md#windows-preparation)
+passed a separate check on both architectures. Repeat the
+[Windows source and extraction checks](rust/local-2953deb7.md#automated-checks)
+with the regenerated inventories and the scoped Linux assertions.
+Keep the two Linux Digest compatibility findings open.
+
 On December 24 the [Linux startup correction](rust/local-43976a04.md#linux-startup-correction)
 passed 833 Rust tests and six loopback checks. Rebuild from the new
 revision and exercise both abrupt stops with the copy-only observers.

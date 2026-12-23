@@ -55,6 +55,16 @@ The archive contains the following evidence.
 
 ## Reproduce or update the source index
 
+At `2953deb7` the [ARM64 comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51461338897)
+stopped at the project source list. Both Windows inventories include
+the Linux adapter in safe-fs. The startup flush changed that file.
+Two offline resolutions reproduced all 20 files and receipt
+`bc35e2ac210cd3868e315e4d331d62e6488b7ce74526bb32c8859aec52e699bc`.
+The 84 ARM64 and 83 x64 project entries each differ from `16859c15`
+only at that adapter. The other six selected files on each target
+still match. The [24 worker inputs](../../../performance/worker-inputs.json)
+include the same change.
+
 At `16859c15` both offline selections reproduced all 20 files and
 receipt `47d60799f0a7eabf39ec07db80bc76daf0ec26ae38a21acbdae6844deea5f56b`.
 The x64 CPU painter uses the projected egui-wgpu crate from the compiler

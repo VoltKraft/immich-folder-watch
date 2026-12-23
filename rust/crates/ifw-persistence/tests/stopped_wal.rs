@@ -458,7 +458,9 @@ fn terminal_checkpoint_refuses_a_reader_holding_back_the_latest_commit() {
         Err(CheckpointError::Close(BackupError::Busy))
     );
     #[cfg(target_os = "linux")]
-    assert!(index_lock_held(&p));
+    {
+        assert!(index_lock_held(&p));
+    }
     reader.close().unwrap();
     verify_generation(&p.backups(), 17, PROFILE_ID).unwrap();
     let journal = SourceJournal::detect(&p.database()).unwrap();
@@ -493,7 +495,9 @@ fn terminal_checkpoint_requires_the_last_close_even_after_truncation() {
         0
     );
     #[cfg(target_os = "linux")]
-    assert!(index_lock_held(&p));
+    {
+        assert!(index_lock_held(&p));
+    }
     reader.close().unwrap();
     assert_eq!(p.copy_state("checkpointed", false).clock, NEW_CLOCK);
     verify_generation(&p.backups(), 17, PROFILE_ID).unwrap();
