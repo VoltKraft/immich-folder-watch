@@ -60,6 +60,14 @@ per platform and both SARIF digests. Each platform ran 40 queries.
 Linux still reported the two findings at lines 28 and 29 of
 `digest_proxy.rs`. Windows reported none.
 
+At observer revision `5e27b7be`,
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51285593272)
+and [native feasibility](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51285582315)
+passed. The [CodeQL reports](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51285593366)
+matched their artifact digests, SARIF hashes and 253 source hashes
+per platform. Both platforms completed 40 queries. The same two Linux
+findings remain open.
+
 ## Linux x64 package
 
 The first archive and Flatpak matched the extracted pair and OSTree
@@ -96,6 +104,53 @@ programs were not executed. Both comparisons ran on the local notebook.
 | Offline comparison | `77f9fcd3e31b07ff50ec1e904ebf74032e11406c734b5979716aaf8370fbfb89` |
 | Relink comparison | `c3e8f8ceeb6db49b80760b1567df6367c21165f6d0f274c3939cfd82cd2138d1` |
 | Import library comparison | `538ae4d5318c776819c37ca22b94dbbb8d876a5ee8799c296f3c3a37dc960068` |
+
+### Worker recovery and older databases
+
+The Linux x64 package passed 80 worker cases, 24 recovery trials,
+12 mapping cases and eight additional controls. The separate test
+account could register native watches. The largest active history
+had 320,000 rows in 259,747,840 bytes. The large upload trial initially
+reported 100,001 pending files. The comparison checked the worker
+digest and 1,025 staged files. A separate set of 63 schema profiles
+included 42 expected refusals. The reader rechecked 139 database
+snapshots. In ten cases only SQLite shared memory changed.
+
+The first historical run stopped during the return to an older worker
+when its shell terminated. The complete repeat ran in a new directory.
+It passed 99 worker trials, 16 GNOME trials and 24 historical controls.
+The GNOME trials covered eight confirmations, four refusals and four
+saves. A separate readback checked all 126 evidence files.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Worker cases | `e47ffdba465df51550b522f950ebe136160395b158d1df154d65f8cbce83d44b` |
+| Aggregate manifest | `b83e4d35bfe2762cb1d9d11694f93d88b5845fbcf66fca49ac0ff9855e13f39b` |
+| Recovery manifest | `971fc3109edff3d1cc558097a57959283066a4098496b9f28ee0c85f3b828f5a` |
+| Mapping manifest | `6983c06f052280fbbc55f74b81f4d51cdd22bcd7e4e7426927fbcbe4d16994f4` |
+| Schema comparison | `dd49d6bf4b8869f0d689531f9f45dc9f5ae78fa81e5e8206bfc8a3374547a265` |
+| Historical comparison | `ee546dc924fe3977c41b0ffed204d33a0dc8ba828ac6d4febccf79375c5ecef2` |
+| Historical manifest | `e980347ab37cd07277ab18b9d8e717f692ea67a4af4c5d2864afdadc0c3b8886` |
+
+### Overlapping upload batches
+
+The [batch comparison](../../tools/rust-qa/prototype/upload_batch_overlap.py)
+used an isolated account after the host refused a watch with errno 28.
+Rust passed all twelve cases with two watches each. Eighteen originals
+produced 18 uploads, 18 mappings and 18 album assignments. All six
+two-file batches appeared in a single report each. The first request
+arrived after 16.026 to 16.069 seconds for one photo and 1.030 to
+1.040 seconds for two. Restart preserved the rows and times with
+no repeat uploads or assignments. The independent verification digest
+is `d0ce8f4e8254328bb548142ea4a81c98af7b121602ba8a3d8b847df56a8a74e1`.
+
+The strict paired run failed in signed .NET 3.0.4. With the named
+`uploadAll` subfolder first, it sent `first.jpg` twice at 16.056 and
+16.108 seconds and stored one row. The reference ran in invariant mode
+because the isolated image lacked ICU. The signed tree comparison
+covered 265 package files and the SDK comparison covered 612 files.
+The test stopped before a paired report. The failure record digest is
+`ea00a7481a24d1244300ae478bbc4183a9e4b750dd0749d938baa0156f3a0d3e`.
 
 ### Signed Flatpak handover
 
@@ -147,6 +202,38 @@ original notices and five fonts. No ARM64 application was run.
 | Flatpak build record | `6b0bb88747bf555fa1c6b8fee81fa72f35442fdfcf9f9a48d1db9e856bb9b719` |
 | Strict readback | `2bff3e928ccf5c01392c28171d5c070acb5d7c1ae72ed0688cb954f76e84e372` |
 | Build log | `92b9b3263a59efbfe60326ebf7aea92468680863f36ced5832c273db583a67d1` |
+
+## Four-target notice review
+
+The comparison covered eight compiler roles and 15,619 compiler
+files. The 1,041 program entries represent 269 open Cargo records
+and 272 variants. All 193 observer tests passed. The SPDX documents
+contain 1,528 packages, 1,725 relationships and 1,006 `NOASSERTION`
+values. These checks do not resolve license or distribution decisions.
+
+| Target | Cargo packages | Original notices | SPDX packages | Fonts |
+| --- | ---: | ---: | ---: | ---: |
+| Linux x64 | 343 | 1,937 | 457 | 5 |
+| Experimental Linux ARM64 | 342 | 1,934 | 456 | 5 |
+| Windows x64 | 258 | 1,646 | 309 | 5 |
+| Experimental Windows ARM64 | 257 | 1,642 | 306 | 5 |
+
+On Linux x64 the link review found retained code for 140 Cargo
+records and verified all twelve generated assembly files. The
+additional ARM64 readback logged a D-Bus watch warning. All 16 files
+matched the Debian import. On Windows all four link replays matched
+the packaged programs. The comparison covered eight import libraries,
+three rebuilt GNU LLVM archives and 20,551 signatures. The original
+link archives supplied 11 x64 and 12 ARM64 worker archives that the
+cache no longer held. Archive identity alone cannot show whether
+the linker retained a specific COFF section.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Combined comparison | `0181421e9ae5683b573da69ec715d85257dc0ea528785a4014f6ac46e6f1a423` |
+| Four inventories | `2c64ca0f1d55f1e20f246298b835b2633b4f609d11aee4d6c2de2037139a8100` |
+| Digest comparison | `3258c82c3802d241563cce9947f86bbb7606cb644b52929ccc6d3ed453388ea6` |
+| SPDX checks | `09cafc4ed94836deff0853c7ed26cd8baedc69b514393947ec96b2750acddcce` |
 
 ## Windows preparation
 

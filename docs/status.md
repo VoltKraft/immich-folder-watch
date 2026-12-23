@@ -20,6 +20,9 @@ passed the separate Debian readback after three Ubuntu import diagnostics.
 The experimental Windows ARM64 ZIP and both
 MSI input checks passed. The Linux package passed all four correction
 checks and the [signed Flatpak handover](rust/local-d20952e9.md#signed-flatpak-handover).
+The [historical migration](rust/local-d20952e9.md#worker-recovery-and-older-databases)
+passed 139 cases. Rust passed the [12 overlap trials](rust/local-d20952e9.md#overlapping-upload-batches).
+The paired run stopped after the signed .NET worker uploaded one file twice.
 The [Windows object comparison](rust/local-d20952e9.md#windows-worker-object-comparison)
 confirmed six relocated SQLite ranges per image after the original
 search window rejected the new positions. The host menu did not refresh.
