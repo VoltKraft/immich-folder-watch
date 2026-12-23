@@ -853,16 +853,19 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
             &profile.backup_directory,
             checkpoint_sequence(checkpoint.startup, now()?.ticks())?,
         )?;
-        let sealed = drained.backup(sequence)?;
-        // A reader can start recovery as soon as it receives the receipt.
-        drop(drained);
-        emit(json!({"checkpoint": {
+        let sealed = drained.final_checkpoint(sequence)?;
+        return emit(json!({"checkpoint": {
             "sequence": sealed.sequence.to_string(),
             "profileId": editor::hex(sealed.profile_id),
             "configSha256": editor::hex(sealed.config.sha256),
             "databaseSha256": editor::hex(sealed.snapshot.sha256)
-        }}))?;
+        }}));
     }
+    // On Windows a power cut can discard the memory-mapped WAL index even
+    // after a clean process exit. Linux also supports returning a live WAL
+    // pair to the shipping application after an ordinary scan.
+    #[cfg(windows)]
+    drained.close_private()?;
     Ok(())
 }
 

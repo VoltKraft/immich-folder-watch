@@ -96,8 +96,12 @@ A missing receipt, failed comparison or incomplete cleanup leaves the
 run unqualified. Retain the phase evidence for diagnosis. When the worker
 exits unsuccessfully during `describe`, the guest records the exit code,
 a fixed error category, the database header mode and file sizes after
-the call. It does not forward worker output, open a SQLite connection
-or retry the failed call. Unknown errors stay unclassified. Restart only
+the call. For a WAL refusal it checks the first two index headers and
+lets SQLite open a temporary copy of the main file and WAL without the
+shared index. It records only fixed categories and boolean comparisons.
+The original files stay closed to SQLite. The observer never forwards
+worker output or retries a failed call. A successful diagnostic copy
+cannot qualify a failed trial. Unknown errors stay unclassified. Restart only
 from fresh installation media. The lightweight tests use synthetic ZIP
 members, reports and a simulated serial peer. Native execution is required
 to qualify Windows behavior.

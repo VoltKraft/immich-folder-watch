@@ -776,8 +776,19 @@ After a successful scan the final JSON line contains a `checkpoint` object.
 Keep its decimal `sequence` string, profile ID and the SHA-256 digests for
 the exact settings and database. With `watch --checkpoint`, type `stop`
 and press Enter to obtain a receipt for transfers committed by that session.
-The worker drains accepted writes and seals both files. A file still waiting
-for an `uploadNew` retry is recorded in the Rust profile's private queue.
+The worker drains accepted writes and seals both files. Before reporting
+the checkpoint, it also closes the active database. In WAL mode SQLite
+must transfer the committed pages to the main database and remove both
+sidecars. Close other readers before requesting the checkpoint. If a reader
+blocks the close, a sealed generation can exist without a success receipt.
+Keep that generation intact and retry after closing the reader.
+On Windows, a normal scan or watcher stop also checks the final close
+of a WAL database on local NTFS. A transfer can succeed before the
+worker reports an error on shutdown. Check the process exit status
+as well as the transfer summary. The .NET export uses a separate copy.
+
+A file still waiting for an `uploadNew` retry is recorded in the Rust
+profile's private queue.
 Resuming that queue requires the original Rust profile.
 
 ```sh
@@ -1324,9 +1335,11 @@ new original in Immich. See the [Linux comparison](local-44fb4fa4.md#edits-after
 Some scan totals and
 technical log messages appear in English with the German interface selected.
 
-Use a separate test profile throughout. On Windows x64 and Linux x64 the
-imported profile recovered after abrupt guest stops immediately following the
-import and a later transfer checkpoint. A power cut while an upload is still
+Use a separate test profile throughout. The [Windows package at d20952e9](local-d20952e9.md#windows-power-loss)
+could refuse to reopen an imported profile after a power cut following
+a confirmed checkpoint. Keep the complete profile, including any WAL
+and SHM files, together with the backups. Do not remove journal files.
+A power cut while an upload is still
 in progress can leave a completed upload on the server while the local
 mapping is still missing. A retry sends the photo again. Immich 3.4.2
 returns the existing asset ID for identical bytes. If an album was requested

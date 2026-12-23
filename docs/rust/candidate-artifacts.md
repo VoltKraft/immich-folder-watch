@@ -4,8 +4,9 @@
 [Review the actual access history](candidate-access-e2845a6c.md).
 Signed-in readers may be able to download artifacts from public repositories.
 
-The [local record at d20952e9](local-d20952e9.md) tracks the new private
-builds. Keep the [subfolder and import failures](local-2017a1af.md),
+Exclude the private packages at `d20952e9` after the
+[Windows checkpoint failure](local-d20952e9.md#windows-power-loss).
+Keep the [subfolder and import failures](local-2017a1af.md),
 [alias and Save failures](local-44fb4fa4.md#two-local-regressions),
 failed [batch comparison](local-98cc6afe.md#overlapping-batch-failures),
 [incomplete inventory](local-0e273981.md#incomplete-owner-inventory),

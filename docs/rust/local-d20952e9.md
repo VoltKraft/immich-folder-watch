@@ -1,5 +1,9 @@
 # Private package checks at d20952e9
 
+Exclude this revision. The Windows worker twice failed to reopen the
+active profile after [power loss following a checkpoint](#windows-power-loss).
+The following build and test results remain historical.
+
 The [product revision](https://github.com/VoltKraft/immich-folder-watch/commit/d20952e97b6760df008c3c2ed99d5b7e6c6dc17d)
 addresses the [replaced subfolder](local-2017a1af.md#a-replaced-subfolder)
 and [imported account history](local-2017a1af.md#imported-account-history)
@@ -89,6 +93,14 @@ and [native feasibility](https://github.com/VoltKraft/immich-folder-watch/action
 The [analysis](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51412865958)
 matched both artifacts and 253 source hashes per platform. All 40 queries
 ran on each platform. The two Linux findings remain open. Windows reported none.
+
+The diagnostic observer at `75af63a3` passed
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51436289913)
+and [native feasibility](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51436279175).
+Both [CodeQL reports](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51436289788)
+matched their artifact and SARIF digests. The replay matched 253 source
+hashes and 40 queries per platform. The same two Linux findings failed
+the gate. Windows reported none.
 
 ## Linux x64 package
 
@@ -847,3 +859,49 @@ observer records a fixed category, exit code and file metadata only
 after a failed call. All 18 host tests passed. The new list of 34
 source hashes differs from the original in the guest, its helper and
 the host tests. The package and success criteria are unchanged.
+
+The second guest reached the same call. The worker exited with
+code 1 and reported that the database journal required inspection.
+The main file had a WAL header and measured 45,056 bytes. Both
+the 16,512-byte WAL and 32,768-byte SHM were present. There was no
+rollback journal or pending settings reservation. The profile marker,
+backup directory and persistent lock were present. The host verified
+removal of the scratch area, encrypted disk and key. The failure
+record has SHA-256
+`5e01c9f96f928fb75b30728283f1b410a188f051ef78bb3bb3cf3b6977319459`.
+The sizes alone cannot establish the last committed state.
+
+### Terminal checkpoint correction
+
+The original shutdown sealed a recovery copy and dropped a connection
+configured to skip SQLite's checkpoint on close. A local regression
+test reproduced a WAL pair after this sequence. The expected state
+was a single main database with the updated rows.
+
+The [corrected close](../../rust/crates/ifw-persistence/src/initialization.rs)
+keeps the original writer lease while verifying the database identity.
+After sealing an explicit checkpoint it requires a complete SQLite
+checkpoint, closes the connection, flushes the directory and verifies
+the main file and absence of WAL companions. SQLite removes its own
+files. A blocked close withholds the receipt even when the sealed
+backup exists. Windows uses the same close for successful ordinary
+scans and watcher stops without adding a backup. A normal Linux scan
+can still return a committed WAL to the shipping application.
+The .NET export and the checks for damaged journals are unchanged.
+
+All six new tests passed on Linux. They cover two cold starts with
+the editor account read between them, idle and changed databases,
+an active reader, an idle reader after truncation, a settings reservation
+and ownership in rollback mode. Four socket tests initially failed in
+the restricted environment. The two-crate run passed 516 tests under
+a private runtime directory. The four separate TLS cases were outside
+that run. Formatting and Clippy passed for the changed code.
+
+The debug worker passed the scan and watch checkpoint comparisons,
+two prohibited bind mounts, eight recovery cases and the mixed-mode
+comparison. The host had no available inotify registrations for the
+deletion test. With a separate UID the isolated comparison passed
+deletion and date repair through all three shipping readbacks.
+The private manifest for this Linux debug run has SHA-256
+`453d42b676857cf0331fb5b34425b666dd81c9f3101cd0d7aaf13140a9a4f74c`.
+Native package results require fresh builds and cold boots.

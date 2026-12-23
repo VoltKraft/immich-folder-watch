@@ -7,8 +7,11 @@ use ifw_persistence::{
     backup::BackupError,
     config_file::{ActiveConfigFile, ConfigDirectory, ConfigFileError, PrivateProfileWriter},
     config_yaml::LegacyTextProfile,
-    initialization::{InitializationError, InitializationFailure, SourceJournal, SourceOutcome},
-    recovery::verify_generation,
+    initialization::{
+        InitializationError, InitializationFailure, ProfileStorage, SourceJournal, SourceOutcome,
+    },
+    recovery::{CheckpointError, verify_generation},
+    worker::{StorageWorker, UtcTicks},
 };
 use rusqlite::{Connection, OpenFlags, config::DbConfig, types::Value};
 use std::{
@@ -242,6 +245,187 @@ fn paired_wal_preserves_a_committed_account_clock_absent_from_the_main_file() {
     assert_eq!(p.family(), before);
     let snapshot = p.admit(journal).unwrap();
     p.check_generation(&snapshot, &latest);
+}
+
+fn running_wal(p: &Profile, journal: SourceJournal) -> ProfileStorage<StorageWorker> {
+    let lease = PrivateProfileWriter::acquire(&p.profile()).unwrap();
+    let (original, _) =
+        ActiveConfigFile::open(lease.directory(), LegacyTextProfile::IcuUnicode15_1).unwrap();
+    let (_, storage) = lease
+        .initialize_storage(&original, journal, &p.backups(), 16, PROFILE_ID)
+        .unwrap();
+    storage.start().unwrap()
+}
+
+#[test]
+fn terminal_checkpoint_closes_the_wal_before_a_cold_start() {
+    let p = Profile::new();
+    p.leave_committed_wal();
+    let before = p.copy_state("before", true);
+    let worker = running_wal(&p, SourceJournal::Wal);
+    let updated = UtcTicks::parse_sql("2026-04-25T17:16:15.7654322+00:00").unwrap();
+    worker
+        .handle()
+        .try_record_successful_sync(ACCOUNT.into(), updated)
+        .unwrap()
+        .wait()
+        .unwrap();
+    let drained = worker.quiesce().unwrap();
+    let saved = drained.final_checkpoint(17).unwrap();
+    assert_eq!(
+        SourceJournal::detect(&p.database()).unwrap(),
+        SourceJournal::QuiescentWal
+    );
+    for sibling in &SIBLINGS[2..] {
+        assert!(!p.profile().join(sibling).try_exists().unwrap());
+    }
+    let latest = p.copy_state("after-cold-start", false);
+    assert_eq!(latest.clock, updated.format_sql());
+    assert_eq!(latest.rows[1..], before.rows[1..]);
+    assert_eq!(
+        State::read(&p.backups().join("ifw-backup-0000000000000011/snapshot.db")),
+        latest
+    );
+    assert_eq!(
+        verify_generation(&p.backups(), 17, PROFILE_ID).unwrap(),
+        saved
+    );
+    let selected = ConfigDirectory::open(&p.profile()).unwrap();
+    assert_eq!(
+        read_profile_clock(&selected, ACCOUNT).unwrap(),
+        Some(updated)
+    );
+    assert_eq!(
+        SourceJournal::detect(&p.database()).unwrap(),
+        SourceJournal::QuiescentWal
+    );
+    let owner = PrivateProfileWriter::acquire_selected(&selected).unwrap();
+    let (original, _) =
+        ActiveConfigFile::open(owner.directory(), LegacyTextProfile::IcuUnicode15_1).unwrap();
+    let (_, storage) = owner
+        .initialize_storage(
+            &original,
+            SourceJournal::QuiescentWal,
+            &p.backups(),
+            18,
+            PROFILE_ID,
+        )
+        .unwrap();
+    let worker = storage.start().unwrap();
+    assert_eq!(
+        worker
+            .handle()
+            .try_get_last_successful_sync(ACCOUNT.into())
+            .unwrap()
+            .wait()
+            .unwrap(),
+        Some(updated)
+    );
+    worker.quiesce().unwrap().final_checkpoint(19).unwrap();
+    assert_eq!(p.copy_state("second-start", false), latest);
+    verify_generation(&p.backups(), 19, PROFILE_ID).unwrap();
+}
+
+#[test]
+fn private_close_keeps_idle_and_changed_profiles_without_an_extra_backup() {
+    for changed in [false, true] {
+        let p = Profile::new();
+        let prior = p.copy_state("prior", false);
+        let worker = running_wal(&p, SourceJournal::QuiescentWal);
+        if changed {
+            worker
+                .handle()
+                .try_record_successful_sync(ACCOUNT.into(), UtcTicks::parse_sql(NEW_CLOCK).unwrap())
+                .unwrap()
+                .wait()
+                .unwrap();
+        }
+        worker.quiesce().unwrap().close_private().unwrap();
+        assert_eq!(
+            SourceJournal::detect(&p.database()).unwrap(),
+            SourceJournal::QuiescentWal
+        );
+        assert_eq!(
+            p.copy_state("closed", false).clock,
+            if changed { NEW_CLOCK } else { &prior.clock }
+        );
+        assert_eq!(fs::read_dir(p.backups()).unwrap().count(), 1);
+        verify_generation(&p.backups(), 16, PROFILE_ID).unwrap();
+    }
+}
+
+#[test]
+fn terminal_checkpoint_refuses_a_reader_holding_back_the_latest_commit() {
+    let p = Profile::new();
+    let worker = running_wal(&p, SourceJournal::QuiescentWal);
+    let reader =
+        Connection::open_with_flags(p.database(), OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    reader
+        .execute_batch("BEGIN; SELECT * FROM sync_account_status")
+        .unwrap();
+    worker
+        .handle()
+        .try_record_successful_sync(ACCOUNT.into(), UtcTicks::parse_sql(NEW_CLOCK).unwrap())
+        .unwrap()
+        .wait()
+        .unwrap();
+    let drained = worker.quiesce().unwrap();
+    assert_eq!(
+        drained.final_checkpoint(17),
+        Err(CheckpointError::Close(BackupError::Busy))
+    );
+    reader.close().unwrap();
+    verify_generation(&p.backups(), 17, PROFILE_ID).unwrap();
+    let journal = SourceJournal::detect(&p.database()).unwrap();
+    assert_eq!(journal, SourceJournal::Wal);
+    let owner = PrivateProfileWriter::acquire(&p.profile()).unwrap();
+    assert_eq!(
+        owner
+            .read_profile_clock(ACCOUNT)
+            .unwrap()
+            .unwrap()
+            .format_sql(),
+        NEW_CLOCK
+    );
+}
+
+#[test]
+fn terminal_checkpoint_requires_the_last_close_even_after_truncation() {
+    let p = Profile::new();
+    p.leave_committed_wal();
+    let worker = running_wal(&p, SourceJournal::Wal);
+    let reader =
+        Connection::open_with_flags(p.database(), OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    reader
+        .execute_batch("SELECT * FROM sync_account_status")
+        .unwrap();
+    assert_eq!(
+        worker.quiesce().unwrap().final_checkpoint(17),
+        Err(CheckpointError::Close(BackupError::UnsafeJournal))
+    );
+    assert_eq!(
+        fs::metadata(p.profile().join(SIBLINGS[2])).unwrap().len(),
+        0
+    );
+    reader.close().unwrap();
+    assert_eq!(p.copy_state("checkpointed", false).clock, NEW_CLOCK);
+    verify_generation(&p.backups(), 17, PROFILE_ID).unwrap();
+}
+
+#[test]
+fn terminal_checkpoint_refuses_reserved_settings_before_backup() {
+    let p = Profile::new();
+    let drained = running_wal(&p, SourceJournal::QuiescentWal)
+        .quiesce()
+        .unwrap();
+    fs::create_dir(p.profile().join("settings-transactions")).unwrap();
+    assert_eq!(
+        drained.final_checkpoint(17),
+        Err(CheckpointError::Profile(
+            ConfigFileError::SettingsTransactionReservationPresent
+        ))
+    );
+    assert!(!p.backups().join("ifw-backup-0000000000000011").exists());
 }
 
 #[test]

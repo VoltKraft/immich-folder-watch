@@ -11,6 +11,16 @@ uploads disabled. The operator confirmed the local Server 2025 VM and
 planned Microsoft build tools for the trials. Historical grants and
 actual recipient access remain separate.
 
+Exclude `d20952e9`. Two [Windows checkpoint trials](rust/local-d20952e9.md#windows-power-loss)
+failed on the first attempt to read the profile after a second power
+cut. The second guest confirmed a journal refusal with both WAL and
+SHM present. Verify the corrected terminal close before selecting
+new packages. Retain the strict checks for damaged committed frames.
+The [terminal checkpoint correction](rust/local-d20952e9.md#terminal-checkpoint-correction)
+passed 516 Linux storage and application tests, two bind mount refusals,
+the independent .NET readbacks and the three-generation deletion and
+date repair comparison. Check interrupted uploads before release review.
+
 [d20952e9](rust/local-d20952e9.md) passed CI, 824 Rust and 36 Python
 tests, six loopback trials and the 320,000-row reconstruction.
 The [portable Windows x64 rebuild](rust/local-d20952e9.md#disconnected-windows-x64-reconstruction)
@@ -63,9 +73,7 @@ passed in a fresh guest after the first directory move failed.
 The [paired desktops](rust/local-d20952e9.md#exchange-between-windows-and-gnome)
 exchanged three originals with no transfers on restart. Both
 [Linux power loss trials](rust/local-d20952e9.md#linux-power-loss)
-passed. The first [Windows checkpoint trial](rust/local-d20952e9.md#windows-power-loss)
-failed on `describe` after the second abrupt stop. Continue recovery
-and Windows desktop checks.
+passed. The Windows results above exclude recovery after a power cut.
 The [combined corrections](rust/local-2017a1af.md#combined-correction-checks)
 passed 510 Rust tests, eight imports, a subfolder replacement,
 eight mount comparisons and 15 Save cases. The

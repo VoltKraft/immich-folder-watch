@@ -41,6 +41,27 @@ class TestCampaign(unittest.TestCase):
         self.assertEqual(db.read_bytes(), b'x' * 18 + b'\x02\x02')
         self.assertEqual(len(list(active.iterdir())), 2)
 
+    def test_replay_diagnoses_a_copy_only(self):
+        import sqlite3
+        from contextlib import closing
+        active = self.root / 'active'
+        active.mkdir()
+        with closing(sqlite3.connect(self.root / 'original')) as cx:
+            cx.execute('PRAGMA journal_mode=WAL')
+            cx.execute('CREATE TABLE sync_entries(asset_id, relative_path)')
+            cx.execute("INSERT INTO sync_entries VALUES ('private', 'private'), ('new-rust-asset', 'from-rust.jpg')")
+            cx.commit()
+            for suffix in ('', '-wal'):
+                (active / ('sync-state.db' + suffix)).write_bytes((self.root / ('original' + suffix)).read_bytes())
+        (active / 'sync-state.db-shm').write_bytes(bytes(32768))
+        before = {p.name: p.read_bytes() for p in active.iterdir()}
+        result = bundle.describe_failure(self.root, '{"error":"the database journal requires inspection"}')
+        self.assertEqual(result['observation'], dict(zeroHeader=True, equalHeaders=True, initialized=False,
+                         version=False, wholeFrames=True, indexedToEnd=False, sameSalt=False,
+                         integrity=True, twoRows=True, second=True))
+        self.assertNotIn('private', json.dumps(result))
+        self.assertEqual(before, {p.name: p.read_bytes() for p in active.iterdir()})
+
     def test_describe_failure_with_untrusted_output(self):
         for output in ('private', '[]', '{"error":["private"]}', '{"error":"the SQLite database is busy private"}'):
             self.assertEqual(bundle.describe_failure(self.root, output),

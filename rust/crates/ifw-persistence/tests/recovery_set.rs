@@ -197,6 +197,34 @@ fn settings_worker(
 }
 
 #[test]
+fn terminal_checkpoint_preserves_rollback_mode_and_checks_ownership() {
+    let p = Profile::new();
+    let (drained, _) = settings_worker(&p, &p.backups());
+    let sealed = drained.final_checkpoint(2).unwrap();
+    assert_eq!(verify_generation(&p.backups(), 2, ID).unwrap(), sealed);
+    assert_eq!(
+        SourceJournal::detect(&p.database()).unwrap(),
+        SourceJournal::Rollback
+    );
+
+    let (_, storage) = initialize_profile_session(
+        &p.profile(),
+        SourceJournal::Rollback,
+        &p.backups(),
+        3,
+        ID,
+        Sha256::digest(CONFIG).into(),
+    )
+    .unwrap();
+    let external = storage.start().unwrap().quiesce().unwrap();
+    assert_eq!(
+        external.final_checkpoint(4),
+        Err(CheckpointError::WriterLeaseRequired)
+    );
+    assert!(!p.generation(4).exists());
+}
+
+#[test]
 fn settings_stage_requires_the_current_drained_checkpoint_lease_and_separate_backup_root() {
     let p = Profile::new();
     let backups = p.backups();

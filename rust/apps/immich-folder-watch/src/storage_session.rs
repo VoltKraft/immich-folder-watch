@@ -225,6 +225,17 @@ impl QuiescedStorage {
         self.worker.backup(sequence)
     }
 
+    /// Seal and close a terminal checkpoint under the original writer lease.
+    pub fn final_checkpoint(self, sequence: u64) -> Result<VerifiedGeneration, CheckpointError> {
+        self.worker.final_checkpoint(sequence)
+    }
+
+    /// Finish an ordinary Windows session without leaving a volatile shared index.
+    #[cfg(windows)]
+    pub fn close_private(self) -> Result<(), CheckpointError> {
+        self.worker.close_private()
+    }
+
     pub(super) fn stage_settings(
         &mut self,
         generation: &VerifiedGeneration,

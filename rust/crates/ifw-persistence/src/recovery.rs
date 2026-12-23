@@ -259,6 +259,7 @@ pub enum CheckpointError {
     WriterLeaseRequired,
     Profile(ConfigFileError),
     Snapshot(BackupError),
+    Close(BackupError),
     Recovery(RecoveryError),
 }
 
@@ -266,10 +267,16 @@ impl fmt::Display for CheckpointError {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::WriterLeaseRequired => {
-                out.write_str("settings staging requires the original profile writer lease")
+                out.write_str("the original profile writer lease is required")
             }
             Self::Profile(error) => error.fmt(out),
             Self::Snapshot(error) => error.fmt(out),
+            Self::Close(BackupError::Busy) => {
+                out.write_str("the active database is busy during shutdown")
+            }
+            Self::Close(_) => {
+                out.write_str("could not confirm a clean shutdown of the active database")
+            }
             Self::Recovery(error) => error.fmt(out),
         }
     }
@@ -300,6 +307,19 @@ impl RecoveryDestination {
             .ok();
     }
 
+    pub(super) fn check_database_identity(
+        &self,
+        owner: &crate::config_file::PrivateProfileWriter,
+    ) -> Result<safe_fs::FileIdentity, RecoveryError> {
+        let database = owner
+            .directory()
+            .single_link_identity(OsStr::new("sync-state.db"))?;
+        if self.publication_database != Some(database) {
+            return Err(RecoveryError::InvalidFile);
+        }
+        Ok(database)
+    }
+
     fn check_publication_input(
         &self,
         owner: &crate::config_file::PrivateProfileWriter,
@@ -315,12 +335,7 @@ impl RecoveryDestination {
         if let Some((&sequence, _)) = self.stages.first_key_value() {
             self.require_discarded(owner, admitted, sequence)?;
         }
-        let database = owner
-            .directory()
-            .single_link_identity(OsStr::new("sync-state.db"))?;
-        if self.publication_database != Some(database) {
-            return Err(RecoveryError::InvalidFile);
-        }
+        let database = self.check_database_identity(owner)?;
         let sealed = verify_generation(&self.path, generation.sequence, self.profile_id)?;
         if !self.is_last_drained_checkpoint(generation)
             || sealed != *generation

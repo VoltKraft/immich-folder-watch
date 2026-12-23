@@ -372,6 +372,44 @@ impl ProfileStorage<StorageShutdown> {
         Ok(generation)
     }
 
+    /// Seal the last backup and close the active database before acknowledging
+    /// a terminal checkpoint. A sealed backup alone does not make the active
+    /// profile independent of its volatile WAL index after a power loss.
+    /// On failure the backup sequence may already be occupied.
+    pub fn final_checkpoint(
+        mut self,
+        sequence: u64,
+    ) -> Result<VerifiedGeneration, CheckpointError> {
+        let ProfileOwnership::Leased(owner) = &self.profile else {
+            return Err(CheckpointError::WriterLeaseRequired);
+        };
+        owner.check_current().map_err(CheckpointError::Profile)?;
+        self.recovery
+            .check_database_identity(owner)
+            .map_err(CheckpointError::Recovery)?;
+        let sealed = self.backup(sequence)?;
+        self.close_private()?;
+        Ok(sealed)
+    }
+
+    /// Close a stopped private writer without creating a backup. Keep the
+    /// lease until the WAL is fully checkpointed and the close is verified.
+    pub fn close_private(self) -> Result<(), CheckpointError> {
+        let ProfileOwnership::Leased(owner) = &self.profile else {
+            return Err(CheckpointError::WriterLeaseRequired);
+        };
+        owner.check_current().map_err(CheckpointError::Profile)?;
+        self.recovery
+            .check_database_identity(owner)
+            .map_err(CheckpointError::Recovery)?;
+        close_checkpoint(self.storage.connection, owner).map_err(CheckpointError::Close)?;
+        owner.check_current().map_err(CheckpointError::Profile)?;
+        self.recovery
+            .check_database_identity(owner)
+            .map_err(CheckpointError::Recovery)?;
+        Ok(())
+    }
+
     /// Abandon the selected private stage using the drained worker's original
     /// writer lease, approved file identity, backup destination and profile ID.
     pub fn begin_discard(&self, sequence: u64) -> Result<SettingsDiscard, CheckpointError> {
@@ -610,6 +648,42 @@ fn require_finalized_journal(source: &Path) -> Result<(), BackupError> {
     file.read_exact(&mut header[..len])
         .map_err(|_| BackupError::UnsafeJournal)?;
     if header != [0; 28] {
+        return Err(BackupError::UnsafeJournal);
+    }
+    Ok(())
+}
+
+fn close_checkpoint(db: Connection, owner: &PrivateProfileWriter) -> Result<(), BackupError> {
+    let mode: String = db.query_one("PRAGMA main.journal_mode", [], |row| row.get(0))?;
+    if mode != "wal" {
+        return db.close().map_err(|(_, error)| error.into());
+    }
+    let path = owner.profile().logical_path().join("sync-state.db");
+    backup::check_source_files(&path, true)?;
+    for name in ["sync-state.db-wal", "sync-state.db-shm"] {
+        owner
+            .directory()
+            .single_link_identity(std::ffi::OsStr::new(name))?;
+    }
+    let result: (i64, i64, i64) =
+        db.query_one("PRAGMA main.wal_checkpoint(TRUNCATE)", [], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+        })?;
+    if result.0 != 0 {
+        return Err(BackupError::Busy);
+    }
+    if result != (0, 0, 0) {
+        return Err(BackupError::UnsafeJournal);
+    }
+    // Let SQLite remove its own sidecars on the last close. A concurrent
+    // reader can prevent that even when the checkpoint itself succeeded.
+    db.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, false)?;
+    db.close().map_err(|(_, error)| BackupError::from(error))?;
+    #[cfg(target_os = "linux")]
+    owner.directory().sync_entries()?;
+    #[cfg(windows)]
+    owner.sync_ntfs_names()?;
+    if SourceJournal::detect(&path)? != SourceJournal::QuiescentWal {
         return Err(BackupError::UnsafeJournal);
     }
     Ok(())

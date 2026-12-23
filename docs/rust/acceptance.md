@@ -24,6 +24,10 @@ measurements, native guest trials and the release matrix remain open.
 
 ## Local checks at d20952e9
 
+Exclude these packages after two [Windows checkpoint failures](local-d20952e9.md#windows-power-loss).
+The matrix records the evidence available before exclusion. Repeat
+the required checks on the replacement revision.
+
 The [automated regression checks](local-d20952e9.md#automated-checks)
 and the [four packaged Linux comparisons](local-d20952e9.md#linux-x64-package)
 passed. The two Linux Digest findings still fail CodeQL.

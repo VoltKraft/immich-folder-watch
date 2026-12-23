@@ -15,8 +15,51 @@ WORKER = 'immich-folder-watch-worker.exe'
 EDITOR = 'immich-folder-watch.exe'
 
 
+def journal_observation(active):
+    """Inspect only the stopped synthetic fixture. Let SQLite replay a separate copy."""
+    import sqlite3
+    import tempfile
+    from contextlib import closing
+
+    observation = {}
+    try:
+        db = active / 'sync-state.db'
+        wal = active / 'sync-state.db-wal'
+        shm = active / 'sync-state.db-shm'
+        with shm.open('rb') as stream:
+            index = stream.read(96)
+        if len(index) != 96:
+            return dict(index='short')
+        observation.update(zeroHeader=not any(index), equalHeaders=index[:48] == index[48:],
+                           initialized=index[12] == 1, version=index[:4] == (3007000).to_bytes(4, 'little'))
+        with wal.open('rb') as stream:
+            header = stream.read(32)
+        if len(header) != 32:
+            return dict(observation, wal='short')
+        size = int.from_bytes(header[8:12], 'big')
+        frames, remainder = divmod(wal.stat().st_size - 32, 24 + size)
+        observation.update(wholeFrames=remainder == 0, sameSalt=index[32:40] == header[16:24],
+                           indexedToEnd=int.from_bytes(index[16:20], 'little') == frames)
+        if any(f.stat().st_size > 1024 * 1024 for f in (db, wal)):
+            return dict(observation, copy='oversize')
+        with tempfile.TemporaryDirectory() as tmp:
+            for f in (db, wal):
+                shutil.copyfile(f, Path(tmp) / f.name)
+            with closing(sqlite3.connect((Path(tmp) / db.name).as_uri() + '?mode=rw', uri=True)) as cx:
+                cx.execute('PRAGMA trusted_schema=OFF')
+                cx.execute('PRAGMA query_only=ON')
+                observation['integrity'] = cx.execute('PRAGMA integrity_check(1)').fetchone() == ('ok',)
+                observation['twoRows'] = cx.execute('SELECT count(*) FROM sync_entries').fetchone() == (2,)
+                observation['second'] = cx.execute(
+                    "SELECT count(*) FROM sync_entries WHERE asset_id='new-rust-asset' "
+                    "AND relative_path='from-rust.jpg'").fetchone() == (1,)
+    except (OSError, sqlite3.Error):
+        observation['copy'] = 'unavailable'
+    return observation
+
+
 def describe_failure(destination, stderr):
-    """Report only fixed classes and file sizes after the failed call. Never open SQLite."""
+    """Report only fixed classes and metadata. Never open the original database in SQLite."""
     try:
         detail = json.loads(stderr)
     except (ValueError, RecursionError):
@@ -70,7 +113,10 @@ def describe_failure(destination, stderr):
         marker = False
     files = dict(marker=marker, backups=(destination / 'backups').is_dir(),
                  lock=(active / 'writer.lock').is_file(), reservation=(active / 'settings-transactions').exists())
-    return dict(scope=scope, reason=reason, sizes=sizes, header=header, profile=files)
+    result = dict(scope=scope, reason=reason, sizes=sizes, header=header, profile=files)
+    if reason == 'journal' and header == 'wal':
+        result['observation'] = journal_observation(active)
+    return result
 
 
 def digest(path):
