@@ -21,6 +21,9 @@ The [four private packages](rust/candidate-artifacts.md#local-packages-at-d20952
 include both native MSI builds at 0.2.2783. The host verified all
 nine Windows exports. The Linux package passed all four correction
 checks and the [signed Flatpak handover](rust/local-d20952e9.md#signed-flatpak-handover).
+The [installed Flatpak rollback](rust/local-d20952e9.md#installed-flatpak-rollback)
+preserved all five mappings including the tombstone after a grant
+repair and deletion. The host retained the profile after uninstall.
 The [historical migration](rust/local-d20952e9.md#worker-recovery-and-older-databases)
 passed 139 cases. Rust passed the [12 overlap trials](rust/local-d20952e9.md#overlapping-upload-batches).
 The paired run stopped after the signed .NET worker uploaded one file twice.

@@ -68,6 +68,15 @@ matched their artifact digests, SARIF hashes and 253 source hashes
 per platform. Both platforms completed 40 queries. The same two Linux
 findings remain open.
 
+The documentation updates at `a8ac62ea` and `3b986a80` passed
+[CI on the first update](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51299139587)
+and [CI on the second](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51341019416).
+The [first analysis](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51299139283)
+and [second analysis](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51341019495)
+each matched the two downloaded archives, SARIF digests and 253 source
+hashes per platform. All 40 queries completed on each platform.
+The same Linux findings failed both runs. Windows reported none.
+
 ## Linux x64 package
 
 The first archive and Flatpak matched the extracted pair and OSTree
@@ -204,6 +213,42 @@ portal observer tests passed.
 | Installed update receipt | `b75a5b4ca443660a340e43083286f6034b76cc4bbcf7665631505394686ee56d` |
 | Host helper | `f5adf3b8cdea09ae00b333d0ce4c9f21298237d119f98b58a14fff86e6ed5884` |
 | Retired portal result | `a59c098dbff2ccff5bd56017fda05d8364d4033c90440d46d972532d1129bbe7` |
+
+The [ordinary update recovery](../../tools/rust-qa/prototype/flatpak/ordinary_profile_update.py)
+trial checked a separate imported profile. The unconfirmed successor
+refused a scan. Starting the helper after the update also failed
+as expected. A signed rollback to `e2845a6c` preserved both mappings
+without another upload. The guarded update to `d20952e9` checked the
+replacement marker and retained the profile and database identities.
+The return to .NET 3.0.4 carried three mappings. The trial recorded
+four distinct uploads, six .NET exits and seven origin refusals.
+
+The private verifier checked the ordinary recovery record separately
+from the interrupted helper and rejected six altered reports.
+The original result has SHA-256
+`50de30176fddaaf497cd6f8573697e69d6c1dcee174e6337c2cb8a42d29b92d9`.
+The verification record has SHA-256
+`9ea6c35daa6d569a6db96a0640598e1414a511f7f70b0d2f5d5508e09f131b64`.
+
+### Installed Flatpak rollback
+
+The [installed update](../../tools/rust-qa/prototype/flatpak/gnome_trial.py)
+used `20c5c34d` only as the earlier Rust package in a disposable profile.
+The ten sessions included two rollbacks to that control and two returns
+to `d20952e9`. The second cycle followed a folder grant repair and
+deletion. The server recorded four uploads and one download. Two
+additional reads returned the same 378 bytes from the trashed original.
+Changing the installed version did not undo the deletion on the server.
+
+The profile kept the same database inode through repair and both
+package changes. Five mappings including the tombstone remained,
+with four active server assets. Uninstall retained the profile.
+The [menu guest](#gnome-menu) separately exercised Flatpak repair.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Update inputs | `731ccb0e78442653b1784d72f4ee3dc364c97f904fbfe461c671d05080ec4cff` |
+| Ten sessions | `6bc9dc581279a2bebb491cdd609e0e3e952ec4bf758a394f2ca60bcde7b92453` |
 
 ### GNOME desktop
 
