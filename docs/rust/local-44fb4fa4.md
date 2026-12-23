@@ -43,6 +43,13 @@ The Linux SARIF digest is
 The Windows digest is
 `52d218bbe9508d307e9de47e5fea02c7e6cae2d64f9adde21e0e24693bebbd8b`.
 
+The [Windows observer update](https://github.com/VoltKraft/immich-folder-watch/commit/d9a96cb3e126a1d85a83c9ace76297e53f551bc7)
+kept the same Rust tree and passed [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51208528228).
+The [two CodeQL reports](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51208528335)
+again matched 252 files each and completed all 40 queries per target.
+The Linux findings still refer to lines 28 and 29 of
+`digest_proxy.rs`. Windows reported no findings.
+
 All 27 local regression steps passed. The 817 Rust checks comprise 331
 library tests, 261 application tests, 134 desktop tests, 78 filesystem
 tests, nine Notebook tests and four TLS cases. The filesystem trials
@@ -50,7 +57,29 @@ ran under an isolated unprivileged user. The 36 Python tests and six
 loopback checks also passed. The local verification record has SHA-256
 `509b9ced4df415b7fd8aff423850e887456b23577b6bcd8cbf394b004b2aa77a`.
 
-## Linux upload batches
+## Linux x64 package
+
+| First build | SHA-256 |
+| --- | --- |
+| Portable TAR | `c631f81621602931b876e3e94d4795c2869e1cfd7d50a6868985243e3359874b` |
+| Worker | `ad55c527660a2306d919dfcdce3ada7dd525558ffbbd62e627cebbb778d595c2` |
+| Desktop | `eea3f8e574208be21cd6c4eec733096f32c0d5083909f869e9a420cb072c1c40` |
+| Job Notebook | `e446edaed9c9a1856e673cae249cdcc1f5f9bfaae52a3affe8b9a64ea4f1f295` |
+| Flatpak | `05cae82b6d10a037db0f9c3e577fb2798100a53f689ee3998451c04b4640deee` |
+| Flatpak build record | `66c60b206f866aee0ca0cf153835fa45f4c2422ac5d2b2739c0a30f95425bc55` |
+
+The second offline build matched all 12 outputs and 15 review files.
+The portable directory, Flatpak bundle, build record and worker inputs
+also passed a separate byte comparison. The Ubuntu relink trial used
+the marker `ifw_local_relink` in the desktop and Job Notebook.
+The modified images were not executed. Both trials used local inputs.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Offline comparison | `83183823010ce535cf8af6923484376f0554ec34a896373bece64c014ec29981` |
+| Relink comparison | `661cb0dd91802f7142292a60ac6db338edfe6cf2ec3f6fb495d7a767e870e935` |
+
+### Linux upload batches
 
 The [overlap trial](../../tools/rust-qa/prototype/upload_batch_overlap.py)
 ran 12 cases with the extracted x64 worker. Each case used two native
@@ -67,6 +96,86 @@ each engine. This run did not reproduce the [earlier duplicate in the
 reference](local-98cc6afe.md#overlapping-batch-failures). Retain that
 failure separately. The paired report has SHA-256
 `d07c22782f0a45f817de6894694602223b73790e214685c92f2aa0233f6f80b5`.
+
+### Worker recovery
+
+The packaged worker passed 80 additional checks, 24 recovery checks
+and 12 mapping checks. All three evidence manifests passed a separate
+digest check. The active 320,000-row history occupied 259,747,840 bytes.
+With a locked database, both source orders kept album A on the
+edited row across the next scan. The same held after an incomplete
+inventory. The edited asset received one assignment. In the combined
+lock case the additional assignment belonged to a different file.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Worker summary | `5b2a3cba8fa9d4e87eaab2a2795f49e0bc2f1ca0f05511f37b73986771f91ff5` |
+| Recovery manifest | `478283db57f5d8634189429c73cf977347951e185da9b223c3345493cc55d921` |
+| Mapping manifest | `39226ba758be51650f2c2b6c6c25b3080698d9b00596623c42ab5a6747275194` |
+| Combined manifest | `c6bb6c6bd28a672353ad583a9cb2570b470066b42219d1055a700ecd25401a53` |
+
+The separate schema trial covered 63 Linux CLI profiles and 42
+expected refusals. The reader rechecked 139 database snapshots. All
+ten changes confined to SQLite shared memory matched a separate
+SQLite read. The summary SHA-256 is
+`e8b657c43f368b6b3627abca173881f620b8a3d18b0c6b0c7c6caa8f2bd2868b`.
+The evidence manifest covers 989 trial files through its nested list.
+Its SHA-256 is
+`7daba8dc66095fd609df437ee6475091ca450d628772455be0e3c7fd9ec55d93`.
+
+### Historical migration
+
+The migration replay passed 99 worker and 16 GNOME trials plus 24
+historical controls. The desktop trials covered eight confirmations,
+four refusals and four saves. The comparison checked 223 reader files.
+Each reader examined 320,000 rows in 40 batches. The next insert
+received row ID 320001. A separate digest check matched all 126
+evidence files.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Historical summary | `160f4fae16962cebe93e3a25c4cd41662e1e7f64693930073a6f187296d60ec5` |
+| Individual evidence manifest | `b9f0c45bea2445e6cd733758af497a130baa811bd966cd62840ff11328e93df6` |
+
+### GNOME desktop
+
+The first upload, interrupted first launch, HTTPS first launch, video
+upload and three folder modes passed against isolated Immich. Both TLS
+cases refused the unknown issuer, kept the HTTP exception disabled
+and transferred no further originals after restart.
+
+The first chooser, tray and autostart trial failed during cleanup.
+Tracker wrote a cache file after the private bus closed. The
+[desktop driver](../../tools/rust-qa/prototype/gnome_desktop.py)
+now retries a nonempty directory under its private cache up to five
+times. The five driver tests include a late write during an unrelated
+test failure, a persistent error and errors outside the cache.
+The full trial passed in a new profile with the original package hashes.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Report before the cleanup failure | `8cec2f4a30118b72acff7e42e0c57b38d9098e190e324d8acccde70bd51dc1c9` |
+| Revised driver | `74cde81049494236aa9f49c06d156061a96d17d7e04ada0e25397bde849eaae6` |
+| Complete repeat | `32d288520bfefbcabb9e96287bfa65df4eb05199204b6713e6974eebe3b6bec7` |
+
+The running GNOME Shell could not register an export watch for the
+installed Flatpak (inotify error 28). Live menu refresh remains open.
+The [fresh Shell control](../../tools/rust-qa/prototype/flatpak/README.md#open-the-installed-app-from-the-gnome-grid-and-repair-it)
+passed. The profile survived uninstall. The result SHA-256 is
+`50881990fd7d3ef109b13f70842b9f014b0d8f47a6e3816a8b166015447df237`.
+
+The [Fedora menu](../../tools/rust-qa/prototype/flatpak/menu-guest/README.md#private-x64-packages)
+and both [login variants](../../tools/rust-qa/prototype/flatpak/login-guest/README.md#private-x64-packages)
+passed preparation. The login and held-upload checks covered 28 and
+33 files. Boot and session observations remain open. The host passed
+39 login, 22 logout, two private menu, nine mount and 14 performance
+observer tests.
+
+| Private preparation | SHA-256 |
+| --- | --- |
+| Menu | `937b22e4a0a345d44deaffecfa7401e2a879135ce884ffd77ac412758cc7e541` |
+| Login | `3291bfcf213189da65095f2eec1c6bda465a2a1e25be022d6c25214d013d18ac` |
+| Logout while uploading | `409a9861ed2ff479a64556226563e485db0c719ac9982c034c3cc4d4ecdf973f` |
 
 ## Windows preparation
 

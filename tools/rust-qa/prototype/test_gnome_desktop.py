@@ -1,10 +1,47 @@
-"""GNOME worker discovery on Linux kernels with and without task children."""
+"""Private GNOME session cleanup, control roles and worker discovery."""
+import errno
+import os
 from pathlib import Path
 import sys
 import tempfile
 import unittest
 
-from gnome_desktop import desktop_worker_pids, role_matches
+from unittest.mock import patch
+
+from gnome_desktop import desktop_worker_pids, role_matches, temporary_desktop
+
+
+class PrivateDesktopCleanup(unittest.TestCase):
+    def test_tracker_write_while_removing_cache_preserves_session_error(self):
+        remove = os.rmdir
+        writes = []
+
+        def late_write(path, *args, **kwargs):
+            if Path(path).name == 'files' and not writes:
+                writes.append((cache / '.config.gvariant').write_bytes(b'late'))
+            return remove(path, *args, **kwargs)
+
+        with patch('os.rmdir', late_write), self.assertRaisesRegex(ValueError, 'session failed'):
+            with temporary_desktop() as work:
+                cache = work / 'xdg_cache_home/tracker3/files'
+                cache.mkdir(parents=True)
+                raise ValueError('session failed')
+        self.assertEqual(writes, [4])
+        self.assertFalse(work.exists())
+
+    def test_persistent_or_unrelated_cleanup_errors_are_reported(self):
+        for path, code, attempts in (('xdg_cache_home', errno.ENOTEMPTY, 6),
+                                     ('xdg_cache_home', errno.EACCES, 1),
+                                     ('synthetic-profile', errno.ENOTEMPTY, 1)):
+            with self.subTest(path=path, code=code), patch('gnome_desktop.time.sleep'):
+                with patch('gnome_desktop.tempfile.TemporaryDirectory') as factory:
+                    directory = factory.return_value
+                    directory.name = '/tmp/ifw-qa-example'
+                    directory.cleanup.side_effect = OSError(code, 'test', directory.name + '/' + path)
+                    with self.assertRaises(OSError):
+                        with temporary_desktop():
+                            pass
+                    self.assertEqual(directory.cleanup.call_count, attempts)
 
 
 class NativeControlRoles(unittest.TestCase):

@@ -14,6 +14,13 @@ actual recipient access remain separate.
 The [44fb4fa4 record](rust/local-44fb4fa4.md) tracks the new package
 comparisons. CI and all 27 local regression steps passed. The Linux
 x64 worker sent 18 requests for 18 originals in the 12 overlap cases.
+The offline repeat matched 12 outputs and 15 review files. The 80
+worker, 24 recovery, 12 mapping and 63 schema cases passed. The first
+GNOME group passed after a fresh run of the tray and chooser case
+following a cache cleanup failure. Live menu refresh needs a guest
+because the host could not register an export watch. The fresh Shell
+control passed. The migration replay passed 99 worker and 16 desktop
+checks plus 24 historical controls.
 Both local Windows ZIPs matched on repetition. All 48 snapshot and
 session tests passed on the host. The two
 [Linux CodeQL findings](rust/acceptance.md#linux-digest-proxy-findings)
@@ -23,7 +30,7 @@ must use the new product binaries.
 Exclude [98cc6afe](rust/local-98cc6afe.md#overlapping-batch-failures).
 In 12 cases the Linux worker issued 30 requests for 18 originals.
 The corrected worker passed 261 regular application tests and Clippy.
-Complete both native MSI builds and the Linux package comparisons.
+Complete both native MSI builds and the experimental Linux ARM64 build.
 Repeat the overlap trial on NTFS and complete the interrupted edits,
 migration and desktop trials on both x64 platforms.
 Keep the [failed Notebook repeat](rust/local-0e273981.md#native-installer-exports-and-failed-notebook-comparison)

@@ -1,6 +1,7 @@
 """Drive the ordinary paired executables through a disposable GNOME Wayland desktop."""
 import argparse
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
+import errno
 import hashlib
 import json
 import os
@@ -1610,6 +1611,25 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         print(json.dumps(summary))
 
 
+@contextmanager
+def temporary_desktop():
+    """Allow a late cache write from Tracker after the private bus closes."""
+    directory = tempfile.TemporaryDirectory(prefix='ifw-prototype-gnome-')
+    work = Path(directory.name)
+    try:
+        yield work
+    finally:
+        for attempt in range(6):
+            try:
+                directory.cleanup()
+                break
+            except OSError as error:
+                if (error.errno != errno.ENOTEMPTY or attempt == 5 or not error.filename
+                        or not Path(error.filename).is_relative_to(work / 'xdg_cache_home')):
+                    raise
+                time.sleep(0.1)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--exe', type=Path, required=True)
@@ -1756,8 +1776,7 @@ def main():
     if args.patched_documents and not args.check_grant_label:
         parser.error('--patched-documents requires --check-grant-label')
     args.output.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='ifw-prototype-gnome-') as tmp:
-        work = Path(tmp)
+    with temporary_desktop() as work:
         env = {k: v for k, v in os.environ.items() if not k.lower().endswith('_proxy') and k not in ('DISPLAY', 'WAYLAND_DISPLAY', 'DBUS_SESSION_BUS_ADDRESS')}
         for variable in ('HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME', 'XDG_RUNTIME_DIR'):
             path = work / variable.lower()

@@ -29,7 +29,7 @@ Quit. Use the installed comparison below for acceptance timings.
 
 ### Private x64 packages
 
-Use the [package at 98cc6afe](../../../../docs/rust/local-98cc6afe.md)
+Use the [package at 44fb4fa4](../../../../docs/rust/local-44fb4fa4.md)
 for the current comparison.
 Set `bundle` to the selected Flatpak
 beside its original `build.json`. Set `checks` to a private directory.
