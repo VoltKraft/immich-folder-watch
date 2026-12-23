@@ -15,6 +15,27 @@ separate. Release requires all four packages on one revision and
 the [reconstruction and access evidence](recovery-9694c2ee.md).
 The hosted downloads below are historical.
 
+## Local packages at d20952e9
+
+The private manifest binds all eight files to four build records at
+`d20952e97b6760df008c3c2ed99d5b7e6c6dc17d`. Its SHA-256 is
+`f5622033e97063de6c8ecfcbb18eaf6a17b546cfde52dfcbb1cc1c93e2923c18`.
+The [native Windows reader](local-d20952e9.md#native-windows-builds)
+and [four-target comparison](local-d20952e9.md#four-target-notice-review)
+checked the package inputs. Keep experimental builds, x64 runtime
+acceptance and distribution approval separate.
+
+| Private file | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.2783 | `20dfc0e34a67adaf0d15e8ced6dc089cd1ae42602112edc8b1cf40796544ef6e` |
+| Experimental Windows ARM64 MSI 0.2.2783 | `958e25178f2af10eaf51ae33c831292d2695d6d8e65048859dc5c9fe08513aac` |
+| Windows x64 ZIP | `333ffb91e623265422d34946534995d482ff01358bcd032bce3f90df7fe72a07` |
+| Experimental Windows ARM64 ZIP | `33d4dc69a5ddcb59c19a5ac929f19580b08ae69df64cfe916890e269a1ca2a6d` |
+| Linux x64 Flatpak | `3228817dd30548796f8501ea25a132f435896e251a35c4f93232390fc08fdadb` |
+| Experimental Linux ARM64 Flatpak | `955d3776d16dbe9243a3447c329cb9dd96a9e7d31d968e213498694915d4aeea` |
+| Linux x64 TAR | `89f9e5b3a6cf82946f92437714905a40ad74a822b48c8b27e45b4e026eed1023` |
+| Experimental Linux ARM64 TAR | `dbc29d723bcdb41398994f5771b53a727d0909423f86f968a1ff5f7c0f80ba4b` |
+
 ## Local packages at 44fb4fa4
 
 The private build used `44fb4fa42b348de1486359c37bc80fbe2d0d8920`

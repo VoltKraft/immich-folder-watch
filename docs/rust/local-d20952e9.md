@@ -168,6 +168,59 @@ portal observer tests passed.
 | Host helper | `f5adf3b8cdea09ae00b333d0ce4c9f21298237d119f98b58a14fff86e6ed5884` |
 | Retired portal result | `a59c098dbff2ccff5bd56017fda05d8364d4033c90440d46d972532d1129bbe7` |
 
+### GNOME desktop
+
+The independent reader verified 119 reports, 21 status files and four
+preflights. The manifest includes the original desktop run, the paired
+Job Notebook trial, nine graphics trials, the installed update with
+rollback and the portable updates. The separate Immich comparison
+verified all 257 original downloads and 256 active album members
+after one removal. The private evidence also retains two exceptions.
+
+The first Documents mount trial passed the initial and disconnected
+checks. It timed out after 35 seconds waiting for Overview to show the
+restored folder. The same check passed in three fresh directories with
+the original time limit. Each recorded two uploads, zero repeated
+transfers and a final detach. The manifest uses the first complete
+repeat and retains the original timeout separately. Its cause is
+unresolved. The native mount and the stock provider's lock refusal
+with errno 38 passed separately.
+
+| Private result | SHA-256 |
+| --- | --- |
+| GNOME manifest | `67c1f7a714ce5352ee6377db6fdc62c02847fc2b4e81ea7abc93ea3708b9b2d0` |
+| Immich comparison | `29305d09da19b8c1079b9d263c3cc4f9d63bae50dc383d7bf9153d75c81039ea` |
+| Documents timeout log | `f6eba2ebf146db0e468a17a0585b2908f14343b2232f6feff1e32f2e9d6704e7` |
+| First complete repeat | `109137a1a5f4bd0f3fdc49c5a76fa6696e6a37fa84e20f3a63841a8ceb5df82c` |
+| Second complete repeat | `fe6e1235a6bc4b79fe91de6b6d946c5bdf909d2c593c1311a5b697ed8d69c10a` |
+| Third complete repeat | `a93d2ea4d50f5f195e99e0472d30ae5f615efc118e9060e1236218213b6441f0` |
+
+### Installed Xwayland comparison
+
+After the Windows build guest shut down, the signed 3.0.4 Avalonia
+Flatpak and the Rust Flatpak ran three trials each on an isolated
+Xwayland display. The installed comparison passed all eleven limits.
+The portable close check completed 24 cycles. These measurements
+apply to Xwayland only.
+
+| Metric | Rust | Limit |
+| --- | ---: | ---: |
+| Startup (ms) | 357.096 | 1,229.541 |
+| Visible CPU (% of one core) | 0.200 | 2.333 |
+| Hidden CPU (% of one core) | 0.133 | 2.400 |
+| Visible median RSS (MiB) | 139.926 | 252.291 |
+| Hidden median RSS (MiB) | 139.930 | 253.812 |
+| Visible damage rectangles per second | 0 | 0.067 |
+| Hidden damage rectangles per second | 0 | 0.067 |
+| Visible render passes per second | 0 | 0.067 |
+| Hidden render passes per second | 0 | 0.067 |
+| Close during scan, p95 (ms) | 14.831 | 17.722 |
+| Show during scan, p95 (ms) | 9.170 | 20.733 |
+
+Both evidence manifests passed a separate file check. The comparison
+report has SHA-256
+`4011a9f1fcb193dd0d0462e9e31fecd46d07dee9253a49a1cf7f4de3068219b2`.
+
 ### GNOME menu
 
 The running host Shell did not show the installed icon within 20
@@ -317,3 +370,33 @@ the local server images and the video. The reader also reproduced
 14 earlier observations and the separate NTFS comparison at
 `44fb4fa4`. Its three original session scripts are accepted only
 together with the matching historical revision and ZIP.
+
+### Native Windows builds
+
+The local offline Server 2025 x64 guest used 4,096 MiB. Layout
+verification, tool installation, both MSI builds and the separate
+Job Notebook comparison exited with code zero. The certificate chain
+check reported `RevocationStatusUnknown` and `OfflineRevocation`.
+The host matched all nine export digests to the console record and
+confirmed removal of the temporary disk and destruction of its key.
+
+The independent reader passed 48 tests and four receipt mutations.
+It compared the decompressed WiX sources from classic gzip and zlib-ng
+and checked both MSI files against the guest's SDK report. Each MSI
+has 22 tables, 27 streams, 106 validation rows and 12 cabinet files.
+The first manifest check used the ZIP count of 11 for the cabinet
+and stopped. The corrected check verified the two counts separately
+and matched the [four build records](candidate-artifacts.md#local-packages-at-d20952e9).
+Each target still has one open installer package and three open file
+decisions. Both Job Notebook builds at the same Cargo root agreed.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Guest export | `6760dd841c73a5cc0c7faf19238b65a7790a082f297f8d4a19fb00cb7427f53b` |
+| x64 build record | `6d43ea932d2794be5b7931c4ebfdc1e6b40161fde97f68fd3d42df003470032d` |
+| ARM64 build record | `6db9de4afc47890513310373d45454069afb9fce6bec510db6024eb892b2099c` |
+| Installer verification | `4a18dff465832ee777f6a65b99952770e1c7490c3adb33ca26dbbc30f8f23908` |
+| Installer observer manifest | `346c01ef25369da09fde84c9634c286e83d78bf045dff897679bea4c19790ead` |
+| Notebook comparison | `1ba7c952cedc0cd0cd540daec6668b4727288c1840236eadc6da33330c443ff9` |
+| Notebook executable | `4a4402da7055d06fcde53665471d2ffa65476218319969198e54678ba8caaf84` |
+| Notebook compiler record | `1d5c53b1e9201ad0a2e4af036e5e2cbe1d813eb956130477cfe87f7236f844cd` |

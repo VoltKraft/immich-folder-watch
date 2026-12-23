@@ -30,9 +30,9 @@ passed. The two Linux Digest findings still fail CodeQL.
 
 | Criteria | Current evidence | Remaining work |
 | --- | --- | --- |
-| RI-AC02 and RI-AC08 | [Linux x64 repeat](local-d20952e9.md#disconnected-linux-x64-reconstruction), [Windows x64 ZIP repeat](local-d20952e9.md#disconnected-windows-x64-reconstruction) and [experimental Linux ARM64 build](local-d20952e9.md#experimental-linux-arm64-package) | Verify both native MSIs and the x64 installation, repair and rollback trials |
+| RI-AC02 and RI-AC08 | [Four private packages](candidate-artifacts.md#local-packages-at-d20952e9), [Linux x64 repeat](local-d20952e9.md#disconnected-linux-x64-reconstruction), [Windows x64 ZIP repeat](local-d20952e9.md#disconnected-windows-x64-reconstruction) and [signed Flatpak update](local-d20952e9.md#signed-flatpak-handover) | Complete x64 installation, repair and rollback trials |
 | RI-AC03 and RI-AC04 | [Historical migration](local-d20952e9.md#worker-recovery-and-older-databases), [overlapping uploads](local-d20952e9.md#overlapping-upload-batches), changed database, mount aliases and replaced subfolder on Linux x64 | Complete Windows migration, NTFS and boundary review. Keep the paired .NET duplicate separate |
-| RI-AC05 to RI-AC07 | [Fresh GNOME Shell](local-d20952e9.md#gnome-menu) and [Windows preflight](local-d20952e9.md#local-windows-observers) | Check live menu refresh, both desktops, Job Notebook and resource budgets |
+| RI-AC05 to RI-AC07 | [GNOME and Job Notebook](local-d20952e9.md#gnome-desktop) and [Windows preflight](local-d20952e9.md#local-windows-observers) | Check live menu refresh, Windows desktop and Job Notebook, and resource budgets |
 | RI-AC09 and RI-AC10 | [Source reconstruction](local-d20952e9.md#source-reconstruction), [four inventories](local-d20952e9.md#four-target-notice-review) and [Windows objects](local-d20952e9.md#windows-worker-object-comparison) | Resolve licensing, delivery, independent recipient, CodeQL and final review items |
 
 ## Local checks at 2017a1af

@@ -17,17 +17,21 @@ The [portable Windows x64 rebuild](rust/local-d20952e9.md#disconnected-windows-x
 and [Linux x64 repeat](rust/local-d20952e9.md#disconnected-linux-x64-reconstruction)
 matched byte for byte. The [experimental Linux ARM64 package](rust/local-d20952e9.md#experimental-linux-arm64-package)
 passed the separate Debian readback after three Ubuntu import diagnostics.
-The experimental Windows ARM64 ZIP and both
-MSI input checks passed. The Linux package passed all four correction
+The [four private packages](rust/candidate-artifacts.md#local-packages-at-d20952e9)
+include both native MSI builds at 0.2.2783. The host verified all
+nine Windows exports. The Linux package passed all four correction
 checks and the [signed Flatpak handover](rust/local-d20952e9.md#signed-flatpak-handover).
 The [historical migration](rust/local-d20952e9.md#worker-recovery-and-older-databases)
 passed 139 cases. Rust passed the [12 overlap trials](rust/local-d20952e9.md#overlapping-upload-batches).
 The paired run stopped after the signed .NET worker uploaded one file twice.
 The [Windows object comparison](rust/local-d20952e9.md#windows-worker-object-comparison)
 confirmed six relocated SQLite ranges per image after the original
-search window rejected the new positions. The host menu did not refresh.
-A fresh Shell passed the same
-launch and repair steps. Keep the Fedora live menu trial separate.
+search window rejected the new positions. The [GNOME reader](rust/local-d20952e9.md#gnome-desktop)
+verified 119 reports. The installed [Xwayland comparison](rust/local-d20952e9.md#installed-xwayland-comparison)
+passed all eleven limits. The first Documents remount timed out.
+Three repeats passed with the same time limit. The host menu did
+not refresh. A fresh Shell passed the same launch and repair steps.
+Keep the Fedora live menu trial separate.
 The [combined corrections](rust/local-2017a1af.md#combined-correction-checks)
 passed 510 Rust tests, eight imports, a subfolder replacement,
 eight mount comparisons and 15 Save cases. Repeat the checks with
