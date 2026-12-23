@@ -46,9 +46,13 @@ memberships but repeated album requests in both engines. The
 visible and hidden startup through a change of tray watcher.
 The [Windows x64 desktop batch](rust/local-d20952e9.md#windows-x64-desktop-batch)
 passed all 22 cases and the host replay without a retry. The twelve
-overlapping batches uploaded 18 originals exactly once. Continue
-the standalone NTFS and SMB checks, installer trials, migration,
-paired transfer and Windows desktop resource checks.
+overlapping batches uploaded 18 originals exactly once.
+The [separate Windows guests](rust/local-d20952e9.md#windows-x64-file-identity-and-recovery)
+passed 19 NTFS tests, eight transfer groups and three SMB cases.
+Both large imports retained their history. A fresh offline Windows
+guest reproduced the [x64 MSI and build receipt](rust/local-d20952e9.md#disconnected-windows-x64-msi-reconstruction)
+byte for byte with both DLLs rebuilt. Continue installer trials,
+migration, paired transfer and Windows desktop resource checks.
 The [combined corrections](rust/local-2017a1af.md#combined-correction-checks)
 passed 510 Rust tests, eight imports, a subfolder replacement,
 eight mount comparisons and 15 Save cases. Repeat the checks with

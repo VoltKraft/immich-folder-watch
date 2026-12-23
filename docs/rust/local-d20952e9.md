@@ -443,8 +443,32 @@ procedure used the current package and matching Git pack. The five
 digests, eleven archive members, two link records, 1,649 notice files
 and four compiler outputs matched. The comparison record has SHA-256
 `071b169110a7fc0879f2c98703c4a6bc15d0f139a001f4411f206bc5be67b3a4`.
-The reconstruction ran on Linux. Independent recipient access and
-native verification remain separate.
+The portable reconstruction ran on Linux.
+
+### Disconnected Windows x64 MSI reconstruction
+
+A fresh offline Server 2025 x64 guest used 4,096 MiB and two virtual
+CPUs. The host supplied the reconstructed ZIP and its four support
+files together with the original local build records. The guest built
+the reduced SDK again, regenerated the message resource and compiled
+the process guard from source. The [native comparison](../../tools/rust-qa/prototype/msi/offline_msi_private.py)
+checked both new DLLs, the installer recipe and two MSI links.
+
+The host matched all seven serial digests. A second read compared
+the MSI and its build receipt byte for byte with the original exports.
+The host confirmed normal shutdown, removal of the encrypted disk
+and destruction of its key. The reduced SDK stayed in the guest.
+This verifies local reconstruction. The original delivery and
+independent recipient checks remain open.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Local input ZIP | `8d25e56600c295cb5eca2bb917597b50de7a374f9901cef8536d69e6a5b75474` |
+| Rebuilt MSI | `20dfc0e34a67adaf0d15e8ced6dc089cd1ae42602112edc8b1cf40796544ef6e` |
+| Rebuilt receipt | `6d43ea932d2794be5b7931c4ebfdc1e6b40161fde97f68fd3d42df003470032d` |
+| Guest result | `675564f078a6dc6940983c147616757f42e52a749c42957d8e9a21b012c2fbfe` |
+| Host shutdown and cleanup | `cbdda1d5c10153b0e4ade9124d7555afe81734b1e4092fe933b47ca9b3445cb5` |
+| Verification | `cedf53a6def6500154874469244906857c1af11c4e7567b6c63a7ba9a246e9fa` |
 
 ### Windows worker object comparison
 
@@ -548,7 +572,8 @@ The [in-place edit comparison](../../tools/rust-qa/prototype/shipping-handover/w
 matched the two workers' admissions. It exercised six commit cases,
 five mapping cases and two incomplete inventories. All twelve
 overlapping Rust batches completed with 18 uploads for 18 originals.
-The separate standalone NTFS and SMB tests require their own guests.
+The [standalone filesystem tests](#windows-x64-file-identity-and-recovery)
+use separate guests.
 
 | Private result | SHA-256 |
 | --- | --- |
@@ -558,3 +583,47 @@ The separate standalone NTFS and SMB tests require their own guests.
 | NTFS edits and upload batches | `e820e602669f7116944c47c724d7704cf9d2994b19241ccb920808e21a303a3a` |
 | Video | `a670244a431b86eb02e51f8220288ba627fd46ad4c33fe434377b7c2c05eb7f5` |
 | Device recovery | `eee84c75d6de7e6698ded6277e1beb61fa279b8a2bf4ed444c1b1a514142dfe5` |
+
+### Windows x64 file identity and recovery
+
+The offline compiler exported a private workspace archive for the
+[NTFS observer](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md)
+and the separate SMB trial. The host reproduced both staging checks
+from the original archive and serial report. This local build has
+no Actions download receipt.
+
+The 4,096 MiB guest passed all 19 selected NTFS tests under the
+standard desktop account. Host replay matched the package, workspace,
+compiler receipts, raw serial report and saved result. The trials
+included immediate and delayed renames, a surviving link, replacement
+of the file and cancellation of deletion on the first and last file.
+The worker completed 28 replacement cases, six active history groups,
+eleven album history groups and eight transfer groups without an error.
+
+Both large imports preserved their donors and histories. The ordinary
+and WAL databases and their snapshots measured 134,397,952 bytes each.
+Each first scan uploaded one original. Each subsequent scan counted
+one unchanged item and sent no upload. The guest shut down normally.
+The host verified scratch removal, disk removal and key destruction.
+
+The [UNC comparison](../../tools/rust-qa/windows-local/desktop-connection/README.md#exercise-a-private-unc-share-on-the-fresh-windows-guest)
+ran under a second standard account in a separate 2,048 MiB guest.
+The first probe succeeded. The server observed one encrypted SMB 3.1.1
+connection to the temporary share over IPv6 loopback. The session-wide
+`sessionEncrypted` flag was false. The handle checks, settings refusal
+and legacy backup recovery passed. The controller removed the share,
+backing directory and loopback device. After normal shutdown the host
+confirmed scratch and encrypted disk removal and key destruction.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Workspace ZIP | `9b612659e50020fdcc49a414183fe00b922976592fd180322a6e18752fdbe674` |
+| Compiler and staging checks | `d371653c0555ff848755dcc12ce58021585914b4b9cae66b23a76f05531535b0` |
+| NTFS inputs | `8e52b7b0f302333ae42ffcb67e6a19dff93a4c2d6a86899fc82afddf85f9f698` |
+| NTFS serial report | `573811dbb09aeb804ac980da134e1dd2844a12f0469fccec0652fbce9bb936d2` |
+| NTFS result | `18759429b74aedb576678ae9495590b505c3ee5823fcddafb4ef9a65de47c3b4` |
+| NTFS guest record | `77b4580ed004eec19ee54d20d3cb011ce90211c3f050e32bc90420eb9087fb06` |
+| SMB inputs | `229037fc5d733a6436d7b0ae4c80de5a832159df92ed8419a627f2871a9727c6` |
+| SMB serial report | `47e3d5abb6ff3f025485b6e9e0896f59ca776fa83bf96059e02b8fa6f3ad292d` |
+| SMB result | `5470e875c9620f50c09b8a513de3946679bb63aad36334f12cf011cd0c8c00f7` |
+| SMB guest record | `c50f1894218b34b50b30fa0947c8590193fbc0c38498a73d184a9e635af521bf` |
