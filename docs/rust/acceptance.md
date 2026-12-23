@@ -22,6 +22,15 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Local checks at 44fb4fa4
+
+The [product record](local-44fb4fa4.md) tracks the new private builds.
+The [12 batch cases](../../tools/rust-qa/prototype/upload_batch_overlap.py)
+add a shared-directory and nested-folder check to PAR-03. Require
+one POST for each admitted original and the same mapping after restart.
+Check both source orders and retain earlier mapping and cleanup controls.
+Verify both native x64 packages independently. ARM64 remains experimental.
+
 ## Local checks at 98cc6afe
 
 Exclude this build after the [batch failures](local-98cc6afe.md#overlapping-batch-failures).
@@ -4194,6 +4203,12 @@ original report is
 [Windows x64 compiler archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896577).
 
 #### Linux Digest proxy findings
+
+At [44fb4fa4](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51203857901)
+and [64c50e92](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51198634759)
+both reports matched the SARIF checksums and all 252 source hashes.
+Each platform completed 40 queries. The Linux gate failed again at
+lines 28 and 29 of `digest_proxy.rs`. Windows reported no results.
 
 At [98cc6afe](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51188250791)
 and [8d2c576b](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51182381552)

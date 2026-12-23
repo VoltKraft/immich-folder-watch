@@ -1,5 +1,9 @@
 # Private package trials on December 22, 2026
 
+The [current private record](local-44fb4fa4.md) follows the
+[overlapping batch failures](local-98cc6afe.md#overlapping-batch-failures).
+The following comparisons remain historical.
+
 The product revision is `20c5c34db724969e0a8f744ecb28a091fcebbca8`.
 The operator approved local Windows tests and the build tools.
 The repository is public. Keep candidate artifact transfers disabled.

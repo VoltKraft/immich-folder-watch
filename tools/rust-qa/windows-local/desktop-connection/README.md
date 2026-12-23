@@ -2097,6 +2097,17 @@ mapping untouched while uploading the independent file. Require the
 edited bytes exactly once after recovery, only the edited asset in
 album requests and no further upload on the third scan.
 
+At `44fb4fa4` require all earlier checks plus the
+[overlapping batch trial](../../prototype/upload_batch_overlap.py).
+The two successful mapping scans must agree on album A and the edited
+row's timestamp, with one album assignment in total. Check this in
+both source orders after an incomplete scan and in the busy lookup
+suite's album case. Inspect `overlapBatches` for six one-file waits
+and six early two-file batches. Compare the two native watches,
+the HTTP times and names, the 18 originals and their album memberships,
+then verify the same 18 mappings and zero new transfers after restart.
+Earlier observers cannot establish this result.
+
 Add `--service-profile-guards` to either Rust command to exercise the ordinary
 first launch before import, refusal with the default window open or login
 enabled, and the saved YAML, database, backup and pending-file controls.

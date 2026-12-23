@@ -96,6 +96,11 @@ class SessionEnd(unittest.TestCase):
         self.assertIn(candidate.COMMIT_EDIT, pins)
         self.assertIn(candidate.MAPPING_EDIT, pins)
         self.assertIn(candidate.INCOMPLETE_EDIT, pins)
+        self.assertIn(candidate.BATCH_EDIT, pins)
+        for name in candidate.BATCH_PAIR:
+            with self.subTest(mixed_batch=name), self.assertRaises(ValueError):
+                trial.check_package(candidate.BATCH_EDIT, candidate.BATCH_PACKAGE,
+                                    {**candidate.BATCH_PAIR, name: candidate.INCOMPLETE_PAIR[name]})
         for name in candidate.INCOMPLETE_PAIR:
             with self.subTest(mixed_incomplete=name), self.assertRaises(ValueError):
                 trial.check_package(candidate.INCOMPLETE_EDIT, candidate.INCOMPLETE_PACKAGE,

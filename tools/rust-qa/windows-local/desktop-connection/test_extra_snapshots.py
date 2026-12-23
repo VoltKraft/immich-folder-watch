@@ -110,6 +110,25 @@ def incomplete_receipt(worker):
     return json.loads(json.dumps(data))
 
 
+def overlap_receipt(worker):
+    results = []
+    for mode in (None, 'uploadNew', 'uploadAll'):
+        for count in (1, 2):
+            names = ['first.jpg', 'second.jpg'][:count]
+            for first in (False, True):
+                arrivals = [16] if count == 1 else [1, 1.01]
+                src, prefix = ('child', '') if mode and first else ('pictures', 'Child/' if mode else '')
+                rows = [[src, prefix+n, 'Child', 'id-'+n] for n in names]
+                results.append(dict(childMode=mode, albumFirst=first, originals=count,
+                                    nativeWatchSources=2, pending=[0, 2*count, 1, 0],
+                                    uploadsByReport=[0, 0, 0, count], arrivalFromLaunch=0.1,
+                                    firstFromLaunch=0.1+arrivals[0],
+                                    uploads=[dict(name=n, secondsFromArrival=t) for n, t in zip(names, arrivals)],
+                                    mappings=rows, watchAssignments=[['Child', n] for n in names],
+                                    restart=dict(uploaded=0, failed=0, pending=0, mappings=deepcopy(rows), posts=names)))
+    return dict(workerSha256=worker, maxBatchSize=2, intervalSeconds=16, previous=False, rust=results)
+
+
 class ExtraSnapshots(unittest.TestCase):
     def test_in_place_observer_is_the_windows_helper(self):
         self.assertEqual(Path(ntfs.__file__).resolve(), install.HERE/'upload_new_in_place.py')
@@ -250,6 +269,36 @@ class ExtraSnapshots(unittest.TestCase):
         with patch.object(install.bootstrap, 'ISO_SHA', replay.digest(self.package)):
             self.check_in_place_media_and_replay()
 
+    def test_overlap_batch_media_and_replay(self):
+        self.assertEqual(ntfs.BATCH_EDIT, '44fb4fa42b348de1486359c37bc80fbe2d0d8920')
+        self.pin, self.hashes = archive(self.package, self.receipt, ntfs.BATCH_EDIT)
+        with patch.object(install.bootstrap, 'ISO_SHA', replay.digest(self.package)):
+            self.check_in_place_media_and_replay()
+
+    def test_overlap_batch_checks_originals_timing_and_restart(self):
+        worker = self.hashes[ntfs.WORKER]
+        data = overlap_receipt(worker)
+        ntfs.verify_overlap_batches(data, worker)
+        for path, replacement in (
+                (('workerSha256',), '0'*64), (('previous',), True), (('rust',), data['rust'][:-1]),
+                (('rust', 1, 'albumFirst'), False), (('rust', 4, 'pending', 2), 2),
+                (('rust', 2, 'uploadsByReport'), [0, 2, 0, 0]),
+                (('rust', 3, 'uploads', 0, 'extra'), True),
+                (('rust', 4, 'uploadsByReport', 3), 0), (('rust', 0, 'firstFromLaunch'), 1.1),
+                (('rust', 2, 'uploads', 1, 'secondsFromArrival'), 16),
+                (('rust', 3, 'uploads', 1, 'name'), 'first.jpg'),
+                (('rust', 6, 'arrivalFromLaunch'), float('nan')),
+                (('rust', 7, 'mappings', 0, 2), ''), (('rust', 9, 'nativeWatchSources'), 1),
+                (('rust', 10, 'watchAssignments'), []), (('rust', 11, 'restart', 'uploaded'), 1),
+                (('rust', 8, 'restart', 'mappings', 0, 3), 'different')):
+            changed = deepcopy(data)
+            target = changed
+            for key in path[:-1]:
+                target = target[key]
+            target[path[-1]] = replacement
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, 'overlapping upload batches'):
+                ntfs.verify_overlap_batches(changed, worker)
+
     def test_incomplete_owner_checks_each_checkpoint_in_both_orders(self):
         worker = self.hashes[ntfs.WORKER]
         data = incomplete_receipt(worker)
@@ -364,16 +413,18 @@ class ExtraSnapshots(unittest.TestCase):
         with patch.object(install.runpy, 'run_path', return_value={'stage': stage}):
             inputs = self.prepare(ntfs.MODE, (kit, receipt))
         self.check_ntfs_result(inputs)
-        owner = self.pin['revision'] == ntfs.INCOMPLETE_EDIT
+        overlap = self.pin['revision'] == ntfs.BATCH_EDIT
+        owner = overlap or self.pin['revision'] == ntfs.INCOMPLETE_EDIT
         mapping = owner or self.pin['revision'] == ntfs.MAPPING_EDIT
         commit = mapping or self.pin['revision'] == ntfs.COMMIT_EDIT
         queued = commit or self.pin['revision'] == ntfs.QUEUED_EDIT
         for script in ('upload_new_held_edits.py', 'upload_new_stop.py', 'upload_new_final_inventory.py',
                        'worker_flow.py', 'upload_new_commit_edits.py', 'upload_new_mapping_edits.py',
-                       'upload_new_incomplete_owner.py'):
+                       'upload_new_incomplete_owner.py', 'upload_batch_interval.py', 'upload_batch_overlap.py'):
             key = 'kit/' + script
             required = {'upload_new_commit_edits.py': commit, 'upload_new_mapping_edits.py': mapping,
-                        'upload_new_incomplete_owner.py': owner}.get(script, queued)
+                        'upload_new_incomplete_owner.py': owner, 'upload_batch_interval.py': overlap,
+                        'upload_batch_overlap.py': overlap}.get(script, queued)
             self.assertEqual(key in inputs['files'], required)
             if required:
                 self.assertEqual(inputs['files'][key], replay.digest(install.QA/script))
@@ -389,6 +440,7 @@ class ExtraSnapshots(unittest.TestCase):
                                ('2941e02cdf0630baa1fdef917dc8b8a42f74c81a69a3d05fa781ea94c56586e2', commit),
                                ('d59da62004fef1d5a94d7eb2a173e373e9f4909ad33ba3d362537989e67bc372', mapping),
                                ('d9baa3198ec5a3d04fed9fa22e01d37d09c3506da8eb6b2128a132f5b6aa85b9', owner),
+                               ('4e667804ffbc32de17aa67f47d7191fe5771b6aa0cf0af9353aedf55e8554896', overlap),
                                ('0'*64, True)]:
             old = deepcopy(inputs)
             old['files']['upload_new_in_place.py'] = helper
@@ -421,7 +473,8 @@ class ExtraSnapshots(unittest.TestCase):
                       sha256={k: v for k, v in self.hashes.items() if k.endswith('.exe')})
         desktop = dict(fs='NTFS', label='IFWDesktop', user='ifw-ui', administrator=False, session=1,
                        explorer=1, preparationMediumAbsent=True, logonCleanup=True)
-        if self.pin['revision'] in (ntfs.QUEUED_EDIT, ntfs.COMMIT_EDIT, ntfs.MAPPING_EDIT, ntfs.INCOMPLETE_EDIT):
+        overlap = self.pin['revision'] == ntfs.BATCH_EDIT
+        if overlap or self.pin['revision'] in (ntfs.QUEUED_EDIT, ntfs.COMMIT_EDIT, ntfs.MAPPING_EDIT, ntfs.INCOMPLETE_EDIT):
             with self.assertRaisesRegex(ValueError, 'queued uploadNew'):
                 install.validate_result(inputs, desktop, report)
             report['heldEdits'] = held_receipt(self.hashes[ntfs.WORKER])
@@ -435,7 +488,7 @@ class ExtraSnapshots(unittest.TestCase):
         else:
             with self.assertRaisesRegex(ValueError, 'Unexpected queued'):
                 install.validate_result(inputs, desktop, dict(report, heldEdits=held_receipt(self.hashes[ntfs.WORKER])))
-        if self.pin['revision'] in (ntfs.COMMIT_EDIT, ntfs.MAPPING_EDIT, ntfs.INCOMPLETE_EDIT):
+        if overlap or self.pin['revision'] in (ntfs.COMMIT_EDIT, ntfs.MAPPING_EDIT, ntfs.INCOMPLETE_EDIT):
             with self.assertRaisesRegex(ValueError, 'SQLite commit'):
                 install.validate_result(inputs, desktop, report)
             with self.assertRaisesRegex(ValueError, 'SQLite commit'):
@@ -444,24 +497,41 @@ class ExtraSnapshots(unittest.TestCase):
         else:
             with self.assertRaisesRegex(ValueError, 'Unexpected SQLite commit'):
                 install.validate_result(inputs, desktop, dict(report, commitEdits=commit_receipt(self.hashes[ntfs.WORKER])))
-        if self.pin['revision'] in (ntfs.MAPPING_EDIT, ntfs.INCOMPLETE_EDIT):
+        if overlap or self.pin['revision'] in (ntfs.MAPPING_EDIT, ntfs.INCOMPLETE_EDIT):
             with self.assertRaisesRegex(ValueError, 'mapping edits'):
                 install.validate_result(inputs, desktop, report)
             with self.assertRaisesRegex(ValueError, 'mapping edits'):
                 install.validate_result(inputs, desktop, dict(report, mappingEdits=mapping_receipt('0'*64)))
             report['mappingEdits'] = mapping_receipt(self.hashes[ntfs.WORKER])
+            if overlap:
+                with self.assertRaisesRegex(ValueError, 'mapping edits'):
+                    install.validate_result(inputs, desktop, report)
+                scans = report['mappingEdits']['cases']['album']['scans']
+                scans[1]['mappings'] = deepcopy(scans[0]['mappings'])
         else:
             with self.assertRaisesRegex(ValueError, 'Unexpected uploadNew mapping'):
                 install.validate_result(inputs, desktop, dict(report, mappingEdits=mapping_receipt(self.hashes[ntfs.WORKER])))
-        if self.pin['revision'] == ntfs.INCOMPLETE_EDIT:
+        if overlap or self.pin['revision'] == ntfs.INCOMPLETE_EDIT:
             with self.assertRaisesRegex(ValueError, 'incomplete owner'):
                 install.validate_result(inputs, desktop, report)
             with self.assertRaisesRegex(ValueError, 'incomplete owner'):
                 install.validate_result(inputs, desktop, dict(report, incompleteOwner=incomplete_receipt('0'*64)))
             report['incompleteOwner'] = incomplete_receipt(self.hashes[ntfs.WORKER])
+            if overlap:
+                with self.assertRaisesRegex(ValueError, 'incomplete owner'):
+                    install.validate_result(inputs, desktop, report)
+                for case in report['incompleteOwner']['cases'].values():
+                    case['scans'][2] = dict(deepcopy(case['scans'][1]), uploaded=0)
         else:
             with self.assertRaisesRegex(ValueError, 'Unexpected incomplete owner'):
                 install.validate_result(inputs, desktop, dict(report, incompleteOwner=incomplete_receipt(self.hashes[ntfs.WORKER])))
+        if overlap:
+            with self.assertRaisesRegex(ValueError, 'overlapping upload batches'):
+                install.validate_result(inputs, desktop, report)
+            report['overlapBatches'] = overlap_receipt(self.hashes[ntfs.WORKER])
+        else:
+            with self.assertRaisesRegex(ValueError, 'Unexpected overlapping upload batches'):
+                install.validate_result(inputs, desktop, dict(report, overlapBatches={}))
         raw = self.root/'native-ntfs-upload-new-in-place.json'
         install.write_json(raw, report)
         install.write_json(self.root/'result.json', report)

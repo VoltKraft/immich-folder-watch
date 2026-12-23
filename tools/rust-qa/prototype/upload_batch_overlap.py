@@ -110,6 +110,7 @@ def run(worker, root, *, child_mode, album_first, count, previous=False, oracle=
             assert INTERVAL - .5 <= first_http - launched < INTERVAL + 6, (first_http - launched, reports)
         else:
             assert last_http - launched < INTERVAL - 1, (last_http - launched, reports)
+        restart = None
         if shipping:
             queued = [r for r in reports if 'Queued file ' in r]
             assert len(queued) == count and all(any(name + ' for upload' in r for r in queued) for name in names)
@@ -127,9 +128,13 @@ def run(worker, root, *, child_mode, album_first, count, previous=False, oracle=
             assert shared.rows(database) == mapped and sorted(peer.posts) == posts, (
                 root.name, mapped, shared.rows(database), peer.posts)
             assert peer.membership == set(assignments) and not peer.unexpected
+            restart = dict(uploaded=scan['uploaded'], pending=scan['pending'], failed=scan['failed'],
+                           mappings=shared.rows(database), posts=sorted(peer.posts))
         assert all((inbox/name).read_bytes() == peer.originals[name] for name in names)
         return dict(childMode=child_mode, albumFirst=album_first, originals=count,
-                    pending=pending, firstFromLaunch=first_http-launched,
+                    uploadsByReport=None if shipping else [r['uploaded'] for r in reports],
+                    pending=pending, firstFromLaunch=first_http-launched, arrivalFromLaunch=arrived-launched,
+                    nativeWatchSources=None if shipping else first['nativeWatchSources'], restart=restart,
                     uploads=[dict(name=n, secondsFromArrival=t-arrived) for n, t in peer.receipts],
                     watchAssignments=assignments, mappings=mapped)
 

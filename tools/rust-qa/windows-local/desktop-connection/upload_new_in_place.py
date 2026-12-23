@@ -4,6 +4,7 @@ from collections import Counter
 import ctypes
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import platform
@@ -26,15 +27,17 @@ QUEUED_EDIT = '107e3955b6c62560ca9f5c94031367e427d46303'
 COMMIT_EDIT = '38ed921dfec50b5d487bc96c90ce2124aba99f7a'
 MAPPING_EDIT = '0e2739813656741a71b6a1222638ae322f29e89a'
 INCOMPLETE_EDIT = '98cc6afe2fbe5bb306585a733a246aff424912af'
+BATCH_EDIT = '44fb4fa42b348de1486359c37bc80fbe2d0d8920'
 HELD_SCRIPTS = ('upload_new_held_edits.py', 'upload_new_stop.py', 'upload_new_final_inventory.py', 'worker_flow.py')
 COMMIT_SCRIPTS = HELD_SCRIPTS + ('upload_new_commit_edits.py',)
 MAPPING_SCRIPTS = COMMIT_SCRIPTS + ('upload_new_mapping_edits.py',)
 INCOMPLETE_SCRIPTS = MAPPING_SCRIPTS + ('upload_new_incomplete_owner.py',)
+BATCH_SCRIPTS = INCOMPLETE_SCRIPTS + ('upload_batch_interval.py', 'upload_batch_overlap.py')
 
 
 def edit_scripts(revision):
     return {QUEUED_EDIT: HELD_SCRIPTS, COMMIT_EDIT: COMMIT_SCRIPTS, MAPPING_EDIT: MAPPING_SCRIPTS,
-            INCOMPLETE_EDIT: INCOMPLETE_SCRIPTS}.get(revision, ())
+            INCOMPLETE_EDIT: INCOMPLETE_SCRIPTS, BATCH_EDIT: BATCH_SCRIPTS}.get(revision, ())
 
 
 def digest(path):
@@ -125,7 +128,7 @@ def verify_commit_edits(observed, worker_sha):
         raise ValueError(error)
 
 
-def verify_mapping_edits(observed, worker_sha):
+def verify_mapping_edits(observed, worker_sha, *, stable_album=False):
     """Reconstruct the busy lookup, album selection and live retry on the host."""
     error = 'Missing or inconsistent uploadNew mapping edits on NTFS.'
     expected = dict(workerSha256=worker_sha, cases={})
@@ -163,6 +166,8 @@ def verify_mapping_edits(observed, worker_sha):
                 album = second['mappings'][0][4]
                 if repeat not in (1, 2) or album not in ('', 'A'):
                     raise ValueError(error)
+                if stable_album and (repeat != 1 or second['mappings'] != first['mappings']):
+                    raise ValueError(error)
                 record.update(barrier=None, received=[[201, 'prev'], [201, 'sent'], [201, 'edit']],
                               scans=[dict(uploaded=1, mappings=[row(first['mappings'][0], 'edit', 'A')],
                                           assignments=assignment),
@@ -181,7 +186,7 @@ def verify_mapping_edits(observed, worker_sha):
         raise ValueError(error)
 
 
-def verify_incomplete_owner(observed, worker_sha):
+def verify_incomplete_owner(observed, worker_sha, *, stable_album=False):
     """Compare both orders with the prior row and all three scans, including the independent source."""
     error = 'Missing or inconsistent incomplete owner inventory on NTFS.'
     expected = dict(workerSha256=worker_sha, cases={})
@@ -207,15 +212,62 @@ def verify_incomplete_owner(observed, worker_sha):
             scans = [dict(uploaded=1, failed=1, pending=0, downloaded=0, errors=[reason], mappings=[previous, free],
                           assignments=[], received=initial)]
             for scan, count in ((recovery, 1), (repeat, 0)):
-                album = 'A' if count or case == 'owner-first' else ''
-                edited = row(scan['mappings'][0], 'edit', album)
-                assignments = [['one', ids['edit']]] * (2 if not count and album else 1)
+                album = 'A' if stable_album or count or case == 'owner-first' else ''
+                edited = row((recovery if stable_album else scan)['mappings'][0], 'edit', album)
+                assignments = [['one', ids['edit']]] * (2 if not stable_album and not count and album else 1)
                 scans.append(dict(uploaded=count, failed=0, pending=0, downloaded=0, errors=[], mappings=[edited, free],
                                   assignments=assignments, received=initial + [[201, 'edit']]))
             expected['cases'][case] = dict(passed=True, nativeWatchSources=1, periodicOnlySources=0, stopExit=0,
                                            previous=[previous], scans=scans)
         except (KeyError, IndexError, TypeError, ValueError) as exc:
             raise ValueError(error) from exc
+    if json.dumps(observed, sort_keys=True) != json.dumps(expected, sort_keys=True):
+        raise ValueError(error)
+
+
+def verify_overlap_batches(observed, worker_sha):
+    """Reconstruct the twelve native batch checks, including the second scan."""
+    error = 'Missing or inconsistent overlapping upload batches on NTFS.'
+
+    def seconds(value):
+        if type(value) not in (float, int) or not math.isfinite(value) or value < 0:
+            raise ValueError(error)
+        return value
+
+    expected = dict(workerSha256=worker_sha, maxBatchSize=2, intervalSeconds=16, previous=False, rust=[])
+    order = [(mode, count, first) for mode in (None, 'uploadNew', 'uploadAll')
+             for count in (1, 2) for first in (False, True)]
+    try:
+        for case, (mode, count, first) in zip(observed['rust'], order, strict=True):
+            names = ['first.jpg', 'second.jpg'][:count]
+            queue = case['pending']
+            sent = case['uploadsByReport']
+            if (not isinstance(queue, list) or not all(type(n) is int and n >= 0 for n in queue)
+                    or not isinstance(sent, list) or len(sent) != len(queue)
+                    or not all(type(n) is int and n >= 0 for n in sent) or sum(sent) != count
+                    or not queue or queue[0] or queue[-1] or sent[0]
+                    or not any(queue[:next(i for i, n in enumerate(sent) if n)])
+                    or (count == 1 and queue[sent.index(1)-1] != 1)):
+                raise ValueError(error)
+            arrival = seconds(case['arrivalFromLaunch'])
+            start = seconds(case['firstFromLaunch'])
+            uploads = case['uploads']
+            times = [seconds(upload['secondsFromArrival']) for upload in uploads]
+            if (arrival >= 4 or sorted(upload['name'] for upload in uploads) != names
+                    or times != sorted(times) or abs(arrival + times[0] - start) > 1e-6
+                    or (count == 1 and not 15.5 <= start < 22) or (count == 2 and arrival + times[-1] >= 15)):
+                raise ValueError(error)
+            rows = [['child' if mode and first else 'pictures',
+                     ('Child/' if mode and not first else '') + name, 'Child', 'id-' + name] for name in names]
+            expected['rust'].append(dict(childMode=mode, albumFirst=first, originals=count,
+                                         nativeWatchSources=2, pending=queue, uploadsByReport=sent, firstFromLaunch=start,
+                                         arrivalFromLaunch=arrival,
+                                         uploads=[dict(name=u['name'], secondsFromArrival=t)
+                                                  for u, t in zip(uploads, times)], mappings=rows,
+                                         watchAssignments=[['Child', name] for name in names],
+                                         restart=dict(uploaded=0, failed=0, pending=0, mappings=rows, posts=names)))
+    except (KeyError, IndexError, TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(error) from exc
     if json.dumps(observed, sort_keys=True) != json.dumps(expected, sort_keys=True):
         raise ValueError(error)
 
@@ -263,13 +315,19 @@ def verify(inputs, report, qa):
     elif 'commitEdits' in report:
         raise ValueError('Unexpected SQLite commit edit observation for an earlier worker.')
     if 'upload_new_mapping_edits.py' in scripts:
-        verify_mapping_edits(report.get('mappingEdits'), expected['portable']['workerSha256'])
+        verify_mapping_edits(report.get('mappingEdits'), expected['portable']['workerSha256'],
+                             stable_album='upload_batch_overlap.py' in scripts)
     elif 'mappingEdits' in report:
         raise ValueError('Unexpected uploadNew mapping edit observation for an earlier worker.')
     if 'upload_new_incomplete_owner.py' in scripts:
-        verify_incomplete_owner(report.get('incompleteOwner'), expected['portable']['workerSha256'])
+        verify_incomplete_owner(report.get('incompleteOwner'), expected['portable']['workerSha256'],
+                                stable_album='upload_batch_overlap.py' in scripts)
     elif 'incompleteOwner' in report:
         raise ValueError('Unexpected incomplete owner inventory for an earlier worker.')
+    if 'upload_batch_overlap.py' in scripts:
+        verify_overlap_batches(report.get('overlapBatches'), expected['portable']['workerSha256'])
+    elif 'overlapBatches' in report:
+        raise ValueError('Unexpected overlapping upload batches for an earlier worker.')
 
 
 def main():
@@ -315,6 +373,13 @@ def main():
             except Exception:
                 # Preserve the preceding MSI comparison even if a queue assertion fails.
                 result[field] = dict(error=traceback.format_exc()[-3000:])
+        if 'upload_batch_overlap.py' in edit_scripts(portable['revision']):
+            try:
+                data = subprocess.check_output([sys.executable, '-IB', kit/'upload_batch_overlap.py', worker],
+                                               cwd=area, timeout=300)
+                result['overlapBatches'] = json.loads(data)
+            except Exception:
+                result['overlapBatches'] = dict(error=traceback.format_exc()[-3000:])
     args.output.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
 
 
