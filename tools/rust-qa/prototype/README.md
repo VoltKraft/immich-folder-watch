@@ -1648,6 +1648,31 @@ Compare the shared memory index to a separate SQLite read of the same
 files. Check each successful control's receipt and original settings
 backup before reopening it.
 
+### Older databases before the first watcher
+
+Run the [legacy Save comparison](save_legacy_schema.py) from the project
+root on Linux. Use an absolute path for the extracted worker. Keep the
+JSON output in a fresh private file.
+
+```sh
+bwrap --unshare-all --new-session --die-with-parent --clearenv \
+  --setenv PATH /usr/bin:/bin --setenv HOME /tmp --setenv LANG C.UTF-8 \
+  --ro-bind /usr /usr --ro-bind /etc /etc --symlink usr/bin /bin \
+  --symlink usr/lib /lib --symlink usr/lib64 /lib64 --proc /proc --dev /dev \
+  --tmpfs /tmp --chmod 1777 /tmp --ro-bind "$worker" /worker \
+  --ro-bind "$PWD/rust/tests/fixtures" /test/rust/tests/fixtures \
+  --ro-bind "$PWD/tools/rust-qa/prototype" /test/tools/rust-qa/prototype \
+  --chdir /test python3 -IB tools/rust-qa/prototype/save_legacy_schema.py /worker
+```
+
+Test v0 and v1, with and without account history, both with a configured
+account and with the key entered on Save. Before the first watcher,
+Describe and Save must preserve the imported database. If the history
+table is absent, show the selected account's latest successful transfer.
+If the table exists, use only its stored value for that account.
+Check the first backup, unchanged donor and surviving rows including
+the tombstone. Reopen after startup and compare the stored time.
+
 ### Two mount paths to the same original
 
 On Linux run `python3 -IB tools/rust-qa/prototype/upload_alias_cleanup.py WORKER`
@@ -1665,6 +1690,21 @@ In two independent directories with the same filename, require two
 different originals and remove only the verified inbox photo.
 Keep the [same-path batch comparison](upload_batch_overlap.py) separate.
 It requires one request for each admitted original.
+
+### A different subfolder during an upload
+
+On Linux run `python3 -IB tools/rust-qa/prototype/upload_parent_refresh.py WORKER --output REPORT.json`
+with the extracted worker and a new output file. The [observer](upload_parent_refresh.py)
+holds the first reply while replacing the second photo's parent.
+Both versions have the same size and timestamp. Check that the first
+report leaves one photo pending, then the same watcher transfers the
+replacement after another inventory. Compare both server originals,
+the untouched photo in the moved directory and the quiet restart.
+
+Use `--expect stalled` for the failed control at `2017a1af`. The two
+extra scans must repeat the failure before a restart transfers the
+missing photo. At `44fb4fa4`, `--expect immediate` checks the earlier
+behavior that used the first inventory's cleanup decision.
 
 ### Retrying local deletion after a verified upload
 

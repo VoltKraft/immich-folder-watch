@@ -97,6 +97,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Open and save imported profiles from older databases before the first sync. The editor shows the last successful transfer for the selected account even when the database has no account history table yet.
+- If a subfolder changes during an upload, the watcher now checks it again before uploading and removing the next photo. A replacement with the same size and timestamp no longer needs a restart.
 - Keep the original when two configured folders expose it under different mount paths. If another folder's inventory fails, retry pending cleanup after the inventory recovers.
 - Check the profile database before saving a settings draft. An unsupported database change leaves the existing settings and backups intact.
 - The Rust watcher saves successful transfers from other folders when a watched folder disappears during an upload.

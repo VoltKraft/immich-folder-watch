@@ -22,6 +22,16 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Local checks at 2017a1af
+
+Exclude this build after the [subfolder comparison](local-2017a1af.md#a-replaced-subfolder)
+and six failures on [three imported database layouts](local-2017a1af.md#imported-account-history).
+The [debug corrections](local-2017a1af.md#combined-correction-checks)
+passed. Repeat the cases on the new product.
+All 822 Rust and 36 Python tests passed with the filesystem checks
+under a separate account. Keep the package, native, recipient and
+final review gates open. Earlier results apply to their own builds.
+
 ## Local checks at 44fb4fa4
 
 The [alias and Save regressions](local-44fb4fa4.md#two-local-regressions)

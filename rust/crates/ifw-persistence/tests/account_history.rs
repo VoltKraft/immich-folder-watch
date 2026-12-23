@@ -83,43 +83,81 @@ fn ticks(text: &str) -> UtcTicks {
 }
 
 #[test]
-fn settings_check_preserves_legacy_layouts_and_requires_history_only_for_an_account() {
+fn editor_previews_legacy_history_without_initializing_the_closed_wal() {
     let profile = Profile::new();
     let path = profile.0.join("sync-state.db");
     fs::rename(profile.0.join("state.db"), &path).unwrap();
     let writer = PrivateProfileWriter::acquire(&profile.0).unwrap();
-    for (sql, expected_error) in [
-        ("PRAGMA journal_mode=WAL", None),
+    let projected = "2024-02-29T05:04:05.1234567+00:00";
+    for (sql, expected) in [
+        ("PRAGMA journal_mode=WAL", Some(OLD)),
         (
             "DROP TABLE sync_timestamp_repairs; DROP TABLE owned_albums",
-            None,
+            Some(OLD),
         ),
-        (
-            "DROP TABLE sync_account_status",
-            Some(SnapshotError::UnsupportedSchema),
-        ),
-        (
-            "PRAGMA user_version=0",
-            Some(SnapshotError::UnsupportedVersion(0)),
-        ),
+        ("PRAGMA user_version=0", Some(OLD)),
+        ("DELETE FROM sync_account_status", None),
+        ("DROP TABLE sync_account_status", Some(projected)),
+        ("PRAGMA user_version=1", Some(projected)),
+        ("DELETE FROM sync_entries WHERE status=0", None),
     ] {
         Connection::open(&path).unwrap().execute_batch(sql).unwrap();
         let before = fs::read(&path).unwrap();
         assert_eq!(writer.settings_save_clock(None).unwrap(), None);
-        let clock = writer.settings_save_clock(Some(PRIMARY));
-        if let Some(expected) = expected_error {
-            assert_eq!(
-                clock.unwrap_err().downcast_ref(),
-                Some(&HistoryError::Source(expected))
-            );
-        } else {
-            assert_eq!(clock.unwrap(), Some(ticks(OLD)));
-            assert_eq!(writer.settings_save_clock(Some("other")).unwrap(), None);
-        }
+        assert_eq!(
+            writer.read_profile_clock(PRIMARY).unwrap(),
+            expected.map(ticks)
+        );
+        assert_eq!(
+            writer.settings_save_clock(Some(PRIMARY)).unwrap(),
+            expected.map(ticks)
+        );
+        assert_eq!(writer.settings_save_clock(Some("other")).unwrap(), None);
         assert_eq!(fs::read(&path).unwrap(), before);
         for sidecar in ["sync-state.db-wal", "sync-state.db-shm"] {
             assert!(!profile.0.join(sidecar).try_exists().unwrap());
         }
+    }
+}
+
+#[test]
+fn legacy_previews_require_an_admitted_catalog_and_a_valid_projected_clock() {
+    for (change, expected) in [
+        (
+            "CREATE TABLE future_data(x)",
+            HistoryError::Source(SnapshotError::UnsupportedSchema),
+        ),
+        (
+            "PRAGMA user_version=99",
+            HistoryError::Source(SnapshotError::UnsupportedVersion(99)),
+        ),
+        (
+            "PRAGMA application_id=42",
+            HistoryError::Source(SnapshotError::UnsupportedSchema),
+        ),
+        (
+            "UPDATE sync_entries SET last_synchronized_at_utc='invalid' WHERE status=0",
+            HistoryError::InvalidTimestamp,
+        ),
+    ] {
+        let profile = Profile::new();
+        let path = profile.0.join("sync-state.db");
+        fs::rename(profile.0.join("state.db"), &path).unwrap();
+        Connection::open(&path)
+            .unwrap()
+            .execute_batch(&format!(
+                "DROP TABLE sync_account_status; PRAGMA user_version=0; {change}"
+            ))
+            .unwrap();
+        let before = fs::read(&path).unwrap();
+        let writer = PrivateProfileWriter::acquire(&profile.0).unwrap();
+        for error in [
+            writer.read_profile_clock(PRIMARY).unwrap_err(),
+            writer.settings_save_clock(Some(PRIMARY)).unwrap_err(),
+        ] {
+            assert_eq!(error.downcast_ref(), Some(&expected));
+        }
+        assert_eq!(fs::read(path).unwrap(), before);
     }
 }
 
@@ -167,6 +205,10 @@ fn settings_check_rejects_unknown_objects_even_without_an_account_and_in_committ
         assert_eq!(main == before, wal);
         let frames = wal.then(|| fs::read(&journal).unwrap());
         let writer = PrivateProfileWriter::acquire(&profile.0).unwrap();
+        assert_eq!(
+            writer.read_profile_clock(PRIMARY).unwrap(),
+            Some(ticks(OLD))
+        );
         for scope in [None, Some(PRIMARY)] {
             let err = writer.settings_save_clock(scope).unwrap_err();
             assert_eq!(

@@ -11,6 +11,18 @@ uploads disabled. The operator confirmed the local Server 2025 VM and
 planned Microsoft build tools for the trials. Historical grants and
 actual recipient access remain separate.
 
+The [combined corrections](rust/local-2017a1af.md#combined-correction-checks)
+passed 510 Rust tests, eight imports, a subfolder replacement,
+eight mount comparisons and 15 Save cases. Repeat the checks with
+fresh packages. Continue native x64 acceptance on that same revision.
+
+Exclude [2017a1af](rust/local-2017a1af.md). The Linux package passed
+all eight alias and 15 Save comparisons, but needed a restart to
+upload a photo after a [subfolder replacement](rust/local-2017a1af.md#a-replaced-subfolder).
+The corrected debug worker passed in one session. Three older database
+layouts failed to open after import. CI and all 27 local regression
+steps passed. Both Windows portable ZIPs matched on repetition.
+
 Exclude [44fb4fa4](rust/local-44fb4fa4.md#two-local-regressions).
 The worker removed an original through a second mount despite the
 retention setting and replaced settings after an unsupported database
@@ -20,7 +32,7 @@ The 263 default application tests, 245 persistence tests and Clippy
 passed. The four TLS cases use their own test server. Repeat with
 fresh packages from the corrected revision.
 
-At that revision CI and all 27 local regression steps passed. The Linux
+At `44fb4fa4` CI and all 27 local regression steps passed. The Linux
 x64 worker sent 18 requests for 18 originals in the 12 overlap cases.
 The offline repeat matched 12 outputs and 15 review files. The 80
 worker, 24 recovery, 12 mapping and 63 schema cases passed.

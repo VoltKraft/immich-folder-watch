@@ -617,6 +617,48 @@ fn write_upload_at(path: &Path, bytes: &[u8], seconds: u64) {
 }
 
 #[tokio::test]
+async fn cleanup_rechecks_a_replaced_parent_before_the_next_upload() {
+    let fixture = Fixture::new();
+    let media = fixture.0.join("media");
+    let child = media.join("child");
+    let old = fixture.0.join("previous");
+    let replacement = media.join("child/second.jpg");
+    fs::create_dir(&child).unwrap();
+    write_upload_at(&media.join("first.jpg"), b"first", 1_600_000_000);
+    write_upload_at(&replacement, b"prior", 1_600_000_001);
+    let (mut worker, storage) = fixture.start("uploadAll", 1);
+    worker.sources[0].delete_after = true;
+    worker.oldest_first = true;
+    worker.batch = 2;
+    let server = Server::default();
+    server.original.replace(Some(b"first".to_vec()));
+    worker.scan_with(&server).await.unwrap();
+    let moved = old.clone();
+    server.on_upload.replace(Some(Box::new(move || {
+        fs::rename(&child, moved).unwrap();
+        fs::create_dir(&child).unwrap();
+        write_upload_at(&child.join("second.jpg"), b"later", 1_600_000_001);
+    })));
+    advance(&mut worker);
+    let first = worker.scan_with(&server).await.unwrap();
+    assert_eq!((first.uploaded, first.pending, first.failed), (1, 1, 0));
+    assert_eq!(fs::read(&replacement).unwrap(), b"later");
+    assert_eq!(server.uploads.borrow().len(), 1);
+    server.original.replace(Some(b"later".to_vec()));
+    server.returned_id.set(Some("second-asset"));
+    advance(&mut worker);
+    let second = worker.scan_with(&server).await.unwrap();
+    assert_eq!((second.uploaded, second.pending, second.failed), (1, 0, 0));
+    assert_eq!(
+        *server.uploads.borrow(),
+        [b"first".to_vec(), b"later".to_vec()]
+    );
+    assert!(!replacement.exists());
+    assert_eq!(fs::read(old.join("second.jpg")).unwrap(), b"prior");
+    storage.shutdown().unwrap();
+}
+
+#[tokio::test]
 async fn cleanup_history_counts_only_changed_bytes_toward_the_upload_batch() {
     for changed in [false, true] {
         let fixture = Fixture::new();

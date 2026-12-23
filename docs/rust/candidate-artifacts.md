@@ -4,8 +4,9 @@
 [Review the actual access history](candidate-access-e2845a6c.md).
 Signed-in readers may be able to download artifacts from public repositories.
 
-The [local record at 44fb4fa4](local-44fb4fa4.md) tracks the new private
-builds. Keep the failed [batch comparison](local-98cc6afe.md#overlapping-batch-failures),
+The [local record at 2017a1af](local-2017a1af.md) tracks the new private
+builds. Keep the [alias and Save failures](local-44fb4fa4.md#two-local-regressions),
+failed [batch comparison](local-98cc6afe.md#overlapping-batch-failures),
 [incomplete inventory](local-0e273981.md#incomplete-owner-inventory),
 [busy lookup](local-38ed921d.md#lost-edits-while-reading-or-reassigning-a-mapping)
 and [earlier edit controls](local-20c5c34d.md#edits-after-an-earlier-upload)

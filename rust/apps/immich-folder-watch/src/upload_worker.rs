@@ -1538,7 +1538,7 @@ impl UploadWorker {
                     observation.state = State::Waiting {
                         due,
                         attempts,
-                        baseline_only: false,
+                        baseline_only: candidate.baseline_only,
                     };
                     report.wait_until(due);
                     report.pending += 1;
@@ -2472,9 +2472,9 @@ async fn process(
     let root = source.held_root()?;
     let parent = Source::parent_from(root.clone(), &item.relative)?;
     if target.delete_after && parent.directory_identity()? != item.parent {
-        return Err(reconcile::problem(
-            "upload directory changed after inventory; local file retained",
-        ));
+        // The cleanup decision belongs to the old directory. Inventory all
+        // owners again even if the new entry has the same size and mtime.
+        return Ok(Outcome::ChangedBeforeUpload(item.fingerprint, None));
     }
     let album = source.album_for(&item.relative)?;
     let matches = target.matching(item);

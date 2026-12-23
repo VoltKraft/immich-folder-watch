@@ -1,4 +1,4 @@
-//! Per-account completion times for successful transfers on an admitted shipping v1 profile.
+//! Per-account completion times and read-only previews before profile initialization.
 use crate::{
     SnapshotError,
     config_file::{ConfigDirectory, PrivateProfileWriter},
@@ -158,12 +158,22 @@ pub(super) fn check_clock_table(tx: &Transaction<'_>) -> Result<(), HistoryError
 }
 
 fn current(tx: &Transaction<'_>, scope: &str) -> Result<Option<UtcTicks>, HistoryError> {
-    let mut stmt = tx.prepare(
+    read_clock(
+        tx,
+        scope,
         "SELECT CASE WHEN typeof(last_successful_sync_utc)='text'
               AND octet_length(last_successful_sync_utc) IN (33,66)
               THEN last_successful_sync_utc END
          FROM main.sync_account_status WHERE account_scope=?1",
-    )?;
+    )
+}
+
+fn read_clock(
+    tx: &Transaction<'_>,
+    scope: &str,
+    query: &str,
+) -> Result<Option<UtcTicks>, HistoryError> {
+    let mut stmt = tx.prepare(query)?;
     let mut rows = stmt.query([scope])?;
     let Some(row) = rows.next()? else {
         return Ok(None);
@@ -175,6 +185,48 @@ fn current(tx: &Transaction<'_>, scope: &str) -> Result<Option<UtcTicks>, Histor
     UtcTicks::parse_sql(text)
         .map(Some)
         .map_err(|_| HistoryError::InvalidTimestamp)
+}
+
+// Describe runs before the watcher can back up and initialize an import.
+// Save must validate the entire catalog even when there is no account.
+fn editor_clock(
+    db: &mut Connection,
+    scope: Option<&str>,
+    saving: bool,
+) -> Result<Option<UtcTicks>, HistoryError> {
+    if scope.is_some_and(|s| s.chars().all(char::is_whitespace)) {
+        return Err(HistoryError::InvalidAccount);
+    }
+    let (tx, version) = begin_view(db, TransactionBehavior::Deferred)?;
+    let has_clock =
+        if !saving && version == 1 && tx.table_exists(Some("main"), "sync_account_status")? {
+            // A passive read of an initialized clock permits unrelated tables.
+            true
+        } else {
+            crate::pre_migration::inspect_catalog(&tx, version)
+                .map_err(HistoryError::Source)?
+                .has_account_status
+        };
+    let clock = match scope {
+        None => None,
+        Some(scope) if has_clock => {
+            check_clock_table(&tx)?;
+            current(&tx, scope)?
+        }
+        // Mirror the one-time initialization backfill. Exclude tombstones
+        // and never infer a missing row if the account table already exists.
+        Some(scope) => read_clock(
+            &tx,
+            scope,
+            "SELECT CASE WHEN typeof(stamp)='text' AND octet_length(stamp) IN (33,66)
+                         THEN stamp END
+             FROM (SELECT MAX(last_synchronized_at_utc) AS stamp
+                   FROM main.sync_entries WHERE account_scope=?1 AND status=0
+                   GROUP BY account_scope)",
+        )?,
+    };
+    tx.commit()?;
+    Ok(clock)
 }
 
 /// Read the last completed transfer from one committed view. An account without
@@ -194,11 +246,12 @@ pub fn get_last_successful_sync(
 /// The caller controls the private directory and has no other SQLite connection
 /// to this file in this process. A closed WAL is read under the writer lease
 /// without creating sidecars. An active owner can temporarily delay that read.
+/// For an admitted older layout, preview the clock that initialization will produce.
 pub fn read_profile_clock(
     profile: &ConfigDirectory,
     scope: &str,
 ) -> Result<Option<UtcTicks>, Box<dyn std::error::Error>> {
-    with_profile_reader(profile, None, |db| get_last_successful_sync(db, scope))
+    with_profile_reader(profile, None, |db| editor_clock(db, Some(scope), false))
 }
 
 impl PrivateProfileWriter {
@@ -210,31 +263,21 @@ impl PrivateProfileWriter {
     ) -> Result<Option<UtcTicks>, Box<dyn std::error::Error>> {
         self.check_current()?;
         with_profile_reader(self.profile(), Some(self), |db| {
-            get_last_successful_sync(db, scope)
+            editor_clock(db, Some(scope), false)
         })
     }
 
     /// Validate the complete catalog and read the proposed account's clock in
     /// one committed view before replacing settings. Keep this writer lease
-    /// through publication. A draft without an account still needs a known
-    /// catalog but does not require the history table to be initialized.
+    /// through publication. Preview missing history without initializing
+    /// the database. A draft without an account still needs a known catalog.
     pub fn settings_save_clock(
         &self,
         scope: Option<&str>,
     ) -> Result<Option<UtcTicks>, Box<dyn std::error::Error>> {
         self.check_current()?;
         let clock = with_profile_reader(self.profile(), Some(self), |db| {
-            let (tx, version) = match scope {
-                Some(scope) => (begin(db, scope, TransactionBehavior::Deferred)?, 1),
-                None => begin_view(db, TransactionBehavior::Deferred)?,
-            };
-            crate::pre_migration::inspect_catalog(&tx, version).map_err(HistoryError::Source)?;
-            let clock = match scope {
-                Some(scope) => current(&tx, scope)?,
-                None => None,
-            };
-            tx.commit()?;
-            Ok(clock)
+            editor_clock(db, scope, true)
         })?;
         self.check_current()?;
         Ok(clock)
