@@ -736,7 +736,14 @@ The revised observer uses a single NTFS rename with POSIX replacement
 semantics. It compares the replacement's identity while holding the
 SQLite reader. All six Linux cases passed with periodic scans and with
 native watches. The 63 host snapshot tests and eight session checks
-passed. The Windows comparison still needs a fresh guest.
+passed. The fresh offline x64 guest completed the previously failing
+case using this revision's portable ZIP and the corrected observer.
+It agreed with the shipping worker on admission. The host accepted
+the six commit cases, held edits, mapping changes, incomplete owner
+and overlapping batches. Both scratch directories were removed after
+the run. The independent single-case replay has SHA-256
+`f1484f1979dce1ec3c31c4b19f0f1c94fbf31186b066514c5b6e66270fd0fc21`.
+The original 22-case batch remains incomplete.
 
 ## Two local regressions
 

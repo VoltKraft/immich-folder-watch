@@ -303,7 +303,7 @@ the RDP display test and SMB setup also require separate installations.
 
 ### Additional offline and Immich tests from a cold snapshot
 
-For [44fb4fa4](../../../../docs/rust/local-44fb4fa4.md#windows-preparation),
+For `d20952e9`, [44fb4fa4](../../../../docs/rust/local-44fb4fa4.md#windows-preparation),
 [98cc6afe](../../../../docs/rust/local-98cc6afe.md#windows-portable-checks),
 [0e273981](../../../../docs/rust/local-0e273981.md#windows-portable-checks),
 [38ed921d](../../../../docs/rust/local-38ed921d.md#windows-x64-portable-inputs)
@@ -315,7 +315,8 @@ local diagnostic directory. Select `IFW_QA_DEVICE_COMPILER_SHA256` by revision.
 
 | Revision | Diagnostic receipt SHA-256 |
 | --- | --- |
-| `44fb4fa4` | `9fcd08c235fa6c2ac5ce37c0e6ae3ab61a5c1c553e07ff1594102a463ae00c19` |
+| `d20952e9` | `653fb4b618c74592716eb4e2d863c0fa9ad22697d3168d9f786f2775fdfbb36c` |
+| `44fb4fa4` (historical control) | `9fcd08c235fa6c2ac5ce37c0e6ae3ab61a5c1c553e07ff1594102a463ae00c19` |
 | `98cc6afe` (historical control) | `185221e04674e417576842517746e2029a74dcda32cac9d3abe7d892f959c2b7` |
 | `0e273981` (historical control) | `730c9c8c2be4fefd22de416d5b94bc1ee60974d942de34f192ce55e4b609303a` |
 | `38ed921d` (historical control) | `f0fd346b74653809cc70811414edd3bbdb1077a03d11827ac32cef26e34b4cdd` |
@@ -328,6 +329,11 @@ If these inputs are missing, omit only `device-recovery` and leave it open.
 Follow the [second sign-in check](session_end.md#prepare-and-launch)
 before resuming the first child. Replay all selected cases in the same order.
 The portable pin does not supply an MSI or Job Notebook.
+
+For the original `44fb4fa4` sign-out, the reader accepts the archived
+`candidate_pair.py`, `session_end.py` and `session_end.ps1` only together
+with that ZIP. Use the current scripts for `d20952e9`. An individual
+sign-out or NTFS replay does not complete an interrupted batch.
 
 The full batch combines 18 [offline cases](snapshot_batch.py) and
 four private Immich comparisons. The earlier 18-case batch at
@@ -2106,7 +2112,7 @@ mapping untouched while uploading the independent file. Require the
 edited bytes exactly once after recovery, only the edited asset in
 album requests and no further upload on the third scan.
 
-At `44fb4fa4` require all earlier checks plus the
+At `44fb4fa4` and `d20952e9` require all earlier checks plus the
 [overlapping batch trial](../../prototype/upload_batch_overlap.py).
 The two successful mapping scans must agree on album A and the edited
 row's timestamp, with one album assignment in total. Check this in

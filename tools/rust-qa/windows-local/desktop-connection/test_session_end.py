@@ -87,6 +87,19 @@ class SessionEnd(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 trial.verify(dict(inputs, files=dict(inputs['files'], **{key:'0'*64})), desktop, report)
 
+    def test_archived_console_sources_are_bound_to_the_original_pair(self):
+        inputs, desktop, report = example(candidate.BATCH_EDIT)
+        archived = {**inputs['files'], **trial.BATCH_SOURCES}
+        trial.verify(dict(inputs, files=archived), desktop, report)
+        for name in trial.BATCH_SOURCES:
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'Changed session observer'):
+                mixed = {**archived, name: inputs['files'][name]}
+                trial.verify(dict(inputs, files=mixed), desktop, report)
+        inputs, desktop, report = example(candidate.PARENT_EDIT)
+        inputs['files'].update(trial.BATCH_SOURCES)
+        with self.assertRaisesRegex(ValueError, 'Changed session observer'):
+            trial.verify(inputs, desktop, report)
+
     def test_both_logins_must_use_the_same_reviewed_pair(self):
         source = (trial.HERE/'session_end.ps1').read_text('ascii')
         pins = dict(re.findall(r"'([a-f0-9]{40})' = '([a-f0-9]{64})'", source))
@@ -97,6 +110,11 @@ class SessionEnd(unittest.TestCase):
         self.assertIn(candidate.MAPPING_EDIT, pins)
         self.assertIn(candidate.INCOMPLETE_EDIT, pins)
         self.assertIn(candidate.BATCH_EDIT, pins)
+        self.assertIn(candidate.PARENT_EDIT, pins)
+        for name in candidate.PARENT_PAIR:
+            with self.subTest(mixed_parent=name), self.assertRaises(ValueError):
+                trial.check_package(candidate.PARENT_EDIT, candidate.PARENT_PACKAGE,
+                                    {**candidate.PARENT_PAIR, name: candidate.BATCH_PAIR[name]})
         for name in candidate.BATCH_PAIR:
             with self.subTest(mixed_batch=name), self.assertRaises(ValueError):
                 trial.check_package(candidate.BATCH_EDIT, candidate.BATCH_PACKAGE,

@@ -12,8 +12,15 @@ PINS = runpy.run_path(str(HERE/'candidate_pair.py'))
 REVISIONS = (PINS['DISCONNECT'], PINS['SESSION_MONITOR'], PINS['DIRECTORY_RECHECK'],
              PINS['STOP_CONTROL'], PINS['STOP_FIX'], PINS['PREVIOUS_MSVC'], PINS['FIRST_MINGW'],
              PINS['RUNTIME_CREDITS'], PINS['DIVISION'], PINS['TEXT'], PINS['REVISION'], PINS['LOCAL_RECOVERY'],
-             PINS['QUEUED_EDIT'], PINS['COMMIT_EDIT'], PINS['MAPPING_EDIT'], PINS['INCOMPLETE_EDIT'], PINS['BATCH_EDIT'])
+             PINS['QUEUED_EDIT'], PINS['COMMIT_EDIT'], PINS['MAPPING_EDIT'], PINS['INCOMPLETE_EDIT'],
+             PINS['BATCH_EDIT'], PINS['PARENT_EDIT'])
 GUI, WORKER = 'immich-folder-watch.exe', 'immich-folder-watch-worker.exe'
+# The original 44fb4fa4 console disc used these three package lists together.
+BATCH_SOURCES = {
+    'candidate_pair.py': 'dee4db5e5cbd8e1a135a7c3a4cc1a4401f16b1a7b1a2d395fd329d31cb1b5bb3',
+    'session_end.py': '4044e6986d91ed586a7e1f3f72bb3d3317176720912e4d1934f20804933670fc',
+    'session_end.ps1': '1e340aea9850fce87e1f075c08dea05414c093d79e9021329a05221cac7123dc',
+}
 
 
 def permission_source():
@@ -48,6 +55,14 @@ def stage(job):
     return {name: sha256(data).hexdigest() for name, data in files.items()}
 
 
+def reviewed_hashes(revision, package, files):
+    expected = {name: sha256(data).hexdigest() for name, data in observer_sources().items()}
+    if (revision == PINS['BATCH_EDIT'] and package == PINS['BATCH_PACKAGE']
+            and all(files.get(name) == digest for name, digest in BATCH_SOURCES.items())):
+        expected.update(BATCH_SOURCES)
+    return expected
+
+
 def encode(record):
     return json.dumps(record, sort_keys=True, separators=(',', ':'), allow_nan=False).encode('ascii')
 
@@ -63,8 +78,8 @@ def verify(inputs, desktop, result):
             and result['packageSha256'] == inputs['packageSha256'] and result['standardUser'] is True
             and result['architecture'] == 'AMD64' and result['profilesRemoved'] is True and 'error' not in result,
             'Incomplete package or guest identity.')
-    require(all(inputs['files'][name] == sha256(data).hexdigest() for name, data in observer_sources().items()),
-            'Changed session observer.')
+    expected = reviewed_hashes(inputs['revision'], inputs['packageSha256'], inputs['files'])
+    require(all(inputs['files'].get(name) == digest for name, digest in expected.items()), 'Changed session observer.')
     held = result['held']
     permissions = runpy.run_path(str(permission_source()))
     for login in (held, result):

@@ -1,7 +1,8 @@
 # Remove and reconnect a private Linux camera folder
 
-Use the [Linux x64 pair at 44fb4fa4](../../../../../docs/rust/local-44fb4fa4.md).
-Keep [98cc6afe](../../../../../docs/rust/local-98cc6afe.md),
+Use the [Linux x64 pair at d20952e9](../../../../../docs/rust/local-d20952e9.md).
+Keep [44fb4fa4](../../../../../docs/rust/local-44fb4fa4.md),
+[98cc6afe](../../../../../docs/rust/local-98cc6afe.md),
 [0e273981](../../../../../docs/rust/local-0e273981.md),
 [38ed921d](../../../../../docs/rust/local-38ed921d.md),
 [107e3955](../../../../../docs/rust/local-20c5c34d.md#checks-at-107e3955)

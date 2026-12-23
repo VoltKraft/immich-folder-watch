@@ -28,6 +28,7 @@ COMMIT_EDIT = '38ed921dfec50b5d487bc96c90ce2124aba99f7a'
 MAPPING_EDIT = '0e2739813656741a71b6a1222638ae322f29e89a'
 INCOMPLETE_EDIT = '98cc6afe2fbe5bb306585a733a246aff424912af'
 BATCH_EDIT = '44fb4fa42b348de1486359c37bc80fbe2d0d8920'
+PARENT_EDIT = 'd20952e97b6760df008c3c2ed99d5b7e6c6dc17d'
 HELD_SCRIPTS = ('upload_new_held_edits.py', 'upload_new_stop.py', 'upload_new_final_inventory.py', 'worker_flow.py')
 COMMIT_SCRIPTS = HELD_SCRIPTS + ('upload_new_commit_edits.py',)
 MAPPING_SCRIPTS = COMMIT_SCRIPTS + ('upload_new_mapping_edits.py',)
@@ -37,7 +38,8 @@ BATCH_SCRIPTS = INCOMPLETE_SCRIPTS + ('upload_batch_interval.py', 'upload_batch_
 
 def edit_scripts(revision):
     return {QUEUED_EDIT: HELD_SCRIPTS, COMMIT_EDIT: COMMIT_SCRIPTS, MAPPING_EDIT: MAPPING_SCRIPTS,
-            INCOMPLETE_EDIT: INCOMPLETE_SCRIPTS, BATCH_EDIT: BATCH_SCRIPTS}.get(revision, ())
+            INCOMPLETE_EDIT: INCOMPLETE_SCRIPTS, BATCH_EDIT: BATCH_SCRIPTS,
+            PARENT_EDIT: BATCH_SCRIPTS}.get(revision, ())
 
 
 def digest(path):
@@ -375,21 +377,22 @@ def main():
                     result[side] = dict(error=traceback.format_exc()[-3000:])
             result['sameAdmissions'] = (all('admitted' in result[side] for side in ('shipping', 'rust'))
                                         and result['shipping']['admitted'] == result['rust']['admitted'])
+        scripts = edit_scripts(portable['revision'])
         for field, helper in (('heldEdits', 'upload_new_held_edits.py'), ('commitEdits', 'upload_new_commit_edits.py'),
                               ('mappingEdits', 'upload_new_mapping_edits.py'),
                               ('incompleteOwner', 'upload_new_incomplete_owner.py')):
-            if helper not in edit_scripts(portable['revision']):
+            if helper not in scripts:
                 continue
             try:
                 edits = runpy.run_path(str(kit/helper))
                 options = {}
-                if field == 'mappingEdits' and portable['revision'] == BATCH_EDIT:
+                if field == 'mappingEdits' and 'upload_batch_overlap.py' in scripts:
                     options['cases'] = edits['BOTH_ORDERS']
                 result[field] = edits['run'](worker, root=area, **options)
             except Exception:
                 # Preserve the preceding MSI comparison even if a queue assertion fails.
                 result[field] = dict(error=traceback.format_exc()[-3000:])
-        if 'upload_batch_overlap.py' in edit_scripts(portable['revision']):
+        if 'upload_batch_overlap.py' in scripts:
             try:
                 data = subprocess.check_output([sys.executable, '-IB', kit/'upload_batch_overlap.py', worker,
                                                 '--work-root', area],

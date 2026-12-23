@@ -9,10 +9,12 @@ compiler job on that same commit against its Actions SHA-256. The
 already includes this ZIP under `extra`. Keep the original artifact ZIP
 intact. Use a new evidence directory.
 
-For the [private 44fb4fa4 build](../../../../docs/rust/local-44fb4fa4.md#native-windows-builds),
-use the original portable ZIP and its double-build receipt. Set
-`revision=44fb4fa42b348de1486359c37bc80fbe2d0d8920`. Use a workspace ZIP
-compiled from that revision. Set `workspace_sha256` to the digest from
+For the private `d20952e9` build, set
+`revision=d20952e97b6760df008c3c2ed99d5b7e6c6dc17d`. For the
+[44fb4fa4 control](../../../../docs/rust/local-44fb4fa4.md#native-windows-builds),
+set `revision=44fb4fa42b348de1486359c37bc80fbe2d0d8920`. Use the original
+portable ZIP, its double-build receipt and a workspace ZIP compiled from
+the selected revision. Set `workspace_sha256` to the digest from
 the separate compiler guest. Keep the local export and its receipt
 separate from historical Actions artifacts. Use the original
 `ebfbe9f5` control and require all 19 native tests. Replace the
@@ -157,7 +159,8 @@ private directories for each case. Earlier receipts omit this group.
 
 ## First scan with an upload-only child
 
-For packages in `PEER_REVISIONS`, including `0caf8165`, `af03720d`, `c77a5a00`, `35097ab0`, `6860e960`, `e2845a6c` and `44fb4fa4`,
+For packages in `PEER_REVISIONS`, including `0caf8165`, `af03720d`, `c77a5a00`,
+`35097ab0`, `6860e960`, `e2845a6c`, `44fb4fa4` and `d20952e9`,
 keep the earlier six imports and
 run the [one-shot comparison](../../prototype/peer_tombstone.py) on the
 same guest. Set `IFW_NTFS_PEER_CONTROL` before the command above if the
@@ -516,7 +519,7 @@ stats = replay.read(out/'installation.json')
 raw = out/'native-ntfs-unlink.json'
 assert job['trial'] == stats['trial'] == 'ntfs-unlink'
 revision = sys.argv[6]
-assert revision in (candidate_pair.REVISION, candidate_pair.BATCH_EDIT)
+assert revision in (candidate_pair.REVISION, candidate_pair.BATCH_EDIT, candidate_pair.PARENT_EDIT)
 assert job['revision'] == pin['revision'] == revision
 assert job['packageSha256'] == pin['packageSha256']
 candidate_pair.check_package(revision, pin['packageSha256'], entries)

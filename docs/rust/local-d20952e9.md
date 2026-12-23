@@ -1,0 +1,137 @@
+# Private package checks at d20952e9
+
+The [product revision](https://github.com/VoltKraft/immich-folder-watch/commit/d20952e97b6760df008c3c2ed99d5b7e6c6dc17d)
+addresses the [replaced subfolder](local-2017a1af.md#a-replaced-subfolder)
+and [imported account history](local-2017a1af.md#imported-account-history)
+failures. The following evidence belongs to this revision unless the
+text names a separate observer or historical control.
+
+The local notebook holds the private builds. The [operator and recipient
+requirements](recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence)
+remain open. Keep hosted package uploads disabled in the public repository.
+
+## Source reconstruction
+
+The anonymous checkout and full checkout with 2,783 first-parent
+commits agreed on tree `7f4b6ca22fea0c519d9d7cdebb8d17be3124cc9c`.
+The Rust tree is `a7f4f9c1b759dc7743631f813cc04693905afca7`.
+The plan used 486 downloads. The Windows staging check compared
+1,053 retained inputs. The first attempt preceded completion of the
+originals archive. The repeat verified the finished archive before
+assembling the build inputs.
+
+| Private input | SHA-256 |
+| --- | --- |
+| Git pack | `c0f168ef8f9c65c8f3e3d11549eb265b00a42811f09f9d35f049a223b923605e` |
+| Full-history Git bundle | `783e33e00898d3fd2b5645223d9b3dcf302b708d07347c0c6932d1652e8ae123` |
+| Original source archive | `bd05c9b9f8aaf95576fc3deca72cd9af89f0216c3c742c225a97bfa39d92de4a` |
+| Worker inputs | `8a24e17ecbcfbb3fd004cac9ab5d8a8ab96bd4ef2b1efa5da4a8bac5031f621c` |
+| Combined profile result | `ec66f552c70d6b90aa601e81ba48c2817348f83ef84ec3cad9595b2503d93cc1` |
+| Four-target inventory | `ec4198467af9b5a3f0c5c6887ab419869cdb3c977059017bd588fd47266596d9` |
+
+## Automated checks
+
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51273533137),
+[Ubuntu](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51273523837)
+and [Windows ARM64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51273523687)
+passed. The Cloud setup check and all 27 local steps passed. The
+824 Rust tests comprise 335 library, 264 application, 134 desktop,
+78 filesystem, nine Job Notebook and four separate TLS cases.
+The filesystem group ran under a separate offline account and
+included all 32 handle tests. The 36 Python tests, six loopback
+comparisons and 320,000-row reconstruction also passed. The
+verification record has SHA-256
+`d5308cf00c6fdcccc4286aa8d7e22f703452a2172141a1d50df394fe10d27c2a`.
+
+[CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51273533258)
+verified all 253 source files per platform and completed 40 queries
+on each. The two [Linux Digest findings](acceptance.md#linux-digest-proxy-findings)
+still fail the gate. Windows reported zero findings. The Linux SARIF
+digest is `47bc85bafbfe9c2d41a251d6ebc7ef81d49005cd7b2dbee440539a0701a78d89`.
+The Windows digest is `df51160bd5983b874a198bca760e6678606a70c12e7e0a627d99f783245c6665`.
+
+## Linux x64 package
+
+The first archive and Flatpak matched the extracted pair and OSTree
+commit `8c3b08b7080b9fec6ae2f06c61b4277799df0495775caeb114e4c148e8d7f2c6`.
+The packaged worker passed the [eight imported layouts and account states](../../tools/rust-qa/prototype/README.md#older-databases-before-the-first-watcher),
+the [subfolder replacement](../../tools/rust-qa/prototype/README.md#a-different-subfolder-during-an-upload),
+eight mount cases and 15 Save comparisons. It uploaded the replacement
+after a new inventory in the same watcher and sent nothing on restart.
+All projected and stored clocks matched across accounts.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Portable archive | `89f9e5b3a6cf82946f92437714905a40ad74a822b48c8b27e45b4e026eed1023` |
+| Flatpak | `3228817dd30548796f8501ea25a132f435896e251a35c4f93232390fc08fdadb` |
+| Flatpak build record | `5942339a694ebc90b5c6e230133ff76c721d582259fc36e87d7d8eccb205d4d8` |
+| Desktop | `bfec8351732aa5f2dd48eda2f9cd457a6eebdecd8a0a49aa6210149d3f5778e4` |
+| Worker | `d0f1604ec388baf59e4c98d149625acf370352b487bddf705bb3b549bcb711df` |
+| Job Notebook | `4bb502fedffbe9bbf619aa6d7233a5bf2c73c4a4ed330f58f8cc5b25e25e4831` |
+| Import comparison | `2fb1aa32eb637bf677f95e8d6bc14bb39bcc27069822fc1db43d7590fb6d7033` |
+| Subfolder comparison | `6bf5d6a4a82bb6da35e3dc9020c2f605a5d586c85eece5e6546c858d13199749` |
+| Mount comparison | `ca5537c36f94cfc0bf8f7a26956443c6ca18c1acb6dad1c839e238950160a5d9` |
+| Save comparison | `cf6aa27823b77894a58a36bbd11ab6ecc8ac2e2961d3a8141802c24a486278d4` |
+
+### GNOME menu
+
+The running host Shell did not show the installed icon within 20
+seconds. The account could not register an export watch (errno 28).
+The fresh-Shell comparison passed launch, transfer, repair, removal
+and profile retention. Its SHA-256 is
+`761cccaceea14762ee78d0f594444a8586c9e1d51d1c2b3d158cfef26c5331de`.
+The [Fedora guest](../../tools/rust-qa/prototype/flatpak/menu-guest/README.md#private-x64-packages)
+checks live refresh separately.
+
+The 80 observer tests covered the private login, logout during upload,
+menu, mount and performance checks. Six additional integration tests
+for older packages require their original Flatpak and build record.
+Neither file was available locally for those six revisions. The same
+failures occurred before and after the observer update.
+
+## Windows preparation
+
+Two independent assemblies of the Job Notebook test media were
+byte-identical. The ISO digest is
+`cb32bea0a9080746fff86bec0c31dfa0b64860a925a47d62beb297ceab1df021`.
+The Windows [NTFS control](local-44fb4fa4.md#interrupted-windows-desktop-batch)
+on the older build passed after the observer correction. Repeat
+the full desktop batch on this revision.
+
+Both x64 portable assemblies agreed. Two independent input checks
+matched the [NTFS comparison](../../tools/rust-qa/windows-local/desktop-connection/README.md)
+to this worker and the archived test kit. The offline preflight
+verified the original 486 downloads and the notice inputs. The
+separate reconstruction uses a fresh home directory with only
+loopback networking.
+
+| Private file | SHA-256 |
+| --- | --- |
+| Portable x64 ZIP | `333ffb91e623265422d34946534995d482ff01358bcd032bce3f90df7fe72a07` |
+| Portable x64 package record | `bc4b7863710a740895a25f2611f4dbd1e3b36c5830889795e4594501830c3fdf` |
+| x64 source archive | `e530881cc63bd24dff6e078046202a44b037d9d3f94ce0c425f66b5d3b28a53e` |
+| x64 NTFS inputs | `557346a11575b3b063f79028289c5a3c8069121a9941a13878b6a382b33b98f8` |
+| Experimental ARM64 portable ZIP | `33d4dc69a5ddcb59c19a5ac929f19580b08ae69df64cfe916890e269a1ca2a6d` |
+
+### Disconnected Windows x64 reconstruction
+
+The second build reproduced the complete x64 ZIP byte for byte.
+The [local replay](local-44fb4fa4.md#disconnected-windows-x64-reconstruction)
+procedure used the current package and matching Git pack. The five
+digests, eleven archive members, two link records, 1,649 notice files
+and four compiler outputs matched. The comparison record has SHA-256
+`071b169110a7fc0879f2c98703c4a6bc15d0f139a001f4411f206bc5be67b3a4`.
+The reconstruction ran on Linux. Independent recipient access and
+native verification remain separate.
+
+### Local Windows observers
+
+All 120 targeted observer tests passed. The two diagnostic builds
+produced identical executables and compiler records. The separate
+diagnostic comparison has SHA-256
+`d347d411fc604864f9d7a3a1eb9b095dd8a8bf23ef9d61841f6c8bbba4a171e2`.
+The 22-case preflight checked both package inputs, all observers,
+the local server images and the video. The reader also reproduced
+14 earlier observations and the separate NTFS comparison at
+`44fb4fa4`. Its three original session scripts are accepted only
+together with the matching historical revision and ZIP.

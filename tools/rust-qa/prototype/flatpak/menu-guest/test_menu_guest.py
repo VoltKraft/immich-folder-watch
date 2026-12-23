@@ -45,7 +45,8 @@ def example(revision=media.REVISION):
 
 class LiveMenu(unittest.TestCase):
     def test_private_package_keeps_product_and_observer_revisions_separate(self):
-        for revision in (run.LOCAL_REVISION, run.RECOVERY_REVISION, run.MAPPING_REVISION, run.BUSY_REVISION, run.INCOMPLETE_REVISION, run.BATCH_REVISION):
+        for revision in (run.LOCAL_REVISION, run.RECOVERY_REVISION, run.MAPPING_REVISION, run.BUSY_REVISION,
+                         run.INCOMPLETE_REVISION, run.BATCH_REVISION, run.PROFILE_REVISION):
             with self.subTest(revision=revision):
                 self.check_private_package(revision)
 
@@ -550,6 +551,8 @@ class LiveMenu(unittest.TestCase):
             (run.BUSY_REVISION, media.PRIVATE_MEDIUM, "0"*64),
             (run.INCOMPLETE_REVISION, "media-07", run.LOCAL_MEDIA_SHA),
             (run.INCOMPLETE_REVISION, media.PRIVATE_MEDIUM, "0"*64),
+            (run.PROFILE_REVISION, "media-07", run.LOCAL_MEDIA_SHA),
+            (run.PROFILE_REVISION, media.PRIVATE_MEDIUM, "0"*64),
             (run.BATCH_REVISION, "media-07", run.LOCAL_MEDIA_SHA),
             (run.BATCH_REVISION, media.PRIVATE_MEDIUM, "0"*64),
             (run.DISCONNECT_REVISION, media.PRIVATE_MEDIUM, run.LOCAL_MEDIA_SHA),

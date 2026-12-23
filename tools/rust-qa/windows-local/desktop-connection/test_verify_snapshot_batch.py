@@ -242,7 +242,7 @@ class ReplayTests(unittest.TestCase):
             check(pin)
             with self.assertRaisesRegex(ValueError, 'inventory'):
                 check(dict(pin, packageSha256='0'*64))
-        for revision in (pair.STOP_CONTROL, pair.BATCH_EDIT):
+        for revision in (pair.STOP_CONTROL, pair.BATCH_EDIT, pair.PARENT_EDIT):
             with self.assertRaisesRegex(ValueError, 'inventory'):
                 check(dict(revision=revision, packageSha256=pair.PACKAGES[revision][0]))
         with self.assertRaisesRegex(ValueError, 'inventory'):
@@ -250,6 +250,27 @@ class ReplayTests(unittest.TestCase):
         inputs['files'][editor] = '1'*64
         with self.assertRaisesRegex(ValueError, 'inventory'):
             check(pin)
+
+    def test_archived_session_inventory_requires_the_exact_package(self):
+        pair = replay.batch.candidate_pair
+        observer = install.product_observer('session-end')
+        hashes = replay.read(self.receipt)['entries']
+        files = {'app/'+k: hashes[k] for k in install.PACKAGE_FILES}
+        files.update(observer['stage'](self.root))
+        files.update(observer['BATCH_SOURCES'])
+
+        def check(revision, package):
+            pin = dict(revision=revision, packageSha256=package)
+            inputs = sealed(dict(pin, trial='session-end', files=files))
+            replay.extra_inventory(inputs, {}, pin, hashes, None)
+
+        check(pair.BATCH_EDIT, pair.BATCH_PACKAGE)
+        for revision, package in ((pair.PARENT_EDIT, pair.PARENT_PACKAGE), (pair.BATCH_EDIT, '0'*64)):
+            with self.assertRaisesRegex(ValueError, 'inventory'):
+                check(revision, package)
+        files['session_end_guest.py'] = '0'*64
+        with self.assertRaisesRegex(ValueError, 'inventory'):
+            check(pair.BATCH_EDIT, pair.BATCH_PACKAGE)
 
     def test_batch_edit_checks_each_offline_observer_and_retry(self):
         batch = replay.batch

@@ -22,6 +22,13 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Local checks at d20952e9
+
+The [automated checks](local-d20952e9.md#automated-checks) passed
+on the revision with the two corrections. Keep native installation,
+paired x64 acceptance, all four package results, recipient access
+and final review separate.
+
 ## Local checks at 2017a1af
 
 Exclude this build after the [subfolder comparison](local-2017a1af.md#a-replaced-subfolder)
@@ -4226,6 +4233,13 @@ original report is
 [Windows x64 compiler archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896577).
 
 #### Linux Digest proxy findings
+
+At [d20952e9](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51273533258)
+and [2017a1af](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51269368124)
+both reports matched the Rust trees and 253 source hashes each.
+Each platform completed 40 queries. The Linux gate failed on the
+same two findings at lines 28 and 29 of `digest_proxy.rs`. Windows
+reported zero findings.
 
 At [44fb4fa4](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51203857901)
 and [64c50e92](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51198634759)

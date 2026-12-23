@@ -97,6 +97,10 @@ def extra_inventory(inputs, child, pin, hashes, ntfs_inputs, controls=install.RE
         with tempfile.TemporaryDirectory() as tmp:
             expected.update(install.observer_files(Path(tmp), trial, None))
         observer = {}
+    elif trial == 'session-end':
+        reviewed = install.product_observer(trial)['reviewed_hashes']
+        expected.update(reviewed(pin['revision'], pin['packageSha256'], inputs['files']))
+        observer = {}
     elif trial in batch.STANDARD_OBSERVERS:
         params = {}
         if trial == 'clock-notifications':
@@ -130,11 +134,13 @@ def extra_inventory(inputs, child, pin, hashes, ntfs_inputs, controls=install.RE
         commit = 'd59da62004fef1d5a94d7eb2a173e373e9f4909ad33ba3d362537989e67bc372'
         mapping = 'd9baa3198ec5a3d04fed9fa22e01d37d09c3506da8eb6b2128a132f5b6aa85b9'
         incomplete = '4e667804ffbc32de17aa67f47d7191fe5771b6aa0cf0af9353aedf55e8554896'
-        allowed = {batch.ntfs.BATCH_EDIT: (), batch.ntfs.INCOMPLETE_EDIT: (incomplete,),
-                   batch.ntfs.MAPPING_EDIT: (mapping, incomplete),
-                   batch.ntfs.COMMIT_EDIT: (commit, mapping, incomplete),
-                   batch.ntfs.QUEUED_EDIT: (queued, commit, mapping, incomplete)
-                   }.get(pin['revision'], (original, queued, commit, mapping, incomplete))
+        overlap = 'c137be880e51543ab8a94c023a975f2419c6debb1d0e041143ca359b55f0632d'
+        allowed = {batch.ntfs.PARENT_EDIT: (), batch.ntfs.BATCH_EDIT: (overlap,),
+                   batch.ntfs.INCOMPLETE_EDIT: (incomplete, overlap),
+                   batch.ntfs.MAPPING_EDIT: (mapping, incomplete, overlap),
+                   batch.ntfs.COMMIT_EDIT: (commit, mapping, incomplete, overlap),
+                   batch.ntfs.QUEUED_EDIT: (queued, commit, mapping, incomplete, overlap)
+                   }.get(pin['revision'], (original, queued, commit, mapping, incomplete, overlap))
         if inputs['files'].get(helper) in allowed:
             expected[helper] = inputs['files'][helper]
         for name in ('shipping-handover/windows/upload_new_ntfs.py', 'shipping-handover/windows/upload_order.py',

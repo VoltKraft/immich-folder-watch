@@ -11,6 +11,13 @@ uploads disabled. The operator confirmed the local Server 2025 VM and
 planned Microsoft build tools for the trials. Historical grants and
 actual recipient access remain separate.
 
+[d20952e9](rust/local-d20952e9.md) passed CI, 824 Rust and 36 Python
+tests, six loopback trials and the 320,000-row reconstruction.
+The [portable Windows x64 rebuild](rust/local-d20952e9.md#disconnected-windows-x64-reconstruction)
+matched byte for byte. The experimental Windows ARM64 ZIP and both
+MSI input checks passed. The Linux package passed all four correction
+checks. The host menu did not refresh. A fresh Shell passed the same
+launch and repair steps. Keep the Fedora live menu trial separate.
 The [combined corrections](rust/local-2017a1af.md#combined-correction-checks)
 passed 510 Rust tests, eight imports, a subfolder replacement,
 eight mount comparisons and 15 Save cases. Repeat the checks with
@@ -72,6 +79,7 @@ All [19 NTFS tests and three SMB cases](rust/local-44fb4fa4.md#windows-x64-file-
 passed on separate Windows x64 guests with the local compiler archive.
 The [Windows desktop batch](rust/local-44fb4fa4.md#interrupted-windows-desktop-batch)
 stopped at the fifteenth case after the observer failed to replace an open file.
+The single-case repeat passed on a fresh offline guest.
 
 Exclude [98cc6afe](rust/local-98cc6afe.md#overlapping-batch-failures).
 In 12 cases the Linux worker issued 30 requests for 18 originals.
