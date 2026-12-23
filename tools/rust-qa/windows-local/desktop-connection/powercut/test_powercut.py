@@ -26,6 +26,28 @@ class TestCampaign(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
 
+    def test_describe_failure(self):
+        active = self.root / 'active'
+        active.mkdir()
+        db = active / 'sync-state.db'
+        db.write_bytes(b'x' * 18 + b'\x02\x02')
+        (active / 'sync-state.db-wal').write_bytes(b'private')
+        (self.root / 'prototype-v1').write_bytes(b'Immich Folder Watch imported profile v1\n')
+        message = f'Check the registered import at {self.root}. the SQLite database is busy'
+        self.assertEqual(bundle.describe_failure(self.root, json.dumps(dict(error=message))),
+                         dict(scope='profile', reason='busy', header='wal',
+                              profile=dict(marker=True, backups=False, lock=False, reservation=False),
+                              sizes=dict(database=20, journal='missing', wal=7, shm='missing')))
+        self.assertEqual(db.read_bytes(), b'x' * 18 + b'\x02\x02')
+        self.assertEqual(len(list(active.iterdir())), 2)
+
+    def test_describe_failure_with_untrusted_output(self):
+        for output in ('private', '[]', '{"error":["private"]}', '{"error":"the SQLite database is busy private"}'):
+            self.assertEqual(bundle.describe_failure(self.root, output),
+                             dict(scope='other', reason='unknown', header='unavailable',
+                                  profile=dict(marker=False, backups=False, lock=False, reservation=False),
+                                  sizes=dict.fromkeys(('database', 'journal', 'wal', 'shm'), 'missing')))
+
     def package(self, extra=None):
         revision = 'a' * 40
         self.archive = self.root / 'sample.zip'

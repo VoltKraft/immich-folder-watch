@@ -103,7 +103,14 @@ if __name__ == '__main__':
         run()
     except Exception as exc:
         # Keep test keys, configuration values and untrusted command output off COM1.
-        print(json.dumps(dict(event='failure', kind=type(exc).__name__,
-                              frames=[[Path(frame.filename).name, frame.lineno, frame.name]
-                                      for frame in traceback.extract_tb(exc.__traceback__)])), flush=True)
+        failure = dict(event='failure', kind=type(exc).__name__,
+                       frames=[[Path(frame.filename).name, frame.lineno, frame.name]
+                               for frame in traceback.extract_tb(exc.__traceback__)])
+        for frame, _ in traceback.walk_tb(exc.__traceback__):
+            if frame.f_code is TRIAL['invoke'].__code__ and frame.f_locals.get('action') == ('describe',):
+                result = frame.f_locals.get('result')
+                if result is not None and result.returncode:
+                    failure['describe'] = BUNDLE['describe_failure'](TRIAL['DEST'], result.stderr)
+                    failure['describe']['exit'] = result.returncode
+        print(json.dumps(failure), flush=True)
         sys.exit(1)

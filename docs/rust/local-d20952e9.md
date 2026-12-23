@@ -83,6 +83,13 @@ matched both archives, SARIF reports and all 253 source hashes per
 platform. Both analyzers finished 40 queries. The Linux proxy findings
 still failed the gate.
 
+The service observer at `10c4cb5d` passed
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51412865932)
+and [native feasibility](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51412852600).
+The [analysis](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51412865958)
+matched both artifacts and 253 source hashes per platform. All 40 queries
+ran on each platform. The two Linux findings remain open. Windows reported none.
+
 ## Linux x64 package
 
 The first archive and Flatpak matched the extracted pair and OSTree
@@ -365,6 +372,23 @@ menu, mount and performance checks. Six additional integration tests
 for older packages require their original Flatpak and build record.
 Neither file was available locally for those six revisions. The same
 failures occurred before and after the observer update.
+
+### Linux power loss
+
+The [two cold-boot trials](../../tools/rust-qa/prototype/shipping-handover/powercut-linux/README.md)
+used separate x64 guests. Each stopped abruptly after acknowledging the
+import. The first guest stopped again after acknowledging the transfer.
+The second stopped after the server accepted the original and before
+the worker received a reply. Only the imported row was present before
+the retry. The server received two complete bodies and created one
+asset. Across six boots both trials recovered the two expected asset
+IDs. Subsequent scans reported two unchanged files and no uploads.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Acknowledged transfer | `b2bb7569fd5b97f4de5bd289b096ac158bc703329d9e35f46d21e14bd57eac7a` |
+| Lost response | `b75a66e0840119cdf9a2210fa09a6da4bf4b3fbd07c222e8711d3bc6096116d6` |
+| Host replay | `8ae9495ff17401ed05f57d62335bf6022a8f20b6b953361d7ae444ac3b725443` |
 
 ## Experimental Linux ARM64 package
 
@@ -744,3 +768,82 @@ containers, volumes and network were verified.
 | Third serial report | `3e0d8adf91dbaad0757aa96a064b9e3a388a2a398e7ee372514e146f9a997d0e` |
 | Third guest record | `324e2da4d8fd309ee2269639713f6c4a8fdfe64dabd5d7b7cdaef8c3fe2b7b20` |
 | Server | `6ff1e8c0615a2dda54cacc3eb363bb334963eb85be085cd5f2565b81664a1b53` |
+
+### Portable start and login after relocation
+
+The [fresh start](../../tools/rust-qa/windows-local/desktop-connection/README.md#portable-start-on-a-fresh-windows-desktop)
+passed twice in one guest with system UCRT and neither VC++ runtime
+registration. The launcher and runtime hashes were unchanged. In all
+three folder modes the six Windows observations matched the private
+Immich server. The first upload and download remained the only
+transfers through Stop and Pause. On resume the counts reached two
+each. A further arrival brought uploads to three. Restart retained
+five mappings and sent nothing.
+
+The first [portable update](../../tools/rust-qa/windows-local/desktop-connection/README.md#updating-the-portable-directory-with-login-startup-enabled)
+stopped when Windows denied the move of the original directory after
+Quit. The supervisor terminated the guest without a shutdown acknowledgement.
+The host verified scratch, disk, key and private server cleanup.
+The failure report has SHA-256
+`cd7d7466592869198d7824a60fa82965ac3a6b6bd7f00eda0492fee04221b32c`.
+
+The same package pair and observer passed in a fresh guest after
+waiting about 200 seconds before loading the disc. The reason for
+the first refusal remains unknown. The predecessor was the MSVC
+build at `0caf8165`. With login enabled, Explorer launched the updated
+editor from `Portable Größe 50%=Fotos` in the second session.
+The five asset IDs and account clock agreed with the server record.
+One more photo brought uploads to four and mappings to six. Downloads
+stayed at two. Three permission trials passed. No connection or request
+went to the changed URL before explicit key entry.
+
+The paired Job Notebook completed its work while hidden, reopened
+with its saved setting and left the product profile unchanged.
+Both guests that completed the trial shut down normally. Their private
+servers retained no containers, volumes or networks.
+
+| Private result | SHA-256 |
+| --- | --- |
+| System UCRT guest | `64f08abd434115ade68c90a7e0743377eba68934a46b13d0c870cb2854f3a63a` |
+| Fresh start server | `4b80eb45888a5601a22b81d3141fac1310476feff248d66aac16e1ccafd84c7f` |
+| Update guest | `002486cafa6c8451f3a41c8ea3a080313a70aa95af93c57ce071bc0b8cf23eef` |
+| Login and Notebook | `8e61c3b124693a7bec9d4d88e6f6933fc0618d98ebe98e652dd8c9ea23e43bb6` |
+| Login server | `688321d5155b9c3d0dbe2c7c7fc76478a8caaa61b699380da46c64f3694222de` |
+| Permission and URL checks | `854b05dd6e1ace00c5d4b6f47e2c860abb9c19c15512322c6096392d2d46eecf` |
+
+### Exchange between Windows and GNOME
+
+The [paired desktop verifier](../../tools/rust-qa/prototype/paired_desktops.py)
+matched both x64 editor and worker pairs, the native Windows report
+and the private Immich server. The desktops exchanged three distinct
+378-byte originals in one album. The excluded child remained local.
+The GNOME restart recorded zero transfers. The Windows mirror restart
+recorded a permission probe, zero uploads and zero original downloads.
+The guest shut down normally. The host found no remaining containers,
+volumes or network for the private server.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Windows result | `c4788926a1f5b50d7a954c2458650f34a6bbc1024d80ad1a8761788782a32f22` |
+| Windows guest | `1d6aca009a0a2f15ed8d45e2482f90366d5c62974e2d4972b9a60275727e5c38` |
+| Immich server | `aef25522cb5f0578e872b0ffdb0be34151b4f628ca6c7f7401c28a0e47f4b450` |
+| Paired verification | `6f75ac70f3a4cf39608cdee4f606859c7270bf600a0df5fbcf1fa894d81ae3af` |
+
+### Windows power loss
+
+The first [checkpoint trial](../../tools/rust-qa/windows-local/desktop-connection/powercut/README.md)
+recovered the acknowledged import and completed the second upload.
+After the second abrupt stop, the host's disk and firmware records
+agreed across the transition. The guest verified the executable pair,
+original donor, active YAML, both import receipts and staging cleanup.
+The first `describe` call then exited unsuccessfully. The failure
+preceded checkpoint restoration and duplicate checks. The host removed
+the encrypted disk, key and scratch area without a normal guest shutdown.
+The failure record has SHA-256
+`703b5455e923402530b510953e309a2f806871bff7910e0f0a120f5a498ab2fe`.
+
+The first observer retained no worker error category. The updated
+observer records a fixed category, exit code and file metadata only
+after a failed call. All 18 host tests passed. The new list of 34
+source hashes differs from the original in the guest, its helper and
+the host tests. The package and success criteria are unchanged.

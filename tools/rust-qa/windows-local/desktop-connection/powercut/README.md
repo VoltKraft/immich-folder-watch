@@ -93,7 +93,11 @@ python3 -IB "$tests/verify.py" "$new_evidence" "$windows_package" "$windows_rece
 ```
 
 A missing receipt, failed comparison or incomplete cleanup leaves the
-run unqualified. Retain the phase evidence for diagnosis. Restart only
+run unqualified. Retain the phase evidence for diagnosis. When the worker
+exits unsuccessfully during `describe`, the guest records the exit code,
+a fixed error category, the database header mode and file sizes after
+the call. It does not forward worker output, open a SQLite connection
+or retry the failed call. Unknown errors stay unclassified. Restart only
 from fresh installation media. The lightweight tests use synthetic ZIP
 members, reports and a simulated serial peer. Native execution is required
 to qualify Windows behavior.

@@ -58,11 +58,19 @@ and the [WPF sessions](rust/local-d20952e9.md#same-windows-account-in-two-sessio
 passed. The [portable service migration](rust/local-d20952e9.md#portable-service-migration)
 passed on the third guest with one upload and writer exclusion in
 both directions. Two earlier guest failures remain unexplained.
-Continue portable update, paired transfer and Windows desktop checks.
+The [portable update](rust/local-d20952e9.md#portable-start-and-login-after-relocation)
+passed in a fresh guest after the first directory move failed.
+The [paired desktops](rust/local-d20952e9.md#exchange-between-windows-and-gnome)
+exchanged three originals with no transfers on restart. Both
+[Linux power loss trials](rust/local-d20952e9.md#linux-power-loss)
+passed. The first [Windows checkpoint trial](rust/local-d20952e9.md#windows-power-loss)
+failed on `describe` after the second abrupt stop. Continue recovery
+and Windows desktop checks.
 The [combined corrections](rust/local-2017a1af.md#combined-correction-checks)
 passed 510 Rust tests, eight imports, a subfolder replacement,
-eight mount comparisons and 15 Save cases. Repeat the checks with
-fresh packages. Continue native x64 acceptance on that same revision.
+eight mount comparisons and 15 Save cases. The
+[packaged Linux repeat](rust/local-d20952e9.md#linux-x64-package)
+passed on the corrected revision.
 
 Exclude [2017a1af](rust/local-2017a1af.md). The Linux package passed
 all eight alias and 15 Save comparisons, but needed a restart to
