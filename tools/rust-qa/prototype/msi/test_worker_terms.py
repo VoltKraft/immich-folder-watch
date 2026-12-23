@@ -1,7 +1,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import worker_terms as w
 
@@ -73,6 +73,22 @@ class WorkerTerms(unittest.TestCase):
         self.assertEqual(w.in_image(b'11111alpha___bravo', sections)['two']['fileOffset'], 13)
         with self.assertRaisesRegex(ValueError, 'SQLite attribution for two'):
             w.in_image(b'11111alpha____bravo', sections)
+
+    def test_large_displacement_requires_the_exact_reviewed_image(self):
+        sections = [('one', 0, 0, 5, w.digest(b'alpha')), ('two', 8, 0, 5, w.digest(b'bravo'))]
+        shift = 65540
+        image = bytes(shift) + b'alpha___bravo'
+        with patch.dict(w.REVIEWED_SHIFTS, {w.digest(image): shift}):
+            self.assertEqual(w.in_image(image, sections)['two']['fileOffset'], shift + 8)
+            with self.assertRaisesRegex(ValueError, 'SQLite attribution'):
+                w.in_image(b'x' + image[1:], sections)
+
+    def test_reviewed_shift_still_checks_every_span_and_its_uniqueness(self):
+        sections = [('one', 0, 0, 5, w.digest(b'alpha')), ('two', 8, 0, 5, w.digest(b'bravo'))]
+        for data in (b'alpha___wrong', b'alpha____bravo', b'alpha___bravobravo', b'alpha___bravoalpha'):
+            with self.subTest(data=data), patch.dict(w.REVIEWED_SHIFTS, {w.digest(data): 0}):
+                with self.assertRaisesRegex(ValueError, 'SQLite attribution'):
+                    w.in_image(data, sections)
 
     def test_header_control_requires_all_compiled_members_and_omits_nasm_inputs(self):
         compiled = {str(n) + '.o': w.digest(str(n).encode()) for n in range(13)}

@@ -19,7 +19,11 @@ matched byte for byte. The [experimental Linux ARM64 package](rust/local-d20952e
 passed the separate Debian readback after three Ubuntu import diagnostics.
 The experimental Windows ARM64 ZIP and both
 MSI input checks passed. The Linux package passed all four correction
-checks. The host menu did not refresh. A fresh Shell passed the same
+checks and the [signed Flatpak handover](rust/local-d20952e9.md#signed-flatpak-handover).
+The [Windows object comparison](rust/local-d20952e9.md#windows-worker-object-comparison)
+confirmed six relocated SQLite ranges per image after the original
+search window rejected the new positions. The host menu did not refresh.
+A fresh Shell passed the same
 launch and repair steps. Keep the Fedora live menu trial separate.
 The [combined corrections](rust/local-2017a1af.md#combined-correction-checks)
 passed 510 Rust tests, eight imports, a subfolder replacement,

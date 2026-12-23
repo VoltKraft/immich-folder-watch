@@ -35,6 +35,12 @@ ATTRIBUTIONS = {
     'x64': '710459abf57618d39ec99884490cd2e2927c2a417c64376610fbb79c53ac9387',
     'arm64': '3656c9b5154dc77ac5dd5f0c69725237469e1eb2433ff7bbcc8607a8b213c31b',
 }
+# At d20952e9 the six COFF spans moved together beyond the original
+# search window. Use the measured displacement only for the exact PE.
+REVIEWED_SHIFTS = {
+    '77e5987a6d7544d5f363c91feef3e4ad87f532c25b385213e12435e0ce1021ab': 193856,  # x64
+    '7904bb65f9eceb57b424c3c801a3d5ca0ed409dfc9ea059efc2318ee6f963b8f': 95828,   # ARM64
+}
 # The longest relocation-free span in each named SQLite function. Recompute
 # with --probe before accepting any new COFF member or executable layout.
 # Name, PE file offset, section-relative offset, byte count and SHA-256.
@@ -89,7 +95,9 @@ def in_image(image, spans):
     # Revision-dependent Rust code can move the group. Require the exact
     # same displacement across all six spans and all intervening distances.
     _, start, _, length, expected = spans[0]
-    shifts = [n for n in range(-65536, 65537, 4) if 0 <= start + n <= len(image) - length
+    reviewed = REVIEWED_SHIFTS.get(digest(image))
+    candidates = range(-65536, 65537, 4) if reviewed is None else (reviewed,)
+    shifts = [n for n in candidates if 0 <= start + n <= len(image) - length
               and digest(image[start + n:start + n + length]) == expected]
     require(len(shifts) == 1, 'Review changed or ambiguous SQLite attribution')
     rows = {}

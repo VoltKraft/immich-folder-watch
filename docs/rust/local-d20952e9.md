@@ -97,6 +97,22 @@ programs were not executed. Both comparisons ran on the local notebook.
 | Relink comparison | `c3e8f8ceeb6db49b80760b1567df6367c21165f6d0f274c3939cfd82cd2138d1` |
 | Import library comparison | `538ae4d5318c776819c37ca22b94dbbb8d876a5ee8799c296f3c3a37dc960068` |
 
+### Signed Flatpak handover
+
+The direct handover from the signed .NET installation passed with
+three uploads. The installed update passed with four. The host helper
+used a detached private copy with the exact successor bundle, commit
+and executable hashes. Its 79 tests and 62 observer tests passed.
+The separate portal trial saw one refusal and two grants. All eight
+portal observer tests passed.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Direct receipt | `6d5aab6c37da9a3a724b4f8714aa953e670b8c90ba43ab53d09c2e970c350274` |
+| Installed update receipt | `b75a5b4ca443660a340e43083286f6034b76cc4bbcf7665631505394686ee56d` |
+| Host helper | `f5adf3b8cdea09ae00b333d0ce4c9f21298237d119f98b58a14fff86e6ed5884` |
+| Retired portal result | `a59c098dbff2ccff5bd56017fda05d8364d4033c90440d46d972532d1129bbe7` |
+
 ### GNOME menu
 
 The running host Shell did not show the installed icon within 20
@@ -166,6 +182,42 @@ and four compiler outputs matched. The comparison record has SHA-256
 `071b169110a7fc0879f2c98703c4a6bc15d0f139a001f4411f206bc5be67b3a4`.
 The reconstruction ran on Linux. Independent recipient access and
 native verification remain separate.
+
+### Windows worker object comparison
+
+The [header comparison](local-44fb4fa4.md#windows-worker-object-comparison)
+ran under Linux x64 with Python 3.15.3. Restoring the original build
+paths matched all 17 x64 and 25 ARM64 outputs. The comparison covered
+13 and 21 compiled objects in the respective workers plus 12 prebuilt
+x64 NASM objects. Only the positive control contained the four RBU names.
+
+The original [SQLite check](../../tools/rust-qa/prototype/msi/worker_terms.py)
+rejected the new images. All six ranges had moved beyond 65,536 bytes.
+The COFF comparison recovered each range from the original object.
+Every sequence occurred exactly once in the executable code. A second
+comparison against the verified ranges in `44fb4fa4` found the same
+bytes and displacements.
+
+| Target | Worker SHA-256 | Displacement in bytes |
+| --- | --- | ---: |
+| x64 | `77e5987a6d7544d5f363c91feef3e4ad87f532c25b385213e12435e0ce1021ab` | +193856 |
+| ARM64 | `7904bb65f9eceb57b424c3c801a3d5ca0ed409dfc9ea059efc2318ee6f963b8f` | +95828 |
+
+The updated observer uses exactly one displacement for each of those
+two image digests. Other images retain the original search window.
+All candidates must still match each range's hash, length, spacing
+and uniqueness. The updated comparison produced identical results
+twice. The 118 worker, recipient and native source tests passed with
+the Windows source module on the Python import path. The comparisons
+leave licensing decisions open.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Default path | `ae83624854d784b964c7951e812f26da405c302e30034b348ec35495bc0a436d` |
+| Original paths | `7d7158a371bb3f82d9127571950bc029b6a404238a5ae9a232ba8a1a8c2a2e34` |
+| Independent offsets | `0fc0f0b96fe6d0fd28e5f59ffd5069671246506b1d0f746d72bb5447246cc5e5` |
+| Updated observer | `1cee576fd640aa60959807cbf7cdad41627f693203d1cebe2e0d9862a9b3a07d` |
+| Compiler and image comparison | `348701bde719ea229d3b46a01354d94dbc8d4d414300a04aa5ff3df34f99596f` |
 
 ### Local Windows observers
 
