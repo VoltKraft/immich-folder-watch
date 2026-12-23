@@ -32,6 +32,7 @@ assembling the build inputs.
 ## Automated checks
 
 [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51273533137),
+[native feasibility](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51273523606),
 [Ubuntu](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51273523837)
 and [Windows ARM64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51273523687)
 passed. The Cloud setup check and all 27 local steps passed. The
@@ -49,6 +50,15 @@ on each. The two [Linux Digest findings](acceptance.md#linux-digest-proxy-findin
 still fail the gate. Windows reported zero findings. The Linux SARIF
 digest is `47bc85bafbfe9c2d41a251d6ebc7ef81d49005cd7b2dbee440539a0701a78d89`.
 The Windows digest is `df51160bd5983b874a198bca760e6678606a70c12e7e0a627d99f783245c6665`.
+
+The observer revision `7c8b67f8` also passed
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51279028138)
+and [native feasibility](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51279015351).
+The [second analysis](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51279028018)
+matched both artifact digests, the Rust tree, all 253 source hashes
+per platform and both SARIF digests. Each platform ran 40 queries.
+Linux still reported the two findings at lines 28 and 29 of
+`digest_proxy.rs`. Windows reported none.
 
 ## Linux x64 package
 
@@ -73,6 +83,20 @@ All projected and stored clocks matched across accounts.
 | Mount comparison | `ca5537c36f94cfc0bf8f7a26956443c6ca18c1acb6dad1c839e238950160a5d9` |
 | Save comparison | `cf6aa27823b77894a58a36bbd11ab6ecc8ac2e2961d3a8141802c24a486278d4` |
 
+### Disconnected Linux x64 reconstruction
+
+The offline repeat matched 12 outputs and 15 review files. A separate
+byte comparison confirmed the portable directory, Flatpak bundle,
+build record and worker inputs. The Ubuntu 24.04.5 relink check used
+`ifw_local_relink` in the desktop and Job Notebook. The modified
+programs were not executed. Both comparisons ran on the local notebook.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Offline comparison | `77f9fcd3e31b07ff50ec1e904ebf74032e11406c734b5979716aaf8370fbfb89` |
+| Relink comparison | `c3e8f8ceeb6db49b80760b1567df6367c21165f6d0f274c3939cfd82cd2138d1` |
+| Import library comparison | `538ae4d5318c776819c37ca22b94dbbb8d876a5ee8799c296f3c3a37dc960068` |
+
 ### GNOME menu
 
 The running host Shell did not show the installed icon within 20
@@ -88,6 +112,25 @@ menu, mount and performance checks. Six additional integration tests
 for older packages require their original Flatpak and build record.
 Neither file was available locally for those six revisions. The same
 failures occurred before and after the observer update.
+
+## Experimental Linux ARM64 package
+
+The ARM64 build under QEMU user mode on x64 passed. The Ubuntu
+Flatpak import logged three GLib and OSTree diagnostics at lines
+6320, 6322 and 6324. The separate Debian ARM64 readback with Flatpak
+1.16.6 passed for commit
+`da73690de66904c718b4392b3d32b41ad02854324b0da91f7a42f9829ebaee19`.
+It checked 16 files, 342 Cargo packages, 456 SPDX packages, 1,934
+original notices and five fonts. No ARM64 application was run.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Portable TAR | `dbc29d723bcdb41398994f5771b53a727d0909423f86f968a1ff5f7c0f80ba4b` |
+| Compiler record | `80916e8b83af61a8a096a762d18ee0c18523a6995b04c4da626bc09b63683e0b` |
+| Flatpak | `955d3776d16dbe9243a3447c329cb9dd96a9e7d31d968e213498694915d4aeea` |
+| Flatpak build record | `6b0bb88747bf555fa1c6b8fee81fa72f35442fdfcf9f9a48d1db9e856bb9b719` |
+| Strict readback | `2bff3e928ccf5c01392c28171d5c070acb5d7c1ae72ed0688cb954f76e84e372` |
+| Build log | `92b9b3263a59efbfe60326ebf7aea92468680863f36ced5832c273db583a67d1` |
 
 ## Windows preparation
 

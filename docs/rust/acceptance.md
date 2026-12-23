@@ -24,17 +24,23 @@ measurements, native guest trials and the release matrix remain open.
 
 ## Local checks at d20952e9
 
-The [automated checks](local-d20952e9.md#automated-checks) passed
-on the revision with the two corrections. Keep native installation,
-paired x64 acceptance, all four package results, recipient access
-and final review separate.
+The [automated regression checks](local-d20952e9.md#automated-checks)
+and the [four packaged Linux comparisons](local-d20952e9.md#linux-x64-package)
+passed. The two Linux Digest findings still fail CodeQL.
+
+| Criteria | Current evidence | Remaining work |
+| --- | --- | --- |
+| RI-AC02 and RI-AC08 | [Linux x64 repeat](local-d20952e9.md#disconnected-linux-x64-reconstruction), [Windows x64 ZIP repeat](local-d20952e9.md#disconnected-windows-x64-reconstruction) and [experimental Linux ARM64 build](local-d20952e9.md#experimental-linux-arm64-package) | Verify both native MSIs and the x64 installation, repair and rollback trials |
+| RI-AC03 and RI-AC04 | Imported accounts, changed database, mount aliases and replaced subfolder on Linux x64 | Complete migration, NTFS and boundary review |
+| RI-AC05 to RI-AC07 | [Fresh GNOME Shell](local-d20952e9.md#gnome-menu) and [Windows preflight](local-d20952e9.md#local-windows-observers) | Check live menu refresh, both desktops, Job Notebook and resource budgets |
+| RI-AC09 and RI-AC10 | [Source reconstruction](local-d20952e9.md#source-reconstruction) | Compare all four inventories and resolve licensing, delivery, independent recipient, CodeQL and final review items |
 
 ## Local checks at 2017a1af
 
 Exclude this build after the [subfolder comparison](local-2017a1af.md#a-replaced-subfolder)
 and six failures on [three imported database layouts](local-2017a1af.md#imported-account-history).
 The [debug corrections](local-2017a1af.md#combined-correction-checks)
-passed. Repeat the cases on the new product.
+passed. The packaged repeat is recorded under [d20952e9](#local-checks-at-d20952e9).
 All 822 Rust and 36 Python tests passed with the filesystem checks
 under a separate account. Keep the package, native, recipient and
 final review gates open. Earlier results apply to their own builds.

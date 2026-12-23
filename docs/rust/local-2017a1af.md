@@ -72,6 +72,16 @@ schema and do not test migration of older databases.
 | Alias comparison | `8fd4a929b103561ed6a1919ae061d19738bd6b172b534a0bb04bbdc91ab137d1` |
 | Save comparison | `547aff2128ba6cf65da748cad58b1c41749d3103d070896aa75fc338891864cb` |
 
+The offline x64 repeat matched 12 outputs and 15 review files.
+The comparison digest is
+`e46876d4c52be37dc8219a2403f8cb5b3f0ce8fb37f35c9b0960a87e0cd61936`.
+The experimental Linux ARM64 Flatpak has digest
+`9866159272e9d39b7bc86aa3a63c32922f16899249c4fa377106a273652dcf19`.
+The Ubuntu import logged three critical diagnostics. The separate
+Debian readback passed with digest
+`149b6bff0a18f47e861eb630e4179f22348675d40c764cd168f5eb6e22d787dc`.
+Both results are historical.
+
 ### A replaced subfolder
 
 The [periodic comparison](../../tools/rust-qa/prototype/README.md#a-different-subfolder-during-an-upload)

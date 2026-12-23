@@ -14,7 +14,10 @@ actual recipient access remain separate.
 [d20952e9](rust/local-d20952e9.md) passed CI, 824 Rust and 36 Python
 tests, six loopback trials and the 320,000-row reconstruction.
 The [portable Windows x64 rebuild](rust/local-d20952e9.md#disconnected-windows-x64-reconstruction)
-matched byte for byte. The experimental Windows ARM64 ZIP and both
+and [Linux x64 repeat](rust/local-d20952e9.md#disconnected-linux-x64-reconstruction)
+matched byte for byte. The [experimental Linux ARM64 package](rust/local-d20952e9.md#experimental-linux-arm64-package)
+passed the separate Debian readback after three Ubuntu import diagnostics.
+The experimental Windows ARM64 ZIP and both
 MSI input checks passed. The Linux package passed all four correction
 checks. The host menu did not refresh. A fresh Shell passed the same
 launch and repair steps. Keep the Fedora live menu trial separate.
