@@ -2480,7 +2480,7 @@ impl Source {
         self.inventory(
             root,
             Path::new(""),
-            0,
+            &mut |_, _| {},
             &InventoryLimit::Bounded(Cell::new(SCAN_LIMIT)),
             &mut |path, file| {
                 files.insert(path, file.map(|f| f.fingerprint));

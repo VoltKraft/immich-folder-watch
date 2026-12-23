@@ -1,15 +1,20 @@
 //! Local editor protocol. The key is accepted on stdin and never echoed.
 #[cfg(target_os = "linux")]
 mod portal_history;
+#[cfg(test)]
+mod save_tests;
 pub(super) mod transaction;
 
 use super::{
     Result,
     profile::{Profile, TEXT, publish_new},
 };
+use ifw_legacy::timestamp::UtcTicks;
+#[cfg(target_os = "linux")]
+use ifw_persistence::config_file::PrivateProfileWriter;
 use ifw_persistence::{
     account_history::{HistoryError, read_profile_clock},
-    config_file::{ActiveConfigFile, PrivateProfileWriter},
+    config_file::ActiveConfigFile,
     config_yaml::{DecodedConfig, EXAMPLE_API_KEY, MAX_FILE_BYTES, decode_with_profile},
 };
 use safe_fs::{Directory, VerifiedFile};
@@ -87,13 +92,8 @@ pub(super) fn show_saved_key(
     Ok(())
 }
 
-pub fn describe(
-    profile: &Profile,
-    doc: &DecodedConfig,
-    writer: Option<&PrivateProfileWriter>,
-) -> Result<Value> {
+pub fn describe(profile: &Profile, doc: &DecodedConfig) -> Result<Value> {
     let (last, recovery_pending) = match doc.sync_account_scope() {
-        Ok(scope) if let Some(owner) = writer => (owner.read_profile_clock(&scope)?, false),
         Ok(scope) => match read_profile_clock(profile.active_directory()?, &scope) {
             Ok(clock) => (clock, false),
             // Opening the editor is read-only. Its watcher owns rollback and
@@ -105,6 +105,15 @@ pub fn describe(
         },
         Err(_) => (None, false),
     };
+    description(profile, doc, last, recovery_pending)
+}
+
+fn description(
+    profile: &Profile,
+    doc: &DecodedConfig,
+    last: Option<UtcTicks>,
+    recovery_pending: bool,
+) -> Result<Value> {
     let settings = doc.settings();
     let watch = settings.watch;
     let sources: Vec<_> = watch.sources.iter().map(|s| json!({
@@ -315,6 +324,10 @@ pub async fn check_draft(profile: &Profile, connection_only: bool) -> Result<()>
 
 pub async fn save(profile: &Profile, verify_access: bool) -> Result<Value> {
     let edit = read_edit()?;
+    save_edit(profile, &edit, verify_access).await
+}
+
+async fn save_edit(profile: &Profile, edit: &Value, verify_access: bool) -> Result<Value> {
     let lock = profile.acquire_writer()?;
     transaction::recover(profile, &lock)?;
     let config_name = OsStr::new("config.yaml");
@@ -324,10 +337,9 @@ pub async fn save(profile: &Profile, verify_access: bool) -> Result<Value> {
     if doc.had_decoding_errors() {
         return Err("settings contain invalid text and require recovery".into());
     }
-    let proposed = candidate(&doc, &edit, &profile.config_base)?;
-    let checked = decode_with_profile(&proposed, TEXT)?
-        .into_editable()?
-        .runtime_settings(&profile.config_base)?;
+    let proposed = candidate(&doc, edit, &profile.config_base)?;
+    let draft = decode_with_profile(&proposed, TEXT)?.into_editable()?;
+    let checked = draft.runtime_settings(&profile.config_base)?;
     profile.check_sources(&checked)?;
     let access = if verify_access {
         let report = access_report(&checked).await?;
@@ -339,6 +351,10 @@ pub async fn save(profile: &Profile, verify_access: bool) -> Result<Value> {
     } else {
         None
     };
+    // The writer lease spans validation and publication. A failed clock read
+    // must not turn a published edit into a reported failure.
+    let scope = draft.document().sync_account_scope().ok();
+    let last = lock.settings_save_clock(scope.as_deref())?;
     if read_held(&mut original)? != original_data {
         return Err("configuration changed before saving".into());
     }
@@ -346,9 +362,8 @@ pub async fn save(profile: &Profile, verify_access: bool) -> Result<Value> {
         // The editor lease does not serialize imports by other profiles.
         profile.check_sources(&checked)?;
         transaction::publish(profile, &lock, original, &original_data, &proposed)?;
-        let (_, reopened) =
-            ifw_persistence::config_file::ActiveConfigFile::open(lock.directory(), TEXT)?;
-        if reopened.original_sha256() != decode_with_profile(&proposed, TEXT)?.original_sha256() {
+        let (_, reopened) = ActiveConfigFile::open(lock.directory(), TEXT)?;
+        if reopened.original_sha256() != draft.document().original_sha256() {
             return Err("saved configuration could not be verified".into());
         }
         super::record(
@@ -356,9 +371,9 @@ pub async fn save(profile: &Profile, verify_access: bool) -> Result<Value> {
             checked.settings(),
             super::activity::Event::SettingsSaved,
         );
-        describe(profile, &reopened, Some(&lock))?
+        description(profile, &reopened, last, false)?
     } else {
-        describe(profile, &doc, Some(&lock))?
+        description(profile, &doc, last, false)?
     };
     if let Some(report) = access {
         description["accessCheck"] = report;

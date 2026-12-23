@@ -382,7 +382,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
     let one_shot = verb == "scan" || export;
     let export_config = export.then_some(config);
     if verb == "describe" {
-        return emit(editor::describe(profile, &doc, None)?);
+        return emit(editor::describe(profile, &doc)?);
     }
     let digest = doc.original_sha256();
     let removal_account = doc.sync_account_scope();

@@ -1636,6 +1636,36 @@ a SQLite insert refusal with the released .NET 3.0.4 worker.
 The [local Windows procedure](shipping-handover/windows/README.md#interrupt-an-acknowledged-upload-in-an-imported-wpf-profile)
 also exercises the imported WPF transfer history and the ordinary editor.
 
+### Database changes before Save
+
+On Linux run `python3 -IB tools/rust-qa/prototype/save_changed_schema.py WORKER --output REPORT.json`
+with the extracted worker and a new output file. The [observer](save_changed_schema.py)
+creates a synthetic draft and changes the database before saving it.
+Check the version, application ID, additional table and added column
+with rollback journaling, a closed WAL database and committed WAL frames.
+Require all twelve refusals to preserve settings and backup identities.
+Compare the shared memory index to a separate SQLite read of the same
+files. Check each successful control's receipt and original settings
+backup before reopening it.
+
+### Two mount paths to the same original
+
+On Linux run `python3 -IB tools/rust-qa/prototype/upload_alias_cleanup.py WORKER`
+with the extracted worker. Keep stdout in a new private JSON file.
+The [observer](upload_alias_cleanup.py) uses Bubblewrap with private
+temporary directories and a loopback peer. It exposes the same directory
+twice, then one child under a second root. Reverse the source order
+and try each cleanup choice on the recursive source.
+
+Different absolute paths use separate SQLite keys. Expect one creation
+and one duplicate response for each version, two persistent rows and
+one surviving original. The observer changes the bytes through the
+second path and checks both row IDs. Both restarts must be quiet.
+In two independent directories with the same filename, require two
+different originals and remove only the verified inbox photo.
+Keep the [same-path batch comparison](upload_batch_overlap.py) separate.
+It requires one request for each admitted original.
+
 ### Retrying local deletion after a verified upload
 
 Use the packaged desktop and worker from one revision. On Linux, run as

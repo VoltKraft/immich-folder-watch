@@ -5,6 +5,69 @@ use ifw_persistence::{SyncEntry, worker::MappingFile};
 pub(super) struct Roots(HashMap<PathBuf, Vec<usize>>);
 pub(super) type MappingRoots = Arc<HashMap<PathBuf, MappingSource>>;
 
+// A bind mount can expose a whole directory under an unrelated source
+// label. Index the directories we actually visited, including empty ones.
+// The index can veto deletion, never authorize opening or removing a file.
+pub(super) struct Directories {
+    paths: HashMap<[u8; 24], Vec<(usize, PathBuf)>>,
+    remaining: Option<usize>,
+    incomplete: bool,
+}
+
+impl Directories {
+    pub fn new(sources: &[Source]) -> Self {
+        let enabled = sources.len() > 1 && sources.iter().any(|source| source.delete_after);
+        Self {
+            paths: HashMap::new(),
+            remaining: enabled.then_some(SCAN_LIMIT),
+            incomplete: false,
+        }
+    }
+
+    pub fn observe(&mut self, index: usize, id: FileIdentity, parent: &Path) {
+        let Some(remaining) = &mut self.remaining else {
+            return;
+        };
+        if *remaining == 0 {
+            self.incomplete = true;
+            return;
+        }
+        *remaining -= 1;
+        self.paths
+            .entry(id.to_bytes())
+            .or_default()
+            .push((index, parent.to_owned()));
+    }
+
+    pub fn incomplete(&self, inventoried: &[bool]) -> bool {
+        self.incomplete || (self.remaining.is_some() && inventoried.contains(&false))
+    }
+
+    fn keep_alias(&self, sources: &[Source], item: &Candidate) -> bool {
+        let owner = &sources[item.source];
+        if !owner.delete_after {
+            return false;
+        }
+        let Some(paths) = self
+            .paths
+            .get(&item.parent.to_bytes())
+            .filter(|p| p.len() > 1)
+        else {
+            return false;
+        };
+        let leaf = item.relative.file_name().expect("inventoried file");
+        let name = owner.path_key(&owner.path.join(&item.relative));
+        paths.iter().any(|(index, parent)| {
+            let other = &sources[*index];
+            let relative = parent.join(leaf);
+            // Equal native names already share one mapping transaction.
+            // Distinct labels cannot contribute to that transaction. Never
+            // remove their common original on behalf of just one label.
+            other.filter.file(&relative) && other.path_key(&other.path.join(relative)) != name
+        })
+    }
+}
+
 impl Roots {
     pub fn new(sources: &mut [Source]) -> Self {
         let mut roots: HashMap<_, Vec<_>> = HashMap::new();
@@ -46,8 +109,14 @@ impl Roots {
         Self(roots)
     }
 
-    pub fn admit(&self, sources: &[Source], inventoried: &[bool], ready: &mut Vec<Candidate>) {
-        if self.0.is_empty() || ready.is_empty() {
+    pub fn admit(
+        &self,
+        sources: &[Source],
+        inventoried: &[bool],
+        directories: &Directories,
+        ready: &mut Vec<Candidate>,
+    ) {
+        if ready.is_empty() || (self.0.is_empty() && directories.paths.is_empty()) {
             return;
         }
         let mut observed = HashMap::new();
@@ -66,6 +135,7 @@ impl Roots {
             }
         }
         ready.retain_mut(|item| {
+            item.keep_local = directories.keep_alias(sources, item);
             let peers = self.members(sources, &observed, item);
             if peers
                 .iter()
@@ -85,7 +155,7 @@ impl Roots {
         candidate: &mut Candidate,
     ) -> Vec<Member> {
         let source = &sources[candidate.source];
-        if source.sync {
+        if source.sync || self.0.is_empty() {
             return Vec::new();
         }
         let full = source.path.join(&candidate.relative);
@@ -110,7 +180,7 @@ impl Roots {
                 if other.sync {
                     // Mirrors retain their own files and never participate in
                     // the upload-only mapping or cleanup transaction.
-                    candidate.keep_for_sync |= covered;
+                    candidate.keep_local |= covered;
                     continue;
                 }
                 let entry = observed
@@ -151,6 +221,12 @@ pub(super) struct Member {
     eligible: bool,
     covered: bool,
     relative: PathBuf,
+}
+
+impl Member {
+    pub(super) fn retains(&self, sources: &[Source]) -> bool {
+        self.covered && !sources[self.index].delete_after
+    }
 }
 
 impl Source {
@@ -315,7 +391,7 @@ impl Target {
             shared_cleanup: false,
             // An unobserved configured peer cannot authorize removal.
             delete_after: owner.delete_after
-                && !item.keep_for_sync
+                && !item.keep_local
                 && item
                     .others
                     .iter()

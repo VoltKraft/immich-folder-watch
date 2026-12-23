@@ -14,7 +14,11 @@ actual recipient access remain separate.
 Exclude [44fb4fa4](rust/local-44fb4fa4.md#two-local-regressions).
 The worker removed an original through a second mount despite the
 retention setting and replaced settings after an unsupported database
-change. Verify both fixes before repeating package acceptance.
+change. The [local corrections](rust/local-44fb4fa4.md#local-correction-checks)
+passed the eight mount comparisons and 15 settings cases.
+The 263 default application tests, 245 persistence tests and Clippy
+passed. The four TLS cases use their own test server. Repeat with
+fresh packages from the corrected revision.
 
 At that revision CI and all 27 local regression steps passed. The Linux
 x64 worker sent 18 requests for 18 originals in the 12 overlap cases.

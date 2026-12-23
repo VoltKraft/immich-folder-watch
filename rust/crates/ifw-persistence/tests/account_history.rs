@@ -2,6 +2,7 @@ use ifw_legacy::timestamp::UtcTicks;
 use ifw_persistence::{
     SnapshotError,
     account_history::{HistoryError, get_last_successful_sync, record_successful_sync},
+    config_file::PrivateProfileWriter,
 };
 use rusqlite::{Connection, OpenFlags, types::Value};
 use std::{
@@ -79,6 +80,103 @@ impl Drop for Profile {
 
 fn ticks(text: &str) -> UtcTicks {
     UtcTicks::parse_sql(text).unwrap()
+}
+
+#[test]
+fn settings_check_preserves_legacy_layouts_and_requires_history_only_for_an_account() {
+    let profile = Profile::new();
+    let path = profile.0.join("sync-state.db");
+    fs::rename(profile.0.join("state.db"), &path).unwrap();
+    let writer = PrivateProfileWriter::acquire(&profile.0).unwrap();
+    for (sql, expected_error) in [
+        ("PRAGMA journal_mode=WAL", None),
+        (
+            "DROP TABLE sync_timestamp_repairs; DROP TABLE owned_albums",
+            None,
+        ),
+        (
+            "DROP TABLE sync_account_status",
+            Some(SnapshotError::UnsupportedSchema),
+        ),
+        (
+            "PRAGMA user_version=0",
+            Some(SnapshotError::UnsupportedVersion(0)),
+        ),
+    ] {
+        Connection::open(&path).unwrap().execute_batch(sql).unwrap();
+        let before = fs::read(&path).unwrap();
+        assert_eq!(writer.settings_save_clock(None).unwrap(), None);
+        let clock = writer.settings_save_clock(Some(PRIMARY));
+        if let Some(expected) = expected_error {
+            assert_eq!(
+                clock.unwrap_err().downcast_ref(),
+                Some(&HistoryError::Source(expected))
+            );
+        } else {
+            assert_eq!(clock.unwrap(), Some(ticks(OLD)));
+            assert_eq!(writer.settings_save_clock(Some("other")).unwrap(), None);
+        }
+        assert_eq!(fs::read(&path).unwrap(), before);
+        for sidecar in ["sync-state.db-wal", "sync-state.db-shm"] {
+            assert!(!profile.0.join(sidecar).try_exists().unwrap());
+        }
+    }
+}
+
+#[test]
+fn settings_check_validates_the_selected_account_clock() {
+    let profile = Profile::new();
+    profile.connection().execute(
+        "UPDATE sync_account_status SET last_successful_sync_utc='invalid' WHERE account_scope=?",
+        [CONTROL],
+    ).unwrap();
+    let path = profile.0.join("sync-state.db");
+    fs::rename(profile.0.join("state.db"), &path).unwrap();
+    let before = fs::read(&path).unwrap();
+    let writer = PrivateProfileWriter::acquire(&profile.0).unwrap();
+    assert_eq!(
+        writer.settings_save_clock(Some(PRIMARY)).unwrap(),
+        Some(ticks(OLD))
+    );
+    let err = writer.settings_save_clock(Some(CONTROL)).unwrap_err();
+    assert_eq!(err.downcast_ref(), Some(&HistoryError::InvalidTimestamp));
+    assert_eq!(fs::read(path).unwrap(), before);
+}
+
+#[test]
+fn settings_check_rejects_unknown_objects_even_without_an_account_and_in_committed_wal() {
+    for wal in [false, true] {
+        let profile = Profile::new();
+        let path = profile.0.join("sync-state.db");
+        fs::rename(profile.0.join("state.db"), &path).unwrap();
+        let db = Connection::open(&path).unwrap();
+        if wal {
+            db.execute_batch("PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0")
+                .unwrap();
+            db.set_db_config(
+                rusqlite::config::DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE,
+                true,
+            )
+            .unwrap();
+        }
+        let main = fs::read(&path).unwrap();
+        db.execute_batch("CREATE TABLE future_data(x)").unwrap();
+        drop(db);
+        let journal = profile.0.join("sync-state.db-wal");
+        let before = fs::read(&path).unwrap();
+        assert_eq!(main == before, wal);
+        let frames = wal.then(|| fs::read(&journal).unwrap());
+        let writer = PrivateProfileWriter::acquire(&profile.0).unwrap();
+        for scope in [None, Some(PRIMARY)] {
+            let err = writer.settings_save_clock(scope).unwrap_err();
+            assert_eq!(
+                err.downcast_ref(),
+                Some(&HistoryError::Source(SnapshotError::UnsupportedSchema))
+            );
+        }
+        assert_eq!(fs::read(&path).unwrap(), before);
+        assert_eq!(wal.then(|| fs::read(&journal).unwrap()), frames);
+    }
 }
 
 fn query(db: &Connection, sql: &str) -> Vec<Vec<Value>> {

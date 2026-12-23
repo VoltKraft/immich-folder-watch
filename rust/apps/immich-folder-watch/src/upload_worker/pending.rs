@@ -405,7 +405,7 @@ impl Source {
         if let Err(error) = self.inventory(
             &root,
             Path::new(""),
-            0,
+            &mut |_, _| {},
             // Stop is already requested. Finish looking for late arrivals before saving the journal.
             &InventoryLimit::FinalUploadNew,
             &mut |path, file| {

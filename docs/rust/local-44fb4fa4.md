@@ -753,3 +753,36 @@ It reported success with an unexpected table in three more trials.
 The cases covered rollback journals, closed WAL and committed records
 in a WAL. The private result SHA-256 is
 `2aa7a5ac533c6fadce8cb98b6b0d58c6c246c99aaf5af16255cfc3c7ed43ea1b`.
+
+### Local correction checks
+
+The [mount comparison](../../tools/rust-qa/prototype/README.md#two-mount-paths-to-the-same-original)
+failed on the packaged worker. A first attempted fix kept the original
+but tried to commit both distinct paths as one SQLite key. The database
+refused that write. The revised debug worker uses directory identity
+only to prevent removal. All six alias cases preserved both labels and
+row IDs after editing the second path. The peer created one asset per
+version and recognized the second POST as a duplicate. Both restarts
+were quiet. Both independent-directory cases passed.
+
+The first incomplete-inventory change deferred a child upload even
+when the parent already required retention. The revised code keeps
+that upload available and retries destructive work once the other
+inventory is complete. A separate test checks recovery without restarting
+the worker. With multiple folders and cleanup enabled, scanning more
+than 100,000 directory visits leaves the overlap check incomplete.
+The watcher reports the deferral and retains the originals.
+
+Before publishing a settings change the writer now checks the
+catalog and reads the new account's clock in the same SQLite view.
+The [repeatable Save comparison](../../tools/rust-qa/prototype/README.md#database-changes-before-save)
+passed all twelve refusals and three successful saves. The test
+compares any changes to the shared memory index with a read-only
+SQLite view on a copy. Both final tests used debug worker SHA-256
+`f4f503a2af790dd5d7719d532e09ab351494942b3b51785fe6c6ad5fcecb1e60`.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Packaged alias control | `2328d8436dfd2f8c3855e48d0871954987861b4eb27c0a36fb799695a20f9b99` |
+| Debug alias comparison | `7ba81ac41816b60f42ac1894b220c348e2bf83415ea6acb17ab9ae093258a96f` |
+| Debug Save comparison | `1a647ac9a48d777dd8917c25d73fc838d540e9a22cb9977610c731bfa8d2f6bc` |

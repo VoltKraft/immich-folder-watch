@@ -1187,6 +1187,36 @@ async fn overlapping_new_baseline_does_not_assign_the_other_sources_upload() {
 }
 
 #[tokio::test]
+async fn inbox_retries_when_a_second_inventory_can_rule_out_an_alias() {
+    let fixture = Fixture::new();
+    let (mut worker, storage) = fixture.start_config(
+        "immich: {serverApiUrl: 'https://synthetic.invalid/api', apiKey: synthetic-worker}
+watch:
+  sources:
+    - {path: ../media, syncMode: uploadAll, deleteAfterUpload: true, extensions: [jpg]}
+    - {path: ../other, syncMode: uploadAll, extensions: [jpg]}",
+        1,
+    );
+    let server = Server::default();
+    server.original.replace(Some(b"file".to_vec()));
+    fixture.write("new.jpg", b"file");
+    let photo = fixture.0.join("media/new.jpg");
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    let blocked = worker.scan_with(&server).await.unwrap();
+    assert!(blocked.failed > 0 && blocked.cleanup_deadline.is_some());
+    assert!(server.uploads.borrow().is_empty());
+    assert_eq!(fs::read(&photo).unwrap(), b"file");
+    fs::create_dir(fixture.0.join("other")).unwrap();
+    advance(&mut worker);
+    let resumed = worker.scan_with(&server).await.unwrap();
+    assert_eq!((resumed.uploaded, resumed.failed), (1, 0));
+    assert!(!photo.exists());
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 0);
+    storage.shutdown().unwrap();
+}
+
+#[tokio::test]
 async fn overlapping_new_cleanup_cannot_consume_a_mirror_observation() {
     let fixture = Fixture::new();
     let (mut worker, storage) = fixture.start_config(
@@ -1492,7 +1522,7 @@ fn mirror_discovery_bounds_matching_files_but_deletion_evidence_counts_every_nam
         source.inventory(
             &root,
             Path::new(""),
-            0,
+            &mut |_, _| {},
             &limit,
             &mut |name, file| {
                 files.push((name, file.unwrap().fingerprint.size));

@@ -89,10 +89,10 @@ impl From<rusqlite::Error> for HistoryError {
     }
 }
 
-pub(crate) fn begin_history(
+fn begin_view(
     db: &mut Connection,
     behavior: TransactionBehavior,
-) -> Result<Transaction<'_>, HistoryError> {
+) -> Result<(Transaction<'_>, i64), HistoryError> {
     if !db.is_autocommit() {
         return Err(HistoryError::TransactionActive);
     }
@@ -101,12 +101,20 @@ pub(crate) fn begin_history(
     }
     let tx = db.transaction_with_behavior(behavior)?;
     let version: i64 = tx.query_one("PRAGMA main.user_version", [], |row| row.get(0))?;
+    schema::check_sqlite_build(&tx).map_err(HistoryError::Source)?;
+    Ok((tx, version))
+}
+
+pub(crate) fn begin_history(
+    db: &mut Connection,
+    behavior: TransactionBehavior,
+) -> Result<Transaction<'_>, HistoryError> {
+    let (tx, version) = begin_view(db, behavior)?;
     if version != 1 {
         return Err(HistoryError::Source(SnapshotError::UnsupportedVersion(
             version,
         )));
     }
-    schema::check_sqlite_build(&tx).map_err(HistoryError::Source)?;
     Ok(tx)
 }
 
@@ -190,7 +198,7 @@ pub fn read_profile_clock(
     profile: &ConfigDirectory,
     scope: &str,
 ) -> Result<Option<UtcTicks>, Box<dyn std::error::Error>> {
-    profile_clock(profile, scope, None)
+    with_profile_reader(profile, None, |db| get_last_successful_sync(db, scope))
 }
 
 impl PrivateProfileWriter {
@@ -201,14 +209,42 @@ impl PrivateProfileWriter {
         scope: &str,
     ) -> Result<Option<UtcTicks>, Box<dyn std::error::Error>> {
         self.check_current()?;
-        profile_clock(self.profile(), scope, Some(self))
+        with_profile_reader(self.profile(), Some(self), |db| {
+            get_last_successful_sync(db, scope)
+        })
+    }
+
+    /// Validate the complete catalog and read the proposed account's clock in
+    /// one committed view before replacing settings. Keep this writer lease
+    /// through publication. A draft without an account still needs a known
+    /// catalog but does not require the history table to be initialized.
+    pub fn settings_save_clock(
+        &self,
+        scope: Option<&str>,
+    ) -> Result<Option<UtcTicks>, Box<dyn std::error::Error>> {
+        self.check_current()?;
+        let clock = with_profile_reader(self.profile(), Some(self), |db| {
+            let (tx, version) = match scope {
+                Some(scope) => (begin(db, scope, TransactionBehavior::Deferred)?, 1),
+                None => begin_view(db, TransactionBehavior::Deferred)?,
+            };
+            crate::pre_migration::inspect_catalog(&tx, version).map_err(HistoryError::Source)?;
+            let clock = match scope {
+                Some(scope) => current(&tx, scope)?,
+                None => None,
+            };
+            tx.commit()?;
+            Ok(clock)
+        })?;
+        self.check_current()?;
+        Ok(clock)
     }
 }
 
-fn profile_clock(
+fn with_profile_reader(
     profile: &ConfigDirectory,
-    scope: &str,
     owner: Option<&PrivateProfileWriter>,
+    read: impl FnOnce(&mut Connection) -> Result<Option<UtcTicks>, HistoryError>,
 ) -> Result<Option<UtcTicks>, Box<dyn std::error::Error>> {
     use crate::initialization::{SourceJournal, stopped_wal};
     use rusqlite::OpenFlags;
@@ -227,7 +263,7 @@ fn profile_clock(
             }
         };
         let mut reader = stopped_wal::open_immutable(&path)?;
-        let clock = get_last_successful_sync(&mut reader, scope)?;
+        let clock = read(&mut reader)?;
         owner.check_current()?;
         return Ok(clock);
     }
@@ -239,7 +275,7 @@ fn profile_clock(
     )?;
     reader.busy_timeout(std::time::Duration::from_millis(750))?;
     reader.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON")?;
-    Ok(get_last_successful_sync(&mut reader, scope)?)
+    Ok(read(&mut reader)?)
 }
 
 /// Record a completed transfer using the exact account scope and 100 ns UTC clock.

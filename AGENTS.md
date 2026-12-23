@@ -519,6 +519,9 @@ source orders. Check the stable pending count, timing, requests, album
 and mapping after restart. Keep the failed control at `98cc6afe`.
 For [overlapping upload folders](tools/rust-qa/prototype/README.md#one-original-selected-by-two-upload-folders),
 compare both source orders with the signed worker and reopen the older prototype's duplicate mappings.
+For [different mount paths to one original](tools/rust-qa/prototype/README.md#two-mount-paths-to-the-same-original),
+test both source orders, edit through the second path and compare both
+mapping identities on restart. Check independent directories separately.
 For [different originals sharing a filename](tools/rust-qa/prototype/README.md#different-originals-sharing-a-filename),
 check the selected bytes, persisted asset ID and filename on both native filesystems.
 For [albums sharing a local directory](tools/rust-qa/prototype/README.md#albums-sharing-a-local-directory),
@@ -826,6 +829,9 @@ the copy. Verify separate confirmations and the inactive original.
 Run both [first-generation restart trials](tools/rust-qa/prototype/shipping-handover/changed-donor.md#restart-with-the-first-donor-generation).
 Check an interrupted settings save and the disappearance of a temporary
 journal before and after the second import's registry link is written.
+For [database changes before Save](tools/rust-qa/prototype/README.md#database-changes-before-save),
+check the draft against the current catalog in all three journal states.
+Compare the untouched settings on refusal and the backup on success.
 For [a changed .NET donor and interrupted Rust Save](tools/rust-qa/prototype/shipping-handover/changed-donor.md#new-net-transfers-or-settings-after-an-interrupted-save),
 compare both sides of the settings exchange with newer YAML and committed
 WAL rows. Verify the retained settings, receipts and backup identities.

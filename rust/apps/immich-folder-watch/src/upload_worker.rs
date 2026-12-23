@@ -520,7 +520,8 @@ struct Source {
 
 struct Candidate {
     others: Vec<overlapping_uploads::Member>,
-    keep_for_sync: bool,
+    parent: FileIdentity,
+    keep_local: bool,
     /// A plain matching mapping checked during this pass's batch-size count.
     already_unchanged: bool,
     source: usize,
@@ -1128,6 +1129,7 @@ impl UploadWorker {
         let mut edits = pending::Edits::default();
         let mut pause_batch = self.resume_batch_at.is_some_and(|due| Instant::now() < due);
         let mut inventoried = vec![false; self.sources.len()];
+        let mut directories = overlapping_uploads::Directories::new(&self.sources);
         let incomplete_sync = self
             .sources
             .iter()
@@ -1152,7 +1154,7 @@ impl UploadWorker {
             }
             if let Err(error) = source.collect(
                 &self.storage,
-                index,
+                (index, &mut directories),
                 &mut ready,
                 &mut report,
                 (self.pending_uploads.as_mut(), &mut edits),
@@ -1212,7 +1214,30 @@ impl UploadWorker {
                 && guards.permits(source, item.source, &item.relative)
         });
         self.upload_roots
-            .admit(&self.sources, &inventoried, &mut ready);
+            .admit(&self.sources, &inventoried, &directories, &mut ready);
+        // A missing directory inventory can hide an alias. Leave destructive
+        // candidates ready for the next scan, including pending cleanup retries.
+        if directories.incomplete(&inventoried) {
+            let mut deferred_sources = HashSet::new();
+            ready.retain(|item| {
+                let source = &self.sources[item.source];
+                if !source.delete_after
+                    || item.keep_local
+                    || item.others.iter().any(|peer| peer.retains(&self.sources))
+                {
+                    return true;
+                }
+                if deferred_sources.insert(item.source) {
+                    report.deferred(
+                        &source.path,
+                        "folder inventory incomplete; upload and local removal deferred",
+                    );
+                    report.revisit_cleanup(Instant::now() + CLEANUP_RETRY_INTERVAL);
+                }
+                false
+            });
+        }
+        drop(directories);
         ready.sort_by(|left, right| {
             let modified = left.sort_timestamp().cmp(&right.sort_timestamp());
             (left.attempts != 0 || left.cleanup_due.is_some())
@@ -1680,7 +1705,7 @@ impl Source {
     fn collect(
         &mut self,
         storage: &StorageHandle,
-        index: usize,
+        (index, directories): (usize, &mut overlapping_uploads::Directories),
         ready: &mut Vec<Candidate>,
         report: &mut ScanReport,
         (journal, edits): (Option<&mut pending::Journal>, &mut pending::Edits),
@@ -1707,7 +1732,7 @@ impl Source {
         self.inventory(
             &root,
             Path::new(""),
-            0,
+            &mut |id, parent| directories.observe(index, id, parent),
             &limit,
             &mut |path, file| {
                 // Register as soon as the handle-bound inventory selects the file.
@@ -1945,7 +1970,8 @@ impl Source {
             };
             ready.push(Candidate {
                 others: Vec::new(),
-                keep_for_sync: false,
+                parent: file.parent,
+                keep_local: false,
                 already_unchanged: false,
                 source: index,
                 relative,
@@ -2142,15 +2168,16 @@ impl Source {
         &self,
         directory: &Directory,
         parent: &Path,
-        depth: usize,
+        observe_directory: &mut impl FnMut(FileIdentity, &Path),
         limit: &InventoryLimit<'_>,
         visit: &mut impl FnMut(PathBuf, io::Result<InventoryFile>),
         report: &mut ScanReport,
     ) -> io::Result<()> {
-        if depth > 128 {
+        if parent.components().count() > 128 {
             return Err(io::Error::other("watch tree exceeds 128 levels"));
         }
         let parent_identity = directory.directory_identity()?;
+        observe_directory(parent_identity, parent);
         directory.visit_entries(
             || limit.charge(),
             |entry| {
@@ -2172,7 +2199,7 @@ impl Source {
                         } else if import_stage(&entry.name) || private_profile(&child)? {
                             return Ok(());
                         }
-                        self.inventory(&child, &relative, depth + 1, limit, visit, report)?;
+                        self.inventory(&child, &relative, observe_directory, limit, visit, report)?;
                     }
                     EntryKind::File if self.filter.file(&relative) => {
                         if let InventoryLimit::Mirror {
@@ -2444,6 +2471,11 @@ async fn process(
     // profile appeared at the root, above it or along this relative path.
     let root = source.held_root()?;
     let parent = Source::parent_from(root.clone(), &item.relative)?;
+    if target.delete_after && parent.directory_identity()? != item.parent {
+        return Err(reconcile::problem(
+            "upload directory changed after inventory; local file retained",
+        ));
+    }
     let album = source.album_for(&item.relative)?;
     let matches = target.matching(item);
     let retry_cleanup = target.retries_cleanup(item);
