@@ -179,6 +179,16 @@ than matching metadata. The private control digest is
 `fc9a61a942bfe1fede75cae4391de2e5a00d8d2e162f7ab0adc58abf0f215988`.
 The strict batch comparison used only one named album.
 
+The separate [two-album trial](local-44fb4fa4.md#two-distinct-named-albums)
+with this worker reproduced the earlier request sequences in both
+source orders. Across eight cases and 24 phases the two engines
+uploaded eight originals and sent 52 album requests. Both memberships
+survived. The 44 updates to existing rows changed the album label and
+row time while preserving the original, row ID, asset ID and account
+clock. This is a shared limitation of two named `uploadNew` sources
+without removal. The private comparison digest is
+`c9efcfe8a984a26023c6438deddb6356253f76c38ebd0b071fec3662aa4d6dfd`.
+
 ### Signed Flatpak handover
 
 The direct handover from the signed .NET installation passed with
@@ -221,6 +231,26 @@ with errno 38 passed separately.
 | First complete repeat | `109137a1a5f4bd0f3fdc49c5a76fa6696e6a37fa84e20f3a63841a8ceb5df82c` |
 | Second complete repeat | `fe6e1235a6bc4b79fe91de6b6d946c5bdf909d2c593c1311a5b697ed8d69c10a` |
 | Third complete repeat | `a93d2ea4d50f5f195e99e0472d30ae5f615efc118e9060e1236218213b6441f0` |
+
+### Plasma X11 panel
+
+The installed Flatpak ran under KWin and a real Plasma panel on
+a private X11 display. Three early observer runs failed while
+accessing nested processes or referring to the previous bus owner.
+The corrected private observer checked a module reload and two
+changes of the KDED process and bus owner. The hidden client
+registered again. In the background trial, two direct icon clicks
+each reopened the focused window. All three complete trials selected
+Open GUI, Restart and Quit from the panel. Restart retained the editor
+and database while replacing the worker. Quit removed the icon
+and stopped both processes. Each run recorded one synthetic upload
+and one mapping. The environment had no KWin Wayland session.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Module reload | `b6411ec38602833529c171fa7381d5652888b2d85cd1fcc0314b8895a3de14a3` |
+| New owner after visible startup | `adbf4295a556f09c246b524fb2b93fa2a8d2ec27dc98e05cda92bc760721e69d` |
+| New owner after hidden startup | `a4d6c47db1cf4e2fdf2a9cde59b236221c1c85ae7f0d673db11e6eade6632978` |
 
 ### Installed Xwayland comparison
 
@@ -342,8 +372,8 @@ Two independent assemblies of the Job Notebook test media were
 byte-identical. The ISO digest is
 `cb32bea0a9080746fff86bec0c31dfa0b64860a925a47d62beb297ceab1df021`.
 The Windows [NTFS control](local-44fb4fa4.md#interrupted-windows-desktop-batch)
-on the older build passed after the observer correction. Repeat
-the full desktop batch on this revision.
+on the older build passed after the observer correction. The
+[new batch](#windows-x64-desktop-batch) completed all 22 cases.
 
 Both x64 portable assemblies agreed. Two independent input checks
 matched the [NTFS comparison](../../tools/rust-qa/windows-local/desktop-connection/README.md)
@@ -448,3 +478,38 @@ decisions. Both Job Notebook builds at the same Cargo root agreed.
 | Notebook comparison | `1ba7c952cedc0cd0cd540daec6668b4727288c1840236eadc6da33330c443ff9` |
 | Notebook executable | `4a4402da7055d06fcde53665471d2ffa65476218319969198e54678ba8caaf84` |
 | Notebook compiler record | `1d5c53b1e9201ad0a2e4af036e5e2cbe1d813eb956130477cfe87f7236f844cd` |
+
+### Windows x64 desktop batch
+
+The [mixed batch](../../tools/rust-qa/windows-local/desktop-connection/immich_snapshot.py)
+and [host replay](../../tools/rust-qa/windows-local/desktop-connection/immich_snapshot_verify.py)
+passed all 22 trials without retries. The Server 2025 x64 guest used
+3,072 MiB and two virtual CPUs. The guest had no network adapter.
+The host relayed the server trials to isolated Immich instances.
+All 22 input and installation receipt pairs matched on a second
+read. The host confirmed removal of the temporary encrypted disk,
+destruction of its key and cleanup of the scratch directory.
+
+The standard NTFS account signed out and back in. The repeated scan
+sent no uploads. The batch also covered pipe loss, a missing tray,
+offline album membership and an interrupted move, connection history,
+permissions, tray restart, log destination, screen reader, language
+and notifications. The real server trials covered album selection,
+album names, HTTP, HTTPS and video. Device recovery checked the
+ordinary editor separately from the retry, limit, visible and hidden
+diagnostic cases.
+
+The [in-place edit comparison](../../tools/rust-qa/prototype/shipping-handover/windows/upload_new_ntfs.py)
+matched the two workers' admissions. It exercised six commit cases,
+five mapping cases and two incomplete inventories. All twelve
+overlapping Rust batches completed with 18 uploads for 18 originals.
+The separate standalone NTFS and SMB tests require their own guests.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Host replay | `db3825546aac60a5247537e3eedd46dea5db90b42eb17207b197b61fd7cde20f` |
+| Guest preparation and cleanup | `26ef9ed0e59ac71262a264f779ff1e42bdeafdadb99da161aac2763b619e47b9` |
+| Second login | `e98f604611a9602118f51d0125b05519b2aba73c1ff8b95c9c6d549161f1fe0f` |
+| NTFS edits and upload batches | `e820e602669f7116944c47c724d7704cf9d2994b19241ccb920808e21a303a3a` |
+| Video | `a670244a431b86eb02e51f8220288ba627fd46ad4c33fe434377b7c2c05eb7f5` |
+| Device recovery | `eee84c75d6de7e6698ded6277e1beb61fa279b8a2bf4ed444c1b1a514142dfe5` |
