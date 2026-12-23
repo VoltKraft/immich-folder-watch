@@ -1332,7 +1332,10 @@ upload and the saved log from that session.
   retry after the last refusal on Linux and NTFS. With an
   [incomplete recursive inventory](tools/rust-qa/prototype/upload_new_incomplete_owner.py),
   check both source orders. Verify the independent photo, unchanged
-  original mapping and edited asset after recovery. The batch
+  original mapping and edited asset after recovery. At `44fb4fa4`,
+  [replay all 22 selected cases](tools/rust-qa/windows-local/desktop-connection/README.md#additional-offline-and-immich-tests-from-a-cold-snapshot).
+  Check one report for each full two-file batch and verify the row
+  IDs, timestamps and assignment counts across restart. The batch
   also supports [editor pipe loss](tools/rust-qa/windows-local/desktop-connection/README.md#loss-of-the-editor-during-upload-on-windows),
   an unchanged NTFS download and startup without a tray. Compare the
   [four exit cases](tools/rust-qa/prototype/editor-disconnect.md) on both

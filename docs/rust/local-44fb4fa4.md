@@ -50,6 +50,11 @@ again matched 252 files each and completed all 40 queries per target.
 The Linux findings still refer to lines 28 and 29 of
 `digest_proxy.rs`. Windows reported no findings.
 
+The Linux observer update at `228fa512` also passed
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51212154486).
+The [source and query comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51212154152)
+again matched both file sets. Linux reported the same two findings.
+
 All 27 local regression steps passed. The 817 Rust checks comprise 331
 library tests, 261 application tests, 134 desktop tests, 78 filesystem
 tests, nine Notebook tests and four TLS cases. The filesystem trials
@@ -97,6 +102,41 @@ reference](local-98cc6afe.md#overlapping-batch-failures). Retain that
 failure separately. The paired report has SHA-256
 `d07c22782f0a45f817de6894694602223b73790e214685c92f2aa0233f6f80b5`.
 
+A stricter repeat rejected two separate one-file reports for a full
+batch. All six full batches completed with two uploads in one report.
+With one named album, all 18 row IDs and synchronization timestamps
+survived a fresh scan without additional assignments. The result has
+SHA-256 `2ebd7b28dd8a6eb0773b2ef3f53519afc871696e1dceebfb509140aeb3ac15aa`.
+
+The next paired comparison failed in the signed .NET reference.
+With two sources at the same path and the unnamed source first,
+the peer received `first.jpg` twice, 16.065 and 16.172 seconds after
+arrival. The database contained one row. Both this run and the
+earlier passing comparison used the one-request assertion. Keep the
+failure separate from the successful Rust-only checks. The failure
+log SHA-256 is
+`0b438a656ec4dcde4f4d68f561734dc2747b77d08451fa4a9456aba303a22a8d`.
+
+### Two distinct named albums
+
+The separate Linux comparison used two `uploadNew` sources with
+different album names, both source orders and no local removal.
+Both workers repeated album requests for the same path. Each cell
+below counts PUTs during the first watch and the next two starts.
+The signed .NET worker performed two inventories per restart.
+
+| Folders | Rust | .NET 3.0.4 |
+| --- | --- | --- |
+| Same path | 2 / 2 / 2 | 1 / 3 / 4 |
+| Parent and child | 2 / 1 / 0 | 1 / 4 / 4 |
+
+Across eight cases, eight originals produced eight uploads and 52
+album requests. Both memberships survived. The 44 updates to existing
+rows changed the album label and synchronization timestamp. The row
+ID, asset ID, account clock and original stayed intact. The timestamp
+alone therefore cannot identify a new upload. The private report has
+SHA-256 `ba6a015953251b9a91d9077c3f480f861de7513871c119c5dd33ee7940280da8`.
+
 ### Worker recovery
 
 The packaged worker passed 80 additional checks, 24 recovery checks
@@ -106,6 +146,13 @@ With a locked database, both source orders kept album A on the
 edited row across the next scan. The same held after an incomplete
 inventory. The edited asset received one assignment. In the combined
 lock case the additional assignment belonged to a different file.
+
+One separate control still leaves a later change local. The periodic
+Linux worker had already reported success when the test edited the
+same inode and restored its previous modification time and size.
+The server and the saved row retained the original through two more
+scans. Local removal was disabled. The report SHA-256 is
+`eea637ef932a538926283cc12d296dddc40dbe2d19cf36cad298d975af73e1f6`.
 
 | Private result | SHA-256 |
 | --- | --- |
@@ -137,6 +184,18 @@ evidence files.
 | Historical summary | `160f4fae16962cebe93e3a25c4cd41662e1e7f64693930073a6f187296d60ec5` |
 | Individual evidence manifest | `b9f0c45bea2445e6cd733758af497a130baa811bd966cd62840ff11328e93df6` |
 
+The signed .NET handover passed with three uploads in the direct
+trial and four in the installed update. The separate host helper
+selected the exact package in an isolated checkout. The retired portal
+trial observed one background refusal followed by two grants.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Direct receipt | `f98aa4feb9ad922b3a894ef466f1db09aef09684214c06f28477e0db3e5fe4a3` |
+| Installed update receipt | `9158181a3f7a98cb2b1db897eab5014f46b0805dac4477afcc90f2fef0c15cc2` |
+| Host helper | `11d612ef6fc4af516437c0d14f1abf546222da5b5b5dbd330991c460594e2200` |
+| Retired portal result | `b3a2898f8aecf1a3106099a36407dfdd5f45c601ffc3a5da6df8a0ff40c93d1a` |
+
 ### GNOME desktop
 
 The first upload, interrupted first launch, HTTPS first launch, video
@@ -158,6 +217,17 @@ The full trial passed in a new profile with the original package hashes.
 | Revised driver | `74cde81049494236aa9f49c06d156061a96d17d7e04ada0e25397bde849eaae6` |
 | Complete repeat | `32d288520bfefbcabb9e96287bfa65df4eb05199204b6713e6974eebe3b6bec7` |
 
+All four membership and SQLite interruption trials passed, including
+the hot rollback journal. The editor passed Orca traversal in English
+and German, mixed display scales, IBus composition and rapid activation.
+The nine graphics trials covered initial device refusal, device loss,
+an outage, completion or cancellation of a pending import and a
+second loss.
+Six further checks covered pending work, including a large upload
+folder and the separate inventory preflight. Five Quit and restart
+checks passed. Counting the successful replacement of the failed
+cleanup trial once gives 34 result files and one preflight.
+
 The running GNOME Shell could not register an export watch for the
 installed Flatpak (inotify error 28). Live menu refresh remains open.
 The [fresh Shell control](../../tools/rust-qa/prototype/flatpak/README.md#open-the-installed-app-from-the-gnome-grid-and-repair-it)
@@ -176,6 +246,50 @@ observer tests.
 | Menu | `937b22e4a0a345d44deaffecfa7401e2a879135ce884ffd77ac412758cc7e541` |
 | Login | `3291bfcf213189da65095f2eec1c6bda465a2a1e25be022d6c25214d013d18ac` |
 | Logout while uploading | `409a9861ed2ff479a64556226563e485db0c719ac9982c034c3cc4d4ecdf973f` |
+
+## Experimental Linux ARM64 package
+
+The ARM64 toolchain ran under QEMU user mode on x64. All 11 project
+crates were rebuilt. No ARM64 application runtime was tested.
+The Ubuntu Flatpak 1.14.6 import emitted three critical GLib and
+OSTree diagnostics at lines 6320, 6322 and 6324. The two Fedora
+1.18.6 imports and the Debian ARM64 1.16.6 import produced no standard
+error. The checks matched 16 files, 342 Cargo packages, 456 SPDX
+packages, 1,934 original notices and five font records.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Portable TAR | `90e762c411ca86e09c4b020c3d935614522784a997ce4bd4c8a37168b74a9a95` |
+| Compiler record | `8470de7402aec053855e0c5c1fca342090269eeec13b519201071efb77c19628` |
+| Flatpak | `a44891fc36b17c895dd2d881114913a40b33271600c3d6c03fe3753ec6ab7160` |
+| Strict readback | `91f7d9c0a53c40b12e397ab739e327f55cc7c1489bcd2251765d78819c36b55d` |
+| Build log | `d30936625cc8ecb76ffdc1656e70def6af56eb592820207050ad99eaf0041d02` |
+
+## Four-target notice review
+
+The eight compiler roles matched all four inventories. The repeat
+checked 15,619 compiler files, 1,041 program entries, 272 variants,
+39 duplicate warnings and 43 version pairs. The 216 immediate parents
+accounted for 220 requirements. The SPDX reports contain 1,528 packages,
+1,725 relationships and 1,006 NOASSERTION values. The separate review
+of 269 Cargo records covers 2,016 files, 2,768 ranges and 1,272 excerpts.
+The Windows comparison checked eight import libraries, three regenerated
+GNU LLVM archives and 20,551 signatures. These comparisons leave
+license conclusions and distribution permissions open.
+
+| Target | Cargo packages | Notice files | SPDX packages | Fonts |
+| --- | ---: | ---: | ---: | ---: |
+| Linux x64 | 343 | 1,937 | 457 | 5 |
+| Experimental Linux ARM64 | 342 | 1,934 | 456 | 5 |
+| Windows x64 | 258 | 1,646 | 309 | 5 |
+| Experimental Windows ARM64 | 257 | 1,642 | 306 | 5 |
+
+| Private result | SHA-256 |
+| --- | --- |
+| Combined record | `7b95ec84938cb01cf90d4ae8d8a12625939798f0bc859edae8a3b2ae8e5fbc93` |
+| Four inventories | `25631b8295d773b344d12ca839501154cdbd4b7fff281d6aaab103ca0b16dbbe` |
+| Digest comparison | `d7e23fba368ecd9e7b2c08a48677c4496f108836d84d139c20aae570749cc409` |
+| SPDX checks | `072ed1e862460f55a9a852f12dda219f214993346992c4c74be33e4d0b2a8f08` |
 
 ## Windows preparation
 
@@ -204,12 +318,34 @@ batch report format with 12 Linux debug cases. The report digest is
 `74776d9b26b93f1dd9aa4a12e78c3c9e8a588fd897a82ebf5f9f5294e5e661e7`.
 This is a reader check. Native Windows observations remain open.
 
+A second reader check used the Linux release worker with both album
+orders and the complete 12-case batch comparison on the chosen test
+volume. All five mapping cases passed. The batch comparison confirmed
+that a repeated scan kept every row ID and synchronization time with
+no further assignment for a single named album.
+
+| Private input for the NTFS reader | SHA-256 |
+| --- | --- |
+| Mapping cases | `615adf9e027a11abe7328d483560f619ef598c9dcc665c217e7afe30f25f079a` |
+| Overlap cases | `25d938e7c69a6dfbd43b7177aa4c9137eab71b0cb5dd702a97aff1e60fb8d9c5` |
+
 On the host, 40 snapshot tests and eight session tests including
 PowerShell passed. The preflight verified all 22 mixed cases and
 both guided migration groups. Staging also succeeded for resource
 measurement, input methods, display changes, the paired desktops
 and three folder modes. The paired test checked the two Linux image
 hashes and all three test photos.
+
+The [22-case command](../../tools/rust-qa/windows-local/desktop-connection/README.md#additional-offline-and-immich-tests-from-a-cold-snapshot)
+now selects the same cases for execution and replay. The host checks
+the eight additional offline observer inventories and their manifest
+hashes. It rejected a changed script with a recomputed manifest in
+each case. The historical comparison covered 43 inventories from five
+revisions. The earlier editor script is allowed only with four known
+revision and ZIP pairs. The screen reader case rejects retries.
+After the extension, all 63 snapshot tests passed with the two
+encrypted-disk trials enabled. All eight session tests passed with
+the PowerShell parser. The 22-case preflight passed again.
 
 Two x64 device diagnostic builds produced identical executables and
 compiler records. The comparison with the packaged editor checked 162

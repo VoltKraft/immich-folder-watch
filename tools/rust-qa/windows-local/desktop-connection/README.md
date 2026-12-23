@@ -303,19 +303,20 @@ the RDP display test and SMB setup also require separate installations.
 
 ### Additional offline and Immich tests from a cold snapshot
 
-For [98cc6afe](../../../../docs/rust/local-98cc6afe.md#windows-portable-checks),
+For [44fb4fa4](../../../../docs/rust/local-44fb4fa4.md#windows-preparation),
+[98cc6afe](../../../../docs/rust/local-98cc6afe.md#windows-portable-checks),
 [0e273981](../../../../docs/rust/local-0e273981.md#windows-portable-checks),
 [38ed921d](../../../../docs/rust/local-38ed921d.md#windows-x64-portable-inputs)
 and the [earlier portable builds](../../../../docs/rust/local-20c5c34d.md#checks-at-107e3955),
 use the matching `windows-package.json` and both images
-from the repeated x64 ZIP. Add `session-end` before `pipe-loss` and
-`album-names clock-notifications device-recovery` after `real-immich-video`
-in the full command below. Set `IFW_QA_DEVICE_INPUT` to the separate
+from the repeated x64 ZIP. Use the complete 22-case command below
+for both execution and replay. Set `IFW_QA_DEVICE_INPUT` to the separate
 local diagnostic directory. Select `IFW_QA_DEVICE_COMPILER_SHA256` by revision.
 
 | Revision | Diagnostic receipt SHA-256 |
 | --- | --- |
-| `98cc6afe` | `185221e04674e417576842517746e2029a74dcda32cac9d3abe7d892f959c2b7` |
+| `44fb4fa4` | `9fcd08c235fa6c2ac5ce37c0e6ae3ab61a5c1c553e07ff1594102a463ae00c19` |
+| `98cc6afe` (historical control) | `185221e04674e417576842517746e2029a74dcda32cac9d3abe7d892f959c2b7` |
 | `0e273981` (historical control) | `730c9c8c2be4fefd22de416d5b94bc1ee60974d942de34f192ce55e4b609303a` |
 | `38ed921d` (historical control) | `f0fd346b74653809cc70811414edd3bbdb1077a03d11827ac32cef26e34b4cdd` |
 | `107e3955` (historical control) | `f01d86cd49cf51ebcb178a670afc0d7090b3058718bafca8ec758655e619bca8` |
@@ -328,9 +329,11 @@ Follow the [second sign-in check](session_end.md#prepare-and-launch)
 before resuming the first child. Replay all selected cases in the same order.
 The portable pin does not supply an MSI or Job Notebook.
 
-The full batch combines fourteen [offline cases](snapshot_batch.py)
-and four private Immich comparisons. Six need additional inputs outside
-the [e2845a6c transfer](../../../../docs/rust/candidate-e2845a6c.md#windows-x64).
+The full batch combines 18 [offline cases](snapshot_batch.py) and
+four private Immich comparisons. The earlier 18-case batch at
+[e2845a6c](../../../../docs/rust/candidate-e2845a6c.md#windows-x64)
+omits `session-end`, `album-names`, `clock-notifications` and
+`device-recovery`. Keep that selection for its own replay.
 For each archived revision keep `windows-x64/immich-folder-watch-windows-x64.zip`
 and `checks/windows-package.json` under `artifacts/rust/prototype/<revision>`.
 Preflight checks the revision, ZIP, repeat hash, worker and revision
@@ -338,6 +341,8 @@ marker of each selected control before provisioning the guest.
 
 | Trial | Extra input |
 | --- | --- |
+| `clock-notifications` | `8fb49b5` |
+| `device-recovery` | Separate diagnostic pair and compiler receipt above |
 | `offline-membership` | `76d04ef` |
 | `membership-interruption` | `5ec834d` |
 | `log-target` | `1e88621` |
@@ -349,7 +354,7 @@ If those inputs are unavailable, use this twelve-case subset. Set
 `windows_package` and `windows_receipt` to the verified product ZIP and
 receipt, `new_evidence` to a fresh path and `windows_iso` and `python_zip`
 to the same original installation inputs. Require all twelve results
-and replay. Leave the six omitted cases open. Keep this evidence separate
+and replay. Leave all omitted cases open. Keep this evidence separate
 when repeating the full batch in another fresh directory.
 
 ```bash
@@ -364,9 +369,10 @@ python3 -B "$vm/immich_snapshot.py" "$windows_iso" "$python_zip" "${inputs[@]}" 
 python3 -B "$vm/immich_snapshot_verify.py" "${inputs[@]}" "${cases[@]}"
 ```
 
-For the full batch use all six additional inputs.
-Keep `video.json` beside the clip. Run from the repository root in Bash
-after creating the private `checks` directory for this candidate. The input check
+For the full batch use all inputs in the table. Set `private_checks`
+to this revision's private test directory and `clip_dir` to the folder
+containing the clip and `video.json`. Export both diagnostic variables.
+Run from the repository root in Bash. The input check
 records the selected ZIP, worker and original kit in a new directory.
 The check runs without starting either worker. Keep the receipt for replay.
 
@@ -375,17 +381,16 @@ set -euo pipefail
 umask 077
 vm=tools/rust-qa/windows-local/desktop-connection
 kit=artifacts/rust/prototype/3a7713c/checks/upload-new-in-place/windows-in-place-kit
-area=artifacts/rust/prototype/e2845a6cfe4b4f342c2170cfa41317ab2933a243/cloud-50667456778
-checks=$(mktemp -d "$area/checks/mixed-inputs-XXXXXXXX")
+checks=$(mktemp -d "$private_checks/mixed-inputs-XXXXXXXX")
 python3 -IB tools/rust-qa/prototype/shipping-handover/windows/upload_new_ntfs.py \
   "$windows_package" --shipping "$kit" --observer "$kit" --check-inputs \
   --output "$checks/in-place-inputs.json"
-clip_dir=artifacts/rust/prototype/d0e8d92e854256ad7416fcade700aa41049c9293/local-1217/checks/gnome-45-01/video-media
 inputs=("$windows_package" "$windows_receipt" "$new_evidence")
-cases=(pipe-loss ntfs-unchanged no-tray offline-membership membership-interruption
+cases=(session-end pipe-loss ntfs-unchanged no-tray offline-membership membership-interruption
        connection-history connection-details cleanup-permissions tray-restart log-target
        screen-reader build-language offline-connection upload-new-in-place
        real-immich album-selection real-immich-https real-immich-video
+       album-names clock-notifications device-recovery
        --ram 3072 --upload-new-ntfs-inputs "$kit" "$checks/in-place-inputs.json"
        --video "$clip_dir/prototype-camera.mp4")
 python3 -B "$vm/immich_snapshot.py" "$windows_iso" "$python_zip" "${inputs[@]}" "${cases[@]}"
@@ -2103,9 +2108,11 @@ The two successful mapping scans must agree on album A and the edited
 row's timestamp, with one album assignment in total. Check this in
 both source orders after an incomplete scan and in the busy lookup
 suite's album case. Inspect `overlapBatches` for six one-file waits
-and six early two-file batches. Compare the two native watches,
-the HTTP times and names, the 18 originals and their album memberships,
-then verify the same 18 mappings and zero new transfers after restart.
+and six early two-file batches. Each full batch needs a single report
+with two uploads. Run on the checked NTFS volume. Compare the two
+native watches, HTTP times, names, 18 originals and album memberships.
+Check the same 18 row IDs and timestamps after restart. Require zero
+new transfers and no repeated album requests for this single named album.
 Earlier observers cannot establish this result.
 
 Add `--service-profile-guards` to either Rust command to exercise the ordinary

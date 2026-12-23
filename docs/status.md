@@ -15,22 +15,36 @@ The [44fb4fa4 record](rust/local-44fb4fa4.md) tracks the new package
 comparisons. CI and all 27 local regression steps passed. The Linux
 x64 worker sent 18 requests for 18 originals in the 12 overlap cases.
 The offline repeat matched 12 outputs and 15 review files. The 80
-worker, 24 recovery, 12 mapping and 63 schema cases passed. The first
-GNOME group passed after a fresh run of the tray and chooser case
-following a cache cleanup failure. Live menu refresh needs a guest
+worker, 24 recovery, 12 mapping and 63 schema cases passed.
+The first 35 GNOME steps passed, including a fresh tray and chooser
+trial after a cache cleanup failure. Live menu refresh needs a guest
 because the host could not register an export watch. The fresh Shell
 control passed. The migration replay passed 99 worker and 16 desktop
-checks plus 24 historical controls.
-Both local Windows ZIPs matched on repetition. All 48 snapshot and
-session tests passed on the host. The two
-[Linux CodeQL findings](rust/acceptance.md#linux-digest-proxy-findings)
+checks plus 24 historical controls. The signed .NET handover and the
+installed Flatpak update passed.
+
+The [package record](rust/local-44fb4fa4.md#four-target-notice-review)
+now covers all eight compiler roles. The 269 Cargo conclusions remain
+open. The experimental Linux ARM64 package passed strict readback.
+The [two-album comparison](rust/local-44fb4fa4.md#two-distinct-named-albums)
+found repeated album requests in both workers. The periodic control
+still left a same-size edit local when its timestamp was restored
+after a successful upload.
+The [stricter batch check](rust/local-44fb4fa4.md#linux-upload-batches)
+passed on the Rust package. A paired repeat failed in the shipping
+reference when it sent the same file twice.
+
+Both local Windows ZIPs matched on repetition. All 63 snapshot tests
+and eight session tests passed on the host. The Windows reader also
+checks the full batch report and eight additional script inventories.
+The two [Linux CodeQL findings](rust/acceptance.md#linux-digest-proxy-findings)
 remain open. Native x64 installation, migration and desktop acceptance
 must use the new product binaries.
 
 Exclude [98cc6afe](rust/local-98cc6afe.md#overlapping-batch-failures).
 In 12 cases the Linux worker issued 30 requests for 18 originals.
 The corrected worker passed 261 regular application tests and Clippy.
-Complete both native MSI builds and the experimental Linux ARM64 build.
+Complete both native MSI builds.
 Repeat the overlap trial on NTFS and complete the interrupted edits,
 migration and desktop trials on both x64 platforms.
 Keep the [failed Notebook repeat](rust/local-0e273981.md#native-installer-exports-and-failed-notebook-comparison)

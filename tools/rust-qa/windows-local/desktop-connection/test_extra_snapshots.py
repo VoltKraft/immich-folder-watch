@@ -119,13 +119,16 @@ def overlap_receipt(worker):
                 arrivals = [16] if count == 1 else [1, 1.01]
                 src, prefix = ('child', '') if mode and first else ('pictures', 'Child/' if mode else '')
                 rows = [[src, prefix+n, 'Child', 'id-'+n] for n in names]
+                saved = [['id-'+n, i, '2026-12-22T21:22:59.0991202+00:00'] for i, n in enumerate(names, 1)]
+                assignments = [['Child', n] for n in names]
                 results.append(dict(childMode=mode, albumFirst=first, originals=count,
                                     nativeWatchSources=2, pending=[0, 2*count, 1, 0],
                                     uploadsByReport=[0, 0, 0, count], arrivalFromLaunch=0.1,
                                     firstFromLaunch=0.1+arrivals[0],
                                     uploads=[dict(name=n, secondsFromArrival=t) for n, t in zip(names, arrivals)],
-                                    mappings=rows, watchAssignments=[['Child', n] for n in names],
-                                    restart=dict(uploaded=0, failed=0, pending=0, mappings=deepcopy(rows), posts=names)))
+                                    mappings=rows, watchAssignments=assignments, checkpoints=saved,
+                                    restart=dict(uploaded=0, failed=0, pending=0, mappings=deepcopy(rows), posts=names,
+                                                 checkpoints=deepcopy(saved), assignments=deepcopy(assignments))))
     return dict(workerSha256=worker, maxBatchSize=2, intervalSeconds=16, previous=False, rust=results)
 
 
@@ -283,6 +286,11 @@ class ExtraSnapshots(unittest.TestCase):
                 (('workerSha256',), '0'*64), (('previous',), True), (('rust',), data['rust'][:-1]),
                 (('rust', 1, 'albumFirst'), False), (('rust', 4, 'pending', 2), 2),
                 (('rust', 2, 'uploadsByReport'), [0, 2, 0, 0]),
+                (('rust', 2, 'uploadsByReport'), [0, 0, 1, 1]),
+                (('rust', 2, 'checkpoints', 1, 1), 1),
+                (('rust', 2, 'restart', 'checkpoints', 1, 1), 3),
+                (('rust', 2, 'restart', 'checkpoints', 1, 2), '2026-12-22T21:23:00.0991202+00:00'),
+                (('rust', 1, 'restart', 'assignments'), [['Child', 'first.jpg']] * 2),
                 (('rust', 3, 'uploads', 0, 'extra'), True),
                 (('rust', 4, 'uploadsByReport', 3), 0), (('rust', 0, 'firstFromLaunch'), 1.1),
                 (('rust', 2, 'uploads', 1, 'secondsFromArrival'), 16),
@@ -436,6 +444,16 @@ class ExtraSnapshots(unittest.TestCase):
             changed['files'][key] = '0'*64
             with self.assertRaisesRegex(ValueError, 'inventory'):
                 replay.extra_inventory(changed, {}, self.pin, self.hashes, (kit, receipt))
+        if mapping:
+            old = deepcopy(inputs)
+            old['files']['kit/upload_new_mapping_edits.py'] = '3a4b583ca674d4a32e0050fe96f304331a7fa1d2bdb93f116212a4141aeff052'
+            manifest = json.dumps(install.manifest(old, old['files']), indent=2) + '\n'
+            old['manifestSha256'] = hashlib.sha256(manifest.encode()).hexdigest()
+            if overlap:
+                with self.assertRaisesRegex(ValueError, 'inventory'):
+                    replay.extra_inventory(old, {}, self.pin, self.hashes, (kit, receipt))
+            else:
+                replay.extra_inventory(old, {}, self.pin, self.hashes, (kit, receipt))
         for helper, reject in [('14359d70d8150e165084fd8a021386f624197dfaee1b618a558701d0e6bfbca9', queued),
                                ('2941e02cdf0630baa1fdef917dc8b8a42f74c81a69a3d05fa781ea94c56586e2', commit),
                                ('d59da62004fef1d5a94d7eb2a173e373e9f4909ad33ba3d362537989e67bc372', mapping),
@@ -508,6 +526,15 @@ class ExtraSnapshots(unittest.TestCase):
                     install.validate_result(inputs, desktop, report)
                 scans = report['mappingEdits']['cases']['album']['scans']
                 scans[1]['mappings'] = deepcopy(scans[0]['mappings'])
+                with self.assertRaisesRegex(ValueError, 'mapping edits'):
+                    install.validate_result(inputs, desktop, report)
+                cases = report['mappingEdits']['cases']
+                cases['owner-first'] = deepcopy(cases['album'])
+                for case in ('album', 'owner-first'):
+                    changed = deepcopy(report)
+                    changed['mappingEdits']['cases'][case]['scans'][1]['assignments'] *= 2
+                    with self.assertRaisesRegex(ValueError, 'mapping edits'):
+                        install.validate_result(inputs, desktop, changed)
         else:
             with self.assertRaisesRegex(ValueError, 'Unexpected uploadNew mapping'):
                 install.validate_result(inputs, desktop, dict(report, mappingEdits=mapping_receipt(self.hashes[ntfs.WORKER])))

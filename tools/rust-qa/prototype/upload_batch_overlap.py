@@ -1,9 +1,11 @@
 """Check upload batching for identical and nested sources in both configuration orders."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 import json
 import os
 from pathlib import Path
+import sqlite3
 import sys
 import tempfile
 import time
@@ -15,6 +17,12 @@ from upload_queue_order import worker_session
 
 
 PHOTOS = ('first.jpg', 'second.jpg')
+
+
+def checkpoints(database):
+    with closing(sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)) as db:
+        return db.execute('SELECT asset_id, rowid, last_synchronized_at_utc FROM sync_entries '
+                          'ORDER BY asset_id, rowid').fetchall()
 
 
 def check_mappings(rows, names, nested, album_first, previous, shipping):
@@ -110,7 +118,7 @@ def run(worker, root, *, child_mode, album_first, count, previous=False, oracle=
             assert INTERVAL - .5 <= first_http - launched < INTERVAL + 6, (first_http - launched, reports)
         else:
             assert last_http - launched < INTERVAL - 1, (last_http - launched, reports)
-        restart = None
+        restart = saved_rows = None
         if shipping:
             queued = [r for r in reports if 'Queued file ' in r]
             assert len(queued) == count and all(any(name + ' for upload' in r for r in queued) for name in names)
@@ -123,20 +131,28 @@ def run(worker, root, *, child_mode, album_first, count, previous=False, oracle=
             # stable wait for a partial batch should report one pending upload.
             before = pending[:next(i for i, r in enumerate(reports) if r['uploaded'])]
             assert any(before) and (count == 2 or before[-1] == (2 if previous else 1)), reports
+            if not previous:
+                assert [r['uploaded'] for r in reports if r['uploaded']] == [count], reports
+            saved_rows = checkpoints(database)
             scan = shared.call(worker, profile, 'scan')
             assert scan['uploaded'] == scan['pending'] == scan['failed'] == 0, scan
             assert shared.rows(database) == mapped and sorted(peer.posts) == posts, (
                 root.name, mapped, shared.rows(database), peer.posts)
             assert peer.membership == set(assignments) and not peer.unexpected
+            reopened = checkpoints(database)
+            if not previous:
+                assert sorted(peer.puts) == assignments, peer.puts
+                assert reopened == saved_rows, (saved_rows, reopened)
             restart = dict(uploaded=scan['uploaded'], pending=scan['pending'], failed=scan['failed'],
-                           mappings=shared.rows(database), posts=sorted(peer.posts))
+                           mappings=shared.rows(database), posts=sorted(peer.posts),
+                           checkpoints=reopened, assignments=sorted(peer.puts))
         assert all((inbox/name).read_bytes() == peer.originals[name] for name in names)
         return dict(childMode=child_mode, albumFirst=album_first, originals=count,
                     uploadsByReport=None if shipping else [r['uploaded'] for r in reports],
                     pending=pending, firstFromLaunch=first_http-launched, arrivalFromLaunch=arrived-launched,
                     nativeWatchSources=None if shipping else first['nativeWatchSources'], restart=restart,
                     uploads=[dict(name=n, secondsFromArrival=t-arrived) for n, t in peer.receipts],
-                    watchAssignments=assignments, mappings=mapped)
+                    watchAssignments=assignments, mappings=mapped, checkpoints=saved_rows)
 
 
 def main():
@@ -145,13 +161,14 @@ def main():
     parser.add_argument('--previous', action='store_true', help='expect the early partial flush of 98cc6afe')
     parser.add_argument('--sdk', type=Path)
     parser.add_argument('--signed-package', type=Path)
+    parser.add_argument('--work-root', type=Path, help='Create trial directories on the checked test volume.')
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
     if not __debug__ or bool(args.sdk) != bool(args.signed_package):
         parser.error('Enable assertions and supply both SDK and signed package for the optional .NET comparison.')
     worker = args.worker.resolve(strict=True)
     evidence = dict(workerSha256=shared.digest(worker), intervalSeconds=INTERVAL, maxBatchSize=2, previous=args.previous)
-    with tempfile.TemporaryDirectory(prefix='ifw-overlap-batch-') as name:
+    with tempfile.TemporaryDirectory(prefix='ifw-overlap-batch-', dir=args.work_root) as name:
         root = Path(name)
         engines = {'rust': None}
         if args.sdk:

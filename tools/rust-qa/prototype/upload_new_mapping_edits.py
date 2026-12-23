@@ -24,6 +24,7 @@ from upload_new_held_edits import write
 
 
 CASES = ("locked", "locked-stop", "album", "rejected-live")
+BOTH_ORDERS = CASES + ("owner-first",)
 STAMP = 1700000000
 QUERY = ("SELECT relative_path,asset_id,direction,status,album_name,rowid,last_synchronized_at_utc "
          "FROM sync_entries ORDER BY relative_path")
@@ -199,7 +200,7 @@ def trial(worker, area, peer, case):
         # A newly configured source sees a baseline while the original still owns the edit.
         draft = call("describe")
         assert draft["sources"] == [source]
-        draft["sources"].insert(0, dict(source, albumName="A"))
+        draft["sources"].insert(1 if case == "owner-first" else 0, dict(source, albumName="A"))
         assert call("save", draft)["sources"] == draft["sources"]
         assert call("describe")["sources"] == draft["sources"]
     after_save = rows()
@@ -253,7 +254,7 @@ def run(worker, cases=CASES, *, root=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("worker", type=Path)
-    parser.add_argument("--case", choices=CASES)
+    parser.add_argument("--case", choices=BOTH_ORDERS)
     args = parser.parse_args()
     if not __debug__ or sys.platform != "linux":
         parser.error("Use Linux with assertions enabled, or the Windows guest observer")

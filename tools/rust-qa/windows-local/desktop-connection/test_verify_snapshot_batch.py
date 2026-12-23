@@ -16,6 +16,11 @@ def write(path, data):
     path.write_text(json.dumps(data) + '\n')
 
 
+def sealed(inputs):
+    manifest = json.dumps(install.manifest(inputs, inputs['files']), indent=2)+'\n'
+    return dict(inputs, manifestSha256=hashlib.sha256(manifest.encode()).hexdigest())
+
+
 class ReplayTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -38,8 +43,12 @@ class ReplayTests(unittest.TestCase):
         runtime = install.bootstrap.PYTHON_SHA
         inputs = dict(self.pin, isoSha256=install.bootstrap.ISO_SHA)
         write(self.out/'inputs.json', dict(inputs, trial='snapshot-base', files={'python.zip': runtime}))
-        write(self.child/'inputs.json', dict(inputs, trial=self.trial, pythonSha256=runtime,
-              observerDiscSha256='b'*64, files={'app/'+k: v for k, v in hashes.items()}))
+        scripts = self.root/'history'
+        scripts.mkdir()
+        staged = {'app/'+k: v for k, v in hashes.items()}
+        staged.update(install.observer_files(scripts, self.trial, None))
+        write(self.child/'inputs.json', sealed(dict(inputs, trial=self.trial, pythonSha256=runtime,
+              observerDiscSha256='b'*64, files=staged)))
         desktop = dict(fs='NTFS', label='IFWDesktop', user='ifw-ui', administrator=False, session=1,
                        explorer=12, preparationMediumAbsent=True, logonCleanup=True)
         write(self.child/'desktop-ready.json', dict(desktop=desktop, scratch='child'))
@@ -122,14 +131,13 @@ class ReplayTests(unittest.TestCase):
         base['files']['finish.ps1'] = replay.digest(install.CORE/'finish.ps1')
         write(self.out/'inputs.json', base)
         write(self.out/'installation.json', dict(replay.read(self.out/'installation.json'), trials=[trial], passed=[trial]))
-        inputs = dict(replay.read(out/'inputs.json'), trial=trial, consumerSha256=notebook)
+        inputs = dict(replay.read(out/'inputs.json'), trial=trial, consumerSha256=notebook,
+                      files={'app/'+k: v for k, v in entries.items()})
         scripts = self.root/'job'
         scripts.mkdir()
         inputs['files'].update(install.observer_files(scripts, trial, None))
         inputs['files']['app/job-notebook.exe'] = notebook
-        manifest = json.dumps(install.manifest(inputs, inputs['files']), indent=2)+'\n'
-        inputs['manifestSha256'] = hashlib.sha256(manifest.encode()).hexdigest()
-        write(out/'inputs.json', inputs)
+        write(out/'inputs.json', sealed(inputs))
         ready = replay.read(out/'desktop-ready.json')
         ready['desktop']['sid'] = 'S-1-5-21-1-2-3-1000'
         write(out/'desktop-ready.json', ready)
@@ -217,6 +225,76 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(report['passed'], [self.trial])
         self.assertEqual(report['packageSha256'], self.pin['packageSha256'])
         self.assertEqual(report['observations'][self.trial]['nativeSha256'], replay.digest(self.raw))
+        self.reject(self.child/'inputs.json', 'manifestSha256', 'f'*64)
+
+    def test_old_editor_script_requires_matching_historical_package(self):
+        pair = replay.batch.candidate_pair
+        inputs = replay.read(self.child/'inputs.json')
+        hashes = replay.read(self.receipt)['entries']
+        editor = 'tools/rust-qa/prototype/windows_editor.py'
+        inputs['files'][editor] = '9310b6b4074f55da80f3e38de2ec868f6e241145fabed46fb8b7546759fb3235'
+
+        def check(pin):
+            replay.extra_inventory(sealed(dict(inputs, **pin)), {}, pin, hashes, None)
+
+        for revision in (pair.PREVIOUS, pair.DISCONNECT, pair.SESSION_MONITOR, pair.DIRECTORY_RECHECK):
+            pin = dict(revision=revision, packageSha256=pair.PACKAGES[revision][0])
+            check(pin)
+            with self.assertRaisesRegex(ValueError, 'inventory'):
+                check(dict(pin, packageSha256='0'*64))
+        for revision in (pair.STOP_CONTROL, pair.BATCH_EDIT):
+            with self.assertRaisesRegex(ValueError, 'inventory'):
+                check(dict(revision=revision, packageSha256=pair.PACKAGES[revision][0]))
+        with self.assertRaisesRegex(ValueError, 'inventory'):
+            check(self.pin)
+        inputs['files'][editor] = '1'*64
+        with self.assertRaisesRegex(ValueError, 'inventory'):
+            check(pin)
+
+    def test_batch_edit_checks_each_offline_observer_and_retry(self):
+        batch = replay.batch
+        pin = dict(self.pin, revision=batch.candidate_pair.BATCH_EDIT)
+        hashes = replay.read(self.receipt)['entries']
+        app = {'app/'+k: hashes[k] for k in install.PACKAGE_FILES}
+        trials = ('connection-history', 'connection-details', 'tray-restart', 'cleanup-permissions',
+                  'screen-reader', 'offline-membership', 'membership-interruption', 'log-target')
+        self.assertEqual(set(trials), set(batch.TRIALS) - {
+            *batch.PRESEAL, *batch.STANDARD_OBSERVERS, batch.CONSUMER, batch.ntfs.MODE})
+
+        # Host-only tests have the original reader scripts but no private NVDA archive.
+        reader = install.product_observer('screen-reader')
+        script = reader['HERE']/'screen_reader.py'
+        media = {reader['ASSET']: reader['DIGEST'], script.relative_to(install.REPO).as_posix(): replay.digest(script)}
+        self.enterContext(patch.object(install, 'product_observer', return_value={'stage': lambda job: media.copy()}))
+        for trial in trials:
+            with self.subTest(trial=trial):
+                job = self.root/trial
+                job.mkdir()
+                observer = install.observer_files(job, trial, None)
+                files = {**app, **observer}
+                inputs = dict(pin, trial=trial, files=files)
+                if trial in batch.CONTROLS:
+                    folder = 'log-target-control' if trial == 'log-target' else 'membership-control'
+                    files[folder+'/'+replay.WORKER] = '1'*64
+                    files[folder+'/REVISION.txt'] = '2'*64
+                inputs = sealed(inputs)
+                replay.extra_inventory(inputs, {}, pin, hashes, None)
+                with self.assertRaisesRegex(ValueError, 'manifest'):
+                    replay.extra_inventory(dict(inputs, manifestSha256='0'*64), {}, pin, hashes, None)
+                name = next(key for key in observer if key.endswith('.py'))
+                for changed in ({**files, name: '0'*64}, {k: v for k, v in files.items() if k != name},
+                                {**files, 'extra.ps1': '1'*64}):
+                    with self.assertRaisesRegex(ValueError, 'inventory'):
+                        replay.extra_inventory(sealed(dict(inputs, files=changed)), {}, pin, hashes, None)
+                retry = dict(retryInputs={'2': observer})
+                if trial == 'screen-reader':
+                    with self.assertRaisesRegex(ValueError, 'screen reader'):
+                        replay.extra_inventory(inputs, dict(observerFailures={'1': 'failed'}), pin, hashes, None)
+                else:
+                    replay.extra_inventory(inputs, retry, pin, hashes, None)
+                    retry['retryInputs']['2'] = {**observer, name: '0'*64}
+                with self.assertRaisesRegex(ValueError, 'replacement'):
+                    replay.extra_inventory(inputs, retry, pin, hashes, None)
 
     def test_requires_exact_trials_and_packages(self):
         for trials in [(self.trial, self.trial), ('connection-details',), (self.trial, 'connection-details')]:

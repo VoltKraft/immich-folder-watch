@@ -16,6 +16,12 @@ digest = install.bootstrap.digest
 GIB = install.GIB
 PREFIX = 'immich-folder-watch-windows-x64/'
 WORKER = 'immich-folder-watch-worker.exe'
+CONTROL_MEDIA = {
+    'log-target': ('logTargetControl', 'log-target-control'),
+    'offline-connection': ('connectionControl', 'connection-control'),
+    'offline-membership': ('membershipControl', 'membership-control'),
+    'membership-interruption': ('membershipControl', 'membership-control'),
+}
 
 
 def read(path):
@@ -62,10 +68,7 @@ def control(inputs, controls, pin):
         require(not keys, 'Unexpected comparison input.')
         return None
     argument, selection = required
-    key, folder = {
-        'log-target': ('logTargetControl', 'log-target-control'),
-        'offline-connection': ('connectionControl', 'connection-control'),
-    }.get(trial, ('membershipControl', 'membership-control'))
+    key, folder = CONTROL_MEDIA[trial]
     require(keys == {key}, 'Missing or unexpected comparison worker.')
     previous, hashes = package(*batch.options(trial, controls)[argument])
     require(previous['revision'] == install.CONTROL_REVISIONS[selection] != pin['revision']
@@ -81,14 +84,12 @@ def control(inputs, controls, pin):
 
 
 def extra_inventory(inputs, child, pin, hashes, ntfs_inputs, controls=install.REPO/'artifacts/rust/prototype'):
-    """Rebuild the exact DVD file list for the offline language, folder and NTFS comparisons."""
+    """Rebuild the offline DVD inventory and compare any replacement observers."""
     trial = inputs['trial']
     if trial != batch.ntfs.MODE:
         require('ntfsInputs' not in inputs, 'Unexpected in-place comparison.')
     if trial != batch.CONSUMER:
         require('consumerSha256' not in inputs, 'Unexpected Job Notebook input.')
-    if trial not in (*batch.PRESEAL, *batch.STANDARD_OBSERVERS, batch.ntfs.MODE, batch.CONSUMER):
-        return
     expected = {'app/'+name: hashes[name] for name in install.PACKAGE_FILES}
     qa = install.QA
     if trial == batch.CONSUMER:
@@ -117,6 +118,12 @@ def extra_inventory(inputs, child, pin, hashes, ntfs_inputs, controls=install.RE
         expected[helper] = digest(install.HERE/helper)
         for name in batch.ntfs.edit_scripts(pin['revision']):
             expected['kit/'+name] = digest(qa/name)
+        # These two workers predate the second source order in the mapping observer.
+        mapping_script = 'kit/upload_new_mapping_edits.py'
+        earlier_mapping = '3a4b583ca674d4a32e0050fe96f304331a7fa1d2bdb93f116212a4141aeff052'
+        if (pin['revision'] in (batch.ntfs.MAPPING_EDIT, batch.ntfs.INCOMPLETE_EDIT)
+                and inputs['files'].get(mapping_script) == earlier_mapping):
+            expected[mapping_script] = earlier_mapping
         # Older media can only replay helpers that performed all trials required for that product.
         original = '14359d70d8150e165084fd8a021386f624197dfaee1b618a558701d0e6bfbca9'
         queued = '2941e02cdf0630baa1fdef917dc8b8a42f74c81a69a3d05fa781ea94c56586e2'
@@ -136,13 +143,9 @@ def extra_inventory(inputs, child, pin, hashes, ntfs_inputs, controls=install.RE
                      'dotnet/OverlapReference.cs'):
             expected['kit/'+Path(name).name] = digest(qa/name)
         observer = {}
-    else:
+    elif trial in batch.PRESEAL:
         observer = {}
         if trial == 'offline-connection':
-            # control() already checked both hashes against the archived ZIP.
-            for name in (WORKER, 'REVISION.txt'):
-                key = 'connection-control/'+name
-                expected[key] = inputs['files'][key]
             for name in ('offline_connection_ui.py', 'offline_connection_ui.ps1'):
                 observer[name] = digest(install.HERE/name)
             scripts = ('worker_flow.py', 'windows_editor.py', 'upload_new_stop.py', 'offline_connection_check.py',
@@ -156,6 +159,28 @@ def extra_inventory(inputs, child, pin, hashes, ntfs_inputs, controls=install.RE
                 'pending_scan.py', 'pending_scan.ps1')))
         observer.update({'tools/rust-qa/prototype/'+name: digest(qa/name) for name in scripts})
         expected.update(observer)
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            observer = install.observer_files(Path(tmp), trial, None)
+        # These four archived packages also ran with the earlier editor observer.
+        pair = batch.candidate_pair
+        editor = 'tools/rust-qa/prototype/windows_editor.py'
+        earlier_editor = '9310b6b4074f55da80f3e38de2ec868f6e241145fabed46fb8b7546759fb3235'
+        if (editor in observer and inputs['files'].get(editor) == earlier_editor
+                and pin['revision'] in (pair.PREVIOUS, pair.DISCONNECT, pair.SESSION_MONITOR, pair.DIRECTORY_RECHECK)
+                and pin['packageSha256'] == pair.PACKAGES[pin['revision']][0]):
+            observer[editor] = earlier_editor
+        expected.update(observer)
+        if trial == 'screen-reader':
+            # session.ps1 aborts before requesting a replacement on a reader failure.
+            require(not child.get('observerFailures'), 'Unexpected screen reader failure.')
+            observer = {}
+    if trial in CONTROL_MEDIA:
+        # control() checked the original archived worker and marker. Retries contain neither.
+        _, folder = CONTROL_MEDIA[trial]
+        for name in (WORKER, 'REVISION.txt'):
+            key = folder+'/'+name
+            expected[key] = inputs['files'][key]
     require(inputs['files'] == expected, 'Unexpected staged observer inventory.')
     require(all(observer and retry == observer for retry in child.get('retryInputs', {}).values()),
             'Unexpected replacement observer.')
@@ -232,7 +257,7 @@ def disk_state(state):
 
 def verify(path, receipt, output, trials, *, ram=3072, controls=install.REPO/'artifacts/rust/prototype',
            ntfs_inputs=None):
-    """Return a short replay receipt. No guest launch, media creation or file changes."""
+    """Replay with temporary observer files, leaving the original evidence untouched."""
     batch.check_trials(trials, controls, ntfs_inputs)
 
     def offline(folder, inputs, child, pin, hashes):

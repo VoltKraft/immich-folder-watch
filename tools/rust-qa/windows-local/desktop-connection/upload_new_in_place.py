@@ -143,7 +143,10 @@ def verify_mapping_edits(observed, worker_sha, *, stable_album=False):
             raise ValueError(error)
         return [path, ids[body], 0, 0, album, index, stamp]
 
-    for case in ('locked', 'locked-stop', 'album', 'rejected-live'):
+    cases = ('locked', 'locked-stop', 'album', 'rejected-live')
+    if stable_album:
+        cases += ('owner-first',)
+    for case in cases:
         record = dict(passed=True, nativeWatchSources=1, periodicOnlySources=0, stopExit=0)
         expected['cases'][case] = record
         try:
@@ -159,7 +162,7 @@ def verify_mapping_edits(observed, worker_sha, *, stable_album=False):
                 continue
             previous = [row(data['previous'][0], 'prev')]
             record.update(previous=previous, afterStop=previous, afterSave=previous)
-            if case == 'album':
+            if case in ('album', 'owner-first'):
                 # The second source can refresh album metadata. Only the edit may be assigned.
                 assignment = [['one', ids['edit']]]
                 repeat = len(second['assignments'])
@@ -244,7 +247,7 @@ def verify_overlap_batches(observed, worker_sha):
             sent = case['uploadsByReport']
             if (not isinstance(queue, list) or not all(type(n) is int and n >= 0 for n in queue)
                     or not isinstance(sent, list) or len(sent) != len(queue)
-                    or not all(type(n) is int and n >= 0 for n in sent) or sum(sent) != count
+                    or not all(type(n) is int and n >= 0 for n in sent) or [n for n in sent if n] != [count]
                     or not queue or queue[0] or queue[-1] or sent[0]
                     or not any(queue[:next(i for i, n in enumerate(sent) if n)])
                     or (count == 1 and queue[sent.index(1)-1] != 1)):
@@ -259,13 +262,23 @@ def verify_overlap_batches(observed, worker_sha):
                 raise ValueError(error)
             rows = [['child' if mode and first else 'pictures',
                      ('Child/' if mode and not first else '') + name, 'Child', 'id-' + name] for name in names]
+            saved = []
+            for name, (asset, rowid, stamp) in zip(names, case['checkpoints'], strict=True):
+                if (asset != 'id-' + name or type(rowid) is not int or rowid <= 0 or not isinstance(stamp, str)
+                        or not re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{7}\+00:00', stamp)):
+                    raise ValueError(error)
+                saved.append([asset, rowid, stamp])
+            if len({r[1] for r in saved}) != count:
+                raise ValueError(error)
+            assignments = [['Child', name] for name in names]
             expected['rust'].append(dict(childMode=mode, albumFirst=first, originals=count,
                                          nativeWatchSources=2, pending=queue, uploadsByReport=sent, firstFromLaunch=start,
                                          arrivalFromLaunch=arrival,
                                          uploads=[dict(name=u['name'], secondsFromArrival=t)
                                                   for u, t in zip(uploads, times)], mappings=rows,
-                                         watchAssignments=[['Child', name] for name in names],
-                                         restart=dict(uploaded=0, failed=0, pending=0, mappings=rows, posts=names)))
+                                         watchAssignments=assignments, checkpoints=saved,
+                                         restart=dict(uploaded=0, failed=0, pending=0, mappings=rows, posts=names,
+                                                      checkpoints=saved, assignments=assignments)))
     except (KeyError, IndexError, TypeError, ValueError, OverflowError) as exc:
         raise ValueError(error) from exc
     if json.dumps(observed, sort_keys=True) != json.dumps(expected, sort_keys=True):
@@ -369,13 +382,17 @@ def main():
                 continue
             try:
                 edits = runpy.run_path(str(kit/helper))
-                result[field] = edits['run'](worker, root=area)
+                options = {}
+                if field == 'mappingEdits' and portable['revision'] == BATCH_EDIT:
+                    options['cases'] = edits['BOTH_ORDERS']
+                result[field] = edits['run'](worker, root=area, **options)
             except Exception:
                 # Preserve the preceding MSI comparison even if a queue assertion fails.
                 result[field] = dict(error=traceback.format_exc()[-3000:])
         if 'upload_batch_overlap.py' in edit_scripts(portable['revision']):
             try:
-                data = subprocess.check_output([sys.executable, '-IB', kit/'upload_batch_overlap.py', worker],
+                data = subprocess.check_output([sys.executable, '-IB', kit/'upload_batch_overlap.py', worker,
+                                                '--work-root', area],
                                                cwd=area, timeout=300)
                 result['overlapBatches'] = json.loads(data)
             except Exception:
