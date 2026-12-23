@@ -152,6 +152,33 @@ covered 265 package files and the SDK comparison covered 612 files.
 The test stopped before a paired report. The failure record digest is
 `ea00a7481a24d1244300ae478bbc4183a9e4b750dd0749d938baa0156f3a0d3e`.
 
+### Independent migration and upload review
+
+The migration reviewer compared the [pre-save checks](../../rust/apps/immich-folder-watch/src/worker/editor.rs),
+[account history reader](../../rust/crates/ifw-persistence/src/account_history.rs)
+and [legacy store](../../src/ImmichFolderWatch.Core/Services/SqliteSyncStateStore.cs).
+Only a missing status table invokes the fallback to the account's
+latest successful transfer without tombstones. An existing table
+without an entry for that account yields no timestamp. An explicit
+Save normalizes the known YAML fields. The backup retains unknown
+properties that the rewritten file can omit.
+
+The reviewer found no new discrepancy in 63 schema observations,
+20 interruption cases with two restarts each, 16 GNOME trials and
+four writable return cases. Three comparisons of 320,000 historical
+rows agreed. The next insert received row ID 320001. The signed
+adapter exercises .NET libraries. Complete watcher handover, native
+Windows trials and power-loss evidence remain separate.
+
+The upload reviewer confirmed the [metadata comparison](../../README.md)
+after a successful upload. An edit with the same byte length and
+restored modification time stayed local. During a pending upload
+or with an advanced timestamp the worker transferred the edit.
+The [removal conditions](rw01-security-contract.md) require more
+than matching metadata. The private control digest is
+`fc9a61a942bfe1fede75cae4391de2e5a00d8d2e162f7ab0adc58abf0f215988`.
+The strict batch comparison used only one named album.
+
 ### Signed Flatpak handover
 
 The direct handover from the signed .NET installation passed with
@@ -228,8 +255,29 @@ seconds. The account could not register an export watch (errno 28).
 The fresh-Shell comparison passed launch, transfer, repair, removal
 and profile retention. Its SHA-256 is
 `761cccaceea14762ee78d0f594444a8586c9e1d51d1c2b3d158cfef26c5331de`.
-The [Fedora guest](../../tools/rust-qa/prototype/flatpak/menu-guest/README.md#private-x64-packages)
-checks live refresh separately.
+The [Fedora 45 guest](../../tools/rust-qa/prototype/flatpak/menu-guest/README.md#private-x64-packages)
+confirmed live menu refresh through installation, repair and removal.
+The profile remained after removal. The guest observed the live Shell
+without a visual click.
+
+The menu and [automatic login](../../tools/rust-qa/prototype/flatpak/login-guest/README.md#private-x64-packages)
+trials each recorded one upload and two original readbacks. A third
+Fedora guest logged out during an upload. The saved mapping survived
+the session change. The late arrival uploaded once in the third
+session and the repeated scan sent nothing.
+
+The separate offline Ubuntu x64 guest used 1,536 MiB. The ext4
+comparison recorded two distinct mount IDs and two initial downloads.
+The cold scan and restart had zero transfers or failures. The observer
+recorded no remote mutations, detached the loop device and removed
+the test image.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Live menu | `ab2908e7477452baece517bb75e5c6833b64b0ab6b681b53b4682fab2be6d12d` |
+| Login | `c702c433f7d6594f771fd568aeadb0f2eb3f1bee0d0df7b4d27572f45a925bb2` |
+| Logout during upload | `d1eef6c24d453a9dff21704dd0eafccf5eff6c6f0b5cb12346ef84c5a2e92315` |
+| ext4 receipt | `2f750d0360a07353f3b6523d69d06c98e8ba6ccc1c3371b30b31803eb4ec473c` |
 
 The 80 observer tests covered the private login, logout during upload,
 menu, mount and performance checks. Six additional integration tests

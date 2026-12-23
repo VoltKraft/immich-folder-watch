@@ -31,7 +31,13 @@ verified 119 reports. The installed [Xwayland comparison](rust/local-d20952e9.md
 passed all eleven limits. The first Documents remount timed out.
 Three repeats passed with the same time limit. The host menu did
 not refresh. A fresh Shell passed the same launch and repair steps.
-Keep the Fedora live menu trial separate.
+The separate [Fedora guests](rust/local-d20952e9.md#gnome-menu) passed
+live menu refresh, login and logout during upload. The offline ext4
+remount passed with two initial downloads and no repeat transfers.
+The [independent review](rust/local-d20952e9.md#independent-migration-and-upload-review)
+found no additional migration discrepancy in the Linux cases reviewed.
+Keep the same-size, same-time upload limitation and the remaining
+native and final checks open.
 The [combined corrections](rust/local-2017a1af.md#combined-correction-checks)
 passed 510 Rust tests, eight imports, a subfolder replacement,
 eight mount comparisons and 15 Save cases. Repeat the checks with
