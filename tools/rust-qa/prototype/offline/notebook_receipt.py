@@ -7,6 +7,7 @@ import re
 import runpy
 import stat
 import subprocess
+from types import SimpleNamespace
 import zipfile
 
 from candidate_project import require
@@ -37,6 +38,8 @@ WINDOWS_LOCK = '26d4acb81231a39fbe6036571dcaf0f58a4e178b1f152c9c00c74efff6b1a9d3
 WINDOWS_FEATURES = 'ab4523954bc9e00b70bd399e1c0ecc4ddb3ea2052ab1300c0121b89eec388558'
 # Seven authenticated MSVC transfers. Preserve 27 spellings including three case pairs.
 WINDOWS_IMPORTS = 'ef428f92d771f4df8e62b8da7ed70cc57b092070936d4968c4078fa858ab7ecb'
+# Local MSVC rust-lld only. The same 344 symbols use 24 exact DLL spellings at 0e273981.
+PRIVATE_LLD_IMPORTS = 'd1eb92160ef6ab30556389e8df1e002e072bf76297f0e09011dc0400987a9186'
 # Normal/build packages in the reviewed x64 profiles, including the root.
 # See job-notebook-isolation.md and notebook-recipient-e2845a6c.md.
 COMPILED = {'linux': 235, 'windows': 138}
@@ -136,6 +139,32 @@ def windows_imports(archive, binary):
 
 def runtime_review(image, imports):
     """Compare every named import in the checked MSVC image, independent of order."""
+    return _runtime_review(image, imports, WINDOWS_IMPORTS)
+
+
+def private_lld_review(image, compiler):
+    """After verify(..., modern=True), check the private native repeat, never an authenticated ZIP."""
+    target = TARGETS['windows'][0]
+    pins = runpy.run_path(str(ROOT / 'tools/rust-qa/prototype/windows_codegen.py'))
+    code = compiler.get('codegen') or {}
+    require(compiler.get('target') == target and compiler.get('executableSha256') == sha256(image).hexdigest()
+            and compiler.get('lockSha256') == WINDOWS_LOCK and compiler.get('registryReceiptSha256') == kit_fixtures.RECEIPT
+            and compiled(compiler, 'windows') == (155, 138), 'Different private Notebook compiler inputs')
+    require(code.get('rustDistributionSha256') == '8c9dabd0a03ebb9d9b8f64fc5298b22ce3c5de7c80e38a075fcc6d81a0e1e7ec'
+            and code.get('linker') == 'rust-lld.exe' and code.get('linkerSha256') == pins['LINKERS'][target]
+            and code.get('linkerFlavor') == 'lld-link' and code.get('linkFlags') == pins['LINK_FLAGS']
+            and code.get('windowsSdk') == '10.0.26100.0' and code.get('vcToolsVersion') == '14.52.37025'
+            and code.get('remappedSourceRoots') == ['/ifw/source', '/ifw/gui-vendor', '/ifw/cargo-target']
+            and code.get('debugInfo') == code.get('coffTimestamp') == code.get('debugDirectoryBytes') == 0,
+            'Different private Notebook rust-lld profile')
+    pins['inspect_pe'](image, target)
+    parser = runpy.run_path(str(ROOT / 'tools/rust-qa/windows-imports/formats.py'))
+    # Parse the same bytes whose digest was checked, without reopening the executable.
+    imports = parser['pe_imports'](SimpleNamespace(read_bytes=lambda: image), 0x8664)
+    return dict(_runtime_review(image, imports, PRIVATE_LLD_IMPORTS), profile='private-msvc-rust-lld')
+
+
+def _runtime_review(image, imports, expected):
     opt = int.from_bytes(image[60:64], 'little') + 24
     dirs = opt + 112
     require(len(image) >= opt + 240 and int.from_bytes(image[opt-4:opt-2], 'little') == 240
@@ -146,7 +175,7 @@ def runtime_review(image, imports):
             'Unexpected Notebook import descriptor count')
     table = {dll: sorted(names) for dll, names in imports.items()}
     digest = sha256(json.dumps(table, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
-    require(digest == WINDOWS_IMPORTS, 'Review changed Notebook DLLs and symbols')
+    require(digest == expected, 'Review changed Notebook DLLs and symbols')
     return dict(importsSha256=digest, directImports=sum(map(len, table.values())),
                 vcImports=len(table['VCRUNTIME140.dll']),
                 ucrtImports=sum(len(names) for dll, names in table.items() if dll.startswith('api-ms-win-crt-')),

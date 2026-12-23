@@ -183,6 +183,17 @@ the seven reports from the reader at `4dfaed02`. No program ran.
 The import table cannot identify every dynamically loaded module,
 the linked startup objects or their redistribution rights.
 
+For the [private repeat](local-0e273981.md#native-installer-exports-and-failed-notebook-comparison)
+with MSVC 14.52.37025 and the pinned Rust linker, call
+`private_lld_review(image, record)` after the compiler and source
+checks. The 24 DLL spellings retain 344 imports, including nine VC
+and 79 UCRT imports. Compared with the authenticated releases, 42
+kernel32, three user32 and two advapi32 imports differ in DLL name
+case. The new exact digest is
+`d1eb92160ef6ab30556389e8df1e002e072bf76297f0e09011dc0400987a9186`.
+Reject delayed imports. Retain the original fingerprint and reader
+for the seven downloaded pairs. Startup object rights remain unverified.
+
 **Not run** on a new private hosted pair. Before any authorized delivery
 have an independent recipient follow SOURCE.txt using only the access
 available with the program. Verify the listed digest, complete project,

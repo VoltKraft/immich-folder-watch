@@ -96,6 +96,14 @@ records before staging. Keep the [historical receipts and alternative
 builds](../../../docs/rust/candidate-source-clocks.md#read-the-original-downloads)
 separate. The MSVC target can still require the VC runtime.
 
+For a [local repeat](../../../docs/rust/notebook-downloads.md),
+verify the compiler record, then use `private_lld_review` on each
+image. Check both file manifests and executable bytes independently
+of the process exit code. Keep the original download reader unchanged.
+Cargo can include the path of a local dependency outside this workspace
+in its metadata. Record any comparison using a fixed Cargo root separately
+from the two-path check below.
+
 **Pending on Windows.** Use two clean checkouts of the same program
 commit in different short paths on the isolated Windows x64 VM. Use
 PowerShell 7, Git Bash, Python 3.13 available as `python` and `python3`,
