@@ -11,13 +11,18 @@ uploads disabled. The operator confirmed the local Server 2025 VM and
 planned Microsoft build tools for the trials. Historical grants and
 actual recipient access remain separate.
 
-The [private packages at 2953deb7](rust/candidate-artifacts.md#local-packages-at-2953deb7)
-include both portable Windows builds and the Linux x64 Flatpak.
+Exclude the [private packages at 2953deb7](rust/candidate-artifacts.md#local-packages-at-2953deb7)
+after the [failed Windows retry](rust/local-2953deb7.md#windows-transfer-with-a-lost-response).
+The third guest found two zeroed index headers with an empty WAL.
+Verify the [Windows startup flush](rust/local-2953deb7.md#windows-startup-correction)
+on fresh NTFS guests before repeating the package trials.
 The [checkpoint and .NET comparisons](rust/local-2953deb7.md#portable-and-linux-x64-checks)
-passed. The corrected [MSI source notes](rust/local-2953deb7.md#windows-preparation)
-passed a separate check on both architectures. Repeat the
-[Windows source and extraction checks](rust/local-2953deb7.md#automated-checks)
-with the regenerated inventories and the scoped Linux assertions.
+passed. Both [ext4 power loss checks](rust/local-2953deb7.md#linux-power-loss)
+passed with the old mapping intact and one new asset after retry.
+The corrected [MSI source notes](rust/local-2953deb7.md#windows-preparation)
+passed a separate check on both architectures. The
+[Windows source and extraction checks](rust/local-2953deb7.md#follow-up-at-fe02c947)
+passed with the regenerated inventories and the scoped Linux assertions.
 Keep the two Linux Digest compatibility findings open.
 
 On December 24 the [Linux startup correction](rust/local-43976a04.md#linux-startup-correction)

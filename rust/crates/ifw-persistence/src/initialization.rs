@@ -53,7 +53,6 @@ pub struct Initialization {
 /// Dropping the writer closes the connection. The independent recovery receipt stays valid.
 pub struct InitializedWriter {
     connection: Connection,
-    #[cfg(target_os = "linux")]
     wal_pair: Option<io::Result<[safe_fs::FileIdentity; 2]>>,
 }
 
@@ -61,7 +60,6 @@ impl InitializedWriter {
     fn new(connection: Connection) -> Self {
         Self {
             connection,
-            #[cfg(target_os = "linux")]
             wal_pair: None,
         }
     }
@@ -130,7 +128,6 @@ impl ProfileStorage<InitializedWriter> {
             ProfileOwnership::Leased(owner) => Some(owner.clone()),
             ProfileOwnership::External(_) => None,
         };
-        #[cfg(target_os = "linux")]
         if let Some(pair) = &self.storage.wal_pair {
             let pair = pair
                 .as_ref()
@@ -154,22 +151,40 @@ impl ProfileStorage<InitializedWriter> {
                 Ok(())
             };
             check()?;
-            // SQLite resets SHM to three bytes before rebuilding it through
-            // mmap. FULL commits need not persist the index. Opening a second
-            // data descriptor and closing it would release *all* this process's
-            // POSIX locks, including those of a reader outliving the worker.
-            owner.directory().sync_filesystem()?;
+            // SQLite rebuilds SHM through a mapping. FULL commits need not
+            // persist the index before the first external transfer.
+            #[cfg(target_os = "linux")]
+            {
+                // Closing another data descriptor would release *all* this
+                // process's POSIX locks, including those of a surviving reader.
+                owner.directory().sync_filesystem()?;
+            }
+            #[cfg(windows)]
+            {
+                let directory = owner.directory();
+                let wal = directory.open_single_link_file(WAL_NAME.as_ref())?;
+                let shm = directory.open_single_link_file(SHM_NAME.as_ref())?;
+                if &[wal.identity(), shm.identity()] != pair {
+                    return Err(io::Error::other("SQLite WAL files changed before flush"));
+                }
+                wal.sync_private_ntfs()?;
+                // Both copies of the WAL index header occupy region zero.
+                shm.sync_private_ntfs_mapping(32 * 1024)?;
+                owner.sync_ntfs_names()?;
+            }
             check()?;
         }
         self.transition(|writer| StorageWorker::start_for_profile(writer.connection, lease))
     }
 }
 
-#[cfg(target_os = "linux")]
+const WAL_NAME: &str = "sync-state.db-wal";
+const SHM_NAME: &str = "sync-state.db-shm";
+
 fn wal_identity(directory: &safe_fs::Directory) -> io::Result<[safe_fs::FileIdentity; 2]> {
     Ok([
-        directory.single_link_identity("sync-state.db-wal".as_ref())?,
-        directory.single_link_identity("sync-state.db-shm".as_ref())?,
+        directory.single_link_identity(WAL_NAME.as_ref())?,
+        directory.single_link_identity(SHM_NAME.as_ref())?,
     ])
 }
 
@@ -1092,7 +1107,6 @@ fn initialize_selected_profile(
     // SQLite keeps both files open from initialization through handoff. Bind
     // their identities here, before returning control to the caller. Report a
     // selection failure at start so the caller still gets the committed receipt.
-    #[cfg(target_os = "linux")]
     let writer = InitializedWriter {
         wal_pair: (journal != SourceJournal::Rollback
             && matches!(ownership, ProfileOwnership::Leased(_)))

@@ -69,6 +69,33 @@ class TestCampaign(unittest.TestCase):
                                   profile=dict(marker=False, backups=False, lock=False, reservation=False),
                                   sizes=dict.fromkeys(('database', 'journal', 'wal', 'shm'), 'missing')))
 
+    def test_failed_retry_classifies_only_the_registered_invoker(self):
+        def direct():
+            pass
+
+        def relay(profile, *action):
+            result = SimpleNamespace(returncode=1, stderr=json.dumps(dict(
+                error='the source journal requires separate admission (source Unchanged)',
+                other='private')))
+            assert not result.returncode
+
+        for action in ('scan', 'describe', 'private'):
+            try:
+                relay(self.root, action)
+            except AssertionError as error:
+                tb = error.__traceback__
+                self.assertEqual(bundle.failed_command(tb, self.root, [direct]), {})
+                self.assertEqual(bundle.failed_command(tb, self.root / 'other', [direct, relay]), {})
+                report = bundle.failed_command(tb, self.root, [direct, relay])
+                self.assertNotIn('private', json.dumps(report))
+                if action == 'private':
+                    self.assertEqual(report, {})
+                else:
+                    self.assertEqual(report[action]['reason'], 'journal-admission')
+                    self.assertEqual(report[action]['exit'], 1)
+            else:
+                self.fail('expected a failed command')
+
     def package(self, extra=None):
         revision = 'a' * 40
         self.archive = self.root / 'sample.zip'

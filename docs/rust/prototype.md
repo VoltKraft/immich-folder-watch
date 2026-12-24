@@ -787,13 +787,19 @@ of a WAL database on local NTFS. A transfer can succeed before the
 worker reports an error on shutdown. Check the process exit status
 as well as the transfer summary. The .NET export uses a separate copy.
 
-On Linux, a private worker starting with a WAL database flushes the
-profile filesystem before accepting work. The initial SQLite index
-uses shared memory and can otherwise be incomplete after power loss
-even with an empty WAL. The worker verifies all three file identities
-on the profile volume before and after the flush. Other write activity
-on that filesystem can delay startup or cause the flush to fail. The
-worker still refuses an existing incomplete or inconsistent index.
+A private worker starting with a WAL database flushes the initial
+SQLite index before accepting work. An interruption can otherwise
+leave an incomplete shared index even with an empty WAL. The worker
+verifies all three file identities on the profile volume before and
+after the flush. It still refuses an existing incomplete or inconsistent
+index. On Linux the flush covers the profile filesystem to preserve
+SQLite's process locks. Other writes on that filesystem can delay
+startup or cause the flush to fail. On Windows keep the private WAL
+profile on local NTFS. This requirement concerns the profile location,
+independently of any network media folders. The worker flushes the
+WAL, the first 32 KiB of the shared index and the directory.
+It follows the [Windows mapped file flush sequence](https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-flushviewoffile)
+with a separate view of the same file and leaves SQLite's handles open.
 
 A file still waiting for an `uploadNew` retry is recorded in the Rust
 profile's private queue.

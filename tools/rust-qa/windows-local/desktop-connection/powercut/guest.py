@@ -15,6 +15,7 @@ SCRIPTS = DISC / 'tools/rust-qa/prototype/shipping-handover/windows'
 BUNDLE = runpy.run_path(str(DISC / 'bundle.py'))
 POWER = runpy.run_path(str(SCRIPTS / 'powercut_guest.py'))
 TRIAL = POWER['TRIAL']
+INVOKERS = [TRIAL['invoke']]
 read, digest = BUNDLE['read'], BUNDLE['digest']
 
 
@@ -76,6 +77,7 @@ def accepted_trial(context, seed, previous):
     spec.loader.exec_module(relay)
     assert relay.PORT.count("'COM2'") == 1
     relay.PORT = relay.PORT.replace("'COM2'", "'COM3'")
+    INVOKERS.append(relay.TRIAL['invoke'])
     relay.trial(context, seed, previous)
 
 
@@ -106,11 +108,6 @@ if __name__ == '__main__':
         failure = dict(event='failure', kind=type(exc).__name__,
                        frames=[[Path(frame.filename).name, frame.lineno, frame.name]
                                for frame in traceback.extract_tb(exc.__traceback__)])
-        for frame, _ in traceback.walk_tb(exc.__traceback__):
-            if frame.f_code is TRIAL['invoke'].__code__ and frame.f_locals.get('action') == ('describe',):
-                result = frame.f_locals.get('result')
-                if result is not None and result.returncode:
-                    failure['describe'] = BUNDLE['describe_failure'](TRIAL['DEST'], result.stderr)
-                    failure['describe']['exit'] = result.returncode
+        failure.update(BUNDLE['failed_command'](exc.__traceback__, TRIAL['DEST'], INVOKERS))
         print(json.dumps(failure), flush=True)
         sys.exit(1)

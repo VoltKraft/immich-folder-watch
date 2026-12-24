@@ -94,9 +94,12 @@ python3 -IB "$tests/verify.py" "$new_evidence" "$windows_package" "$windows_rece
 
 A missing receipt, failed comparison or incomplete cleanup leaves the
 run unqualified. Retain the phase evidence for diagnosis. When the worker
-exits unsuccessfully during `describe`, the guest records the exit code,
+exits unsuccessfully during `describe` or `scan`, the guest records the exit code,
 a fixed error category, the database header mode and file sizes after
-the call. For a WAL refusal it checks the first two index headers and
+the call. The upload relay loads its own copy of the command helper.
+The guest checks both helpers and only reports commands against the
+test destination. For a WAL refusal or failed WAL scan it checks the
+first two index headers and, when the WAL header is complete,
 lets SQLite open a temporary copy of the main file and WAL without the
 shared index. It records only fixed categories and boolean comparisons.
 The original files stay closed to SQLite. The observer never forwards

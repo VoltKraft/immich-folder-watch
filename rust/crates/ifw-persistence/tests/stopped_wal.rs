@@ -8,7 +8,8 @@ use ifw_persistence::{
     config_file::{ActiveConfigFile, ConfigDirectory, ConfigFileError, PrivateProfileWriter},
     config_yaml::LegacyTextProfile,
     initialization::{
-        InitializationError, InitializationFailure, ProfileStorage, SourceJournal, SourceOutcome,
+        InitializationError, InitializationFailure, InitializedWriter, ProfileStorage,
+        SourceJournal, SourceOutcome,
     },
     recovery::{CheckpointError, verify_generation},
     worker::{StorageWorker, UtcTicks},
@@ -247,14 +248,18 @@ fn paired_wal_preserves_a_committed_account_clock_absent_from_the_main_file() {
     p.check_generation(&snapshot, &latest);
 }
 
-fn running_wal(p: &Profile, journal: SourceJournal) -> ProfileStorage<StorageWorker> {
+fn initialized_wal(p: &Profile, journal: SourceJournal) -> ProfileStorage<InitializedWriter> {
     let lease = PrivateProfileWriter::acquire(&p.profile()).unwrap();
     let (original, _) =
         ActiveConfigFile::open(lease.directory(), LegacyTextProfile::IcuUnicode15_1).unwrap();
     let (_, storage) = lease
         .initialize_storage(&original, journal, &p.backups(), 16, PROFILE_ID)
         .unwrap();
-    storage.start().unwrap()
+    storage
+}
+
+fn running_wal(p: &Profile, journal: SourceJournal) -> ProfileStorage<StorageWorker> {
+    initialized_wal(p, journal).start().unwrap()
 }
 
 #[cfg(target_os = "linux")]
@@ -266,18 +271,7 @@ fn private_start_refuses_an_aliased_or_replaced_wal_pair() {
         (SIBLINGS[2], false),
     ] {
         let p = Profile::new();
-        let lease = PrivateProfileWriter::acquire(&p.profile()).unwrap();
-        let (original, _) =
-            ActiveConfigFile::open(lease.directory(), LegacyTextProfile::IcuUnicode15_1).unwrap();
-        let (_, storage) = lease
-            .initialize_storage(
-                &original,
-                SourceJournal::QuiescentWal,
-                &p.backups(),
-                16,
-                PROFILE_ID,
-            )
-            .unwrap();
+        let storage = initialized_wal(&p, SourceJournal::QuiescentWal);
         let other = p.0.join("original");
         let source = p.profile().join(name);
         if alias {
@@ -289,6 +283,98 @@ fn private_start_refuses_an_aliased_or_replaced_wal_pair() {
         assert!(storage.start().is_err(), "{name}, alias {alias}");
         assert!(other.is_file());
         PrivateProfileWriter::acquire(&p.profile()).unwrap();
+    }
+}
+
+#[cfg(windows)]
+mod ntfs {
+    use super::*;
+
+    #[test]
+    fn private_start_requires_write_access_to_both_wal_files_for_flushing() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        for name in &SIBLINGS[2..4] {
+            let p = Profile::new();
+            let storage = initialized_wal(&p, SourceJournal::QuiescentWal);
+            let path = p.profile().join(name);
+            // SQLite already has write handles. Deny a new writable reopen
+            // without closing SQLite or trying to rename its open files.
+            let original = fs::metadata(&path).unwrap().permissions();
+            let mut denied = original.clone();
+            denied.set_readonly(true);
+            fs::set_permissions(&path, denied).unwrap();
+            let started = storage.start();
+            fs::set_permissions(&path, original).unwrap();
+            assert_eq!(started.err().unwrap().raw_os_error(), Some(5), "{name}");
+            PrivateProfileWriter::acquire(&p.profile()).unwrap();
+            verify_generation(&p.backups(), 16, PROFILE_ID).unwrap();
+        }
+        let p = Profile::new();
+        let storage = initialized_wal(&p, SourceJournal::QuiescentWal);
+        let blocker = fs::File::options()
+            .read(true)
+            .share_mode(5)
+            .custom_flags(0x02000000) // FILE_FLAG_BACKUP_SEMANTICS for the directory.
+            .open(p.profile())
+            .unwrap();
+        assert_eq!(storage.start().err().unwrap().raw_os_error(), Some(32));
+        drop(blocker);
+        PrivateProfileWriter::acquire(&p.profile()).unwrap();
+        verify_generation(&p.backups(), 16, PROFILE_ID).unwrap();
+    }
+
+    #[test]
+    fn flushing_a_live_index_preserves_sqlites_lock_and_the_original_pair() {
+        let p = Profile::new();
+        let storage = initialized_wal(&p, SourceJournal::QuiescentWal);
+        let index = p.profile().join(SIBLINGS[3]);
+        let probe = fs::File::options()
+            .read(true)
+            .write(true)
+            .open(&index)
+            .unwrap();
+        // With the transaction idle SQLite still holds a shared lock on
+        // byte 128. A separate NTFS handle cannot lock the whole file.
+        let locked = || {
+            assert!(matches!(
+                probe.try_lock(),
+                Err(fs::TryLockError::WouldBlock)
+            ))
+        };
+        locked();
+        let worker = storage.start().unwrap();
+        locked();
+        let stopped = worker.quiesce().unwrap();
+        locked();
+        for name in &SIBLINGS[2..4] {
+            let source = p.profile().join(name);
+            let error = fs::rename(&source, p.0.join(name)).unwrap_err();
+            assert!(matches!(error.raw_os_error(), Some(5 | 32)), "{error}");
+            assert!(source.is_file());
+        }
+        drop(stopped);
+        probe.try_lock().unwrap();
+    }
+
+    #[test]
+    fn a_full_size_zeroed_index_never_authorizes_a_committed_wal() {
+        let p = Profile::new();
+        p.leave_committed_wal();
+        let index = p.profile().join(SIBLINGS[3]);
+        let mut bytes = fs::read(&index).unwrap();
+        assert!(bytes.len() >= 96 && bytes[..96].iter().any(|&b| b != 0));
+        bytes.fill(0);
+        fs::write(index, bytes).unwrap();
+        let before = p.family();
+        let directory = ConfigDirectory::open(&p.profile()).unwrap();
+        let error = read_profile_clock(&directory, ACCOUNT).unwrap_err();
+        assert_eq!(error.downcast_ref(), Some(&BackupError::UnsafeJournal));
+        let error = p.admit(SourceJournal::Wal).unwrap_err();
+        assert_eq!(error.cause, InitializationFailure::UnsafeJournal);
+        assert_eq!(error.outcome, SourceOutcome::Unchanged);
+        assert!(error.backup_path.is_none());
+        assert_eq!(p.family(), before);
     }
 }
 
@@ -326,18 +412,21 @@ fn flushing_the_index_keeps_sqlites_shared_dead_man_lock_until_close() {
 }
 
 #[test]
-fn empty_wal_and_three_zero_index_bytes_still_require_inspection() {
-    let p = Profile::new();
-    fs::write(p.profile().join(SIBLINGS[2]), []).unwrap();
-    fs::write(p.profile().join(SIBLINGS[3]), [0; 3]).unwrap();
-    let before = p.family();
-    let directory = ConfigDirectory::open(&p.profile()).unwrap();
-    let err = read_profile_clock(&directory, ACCOUNT).unwrap_err();
-    assert_eq!(err.downcast_ref(), Some(&BackupError::UnsafeJournal));
-    let err = p.admit(SourceJournal::Wal).unwrap_err();
-    assert_eq!(err.cause, InitializationFailure::UnsafeJournal);
-    assert_eq!(err.outcome, SourceOutcome::Unchanged);
-    assert_eq!(p.family(), before);
+fn empty_wal_and_zero_index_headers_still_require_inspection() {
+    // Both observed interruption states, before and after extending SHM.
+    for size in [3, 32 * 1024] {
+        let p = Profile::new();
+        fs::write(p.profile().join(SIBLINGS[2]), []).unwrap();
+        fs::write(p.profile().join(SIBLINGS[3]), vec![0; size]).unwrap();
+        let before = p.family();
+        let directory = ConfigDirectory::open(&p.profile()).unwrap();
+        let err = read_profile_clock(&directory, ACCOUNT).unwrap_err();
+        assert_eq!(err.downcast_ref(), Some(&BackupError::UnsafeJournal));
+        let err = p.admit(SourceJournal::Wal).unwrap_err();
+        assert_eq!(err.cause, InitializationFailure::UnsafeJournal);
+        assert_eq!(err.outcome, SourceOutcome::Unchanged);
+        assert_eq!(p.family(), before);
+    }
 }
 
 #[test]

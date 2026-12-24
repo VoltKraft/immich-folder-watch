@@ -402,6 +402,79 @@ fn private_ntfs_flush_uses_the_held_file_and_directory_and_honors_write_sharing(
 }
 
 #[cfg(windows)]
+#[test]
+fn private_ntfs_mapping_flush_requires_write_sharing_and_never_extends_the_file() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let fixture = Synthetic::new();
+    let root = fixture.root();
+    let name = OsStr::new("sync-state.db-shm");
+    let path = fixture.0.join(name);
+    let bytes = vec![0x5a; 32_768];
+    fs::write(&path, &bytes).unwrap();
+    let held = root.open_single_link_file(name).unwrap();
+    if support::smb_fixture_name().is_some() {
+        assert!(held.sync_private_ntfs_mapping(96).is_err());
+        return;
+    }
+
+    let deny_write = File::options()
+        .read(true)
+        .share_mode(5)
+        .open(&path)
+        .unwrap();
+    assert_eq!(
+        held.sync_private_ntfs_mapping(96)
+            .unwrap_err()
+            .raw_os_error(),
+        Some(32)
+    );
+    drop(deny_write);
+    for length in [1, 96, bytes.len()] {
+        held.sync_private_ntfs_mapping(length).unwrap();
+    }
+    for length in [0, bytes.len() + 1, usize::MAX] {
+        assert!(held.sync_private_ntfs_mapping(length).is_err());
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+    }
+
+    // A leaked mapped view would prevent truncation on NTFS. Reuse the
+    // original handle to check the current length after the file shrinks.
+    let writer = File::options().write(true).open(&path).unwrap();
+    writer.set_len(95).unwrap();
+    assert!(held.sync_private_ntfs_mapping(96).is_err());
+    assert_eq!(writer.metadata().unwrap().len(), 95);
+    writer.set_len(0).unwrap();
+    assert!(held.sync_private_ntfs_mapping(1).is_err());
+    assert_eq!(writer.metadata().unwrap().len(), 0);
+}
+
+#[cfg(windows)]
+#[test]
+fn private_ntfs_mapping_flush_refuses_an_alias_and_a_byte_identical_replacement() {
+    let fixture = Synthetic::new();
+    if support::smb_fixture_name().is_some() {
+        return;
+    }
+    let root = fixture.root();
+    let name = OsStr::new("sync-state.db-shm");
+    let path = fixture.0.join(name);
+    let other = fixture.0.join("other");
+    fs::write(&path, [0x5a; 96]).unwrap();
+    let held = root.open_single_link_file(name).unwrap();
+    held.sync_private_ntfs_mapping(96).unwrap();
+
+    fs::rename(&path, &other).unwrap();
+    fs::copy(&other, &path).unwrap();
+    let replacement = root.open_single_link_file(name).unwrap();
+    assert_ne!(replacement.identity(), held.identity());
+    assert!(held.sync_private_ntfs_mapping(96).is_err());
+    replacement.sync_private_ntfs_mapping(96).unwrap();
+    fs::hard_link(&path, fixture.0.join("alias")).unwrap();
+    assert!(replacement.sync_private_ntfs_mapping(96).is_err());
+    assert_eq!(fs::read(path).unwrap(), fs::read(other).unwrap());
+}
+
+#[cfg(windows)]
 mod witnessed_replacement {
     use super::*;
     use std::os::windows::fs::OpenOptionsExt;

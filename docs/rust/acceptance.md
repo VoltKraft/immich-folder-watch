@@ -25,11 +25,14 @@ measurements, native guest trials and the release matrix remain open.
 ## Local checks at 2953deb7
 
 The [Linux x64 package](local-2953deb7.md#portable-and-linux-x64-checks)
-passed the checkpoint controls and independent readbacks. Verify
-the lost response on both native filesystems before closing RI-AC03
-or RI-AC05. The [Windows inputs](local-2953deb7.md#windows-preparation)
-passed preflight. Keep the two [hosted failures](local-2953deb7.md#automated-checks)
-and the independent recipient test open.
+passed the checkpoint controls, independent readbacks and both
+[ext4 power loss tests](local-2953deb7.md#linux-power-loss).
+Exclude the packages after the [failed NTFS retry](local-2953deb7.md#windows-transfer-with-a-lost-response)
+under RI-AC03 and RI-AC05.
+The [Windows inputs](local-2953deb7.md#windows-preparation)
+passed preflight. The [automated repeat](local-2953deb7.md#follow-up-at-fe02c947)
+recovered Windows coverage. The Linux proxy findings and independent
+recipient test remain open.
 
 ## Local checks at 43976a04
 

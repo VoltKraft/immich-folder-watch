@@ -77,6 +77,8 @@ def describe_failure(destination, stderr):
         'The .NET profile changed since handover. Reconcile its newer state before resuming the imported profile.': 'generation',
         'Quit the .NET application in all sessions and uninstall its MSI while keeping the profile.': 'admission',
         'the database journal requires inspection': 'journal',
+        'the source journal requires separate admission (source Unchanged)': 'journal-admission',
+        'SQLite initialization failed (source Unchanged)': 'initialization',
         'the SQLite database is busy': 'busy',
         'could not read the SQLite snapshot': 'snapshot',
         'invalid stored account completion time': 'clock',
@@ -114,9 +116,29 @@ def describe_failure(destination, stderr):
     files = dict(marker=marker, backups=(destination / 'backups').is_dir(),
                  lock=(active / 'writer.lock').is_file(), reservation=(active / 'settings-transactions').exists())
     result = dict(scope=scope, reason=reason, sizes=sizes, header=header, profile=files)
-    if reason == 'journal' and header == 'wal':
+    if reason in ('journal', 'journal-admission') and header == 'wal':
         result['observation'] = journal_observation(active)
     return result
+
+
+def failed_command(tb, destination, invokers):
+    """Only recognize calls through a loaded fixture, including the relay's separate module."""
+    import traceback
+
+    for frame, _ in traceback.walk_tb(tb):
+        if not any(frame.f_code is invoke.__code__ for invoke in invokers):
+            continue
+        action = frame.f_locals.get('action')
+        result = frame.f_locals.get('result')
+        if (action not in (('describe',), ('scan',)) or frame.f_locals.get('profile') != destination
+                or result is None or not result.returncode):
+            continue
+        details = describe_failure(destination, result.stderr)
+        details['exit'] = result.returncode
+        if action == ('scan',) and details['header'] == 'wal' and 'observation' not in details:
+            details['observation'] = journal_observation(destination / 'active')
+        return {action[0]: details}
+    return {}
 
 
 def digest(path):

@@ -18,6 +18,8 @@ The hosted downloads below are historical.
 
 ## Local packages at 2953deb7
 
+Exclude these packages after the [Windows retry failure](local-2953deb7.md#windows-transfer-with-a-lost-response).
+
 The [private builds](local-2953deb7.md#build-inputs) use revision
 `2953deb7d2595ba06259705adc97449c282543d2`. The Linux x64 Flatpak
 commit is `4031ec499406b74c4b517685421534884915d1aad8929683dc97f288ee5d5495`.
@@ -29,6 +31,8 @@ Keep ARM64 experimental. Distribution approval remains open.
 | Windows ARM64 ZIP | `f517a0b934bf534a1d9d533715c3b88818e62f883a373d166cfc6dde36ef0ec1` |
 | Linux x64 archive | `00e4e976c5a76686ff290090906977d65e3659eb1326c71e3b41b65fae4d1e59` |
 | Linux x64 Flatpak | `415c02e4aa53836ecde959805669360882a320a8c98084ffcb12f7bf6a411b78` |
+| Linux ARM64 archive | `09a44798eb1c0c8723bfaa1623bedd5d2c343810a45b3b9c4b998f82cbc98ad8` |
+| Linux ARM64 Flatpak | `fcc9404eb621a0f18cdec3dbb4393aa75145434b9ae67a55361de55588b21f0e` |
 
 ## Local packages at 43976a04
 

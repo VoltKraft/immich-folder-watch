@@ -162,6 +162,7 @@ unsafe extern "system" {
         low_offset: u32,
         bytes: usize,
     ) -> *mut c_void;
+    fn FlushViewOfFile(view: *const c_void, bytes: usize) -> i32;
     fn UnmapViewOfFile(view: *const c_void) -> i32;
     fn ReOpenFile(original: RawHandle, access: u32, share: u32, flags: u32) -> RawHandle;
     fn GetFinalPathNameByHandleW(file: RawHandle, name: *mut u16, capacity: u32, flags: u32)
@@ -1152,6 +1153,51 @@ impl VerifiedFile {
             return Err(denied("private settings file changed before flush"));
         }
         writable.sync_all()
+    }
+
+    /// Flush an existing prefix of a private mapped NTFS file. The caller
+    /// keeps the original mapping alive and idle throughout this operation.
+    pub fn sync_private_ntfs_mapping(&self, length: usize) -> io::Result<()> {
+        self.parent.require_local_ntfs()?;
+        let writable = reopen_pinned(&self.file, 0x80000000 | 0x40000000)?;
+        let selected = info(&writable)?;
+        selected.require(EntryKind::File)?;
+        if selected.identity != self.identity || !self.is_current_single_link()? {
+            return Err(denied("private mapping changed before flush"));
+        }
+        if length == 0 || length as u64 > writable.metadata()?.len() {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        // SAFETY: the live read/write handle backs an unnamed PAGE_READWRITE
+        // section. Zero maximum size uses the existing length without growth.
+        let mapping = unsafe {
+            CreateFileMappingW(writable.as_raw_handle(), ptr::null(), 4, 0, 0, ptr::null())
+        };
+        if mapping.is_null() {
+            return Err(io::Error::last_os_error());
+        }
+        // SAFETY: the new handle is owned here. Map only the requested
+        // prefix with FILE_MAP_WRITE and never form a Rust reference to it.
+        let mapping = unsafe { OwnedHandle::from_raw_handle(mapping) };
+        let view = unsafe { MapViewOfFile(mapping.as_raw_handle(), 2, 0, 0, length) };
+        if view.is_null() {
+            return Err(io::Error::last_os_error());
+        }
+        // SAFETY: this view spans length bytes. Release it exactly once,
+        // even on flush failure, without disturbing the caller's mapping.
+        let failure =
+            (unsafe { FlushViewOfFile(view, length) } == 0).then(io::Error::last_os_error);
+        if unsafe { UnmapViewOfFile(view) } == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        if let Some(error) = failure {
+            return Err(error);
+        }
+        writable.sync_all()?;
+        if !self.is_current_single_link()? {
+            return Err(denied("private mapping changed during flush"));
+        }
+        Ok(())
     }
 }
 

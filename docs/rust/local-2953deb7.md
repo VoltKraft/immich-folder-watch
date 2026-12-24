@@ -63,6 +63,42 @@ warning for its configuration directory. The portal test passed.
 | Mount and socket tests | `ed0b6f863e16b8ac11df41d868d8b6c6d4d1dba74ae4fe5978e62c77dfddf513` |
 | Log portal test | `d60fc2626b839f78a00425465c914fa68decce73de47e199ddb6ce8898026224` |
 
+### Follow-up at fe02c947
+
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51465124168),
+[Windows ARM64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51465113781),
+[Ubuntu](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51465113727),
+[Plasma](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51465113734)
+and [native feasibility](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51465113814)
+passed. The two [CodeQL reports](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51465124035)
+now cover all 253 files and 40 queries per target. The original source
+hashes matched. Windows reported no alerts. The two Linux MD5 alerts
+keep the workflow red.
+
+The [optional ARM64 activation](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51465113739/job/159039980371)
+reproduced the earlier limitation on the default desktop. The replay
+confirmed reactivation of the original WPF window and a zero exit
+from Rust. All three foreground samples were unavailable. The trial
+did not establish a clean shutdown of the WPF worker. Keep this
+observation separate from the build result.
+
+## Linux builds
+
+The disconnected Linux x64 repeat matched all 12 outputs and 15
+review files. Relinking reproduced the original hashes. The separate
+Microsoft import comparison passed. The experimental Linux ARM64
+build completed. The Ubuntu readback logged three diagnostics.
+The Fedora and separate Debian checks passed. There was no ARM64
+application trial on Linux.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Linux x64 repeat | `b8145d5089764d013209ba30cca1e47a388808685140140b1ec254f1187e9e47` |
+| Linux x64 relink | `f91ea305f9cac50750970bbd7b10b611d743e95aebeef8e51bfe1b1ee0686758` |
+| Import comparison | `fa303efb47caffc603750de28c2e522a8fb9f95aec9326d438a0546b3ac4f933` |
+| ARM64 service log | `4cd42e0036125c1ff22f5ef13e621ace4ad6b9139e65ef3f17962e9fc0ed463c` |
+| ARM64 strict readback | `8720eb8227dfba4c90263ce406bc7d7b7686d11e7bd19734556c70f5db345d17` |
+
 ## Portable and Linux x64 checks
 
 All 29 Python tests passed. The history reconstruction matched
@@ -78,6 +114,29 @@ comparison, bind mount refusals, recovery controls and independent
 | Checkpoint comparison manifest | `11f945b3164827124fc50858b0ecd273bb974990cd6feaca315499b5994298a0` |
 | Packaged worker | `43f5cfcee992b36ad8a89f3de05b610349149d606943312318ac4a5e299fcb86` |
 
+## Linux power loss
+
+The [isolated ext4 runs](../../tools/rust-qa/prototype/shipping-handover/powercut-linux/README.md)
+used separate guests and three boots each. In the first guest the
+host cut power 1.19 ms after import and 1.17 ms after the transfer
+acknowledgement. Both mappings survived. The next scan found two
+unchanged files and made no repeat upload.
+
+In the second guest the host interrupted the transfer 0.27 ms after
+the server accepted the body and before any response. A copy of the
+stopped database showed one old row before retry. The worker reopened
+the original profile and retried. Two complete bodies produced one
+new asset. Both files were unchanged on the following scan. There
+were no later uploads. The host replay matched on a second invocation.
+This covers the observed interruption points. It does not establish
+durability at every point during SQLite writes.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Acknowledged transfer | `7a686c99d0d0970690749f13f91edb3ab892ee5302d3280acaf24a8b1a26a004` |
+| Lost response | `fc8122a7a99a0050a21450494d4e18493957674ebe707082951a9b40f2aecbc9` |
+| Both host comparisons | `3cf5601ea956ebdd14cf4e0abf0c8f4530affd3c416597c39761110efb198750` |
+
 ## Windows preparation
 
 The new source check rejected the two outdated notes in
@@ -92,3 +151,82 @@ Native installation and execution require separate guest results.
 | Both payloads and references | `a24d7f6037128c01d85a70cbe33bac6beba52af6b1aa1cfc4f4957ba5f631658` |
 | Media preparation | `c5c3a8a69a2cf284732becf5a5bb9c021b1710b4d804ba7e4b081cb406b1fc75` |
 | Power loss preflight manifest | `dd36de30481cbbfd818d89291ae1c98c2587fd05591bee9853c2fe0a24283c53` |
+
+## Windows transfer with a lost response
+
+The first local NTFS guest reached the final boot with the previous
+mapping intact on the copy. The repeated import returned the existing
+receipt. The worker exited unsuccessfully on the first retry scan.
+The original observer captured the assertion in `import_trial.py`
+without a reason. The guest supervisor removed the scratch directory
+and encrypted disk and destroyed its key. Exclude these packages.
+
+The [extended observer](../../tools/rust-qa/windows-local/desktop-connection/powercut/README.md#evidence)
+recognizes the separate module loaded by the upload relay. It reports
+fixed categories and file metadata for a failed scan and keeps raw
+command output off the serial channel. All 20 power loss tests passed.
+
+| Private result | SHA-256 |
+| --- | --- |
+| First failure | `fb22f8f23575e31d5eac28e8abee845778cfb8de0d0bf2b0af6bb716197a02b3` |
+| First guest cleanup | `67ffc023c55a115ab5f58d833f88327287328434a4381f1b8cc9916bdc94bcc1` |
+| Extended preflight manifest | `6855c323fd55a3660fcadff7135a3f778a82c1482caaabc3dd4229e4f8bd1ac7` |
+| Second guest cleanup | `0e976d8e115b1a44164155088f03ac21fa8d5de358a502a43c96bfad7508fc77` |
+| Second comparison | `b9fadcf90339f042855d968dcd6f45faf77e7964e0a0031dfb00cb6211812fbc` |
+| Third guest cleanup | `de5c5ff66a6334681e1e5366791c1f3095ff2c4a60ad57138f6f8f2cdc81d4a7` |
+| Third failure | `fea4431cbb9bd9e369705a0424959b7d193bbd31e71484baed3fa1aa43cabee3` |
+
+The three cuts followed observation by 27.21, 31.90 and 24.64 ms.
+The disk recorded 364, 378 and 373 flushes respectively. The second
+guest passed with two requests, one new asset, one duplicate reply
+and no later uploads. The third failed at the same scan as the first.
+The worker exited with code 1 during journal admission. The observer
+found a 45,056-byte WAL-mode database, empty WAL, no rollback journal
+and a 32,768-byte SHM with both 48-byte headers zeroed. No settings
+reservation was present. The first failure has no such diagnostic.
+All three guest disks, keys and scratch directories were discarded.
+
+## Windows startup correction
+
+The private writer now binds both sidecars during initialization on
+Windows as well as Linux. Before a transfer it checks the lease, volume,
+database and both single-link file identities around the
+[initial flush](prototype.md). Windows reopens the pinned
+objects and flushes the first index region without changing its size.
+Admission still rejects the existing damaged index. Verify write
+sharing, link and identity checks, locks, both interruption points
+and a repeat of the lost response in new local guests.
+
+The change against `fe02c947` passed 827 ordinary Linux tests, four
+TLS tests, the Job Notebook mount test, the log portal test and six
+loopback comparisons. The 15 stopped WAL cases include both a
+three-byte index and a full zeroed first region with an empty WAL.
+The [separate filesystem account](local-43976a04.md#automated-checks)
+ran 78 tests. The session bus reported its previous inotify warning
+for the configuration directory during the successful portal test.
+Formatting and Clippy passed for the changed crates.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Rust patch | `60c0e8ff1f923d4fa7a3e1a528e61f6a37d337222fb4a0cdfcec31306eaf6833` |
+| Portable test log | `02f5119c63c0453ca9cbaca99d7b9c8246b96707f7eedad41fefaa223d8c9f8e` |
+| Mount and socket tests | `bebdc1fc22833b76ddaab1dad1584d39754e81b31e398651a1c74761e51dcaa8` |
+| Log portal test | `850781ed9d5a29d8c35039bb2a6fb319538bbef7ece336baff15487cae47229a` |
+
+## Additional Linux x64 results
+
+The packaged worker passed 80 cases plus recovery and mapping checks.
+The schema comparison covered 63 invocations with 42 expected refusals,
+139 database snapshots and ten independent shared index comparisons.
+The GNOME subset passed 69 distinct cases across three runs. The first
+run passed 22. With privilege elevation disabled, accessibility bus
+access succeeded for 45 further cases. The last two folder grant
+cases required the isolated mount namespace for FUSE. These checks
+apply only to the excluded packages.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Worker manifest | `3e5a7d554bccd2203f172e9f09a05cf92dd3edb132f92817674368d132a2d28c` |
+| Schema comparison | `1a0b695e17b62dfc7d7235cbd7d50dba2840f0ca3cb261e424df134beb9458f8` |
+| Stock folder grant | `6e34dc35d21cb4e7934b00a2eade734db3caad38ac6d778e5e02835981903b93` |
+| Locking folder grant | `dd8011988a9fd1e00d70e20d6b1ae541529223a0bdc368469b12977fabd61bad` |
