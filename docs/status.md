@@ -1,5 +1,26 @@
 # Project Status
 
+## Acceptance update on December 25, 2026
+
+The goal remains paused. The owner [waived the external recipient test](project.md#external-recipient-test).
+Keep the two x64 offline reconstructions and the independent technical
+reviews. Earlier requests for a separate test recipient are historical.
+
+The operator supplied a private statement for the
+[WiX 6 exemption review](rust/wix-license-07e3a7ef.md#resolving-the-operator-question).
+Check any other users or periods and actual transfers separately.
+The [Build Tools 2026 terms](rust/wix-host-rights.md#microsoft-license-downloads)
+matched the recorded SHA-256. Before another local Microsoft build,
+verify a license covering the development method and the full build,
+plus the guest's permitted use and validity. The
+[third-party dependency exception](rust/microsoft-operator-e2845a6c.md#local-compiler-media-and-build-tools-2026)
+does not cover the whole build. Historical and hosted use remain separate.
+
+On resumption check guest cleanup and the remaining Windows prerequisites
+before retrying the [interrupted MSI build](rust/local-f685f996.md#interrupted-msi-build).
+The [eight installed GNOME cases](rust/local-f685f996.md#gnome-desktop) finished
+and passed replay. No new builds or runtime trials ran during this update.
+
 ## Resumed candidate work on December 22, 2026
 
 The operator paused goal run `01a29e49-e29d-7f02-a13c-8636bebefb0d` on
@@ -20,11 +41,10 @@ the [two acknowledged Windows writes](rust/local-f685f996.md#windows-checkpoints
 and both [Linux power loss trials](rust/local-f685f996.md#linux-power-loss)
 passed. The 91 local Windows observer tests passed with PowerShell enabled.
 At the pause the native MSI build and the installed GNOME checks were
-in progress. On resumption verify both logs, independent package readback
-and guest cleanup before using the VM slot. Keep the 25 NTFS tests,
+in progress. Keep the independent package readback, 25 NTFS tests,
 the desktop batch, installed upgrades and the final notice review open.
 Keep the [open automated findings](rust/local-f685f996.md#automated-checks)
-and [operator and recipient evidence](rust/recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence)
+and [tool and transfer evidence](rust/recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence)
 separate.
 
 Exclude the [private packages at 2953deb7](rust/candidate-artifacts.md#local-packages-at-2953deb7)

@@ -6,15 +6,16 @@ Keep Microsoft tool authorization and notice comparisons separate.
 Before import [check the MSI reader prerequisites](candidate-project-receipts.md#check-the-installed-files-against-the-msi).
 Require 12 cabinet files and one embedded action from each actual
 installer. [Match the sources to Git](candidate-project-receipts.md#match-the-installer-sources-to-git)
-and retain all five local inputs for the recipient comparison.
+and retain all five local inputs for the offline comparison.
 Keep installation and source delivery checks separate.
 
-Start the Windows recipient trial by [restoring the early project ZIP](candidate-project-receipts.md#check-the-retrieved-installer-sources).
+The [external recipient trial is waived](../project.md#external-recipient-test).
+Start the Windows reconstruction by [restoring the early project ZIP](candidate-project-receipts.md#check-the-retrieved-installer-sources).
 After the build, compare the actual Microsoft, WiX and project inputs
 against that same pack and the x64 recipe.
 
 Use the [two original x64 downloads](candidate-project-receipts.md#two-download-windows-x64-reconstruction)
-for a separate recipient test. Repeat the [Notebook startup comparison](notebook-downloads.md#check-native-notebook-startup-objects)
+for the separate offline comparison. Repeat the [Notebook startup comparison](notebook-downloads.md#check-native-notebook-startup-objects)
 on the licensed Windows VM. Neither replaces the full operator import.
 
 Keep [0e273981](local-0e273981.md#incomplete-owner-inventory) and

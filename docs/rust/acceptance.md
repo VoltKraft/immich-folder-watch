@@ -8,6 +8,11 @@ This record owns the evidence matrix. A planned test, compiled artifact or exist
 C# test name does not establish a Rust/native pass. Only synthetic isolated data
 is permitted. The C# oracle is development tooling, never a candidate runtime.
 
+The [owner's December 25 decision](../project.md#external-recipient-test)
+waives the separate external recipient trial wherever earlier records
+list it as open. No such trial was performed. The x64 offline builds,
+independent technical reviews and evidence for actual transfers still apply.
+
 Five [lost edits](local-20c5c34d.md#edits-after-an-earlier-upload)
 exclude `20c5c34d` from release consideration. For the
 [checks at 107e3955](local-20c5c34d.md#checks-at-107e3955), keep the
@@ -31,7 +36,7 @@ The [ext4 trials](local-f685f996.md#linux-power-loss) also passed.
 These observations cover the measured power cuts for RI-AC03 and RI-AC05.
 The [local archives](candidate-artifacts.md#local-packages-at-f685f996)
 and [hosted comparisons](local-f685f996.md#automated-checks) still
-require separate installation, recovery and recipient evidence.
+require separate installation, recovery and licensing evidence.
 
 ## Local checks at 2953deb7
 
@@ -42,8 +47,7 @@ Exclude the packages after the [failed NTFS retry](local-2953deb7.md#windows-tra
 under RI-AC03 and RI-AC05.
 The [Windows inputs](local-2953deb7.md#windows-preparation)
 passed preflight. The [automated repeat](local-2953deb7.md#follow-up-at-fe02c947)
-recovered Windows coverage. The Linux proxy findings and independent
-recipient test remain open.
+recovered Windows coverage. The Linux proxy findings remain open.
 
 ## Local checks at 43976a04
 

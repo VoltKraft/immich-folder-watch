@@ -4,7 +4,7 @@ The [package revision](https://github.com/VoltKraft/immich-folder-watch/commit/f
 includes the [Windows startup correction](local-2953deb7.md#windows-startup-correction).
 The old Windows worker twice failed during the first scan after
 server acceptance and loss of the upload response.
-Keep these trials private. The [operator and recipient evidence](recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence)
+Keep these trials private. The [tool and transfer review](recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence)
 remains outstanding.
 
 ## Initial WAL index on NTFS
@@ -107,6 +107,14 @@ logged three diagnostics. No Linux ARM64 runtime trial was required.
 | ARM64 strict readback | `982efa8aa5b3181c2e71a9a8f4205413733f2cf5ec95c1e890bd928e8a50f7ef` |
 | Linux x64 package inputs | `222800666d995727786ae8130299731667ecf0a44dd4e4982925bc1b0b4e57fe` |
 
+### Interrupted MSI build
+
+At 05:06 CET on December 24, systemd stopped the local build service
+and killed the Windows VM during session shutdown. The last serial
+marker was `IFW stage native`. The output volume was empty. There was
+no completion receipt for the build or cleanup. Neither Windows target
+has an MSI result from this attempt.
+
 ### Offline rebuilds
 
 The independent local Windows x64 reconstruction reproduced the
@@ -114,7 +122,7 @@ portable ZIP and the original combined inventory. The Linux x64
 repeat matched all 12 outputs and 15 review files. The relink
 matched the original binaries. The separate comparison reproduced
 the expected difference in `microsoftImports`. All of these trials
-used the operator's inputs. The independent recipient trial is open.
+used the operator's inputs. The owner [waived the external trial](../project.md#external-recipient-test).
 
 | Private result | SHA-256 |
 | --- | --- |
@@ -223,6 +231,8 @@ a separate invocation. These results cover the measured points.
 
 Separate reads confirmed the 67 local cases and 31 cases with
 isolated services. The two folder grant comparisons passed.
+The eight installed local cases also passed twice through verification,
+including the replacement notification and both portal writer checks.
 The signed update observer passed 62 tests and its private
 comparison helper passed 79. The helper is restricted to testing.
 
@@ -232,3 +242,4 @@ comparison helper passed 79. The helper is restricted to testing.
 | Cases with isolated services | `cc9116675d8a82750c48d2c8dabb1d3abdd124403c926cede6cd901bfb561fd8` |
 | Stock provider | `e20b2e1eba8c226369b892b73e0be18f8082e082bf7f535cbcfe953f95062972` |
 | Locking comparison | `76fd23419e1b5a3d31abb703e676f6ec2e6c27a2c3f58cfe1457206c9e5f7318` |
+| Installed local cases | `6dd0ff21ed32f6313e16048eaf6b1b626a2ed35d111f6c4cc2596e87f6115d66` |

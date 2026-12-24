@@ -10,7 +10,7 @@
   [Directory.Build.props](../Directory.Build.props), delivers the verified MSI
   protection and WinGet metadata correction. Deployed installations remain
   separate evidence.
-- Brief revision: `IFW-BRIEF-20261212-02`.
+- Brief revision: `IFW-BRIEF-20261225-01`.
 - Rust rewrite branch: `rewrite/rust`, selected by the user on 2026-11-14 for
   all subsequent rewrite work. Planning commit `c123ce9` is preserved there;
   local `main` retains the preceding shipping baseline `19dcbaf`.
@@ -171,6 +171,18 @@ experimental in release notes and download listings.
 
 The x64 checks, shared security and licensing requirements, and publication
 boundaries remain unchanged. This decision applies only to the Rust rewrite.
+
+### External recipient test
+
+On 2026-12-25 the owner removed the independent external recipient
+test from RW-01 through RW-07. No third party needs to receive or
+rebuild a package for acceptance. This decision supersedes earlier
+requests for that trial. Record it as waived.
+
+RI-AC08 still requires offline reconstruction on both x64 platforms.
+Keep the independent technical reviews, tool and distribution rights,
+source and notice checks, and evidence of access for actual transfers.
+No new transfer or publication is authorized.
 
 ### Rust acceptance criteria
 

@@ -225,7 +225,9 @@ results above remain specific to `9694c2ee`.
 
 ## Outstanding operator and recipient evidence
 
-These checks remain **unperformed** for a new package set. The repository
+The [December 25 decision](../project.md#external-recipient-test) removed
+the external recipient trial. Step 5 retains the local reconstruction.
+Check recipient access for actual transfers under step 3. The repository
 was public on December 21, 2026. Preserve the private visibility guards in
 the [Windows](../../.github/workflows/rust-candidate-windows.yaml)
 and [Linux jobs](../../.github/workflows/rust-candidate-linux.yaml).
@@ -260,20 +262,21 @@ and [Linux jobs](../../.github/workflows/rust-candidate-linux.yaml).
    verified packs, both Notebook records, new MSI assessments and
    the same full commit for both MSI and both Flatpak builds. ARM64
    remains experimental and requires successful packages only.
-5. Have an ordinary independent recipient use their own permitted
-   accounts and tools without the producer cache. Preserve originals,
+5. Use authorized local tools in a clean environment without the
+   original build cache. Preserve originals,
    acquisition records and failed attempts. Repeat the disconnected
    [Windows rebuild](windows-project-recovery.md#rebuild-two-windows-x64-applications),
    [native WiX binding](candidate-project-receipts.md#disconnected-windows-x64-binding)
    and [Linux build and relink](linux-recipient-e2845a6c.md).
-   [Compare the five x64 files](recipient-outputs.md) against their
-   actual authenticated downloads. Rebuild the portable ZIP with the
+   [Compare the five x64 files](recipient-outputs.md) against the
+   verified originals. Rebuild the portable ZIP with the
    current starter source before comparing MSI outputs.
-   Preserve `recipient.json` and the separate source build evidence.
+   Preserve the source build evidence. Keep any existing `recipient.json`
+   with its original trial. Local checks cannot establish third-party access.
    The [historical observer](recipient-record-e2845a6c.md) pins
    `e2845a6c` and cannot certify a new revision.
-   Verify actual edits and installation, then review the recipient's
-   own logs and hashes independently. Recreate revision-bound inputs
+   Verify actual edits and installation, then independently compare
+   the logs and hashes. Recreate revision-bound inputs
    and pins before using any historical recipe.
 6. On a licensed disposable [Windows x64 VM](candidate-checks.md#current-windows-procedure)
    and [GNOME x64 Wayland account](candidate-checks.md#native-and-installed-gnome-checks)
