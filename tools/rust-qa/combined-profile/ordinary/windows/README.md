@@ -55,6 +55,12 @@ The archive contains the following evidence.
 
 ## Reproduce or update the source index
 
+At `5076c06d` both offline resolutions reproduced all 20 files and
+receipt `95d550f5ae8e4ebeed31867a132e892b9477b80fbad47799cdca977635e4b741`.
+Only the Windows adapter in safe-fs changed since `2953deb7` in the
+84 ARM64 and 83 x64 project entries and the 24 worker inputs. The
+other six selected files per target are unchanged.
+
 At `2953deb7` the [ARM64 comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51461338897)
 stopped at the project source list. Both Windows inventories include
 the Linux adapter in safe-fs. The startup flush changed that file.
