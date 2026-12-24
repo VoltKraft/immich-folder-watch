@@ -290,6 +290,12 @@ class ExtraSnapshots(unittest.TestCase):
         with patch.object(install.bootstrap, 'ISO_SHA', replay.digest(self.package)):
             self.check_in_place_media_and_replay()
 
+    def test_ntfs_start_media_and_replay(self):
+        self.assertEqual(ntfs.NTFS_EDIT, batch.candidate_pair.NTFS_EDIT)
+        self.pin, self.hashes = archive(self.package, self.receipt, ntfs.NTFS_EDIT)
+        with patch.object(install.bootstrap, 'ISO_SHA', replay.digest(self.package)):
+            self.check_in_place_media_and_replay()
+
     def test_overlap_batch_checks_originals_timing_and_restart(self):
         worker = self.hashes[ntfs.WORKER]
         data = overlap_receipt(worker)
@@ -433,7 +439,7 @@ class ExtraSnapshots(unittest.TestCase):
         with patch.object(install.runpy, 'run_path', return_value={'stage': stage}):
             inputs = self.prepare(ntfs.MODE, (kit, receipt))
         self.check_ntfs_result(inputs)
-        parent = self.pin['revision'] in (ntfs.PARENT_EDIT, ntfs.CLOSE_EDIT)
+        parent = self.pin['revision'] in (ntfs.PARENT_EDIT, ntfs.CLOSE_EDIT, ntfs.NTFS_EDIT)
         overlap = parent or self.pin['revision'] == ntfs.BATCH_EDIT
         owner = overlap or self.pin['revision'] == ntfs.INCOMPLETE_EDIT
         mapping = owner or self.pin['revision'] == ntfs.MAPPING_EDIT
@@ -511,7 +517,7 @@ class ExtraSnapshots(unittest.TestCase):
                       sha256={k: v for k, v in self.hashes.items() if k.endswith('.exe')})
         desktop = dict(fs='NTFS', label='IFWDesktop', user='ifw-ui', administrator=False, session=1,
                        explorer=1, preparationMediumAbsent=True, logonCleanup=True)
-        overlap = self.pin['revision'] in (ntfs.BATCH_EDIT, ntfs.PARENT_EDIT, ntfs.CLOSE_EDIT)
+        overlap = self.pin['revision'] in (ntfs.BATCH_EDIT, ntfs.PARENT_EDIT, ntfs.CLOSE_EDIT, ntfs.NTFS_EDIT)
         if overlap or self.pin['revision'] in (ntfs.QUEUED_EDIT, ntfs.COMMIT_EDIT, ntfs.MAPPING_EDIT, ntfs.INCOMPLETE_EDIT):
             with self.assertRaisesRegex(ValueError, 'queued uploadNew'):
                 install.validate_result(inputs, desktop, report)

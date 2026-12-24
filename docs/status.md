@@ -2,7 +2,8 @@
 
 ## Resumed candidate work on December 22, 2026
 
-Goal run `01a29e49-e29d-7f02-a13c-8636bebefb0d` continues
+The operator paused goal run `01a29e49-e29d-7f02-a13c-8636bebefb0d` on
+December 24. Its scope remains
 [M-RUST-IMPLEMENTATION-20261114](project.md#m-rust-implementation-20261114)
 through RW-07. The initial clean branch advanced by 316 commits to the
 [draft PR](https://github.com/VoltKraft/immich-folder-watch/pull/46)
@@ -11,11 +12,24 @@ uploads disabled. The operator confirmed the local Server 2025 VM and
 planned Microsoft build tools for the trials. Historical grants and
 actual recipient access remain separate.
 
+The [private builds at f685f996](rust/candidate-artifacts.md#local-packages-at-f685f996)
+include the [NTFS startup flush](rust/local-f685f996.md#initial-wal-index-on-ntfs).
+All 51 native file and WAL tests passed. Both Windows
+[lost response trials](rust/local-f685f996.md#windows-transfer-with-a-lost-response),
+the [two acknowledged Windows writes](rust/local-f685f996.md#windows-checkpoints)
+and both [Linux power loss trials](rust/local-f685f996.md#linux-power-loss)
+passed. The 91 local Windows observer tests passed with PowerShell enabled.
+At the pause the native MSI build and the installed GNOME checks were
+in progress. On resumption verify both logs, independent package readback
+and guest cleanup before using the VM slot. Keep the 25 NTFS tests,
+the desktop batch, installed upgrades and the final notice review open.
+Keep the [open automated findings](rust/local-f685f996.md#automated-checks)
+and [operator and recipient evidence](rust/recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence)
+separate.
+
 Exclude the [private packages at 2953deb7](rust/candidate-artifacts.md#local-packages-at-2953deb7)
 after the [failed Windows retry](rust/local-2953deb7.md#windows-transfer-with-a-lost-response).
 The third guest found two zeroed index headers with an empty WAL.
-Verify the [Windows startup flush](rust/local-2953deb7.md#windows-startup-correction)
-on fresh NTFS guests before repeating the package trials.
 The [checkpoint and .NET comparisons](rust/local-2953deb7.md#portable-and-linux-x64-checks)
 passed. Both [ext4 power loss checks](rust/local-2953deb7.md#linux-power-loss)
 passed with the old mapping intact and one new asset after retry.

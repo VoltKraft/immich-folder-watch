@@ -146,7 +146,8 @@ def extra_inventory(inputs, child, pin, hashes, ntfs_inputs, controls=install.RE
         incomplete = '4e667804ffbc32de17aa67f47d7191fe5771b6aa0cf0af9353aedf55e8554896'
         overlap = 'c137be880e51543ab8a94c023a975f2419c6debb1d0e041143ca359b55f0632d'
         parent = '51e66438413222df4508688b3f7dfd4afb7d914b2ac804fda0117d935038cc6c'
-        allowed = {batch.ntfs.CLOSE_EDIT: (),
+        allowed = {batch.ntfs.NTFS_EDIT: (),
+                   batch.ntfs.CLOSE_EDIT: (),
                    batch.ntfs.PARENT_EDIT: (parent,) if pin['packageSha256'] == batch.candidate_pair.PARENT_PACKAGE else (),
                    batch.ntfs.BATCH_EDIT: (overlap,),
                    batch.ntfs.INCOMPLETE_EDIT: (incomplete, overlap),

@@ -28,7 +28,7 @@ from test_ntfs_restart import evidence as restart_evidence
 REVISION = 'c' * 40
 
 
-def archive(path, targets, *, worker_kind='bin', worker_package='immich_folder_watch', **overrides):
+def archive(path, targets, *, worker_kind='bin', worker_package='immich_folder_watch', owners=None, **overrides):
     binaries = {}
     messages = []
     with ZipFile(path, 'w') as package:
@@ -38,6 +38,9 @@ def archive(path, targets, *, worker_kind='bin', worker_package='immich_folder_w
             original = 'D:\\build\\' + name
             kind = [worker_kind if target == trial.WORKER_BIN else 'lib']
             owner = worker_package if target == trial.WORKER_BIN else target
+            if target in trial.START_OWNERS:
+                kind = ['test']
+                owner = (owners or trial.START_OWNERS)[target]
             messages.append(dict(reason='compiler-artifact', profile=dict(test=True), executable=original,
                                  package_id=owner, target=dict(name=target, kind=kind)))
             binaries[name] = dict(package=owner, target=target, kind=kind, original=original,
@@ -52,9 +55,9 @@ def archive(path, targets, *, worker_kind='bin', worker_package='immich_folder_w
     return trial.digest(path)
 
 
-def synthetic_result(*, guards=False):
+def synthetic_result(*, guards=False, revision=REVISION):
     pair = {name: str(i)*64 for i, name in enumerate(install.PACKAGE_FILES) if name.endswith('.exe')}
-    inputs = dict(trial='ntfs-unlink', revision=REVISION, packageSha256='a'*64, unlinkWorkspace={'test': True},
+    inputs = dict(trial='ntfs-unlink', revision=revision, packageSha256='a'*64, unlinkWorkspace={'test': True},
                   files={'app/'+n: sha for n, sha in pair.items()})
     desktop = dict(session=2, explorer=11, fs='NTFS', label='IFWDesktop', user='ifw-ui',
                    administrator=False, preparationMediumAbsent=True, logonCleanup=True)
@@ -62,7 +65,7 @@ def synthetic_result(*, guards=False):
     if guards:
         plan = plan | trial.GUARD_TESTS
         harnesses = {}
-        for i, (target, (_, filename)) in enumerate(trial.HARNESSES.items(), 1):
+        for i, (target, (_, filename)) in enumerate(trial.harnesses(revision).items(), 1):
             inputs['files'][filename] = str(i+4)*64
             harnesses[target] = dict(name=f'{target}-original.exe', sha256=inputs['files'][filename])
         inputs['unlinkWorkspace'].update(guardTests=True, harnesses=harnesses)
@@ -104,7 +107,7 @@ def synthetic_result(*, guards=False):
         observations=[dict(pages=2, originals=1, failed=1, errors=['restored local file differs']),
                       dict(pages=3, originals=1, failed=1, errors=['local absence was not observed'])])
     albums['delayed']['settledBeforeMove'] = {'failed': 0}
-    report = dict(architecture='AMD64', standardUser=True, sourceRevision=REVISION, packageSha256=inputs['packageSha256'],
+    report = dict(architecture='AMD64', standardUser=True, sourceRevision=revision, packageSha256=inputs['packageSha256'],
                   unlinkWorkspace=inputs['unlinkWorkspace'], sha256=pair, temporaryProfilesRemoved=True,
                   tests=tests, names=names, albums=albums, errors={})
     return inputs, desktop, report
@@ -496,12 +499,43 @@ class Unlink(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'reservation test plan'):
             install.validate_result(inputs, desktop, result)
 
+    def test_ntfs_start_requires_both_integration_tests_from_their_own_packages(self):
+        revision = candidate_pair.NTFS_EDIT
+        self.assertEqual(trial.START_REVISION, revision)
+        self.assertEqual(trial.START_OWNERS, {'handles': 'safe_fs', 'stopped_wal': 'ifw_persistence'})
+        targets = [*trial.HARNESSES, 'handles', 'stopped_wal', 'ifw_persistence']
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name)/'workspace.zip'
+            sha = archive(path, targets, revision=revision)
+            receipt = trial.workspace_receipt(path, sha, revision)
+            self.assertEqual(set(receipt['harnesses']), set(targets)-{'ifw_persistence'})
+            files = {filename: receipt['harnesses'][target]['sha256']
+                     for target, (_, filename) in trial.harnesses(revision).items()}
+            inputs = dict(revision=revision, files=files, unlinkWorkspace=receipt)
+            trial.verify_workspace(path, sha, inputs)
+            for name in ('handles.exe', 'stopped_wal.exe'):
+                with self.subTest(changed=name), self.assertRaisesRegex(ValueError, 'staged workspace'):
+                    trial.verify_workspace(path, sha, dict(inputs, files={**files, name: '0'*64}))
+            for test, owner in trial.START_OWNERS.items():
+                for bad in ([t for t in targets if t != test], [t for t in targets if t != owner],
+                            [*targets, test], [*targets, owner]):
+                    sha = archive(path, bad, revision=revision)
+                    with self.subTest(targets=bad), self.assertRaises(ValueError):
+                        trial.workspace_receipt(path, sha, revision)
+                wrong = {**trial.START_OWNERS, test: 'immich_folder_watch'}
+                sha = archive(path, targets, revision=revision, owners=wrong)
+                with self.assertRaisesRegex(ValueError, 'integration test package'):
+                    trial.workspace_receipt(path, sha, revision)
+
     def test_restart_observer_is_staged_only_for_the_link_recovery_package(self):
         for revision, plan in trial.BACKUP_PLANS.items():
             with tempfile.TemporaryDirectory() as name:
                 root = Path(name)
                 path = root/'workspace.zip'
-                sha = archive(path, trial.HARNESSES, revision=revision)
+                targets = list(trial.harnesses(revision))
+                if revision == trial.START_REVISION:
+                    targets.append('ifw_persistence')
+                sha = archive(path, targets, revision=revision)
                 files = {}
                 with ExitStack() as stack:
                     if revision in trial.PEER_REVISIONS:
@@ -550,7 +584,14 @@ class Unlink(unittest.TestCase):
                             ntfs_renames = revision in trial.NTFS_RENAME_REVISIONS
                             indexed_moves = revision in trial.INDEXED_MOVE_REVISIONS
                             peer = trial.PEER_TESTS if revision in trial.PEER_REVISIONS else {}
-                            self.assertEqual(len(report['tests']), 13 + int(ntfs_renames) + int(indexed_moves) + len(peer))
+                            start = revision == trial.START_REVISION
+                            self.assertEqual(len(report['tests']), 13 + int(ntfs_renames) + int(indexed_moves)
+                                             + len(peer) + (6 if start else 0))
+                            if start:
+                                for key, (target, test) in trial.START_TESTS.items():
+                                    self.assertIn(key, report['tests'])
+                                    self.assertIn([root/(target+'.exe'), '--exact', '--nocapture', test],
+                                                  [call.args[0] for call in invoke.call_args_list])
                             for key, (_, test) in peer.items():
                                 self.assertIn(key, report['tests'])
                                 self.assertIn([root/'immich_folder_watch.exe', '--exact', '--nocapture', test],
@@ -662,8 +703,7 @@ class Unlink(unittest.TestCase):
 
     def test_first_backup_controls_and_link_recovery_require_separate_native_results(self):
         for revision, plan in trial.BACKUP_PLANS.items():
-            inputs, desktop, result = synthetic_result(guards=True)
-            inputs['revision'] = result['sourceRevision'] = revision
+            inputs, desktop, result = synthetic_result(guards=True, revision=revision)
             inputs['unlinkWorkspace'].update(indexTests=True, backupTests=list(plan))
             result['unlinkWorkspace'] = inputs['unlinkWorkspace'].copy()
             additional = trial.RENAME_CONFLICT_TESTS if revision in trial.RENAME_CONFLICT_REVISIONS else {}
@@ -673,6 +713,8 @@ class Unlink(unittest.TestCase):
                 additional = additional | trial.INDEXED_MOVE_TESTS
             if revision in trial.PEER_REVISIONS:
                 additional = additional | trial.PEER_TESTS
+            if revision == trial.START_REVISION:
+                additional = additional | trial.START_TESTS
             for key, (_, test) in (trial.INDEX_TESTS | plan | additional).items():
                 result['tests'][key] = dict(exit=0, log=f'test {test} ... ok\ntest result: ok. 1 passed; 0 failed; '
                                              '0 ignored; 0 measured; 8 filtered out;')
@@ -947,7 +989,7 @@ class Unlink(unittest.TestCase):
         self.assertIn('35097ab0763ca096a4f72f31693caed26507bf6c', trial.PEER_REVISIONS)
         self.assertIn('6860e9607a6d1a4e52ca5ead4f8699ad35b927c0', trial.PEER_REVISIONS)
         for revision in (candidate_pair.REVISION, candidate_pair.BATCH_EDIT, candidate_pair.PARENT_EDIT,
-                         candidate_pair.CLOSE_EDIT):
+                         candidate_pair.CLOSE_EDIT, candidate_pair.NTFS_EDIT):
             for group in (trial.PEER_REVISIONS, trial.ACTIVE_HISTORY_REVISIONS,
                           trial.WAL_IMPORT_REVISIONS, trial.LARGE_IMPORT_REVISIONS,
                           trial.SAVE_CHANGED_REVISIONS, trial.NTFS_RENAME_REVISIONS,

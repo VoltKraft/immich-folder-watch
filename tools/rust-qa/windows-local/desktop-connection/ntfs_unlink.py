@@ -24,6 +24,16 @@ HARNESSES = {
     'immich_folder_watch': ('lib', 'immich_folder_watch.exe'),
     WORKER_BIN: ('bin', 'worker-guard-tests.exe'),
 }
+START_REVISION = 'f685f996f37dac4c818e0c3bd62e5eeeccef16cd'
+START_OWNERS = {'handles': 'safe_fs', 'stopped_wal': 'ifw_persistence'}
+START_TESTS = {
+    'mappingLength': ('handles', 'private_ntfs_mapping_flush_requires_write_sharing_and_never_extends_the_file'),
+    'mappingAlias': ('handles', 'private_ntfs_mapping_flush_refuses_an_alias_and_a_byte_identical_replacement'),
+    'walReadonly': ('stopped_wal', 'ntfs::private_start_requires_write_access_to_both_wal_files_for_flushing'),
+    'walLive': ('stopped_wal', 'ntfs::flushing_a_live_index_preserves_sqlites_lock_and_the_original_pair'),
+    'walZero': ('stopped_wal', 'ntfs::a_full_size_zeroed_index_never_authorizes_a_committed_wal'),
+    'walEmpty': ('stopped_wal', 'empty_wal_and_zero_index_headers_still_require_inspection'),
+}
 TESTS = {
     'safe_fs': ('safe_fs', 'unlink_windows::tests::query_the_original_object_through_move_and_removal_of_both_names'),
     'immich_folder_watch': ('immich_folder_watch',
@@ -75,6 +85,7 @@ PEER_REVISIONS = {
     '44fb4fa42b348de1486359c37bc80fbe2d0d8920',
     'd20952e97b6760df008c3c2ed99d5b7e6c6dc17d',
     '43976a0479b5139ecf1fe094486fcd25fff20d47',
+    START_REVISION,
 }
 PEER_TESTS = {
     'peerRootSpelling': ('immich_folder_watch', 'upload_worker::tests::'
@@ -302,6 +313,13 @@ def stage_peer_control(job, qa, files):
         raise ValueError('Different upload peer control or observer.')
 
 
+def harnesses(revision):
+    """Keep archived DVDs on their original selection of native test programs."""
+    if revision == START_REVISION:
+        return HARNESSES | {name: ('test', name+'.exe') for name in START_OWNERS}
+    return HARNESSES
+
+
 def workspace_receipt(archive, expected, revision, job=None):
     """Verify the original compiler stream and harness bytes, optionally staging them."""
     workspace = runpy.run_path(str(HERE.parent/'workspace.py'))
@@ -319,11 +337,16 @@ def workspace_receipt(archive, expected, revision, job=None):
                 or hashlib.sha256(compiler).hexdigest() != manifest['compilerSha256']
                 or set(rows) != set(manifest['binaries'])):
             raise ValueError('The workspace compiler receipt differs from the package or compiler stream.')
-        for target, (kind, filename) in HARNESSES.items():
+        for target, (kind, filename) in harnesses(revision).items():
             names = [name for name, row in rows.items() if row['target'] == target and row['kind'] == [kind]]
             if len(names) != 1:
                 raise ValueError(f'Expected exactly one {target} {kind} test harness.')
             name, = names
+            if target in START_OWNERS:
+                owners = [r['package'] for r in rows.values()
+                          if r['target'] == START_OWNERS[target] and r['kind'] == ['lib']]
+                if owners != [rows[name]['package']]:
+                    raise ValueError(f'Unexpected integration test package for {target}.')
             entry = manifest['binaries'][name]
             if entry != dict(rows[name], sha256=entry['sha256']):
                 raise ValueError(f'Unexpected compiler target for {target}.')
@@ -347,13 +370,13 @@ def verify_workspace(archive, expected, inputs):
     receipt = workspace_receipt(archive, expected, inputs['revision'])
     if (any(inputs['unlinkWorkspace'].get(key) != value for key, value in receipt.items())
             or any(inputs['files'].get(filename) != receipt['harnesses'][target]['sha256']
-                   for target, (_, filename) in HARNESSES.items())):
+                   for target, (_, filename) in harnesses(inputs['revision']).items())):
         raise ValueError('The staged workspace differs from the original compiler archive.')
 
 
 def stage(job, qa, archive, expected, revision, files):
     receipt = workspace_receipt(archive, expected, revision, job)
-    for target, (_, filename) in HARNESSES.items():
+    for target, (_, filename) in harnesses(revision).items():
         files[filename] = receipt['harnesses'][target]['sha256']
     transfers = HERE/'ntfs_transfers.py'
     scripts = set(SCRIPTS) | set(runpy.run_path(str(transfers))['SCRIPTS'])
@@ -561,14 +584,16 @@ def verify(inputs, report):
             or report['temporaryProfilesRemoved'] is not True):
         raise ValueError('Unexpected workspace, package or temporary profile state.')
     workspace = inputs['unlinkWorkspace']
-    harnesses = workspace.get('harnesses', {})
+    staged = workspace.get('harnesses', {})
+    expected = harnesses(inputs['revision'])
     # Older trials shipped only the two library harnesses.
     tests = TESTS
-    if ('guardTests' in workspace or WORKER_BIN in harnesses or HARNESSES[WORKER_BIN][1] in inputs['files']
+    if (inputs['revision'] == START_REVISION or 'guardTests' in workspace or WORKER_BIN in staged
+            or expected[WORKER_BIN][1] in inputs['files']
             or GUARD_TESTS.keys() & report['tests'].keys()):
-        if (workspace.get('guardTests') is not True or set(harnesses) != set(HARNESSES)
-                or any(inputs['files'].get(filename) != harnesses[target]['sha256']
-                       for target, (_, filename) in HARNESSES.items())):
+        if (workspace.get('guardTests') is not True or set(staged) != set(expected)
+                or any(inputs['files'].get(filename) != staged[target]['sha256']
+                       for target, (_, filename) in expected.items())):
             raise ValueError('Incomplete or inconsistent native guard harnesses.')
         tests = TESTS | GUARD_TESTS
     if 'indexTests' in workspace or 'transferSha256' in workspace:
@@ -588,6 +613,8 @@ def verify(inputs, report):
         tests.update(INDEXED_MOVE_TESTS)
     if inputs['revision'] in PEER_REVISIONS:
         tests.update(PEER_TESTS)
+    if inputs['revision'] == START_REVISION:
+        tests.update(START_TESTS)
     if report['tests'].keys() != tests.keys():
         raise ValueError('Unexpected or incomplete native test results.')
     for key, (_, test) in tests.items():
@@ -750,8 +777,11 @@ def run_exact_tests(area, env, report):
         tests.update(INDEXED_MOVE_TESTS)
     if report.get('sourceRevision') in PEER_REVISIONS:
         tests.update(PEER_TESTS)
+    if report.get('sourceRevision') == START_REVISION:
+        tests.update(START_TESTS)
+    programs = harnesses(report.get('sourceRevision'))
     for key, (target, test) in tests.items():
-        program = HERE/HARNESSES[target][1]
+        program = HERE/programs[target][1]
         if digest(program) != report['unlinkWorkspace']['harnesses'][target]['sha256']:
             raise ValueError(f'Different executable on the guest for {target}.')
         try:

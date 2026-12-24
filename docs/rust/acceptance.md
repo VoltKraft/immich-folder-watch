@@ -22,6 +22,17 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Local checks at f685f996
+
+The [Windows handle and WAL tests](local-f685f996.md#initial-wal-index-on-ntfs),
+two [lost responses](local-f685f996.md#windows-transfer-with-a-lost-response)
+and [both checkpoints](local-f685f996.md#windows-checkpoints) passed.
+The [ext4 trials](local-f685f996.md#linux-power-loss) also passed.
+These observations cover the measured power cuts for RI-AC03 and RI-AC05.
+The [local archives](candidate-artifacts.md#local-packages-at-f685f996)
+and [hosted comparisons](local-f685f996.md#automated-checks) still
+require separate installation, recovery and recipient evidence.
+
 ## Local checks at 2953deb7
 
 The [Linux x64 package](local-2953deb7.md#portable-and-linux-x64-checks)

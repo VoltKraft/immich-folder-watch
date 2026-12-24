@@ -16,6 +16,24 @@ separate. Release requires all four packages on one revision and
 the [reconstruction and access evidence](recovery-9694c2ee.md).
 The hosted downloads below are historical.
 
+## Local packages at f685f996
+
+The [local checks](local-f685f996.md) use revision
+`f685f996f37dac4c818e0c3bd62e5eeeccef16cd`. Both ARM64 targets
+are experimental. Keep the packages private. The Flatpak commits
+are `c4a4f3b21c39db12c64bfce920f77e55be8b12f154caded93f74e1691e6fe75e`
+on x64 and `aa10ab37ba25d6e59864528967e586ae2afe61a9f965f6233fe8d4dc41d6363a`
+on ARM64.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Windows x64 ZIP | `3d39f97cbb36924881d11b6aae93a9a288579bc8c287d45d73504be7d80beebd` |
+| Windows ARM64 ZIP | `bf3b8b7513814c66062d2dddc683d562ef57e523aa6ffb7e7d894e6d8c053604` |
+| Linux x64 archive | `51bea8ce8a47a3a7f395519265cabefca9dfbbdb3b7d242fa5469e4226d2f6be` |
+| Linux x64 Flatpak | `2aafedac3b63d640f5ceb5b21103156665d2343df65f4afe7e1642d541b2a652` |
+| Linux ARM64 archive | `11cddcffa5670dbf8fa8cd1fad931bb1195213b3b132f22fad1b6804fddd8b3c` |
+| Linux ARM64 Flatpak | `e29a74c6277e224d4713624c306ef1d42f1341b7159613db38df71aaa17e4d5a` |
+
 ## Local packages at 2953deb7
 
 Exclude these packages after the [Windows retry failure](local-2953deb7.md#windows-transfer-with-a-lost-response).

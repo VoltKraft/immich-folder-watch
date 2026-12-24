@@ -242,7 +242,7 @@ class ReplayTests(unittest.TestCase):
             check(pin)
             with self.assertRaisesRegex(ValueError, 'inventory'):
                 check(dict(pin, packageSha256='0'*64))
-        for revision in (pair.STOP_CONTROL, pair.BATCH_EDIT, pair.PARENT_EDIT, pair.CLOSE_EDIT):
+        for revision in (pair.STOP_CONTROL, pair.BATCH_EDIT, pair.PARENT_EDIT, pair.CLOSE_EDIT, pair.NTFS_EDIT):
             with self.assertRaisesRegex(ValueError, 'inventory'):
                 check(dict(revision=revision, packageSha256=pair.PACKAGES[revision][0]))
         with self.assertRaisesRegex(ValueError, 'inventory'):
@@ -270,7 +270,8 @@ class ReplayTests(unittest.TestCase):
                 check(revision, package)
         files.update(observer['PARENT_SOURCES'])
         check(pair.PARENT_EDIT, pair.PARENT_PACKAGE)
-        for revision, package in ((pair.CLOSE_EDIT, pair.CLOSE_PACKAGE), (pair.PARENT_EDIT, '0'*64),
+        for revision, package in ((pair.NTFS_EDIT, pair.NTFS_PACKAGE), (pair.CLOSE_EDIT, pair.CLOSE_PACKAGE),
+                                  (pair.PARENT_EDIT, '0'*64),
                                   (pair.BATCH_EDIT, pair.BATCH_PACKAGE)):
             with self.assertRaisesRegex(ValueError, 'inventory'):
                 check(revision, package)
@@ -300,7 +301,9 @@ class ReplayTests(unittest.TestCase):
                     replay.extra_inventory(inputs, {}, pin, hashes, None)
             check(pair.PARENT_EDIT, pair.PARENT_PACKAGE, previous)
             check(pair.CLOSE_EDIT, pair.CLOSE_PACKAGE, replay.digest(install.HERE/name))
-            for revision, package in ((pair.CLOSE_EDIT, pair.CLOSE_PACKAGE), (pair.BATCH_EDIT, pair.BATCH_PACKAGE),
+            check(pair.NTFS_EDIT, pair.NTFS_PACKAGE, replay.digest(install.HERE/name))
+            for revision, package in ((pair.NTFS_EDIT, pair.NTFS_PACKAGE), (pair.CLOSE_EDIT, pair.CLOSE_PACKAGE),
+                                      (pair.BATCH_EDIT, pair.BATCH_PACKAGE),
                                       (pair.PARENT_EDIT, pair.CLOSE_PACKAGE)):
                 with self.subTest(trial=trial, revision=revision), self.assertRaisesRegex(ValueError, 'inventory'):
                     check(revision, package, previous)
