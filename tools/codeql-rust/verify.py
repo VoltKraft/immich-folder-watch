@@ -68,6 +68,7 @@ CFG_SKIPPED = {
         "apps/immich-folder-watch/src/worker/recovery/mounts.rs",
         "crates/ifw-http/src/digest_proxy.rs",
         "crates/ifw-http/src/local_time/linux.rs",
+        "crates/ifw-persistence/src/initialization/displaced_wal.rs",
         "crates/ifw-persistence/src/recovery/settings_publish.rs",
         "crates/ifw-persistence/tests/recovery_set/settings_publish.rs",
         "crates/safe-fs/src/linux.rs",

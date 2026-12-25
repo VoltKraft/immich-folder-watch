@@ -63,6 +63,7 @@ LINUX_ONLY = {
     "rust/apps/immich-folder-watch/src/worker/recovery/mounts.rs",
     "rust/crates/ifw-http/src/digest_proxy.rs",
     "rust/crates/ifw-http/src/local_time/linux.rs",
+    "rust/crates/ifw-persistence/src/initialization/displaced_wal.rs",
     "rust/crates/ifw-persistence/src/recovery/settings_publish.rs",
     "rust/crates/ifw-persistence/tests/recovery_set/settings_publish.rs",
     "rust/crates/safe-fs/src/linux.rs",
