@@ -49,6 +49,11 @@ passed after two power cuts. With a [lost upload reply](rust/local-1e7ddbf0.md#w
 the Windows peer stored only one asset across two requests. [Japanese input](rust/local-1e7ddbf0.md#japanese-input-on-windows)
 passed. The first [DPI installation](rust/local-1e7ddbf0.md#mixed-dpi-on-windows)
 timed out before the desktop. A new guest passed at 96 and 192 DPI.
+The [two-session comparison](rust/local-1e7ddbf0.md#simultaneous-windows-sessions)
+confirmed both writer refusals and four transfers through WPF return.
+The [Windows resource comparison](rust/local-1e7ddbf0.md#windows-resource-comparison)
+failed one of eleven limits. Open during a scan took 33.837 ms at p95
+against a limit of 32.077 ms. Keep the fresh repeat separate.
 On Linux, [four pending repair cases](rust/local-1e7ddbf0.md#changes-while-a-date-repair-is-pending)
 kept the local edit and uploaded it once after recovery. Two runs of
 the updated observer matched all six repair cases.

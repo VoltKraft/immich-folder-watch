@@ -1210,3 +1210,80 @@ comparison.
 | Native observation | `eeaf3c1ca649e2802f620b2a6886ee259431ec90c38cc18b7eb48fe10c0a70b1` |
 | Installation | `6c29036768454956e90d541e50530e4492bd8979762cd813e9cf43b4dd8d8a0c` |
 | Verification | `eb62b4044839373eee1e28226e7c29b84d65e736e76557a258af62cf958cfb08` |
+
+## Simultaneous Windows sessions
+
+The [two-session comparison](../../tools/rust-qa/windows-local/desktop-connection/README.md#wpf-and-rust-in-two-sessions-of-the-same-windows-account)
+used a fresh local Windows x64 guest with a console and a restricted
+loopback RDP session under the same standard account. After removal
+of the original 3.0.4 MSI, a retained copy of the running WPF program
+owned the console profile. Rust refused the competing import. The
+configuration, database and WAL matched before and after the refusal.
+
+After the guided import the Rust watcher in the other session held
+both locks. The console WPF launch reported the configuration failure
+and made no upload. The original watcher uploaded one new file,
+stopped with exit code zero and released both locks. The checkpoint
+and reinstalled WPF application retained the preceding history.
+
+| Phase | New uploads |
+| --- | ---: |
+| Initial WPF transfer | 1 |
+| Import refused | 0 |
+| Guided import and first Rust transfer | 1 |
+| Rust restart | 0 |
+| RDP watcher | 1 |
+| Checkpoint | 0 |
+| WPF return | 1 |
+| WPF restart | 0 |
+
+All four asset IDs appeared in the verified report. The host accepted
+the first observation, verified normal shutdown and cleanup and
+repeated the comparison from the saved evidence. This trial covers
+the installed 3.0.4 program and the portable Rust pair.
+
+| Private record | SHA-256 |
+| --- | --- |
+| Native observation | `938fefc43c93516033a0a8a8b66c72e4d8923ff8a1c33a05991ec1730c01f43e` |
+| Installation | `21456fca70e8056ce89587fe6687fdaab2ab3281e95199b294f7deb5019fe013` |
+| Verification | `ca63892fd18006360ba1c87f66b6e7181797801ac7ae0e874bade863250e302f` |
+
+## Windows resource comparison
+
+The first [paired comparison](../../tools/rust-qa/windows-local/desktop-connection/product_budget/README.md)
+failed the reopen limit during active scanning. The offline guest
+ran the installed 3.0.4 WPF reference first, then the ordinary
+portable Rust pair. No other VM or build ran in parallel. Each
+program completed three idle trials and three two-pass inventories
+of 100,000 synthetic files. The separate ETW controller supplied
+the traces after direct admission under the standard account was
+refused. All eleven measurements were present.
+
+| Metric | .NET 3.0.4 | Rust | Limit |
+| --- | ---: | ---: | ---: |
+| Startup (ms) | 1118.881 | 408.855 | 1342.658 |
+| Visible CPU (% of one core) | 3.423 | 0.000 | 4.424 |
+| Hidden CPU (% of one core) | 3.422 | 0.207 | 4.422 |
+| Visible working set (MiB) | 129.160 | 74.129 | 142.077 |
+| Hidden working set (MiB) | 126.758 | 71.875 | 139.434 |
+| Visible presentations per second | 0.066 | 0.000 | 0.134 |
+| Hidden presentations per second | 0.000 | 0.000 | 0.067 |
+| Idle Close, p95 (ms) | 16.453 | 11.843 | 26.454 |
+| Idle Open, p95 (ms) | 14.240 | 20.371 | 24.240 |
+| Scan Close, p95 (ms) | 36.856 | 41.777 | 46.856 |
+| Scan Open, p95 (ms) | 22.077 | **33.837** | 32.077 |
+
+Two independent reviews reproduced the scan Open measurements.
+The Rust p95 values were 33.9636, 33.8372 and 33.5029 ms. Of 305,
+292 and 308 eligible responses, 20, 24 and 19 exceeded the limit.
+The WPF values were 19.1130, 22.0767 and 30.8110 ms. The median
+Rust p95 exceeded the limit by 1.7602 ms. The observer measured
+window visibility. The scan records cannot assign this delay to a
+particular frame or timer. The guest acknowledged shutdown and the
+host removed the disk, key and scratch area. The failure stands.
+
+| First run | SHA-256 |
+| --- | --- |
+| Native observation | `268401937c3f3710c164dcb5670ca39be85148bab50082c5859509cb589cf4fd` |
+| Installation | `268df3e8859644f4fe955868006806b72116996d45144badf761805c49368be4` |
+| Result | `69e68ae77632c958b843e6da02f132b3d2a57e33d326e91877de17a3b40b0aa3` |
