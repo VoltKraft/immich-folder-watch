@@ -1,5 +1,17 @@
 # Project Status
 
+## Windows tray comparison for 1d31288e
+
+The [tray test](../tools/rust-qa/prototype/shipping-handover/windows/tray-minimized.md)
+now compares a background launch and a normal launch after closing a
+visible editor. The original window, watcher and connection check must
+survive. A third profile tests **Quit** from Explorer with a pending
+reply. The separate editor button check still runs. Ten host tests
+passed, including a PowerShell parse and the earlier one- and two-profile
+receipts. Run the new three-profile case with the ordinary Windows x64
+pair, then check fallback without a tray and device recovery separately.
+The earlier desktop reports cannot establish these new results.
+
 ## Windows editor scheduling after 1e7ddbf0
 
 The [ordinary comparison](rust/local-1e7ddbf0.md#windows-resource-comparison)

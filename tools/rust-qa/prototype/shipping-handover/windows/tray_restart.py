@@ -68,10 +68,12 @@ class RestartPeer(Peer):
         return super().accept_original(original)
 
 
-def verify(result, *, version=2):
-    """Use version=1 only to replay a restart-only receipt from the original observer."""
-    if type(version) is not int or version not in (1, 2):
+def verify(result, *, version=3):
+    """Explicit older versions replay the observations available at the time."""
+    if type(version) is not int or version not in (1, 2, 3):
         raise ValueError('Unknown tray receipt version')
+    if ('menuQuit' in result) != (version == 3):
+        raise ValueError('Unexpected or missing native Quit phase')
     ui = result['ui']
     if (ui['initialWatcher'] == ui['replacementWatcher'] or ui['restartClicks'] != 2 or not ui['savedCheckStillRunning']
             or ui['draft'] != 'edited' or ui['quitExit'] != 0 or not ui['pausedAfterCheck']
@@ -86,7 +88,7 @@ def verify(result, *, version=2):
         if any(key in result for key in ('trayVersion', 'pendingQuit', 'checkReleases')) or 'minimizedClose' in ui:
             raise ValueError('A current report cannot be replayed as a restart-only receipt')
         return
-    if result.get('trayVersion') != 2:
+    if type(result.get('trayVersion')) is not int or result['trayVersion'] != version:
         raise ValueError('Missing minimized Close and pending Quit evidence')
     close = ui['minimizedClose']
     if (ui['savedCheckStillRunning'] is not True or ui['pausedAfterCheck'] is not True
@@ -101,19 +103,49 @@ def verify(result, *, version=2):
                                                        'foreground', 'keyboardFocus'))):
         raise ValueError('The original minimized editor, draft, focus or worker did not survive Close and Open')
     pending = result['pendingQuit']
+    verify_pending(result, pending)
+    if 'secondaryOpen' in pending['ui'] or 'menuLabel' in pending['ui']:
+        raise ValueError('The editor Quit phase cannot use the tray')
+    if version == 3:
+        menu = result['menuQuit']
+        verify_pending(result, menu)
+        if menu['yamlSha256'] == pending['yamlSha256'] or menu['ui']['editorPid'] == pending['ui']['editorPid']:
+            raise ValueError('Expected another private profile and editor for native Quit')
+        verify_secondary(menu['ui'])
+
+
+def verify_secondary(ui):
+    activation = ui['secondaryOpen']
+    pids = [ui[key] for key in ('editorPid', 'checker', 'watcher', 'explorerPid')]
+    pids.extend(activation[key] for key in ('quietPid', 'secondaryPid'))
+    if (ui['menuLabel'] != 'Quit'
+            or any(type(pid) is not int or pid <= 0 for pid in pids) or len(set(pids)) != len(pids)
+            or any(type(activation[key]) is not int or activation[key] != 0 for key in ('quietExit', 'secondaryExit'))
+            or any(type(activation[key]) is not int or activation[key] <= 0
+                   for key in ('hwnd', 'reopenedHwnd', 'pid', 'hiddenWatcher', 'checker'))
+            or activation['hwnd'] != activation['reopenedHwnd'] or activation['pid'] != ui['editorPid']
+            or activation['hiddenWatcher'] != ui['watcher'] or activation['checker'] != ui['checker']
+            or activation['hiddenAfterBackground'] is not True or activation['restored'] is not True):
+        raise ValueError('Missing retained editor across background launch, ordinary launch and native Quit')
+
+
+def verify_pending(result, pending):
+    ui = result['ui']
     quit_ui = pending['ui']
     if (any(pending[key] != result[key] for key in ('sourceRevision', 'architecture', 'sha256'))
             or type(ui['sessionId']) is not int or ui['sessionId'] <= 0
             or any(row['standardUser'] is not True or not re.fullmatch('[a-f0-9]{64}', row['yamlSha256'])
                    for row in (result, pending))
             or pending['yamlSha256'] == result['yamlSha256']
-            or pending['checkReleases'] != ['PATCH'] or pending['watchStarts'] != 1 or pending['watchStops'] != 1
+            or pending['checkReleases'] != ['PATCH']
+            or any(type(pending[key]) is not int or pending[key] != 1 for key in ('watchStarts', 'watchStops'))
+            or type(quit_ui['sessionId']) is not int
             or any(pending[key] != [] for key in ('assignments', 'mappings', 'uploadedSha256'))
             or any(quit_ui[key] != ui[key] for key in ('sessionId', 'explorerPid'))
             or quit_ui['editorPid'] == ui['editorPid']
             or any(quit_ui[key] is not True for key in ('watcherStoppedBeforeRelease', 'editorWaiting', 'checkerWaiting'))
             or any(type(quit_ui[key]) is not int or quit_ui[key] != 0 for key in ('watcherExit', 'checkerExit', 'quitExit'))):
-        raise ValueError('The second editor did not drain its pending check in the original console session')
+        raise ValueError('The editor did not drain its pending check in the original console session')
     for data, roles in ((ui, ('editorPid', 'checker', 'initialWatcher', 'replacementWatcher', 'explorerPid')),
                         (quit_ui, ('editorPid', 'checker', 'watcher', 'explorerPid'))):
         pids = [data[role] for role in roles]
@@ -184,7 +216,10 @@ def trial(editor, area):
     result = observe(editor, area, 'restart')
     second = area / 'pending-quit'
     second.mkdir()
-    result.update(trayVersion=2, pendingQuit=observe(editor, second, 'pending-quit'))
+    third = area / 'menu-quit'
+    third.mkdir()
+    result.update(trayVersion=3, pendingQuit=observe(editor, second, 'pending-quit'),
+                  menuQuit=observe(editor, third, 'menu-quit'))
     verify(result)
     return result
 

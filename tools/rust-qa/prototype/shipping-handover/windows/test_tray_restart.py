@@ -29,7 +29,13 @@ def receipt():
                    watchStarts=1, watchStops=1, ui=dict(editorPid=88, explorerPid=20, sessionId=1, watcher=101,
                        checker=102, watcherStoppedBeforeRelease=True, watcherExit=0, editorWaiting=True,
                        checkerWaiting=True, checkerExit=0, quitExit=0))
-    return dict(**package, trayVersion=2, ui=ui, yamlSha256='e'*64, pendingQuit=pending,
+    menu = deepcopy(pending)
+    menu['yamlSha256'] = 'f'*64
+    menu['ui'].update(editorPid=89, watcher=103, checker=104, menuLabel='Quit',
+                      secondaryOpen=dict(hwnd=1100, reopenedHwnd=1100, pid=89, hiddenWatcher=103, checker=104,
+                                         quietPid=105, secondaryPid=106, quietExit=0, secondaryExit=0,
+                                         hiddenAfterBackground=True, restored=True))
+    return dict(**package, trayVersion=3, ui=ui, yamlSha256='e'*64, pendingQuit=pending, menuQuit=menu,
                 watchStarts=2, watchStops=2, mappings=[['next.jpg', 'after-restart-id'], ['sample.jpg', 'synthetic-photo-id']],
                 assignments=[['/api/albums/saved-id/assets', [i]] for i in ('synthetic-photo-id', 'after-restart-id')],
                 uploadedSha256=[hashlib.sha256(trial[k]).hexdigest() for k in ('PHOTO', 'SECOND_PHOTO')])
@@ -41,6 +47,15 @@ class TrayRestart(unittest.TestCase):
         verify(data)
         with self.assertRaises(ValueError):
             verify(data, version=1)
+        with self.assertRaises(ValueError):
+            verify(data, version=2)
+        del data['menuQuit']
+        with self.assertRaises(ValueError):
+            verify(data)
+        data['trayVersion'] = 2
+        verify(data, version=2)
+        with self.assertRaises(ValueError):
+            verify(data)
         del data['trayVersion'], data['ui']['minimizedClose'], data['pendingQuit'], data['checkReleases']
         verify(data, version=1)
         for kwargs in ({}, {'version': 3}, {'version': True}):
@@ -49,6 +64,41 @@ class TrayRestart(unittest.TestCase):
         data['ui']['restartClicks'] = 1
         with self.assertRaises(ValueError):
             verify(data, version=1)
+
+    def test_requires_both_launches_and_the_same_editor_and_workers(self):
+        for key, invalid in [('hwnd', 0), ('reopenedHwnd', 1200), ('pid', 88), ('hiddenWatcher', 101),
+                             ('checker', 102), ('quietPid', 106), ('secondaryPid', 89), ('quietPid', False),
+                             ('secondaryExit', 1), ('quietExit', False), ('hiddenAfterBackground', False),
+                             ('restored', 1)]:
+            data = receipt()
+            data['menuQuit']['ui']['secondaryOpen'][key] = invalid
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                verify(data)
+
+    def test_requires_native_quit_on_its_own_profile_in_the_original_session(self):
+        for key, invalid in [('menuLabel', 'Restart'), ('editorPid', 88), ('explorerPid', 21),
+                             ('sessionId', True), ('checkerWaiting', False), ('watcherExit', 1)]:
+            data = receipt()
+            data['menuQuit']['ui'][key] = invalid
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                verify(data)
+        for key, invalid in [('yamlSha256', 'd'*64), ('watchStops', True), ('checkReleases', []),
+                             ('sha256', {}), ('mappings', [['unexpected']])]:
+            data = receipt()
+            data['menuQuit'][key] = invalid
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                verify(data)
+        data = receipt()
+        data['pendingQuit'], data['menuQuit'] = data['menuQuit'], data['pendingQuit']
+        with self.assertRaises(ValueError):
+            verify(data)
+
+    @unittest.skipUnless(os.environ.get('IFW_TRAY_V2'), 'Set IFW_TRAY_V2 for an archived two-profile receipt')
+    def test_archived_minimized_close(self):
+        data = json.loads(Path(os.environ['IFW_TRAY_V2']).read_bytes())
+        verify(data, version=2)
+        with self.assertRaises(ValueError):
+            verify(data)
 
     def test_rejects_replaced_window_watcher_checker_or_draft(self):
         for key, invalid in [('hwnd', 0), ('reopenedHwnd', 1001), ('pid', 100), ('message', 'WM_QUIT'),

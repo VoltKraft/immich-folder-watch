@@ -96,9 +96,38 @@ function Test-MinimizedClose {
         restored=$true;foreground=$true;keyboardFocus=$true;draftBefore=$original;draftAfter=$restored;
         hiddenWatcher=$hiddenWatcher;reopenedWatcher=(Find-Child 'watch').Id;checker=(Find-Child 'check').Id}
 }
+function Test-SecondaryOpen {
+    $proc.Refresh()
+    $handle=$proc.MainWindowHandle
+    Assert-Retained $handle
+    if([TrayClose]::IsIconic($handle) -or -not [ProductTray]::IsWindowVisible($handle) -or
+       -not $proc.CloseMainWindow()){throw 'Could not close the ordinary visible editor'}
+    $null=Until {-not [ProductTray]::IsWindowVisible($handle)} 'the hidden ordinary editor'
+    Assert-Retained $handle
+    $profileArgs=@('--profile',('"'+$env:IFW_EDITOR_PROFILE+'"'))
+    $quiet=Start-Process -FilePath $env:IFW_EDITOR_EXE -ArgumentList ($profileArgs + '--background') -PassThru
+    if(-not $quiet.WaitForExit(10000) -or $quiet.ExitCode -ne 0){throw 'Secondary background launch failed'}
+    Start-Sleep -Milliseconds 400
+    Assert-Retained $handle
+    if([ProductTray]::IsWindowVisible($handle)){throw 'The background launch showed the editor'}
+    $second=Start-Process -FilePath $env:IFW_EDITOR_EXE -ArgumentList $profileArgs -PassThru
+    if(-not $second.WaitForExit(10000) -or $second.ExitCode -ne 0){throw 'Ordinary secondary launch failed'}
+    $null=Until {[ProductTray]::IsWindowVisible($handle) -and -not [TrayClose]::IsIconic($handle)} 'the same visible editor'
+    Assert-Retained $handle
+    $proc.Refresh()
+    if($proc.MainWindowHandle -ne $handle){throw 'Secondary activation changed the main window'}
+    return @{hwnd=$handle.ToInt64();reopenedHwnd=$proc.MainWindowHandle.ToInt64();pid=[ProductTray]::Pid($handle);
+        hiddenWatcher=$old.Id;checker=$checker.Id;quietPid=$quiet.Id;quietExit=$quiet.ExitCode;
+        secondaryPid=$second.Id;secondaryExit=$second.ExitCode;hiddenAfterBackground=$true;restored=$true}
+}
 function Test-PendingQuit {
     if($old.HasExited -or $checker.HasExited){throw 'Missing the live watcher or pending check before Quit'}
-    Press 'Quit'
+    if($env:IFW_RESTART_PHASE -ceq 'menu-quit'){
+        $activation=Test-SecondaryOpen
+        Select-Tray 3
+    }else{
+        Press 'Quit'
+    }
     if(-not $old.WaitForExit(20000) -or [NativeEditor]::ExitCode($watchHandle,0) -ne 0){
         throw 'Quit did not stop the original watcher normally'
     }
@@ -113,9 +142,14 @@ function Test-PendingQuit {
     $checkExit=[NativeEditor]::ExitCode($checkHandle,0)
     $code=[NativeEditor]::ExitCode($heldProcess,15000)
     if($checkExit -ne 0 -or $code -ne 0){throw "Check or editor failed to drain ($checkExit, $code)"}
-    return @{editorPid=$proc.Id;explorerPid=$explorer;sessionId=$session;watcher=$old.Id;checker=$checker.Id;
+    $result=@{editorPid=$proc.Id;explorerPid=$explorer;sessionId=$session;watcher=$old.Id;checker=$checker.Id;
         watcherStoppedBeforeRelease=$true;watcherExit=0;editorWaiting=$true;checkerWaiting=$true;
         checkerExit=$checkExit;quitExit=$code}
+    if($env:IFW_RESTART_PHASE -ceq 'menu-quit'){
+        $result.secondaryOpen=$activation
+        $result.menuLabel='Quit'
+    }
+    return $result
 }
 try {
     Add-Type -TypeDefinition @'
@@ -150,8 +184,8 @@ public static class TrayClose {
        $checker.SessionId -ne $session -or (Get-Process -Id $explorer).SessionId -ne $session){
         throw 'Expected the console Explorer, product, watcher and check in one active session'
     }
-    if($env:IFW_RESTART_PHASE -ceq 'pending-quit'){
-        Test-PendingQuit | ConvertTo-Json -Compress
+    if($env:IFW_RESTART_PHASE -cin 'pending-quit','menu-quit'){
+        Test-PendingQuit | ConvertTo-Json -Depth 4 -Compress
         return
     }
     Press 'Folders'

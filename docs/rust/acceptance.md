@@ -27,6 +27,14 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Windows editor follow-up at 1d31288e
+
+The [scheduling change](../status.md#windows-editor-scheduling-after-1e7ddbf0)
+passed the desktop unit tests. Verify the [new tray case](../status.md#windows-tray-comparison-for-1d31288e)
+on the same Windows x64 build as the timing comparison before using
+these results for RI-AC05 and RI-AC06. Keep the two earlier timing
+failures separate.
+
 ## Package checks at 1e7ddbf0
 
 Use the [local package record](candidate-artifacts.md#local-packages-at-1e7ddbf0).

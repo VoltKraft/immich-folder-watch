@@ -1,4 +1,4 @@
-# Close the minimized editor and quit during a saved connection check
+# Restore the Windows editor and quit during a saved connection check
 
 Use the [local Windows supervisor](../../../windows-local/desktop-connection/README.md)
 after the [VM health checks](../../../windows-local/README.md). Provide a
@@ -24,10 +24,10 @@ That comparison stages the deferred observer and records its separate
 ## What to check
 
 The [observer](tray_restart.py) uses the disposable standard account
-and two separate temporary profiles. Each editor starts with its own
+and three separate temporary profiles. Each editor starts with its own
 synthetic folder and loopback HTTP peer. The [console driver](tray_restart.ps1)
 holds the original editor, watcher and connection checker process handles.
-Both starts must use the active console and the same Explorer process.
+All three starts must use the active console and the same Explorer process.
 
 1. Change the album from **Saved** to **edited** and leave it unsaved.
    Minimize the editor and post `WM_CLOSE` only after Win32 confirms a
@@ -51,8 +51,17 @@ Both starts must use the active console and the same Explorer process.
    still running. Release the response and require both processes to
    exit successfully without another interaction. No transfer or
    configuration change is expected.
+4. In the third profile, leave the permission request pending and close
+   the visible editor without minimizing it. Require the original HWND
+   to be hidden when sampled 400 ms after a successful `--background`
+   launch. This sample cannot rule out a brief appearance in between.
+   Launch the same profile normally and check that the original HWND
+   becomes visible and is not minimized. Verify the initial watcher
+   and checker before and after the launches. Choose **Quit** from
+   Explorer's product menu. Repeat the checks in step 3 for the
+   pending reply, process exits, unchanged settings and empty history.
 
-Require `trayVersion: 2`, `ui.minimizedClose`, `pendingQuit` and the
+Require `trayVersion: 3`, `ui.minimizedClose`, `pendingQuit`, `menuQuit` and the
 original restart results. With `--consumer-build`, check the separately
 verified `jobNotebook` result. The test observes the ordinary product's
 native window transitions. It cannot identify a particular internal
@@ -68,13 +77,21 @@ by sending keyboard input or activating the editor from the observer.
 ## Verify the observer on the host
 
 The following command parses the composed PowerShell and tests the host
-checks with synthetic reports and an archived restart-only result.
-Only explicit `verify(report, version=1)` accepts the older format.
-It cannot establish either new observation.
+checks with synthetic reports and two archived results. Set
+`two_profile_report` to the earlier tray result from the local
+[22-case batch](../../../../../docs/rust/local-1e7ddbf0.md#windows-x64-desktop-observations).
+Only explicit `verify(report, version=1)` and `verify(report, version=2)`
+accept the earlier restart-only and two-profile formats respectively.
+Neither establishes the secondary launch and native Quit results.
+Use the original observer tree for complete batch replay. For the
+`1e7ddbf0` batch all ten staged tray observer files match `11642654`.
+The batch reader compares the staged file hashes before invoking
+that revision's default verifier.
 
 ~~~sh
 old=artifacts/rust/prototype/6fb3f71156456944769cf20107ff49a8e343a022/local-1213
 IFW_TEST_PWSH="$PWD/artifacts/rust/qa-powershell/7.7.0/pwsh" \
 IFW_TRAY_V1="$old/checks/win-tray-notebook-01/result.json" \
+IFW_TRAY_V2="$two_profile_report" \
   python3 -IB tools/rust-qa/prototype/shipping-handover/windows/test_tray_restart.py -v
 ~~~
