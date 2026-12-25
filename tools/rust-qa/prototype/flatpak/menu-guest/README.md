@@ -240,6 +240,11 @@ python3 -IB "$qa/run.py" --fedora-cloud --medium "$medium" --media-sha256 "$medi
 
 ### Private x64 packages
 
+For the [04b07ae3 preflight](../../../../../docs/rust/local-04b07ae3.md#gnome-restart-and-fedora-menu-inputs)
+use the command below. Verify the 15 drivers against that revision,
+including the host input digest and corresponding build receipt.
+The host test failed to register the export watch.
+
 For the [45924d7e preflight](../../../../../docs/rust/local-45924d7e.md#fedora-menu-guest-inputs)
 use its own 15 driver files and `media-09`. This is an excluded
 package. Two driver files changed since the preceding trial. The
@@ -291,7 +296,7 @@ number. Keep the same environment and arguments for the separate
 umask 077
 export IFW_MENU_PACKAGE_ROOT="${IFW_MENU_PACKAGE_ROOT:?}"
 qa=tools/rust-qa/prototype/flatpak/menu-guest
-revision=45924d7e08441ee5e244d18eb462d8bd6001cc9c
+revision=04b07ae3bc045409d0c16af98aebc5d40e0700a6
 medium=media-09
 media_sha256=d7ce72b841b99d1ded35d637d93f712e226b29144499de0b8cea6a964796e0cc
 python3 -IB "$qa/run.py" --fedora-cloud --medium "$medium" --media-sha256 "$media_sha256" \

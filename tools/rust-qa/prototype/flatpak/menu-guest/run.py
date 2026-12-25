@@ -53,13 +53,19 @@ INCOMPLETE_REVISION = "98cc6afe2fbe5bb306585a733a246aff424912af"
 BATCH_REVISION = "44fb4fa42b348de1486359c37bc80fbe2d0d8920"
 PROFILE_REVISION = "d20952e97b6760df008c3c2ed99d5b7e6c6dc17d"
 WAL_REVISION = "45924d7e08441ee5e244d18eb462d8bd6001cc9c"
+SEPARATION_REVISION = "04b07ae3bc045409d0c16af98aebc5d40e0700a6"
+CURRENT_REVISIONS = (WAL_REVISION, SEPARATION_REVISION)
 PRIVATE_REVISIONS = (LOCAL_REVISION, RECOVERY_REVISION, MAPPING_REVISION, BUSY_REVISION,
-                     INCOMPLETE_REVISION, BATCH_REVISION, PROFILE_REVISION, WAL_REVISION)
+                     INCOMPLETE_REVISION, BATCH_REVISION, PROFILE_REVISION, *CURRENT_REVISIONS)
 # The live host trial used the extended GNOME startup timeout from this revision.
 LOCAL_DRIVER = "0a77dce020dacd7389b5f6ec2570b6cfeb3e86ec"
 CURRENT_MEDIA_SHA = "d7ce72b841b99d1ded35d637d93f712e226b29144499de0b8cea6a964796e0cc"
 LOCAL_MEDIA_SHA = "1ef7a6eb98e948252ae89e63c2353bf970f47bb059f9300e53faef7a54de865e"
 PACKAGES = {
+    SEPARATION_REVISION: (
+        "ba46fdeef65debe76a582370570ad069eca91208024680a32eaf67f1d9364392",
+        "202b11be7f6b26f6540cbac5a792bbafb9bdd2abadaa47e2a8d44d3bc2c1a56c",
+    ),
     WAL_REVISION: (
         "5750c9cb6c01f948c4671de1e0a7bd4f78b46c875a9ae5501c3ba5a47217350c",
         "c403835e2f5bee44488d0386c7dc5babe84bd76fd5c1c826e07c2373f2a99b86",
@@ -159,7 +165,7 @@ prototype/first_profile_start.py prototype/gnome_named_mirror.py""".split()
 
 def driver_revision(revision):
     require(revision in PACKAGES, "Select a reviewed x64 menu package")
-    if revision == WAL_REVISION:
+    if revision in CURRENT_REVISIONS:
         return revision
     if revision in PRIVATE_REVISIONS:
         return LOCAL_DRIVER
@@ -255,7 +261,7 @@ def verify_desktop(directory, medium):
 
 def verify_inputs(media_hash, consume=None, *, revision=REVISION, medium_name=MEDIA.name):
     if revision in PRIVATE_REVISIONS or medium_name in PRIVATE_MEDIA:
-        expected = ((CURRENT_MEDIUM, CURRENT_MEDIA_SHA) if revision == WAL_REVISION
+        expected = ((CURRENT_MEDIUM, CURRENT_MEDIA_SHA) if revision in CURRENT_REVISIONS
                     else (PRIVATE_MEDIUM, LOCAL_MEDIA_SHA))
         require(revision in PRIVATE_REVISIONS and (medium_name, media_hash) == expected,
                 "Select the reviewed private desktop medium and application together")

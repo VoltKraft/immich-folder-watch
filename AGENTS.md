@@ -417,7 +417,8 @@ For [the local x64 package](tools/rust-qa/prototype/flatpak/menu-guest/README.md
 verify the selected revision’s Fedora medium, host input record and
 matching observer revision before starting the guest. Keep the
 excluded control in its own private directory. Compare the 15 drivers
-at `45924d7e` with that tree and use `media-09` for its preflight.
+at `04b07ae3` and `45924d7e` with their respective trees. Use
+`media-09` with the corresponding package and host report.
 Keep the earlier private packages paired with `media-08`.
 For [Flatpak login on Fedora](tools/rust-qa/prototype/flatpak/login-guest/README.md),
 verify the signed runtime exports and selected bundle before boot.

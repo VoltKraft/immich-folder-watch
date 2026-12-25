@@ -8,9 +8,10 @@ passed 19 stop and restart cases with one upload each, including
 All six recovery copies matched the sealed data. Keep the two [Windows
 portable packages](rust/local-04b07ae3.md#windows-portable-packages)
 and MSI input checks separate from native installer acceptance.
-The [local CodeQL correction](rust/local-04b07ae3.md#codeql-coverage)
-and [private portal test](rust/local-04b07ae3.md#local-portable-tests)
-have their own controls.
+The [Windows CodeQL repeat](rust/local-04b07ae3.md#repeat-codeql-scan-at-fcdb686f)
+passed. The [GNOME tray](rust/local-04b07ae3.md#gnome-restart-and-fedora-menu-inputs)
+refused an unsafe restart. The host menu watch failed with error 28.
+Check live refresh on the isolated Fedora guest.
 
 Continue the offline rebuilds and native x64 checks. The two
 [Linux Digest findings](rust/acceptance.md#linux-digest-proxy-findings),

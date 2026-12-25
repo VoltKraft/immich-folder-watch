@@ -48,6 +48,22 @@ missing Windows database source comparison or query inventory.
 | Linux SARIF | `20cea4a87bb3a1fcb31d1d97c956e559e9065a46c09044b4e8e6c41767126492` |
 | Windows SARIF | `dd1b159012fe105872c9a78377d929d117cc0fdb4442596f263854708da8cf8a` |
 
+### Repeat CodeQL scan at fcdb686f
+
+The [repeat](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51716822751)
+passed on Windows. The [CI checks](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51716822801)
+also passed. Both CodeQL archives matched their service digests,
+the Rust and YAML trees, all 254 file hashes and extraction paths,
+40 queries and 20 security rules. The Windows report had no findings.
+The Linux job failed on the same two lines in `digest_proxy.rs`.
+This scan covers the revised observer and test tree. Keep the
+earlier partial Windows report with the package revision.
+
+| Repeat SARIF | SHA-256 |
+| --- | --- |
+| Windows | `6663f82a8dfdf0feeb39d3b41579b11f969bb991bada706e5d289e0809bdc83e` |
+| Linux | `40825f374551e2d97db5090427724b8957b837991303fadd8a62b47469e908c1` |
+
 ## Local portable tests
 
 The [offline checks](codex-cloud.md#portable-regression-tests) ran on
@@ -222,3 +238,29 @@ and 22 held-upload tests passed.
 | Ordinary | `e86b056ca5883d2daa88406a395137f8d595d221d4b07ca31d7a0f64f4a439d3` |
 | Held upload | `686c49920864a477d3500a753c92d7792615986e9d0fb8553d9e9d163ccd4947` |
 | Runtime record | `4c749c8ccb76b941edf1a6ca440be45e0fa87eee83556b611a44b7bc12cedfbb` |
+
+## GNOME restart and Fedora menu inputs
+
+The [tray test](../../tools/rust-qa/prototype/README.md#sqlite-files-at-watcher-shutdown)
+refused a queued restart after a failed close. It counted one
+watcher start, one stop and one upload. After restoring the
+originals the next scan found one unchanged file. Both program
+hashes matched the selected Flatpak pair.
+
+The host menu test failed with watch error 28 and exit code 1.
+The [guest preflight](../../tools/rust-qa/prototype/flatpak/menu-guest/README.md#private-x64-packages)
+checked the live inputs and the 15 drivers at the product revision.
+All 32 host tests passed. The signed Fedora Cloud base matched.
+The strict comparison covered 46,067 entries in `media-09`.
+The seed inventory has 27 entries. The preflight left `verified`
+false. Live menu refresh in the guest is still open.
+
+| Check | SHA-256 |
+| --- | --- |
+| Tray result | `158e4dfdfd14f89aa77c4b83c91ec8f9cdaf872c4ff4890ab52e2110c9470cdb` |
+| Tray verification | `f455142f6d3af05086cbd9b4d703c36f80d36415fffbd948e25b2299f864688e` |
+| Host menu result | `0df6ddc8219ba163bda9d9d2e00e84b1cbbfda5626997f43ca8bbb6d851fb0be` |
+| Host menu review | `2828d0c27fccf84a2e8358a1f10f03aa601263397b99343a2e58cbe140936296` |
+| Menu inputs | `ba46fdeef65debe76a582370570ad069eca91208024680a32eaf67f1d9364392` |
+| Seed inventory | `165fdc8ae8e9895be11d03081fa1f4497b27edbd373cea3230c121ec506caf2f` |
+| Menu preflight | `4f29b1558bc72b28721194acf51ad66eab804b0bbc2a1f15530edb57d1cf54ff` |

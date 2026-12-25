@@ -4325,6 +4325,10 @@ original report is
 
 #### Linux Digest proxy findings
 
+The [fcdb686f scan](local-04b07ae3.md#repeat-codeql-scan-at-fcdb686f)
+verified all 254 file hashes on both targets. Windows passed
+after the coverage correction. Linux still reported both findings.
+
 At [04b07ae3](local-04b07ae3.md#codeql-coverage) both findings
 remain open. The separate Windows coverage failure stopped the
 reader before it produced a summary. Recheck both targets with
