@@ -30,8 +30,11 @@ and [fresh Windows desktop inputs](rust/local-1e7ddbf0.md#fresh-windows-desktop-
 are ready. The [22 Windows cases](rust/local-1e7ddbf0.md#windows-desktop-inputs)
 passed the initial preflight. The [earlier run](rust/local-089b679d.md#interrupted-batch)
 stopped after eleven results. The [new NVDA check](rust/local-1e7ddbf0.md#screen-reader-input)
-now runs before provisioning. Complete the x64 desktop suites, writable handovers
-and Windows reconstruction. Both MSI builds, rights review, hosted
+now runs before provisioning. The [Windows portable rebuild](rust/local-1e7ddbf0.md#offline-windows-x64-reconstruction)
+matched all eleven ZIP entries. Two reads confirmed the [119 GNOME cases](rust/local-1e7ddbf0.md#gnome-x64-desktop-results).
+The [four notice archives](rust/local-1e7ddbf0.md#four-portable-notice-inventories)
+matched 7,159 original texts. Finish NTFS, Windows desktop tests,
+Fedora login, writable handovers and measurements. Both MSI builds, rights review, hosted
 checks, CodeQL findings and independent reviews remain open.
 No release candidate yet.
 

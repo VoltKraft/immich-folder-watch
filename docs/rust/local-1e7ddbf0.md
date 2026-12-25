@@ -655,3 +655,82 @@ NVDA 2026.3.1 file with SHA-256
 `6f80a5b0ca720a7d0d314b5be212f37388bbe81a1107ac3298c1821a1cd3f052`.
 Keep the input out of Git and check it in the observer checkout used
 for replay. No native speech result follows from this comparison.
+
+## Offline Windows x64 reconstruction
+
+The separate [Windows rebuild](../../tools/rust-qa/prototype/offline/windows/README.md#rebuild-the-llvm-mingw-applications-and-native-starter)
+checked 504 local inputs and six shell recipes. The private Linux
+build used an isolated workspace with no producer build tree.
+The portable ZIP, portable report, notice ZIP, SPDX document and
+notice inventory matched the originals. The comparison found no
+differences in eleven ZIP entries, 1,649 notice entries, two
+application links or four compiler files. The original and rebuilt
+inventory reports have identical bytes.
+
+These results cover a local cross-build of the portable package.
+The [MSI checks](#installer-preparation), public recovery and
+actual source access remain separate. The [22 Windows cases](#windows-desktop-inputs)
+passed preflight again after the NVDA check was added.
+
+| Record | SHA-256 |
+| --- | --- |
+| Prepared inputs | `0d4db5b3ee9be0d3dc5c12a5bb033ca0d3bbef042300bbb4f1200fe6aa0807e5` |
+| Original and rebuilt inventory | `d979624859383c5df92a7d8f7f82039c123961ed26128025e7e9373c84d32f7c` |
+| Comparison | `ade9d6f002fbb6504783cb764300516d4bd36fbea06833496b63048af1d946ee` |
+| Verified results | `01ca5cce6fedfd1d81d37ab588bd70aa61d3e0481dab21a82bf8ed0af4e6d1dd` |
+
+## GNOME x64 desktop results
+
+Two reads verified the same 119 cases against the packaged editor,
+worker and Flatpak. The controller completed seven groups. The
+container cases used eleven Compose projects. Keep the two separate
+[tray and menu checks](#gnome-tray-and-menu) outside the count.
+
+| Group | Cases |
+| --- | ---: |
+| Local desktop | 67 |
+| Stock portal grant | 1 |
+| Locking portal grant | 1 |
+| Container integration | 31 |
+| Installed application | 8 |
+| Desktop services | 8 |
+| Signed updates and retired portal | 3 |
+
+The installed checks included the second notification after the
+five-minute interval and both writer cases. The service tests included
+history and interrupted transfers. The last three cases checked
+the direct and installed updates and retired portal. The verification
+report has SHA-256
+`1437095bba506282cd81393f92b54aed7e02490e01f9e0f2cf417ad11c20e235`.
+The [Fedora login](#fedora-guest-preparation), writable desktop
+handovers and [resource measurements](#linux-x64-resource-comparison-inputs)
+need separate reports.
+
+## Four portable notice inventories
+
+The readers matched 40 inputs and verified 218 result files. Across
+the four archives the comparison matched 7,159 original texts with
+the preceding selection. The generated notice, manifest and SPDX
+metadata were checked separately. The source review covered 2,016
+files and 2,768 ranges. The compiler comparison covered 15,619 files
+and eight roles. Keep the 39 duplicate warnings across 14 names with
+their parent requirements.
+
+| Archive | Cargo entries | Original texts | SPDX packages | NOASSERTION |
+| --- | ---: | ---: | ---: | ---: |
+| Linux x64 | 343 | 1,937 | 457 | 271 |
+| Linux ARM64 | 342 | 1,934 | 456 | 270 |
+| Windows x64 | 258 | 1,646 | 309 | 234 |
+| Windows ARM64 | 257 | 1,642 | 306 | 231 |
+
+Counts are per archive. The 269 Cargo records in the source worksheet
+and the 1,006 NOASSERTION entries require comparison with the
+[separate decisions](cargo-license-decisions.md). Byte matches,
+the x64 links and the three import comparisons alone cannot close
+license or distribution questions. No MSI was reviewed here.
+
+| Record | SHA-256 |
+| --- | --- |
+| Input selection | `a9c63c8a53c5ebba441ab959f0ae48d5a617c55b3a51dcb22ab1f5a9160119b9` |
+| Inventory report | `19e771b592fc94983d4d44a98a69d9e29a11cc90779fa4b42e1051eb5ba0be9d` |
+| Verified results | `c031138c9875b4b10523904b930ab7f6b7e26cbbc520ac41ba513b249546b6ed` |
