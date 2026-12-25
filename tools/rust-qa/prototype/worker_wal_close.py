@@ -1,4 +1,4 @@
-"""Verify ordinary and checkpoint shutdown against a displaced SQLite sidecar on Linux."""
+"""Verify worker startup and shutdown with displaced SQLite sidecars on Linux."""
 import argparse
 from contextlib import closing
 import hashlib
@@ -6,6 +6,7 @@ from http.server import ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import signal
 import sqlite3
 import struct
 import subprocess
@@ -58,7 +59,50 @@ def stop_with_reader(process, database, index, move):
         return output
 
 
-def trial(worker, folder, peer, checkpoint, suffix, replacement, first=None, busy=False):
+def interrupted_backup(args, env, folder, database, backups, clock, peer, call):
+    files = [database.with_name(f"{database.name}-{suffix}") for suffix in ("wal", "shm")]
+    marker = database.parent / "interrupted-wal.v1"
+    assert files[0].stat().st_size > 32 and files[1].is_file() and not marker.exists()
+    before = set(backups.iterdir())
+    with subprocess.Popen([*args, "scan"], env=env, text=True, stdin=subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE) as scan:
+        try:
+            deadline = time.monotonic() + 10
+            while not any((path / "snapshot.partial").is_file() for path in set(backups.iterdir()) - before):
+                assert time.monotonic() < deadline and scan.poll() is None, "Missed startup backup"
+            scan.send_signal(signal.SIGSTOP)
+            assert os.WIFSTOPPED(os.waitpid(scan.pid, os.WUNTRACED)[1])
+            created, = set(backups.iterdir()) - before
+            assert (created / "snapshot.partial").is_file(), "Missed the partial snapshot"
+            assert not (created / "snapshot.db").exists(), "Snapshot already published"
+            for path in files:
+                path.rename(folder / path.name)
+            scan.send_signal(signal.SIGCONT)
+            stdout, stderr = scan.communicate(timeout=20)
+        finally:
+            if scan.poll() is None:
+                scan.kill()
+    assert scan.returncode == 1 and not stdout and KEY not in stderr
+    assert "storage startup failed" in json.loads(stderr)["error"]
+    assert marker.is_file(), "Startup left no recovery marker"
+    receipt = marker.read_bytes()
+    assert receipt
+    call("describe", refused=True)
+    assert marker.read_bytes() == receipt and peer.uploads == [PHOTO]
+    for path in files:
+        assert not path.exists()
+        (folder / path.name).rename(path)
+    restored, = call("describe")
+    assert restored["lastSuccessfulSync"] == clock and marker.read_bytes() == receipt
+    report, checkpoint = call("scan", "--checkpoint")
+    assert report["unchanged"] == 1 and not any(report[k] for k in ("uploaded", "downloaded", "failed", "pending"))
+    assert checkpoint["checkpoint"] and not marker.exists() and peer.uploads == [PHOTO]
+    return dict(partialSnapshot=True, unpublished=True, startupExit=scan.returncode, refusedRead=True,
+                restoredClock=True, cleanRetry=True, uploads=len(peer.uploads))
+
+
+def trial(worker, folder, peer, checkpoint=False, suffix="wal", replacement="absent", first=None,
+          busy=False, *, startup=False):
     profile, media = folder / "profile", folder / "media"
     media.mkdir()
     peer.uploads = []
@@ -115,6 +159,12 @@ def trial(worker, folder, peer, checkpoint, suffix, replacement, first=None, bus
             assert report["uploaded"] == 1 and peer.uploads == [PHOTO]
             clock = report["lastSuccessfulSync"]
             assert clock
+            if startup:
+                process.kill()
+                process.communicate(timeout=10)
+                assert process.returncode == -signal.SIGKILL
+                deadline.cancel()
+                return interrupted_backup(args, env, folder, database, backups, clock, peer, call)
             before = set(backups.iterdir())
             index = database.with_name(f"{database.name}-shm")
 
@@ -206,6 +256,25 @@ def trial(worker, folder, peer, checkpoint, suffix, replacement, first=None, bus
     return dict(case, restoredClock=True, cleanRetry=True, uploads=len(peer.uploads))
 
 
+def shutdown_cases(worker, peer, args):
+    cases = []
+    for checkpoint in (False, True):
+        for suffix in ("wal", "shm"):
+            for replacement in ("absent", "identical", "unrelated"):
+                with tempfile.TemporaryDirectory(prefix="ifw-close-") as folder:
+                    cases.append(trial(worker, Path(folder), peer, checkpoint, suffix, replacement))
+        if args.separated_pair:
+            for first in ("describe", "scan"):
+                with tempfile.TemporaryDirectory(prefix="ifw-pair-") as folder:
+                    cases.append(trial(worker, Path(folder), peer, checkpoint, "wal", "absent", first))
+    if args.busy_checkpoint:
+        for first in (None, "describe", "scan"):
+            with tempfile.TemporaryDirectory(prefix="ifw-busy-") as folder:
+                mode = "absent" if first else "intact"
+                cases.append(trial(worker, Path(folder), peer, True, "wal", mode, first, busy=True))
+    return cases
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("worker", type=Path)
@@ -213,7 +282,11 @@ def main():
                         help="Also retry before restoring both missing SQLite sidecars")
     parser.add_argument("--busy-checkpoint", action="store_true",
                         help="Observe the Linux x64 checkpoint lock with a live SQLite reader")
+    parser.add_argument("--startup-backup", action="store_true",
+                        help="Run only two fresh startups interrupted during the database backup")
     args = parser.parse_args()
+    if args.startup_backup and (args.busy_checkpoint or args.separated_pair):
+        parser.error("Run the startup and shutdown checks separately")
     if args.busy_checkpoint and (sys.platform != "linux" or os.uname().machine != "x86_64" or struct.calcsize("P") != 8):
         parser.error("The checkpoint lock observer requires Linux x64")
     if not __debug__ or sys.platform != "linux" or os.getuid() == 0:
@@ -226,20 +299,12 @@ def main():
         thread = threading.Thread(target=peer.serve_forever)
         thread.start()
         try:
-            for checkpoint in (False, True):
-                for suffix in ("wal", "shm"):
-                    for replacement in ("absent", "identical", "unrelated"):
-                        with tempfile.TemporaryDirectory(prefix="ifw-close-") as folder:
-                            cases.append(trial(worker, Path(folder), peer, checkpoint, suffix, replacement))
-                if args.separated_pair:
-                    for first in ("describe", "scan"):
-                        with tempfile.TemporaryDirectory(prefix="ifw-pair-") as folder:
-                            cases.append(trial(worker, Path(folder), peer, checkpoint, "wal", "absent", first))
-            if args.busy_checkpoint:
-                for first in (None, "describe", "scan"):
-                    with tempfile.TemporaryDirectory(prefix="ifw-busy-") as folder:
-                        mode = "absent" if first else "intact"
-                        cases.append(trial(worker, Path(folder), peer, True, "wal", mode, first, busy=True))
+            if args.startup_backup:
+                for _ in range(2):
+                    with tempfile.TemporaryDirectory(prefix="ifw-startup-") as folder:
+                        cases.append(trial(worker, Path(folder), peer, startup=True))
+            else:
+                cases = shutdown_cases(worker, peer, args)
         finally:
             peer.shutdown()
             thread.join()

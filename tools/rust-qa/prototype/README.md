@@ -18,6 +18,26 @@ fail without adopting the new file. Both edits must upload exactly
 once. Verify the initial mapping against the remote original and
 the final mapping against the local bytes. Repeat independently on NTFS.
 
+## SQLite files during startup backup
+
+Use a verified Linux x64 package as an ordinary user. Run this
+[startup comparison](worker_wal_close.py) separately from the shutdown
+cases. Each run creates two disposable profiles with a loopback peer.
+
+```sh
+python3 -IB tools/rust-qa/prototype/worker_wal_close.py "${BIN:?}/immich-folder-watch-worker" --startup-backup
+```
+
+The observer stops its watcher after the first successful upload,
+leaving the committed WAL and its index in place. During the next scan,
+it suspends its own worker and requires a new `snapshot.partial` with
+no `snapshot.db` in the same directory. It moves both original companions
+aside and resumes the worker. A missed window fails the trial. Require a startup error and a recovery marker
+before attempting a separate read. That read must refuse the incomplete
+database without changing the marker. Restore both originals and compare
+the previous clock. A clean checkpoint must report one unchanged file,
+remove the marker and leave the peer with exactly one upload.
+
 ## SQLite files at watcher shutdown
 
 Use the verified Linux x64 package as an ordinary user. These checks

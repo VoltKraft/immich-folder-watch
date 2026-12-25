@@ -27,6 +27,26 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Package checks at 1e7ddbf0
+
+Use the [local package record](candidate-artifacts.md#local-packages-at-1e7ddbf0).
+The corrected Linux worker passed both cases that failed at `089b679d`.
+Keep the [Windows sign-out and pipe controls](local-089b679d.md#windows-desktop-restores)
+with that earlier revision. All criteria remain open.
+
+| Criterion | Evidence at this revision | Remaining work |
+| --- | --- | --- |
+| RI-AC01 | [Local source and portable checks](local-1e7ddbf0.md#sources-and-automated-checks) passed. | Complete the [work-package gates](#work-package-gates) and parity review. |
+| RI-AC02 | [Linux x64 TAR](local-1e7ddbf0.md#linux-x64-worker) matched the compiler receipt. | Verify both Flatpaks and build both Windows MSIs. |
+| RI-AC03 | [Startup, shutdown and export](local-1e7ddbf0.md#linux-x64-worker) passed. | Repeat full migration, interruption and writable .NET handover checks on x64. |
+| RI-AC04 | [Publication and atomic recovery](local-1e7ddbf0.md#linux-x64-worker) passed. | Check NTFS and complete the filesystem and caller review. |
+| RI-AC05 | No installed login result yet. | Verify ownership across sessions and desktop handover. |
+| RI-AC06 | No native editor result yet. | Check both x64 editors and measure visible and hidden resource use against the reference. |
+| RI-AC07 | No second application trial yet. | Check interface independence and run Job Notebook on both x64 desktops. |
+| RI-AC08 | [Private source checks](local-1e7ddbf0.md#sources-and-automated-checks) passed. | Verify both x64 reconstructions, installation, upgrade, repair, removal and rollback. |
+| RI-AC09 | The combined source inventory matched the earlier review. | Check actual source access, packaged notices, build tool rights, SBOMs and license decisions. |
+| RI-AC10 | [Debug checks](local-1e7ddbf0.md#debug-worker) passed. | Complete CI, [Linux Digest review](#linux-digest-proxy-findings), migration review and final integration review. |
+
 ## Package checks at 089b679d
 
 The [same-revision packages](candidate-artifacts.md#local-packages-at-089b679d)

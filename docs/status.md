@@ -1,5 +1,16 @@
 # Project Status
 
+## Packaged Linux worker at 1e7ddbf0
+
+The [Linux x64 worker](rust/local-1e7ddbf0.md#linux-x64-worker) passed
+both repeated startup interruptions and all four download publication
+cases. The 19 shutdown and ten export cases matched the debug results.
+The [matrix](rust/acceptance.md#package-checks-at-1e7ddbf0) separates
+the [earlier Windows controls](rust/local-089b679d.md#windows-desktop-restores)
+from this private build. Verify both architectures and repeat the native
+x64 checks. The MSI builds, rights review, hosted checks, CodeQL findings
+and independent reviews remain open. No release candidate yet.
+
 ## Two Linux fixes after 089b679d
 
 Exclude the [reviewed packages](rust/local-089b679d.md#two-linux-data-consistency-failures).

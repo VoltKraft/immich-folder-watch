@@ -747,3 +747,33 @@ These checks do not qualify a new package.
 | Debug worker | `d1f2b99000dcf184e78f5043dfd1bee42887a9bf04c36a8fa2293dfa5dde9829` |
 | Shutdown | `3451a593e3922dfc2278d9bfae1df87c4dbcdb49769d9570229edb253c2fbc0b` |
 | Export | `8a1996e46ab34d8a4e56d8c8a5393f3b997ac2a99a7c791642d0d958d47c2d9f` |
+
+## Windows desktop restores
+
+The following three completed children used the excluded Windows x64
+portable package under a standard account. Each original COM1 report
+matched the saved result and each private profile was removed. These
+are individual observations from the 22-case series.
+
+During [sign-out](../../tools/rust-qa/windows-local/desktop-connection/session_end.md)
+the peer accepted the original and withheld the reply. The same account
+returned. The original file and metadata survived. The replay received
+the original ID as a duplicate and the next file uploaded once.
+A final scan found two unchanged files. The trial does not establish
+a graceful process exit during logout.
+
+All four [pipe cases](../../tools/rust-qa/prototype/editor-disconnect.md)
+reported EOF before the reply and watcher exit 0. Each first restart
+uploaded one file and each second restart uploaded none.
+
+The [NTFS comparison](../../tools/rust-qa/windows-local/desktop-connection/ntfs_unchanged.py)
+locked all 8 MiB of the downloaded photo. The two control reads
+returned error 33. The locked and released scans each reported one
+unchanged file. The digest, file metadata and account time stayed
+unchanged. No mutation reached the peer.
+
+| Trial | Original COM1 SHA-256 |
+| --- | --- |
+| Sign-out | `bad7b3650334e164fcf8b7dd398bb2f78be369effbb63c95dfdad4b2b23ba125` |
+| Pipe loss | `1e545706befde631fbec66a2a379184e44c8fa05f144f9101a14befb08e0cdd6` |
+| Locked photo | `651402690b0c9cec6e3aeed000d8374b29d75aef0e91ca3a884a3ee0cdb31f6e` |
