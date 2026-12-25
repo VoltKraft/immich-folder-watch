@@ -27,6 +27,15 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Package checks at 089b679d
+
+For RI-AC03 and RI-AC05 all 29 [packaged worker cases](local-089b679d.md#linux-x64-portable-worker)
+matched the debug controls. The [GNOME desktop](local-089b679d.md#gnome-tray-and-menu)
+refused a restart with missing files and passed live menu refresh.
+Keep the [login preflights](local-089b679d.md#fedora-login-inputs)
+separate from actual logins. For RI-AC08 the [Windows portable rebuild](local-089b679d.md#offline-windows-x64-reconstruction)
+matched. Both installer builds remain open.
+
 ## Interrupted writer startup
 
 At [089b679d](local-089b679d.md#worker-startup-and-file-ownership)

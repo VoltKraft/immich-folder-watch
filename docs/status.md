@@ -1,5 +1,17 @@
 # Project Status
 
+## Linux package and Windows offline rebuild
+
+At `089b679d`, the [Linux x64 worker](rust/local-089b679d.md#linux-x64-portable-worker)
+matched all 29 shutdown and export cases. [GNOME](rust/local-089b679d.md#gnome-tray-and-menu)
+refused the unsafe restart and refreshed the installed icon in the
+same Shell. Both [Fedora preflights](rust/local-089b679d.md#fedora-login-inputs)
+passed. Repeat the two logins in the isolated guest.
+The [Windows x64 ZIP](rust/local-089b679d.md#offline-windows-x64-reconstruction)
+matched the offline rebuild. The [Ubuntu retry](rust/local-089b679d.md#hosted-editor-checks)
+passed after HTTP 503. Continue both x64 native trials and the Linux
+reconstruction. The MSIs and Linux Digest findings remain open.
+
 ## Private checks at 089b679d
 
 The [x64 Windows ZIP](rust/local-089b679d.md#windows-portable-packages)

@@ -117,3 +117,111 @@ receipt and copy separately before using a recovery directory.
 | Complete fixture | `a9b272c13b6cbf6e8f88cbf32e632e9c350152df83f7297397592b6afeece8d9` |
 | Run log | `3e7775ba56a8e70d17ce1a948f587f3316be21e3baab629695b9307dcb09a2b2` |
 | Checksums | `224cab748d19ecc4ee39e61710f4ae5b2c5c1cc9ce9c225dca2d3bbc0805b4a3` |
+
+## Hosted editor checks
+
+The [ordinary Ubuntu run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51724564513)
+passed on both architectures. The first [x64 attempt](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51724564513/job/159899014058)
+stopped on HTTP 503 during source acquisition. The [x64 repeat](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51724564513/job/159906887175)
+passed acquisition, offline compilation, font checks, both desktop
+observations and executable readback. The [Windows ARM64 workflow](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51724564427)
+also passed. The Ubuntu, Windows ARM64 and feasibility runs listed
+no downloadable artifacts. These are separate from the local packages.
+
+## Offline Windows x64 reconstruction
+
+A separate one-commit checkout rebuilt both programs without network
+access or a user profile. The complete portable ZIP matched the
+[original ZIP](#windows-portable-packages) byte for byte. All four
+compiler outputs, two link records, 11 members, 1,649 notice entries
+and five aggregate digests matched. This cross-build used reconstructed
+starter metadata. Native MSI reconstruction remains open.
+
+| Private comparison | SHA-256 |
+| --- | --- |
+| Prepared inputs | `433744f0000256ff65a138b31c5aa1c8db3efaad691d629f4cb06660ccb7f5b5` |
+| Reference and rebuilt inventories | `88844f032b7f6dde047a9dee7e92637d87788023f6544b2f3508514b23246156` |
+| Comparison | `7c4d86b249d3d1063ad631ff6e6e8cd175e152eeb0e6f115afdc5e287fda017f` |
+| Verified outputs | `1db6c037f980731f8e4c8314a654d1b18574a7f545d34ce089a09521e23ad9f0` |
+
+## Linux x64 portable worker
+
+The worker in the extracted TAR matched the compiler output.
+The [shutdown](../../tools/rust-qa/prototype/worker_wal_close.py)
+and [export](../../tools/rust-qa/prototype/worker_wal_export.py)
+case arrays matched the [debug results](local-9019aa6c.md#regression-tests)
+exactly. Use `--separated-pair --busy-checkpoint` for the shutdown
+cases. All 19 reported the expected failure, preserved the clock
+after restoration and uploaded the image once each. The three
+busy checkpoints held a reader and observed the lock. Six cases
+checked a separate recovery copy.
+
+All ten export and scan cases passed. The five with both files
+moved blocked four attempts each, including two cases with no
+committed frame. Only the successful intact export produced a
+copy. All ten clean retries passed.
+
+| Private record | SHA-256 |
+| --- | --- |
+| Portable TAR | `7172f9e6ed756dd51d46ee89a9fd2f403d5048cfebd43ccd232cd1555e32bd59` |
+| Worker | `3f7fa1ff1100a99696fe31c6165a939d3967e4faa2af47dcab22b54966aacb50` |
+| Shutdown | `b7ff646b3c2b478400e41bd721f45c531ec5926a72d09d9a0396833ea2ee8b80` |
+| Export | `532f1536486aafa8987c60e354585a62605d936e8a05d26bbdd923669d72e91d` |
+| Checksums | `81f28e7104104dce0490de487cddfd2f91e7254d9362e91505de1177cec47f14` |
+
+## Linux x64 package
+
+The [portable worker](#linux-x64-portable-worker) and editor matched
+both entries in the Flatpak build receipt. The native input manifest
+passed before the desktop and inventory trials.
+
+| Package record | SHA-256 |
+| --- | --- |
+| Editor | `22aed47311d2af152588a55ee749e2e687c709115d26406f0534802cf1e8ce24` |
+| Flatpak | `a4e0ecec15e06058d2d4f3a2102c507ea91152434351eb0b14489a867f3974b8` |
+| Build receipt | `c796e22f12b890ab6da0a8f6f2bd825989dbd8184a06eeaa5afa61b2eaed4eff` |
+| Native inputs | `9fdb008fa61ea7f8e9de6cbc5a9479076513b9dfcf4ed96250b67f2f8c54042c` |
+
+### GNOME tray and menu
+
+The tray refused restart after separation of the SQLite files.
+One watcher started and stopped. The photo uploaded once and its
+restored mapping remained unchanged. In a separate live trial,
+GNOME Shell 51.2 registered the export watch and refreshed the
+application grid without restarting. Both activations used the
+same installation across repair. One transfer succeeded. The
+profile remained after removal. The observer checked menu activation
+without a physical click or a display manager login.
+
+The [menu guest preflight](../../tools/rust-qa/prototype/flatpak/menu-guest/README.md#private-x64-packages)
+compared all 46,067 filesystem entries in `media-09`. The 32 tests
+passed. The 27 preparation inputs matched the live host and the
+package. This preflight did not start a guest. Keep the failed watch
+registrations on earlier revisions separate.
+
+| Private record | SHA-256 |
+| --- | --- |
+| Tray result | `13f3eb3e90d7c794a02cfa01bca6830068ac99258ffdb60d44d7e88072f154aa` |
+| Tray verification | `d3b583995282696a95b7ddf0dcd213919771149e3c27584965b67478bc30920f` |
+| Menu inputs | `0aed1385cc5fae3f2f7c1f4e49d5dbbf2fee143a9ba10df72daa5e70720b2189` |
+| Menu result | `af6a2f234ee199f59d830a0b13a8038ee7d6e636138807d17c3ba613e956eff9` |
+| Menu verification | `3fbb68be98e2d8a7c755b1e49c656504fdb4aa63dbffbd9da336f71ce214f12a` |
+| Guest inputs | `0d6d892b76c5458b7eaa19a041ad37b4fadb1faf4cad1fe172c7d88413d0d904` |
+| Guest preflight | `0d31806070e4379f4b7e52da69b7edd31cd9229273513e81b1de7361f898b24e` |
+
+### Fedora login inputs
+
+Both [offline preflights](../../tools/rust-qa/prototype/flatpak/login-guest/README.md#private-x64-packages)
+checked the Fedora image, both signed runtime exports and the same
+application commit `235e8788482cdc349601918c4aa688afb1dceefc19adfa158247ab292d532acd`.
+Three private package tests and 22 upload tests passed. The two
+preflights had 27 identical inputs after checking each trial ID.
+Only logout during upload added four fixture files and one guest
+driver. Both records have `verified=false` before boot.
+
+| Private record | SHA-256 |
+| --- | --- |
+| Ordinary login inputs | `8177ed829a00e8aa987e30015a83bbbf43263652a9a60e43425eb40b7216b43f` |
+| Ordinary preflight | `23e385c308cd09f2d9fe9610c57800ec7612d66edae756e41e5e50f2d6c01ead` |
+| Upload inputs | `69fea6c1a7176561d9b7cf84e2ed71bcfe114ef612edd122682b4bc6c0dd8738` |
+| Upload preflight | `d782c332b620901b30f5837454fff386a0a10bef0148da7fb89a7a13f3a5bb8d` |

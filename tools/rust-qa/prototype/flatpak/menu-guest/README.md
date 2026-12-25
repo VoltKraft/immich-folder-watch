@@ -240,8 +240,13 @@ python3 -IB "$qa/run.py" --fedora-cloud --medium "$medium" --media-sha256 "$medi
 
 ### Private x64 packages
 
+For the [089b679d preflight](../../../../../docs/rust/local-089b679d.md#gnome-tray-and-menu)
+use the command below. Verify the 15 drivers at the product revision.
+The host refreshed the application grid in the same GNOME Shell.
+Keep the separate guest preflight distinct from a guest login.
+
 For the [04b07ae3 preflight](../../../../../docs/rust/local-04b07ae3.md#gnome-restart-and-fedora-menu-inputs)
-use the command below. Verify the 15 drivers against that revision,
+select that earlier revision and check its own 15 drivers,
 including the host input digest and corresponding build receipt.
 The host test failed to register the export watch.
 
@@ -270,8 +275,8 @@ Set `IFW_MENU_PACKAGE_ROOT` to the absolute path of the private build
 directory outside the checkout, owned by the test user with mode `0700`.
 Keep `flatpak/immich-folder-watch.flatpak`, `flatpak/build.json` and
 `checks/menu-live2/inputs.json` together under that root. The launcher
-checks the live host record and both package hashes. The host exhausted
-its inotify watches (error 28). Keep the successful fresh-Shell control
+checks the live host record and both package hashes. Earlier hosts exhausted
+their inotify watches (error 28). Keep the successful fresh-Shell control
 separate. Only the older controls use the scripts from Git at
 `0a77dce020dacd7389b5f6ec2570b6cfeb3e86ec`, including the extended
 GNOME startup timeout used on the host.
@@ -296,7 +301,7 @@ number. Keep the same environment and arguments for the separate
 umask 077
 export IFW_MENU_PACKAGE_ROOT="${IFW_MENU_PACKAGE_ROOT:?}"
 qa=tools/rust-qa/prototype/flatpak/menu-guest
-revision=04b07ae3bc045409d0c16af98aebc5d40e0700a6
+revision=089b679d0bf7d2ad8dd049741880dc111fb9be71
 medium=media-09
 media_sha256=d7ce72b841b99d1ded35d637d93f712e226b29144499de0b8cea6a964796e0cc
 python3 -IB "$qa/run.py" --fedora-cloud --medium "$medium" --media-sha256 "$media_sha256" \

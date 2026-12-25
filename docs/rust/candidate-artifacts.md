@@ -20,6 +20,10 @@ The hosted downloads below are historical.
 
 Match the [project and inputs](local-089b679d.md#sources-and-automated-checks)
 before checking the [Windows portable outputs](local-089b679d.md#windows-portable-packages).
+The [x64 ZIP](local-089b679d.md#offline-windows-x64-reconstruction)
+matched its offline reconstruction. Match the [Linux package](local-089b679d.md#linux-x64-package)
+to its [portable worker](local-089b679d.md#linux-x64-portable-worker)
+before starting the [login checks](local-089b679d.md#fedora-login-inputs).
 Keep the compiler records separate from native MSI builds.
 
 ## Local packages at 9019aa6c
