@@ -27,6 +27,13 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Windows desktop checks at fb94533f
+
+The [tray, fallback and graphics checks](local-fb94533f.md#three-windows-desktop-checks)
+passed for the selected RI-AC05 and RI-AC06 cases. The
+[idle Open comparison](local-fb94533f.md#windows-resource-comparison)
+failed. Both criteria remain open. Exclude this build.
+
 ## Windows editor follow-up at 1d31288e
 
 The [scheduling change](../status.md#windows-editor-scheduling-after-1e7ddbf0)

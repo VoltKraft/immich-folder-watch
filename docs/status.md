@@ -1,5 +1,19 @@
 # Project Status
 
+## Windows idle Open at fb94533f
+
+The [ordinary x64 package](rust/local-fb94533f.md) passed ten of
+eleven resource limits. Both scan measurements passed. Idle Open took
+30.979 ms against a 28.933 ms limit. Exclude this package.
+The [three desktop checks](rust/local-fb94533f.md#three-windows-desktop-checks)
+passed on a fresh offline installation, including the third tray
+profile, reactivation without a tray and separate device loss checks.
+All three receipts passed replay.
+
+Measure the delivery of Close and Open and the editor's response
+on the same Windows clock. Keep instrumentation outside the ordinary
+package and repeat the unchanged WPF comparison after any fix.
+
 ## Show the first scan without continuous repainting
 
 The [ordinary Windows run](rust/local-1d31288e.md#windows-resource-comparison)

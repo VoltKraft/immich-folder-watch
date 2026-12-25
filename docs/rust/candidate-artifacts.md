@@ -16,6 +16,12 @@ separate. Release requires all four packages on one revision and
 the [reconstruction and access evidence](recovery-9694c2ee.md).
 The hosted downloads below are historical.
 
+## Local Windows x64 package at fb94533f
+
+The [x64 ZIP and source kit](local-fb94533f.md) matched the private build
+records. The ordinary editor exceeded the idle Open limit. Exclude
+this package. The separate device diagnostic is for private QA only.
+
 ## Local Windows x64 package at 1d31288e
 
 The [portable ZIP and source kit](local-1d31288e.md) passed readback.
