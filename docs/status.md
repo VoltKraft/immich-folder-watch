@@ -1,5 +1,14 @@
 # Project Status
 
+## Hosted desktop checks at 45924d7e
+
+Both [Ubuntu jobs](rust/local-45924d7e.md#hosted-desktop-checks)
+reproduced the inventory worker hashes. Their handover step still
+used the old mapping. On x64 a separate HTTP 503 stopped the
+mixed-direction fixture before the visual test. The [bounded retry](rust/rw02-font-coverage.md#candidate-inputs-and-integration)
+passed 17 local tests. Repeat the native assessment and confirm
+both installed handovers. Keep the two CodeQL findings open.
+
 ## Package and recovery checks at 45924d7e
 
 Both [Linux Flatpaks](rust/candidate-artifacts.md#local-packages-at-45924d7e)

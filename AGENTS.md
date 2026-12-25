@@ -1209,6 +1209,9 @@ upload and the saved log from that session.
   with the original first keystroke on the reopened editor. Use the same retained executable for
   [mixed-DPI and RDP observations](docs/rust/rw02-windows-display.md#required-observations-on-a-disposable-native-desktop)
   on a disposable Windows test desktop.
+  For the [mixed-direction assessment](docs/rust/rw02-font-coverage.md#candidate-inputs-and-integration),
+  test HTTP 503 recovery and rejection of altered inputs separately
+  from visual editing and font coverage.
   Select the [archived x64 CPU executable](docs/rust/rw02-windows-display.md#display-checks-with-the-measured-x64-cpu-executable)
   for display checks of the renderer that passed the WPF limits and device recovery.
   For the [ordinary retained x64 editor](tools/rust-qa/windows-local/cpu-painter.md#retained-ordinary-editor-at-4176ed7),

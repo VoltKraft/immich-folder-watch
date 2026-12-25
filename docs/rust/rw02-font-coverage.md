@@ -120,6 +120,16 @@ Native editing evidence for this candidate currently exists on Linux x64.
 
 ## Candidate inputs and integration
 
+For remote inputs to this experiment, the [download check](../../tools/rust-qa/font-coverage/test_acquire.py)
+allows one additional group of three attempts after a final HTTP 503
+without `Retry-After`. The extra group starts after 15 seconds and
+uses the same URL, 10,000,000-byte limit and SHA-256. A digest or
+size mismatch stops immediately. The archived diff and the separate
+font downloads retain their original behavior. Run
+`python3 -IB -m unittest discover -s tools/rust-qa/font-coverage`
+for the offline controls. Compare all [reconstructed inputs](local-45924d7e.md#hosted-desktop-checks)
+separately from the native visual results.
+
 The [private reconstruction](../../tools/rust-qa/font-coverage/bidi_candidate.py)
 uses the original published egui and epaint 0.37.0 crate archives. It extracts
 17 Rust-file changes from upstream comparison

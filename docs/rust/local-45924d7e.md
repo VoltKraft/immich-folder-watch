@@ -320,3 +320,20 @@ Fedora readback verified the real worker, its GUI receipt, all 24
 files and both shipping sources. The older mapping still selects
 the original digests for `56a25007`. Repeat the installed handover
 on both Ubuntu targets with the updated reader.
+
+## Hosted desktop checks
+
+At `45924d7e` the [Ubuntu x64 job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51700849440/job/159821677721)
+and [Ubuntu ARM64 job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51700849440/job/159821677578)
+reproduced both inventory worker hashes from `ac00fb9b`. Both failed
+the installed handover prerequisite on the old manifest. The new
+mapping first appears at `7606cb66`.
+
+ARM64 passed the mixed-direction test. On x64 the last download
+attempt in the [private fixture](rw02-font-coverage.md#candidate-inputs-and-integration)
+returned HTTP 503 with `Backend.max_conn reached`. The log identifies
+the acquisition step but omits the filename. The visual test never
+started. An offline reconstruction using all eight original inputs
+matched the previous Unicode table, applied diff, 200 source files
+and eight notices. Only the recipe hash changed among the compared
+fields. A native rerun remains necessary.

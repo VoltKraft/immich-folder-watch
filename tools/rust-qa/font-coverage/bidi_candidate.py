@@ -9,7 +9,9 @@ import subprocess
 import tarfile
 import sys
 import tempfile
+import time
 import tomllib
+from urllib.error import HTTPError
 
 from inputs import ART, ROOT, acquire_original, sha
 
@@ -95,6 +97,20 @@ def reproduce_table(source, prefix, inputs, original):
         return generated_table_digest(work / "src/char_data/tables.rs", original)
 
 
+def acquire_candidate(path, url, digest):
+    # The shared reader already retries after one and two seconds.
+    try:
+        acquire_original(path, url, digest, 10_000_000)
+        return
+    except HTTPError as error:
+        if error.code != 503 or (error.headers or {}).get("Retry-After") is not None:
+            raise
+        error.close()
+    print(f"{path.name}: HTTP 503 after three attempts. Starting one final set of attempts in 15 seconds.", flush=True)
+    time.sleep(15)
+    acquire_original(path, url, digest, 10_000_000)
+
+
 def prepare(gui, acquire):
     inputs = ART / "upstream"
     inputs.mkdir(exist_ok=True)
@@ -103,7 +119,7 @@ def prepare(gui, acquire):
         if name == "pr-8828.diff" and not path.is_file():
             acquire_original(path, (ROOT / "tools/rust-qa/gui/upstream" / name).as_uri(), digest, 10_000_000)
         elif not path.is_file() and acquire:
-            acquire_original(path, url, digest, 10_000_000)
+            acquire_candidate(path, url, digest)
         if sha(path) != digest:
             raise ValueError(f"Unexpected pinned source {name}")
     unicode_notice = gui.parent / "legacy/licenses/Unicode-LICENSE.txt"
