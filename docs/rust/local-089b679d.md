@@ -777,3 +777,27 @@ unchanged. No mutation reached the peer.
 | Sign-out | `bad7b3650334e164fcf8b7dd398bb2f78be369effbb63c95dfdad4b2b23ba125` |
 | Pipe loss | `1e545706befde631fbec66a2a379184e44c8fa05f144f9101a14befb08e0cdd6` |
 | Locked photo | `651402690b0c9cec6e3aeed000d8374b29d75aef0e91ca3a884a3ee0cdb31f6e` |
+
+Four additional children completed on the same excluded build.
+All four original COM1 records matched their saved results. The
+desktop without a tray minimized and restored the same window and
+process. Both editor exits were zero. The offline album trial left
+one membership and recorded no remote mutation in the desktop case.
+The interruption trial retained the intent at both the before-move
+and after-move stops. The connection history trial recorded five
+entries on each launch, eight probes, no upload, no mapping and no
+account clock. These checks supply no result for the new binaries.
+
+| Trial | Original COM1 SHA-256 |
+| --- | --- |
+| No tray | `b95086a466e2cc9d645d012335df983fcabcffafc9dbc3f94f0890b48180fa98` |
+| Offline membership | `b51f29c2a6cac80496474e22b4191ecd1eb951a52a7741052bc1848bfb51439b` |
+| Interrupted membership | `dc171e7e66b8a42913c6360c093e4bf68ff8defa5ef03227e25fe581f8d39ce4` |
+| Connection history | `ee411480b922044d9e9495be04723fb83f4310eb37a12be83dc3c387f07ed66a` |
+
+The eighth desktop restored the connection details after a 503.
+The same standard user saw the failure detail and, 30 seconds later,
+a reachable server with no remaining errors. Logging was off.
+There was no upload, mapping, account clock or successful sync time.
+The editor closed with code zero. The verified COM1 record has
+SHA-256 `657f655c62a0a5d4a0135061249509b4dc75268f03111137c4a37261efeb72be`.

@@ -443,3 +443,109 @@ desktop use.
 | --- | --- |
 | YAML receipt | `32687f7a918bdb92b6b0338b2bed2ed570c04095887070569bc1e79eab0a94eb` |
 | YAML result | `bac829b6f36055ba3b976e754871983ebda3c728d7a04b656844c7bf1084cc78` |
+
+## Job Notebook on GNOME
+
+The first group of 67 GNOME trials included [Job Notebook](../../tools/rust-qa/desktop-consumer/README.md)
+alongside the ordinary product on GNOME Shell 51.2 and Wayland.
+The three executable digests matched their portable images. The
+observer used a private StatusNotifierWatcher peer. The test switched
+watcher owners and saved the long batch setting through AT-SPI.
+Both hidden jobs completed 40 batches with sum of squares 22,140.
+The two starts and stops appeared in the log. Secondary activation
+selected the Notebook profile and quitting it left the product running.
+The Windows compiler receipt and native x64 trial remain open.
+
+| Private record | SHA-256 |
+| --- | --- |
+| Notebook inputs | `41b5e0db89b69dce4e9a860f7ca16d081872a3eb10366c32999580483a5ddaba` |
+| Notebook result | `1b18f637d5609405da2e54096b5b93bbb50993f7c70c0d0636947a653d50e648` |
+| First group | `f829fb1a31e3e5a69e473acb907770d729e23a60e5f3654434135f68830c802a` |
+
+## Power loss test preparation
+
+The [Linux preparation](../../tools/rust-qa/prototype/shipping-handover/README.md)
+verified the signed Noble image, 23 packages and the synthetic donor.
+The [Windows check](../../tools/rust-qa/windows-local/desktop-connection/powercut/README.md)
+matched direct and buffered reads of the original evaluation ISO.
+The historical Btrfs count stayed at 725 with the other four counters
+at zero. Seven stopped-profile tests, seven reserve tests and twenty
+Windows observer tests passed. No guest ran in these preparations.
+Both pending scenarios on each filesystem require fresh boots.
+
+| Input manifest | SHA-256 |
+| --- | --- |
+| Linux ext4 | `b1cc53d5e102c2543ffde3814c358b2c6bcbe1a342d6d414ff0cb476d29870b3` |
+| Windows NTFS | `e070e7f4ebcd2aee47251d4b1cb9be7ccb4fefd7a99704680418e907616787b7` |
+
+## Native storage comparison on Linux
+
+The [offline comparison](../../tools/rust-qa/storage/evidence.py)
+checked the selected .NET source files against `19dcbaf6` and
+used freshly built readers on .NET 10.0.12. The C# reader passed
+40 assertions. The native insert and C# update checks covered both
+case-sensitive and case-insensitive stored keys. Each exchange for
+download, upload, deletion and repair matched its returned database
+and product backup. Recovery included four generations, 14 refusals,
+four stale approvals and four invalid configurations.
+
+Rechecking the receipt verified 31 steps, 542 source files and
+2,756 evidence files. These comparisons use the test assemblies.
+The [3.0.4 package checks](#linux-x64-return-to-net) use the
+released libraries separately.
+
+| Record | SHA-256 |
+| --- | --- |
+| Storage receipt | `2d0bb6f4384275c997421a4f404764458d6cd9c80a52f899b166c4f7e749ab10` |
+| Result | `155705ba702b3020ad20c499865917aa55e2dc481d4005d6df82b9f81fae151d` |
+
+## Download repair returned to .NET
+
+Two Linux x64 runs repeated the [interruption](#interrupted-download-date-repair)
+after Rust applied the remote time to one synthetic download.
+Both retained one direction-1 entry. Each run checked 459 inputs
+and the original Core, Immich and SQLite assemblies against the signed
+3.0.4 package. A separate QA host started the released worker twice
+on a writable copy of each export.
+
+* With the file excluded after interruption, the Rust export still
+  contained the repair. The first .NET start completed it despite
+  the exclusion. The second reported no repair.
+* With the selection unchanged, the Rust export completed the repair.
+  Neither .NET start reported a repair.
+
+Before each first HTTP response the database already matched the
+corrected write time with no pending repair. The four clean stops
+preserved the expected rows and identifiers, account clock, inode,
+bytes and file time. Each case fetched the original once and made
+no remote change. The active files, export and seal stayed unchanged
+during the .NET runs. This tests a file whose time was already correct
+on tmpfs. NTFS, power loss and installed desktop behavior need separate
+checks.
+
+| Result | SHA-256 |
+| --- | --- |
+| Excluded | `4e439d55c8cb0f5b8d23fef0baeecadea958fc05002ee035096344765ad542b0` |
+| Selected | `4d51f885d00713a17aa26f5600cf15cff5cf24e253ea4a4a219967ced4e3b2d2` |
+
+## Linux worker inventory and recovery
+
+The packaged worker returned 80 verified reports in 17 groups with
+no diagnostic entries. The separate audit matched 1,570 inputs,
+1,025 observer files, all ordered start and exit records, the reports
+and the 34 primary commands in their isolated Docker configuration.
+The largest active database contained 320,000 mappings and occupied
+259,747,840 bytes. The interrupted SQLite cases used live Linux runs
+and archived NTFS controls. The latter supply no new Windows result.
+
+Ten edit cases ran with native watches and ten with periodic checks.
+The [known upload limitation](local-44fb4fa4.md#edits-after-a-successful-upload)
+still applies when a later local edit preserves both size and write time.
+The [download publication checks](#linux-x64-worker) test a different
+window, before the first mapping is committed.
+
+| Record | SHA-256 |
+| --- | --- |
+| Reports | `c312d451c769460cd5efc9f4b91f21d6dd578b240cca2723718e53d99e4aa0a1` |
+| Aggregate checksums | `71314e13b8f7535da893b48d32b70a57ea38806fd0701661eb8695f63fb06d38` |
+| Service log | `6d5965ba1bab7c05adce54e5ed93982ba8c31a46671c3da35b0a11307e9ffdb3` |

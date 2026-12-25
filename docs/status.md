@@ -19,7 +19,11 @@ preserved all row IDs. The [.NET readback](rust/local-1e7ddbf0.md#four-tables-re
 checked a stored upload repair and both album IDs. Two Linux runs
 resumed an [interrupted download repair](rust/local-1e7ddbf0.md#interrupted-download-date-repair).
 The [native YAML comparison](rust/local-1e7ddbf0.md#native-yaml-comparison)
-passed 122 cases. Complete the x64 desktop suites, writable handovers
+passed 122 cases. The [storage comparison](rust/local-1e7ddbf0.md#native-storage-comparison-on-linux)
+verified four exchanges. The [3.0.4 worker](rust/local-1e7ddbf0.md#download-repair-returned-to-net)
+completed one exported download repair on its first start.
+[Job Notebook](rust/local-1e7ddbf0.md#job-notebook-on-gnome) passed on GNOME.
+Complete the x64 desktop suites, writable handovers
 and Windows reconstruction. Both MSI builds, rights review, hosted
 checks, CodeQL findings and independent reviews remain open.
 No release candidate yet.
