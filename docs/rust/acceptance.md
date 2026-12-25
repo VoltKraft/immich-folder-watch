@@ -37,13 +37,13 @@ with that earlier revision. All criteria remain open.
 | Criterion | Evidence at this revision | Remaining work |
 | --- | --- | --- |
 | RI-AC01 | [Local source and portable checks](local-1e7ddbf0.md#sources-and-automated-checks) passed. | Complete the [work-package gates](#work-package-gates) and parity review. |
-| RI-AC02 | [Linux x64 TAR](local-1e7ddbf0.md#linux-x64-worker) and [Flatpak](local-1e7ddbf0.md#linux-x64-package) passed the first readback. | Verify the experimental ARM64 Flatpak and build both Windows MSIs. |
-| RI-AC03 | [Startup, shutdown and export](local-1e7ddbf0.md#linux-x64-worker) passed. | Repeat full migration, interruption and writable .NET handover checks on x64. |
-| RI-AC04 | [Publication and atomic recovery](local-1e7ddbf0.md#linux-x64-worker) passed. | Check NTFS and complete the filesystem and caller review. |
+| RI-AC02 | [Linux x64](local-1e7ddbf0.md#linux-x64-package) and [experimental ARM64](local-1e7ddbf0.md#experimental-linux-arm64-package) Flatpaks passed readback. Both [Windows ZIPs](local-1e7ddbf0.md#windows-portable-packages) matched repeated assembly. | Build both Windows MSIs. |
+| RI-AC03 | [Startup, shutdown and export](local-1e7ddbf0.md#linux-x64-worker) and three [large .NET readbacks](local-1e7ddbf0.md#linux-x64-return-to-net) passed. | Complete migration, interruption and writable .NET handover checks on x64. |
+| RI-AC04 | [Publication and atomic recovery](local-1e7ddbf0.md#linux-x64-worker) and the [HTTPS comparison](local-1e7ddbf0.md#linux-x64-return-to-net) passed. | Check NTFS and complete the filesystem and caller review. |
 | RI-AC05 | [Tray restart and repair](local-1e7ddbf0.md#gnome-tray-and-menu) passed. [Fedora inputs](local-1e7ddbf0.md#fedora-guest-preparation) verified. | Exercise login, ownership across sessions and desktop handover. |
 | RI-AC06 | [GNOME menu activation](local-1e7ddbf0.md#gnome-tray-and-menu) passed. | Complete both desktop suites and compare resource use with the reference. |
 | RI-AC07 | No second application trial yet. | Check interface independence and run Job Notebook on both x64 desktops. |
-| RI-AC08 | [Private source checks](local-1e7ddbf0.md#sources-and-automated-checks) passed. | Verify both x64 reconstructions, installation, upgrade, repair, removal and rollback. |
+| RI-AC08 | [Private source checks](local-1e7ddbf0.md#sources-and-automated-checks) and [MSI preflight](local-1e7ddbf0.md#installer-preparation) passed. | Verify both x64 reconstructions, installation, upgrade, repair, removal and rollback. |
 | RI-AC09 | The combined source inventory matched the earlier review. | Check actual source access, packaged notices, build tool rights, SBOMs and license decisions. |
 | RI-AC10 | [Debug checks](local-1e7ddbf0.md#debug-worker) passed. | Complete CI, [Linux Digest review](#linux-digest-proxy-findings), migration review and final integration review. |
 

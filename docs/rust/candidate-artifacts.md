@@ -21,8 +21,12 @@ The hosted downloads below are historical.
 The [local source check](local-1e7ddbf0.md#sources-and-automated-checks)
 covers a private Git copy. Check the [Linux worker](local-1e7ddbf0.md#linux-x64-worker)
 against its own compiler receipt and TAR. Keep the two [earlier failures](local-089b679d.md#two-linux-data-consistency-failures)
-with the original package. Neither Windows portable ZIP can satisfy
-the MSI requirement. Both ARM64 targets are experimental.
+with the original package. The [Linux x64](local-1e7ddbf0.md#linux-x64-package)
+and [ARM64](local-1e7ddbf0.md#experimental-linux-arm64-package)
+Flatpaks passed readback. The [Windows ZIPs](local-1e7ddbf0.md#windows-portable-packages)
+passed the [installer preflight](local-1e7ddbf0.md#installer-preparation)
+at `0.2.2827`. Both MSI packages remain outstanding. Both ARM64
+targets are experimental.
 
 ## Local packages at 089b679d
 

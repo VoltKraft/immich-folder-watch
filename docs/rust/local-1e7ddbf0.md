@@ -176,3 +176,107 @@ at their original paths, 32 menu, 39 login and 22 logout tests passed.
 | Login preparation | `2498a0ee06498609c6259471f428e5a9743007bbfa013fb1b95ae46f93a245d7` |
 | Logout inputs list | `0202b8b9ccd42fcb2cdcd156b42dca6f81e2fe21faac8859596c4458b08830b3` |
 | Logout preparation | `d24d37dfad19392652c3bc34d3688396a14ef7ae36fd117f20d004f2b633ba52` |
+
+## Experimental Linux ARM64 package
+
+Ubuntu's importer again printed the [three GLib and OSTree assertions](local-45924d7e.md#experimental-linux-arm64-package).
+Fedora and the emulated Debian environment imported the same bundle
+without diagnostics. Both comparisons matched all 16 files, the
+notice inventory, SPDX document and OSTree commit. The audit,
+readback and strict comparison error logs were empty. This covers
+the experimental build. No ARM64 application ran.
+
+| Package or comparison | SHA-256 |
+| --- | --- |
+| Portable TAR | `39b35bc915a7f9a89ec27f86f5e0af71fd5b143f2d45d27b8adae8b7972efdd9` |
+| Flatpak | `55d589000ccadf888db22f11fa711747f63320585c194f52d51e584808c29305` |
+| Flatpak commit | `318691344ab4b86558b3a7021049739290982571ee54ce07c24ebc23bb1c242f` |
+| SPDX document | `8a22574d264bc13602229e23e980bfbeb31efe36638621df05093d0fb163a14d` |
+| Verification manifest | `62e37ebb2457c52b9f685551623021305cea6085961400e1b95412a08e373564` |
+| Audit | `79a0f08edd1895e85f72cd5b6632d481ed3c9cd8a070cb7f2bd454016f41fefc` |
+| Readback | `320789d236e52e2bf23e69154899156c1c116508e30c9236ca7fd771871bacfd` |
+| Strict comparison | `b25bb7070bd1427e0762a7db0ac86c97bde4073697783d52e6f21833be5fe3a7` |
+
+## Windows portable packages
+
+Both Windows targets produced identical ZIPs on two assemblies
+from the same compiler outputs. Each archive passed a separate
+readback at version `0.2.2827`. The eleven members include the
+notice ZIP with 1,649 entries on x64 and 1,645 on experimental
+ARM64. Both embedded SPDX documents matched their receipts.
+These Linux cross-builds use reconstructed starter metadata.
+
+| Private record | SHA-256 |
+| --- | --- |
+| x64 portable ZIP | `57bf71a3733bf67fef5973afab5f59e0e266af61a06b50687ae631a684d06f0d` |
+| x64 editor | `995ad0a1d0c52ee1dfd0616e1dc18fd497ca543ec138628b9e91c325abf99a1c` |
+| x64 worker | `f560da9032e74febe2c3593f6a8f9f296f37f25a76e9c81a2f3dc41872438b43` |
+| x64 editor compiler record | `6da38bfcf5d4d999c41bf842f41f11be5ab89549f2eaa7bde686b8fd8bab5cd3` |
+| x64 receipt | `13428de477f154aa546da9e7cf51c59bb50ec73a646c20e96f3e7ee19be20912` |
+| x64 portable check | `f2219c41b69cdc6e39d6275dcdaa58f5b7513029715d3b074d13211c04e89c9b` |
+| x64 notice ZIP | `6d11b8a87a1d39fa5818c3f091a516d9be6a2e0da3dca8e066e19b9f1198ad9e` |
+| x64 SPDX document | `d2d5da787a3efa6c693293d7b71a127db41c248d1367b80437e2aaa695fa0cc3` |
+| ARM64 portable ZIP | `0f53c5a314548843d3d85cd6858de21a542d850f493528f9c0bea3cfba6bb02b` |
+| ARM64 portable check | `fa35abdbbd5ebd12d1a2ac8c0530dbbe8f14e804978a01c1dbd99fb7f99ceb46` |
+| ARM64 notice ZIP | `2605167d64c4d02401766c51a0c3bb91f07073ae20106f626cbcbe225ab92ce5` |
+| ARM64 SPDX document | `8cf6297804a09dcd3f99ae401827e096c5ed5001c5909bcf7d0fc481b3fbdfe5` |
+
+### Installer preparation
+
+The Linux preflight checked both Windows recipes against the
+portable archives. All 48 tests passed and the reader rejected
+four altered receipts. The x64 database and cabinet controls
+come from an earlier authenticated package. A second read
+verified the same report. The [operator prerequisites](microsoft-operator-e2845a6c.md#local-compiler-media-and-build-tools-2026)
+remain open. Neither MSI was built or installed.
+
+The paired desktop preflight checked both x64 archives, the
+Windows receipt, Python ZIP and evaluation ISO. The five observer
+tests passed. The separate NTFS handover input check matched
+the original shipping files. These checks started no guest.
+
+| Private record | SHA-256 |
+| --- | --- |
+| MSI inputs | `1a1c8d736592ceda3b87c2c14ba8fe6323ef06d04e560d6113d7906bc31272f1` |
+| Observer list | `76a3a3adbf8d27d0e33f9eac78db03f0f9f4c3dd0761ba28a592f9e5c3077ccf` |
+| MSI preflight | `db7e991f7185fc22fcd123075d7313136f567a0ec1ca9fe22e3645b8a56023f3` |
+| Paired desktop inputs | `b8b07c32ae8e87909758663792f39358d73d1206c112aeb8756e15b1459f62d2` |
+| NTFS inputs | `4a5e11faabb51f962c2290917a49c95887dbe73405f01ae994f157f360ed124b` |
+
+## Linux x64 return to .NET
+
+The [freelist cases](../../tools/rust-qa/prototype/shipping-handover/large-import-return.md)
+checked replacement at the exact boundary and 100 ns later.
+Each sent one body. Restart found one unchanged file. In the
+[populated return](../../tools/rust-qa/prototype/shipping-handover/large_populated_return.md)
+the database held 282,521,600 bytes and the committed WAL held
+20,632 bytes. Rust retained row 320001 through its single upload.
+The donor and the initial backup survived. The .NET 10.0.12
+reader verified the two clocks and 320,000 historical points in
+40 batches. Independent reconstruction matched the row identities
+and 143,680,000 text bytes. The process group reached 1,490 MiB
+with no swap or out-of-memory event. All 518 checksums passed again.
+
+The [HTTPS comparison](../../tools/rust-qa/prototype/https_upload_reference.py)
+used the shipping 3.0.4 assemblies. The check covered 266 files
+and 167 SDK references. Both clients rejected the wrong address
+after one ClientHello without an HTTP request, upload or stored
+mapping. With the matching address each uploaded the photo once,
+listed albums and added the asset to the parent album using TLS 1.3.
+All twelve evidence files passed a second read.
+
+The three writable GNOME handovers have separate prepared inputs.
+The preflight matched 2,487 source files, two original 3.0.4 files,
+the runtime metadata and 20 package hashes. Actual desktop writes
+remain open.
+
+| Private record | SHA-256 |
+| --- | --- |
+| Exact time | `34e9431f1c909c8308e21533c66836b90e0abce3b8d3b6731198db82457b3e0e` |
+| One tick later | `d95df4ec665a9d5ccc41d6c099f7652301ab1ca38b77542699210a54f6ad3455` |
+| Populated return | `cbeb080d0a2ec759d1003582da982d17b1d98990b732ebdc2117a29bd86a98e5` |
+| Reconstructed history | `1ad2c3b6b64321da9172faa2ec22b06ac5203bb5eff0f97384a4050240e77110` |
+| Three returns | `0ab5bce89fe3ab336d309966539ae4a7d9eaa0466bdd66c133b50665ebbc5202` |
+| HTTPS result | `c65dbfde25114e7d18fb6796d308bfeee7e71a2701f57105c68372acaf74f802` |
+| HTTPS manifest | `076e4cd2468c0d504036e746b23c89450bd9a6c1ac8b833788b1e9d0e146a484` |
+| Desktop handover inputs | `4af90cad2cb94aecca10f3aef9c4465ba57110a413f05b9d34e86fc20508985b` |

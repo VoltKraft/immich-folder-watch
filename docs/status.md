@@ -1,6 +1,6 @@
 # Project Status
 
-## Packaged Linux worker at 1e7ddbf0
+## Local packages and .NET readback at 1e7ddbf0
 
 The [Linux x64 worker](rust/local-1e7ddbf0.md#linux-x64-worker) passed
 both repeated startup interruptions and all four download publication
@@ -9,9 +9,14 @@ The [matrix](rust/acceptance.md#package-checks-at-1e7ddbf0) separates
 the [earlier Windows controls](rust/local-089b679d.md#windows-desktop-restores)
 from this private build. The [Flatpak and GNOME menu](rust/local-1e7ddbf0.md#linux-x64-package)
 passed their first checks. The [Fedora inputs](rust/local-1e7ddbf0.md#fedora-guest-preparation)
-are ready for login and interrupted upload tests. Finish the x64
-desktop suites and verify the experimental ARM64 builds. The MSI builds, rights review, hosted checks, CodeQL findings
-and independent reviews remain open. No release candidate yet.
+are ready for login and interrupted upload tests. The experimental
+[ARM64 Flatpak](rust/local-1e7ddbf0.md#experimental-linux-arm64-package)
+passed readback. Both [Windows ZIPs](rust/local-1e7ddbf0.md#windows-portable-packages)
+passed the installer preflight. The [large Linux return](rust/local-1e7ddbf0.md#linux-x64-return-to-net)
+preserved 320,000 historical mappings. Complete the x64 desktop
+suites, writable handovers and offline reconstructions. Both MSI
+builds, rights review, hosted checks, CodeQL findings and independent
+reviews remain open. No release candidate yet.
 
 ## Two Linux fixes after 089b679d
 
