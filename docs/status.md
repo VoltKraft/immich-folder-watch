@@ -13,7 +13,11 @@ passed. The [GNOME tray](rust/local-04b07ae3.md#gnome-restart-and-fedora-menu-in
 refused an unsafe restart. The host menu watch failed with error 28.
 Check live refresh on the isolated Fedora guest.
 
-Continue the offline rebuilds and native x64 checks. The two
+The [Linux x64 rebuild](rust/local-04b07ae3.md#offline-linux-x64-reconstruction)
+matched. The [experimental Linux ARM64 Flatpak](rust/local-04b07ae3.md#experimental-linux-arm64-package)
+passed separate imports after three Ubuntu diagnostics.
+
+Continue the native x64 checks. The two
 [Linux Digest findings](rust/acceptance.md#linux-digest-proxy-findings),
 [Microsoft prerequisites](rust/microsoft-operator-e2845a6c.md#local-compiler-media-and-build-tools-2026)
 and both MSIs remain open. No release candidate yet.

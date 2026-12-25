@@ -264,3 +264,40 @@ false. Live menu refresh in the guest is still open.
 | Menu inputs | `ba46fdeef65debe76a582370570ad069eca91208024680a32eaf67f1d9364392` |
 | Seed inventory | `165fdc8ae8e9895be11d03081fa1f4497b27edbd373cea3230c121ec506caf2f` |
 | Menu preflight | `4f29b1558bc72b28721194acf51ad66eab804b0bbc2a1f15530edb57d1cf54ff` |
+
+## Offline Linux x64 reconstruction
+
+The second compilation used a separate private namespace and
+486 original inputs. The readback matched all 12 files and 15
+combined profile outputs, including the reconstructed early pack.
+The separate import comparison verified all four imports against
+the same profile. A modified XML input produced distinct editor
+and Job Notebook links with the expected marker. The reader
+matched 290 and 286 compiler units respectively. Neither modified
+program ran. No external recipient participated.
+
+| Comparison | SHA-256 |
+| --- | --- |
+| Repeat comparison | `1e85cf4365660b9e66cae18af02b281c05e0447862d7764cf66649dda376086a` |
+| Relink report | `78f628c3921871473011dc31facb2ac7b9c12ce845977501856e12fcd61ef141` |
+| Import comparison | `63b3c13d2345b3f9727e27f39d68b87ce163365073c95b2958867aa23980365d` |
+| Relinked editor | `45443baa7d6d3f3a5e7c7fad54c269be539a0e95ac801666ed5c16a88265e4dd` |
+| Relinked Notebook | `940f3074eae7567196d8802d5c1edddbcc5948dffb46cb136869d27c82ded32e` |
+
+## Experimental Linux ARM64 package
+
+The emulated build used QEMU user mode 11.1.4. Ubuntu's
+`flatpak build-import-bundle` emitted three GLib and OSTree
+assertions, as in the [earlier comparison](local-45924d7e.md#experimental-linux-arm64-package).
+The separate Fedora and emulated Debian checks and the readback
+matched the 16 files, notice inventory and OSTree commit.
+All three error logs from those checks were empty. This covers
+the experimental package build. No local ARM64 runtime trial ran.
+
+| Package or comparison | SHA-256 |
+| --- | --- |
+| Portable TAR | `3705815064bb06aeb380a9679b256aa1d2b412c4550c1247134fc49652a79a74` |
+| Flatpak | `8a58e0edfaa60f41b67daf191a5c01e3196b94b32fdc48f3c17b38ea36752c57` |
+| Flatpak commit | `0343598e727a6f31b4b9f8c71cfec87c56bc64b04f9767bc8f604aa82763b6e0` |
+| Verification manifest | `279a9f16c849db92298ea6905e8dc74c4e7e386c49168a4b4490bd77ce035f10` |
+| Strict comparison | `f9ecb2f0205fa908b474a2e48d841dd829092d6676b85eaa5c4e42d95688e5eb` |

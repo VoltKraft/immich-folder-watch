@@ -29,6 +29,10 @@ measurements, native guest trials and the release matrix remain open.
 
 ## Guard against a stale restart
 
+For RI-AC02 and RI-AC08, both [Linux packages](candidate-artifacts.md#local-packages-at-04b07ae3)
+built at `04b07ae3`. Both x64 portable rebuilds matched.
+The Windows installer builds and native installation tests remain open.
+
 The [debug results](local-45924d7e.md#guard-against-a-stale-restart)
 cover the detected Linux WAL separation under RI-AC03 and RI-AC05.
 The [packaged worker at 04b07ae3](local-04b07ae3.md#restart-with-missing-sqlite-files)

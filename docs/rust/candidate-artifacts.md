@@ -18,10 +18,13 @@ The hosted downloads below are historical.
 
 ## Local packages at 04b07ae3
 
-Use the [Linux x64 hashes](local-04b07ae3.md#linux-x64-package)
-and [both Windows portable records](local-04b07ae3.md#windows-portable-packages)
-only for private QA. Neither MSI has been built. Both ARM64 targets
-are experimental.
+Use the [Linux x64 hashes](local-04b07ae3.md#linux-x64-package),
+[experimental Linux ARM64 hashes](local-04b07ae3.md#experimental-linux-arm64-package)
+and [Windows portable records](local-04b07ae3.md#windows-portable-packages)
+only for private QA. Both ARM64 targets are experimental.
+[Linux x64](local-04b07ae3.md#offline-linux-x64-reconstruction)
+and the [Windows x64 ZIP](local-04b07ae3.md#offline-windows-x64-reconstruction)
+were rebuilt offline. Neither MSI has been built.
 
 ## Local packages at 45924d7e
 
