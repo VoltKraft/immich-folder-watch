@@ -436,3 +436,9 @@ matched all 40 inputs and 218 manifest entries.
 | Import archive check | `0758e856018bde23e99a3e99095deeb4cd1123732d7685fd3c92c0b5e31edba6` |
 | Readback | `fd6beda0d628746c77b69f71061b780e666bb1f69728e5ff4dd9a0a427348cfe` |
 | Manifest | `7d16550264c82c3f239d32cc211998ce446af4e0f1c439e80ed1011da5b335a0` |
+
+## Partial GNOME checks
+
+The first group completed 67 cases. The other 52 were not started
+on this excluded package. The private review has SHA-256
+`0909a5ef8b8a260ea443ec5f77a44a93ae6d317510c7496e259e3196b1aeb59c`.

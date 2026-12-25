@@ -16,6 +16,12 @@ separate. Release requires all four packages on one revision and
 the [reconstruction and access evidence](recovery-9694c2ee.md).
 The hosted downloads below are historical.
 
+## Local packages at 9019aa6c
+
+Exclude the [portable builds](local-9019aa6c.md#source-and-portable-checks)
+after [two interrupted startups](local-9019aa6c.md#interrupted-startup).
+Keep the corrected debug run separate from package evidence.
+
 ## Local packages at 04b07ae3
 
 Exclude `04b07ae3` after a [repeated upload following export](local-04b07ae3.md#return-to-net-and-early-exits).

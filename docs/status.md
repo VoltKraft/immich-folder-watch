@@ -1,5 +1,16 @@
 # Project Status
 
+## Guard the writer before its thread starts
+
+Exclude `9019aa6c` after two [interrupted startups](rust/local-9019aa6c.md#interrupted-startup)
+allowed a clock read without the original WAL. The [correction](rust/local-9019aa6c.md#regression-tests)
+passed 620 workspace tests outside safe-fs, 29 targeted worker cases,
+the export queue check, formatting, Clippy and 41 workflow guard tests.
+Rebuild all four targets, then repeat the x64 worker and desktop checks.
+The [Microsoft build prerequisites](rust/microsoft-operator-e2845a6c.md#local-compiler-media-and-build-tools-2026)
+and [Linux Digest findings](rust/acceptance.md#linux-digest-proxy-findings)
+remain open. No release candidate yet.
+
 ## Linux return to .NET and interrupted scans
 
 Exclude `04b07ae3`. A [return to .NET](rust/local-04b07ae3.md#return-to-net-and-early-exits)

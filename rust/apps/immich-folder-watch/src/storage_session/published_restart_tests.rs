@@ -445,6 +445,54 @@ fn published_restart_refuses_a_lost_or_replaced_wal_after_close() {
     }
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn abandoned_restart_records_a_displaced_pair_when_settings_are_reserved() {
+    let Publication {
+        fixture,
+        saved,
+        account,
+        drained,
+        applied,
+        ..
+    } = published(SourceJournal::QuiescentWal, |_| {});
+    let profile = fixture.0.join("profile");
+    let reservation = profile.join("settings-transactions");
+    let names = ["sync-state.db-wal", "sync-state.db-shm"];
+    let result = drained.restart_after_publication(
+        &applied,
+        3,
+        |time| {
+            assert!(time.is_none());
+            for name in names {
+                fs::rename(profile.join(name), fixture.0.join(name)).unwrap();
+            }
+            fs::create_dir(&reservation).unwrap();
+        },
+        || panic!("a new worker must not reach expiry"),
+    );
+    assert!(matches!(
+        result,
+        Err(RestartSettingsError::Startup(StorageStartError::Profile(
+            ConfigFileError::SettingsTransactionReservationPresent
+        )))
+    ));
+    fs::remove_dir(reservation).unwrap();
+    assert_eq!(fs::read(profile.join("config.yaml")).unwrap(), saved);
+    assert!(verify_generation(&fixture.0.join("backups"), 3, PROFILE_ID).is_err());
+    let owner = PrivateProfileWriter::acquire(&profile).unwrap();
+    let clock = owner.read_profile_clock(&account);
+    assert!(clock.is_err(), "accepted clock with missing WAL: {clock:?}");
+    assert!(profile.join("interrupted-wal.v1").is_file());
+    for name in names {
+        fs::rename(fixture.0.join(name), profile.join(name)).unwrap();
+    }
+    assert_eq!(
+        owner.read_profile_clock(&account).unwrap(),
+        Some(UtcTicks::from_ticks(123).unwrap())
+    );
+}
+
 fn assert_start_refuses(
     directory: &Path,
     backup_root: &Path,

@@ -1066,26 +1066,32 @@ fn separated_pair_cannot_look_like_a_quiescent_database_on_restart() {
 #[cfg(target_os = "linux")]
 #[test]
 fn a_failed_wal_start_protects_the_prior_commit_from_a_stale_restart() {
-    let p = Profile::new();
-    p.leave_committed_wal();
-    let storage = initialized_wal(&p, SourceJournal::Wal);
-    for name in &SIBLINGS[2..=3] {
-        fs::rename(p.profile().join(name), p.0.join(name)).unwrap();
+    for start in [false, true] {
+        let p = Profile::new();
+        p.leave_committed_wal();
+        let storage = initialized_wal(&p, SourceJournal::Wal);
+        for name in &SIBLINGS[2..=3] {
+            fs::rename(p.profile().join(name), p.0.join(name)).unwrap();
+        }
+        if start {
+            assert!(storage.start().is_err());
+        } else {
+            drop(storage);
+        }
+        let profile = ConfigDirectory::open(&p.profile()).unwrap();
+        assert!(read_profile_clock(&profile, ACCOUNT).is_err());
+        assert!(p.admit(SourceJournal::QuiescentWal).is_err());
+        for name in &SIBLINGS[2..=3] {
+            fs::rename(p.0.join(name), p.profile().join(name)).unwrap();
+        }
+        assert_eq!(
+            read_profile_clock(&profile, ACCOUNT)
+                .unwrap()
+                .unwrap()
+                .format_sql(),
+            NEW_CLOCK
+        );
     }
-    assert!(storage.start().is_err());
-    let profile = ConfigDirectory::open(&p.profile()).unwrap();
-    assert!(read_profile_clock(&profile, ACCOUNT).is_err());
-    assert!(p.admit(SourceJournal::QuiescentWal).is_err());
-    for name in &SIBLINGS[2..=3] {
-        fs::rename(p.0.join(name), p.profile().join(name)).unwrap();
-    }
-    assert_eq!(
-        read_profile_clock(&profile, ACCOUNT)
-            .unwrap()
-            .unwrap()
-            .format_sql(),
-        NEW_CLOCK
-    );
 }
 
 #[cfg(target_os = "linux")]

@@ -27,6 +27,13 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Interrupted writer startup
+
+For RI-AC03 and RI-AC05 exclude `9019aa6c` after two [stale clock reads](local-9019aa6c.md#interrupted-startup).
+The [debug repeat](local-9019aa6c.md#regression-tests) covers the
+in-process callback and the initialized writer before thread startup.
+Check the native programs and their installed profiles separately.
+
 ## Guard against a stale restart
 
 Exclude `04b07ae3` after a [repeated upload following export](local-04b07ae3.md#return-to-net-and-early-exits).

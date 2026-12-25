@@ -55,17 +55,22 @@ pub struct Initialization {
 /// Dropping the writer closes the connection. The independent recovery receipt stays valid.
 pub struct InitializedWriter {
     connection: Connection,
+    // Keep the lock and WAL observations through an abandoned startup.
+    lease: Option<WorkerLease>,
 }
 
 impl InitializedWriter {
     fn new(connection: Connection) -> Self {
-        Self { connection }
+        Self {
+            connection,
+            lease: None,
+        }
     }
 
     /// Transfer the initialized connection directly to the bounded storage worker.
     /// A thread creation failure closes the connection. The caller retains the receipt.
     pub fn start(self) -> io::Result<StorageWorker> {
-        StorageWorker::start(self.connection)
+        StorageWorker::start_for_profile(self.connection, self.lease)
     }
 }
 
@@ -125,18 +130,14 @@ impl<T> ProfileStorage<T> {
 
 impl ProfileStorage<InitializedWriter> {
     pub fn start(self) -> io::Result<ProfileStorage<StorageWorker>> {
-        let lease = match &self.profile {
-            ProfileOwnership::Leased(owner) => Some(owner.clone()),
-            ProfileOwnership::External(_) => None,
-        };
         if let Some(pair) = &self.wal_pair {
             let selected = pair
                 .as_ref()
                 .map_err(|error| io::Error::from(error.kind()))?;
             let pair = &selected.ids;
-            let owner = lease
-                .as_ref()
-                .ok_or_else(|| io::Error::other("missing WAL owner"))?;
+            let ProfileOwnership::Leased(owner) = &self.profile else {
+                return Err(io::Error::other("missing WAL owner"));
+            };
             let check = || {
                 owner.check_current().map_err(io::Error::other)?;
                 #[cfg(target_os = "linux")]
@@ -181,16 +182,7 @@ impl ProfileStorage<InitializedWriter> {
             }
             check()?;
         }
-        #[cfg(target_os = "linux")]
-        let lease = lease.map(|owner| WorkerLease {
-            owner,
-            wal: self
-                .wal_pair
-                .as_ref()
-                .and_then(|pair| pair.as_ref().ok())
-                .map(|pair| pair.original.clone()),
-        });
-        self.transition(|writer| StorageWorker::start_for_profile(writer.connection, lease))
+        self.transition(InitializedWriter::start)
     }
 }
 
@@ -329,8 +321,11 @@ impl PinnedDatabase {
 /// The previous SQLite connection has closed. The original private backup root and
 /// the exact published edit remain pinned through creation of the replacement worker.
 pub struct PublishedProfileRestart {
+    // The restart callback can fail before the next connection is opened.
+    #[cfg(target_os = "linux")]
+    _guard: Option<WorkerLease>,
     writer: std::sync::Arc<PrivateProfileWriter>,
-    database: PinnedDatabase,
+    database: std::sync::Arc<PinnedDatabase>,
     destination: RecoveryDestination,
     applied: recovery::AppliedSettings,
 }
@@ -411,9 +406,15 @@ impl ProfileStorage<StorageShutdown> {
     fn pin_private_database(
         &self,
         owner: &PrivateProfileWriter,
-    ) -> Result<PinnedDatabase, CheckpointError> {
+    ) -> Result<std::sync::Arc<PinnedDatabase>, CheckpointError> {
         let directory = owner.directory();
         let expected = self.check_private_database(owner)?;
+        // Share the original observations with the session guard. Only one
+        // metadata handle per file should bridge the closed connection.
+        #[cfg(target_os = "linux")]
+        if let Some(Ok(selection)) = &self.wal_pair {
+            return Ok(selection.original.clone());
+        }
         let main = directory
             .observe_child_file("sync-state.db".as_ref())
             .map_err(|e| CheckpointError::Recovery(e.into()))?;
@@ -440,7 +441,7 @@ impl ProfileStorage<StorageShutdown> {
         } else {
             None
         };
-        Ok(PinnedDatabase { main, wal_pair })
+        Ok(std::sync::Arc::new(PinnedDatabase { main, wal_pair }))
     }
 
     /// Close this drain's SQLite connection after verifying a completed publication.
@@ -473,8 +474,9 @@ impl ProfileStorage<StorageShutdown> {
             .connection
             .close()
             .map_err(|(_, error)| CheckpointError::Close(error.into()))?;
-        drop(self.paused);
         Ok(PublishedProfileRestart {
+            #[cfg(target_os = "linux")]
+            _guard: self.paused.and_then(WorkerSession::into_lease),
             writer,
             database,
             destination: self.recovery,
@@ -665,9 +667,7 @@ impl ProfileStorage<StorageShutdown> {
                 .map_err(|error| CheckpointError::Close(error.into()))?;
             // Only a successful TRUNCATE permits SQLite to remove the pair.
             #[cfg(target_os = "linux")]
-            if let Some(mut session) = self.paused
-                && let Some(lease) = session.lease_mut()
-            {
+            if let Some(mut lease) = self.paused.and_then(WorkerSession::into_lease) {
                 lease.wal = None;
             }
         }
@@ -1304,7 +1304,7 @@ fn initialize_selected_profile(
         )
         .map(|_| ())
     };
-    let (receipt, writer) = match unfinished {
+    let (receipt, mut writer) = match unfinished {
         Some(files) if files.published => {
             if journal != SourceJournal::Rollback {
                 return Err(before(InitializationFailure::UnsafeJournal));
@@ -1330,6 +1330,19 @@ fn initialize_selected_profile(
     let wal_pair = (journal != SourceJournal::Rollback
         && matches!(ownership, ProfileOwnership::Leased(_)))
     .then(|| WalSelection::observe(profile.directory()));
+    if let ProfileOwnership::Leased(owner) = &ownership {
+        #[cfg(target_os = "linux")]
+        let lease = WorkerLease {
+            owner: owner.clone(),
+            wal: wal_pair
+                .as_ref()
+                .and_then(|pair| pair.as_ref().ok())
+                .map(|pair| pair.original.clone()),
+        };
+        #[cfg(windows)]
+        let lease = owner.clone();
+        writer.lease = Some(lease);
+    }
     Ok((
         receipt,
         ProfileStorage {

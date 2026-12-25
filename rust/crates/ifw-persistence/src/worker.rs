@@ -511,8 +511,8 @@ pub(crate) struct WorkerSession {
 
 #[cfg(target_os = "linux")]
 impl WorkerSession {
-    pub(crate) fn lease_mut(&mut self) -> Option<&mut WorkerLease> {
-        self._lease.as_mut()
+    pub(crate) fn into_lease(self) -> Option<WorkerLease> {
+        self._lease
     }
 }
 

@@ -1091,6 +1091,10 @@ upload and the saved log from that session.
   compare both Rust starts and their backups with the shipping initializer, including the account clock after a metadata-only edit.
   For [replaced WAL files](docs/rust/local-f685f996.md#replacement-during-shutdown-or-settings-restart),
   test both names before close and both settings decisions on Linux.
+  For [interrupted startup](docs/rust/local-9019aa6c.md#regression-tests)
+  abandon the writer before starting its thread. Also combine a lost
+  pair with a settings reservation during restart. Remove only the
+  reservation before checking that the clock read still fails.
   Remove or copy the pair during the restart callback and check the last
   sealed generation before allowing another startup.
   Compare [ordinary shutdown and checkpoint](tools/rust-qa/prototype/README.md#sqlite-files-at-watcher-shutdown)
