@@ -18,6 +18,29 @@ fail without adopting the new file. Both edits must upload exactly
 once. Verify the initial mapping against the remote original and
 the final mapping against the local bytes. Repeat independently on NTFS.
 
+## Interrupted download date repair
+
+Run the [Linux observer](interrupted_download_repair.py) twice as
+an ordinary user. It uses a loopback peer and disposable profiles.
+
+```sh
+python3 -IB tools/rust-qa/prototype/interrupted_download_repair.py "${BIN:?}/immich-folder-watch-worker"
+```
+
+The peer changes the date after the first download. The observer
+terminates its own scan once the file time changes. Count the trial
+only if a stopped copy contains one matching download repair and
+the mapping still carries the old date. A fast scan may finish
+before the observer can interrupt it. Preserve such a miss separately.
+
+Check immediate recovery in the first profile. In the second profile,
+read back each change to directory exclusions, album, file exclusions
+and extensions. Check the same pending repair after each scan.
+Restore the original selection. In both profiles, check two scans,
+one download overall, no upload, the original inode and content,
+an unchanged account clock and an empty journal. This tests a
+process interruption. Run power loss and NTFS checks separately.
+
 ## SQLite files during startup backup
 
 Use a verified Linux x64 package as an ordinary user. Run this

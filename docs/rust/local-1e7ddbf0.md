@@ -361,3 +361,85 @@ still assembles concrete HTTP, watcher and persistence adapters.
 Job Notebook uses its [own profile](../../tools/rust-qa/desktop-consumer/src/profile.rs)
 and a bounded [background queue](../../tools/rust-qa/desktop-consumer/src/worker.rs).
 Check the two applications together on each x64 desktop.
+
+## SQLite and YAML compatibility on Linux
+
+The CLI comparison used import, describe and scan on seven profile
+variants in each of three journal states. The 63 cases included
+42 expected refusals. The independent database reader checked
+139 snapshots. Ten changes confined to the shared memory file
+matched a separate SQLite read. Both comparisons of the verified
+results agreed. Unknown YAML fields in the extension case survived
+in the two original backups after a settings change.
+
+### Four tables read by .NET
+
+Two separate trials repeated the [WAL import](#successive-linux-profile-imports)
+with the pinned Linux worker. One used the staged database and
+original fixture. The second moved the synthetic tombstone expiry
+to 2099 and used an empty uploadAll source on a third account.
+Its ordinary `export-for-dotnet` output matched the export seal.
+The donor and previous Rust copy survived in both trials.
+
+The .NET 10.0.12 [reader](../../tools/rust-qa/storage/dotnet/ProductSourceReads.cs)
+checked the settings, ten source queries and both account clocks
+on copies. The repair lists contained one full upload repair and
+zero records respectively. The separate [album check](../../tools/rust-qa/storage/dotnet/ProductStartup.cs)
+added exactly two control mappings on another copy. It read
+`album-exact-id` and `album-2`. Two storage starts revoked only
+the active account's rights, retained the other album and clock,
+and expired only the original due tombstone. All rows and row IDs
+matched their expected values. An independent review checked both
+reports. These are storage tests with synthetic WAL commits.
+They do not start a .NET desktop.
+
+| Private record | SHA-256 |
+| --- | --- |
+| Schema checksums | `c9ede07c8c94eb8d18183200c2456a937f472af227fe226e058c170b2c04c014` |
+| Schema comparison | `370cc98219a4b5ffc783be1b666b0c224a380322f9970fd27cfb078e45d4eb24` |
+| Shared memory control | `79849094927bba1c6c7e2acf0874a0663cd24b606b7591c01fd228e14ce14537` |
+| Four-table reader inputs | `123fb529a28a6c685174f6af0e40762158288ea7c1e98a2b8196d4842cd4abe2` |
+| Staged readback | `335a1d11a61d89d7eceb7b1dc8bc75ce3ce7b1b0c559318b686285801bddab5a` |
+| Export readback | `76bac885a28fd820a200c3b1cfa71addb64c157c875f1bd5fb2bbd62a0b2e348` |
+
+### Interrupted download date repair
+
+The [ordinary worker](../../tools/rust-qa/prototype/README.md#interrupted-download-date-repair)
+committed a download repair before the observer stopped the scan
+after the file time changed. The stopped copy still held the old
+mapping. Independent review of the first observation identified
+missing readbacks of the saved selections. The updated observer
+checked every saved selection in a new process and compared the
+full journal entry, inode and bytes before resuming.
+
+Two fresh runs produced identical reports. One profile resumed
+immediately. The other retained its pending repair through four
+successive changes to the directory filter, album, filename filter
+and extensions. Restoring the selection completed the repair.
+Each profile had one original download, no upload, the same account
+clock and no pending repair on either final scan. This covers
+Linux process termination during a date correction. NTFS, sudden
+power loss and the .NET desktop are separate trials.
+
+| Private record | SHA-256 |
+| --- | --- |
+| Observer | `828de6444138ba8f7f91b588c1ccc74bdbd5fe4cbd53f634026fdbb3872bb8d8` |
+| Input list | `2a159b1e0ce81d106de59c7cfa0b4d734a4f56796e40a69f1dfec80d6d5e9a2b` |
+| Repeated report | `94c48a29e817f591c7f43da8efa12ed8652f88196715ce06461e261879cdf66f` |
+
+### Native YAML comparison
+
+The [offline driver](../../tools/rust-qa/yaml/run.py) completed all
+13 steps on Linux x64. The reference exported 122 cases, ten
+corpus assertions and the Unicode casing data. Rust passed 522
+differential assertions, including 366 byte comparisons. The
+.NET 10.0.12 reader passed 296 assertions on the original and
+changed YAML. A second check verified 138 source files and
+430 evidence files. The 30 pinned input archives matched.
+This covers serialization and reading separately from installed
+desktop use.
+
+| Private record | SHA-256 |
+| --- | --- |
+| YAML receipt | `32687f7a918bdb92b6b0338b2bed2ed570c04095887070569bc1e79eab0a94eb` |
+| YAML result | `bac829b6f36055ba3b976e754871983ebda3c728d7a04b656844c7bf1084cc78` |

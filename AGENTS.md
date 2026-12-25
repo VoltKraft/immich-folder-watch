@@ -1096,6 +1096,9 @@ upload and the saved log from that session.
   Check the restored clock and upload count. Repeat the four
   [download publication cases](tools/rust-qa/prototype/README.md#edits-during-download-publication)
   with the Linux x64 package. Check NTFS separately.
+  For [interrupted download repairs](tools/rust-qa/prototype/README.md#interrupted-download-date-repair)
+  compare immediate restart with a return to the original selection
+  after four filter and album changes. Check the pending journal first.
   For [interrupted startup](docs/rust/local-9019aa6c.md#regression-tests)
   abandon the writer before starting its thread. Also combine a lost
   pair with a settings reservation during restart. Remove only the
