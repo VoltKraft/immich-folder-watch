@@ -628,6 +628,26 @@ remains a separate observation.
 | Recovery | `174be97c61baadf8e905475993ed8edeacda94c79eee0bd7d6d8993f7df083bc` |
 | Verification | `8e195219aa0d69dd2a9426b824d62ede57f39968e824a6c9a93ddbd2e77f1fe6` |
 
+### Windows recovery before the upload reply
+
+A second isolated 3072 MiB Windows guest completed three boots on a
+new encrypted disk. The host retained the complete first upload and
+withheld the response. The cut followed the observation by 20.532 ms.
+The disk reported 377 flush operations.
+
+The host received two complete bodies, created one asset and returned
+one duplicate response with the same ID. It received no later upload
+request. The subsequent two scans each reported two unchanged files,
+the same transfer time, zero errors and no pending work. The editor
+quit normally. Shutdown, disk and key disposal and scratch removal
+passed. A second verification reproduced the original result.
+
+| Private record | SHA-256 |
+| --- | --- |
+| Installation and cleanup | `f886f1c7560bba33568d6c38d611013041d5de0160036608d97944892b000cd0` |
+| Recovery | `f6765effda33c996193d0db5e303c9c133d3798337ce697f6389fd3a4ff07a60` |
+| Verification | `c3a808683e7c3162ce2abf12d571775877a7c06c5b7768e3764012abc998c760` |
+
 ## Native storage comparison on Linux
 
 The [offline comparison](../../tools/rust-qa/storage/evidence.py)

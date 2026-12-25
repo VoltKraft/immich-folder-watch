@@ -45,12 +45,13 @@ also passed. The [recovered Cargo report](rust/local-1e7ddbf0.md#cargo-source-de
 now accounts for the ten historical source exceptions. Both [ext4 power loss tests](rust/local-1e7ddbf0.md#power-loss-on-ext4)
 passed replay. The [GNOME comparison](rust/local-1e7ddbf0.md#gnome-resource-measurements)
 met all eleven Xwayland limits. [Windows checkpoint recovery](rust/local-1e7ddbf0.md#windows-checkpoint-recovery-on-ntfs)
-passed after two power cuts. On Linux, [four pending repair cases](rust/local-1e7ddbf0.md#changes-while-a-date-repair-is-pending)
+passed after two power cuts. With a [lost upload reply](rust/local-1e7ddbf0.md#windows-recovery-before-the-upload-reply),
+the Windows peer stored only one asset across two requests. On Linux, [four pending repair cases](rust/local-1e7ddbf0.md#changes-while-a-date-repair-is-pending)
 kept the local edit and uploaded it once after recovery. Two runs of
 the updated observer matched all six repair cases.
 The [migration review](rust/local-1e7ddbf0.md#independent-migration-review)
 covers the tested Linux exchanges. Use the [parity table](rust/acceptance.md#local-parity-at-1e7ddbf0)
-to finish the Windows guests, lost NTFS reply, Fedora login, remaining
+to finish the Windows guests, Fedora login, remaining
 handovers and Windows measurements. Both MSI builds, rights review, hosted
 checks, CodeQL findings and outstanding independent reviews remain open.
 No release candidate yet.
