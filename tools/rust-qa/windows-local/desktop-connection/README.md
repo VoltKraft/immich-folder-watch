@@ -303,7 +303,8 @@ the RDP display test and SMB setup also require separate installations.
 
 ### Additional offline and Immich tests from a cold snapshot
 
-For [04b07ae3](../../../../docs/rust/local-04b07ae3.md#windows-desktop-inputs),
+For [089b679d](../../../../docs/rust/local-089b679d.md#windows-desktop-inputs),
+[04b07ae3](../../../../docs/rust/local-04b07ae3.md#windows-desktop-inputs),
 [45924d7e](../../../../docs/rust/local-45924d7e.md#windows-desktop-inputs),
 [f685f996](../../../../docs/rust/local-f685f996.md), `d20952e9`,
 [44fb4fa4](../../../../docs/rust/local-44fb4fa4.md#windows-preparation),
@@ -318,6 +319,7 @@ local diagnostic directory. Select `IFW_QA_DEVICE_COMPILER_SHA256` by revision.
 
 | Revision | Diagnostic receipt SHA-256 |
 | --- | --- |
+| `089b679d` | `a52f828cacedb76ee8ae363e054f38634dcea0ea9cdf294a7ffa03525c9716a9` |
 | `04b07ae3` | `863667c3b3a99179e6c3cc4fdbf664f5fa7f7d8b87854e81e18f095692f62a60` |
 | `45924d7e` | `b59ac3b7c32e36d791de6faeeb7633ca2dce774754d17781202cc9298b90ba84` |
 | `f685f996` | `1c55ce4fe41ca70f0ab9632ac829cea1c556aceb24699339e5fd5f457d722272` |
@@ -339,7 +341,7 @@ The portable pin does not supply an MSI or Job Notebook.
 For the original `44fb4fa4` and `d20952e9` sign-outs, the reader accepts the archived
 `candidate_pair.py`, `session_end.py` and `session_end.ps1` only together
 with their corresponding ZIP. Use the current scripts for `f685f996`,
-`45924d7e` and `04b07ae3`. An individual sign-out or NTFS replay
+`45924d7e`, `04b07ae3` and `089b679d`. An individual sign-out or NTFS replay
 does not complete an interrupted batch.
 
 The full batch combines 18 [offline cases](snapshot_batch.py) and

@@ -1358,7 +1358,8 @@ upload and the saved log from that session.
   For a [local portable pair](tools/rust-qa/windows-local/desktop-connection/candidate_pair.py),
   verify the ZIP, editor and worker against the repeated package. Keep
   the separate MSI, Job Notebook and recovery fixture checks.
-  For [04b07ae3](docs/rust/local-04b07ae3.md#windows-desktop-inputs)
+  For [089b679d](docs/rust/local-089b679d.md#windows-desktop-inputs),
+  [04b07ae3](docs/rust/local-04b07ae3.md#windows-desktop-inputs)
   and [45924d7e](docs/rust/local-45924d7e.md#windows-desktop-inputs)
   match the separate diagnostic compiler before the 22 desktop cases.
   Require the current sign-out scripts and the complete NTFS edit set.

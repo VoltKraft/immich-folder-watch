@@ -108,7 +108,8 @@ class SessionEnd(unittest.TestCase):
             for other in (inputs['files'], trial.BATCH_SOURCES):
                 with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'Changed session observer'):
                     trial.verify(dict(inputs, files={**archived, name: other[name]}), desktop, report)
-        for revision in (candidate.CLOSE_EDIT, candidate.NTFS_EDIT, candidate.WAL_EDIT, candidate.SEPARATION_EDIT):
+        for revision in (candidate.CLOSE_EDIT, candidate.NTFS_EDIT, candidate.WAL_EDIT,
+                         candidate.SEPARATION_EDIT, candidate.HANDOFF_EDIT):
             inputs, desktop, report = example(revision)
             trial.verify(inputs, desktop, report)
             for sources in (trial.PARENT_SOURCES, trial.BATCH_SOURCES):
@@ -130,6 +131,11 @@ class SessionEnd(unittest.TestCase):
         self.assertIn(candidate.NTFS_EDIT, pins)
         self.assertIn(candidate.WAL_EDIT, pins)
         self.assertIn(candidate.SEPARATION_EDIT, pins)
+        self.assertIn(candidate.HANDOFF_EDIT, pins)
+        for name in candidate.HANDOFF_PAIR:
+            with self.subTest(mixed_handoff=name), self.assertRaises(ValueError):
+                trial.check_package(candidate.HANDOFF_EDIT, candidate.HANDOFF_PACKAGE,
+                                    {**candidate.HANDOFF_PAIR, name: candidate.SEPARATION_PAIR[name]})
         for name in candidate.SEPARATION_PAIR:
             with self.subTest(mixed_separation=name), self.assertRaises(ValueError):
                 trial.check_package(candidate.SEPARATION_EDIT, candidate.SEPARATION_PACKAGE,

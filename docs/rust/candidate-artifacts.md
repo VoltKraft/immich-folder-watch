@@ -24,7 +24,10 @@ The [x64 ZIP](local-089b679d.md#offline-windows-x64-reconstruction)
 matched its offline reconstruction. Match the [Linux package](local-089b679d.md#linux-x64-package)
 to its [portable worker](local-089b679d.md#linux-x64-portable-worker)
 before starting the [login checks](local-089b679d.md#fedora-login-inputs).
-Keep the compiler records separate from native MSI builds.
+Check the [Linux x64 relink](local-089b679d.md#offline-linux-x64-reconstruction)
+and [experimental ARM64 Flatpak](local-089b679d.md#experimental-linux-arm64-package)
+separately. Match the [diagnostic editor](local-089b679d.md#windows-desktop-inputs)
+to its own receipt. Keep the compiler records separate from native MSI builds.
 
 ## Local packages at 9019aa6c
 

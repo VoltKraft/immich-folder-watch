@@ -34,7 +34,19 @@ matched the debug controls. The [GNOME desktop](local-089b679d.md#gnome-tray-and
 refused a restart with missing files and passed live menu refresh.
 Keep the [login preflights](local-089b679d.md#fedora-login-inputs)
 separate from actual logins. For RI-AC08 the [Windows portable rebuild](local-089b679d.md#offline-windows-x64-reconstruction)
-matched. Both installer builds remain open.
+matched. The [Linux x64 reconstruction](local-089b679d.md#offline-linux-x64-reconstruction)
+matched and both relinks passed. The [experimental Linux ARM64 package](local-089b679d.md#experimental-linux-arm64-package)
+passed independent readback. Both installer builds remain open.
+
+For RI-AC03 both [ext4 power cuts](local-089b679d.md#linux-ext4-recovery)
+and the [lost Windows reply](local-089b679d.md#windows-power-loss-before-the-upload-response)
+passed. Repeat the Windows import and transfer interruptions after
+acknowledgement. The [22 desktop cases](local-089b679d.md#windows-desktop-inputs)
+passed preflight only. The [Linux worker repeat](local-089b679d.md#linux-worker-inventory-and-recovery)
+passed 80 cases under controlled watch conditions. For RI-AC09
+the [four-target review](local-089b679d.md#four-target-notice-review)
+matched the original notices and all six application links. Keep
+the installed MSI checks and distribution review open.
 
 ## Interrupted writer startup
 

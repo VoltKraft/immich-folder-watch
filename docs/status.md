@@ -1,5 +1,19 @@
 # Project Status
 
+## Power loss and offline builds at 089b679d
+
+Both [Linux ext4 trials](rust/local-089b679d.md#linux-ext4-recovery)
+and the [Windows interruption](rust/local-089b679d.md#windows-power-loss-before-the-upload-response)
+before the server reply passed. All [80 worker cases](rust/local-089b679d.md#linux-worker-inventory-and-recovery)
+and the [notice comparison](rust/local-089b679d.md#four-target-notice-review)
+passed. The [Linux x64 rebuild](rust/local-089b679d.md#offline-linux-x64-reconstruction)
+matched. Both Linux packages passed readback, including the
+[experimental ARM64 Flatpak](rust/local-089b679d.md#experimental-linux-arm64-package).
+Repeat Windows power loss after acknowledgement, run the two Fedora
+login trials and use the [verified inputs](rust/local-089b679d.md#windows-desktop-inputs)
+for the Windows desktop tests. The Microsoft prerequisites, both
+MSIs and two Linux Digest findings remain open. No release candidate yet.
+
 ## Linux package and Windows offline rebuild
 
 At `089b679d`, the [Linux x64 worker](rust/local-089b679d.md#linux-x64-portable-worker)

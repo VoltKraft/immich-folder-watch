@@ -225,3 +225,165 @@ driver. Both records have `verified=false` before boot.
 | Ordinary preflight | `23e385c308cd09f2d9fe9610c57800ec7612d66edae756e41e5e50f2d6c01ead` |
 | Upload inputs | `69fea6c1a7176561d9b7cf84e2ed71bcfe114ef612edd122682b4bc6c0dd8738` |
 | Upload preflight | `d782c332b620901b30f5837454fff386a0a10bef0148da7fb89a7a13f3a5bb8d` |
+
+## Experimental Linux ARM64 package
+
+The build used QEMU user mode 11.1.4. Ubuntu's Flatpak import
+reported [three GLib and OSTree assertions](local-45924d7e.md#experimental-linux-arm64-package)
+again. The separate Fedora and emulated Debian comparisons checked
+the package, all 16 files, the notice inventory and the OSTree
+commit. The readback, audit and strict comparison error logs were
+empty. This establishes the experimental package build only.
+No ARM64 application runtime trial ran locally.
+
+| Package or comparison | SHA-256 |
+| --- | --- |
+| Portable TAR | `c66a97e159d660aee1fe2473962702be1006472b4ee6fb14da12609a1e7e55e6` |
+| Flatpak | `c59f899221a242cbedd7bb7c9b44ae51b95e538b8a3c4f06f3aa04d5083bff99` |
+| Flatpak commit | `15d4e1352962f475c6acbe3980a2fd6d5c1098162fe82b6417d71bc14bf0d5a6` |
+| Verification manifest | `e6c78ce3c8a93433a3a7b36cd9ed08e706d0124cc8b7ee4f77ba856c3b7c7210` |
+| Strict comparison | `a3bb8ff9219e3c32dad44f9c0879771eee4454a36c1e6508c2515d10f0d78754` |
+
+## Windows power loss before the upload response
+
+The [local x64 test](../../tools/rust-qa/windows-local/desktop-connection/powercut/README.md)
+used three boots, 3,072 MiB RAM, an encrypted disposable disk and
+no network adapter. Seven resource guard tests and 20 power loss
+tests passed before boot. The initial reference installation supplied
+a synthetic profile. The test stopped the guest 44.19 ms after
+the acceptance signal, before the first reply. The recovered worker
+repeated the complete request once. The peer returned the existing
+identifier. Two bodies produced one asset and one duplicate reply.
+There were no later upload requests. The editor exited successfully.
+The supervisor removed the scratch directory and a separate read
+reproduced the verification record. This trial used the portable
+Rust pair and the shipping .NET reference MSI.
+
+| Private record | SHA-256 |
+| --- | --- |
+| Preparation | `e930b0d973981bcb0548846e88baa12238406e2cac9f4009e2a1ca39e49284ce` |
+| Installation | `24e5f6b9310e47860bc9596c16df75b56bacbbbefb4aaf6ab2e6ad5d112a4f16` |
+| Acceptance | `2d433808e514c6e8ffb753c91476e0aa4b35a472cd31ae7b2e89e1df34bdc878` |
+| Power cut | `c141f776952a1239ac762a7be0456c4bdd7995b0fc59c124419c5b331515ca59` |
+| Recovery | `29adb05c6a3e8da594c0649751c61ea37932cae3b4f03ba2f6ab2ff04536d33e` |
+| Verification | `25bf8643eecb648823bb9127c2da2815ce566ac56fdeac1ad47cec52f3c1d15f` |
+
+## Offline Linux x64 reconstruction
+
+A separate private namespace reproduced the project pack and used
+486 original inputs. All 12 outputs and the 15 profile files matched.
+The separate Microsoft import comparison matched four imports against
+the same profile. A controlled XML edit changed both linked programs.
+The reader found the expected marker and matched 290 compiler units
+for the editor and 286 for Job Notebook. Neither modified program ran.
+
+| Comparison | SHA-256 |
+| --- | --- |
+| Repeat comparison | `de983ac3c9edfde249ae9a37103e44919289f225ed71ddc1890c84329874cb85` |
+| Relink report | `8d9456654646544a6c42b42789450f1954caafdd4735f39899d32db8ae09b77e` |
+| Import comparison | `c9efa3279242d85343efc63b531ae934bf587093b92b937aff43af385281e113` |
+| Relinked editor | `c4aac55727bb2de16846d6d95c81f01f75a67f48e389bca4a9e49790cf11266f` |
+| Relinked Notebook | `e8d258aea9030732a13d940e2caee3dee590360c9c3bb32489d06f462c3613a3` |
+
+## Linux ext4 recovery
+
+Both [offline ext4 trials](../../tools/rust-qa/prototype/shipping-handover/powercut-linux/README.md)
+passed with six distinct boots. The first interruption followed
+the worker's import acknowledgement by 1.115 ms and the second
+followed the transfer acknowledgement by 2.586 ms. The second trial
+interrupted import after 1.115 ms and cut power 0.183 ms after the
+peer accepted the transfer without replying. Two full request bodies
+created one new asset. Both recovered workers found two unchanged
+assets and made no further upload. The independent replay matched
+both original results.
+
+| Private record | SHA-256 |
+| --- | --- |
+| Preparation | `5906bc9acb4c2f4febdb5293e9653a75e307696301e924fb90b58c13644cbae9` |
+| Acknowledged | `c8d2989e0ae2ad225c7c31b9f7aad39a61d9b5dae556362aca52b7cd66b4c52a` |
+| Withheld reply | `6829806bccb676836cf9b15e81751f137ca6ce802767558506d4331db44aaf86` |
+| Replay | `6208d975f77c5e7c2aec0863e564b47ec2fc9ce4c0df99de394300d998d97539` |
+
+## Four-target notice review
+
+All 193 [inventory checks](../../tools/rust-qa/prototype/offline/notice-inventory.md)
+passed. The report lists 126 evidence files. A separate read verified
+all 129 checksums, including the two adapters and the report itself.
+The eight program graphs contain 1,041 program rows for 272 variants
+of the 269 Cargo records flagged for review. The comparison covered
+15,619 compiler files, 2,768 source ranges and 220 requirements
+associated with 39 duplicate warnings.
+
+| Target | Original notice entries | SPDX packages | `NOASSERTION` |
+| --- | ---: | ---: | ---: |
+| Linux x64 | 1,937 | 457 | 271 |
+| Linux ARM64 | 1,934 | 456 | 270 |
+| Windows x64 | 1,646 | 309 | 234 |
+| Windows ARM64 | 1,642 | 306 | 231 |
+
+All 7,159 original entries matched the [previous package set](local-04b07ae3.md#four-target-notice-review).
+Check the three generated files per ZIP separately. The 1,006
+`NOASSERTION` values describe the generated SPDX records. Keep
+the [regular source decisions](cargo-regular-2.md) and installed
+Windows notice checks separate from those counts.
+
+| Private record | SHA-256 |
+| --- | --- |
+| Driver inputs | `3639fba848e9b9182d1a906ed0be6977196b9b07d3792c5f73154eab7b4923a8` |
+| Report | `18f1e068a326ac4a6507686caad62722efe74d4ef8a48f86c2e6bbfa8e38fce7` |
+| Checksums | `774324b46eccb0f4f32ecb9ec3a155f363d5d123445dc720a5df2e7ed0b6a335` |
+
+Both Linux links matched, including 391 ring files, 22 SQLite
+files and twelve assembly outputs. The four Windows links matched
+the original images in both ZIP files. The audit rebuilt all three
+GNU LLVM import archives and verified 40 inputs and 218 results.
+
+| Comparison | SHA-256 |
+| --- | --- |
+| Linux object index | `245ba29a9e84648c5dc06f7e738d18cef12ec5f51d3900fb31d1ec82f99a3887` |
+| Windows links | `14cf4dcf0499609e601fce2d48816b9b8def7409f24285442eb2ae4704bd956d` |
+| Import archives | `2abb5d958d3ecbe28bd86a6c36a33e45106fe9e31e3299cd51e660f6ed08694c` |
+| Readback | `319a09bf900ff285a734952842b7fb05fb3a8e67a0ebd24ee286c5d660fd6a25` |
+| Manifest | `f7c8c19da36f23dd76c9f80a164f46a56d0112c9099ac7a9243ae4839feb7c8f` |
+
+## Linux worker inventory and recovery
+
+The first run used native watches where the observer expected
+periodic checks. Exclude that attempt. On the repeat the harness
+limited the simulated watch failure (`ENOSPC`) to the periodic
+test process. The native control used a separate user ID. All ten
+cases passed in each mode. The full repeat returned 80 reports
+and 1,025 observer files without diagnostics. A separate read
+confirmed the inputs, the 63 schema tests and the result manifests.
+The largest active database contained 320,000 mappings and occupied
+259,747,840 bytes.
+
+| Record | SHA-256 |
+| --- | --- |
+| Worker checksums | `4ec408cc2d06f7330f7047b1c486447d82123a1b5edf19595a34b5ea1f89241e` |
+| Verification | `6779a5c5e14dcd150700c50392959927bc071b158a67bafd2001159f0b874bd5` |
+| Largest history | `ef4f5c9d2a5680f10c122b17130e25ea4baa68d77783fc834064ffcb0ddc0a65` |
+| Final checksums | `2e014465d634b7519416ed67c984574b0a46e001e9d57f9a3c005b5ddab99372` |
+
+## Windows desktop inputs
+
+Two clean copies of the ordinary x64 build cache produced identical
+graphics diagnostics and compiler records. Both builds matched the
+162 compiler units, 43,464 archive entries and 39 native objects.
+The diagnostic imports three additional Windows APIs. It remains
+separate from the ordinary editor.
+
+The host passed 144 desktop preparation and replay tests. Five
+encrypted snapshot tests passed separately, including two using
+local storage. The [22-case preflight](../../tools/rust-qa/windows-local/desktop-connection/README.md#additional-offline-and-immich-tests-from-a-cold-snapshot)
+accepted the x64 pair, separate diagnostic receipt, NTFS inputs,
+video and local container images. Check actual execution separately.
+
+| Private record | SHA-256 |
+| --- | --- |
+| NTFS inputs | `f8e740b70f4df237f0f8f4e898f919ee39cfa99b99dac300da82ebc08bf9114d` |
+| Diagnostic editor | `d8aed4839cae86d582749a09d498fcf7d9872f9a2a45697c3e5f40e45ba6ba94` |
+| Diagnostic compiler | `a52f828cacedb76ee8ae363e054f38634dcea0ea9cdf294a7ffa03525c9716a9` |
+| Diagnostic comparison | `5aaa1a305199270cb5e2f71516e440e20d58eb9e6f4a813d3e634c81e38c529b` |
+| Host tests | `bea59186f8e058a8cb31c0d9635f10b396df0d70bc47dd2487db70663a1f2136` |
+| Snapshot tests | `191f3aba50ddcfbcd5edb9326be03973ff331dad2e968775307d79756ea97e15` |
