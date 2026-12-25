@@ -4,7 +4,9 @@
 
 The [Linux x64 worker](rust/local-1e7ddbf0.md#linux-x64-worker) passed
 both repeated startup interruptions and all four download publication
-cases. The 19 shutdown and ten export cases matched the debug results.
+cases. Both workers [kept edits local](rust/local-1e7ddbf0.md#edits-with-unchanged-metadata)
+when length and modification time stayed the same. The 19 shutdown
+and ten export cases matched the debug results.
 The [matrix](rust/acceptance.md#package-checks-at-1e7ddbf0) separates
 the [earlier Windows controls](rust/local-089b679d.md#windows-desktop-restores)
 from this private build. The [Flatpak and GNOME menu](rust/local-1e7ddbf0.md#linux-x64-package)

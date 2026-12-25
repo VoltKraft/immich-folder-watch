@@ -87,6 +87,40 @@ the quiet restart reported two unchanged files and no transfers or errors.
 | Atomic clock | `309f2d34c74a6bf3eb9fc3fe2bf46a441ec848168da5f829920552c68bec41a6` |
 | Checksums | `57826100a7807d9989d02ee51e604bd828be1ae9e32c7b4305388d7a94f58a14` |
 
+### Edits with unchanged metadata
+
+An independent review traced [publication](../../rust/apps/immich-folder-watch/src/upload_worker/reconcile.rs)
+from the private file through the rename and identity check. The first
+four download cases above varied both size and modification time. Six
+further Linux cases edited the same inode. Each edit ran once after
+the initial scan and once at the observer's directory sync before
+the first mapping. Both follow-up scans used fresh workers.
+
+| Local edit | First restart | Second restart |
+| --- | --- | --- |
+| Longer content, original modification time | One upload of the edited bytes | Unchanged |
+| Different content of the same length, new modification time | One upload of the edited bytes | Unchanged |
+| Different content of the same length, original modification time | Unchanged | Unchanged |
+
+The last pair left the edit on disk and kept the original on the
+server and in the database. The [3.0.4 comparison](../../tools/rust-qa/prototype/dotnet/OverlapReference.cs)
+used the same two equal-length edits after its own completed download.
+It also kept the original mapping when both fields matched and uploaded
+once when only the time changed. The Rust worker wrote only the test
+configuration for those two .NET cases. The [.NET fingerprint](../../src/ImmichFolderWatch.Core/Services/FolderWatchWorker.cs)
+and [Rust comparison](../../rust/apps/immich-folder-watch/src/upload_worker/overlapping_uploads.rs)
+use length and modification time for this fast path. Preserving both
+can leave a different local file unsynchronized. This observation
+concerns ordinary sync scans with local deletion disabled. Pending
+uploadNew work, interrupted date repairs and [NTFS write exclusion](#server-core-on-ntfs)
+have separate checks.
+
+| Private results | SHA-256 |
+| --- | --- |
+| Four single-field edits | `3654d2fd64dff76d119a2822e41959086e167c5a90ce285097f76210b76e9827` |
+| Two restored timestamps | `a9c549010b76891b7850ab36b88bbff269e4ad94681b95647ad544c81543a006` |
+| Two .NET controls | `fa025b9579c86f50129339db8270004228d30a2bdf40ca2e9c1f64971a4ab192` |
+
 ### Startup before snapshot publication
 
 Run the [new observer](../../tools/rust-qa/prototype/README.md#sqlite-files-during-startup-backup)
@@ -1021,6 +1055,11 @@ have SHA-256 `f182efbe98a9241546454b279b1107cf9454ebd6397edb28d2b470c1e8269cf4`.
 | `album-names` | All fourteen reports passed, including reserved titles, long names and separators. | `599cebd7bf93137ff7b1a4fa0fdf2f8123a559135991fcd6fa9fceca9ab62d0f` |
 | `clock-notifications` | Five clock cases and the action, order and delivery checks passed without missed intervals. | `14d344cf04b128dd6f8ad320719f5e54bbccc03052837f36b492ce8528bb36e9` |
 | `device-recovery` | The ordinary editor and the separate retry, limit, visible and hidden diagnostics passed. | `186cae6f26f076f9e19fff41cb17771c69ee872667cf63fef35bbd76f01d37fa` |
+
+A separate review matched all 22 native hashes, the input and
+installation pairs and the four server records. Only the ordinary
+graphics case used the packaged editor. The four graphics failure
+cases used the diagnostic editor with the packaged worker.
 
 All 22 children passed without an observer retry. Four trials used
 separate private Immich projects and synthetic media. The other

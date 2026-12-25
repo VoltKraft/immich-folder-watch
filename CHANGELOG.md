@@ -97,7 +97,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- A local edit made just as a Rust download appears now remains eligible for upload on the next sync.
+- When you edit a file just as a Rust download appears, the next sync now picks up changes to its size or modification time. Edits that preserve both can still go undetected.
 - On Linux, moving the SQLite journal and shared index during startup backup now blocks reuse of outdated transfer history until recovery.
 - On Linux, an interrupted Rust startup or settings restart now preserves the warning about missing SQLite files even if the worker never starts.
 - On Linux, returning to .NET now checks the active SQLite files before reporting success. An interrupted scan or failed upload also checks for missing files before another Rust session can use outdated history.

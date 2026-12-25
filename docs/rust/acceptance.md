@@ -60,10 +60,10 @@ requires a separate check with this build.
 | --- | --- | --- |
 | PAR-01 Sources | `three` exercised uploadNew, uploadAll and sync together. | Check all modes on a fresh Windows desktop. |
 | PAR-02 Albums | `duplicate-names`, `reserved` and `interrupted-removal` passed. | Compare exact membership and recovery after local and remote removal. |
-| PAR-03 Queue | `filters`, `batch`, `overlap-upload` and `upload-order` passed. | Compare watched and periodic edits, retries and ordering on NTFS. |
+| PAR-03 Queue | `filters`, `batch`, `overlap-upload` and `upload-order` passed. | [Edits preserving both metadata fields](local-1e7ddbf0.md#edits-with-unchanged-metadata) stayed local in both Linux workers. Compare watched and periodic edits, retries and ordering on NTFS. |
 | PAR-04 History | `hot-journal`, `interrupted-journal` and `remote-times` passed. | Compare writable WPF return, interrupted repairs and recovery on full volumes. |
 | PAR-05 Transport | `https`, `video`, `url-guard` and `realtime-history` passed. | Exchange three photos between desktops and compare permission changes. |
-| PAR-06 Editor | `draft`, `rejection`, `pending-scan`, `device-retry` and `loss` passed. The Xwayland comparison met all limits. | Windows device recovery passed. Compare the Windows resource budget. |
+| PAR-06 Editor | `draft`, `rejection`, `pending-scan`, `device-retry` and `loss` passed. The Xwayland comparison met all limits. | Windows passed the ordinary editor control and four diagnostic recovery cases. Compare the Windows resource budget. |
 | PAR-07 Accessibility | `orca-en`, `orca-de` and `dpi` passed. The `ime` trial reopened the saved Japanese album name. | [NVDA and language checks](local-1e7ddbf0.md#windows-x64-desktop-observations) passed. Check composition, contrast and Windows scaling. |
 | PAR-08 Ownership | `single`, `aliases`, `tray-restart` and `quit-check` passed. | Check login and competing writers across sessions. |
 | PAR-09 Packages | `update`, `signed-installed-02` and `retired-portal-01` passed. | Build both MSIs and check the x64 installer lifecycle. |
