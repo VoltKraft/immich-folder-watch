@@ -493,6 +493,31 @@ power loss and the .NET desktop are separate trials.
 | Input list | `2a159b1e0ce81d106de59c7cfa0b4d734a4f56796e40a69f1dfec80d6d5e9a2b` |
 | Repeated report | `94c48a29e817f591c7f43da8efa12ed8652f88196715ce06461e261879cdf66f` |
 
+### Changes while a date repair is pending
+
+The Linux observer stopped the scan after changing the local file
+time. Before restarting, it changed one byte of the 16 MiB file
+without changing its length. It tested both the original inode and
+a replacement. Each variant ran once with the old file time and once
+with the time requested by the pending repair.
+
+When size and time still matched the old row, two consecutive scans
+refused the changed content. The [repair digest](../../rust/apps/immich-folder-watch/src/upload_worker/repairs.rs)
+detected the difference. The repair, old row and edited bytes survived.
+A second set of four fresh profiles repeated the checks. After each
+pair of refusals the observer moved the modification time forward to
+one minute after the repair target. The two cases already at the target
+needed no intervention. All four then uploaded the edited file once
+and cleared the repair. The following scan found one unchanged file.
+The new mapping pointed to the edited bytes, the original remote
+asset remained intact and there was no removal or second download.
+
+| Private record | SHA-256 |
+| --- | --- |
+| First observation | `7cddc4564bc3892cdac361369b36b35eae70907bc15e373f3782f7fd43ea75ba` |
+| Recovery inputs | `60e50529fd00b88f093f00d905b097330ca0a04e95dd7c1a37be81d7908026ad` |
+| Recovery | `1dfaa6643a915ee69b2a0d50e998f29bbcf40cd83ef69b0c6cba4f766e4e10e3` |
+
 ### Native YAML comparison
 
 The [offline driver](../../tools/rust-qa/yaml/run.py) completed all
@@ -562,6 +587,31 @@ no further upload. Two offline verifications produced identical logs.
 | Reply withheld | `d57a9b19295ecdcfd25f94debff6f2f8bd2af689c8fdc50d611b28322f6b04e3` |
 | Combined verification | `539b513665243c7d658bb4c5daff4cc6f2420147b3f6865ddfdfc9eea7fcb52b` |
 | Each replay log | `6b34c7366c39b40edfe959590855098a7359efbccd5f5990a8a333c27a12a8b5` |
+
+### Windows checkpoint recovery on NTFS
+
+A fresh offline Windows x64 guest used a 3072 MiB fixed allocation
+and a new encrypted disk for four boots. Power was cut 27.808 ms
+after observing the import acknowledgement and 16.908 ms after
+observing the upload and checkpoint acknowledgement. The disk
+reported 319 and 413 flush operations respectively. On the final
+boot the operator selected Continue in Windows Recovery.
+
+The verifier matched the original donor, NTFS file identities, import
+receipt, configuration and database checkpoint hashes. One new asset
+was uploaded. Both recovery scans reported two unchanged files, no
+pending work, errors or further transfers and the original transfer
+time. The visible editor quit with exit code zero. The guest shut
+down normally and the supervisor removed the scratch area, encrypted
+disk and key. Offline verification reproduced the original result.
+The [earlier failed checkpoint](local-d20952e9.md#windows-power-loss)
+remains a separate observation.
+
+| Private record | SHA-256 |
+| --- | --- |
+| Installation and cleanup | `c49bb0c84233fd36d6525aa7906684062ca951a9e580c42364f047d106e79c06` |
+| Recovery | `174be97c61baadf8e905475993ed8edeacda94c79eee0bd7d6d8993f7df083bc` |
+| Verification | `8e195219aa0d69dd2a9426b824d62ede57f39968e824a6c9a93ddbd2e77f1fe6` |
 
 ## Native storage comparison on Linux
 
@@ -1076,3 +1126,9 @@ handover cases and two low-space cases. Two independent preparations
 also matched the Japanese typing and mixed-DPI media. Each ran 14 IME
 and six display checks on the observer. The host preflight confirmed
 KVM access. These preparations did not run the ten guest cases.
+
+The separate [two-session check](../../tools/rust-qa/windows-local/desktop-connection/README.md#wpf-and-rust-in-two-sessions-of-the-same-windows-account)
+passed ten host tests, twelve input rejection cases and a historical
+replay. The [Windows budget check](../../tools/rust-qa/windows-local/desktop-connection/product_budget/README.md)
+matched the original ETW archives and 3.0.4 MSI. Its 29 tests and
+replay of eleven historical values passed. Both need new guest runs.
