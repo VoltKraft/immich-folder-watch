@@ -10,7 +10,7 @@
   [Directory.Build.props](../Directory.Build.props), delivers the verified MSI
   protection and WinGet metadata correction. Deployed installations remain
   separate evidence.
-- Brief revision: `IFW-BRIEF-20261225-01`.
+- Brief revision: `IFW-BRIEF-20261225-02`.
 - Rust rewrite branch: `rewrite/rust`, selected by the user on 2026-11-14 for
   all subsequent rewrite work. Planning commit `c123ce9` is preserved there;
   local `main` retains the preceding shipping baseline `19dcbaf`.
@@ -171,6 +171,19 @@ experimental in release notes and download listings.
 
 The x64 checks, shared security and licensing requirements, and publication
 boundaries remain unchanged. This decision applies only to the Rust rewrite.
+
+### Windows tooling after the first Rust release
+
+On 2026-12-25 the owner deferred changes to the Windows build and
+installer toolchain until after the first Rust build is published.
+Keep the [existing LLVM-MinGW builds](rust/windows-gnullvm.md#regular-private-packages)
+for the editor and worker and the current WiX and Microsoft build
+steps through that release. Existing licensing checks still apply.
+
+For subsequent development, extend LLVM-MinGW to the remaining
+native build steps and target `rust-msi` and `rust-cab` for MSI
+generation in place of WiX. This work is outside RW-01 through RW-07.
+Publication still requires separate authorization.
 
 ### External recipient test
 

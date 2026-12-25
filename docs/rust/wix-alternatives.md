@@ -1,8 +1,10 @@
 # WiX options for a future Windows build
 
 **Keep the private 6.0.2 receipts and operator review separate.** A
-different tool cannot settle the terms of past downloads. For future
-builds prefer the [independent 6.0.2 build](wix-license-07e3a7ef.md#independent-compilation-for-future-builds)
+different tool cannot settle the terms of past downloads. The
+[project brief](../project.md#windows-tooling-after-the-first-rust-release)
+records the owner's plan to replace WiX after the first Rust publication.
+For builds using WiX prefer the [independent 6.0.2 build](wix-license-07e3a7ef.md#independent-compilation-for-future-builds)
 if an operator cannot document a basis for using the vendor binary.
 That route still needs a native build and a maintenance plan. No SDK,
 workflow, package or release decision changed in this comparison.

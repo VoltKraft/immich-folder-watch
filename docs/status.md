@@ -2,6 +2,10 @@
 
 ## Acceptance update on December 25, 2026
 
+The owner [deferred the Windows tooling migration](project.md#windows-tooling-after-the-first-rust-release)
+until after the first Rust build is published. The current build and
+installer workflow is unchanged.
+
 The goal remains paused. The owner [waived the external recipient test](project.md#external-recipient-test).
 Keep the two x64 offline reconstructions and the independent technical
 reviews. Earlier requests for a separate test recipient are historical.
