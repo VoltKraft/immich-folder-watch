@@ -524,7 +524,7 @@ class Login(unittest.TestCase):
             area.mkdir(mode=0o700)
             for candidate in (revision, sources.RECOVERY_REVISION, sources.MAPPING_REVISION, sources.BUSY_REVISION,
                               sources.INCOMPLETE_REVISION, sources.BATCH_REVISION, sources.PROFILE_REVISION,
-                              sources.WAL_REVISION):
+                              sources.WAL_REVISION, sources.SEPARATION_REVISION):
                 with self.subTest(candidate=candidate):
                     self.assertEqual(launch.work_area(candidate), area)
                     self.assertEqual(sources.package_directory(candidate), root/"flatpak")
@@ -551,7 +551,13 @@ class Login(unittest.TestCase):
         self.assertIn(revision, sources.PRIVATE_REVISIONS)
         path, pin = sources.package(revision)
         self.assertEqual(path.parent, sources.private_root()/"flatpak")
-        if revision == sources.WAL_REVISION:
+        if revision == sources.SEPARATION_REVISION:
+            self.assertEqual(pin["commit"], "fc3c3df87f574d3018311622fdcaf09a40b1dbe23a9a8b03e28b13dfdcfceb62")
+            self.assertEqual(pin["images"], {
+                "immich-folder-watch": "4c8ffd3018e72cdfa0d6ce25f5d569fafd5ec8a6be91cabc43904523f79b4ab9",
+                "immich-folder-watch-worker": "952b6ea43d381d692a96a9c922789a543b3de91ab42f8674e231fbda55d26cd5",
+            })
+        elif revision == sources.WAL_REVISION:
             self.assertEqual(pin["commit"], "04a9c6a9f3e6e4acabef4c9eb8bf48c6e1c10dfb0ea11a63621a9fd034438375")
             self.assertEqual(pin["images"], {
                 "immich-folder-watch": "b907733c865749f94e2817ab8d45b7f48a97ed6e24adf78c63b66ef9315d7ed5",

@@ -1,5 +1,21 @@
 # Project Status
 
+## Linux restart and Windows packages at 04b07ae3
+
+The [packaged Linux x64 worker](rust/local-04b07ae3.md#restart-with-missing-sqlite-files)
+passed all 16 stop and restart cases with one upload each. The four
+recovery copies matched the sealed data. Keep the two [Windows
+portable packages](rust/local-04b07ae3.md#windows-portable-packages)
+and MSI input checks separate from native installer acceptance.
+The [local CodeQL correction](rust/local-04b07ae3.md#codeql-coverage)
+and [private portal test](rust/local-04b07ae3.md#local-portable-tests)
+have their own controls.
+
+Continue the offline rebuilds and native x64 checks. The two
+[Linux Digest findings](rust/acceptance.md#linux-digest-proxy-findings),
+[Microsoft prerequisites](rust/microsoft-operator-e2845a6c.md#local-compiler-media-and-build-tools-2026)
+and both MSIs remain open. No release candidate yet.
+
 ## Linux restart after detected SQLite file loss
 
 The [new worker](rust/local-45924d7e.md#guard-against-a-stale-restart)
@@ -35,8 +51,9 @@ Both [Ubuntu jobs](rust/local-45924d7e.md#hosted-desktop-checks)
 reproduced the inventory worker hashes. Their handover step still
 used the old mapping. On x64 a separate HTTP 503 stopped the
 mixed-direction fixture before the visual test. The [bounded retry](rust/rw02-font-coverage.md#candidate-inputs-and-integration)
-passed 17 local tests. Repeat the native assessment and confirm
-both installed handovers. Keep the two CodeQL findings open.
+passed 17 local tests. Both Ubuntu handovers and mixed-direction
+tests passed at [7606cb66](rust/local-45924d7e.md#installed-linux-worker-measurements).
+Keep the two CodeQL findings open.
 
 ## Package and recovery checks at 45924d7e
 

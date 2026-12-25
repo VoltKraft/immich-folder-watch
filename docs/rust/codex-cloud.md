@@ -144,6 +144,10 @@ To test the Flatpak log viewer protocol without a display, install
 `python3 tools/codex-cloud/ifw.py desktop controller::log_portal -- --include-ignored`.
 The private bus exercises the directory descriptor, request handle,
 success, cancellation and failure. It does not launch a viewer.
+The [mock portal](local-04b07ae3.md#local-portable-tests) subscribes to
+method calls before it requests the bus name. Keep the assertions on
+the received method, interface and descriptor. Bus ownership signals
+and method replies also reach unfiltered listeners.
 
 The [history reconstruction](../../tools/rust-qa/prototype/shipping-handover/large-populated.md#independent-history-check)
 checks the expected values without opening a database. The native tester

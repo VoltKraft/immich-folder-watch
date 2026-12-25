@@ -31,6 +31,7 @@ BATCH_EDIT = '44fb4fa42b348de1486359c37bc80fbe2d0d8920'
 PARENT_EDIT = 'd20952e97b6760df008c3c2ed99d5b7e6c6dc17d'
 CLOSE_EDIT = '43976a0479b5139ecf1fe094486fcd25fff20d47'
 NTFS_EDIT = 'f685f996f37dac4c818e0c3bd62e5eeeccef16cd'
+SEPARATION_EDIT = '04b07ae3bc045409d0c16af98aebc5d40e0700a6'
 WAL_EDIT = '45924d7e08441ee5e244d18eb462d8bd6001cc9c'
 HELD_SCRIPTS = ('upload_new_held_edits.py', 'upload_new_stop.py', 'upload_new_final_inventory.py', 'worker_flow.py')
 COMMIT_SCRIPTS = HELD_SCRIPTS + ('upload_new_commit_edits.py',)
@@ -43,7 +44,7 @@ def edit_scripts(revision):
     return {QUEUED_EDIT: HELD_SCRIPTS, COMMIT_EDIT: COMMIT_SCRIPTS, MAPPING_EDIT: MAPPING_SCRIPTS,
             INCOMPLETE_EDIT: INCOMPLETE_SCRIPTS, BATCH_EDIT: BATCH_SCRIPTS,
             PARENT_EDIT: BATCH_SCRIPTS, CLOSE_EDIT: BATCH_SCRIPTS, NTFS_EDIT: BATCH_SCRIPTS,
-            WAL_EDIT: BATCH_SCRIPTS}.get(revision, ())
+            WAL_EDIT: BATCH_SCRIPTS, SEPARATION_EDIT: BATCH_SCRIPTS}.get(revision, ())
 
 
 def digest(path):

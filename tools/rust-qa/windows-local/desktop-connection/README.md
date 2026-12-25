@@ -303,7 +303,8 @@ the RDP display test and SMB setup also require separate installations.
 
 ### Additional offline and Immich tests from a cold snapshot
 
-For [45924d7e](../../../../docs/rust/local-45924d7e.md#windows-desktop-inputs),
+For [04b07ae3](../../../../docs/rust/local-04b07ae3.md#windows-desktop-inputs),
+[45924d7e](../../../../docs/rust/local-45924d7e.md#windows-desktop-inputs),
 [f685f996](../../../../docs/rust/local-f685f996.md), `d20952e9`,
 [44fb4fa4](../../../../docs/rust/local-44fb4fa4.md#windows-preparation),
 [98cc6afe](../../../../docs/rust/local-98cc6afe.md#windows-portable-checks),
@@ -317,6 +318,7 @@ local diagnostic directory. Select `IFW_QA_DEVICE_COMPILER_SHA256` by revision.
 
 | Revision | Diagnostic receipt SHA-256 |
 | --- | --- |
+| `04b07ae3` | `863667c3b3a99179e6c3cc4fdbf664f5fa7f7d8b87854e81e18f095692f62a60` |
 | `45924d7e` | `b59ac3b7c32e36d791de6faeeb7633ca2dce774754d17781202cc9298b90ba84` |
 | `f685f996` | `1c55ce4fe41ca70f0ab9632ac829cea1c556aceb24699339e5fd5f457d722272` |
 | `d20952e9` | `653fb4b618c74592716eb4e2d863c0fa9ad22697d3168d9f786f2775fdfbb36c` |
@@ -336,9 +338,9 @@ The portable pin does not supply an MSI or Job Notebook.
 
 For the original `44fb4fa4` and `d20952e9` sign-outs, the reader accepts the archived
 `candidate_pair.py`, `session_end.py` and `session_end.ps1` only together
-with their corresponding ZIP. Use the current scripts for `f685f996` and `45924d7e`.
-An individual
-sign-out or NTFS replay does not complete an interrupted batch.
+with their corresponding ZIP. Use the current scripts for `f685f996`,
+`45924d7e` and `04b07ae3`. An individual sign-out or NTFS replay
+does not complete an interrupted batch.
 
 The full batch combines 18 [offline cases](snapshot_batch.py) and
 four private Immich comparisons. The earlier 18-case batch at
@@ -2171,7 +2173,8 @@ mapping untouched while uploading the independent file. Require the
 edited bytes exactly once after recovery, only the edited asset in
 album requests and no further upload on the third scan.
 
-At `44fb4fa4`, `d20952e9`, `f685f996` and `45924d7e` require all earlier checks plus the
+At `44fb4fa4`, `d20952e9`, `f685f996`, `45924d7e` and `04b07ae3`
+require all earlier checks plus the
 [overlapping batch trial](../../prototype/upload_batch_overlap.py).
 The two successful mapping scans must agree on album A and the edited
 row's timestamp, with one album assignment in total. Check this in

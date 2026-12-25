@@ -243,7 +243,7 @@ class ReplayTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'inventory'):
                 check(dict(pin, packageSha256='0'*64))
         for revision in (pair.STOP_CONTROL, pair.BATCH_EDIT, pair.PARENT_EDIT, pair.CLOSE_EDIT, pair.NTFS_EDIT,
-                         pair.WAL_EDIT):
+                         pair.WAL_EDIT, pair.SEPARATION_EDIT):
             with self.assertRaisesRegex(ValueError, 'inventory'):
                 check(dict(revision=revision, packageSha256=pair.PACKAGES[revision][0]))
         with self.assertRaisesRegex(ValueError, 'inventory'):
@@ -271,7 +271,8 @@ class ReplayTests(unittest.TestCase):
                 check(revision, package)
         files.update(observer['PARENT_SOURCES'])
         check(pair.PARENT_EDIT, pair.PARENT_PACKAGE)
-        for revision, package in ((pair.WAL_EDIT, pair.WAL_PACKAGE), (pair.NTFS_EDIT, pair.NTFS_PACKAGE),
+        for revision, package in ((pair.SEPARATION_EDIT, pair.SEPARATION_PACKAGE),
+                                  (pair.WAL_EDIT, pair.WAL_PACKAGE), (pair.NTFS_EDIT, pair.NTFS_PACKAGE),
                                   (pair.CLOSE_EDIT, pair.CLOSE_PACKAGE),
                                   (pair.PARENT_EDIT, '0'*64),
                                   (pair.BATCH_EDIT, pair.BATCH_PACKAGE)):
@@ -304,7 +305,8 @@ class ReplayTests(unittest.TestCase):
             check(pair.PARENT_EDIT, pair.PARENT_PACKAGE, previous)
             check(pair.CLOSE_EDIT, pair.CLOSE_PACKAGE, replay.digest(install.HERE/name))
             check(pair.NTFS_EDIT, pair.NTFS_PACKAGE, replay.digest(install.HERE/name))
-            for revision, package in ((pair.WAL_EDIT, pair.WAL_PACKAGE), (pair.NTFS_EDIT, pair.NTFS_PACKAGE),
+            for revision, package in ((pair.SEPARATION_EDIT, pair.SEPARATION_PACKAGE),
+                                      (pair.WAL_EDIT, pair.WAL_PACKAGE), (pair.NTFS_EDIT, pair.NTFS_PACKAGE),
                                       (pair.CLOSE_EDIT, pair.CLOSE_PACKAGE),
                                       (pair.BATCH_EDIT, pair.BATCH_PACKAGE),
                                       (pair.PARENT_EDIT, pair.CLOSE_PACKAGE)):

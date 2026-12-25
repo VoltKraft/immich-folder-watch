@@ -1228,6 +1228,10 @@ upload and the saved log from that session.
   The [Rust CodeQL workflow](docs/development.md#rust-foundation-codeql)
   checks semantic coverage of the workspace under the Linux and Windows
   configurations on the rewrite draft PR.
+  For a [target-specific module](docs/rust/local-04b07ae3.md#codeql-coverage)
+  check active and skipped coverage on both targets. Run the
+  [private portal test](docs/rust/codex-cloud.md#portable-regression-tests)
+  separately from the ordinary desktop suite.
   Run the [product persistence comparison](tools/rust-qa/storage/README.md#rw-03-product-snapshot-reader)
   against the signed worker backups when changing the v1 reader. Check both the
   shipping store's readback and the Rust reader's returned rows when changing
@@ -1344,7 +1348,8 @@ upload and the saved log from that session.
   For a [local portable pair](tools/rust-qa/windows-local/desktop-connection/candidate_pair.py),
   verify the ZIP, editor and worker against the repeated package. Keep
   the separate MSI, Job Notebook and recovery fixture checks.
-  For [45924d7e](docs/rust/local-45924d7e.md#windows-desktop-inputs)
+  For [04b07ae3](docs/rust/local-04b07ae3.md#windows-desktop-inputs)
+  and [45924d7e](docs/rust/local-45924d7e.md#windows-desktop-inputs)
   match the separate diagnostic compiler before the 22 desktop cases.
   Require the current sign-out scripts and the complete NTFS edit set.
   For a [console sign-out during upload](tools/rust-qa/windows-local/desktop-connection/session_end.md),

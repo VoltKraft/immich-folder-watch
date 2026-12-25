@@ -16,6 +16,13 @@ separate. Release requires all four packages on one revision and
 the [reconstruction and access evidence](recovery-9694c2ee.md).
 The hosted downloads below are historical.
 
+## Local packages at 04b07ae3
+
+Use the [Linux x64 hashes](local-04b07ae3.md#linux-x64-package)
+and [both Windows portable records](local-04b07ae3.md#windows-portable-packages)
+only for private QA. Neither MSI has been built. Both ARM64 targets
+are experimental.
+
 ## Local packages at 45924d7e
 
 Exclude this revision after the [repeated upload](local-45924d7e.md#restart-with-both-sqlite-files-missing).

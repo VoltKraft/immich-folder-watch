@@ -370,8 +370,11 @@ worker has a separate digest.
 All 32 reader tests passed with the additional mapping. A separate
 Fedora readback verified the real worker, its GUI receipt, all 24
 files and both shipping sources. The older mapping still selects
-the original digests for `56a25007`. Repeat the installed handover
-on both Ubuntu targets with the updated reader.
+the original digests for `56a25007`. At `7606cb66` both
+[Ubuntu x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51704798740/job/159834588960)
+and [Ubuntu ARM64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51704798740/job/159834589227)
+passed both installed launch orders and the signed worker restoration
+after an upload.
 
 ## Hosted desktop checks
 
@@ -388,7 +391,9 @@ the acquisition step but omits the filename. The visual test never
 started. An offline reconstruction using all eight original inputs
 matched the previous Unicode table, applied diff, 200 source files
 and eight notices. Only the recipe hash changed among the compared
-fields. A native rerun remains necessary.
+fields. Both Ubuntu jobs at `7606cb66` passed rendered font coverage
+and mixed-direction editing. Those runs preceded the acquisition
+retry change. Verify the updated recipe separately.
 
 ## Fedora menu guest inputs
 

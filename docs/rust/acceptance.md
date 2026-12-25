@@ -31,8 +31,9 @@ measurements, native guest trials and the release matrix remain open.
 
 The [debug results](local-45924d7e.md#guard-against-a-stale-restart)
 cover the detected Linux WAL separation under RI-AC03 and RI-AC05.
-Repeat the 16 cases on the packaged worker and verify both x64
-settings restarts. Earlier native runs remain separate.
+The [packaged worker at 04b07ae3](local-04b07ae3.md#restart-with-missing-sqlite-files)
+passed all 16 repeats and all four recovery copy checks. Verify
+the settings restart on both x64 systems. Earlier native runs remain separate.
 
 ## Local checks at 45924d7e
 
@@ -4322,6 +4323,11 @@ original report is
 [Windows x64 compiler archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896577).
 
 #### Linux Digest proxy findings
+
+At [04b07ae3](local-04b07ae3.md#codeql-coverage) both findings
+remain open. The separate Windows coverage failure stopped the
+reader before it produced a summary. Recheck both targets with
+the corrected Linux-only module list.
 
 At [d20952e9](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51273533258)
 and [2017a1af](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51269368124)
