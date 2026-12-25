@@ -18,6 +18,10 @@ The hosted downloads below are historical.
 
 ## Local packages at 04b07ae3
 
+Exclude `04b07ae3` after a [repeated upload following export](local-04b07ae3.md#return-to-net-and-early-exits).
+Keep the [debug checks](local-04b07ae3.md#worker-changes-and-debug-checks)
+separate from the next packaged worker.
+
 Use the [Linux x64 hashes](local-04b07ae3.md#linux-x64-package),
 [experimental Linux ARM64 hashes](local-04b07ae3.md#experimental-linux-arm64-package)
 and [Windows portable records](local-04b07ae3.md#windows-portable-packages)

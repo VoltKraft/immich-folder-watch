@@ -1087,3 +1087,51 @@ fn a_failed_wal_start_protects_the_prior_commit_from_a_stale_restart() {
         NEW_CLOCK
     );
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn abandoned_private_session_marks_a_displaced_pair_before_unlocking() {
+    for drained in [false, true] {
+        let p = Profile::new();
+        let worker = running_wal(&p, SourceJournal::QuiescentWal);
+        worker
+            .handle()
+            .try_record_successful_sync(ACCOUNT.into(), UtcTicks::parse_sql(NEW_CLOCK).unwrap())
+            .unwrap()
+            .wait()
+            .unwrap();
+        for name in &SIBLINGS[2..=3] {
+            fs::rename(p.profile().join(name), p.0.join(name)).unwrap();
+        }
+        if drained {
+            drop(worker.quiesce().unwrap());
+        } else {
+            drop(worker);
+        }
+        assert!(p.profile().join("interrupted-wal.v1").is_file());
+        assert!(p.admit(SourceJournal::QuiescentWal).is_err());
+        for name in &SIBLINGS[2..=3] {
+            fs::rename(p.0.join(name), p.profile().join(name)).unwrap();
+        }
+        assert_eq!(p.copy_state("with-wal", true).clock, NEW_CLOCK);
+        PrivateProfileWriter::acquire(&p.profile()).unwrap();
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn private_backup_rejects_missing_wal_before_sealing_an_export() {
+    let p = Profile::new();
+    let mut drained = running_wal(&p, SourceJournal::QuiescentWal)
+        .quiesce()
+        .unwrap();
+    for name in &SIBLINGS[2..=3] {
+        fs::rename(p.profile().join(name), p.0.join(name)).unwrap();
+    }
+    assert_eq!(
+        drained.backup(17),
+        Err(CheckpointError::Close(BackupError::UnsafeJournal))
+    );
+    assert!(p.profile().join("interrupted-wal.v1").is_file());
+    assert_eq!(fs::read_dir(p.backups()).unwrap().count(), 1);
+}

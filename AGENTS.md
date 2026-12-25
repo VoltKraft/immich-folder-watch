@@ -1096,6 +1096,9 @@ upload and the saved log from that session.
   Compare [ordinary shutdown and checkpoint](tools/rust-qa/prototype/README.md#sqlite-files-at-watcher-shutdown)
   after a committed upload. Confirm the original clock and a single upload
   on retry. On Linux x64 include `--separated-pair --busy-checkpoint`.
+  Run [the export and error cases](tools/rust-qa/prototype/worker_wal_export.py)
+  with the same worker. Restore both originals after the four refused
+  attempts per profile. Check the empty WAL separately after HTTP 503.
   Check the worker's lock before and after moving both files with a
   live reader. Compare the intact pair under the same reader lock.
   Before returning both originals check repeated reads, Scan, Save,

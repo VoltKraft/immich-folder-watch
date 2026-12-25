@@ -8,6 +8,7 @@ trial on the private GNOME test host with the [tray prerequisites](gnome_quit_ch
 
 ```sh
 python3 -IB tools/rust-qa/prototype/worker_wal_close.py "${BIN:?}/immich-folder-watch-worker" --separated-pair --busy-checkpoint
+python3 -IB tools/rust-qa/prototype/worker_wal_export.py "${BIN:?}/immich-folder-watch-worker"
 python3 -B tools/rust-qa/prototype/gnome_desktop.py \
   --exe "${BIN:?}/immich-folder-watch" --check-permission-draft tray-restart-wal \
   --output "${CHECKS:?}/tray-restart-wal-01"
@@ -42,6 +43,17 @@ Check the close error, early retries and recovery as above. All
 three stops must leave one extra backup and no acknowledgement.
 The worker creates that backup before trying to truncate the WAL.
 Ordinary Linux shutdown hands off the live journal without truncation.
+
+The export observer uses five pairs of fresh profiles. For export
+and Scan compare an accepted upload with an HTTP 503. Also close
+the scan report pipe before the worker can write. In each pair
+keep both files in place once and move both before the other reply.
+Check the normal export's database and settings hashes. With files
+missing require a failed command without a copy or export receipt.
+Try Scan, export, Describe and Scan again. Confirm the same recovery
+message, marker, original bytes and single request. Restore the two
+originals, including the empty WAL after a rejected request. Require
+a clean checkpoint and a new upload only after a rejection.
 
 On GNOME request Restart while the upload is held. Move both files
 before the peer replies. Require a visible shutdown error, one start

@@ -811,6 +811,12 @@ original. If the set is incomplete, the record is damaged or file
 generations cannot be verified, use `restore-copy` with a known
 sealed sequence and inspect the separate result before recovery.
 
+The Linux worker checks for separation before sealing the return
+backup and when leaving a session after a failed transfer or a
+broken report pipe. Use a return directory only after a successful
+exit and the matching export receipt. An interrupted export may
+leave a copy even if the final close fails.
+
 Keep checking the exit status. Removing files after a successful
 close or a failure to create the record, for example on a full disk,
 can leave no such warning on the next launch. Other readers,

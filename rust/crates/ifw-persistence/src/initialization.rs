@@ -181,6 +181,15 @@ impl ProfileStorage<InitializedWriter> {
             }
             check()?;
         }
+        #[cfg(target_os = "linux")]
+        let lease = lease.map(|owner| WorkerLease {
+            owner,
+            wal: self
+                .wal_pair
+                .as_ref()
+                .and_then(|pair| pair.as_ref().ok())
+                .map(|pair| pair.original.clone()),
+        });
         self.transition(|writer| StorageWorker::start_for_profile(writer.connection, lease))
     }
 }
@@ -193,7 +202,16 @@ type WalPair = [safe_fs::FileIdentity; 2];
 struct WalSelection {
     ids: WalPair,
     #[cfg(target_os = "linux")]
-    original: PinnedDatabase,
+    original: std::sync::Arc<PinnedDatabase>,
+}
+
+#[cfg(windows)]
+pub(crate) type WorkerLease = std::sync::Arc<PrivateProfileWriter>;
+
+#[cfg(target_os = "linux")]
+pub(crate) struct WorkerLease {
+    owner: std::sync::Arc<PrivateProfileWriter>,
+    wal: Option<std::sync::Arc<PinnedDatabase>>,
 }
 
 impl WalSelection {
@@ -203,7 +221,10 @@ impl WalSelection {
             let original = PinnedDatabase::observe_wal(directory)?;
             let [wal, shm] = original.wal_pair.as_ref().expect("observed WAL pair");
             let ids = [wal.identity(), shm.identity()];
-            Ok(Self { ids, original })
+            Ok(Self {
+                ids,
+                original: std::sync::Arc::new(original),
+            })
         }
         #[cfg(windows)]
         Ok(Self {
@@ -540,6 +561,12 @@ impl ProfileStorage<StorageShutdown> {
         self.profile
             .check_current()
             .map_err(CheckpointError::Profile)?;
+        #[cfg(target_os = "linux")]
+        if let ProfileOwnership::Leased(owner) = &self.profile
+            && self.wal_pair.is_some()
+        {
+            self.check_private_database(owner)?;
+        }
         let generation = self
             .recovery
             .capture(&mut self.storage, &mut self.config, sequence)?;
@@ -636,6 +663,13 @@ impl ProfileStorage<StorageShutdown> {
             // SQLite removes sidecars by name on last close.
             db.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, false)
                 .map_err(|error| CheckpointError::Close(error.into()))?;
+            // Only a successful TRUNCATE permits SQLite to remove the pair.
+            #[cfg(target_os = "linux")]
+            if let Some(mut session) = self.paused
+                && let Some(lease) = session.lease_mut()
+            {
+                lease.wal = None;
+            }
         }
         self.storage
             .connection

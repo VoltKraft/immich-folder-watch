@@ -373,6 +373,7 @@ fn continued_queue_keeps_album_authority_clock_and_failed_write_count() {
 fn storage_with_local_repair(
     p: &Profile,
     continued: bool,
+    journal: SourceJournal,
 ) -> (
     ProfileStorage<ifw_persistence::worker::StorageWorker>,
     ifw_persistence::worker::MappingSource,
@@ -397,7 +398,7 @@ fn storage_with_local_repair(
     let lease = PrivateProfileWriter::acquire(&p.profile()).unwrap();
     let (original, decoded) = super::ActiveConfigFile::open(lease.directory(), profile).unwrap();
     let (_, writer) = lease
-        .initialize_storage(&original, SourceJournal::Rollback, &p.backups(), 1, ID)
+        .initialize_storage(&original, journal, &p.backups(), 1, ID)
         .unwrap();
     let mut worker = writer.start().unwrap();
     if continued {
@@ -426,6 +427,16 @@ const CALLBACK_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10)
 
 #[test]
 fn a_repair_callback_can_close_its_own_session_and_the_connection_keeps_the_lease() {
+    check_callback_close(false);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn detached_callback_retains_the_wal_guard_through_the_last_accepted_write() {
+    check_callback_close(true);
+}
+
+fn check_callback_close(displace: bool) {
     use ifw_persistence::worker::{ReceiptError, ShutdownError, SubmitError, UtcTicks};
     use std::sync::{Mutex, mpsc};
     #[derive(Clone, Copy)]
@@ -440,7 +451,16 @@ fn a_repair_callback_can_close_its_own_session_and_the_connection_keeps_the_leas
         (true, Close::DropThenPanic),
     ] {
         let p = Profile::new();
-        let (worker, source) = storage_with_local_repair(&p, continued);
+        let journal = if displace {
+            super::Connection::open(p.database())
+                .unwrap()
+                .pragma_update(None, "journal_mode", "WAL")
+                .unwrap();
+            SourceJournal::QuiescentWal
+        } else {
+            SourceJournal::Rollback
+        };
+        let (worker, source) = storage_with_local_repair(&p, continued, journal);
         let handle = worker.handle();
         let owner = Mutex::new(Some(worker));
         let (advance, step) = mpsc::channel();
@@ -481,6 +501,13 @@ fn a_repair_callback_can_close_its_own_session_and_the_connection_keeps_the_leas
             handle.try_get_last_successful_sync("closed".into()),
             Err(SubmitError::Stopped)
         ));
+        let pair = ["sync-state.db-wal", "sync-state.db-shm"];
+        if displace {
+            // The public worker is gone but its callback is still running.
+            for name in pair {
+                std::fs::rename(p.profile().join(name), p.0.join(name)).unwrap();
+            }
+        }
         advance.send(()).unwrap();
         let panicked = matches!(close, Close::DropThenPanic);
         if panicked {
@@ -502,6 +529,14 @@ fn a_repair_callback_can_close_its_own_session_and_the_connection_keeps_the_leas
                 _ => panic!("the detached worker did not release its lease"),
             }
         };
+        if displace {
+            assert!(p.profile().join("interrupted-wal.v1").is_file());
+            for name in pair {
+                std::fs::rename(p.0.join(name), p.profile().join(name)).unwrap();
+            }
+            #[cfg(target_os = "linux")]
+            _next_owner.reconcile_displaced_wal().unwrap();
+        }
         let db = super::Connection::open(p.database()).unwrap();
         assert_eq!(
             db.query_one(
@@ -532,7 +567,7 @@ fn rejecting_a_callback_that_owns_the_worker_releases_admission_before_its_drop(
         }
     }
     let p = Profile::new();
-    let (worker, source) = storage_with_local_repair(&p, false);
+    let (worker, source) = storage_with_local_repair(&p, false, SourceJournal::Rollback);
     let handle = worker.handle();
     let (entered, started) = mpsc::channel();
     let (release, proceed) = mpsc::channel();

@@ -29,6 +29,10 @@ measurements, native guest trials and the release matrix remain open.
 
 ## Guard against a stale restart
 
+Exclude `04b07ae3` after a [repeated upload following export](local-04b07ae3.md#return-to-net-and-early-exits).
+Keep the [debug checks](local-04b07ae3.md#worker-changes-and-debug-checks)
+separate from the next packaged worker.
+
 For RI-AC02 and RI-AC08, both [Linux packages](candidate-artifacts.md#local-packages-at-04b07ae3)
 built at `04b07ae3`. Both x64 portable rebuilds matched.
 The Windows installer builds and native installation tests remain open.

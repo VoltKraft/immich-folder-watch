@@ -1,5 +1,16 @@
 # Project Status
 
+## Linux return to .NET and interrupted scans
+
+Exclude `04b07ae3`. A [return to .NET](rust/local-04b07ae3.md#return-to-net-and-early-exits)
+with missing SQLite files left the source profile able to upload a
+photo twice. Three other exits also missed the recovery record.
+The [debug worker](rust/local-04b07ae3.md#worker-changes-and-debug-checks)
+passed ten export and error cases, 19 shutdown cases and the export
+queue test. Rebuild all targets from the same commit, repeat the
+workers and resume the native x64 checks. The two Linux Digest
+findings and Microsoft build prerequisites remain open.
+
 ## Linux restart and Windows packages at 04b07ae3
 
 The [packaged Linux x64 worker](rust/local-04b07ae3.md#restart-with-missing-sqlite-files)

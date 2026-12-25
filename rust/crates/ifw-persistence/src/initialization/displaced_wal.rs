@@ -1,7 +1,7 @@
 //! Keep a detected separation distinct from a normally checkpointed database.
 //! This record is private to the Rust writer. It cannot detect files removed
 //! after a successful shutdown or compensate for a failed filesystem write.
-use super::{PinnedDatabase, PrivateProfileWriter, SHM_NAME, WAL_NAME, committed_wal};
+use super::{PinnedDatabase, PrivateProfileWriter, SHM_NAME, WAL_NAME, WorkerLease, committed_wal};
 use safe_fs::Directory;
 use std::io::{self, Read, Write};
 
@@ -9,6 +9,24 @@ const MARKER: &str = "interrupted-wal.v1";
 const RESTORE: &str =
     "Before restarting, restore the original SQLite files or recover a sealed backup.";
 const LENGTH: usize = 3 * (24 + 32);
+
+impl Drop for WorkerLease {
+    fn drop(&mut self) {
+        // A callback may drop its own worker before the last accepted job.
+        // The session keeps this lease until the connection has closed, even
+        // on panic or a broken report pipe.
+        let owner = &self.owner;
+        if let Some(original) = &self.wal
+            && owner
+                .check_directory(owner.profile().logical_path())
+                .is_ok()
+        {
+            // No caller remains to receive the error. A detected separation
+            // still needs a durable record before another writer can start.
+            let _ = original.check(owner);
+        }
+    }
+}
 
 impl PinnedDatabase {
     pub(super) fn observe_wal(directory: &Directory) -> io::Result<Self> {

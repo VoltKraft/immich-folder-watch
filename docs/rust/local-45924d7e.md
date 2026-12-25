@@ -488,3 +488,13 @@ a new package before applying these results to a distribution.
 | --- | --- |
 | Worker | `af926be8f0b7dbd243086c3a6c8b88feb4fb18d68bbef5daa746ab0397c0783f` |
 | Results | `5d024c0e17a526341e5c56838ea10829c6f80f0a9fc536ecebb6f30a302f0cd9` |
+
+## Completed GNOME comparison
+
+The private review verified 119 GNOME cases, including the signed
+transition. The result digest is
+`b4efc98a3683a8020b7811d6cd7f245f7ca003975170e71c3cacfece7accbd49`.
+The review checksum file has SHA-256
+`31a1a231c02d18159ef3da01214ba27b1b9f865ab3d1bfe462b505001314fcff`.
+This revision remains excluded. Keep the host menu watch limit
+separate from the guest test.

@@ -8,6 +8,9 @@ on the excluded package. The Rust tree is `08515ba2efaef6281dbbc01ccbda052dd7c13
 The private build uses first-parent count 2812. Both ARM64 targets
 are experimental.
 
+Exclude this revision after the [return to .NET](#return-to-net-and-early-exits)
+allowed a second upload. The checks below apply only to their named builds.
+
 ## Source and build checks
 
 The anonymous Git fetch recovered 3,754 paths and the expected tree.
@@ -301,3 +304,135 @@ the experimental package build. No local ARM64 runtime trial ran.
 | Flatpak commit | `0343598e727a6f31b4b9f8c71cfec87c56bc64b04f9767bc8f604aa82763b6e0` |
 | Verification manifest | `279a9f16c849db92298ea6905e8dc74c4e7e386c49168a4b4490bd77ce035f10` |
 | Strict comparison | `f9ecb2f0205fa908b474a2e48d841dd829092d6676b85eaa5c4e42d95688e5eb` |
+
+## Return to .NET and early exits
+
+Exclude this revision. On Linux x64 the peer moved the original
+WAL and shared index before replying to the upload. The
+`export-for-dotnet` command still reported success and created a
+copy. Restarting the source profile uploaded the same photo again.
+The first control kept both files in place and sent only one body.
+
+Four of the ten [paired trials](../../tools/rust-qa/prototype/worker_wal_export.py)
+failed. In addition to the successful export, both HTTP 503 paths
+and a broken scan output pipe failed to record the separation.
+A rejected upload still needs a retry. The ordinary scan with an
+accepted upload already blocked a stale restart.
+
+### Worker changes and debug checks
+
+The private Linux writer checks its pinned database before sealing
+a backup. The command confirms closure before reporting a successful
+export. The worker session retains the file observations through the
+last accepted job. When an error skips explicit shutdown, the session
+checks the observations under the original writer lock. Normal SQLite
+cleanup remains possible after a successful truncate checkpoint.
+
+Three regressions failed before their respective changes. They cover
+an abandoned session, a backup after separation and a repair callback
+that closes its own worker. The last trial moves the pair after the
+callback closes admission. It covers drop, drain and panic, including
+a continued queue. The callback is a storage test, separate from the
+command tests.
+
+The debug build on top of `eccb7c84` passed all ten trials. Five moved
+pairs blocked all 20 early attempts. After the same originals returned,
+the three accepted transfers stayed unchanged. Only the two rejected
+uploads needed a new POST, both with a restored empty WAL. All 19
+shutdown cases and the export queue check passed. Repeat with the
+packaged worker and a new private profile.
+
+Formatting, Clippy, 619 workspace tests outside safe-fs and 41 workflow
+guard tests passed. Five filesystem cases initially hit the desktop
+account's watch limit. All 78 safe-fs tests passed under a separate
+user ID. Check Windows compilation separately.
+
+| Private record | SHA-256 |
+| --- | --- |
+| First comparison | `fecf6cb4a5928054f69195756a40ca1b9f70444ea0a4ccffea531053ad973517` |
+| Packaged failures | `c9a4cecb10b34611bd5f97c784624578b02bff410e1de29c8be70327c65a9bc7` |
+| Rust patch | `7dea23b1eb428270903dfc2ddb82ad92f0fe704bb4e46913a8fa4185c701e356` |
+| Debug worker | `d86e03da6d6cc9e1b4ce3fd82a659916a84c7da87a1600ca670678a9dda16319` |
+| Export and errors | `12b80d55671ba6ce0432810c1909b042eb5029f3d813be9e61ac91c1a0dd6d7e` |
+| Shutdown | `dbad94e4af0c7e1957b4e292990adc4f6305a314c6c32c38596fb5864dd99a5d` |
+| Export queue | `a4caa83d893964f346c3d99f4aa4d2451d1711966bf6c736b68d71387f5c7bc1` |
+| Evidence checksums | `48b9109aa4772bc96f578c17bb74f1b1807d71b543e9195fccbef1bf6e6503b3` |
+
+## Linux worker and ext4 checks
+
+The separate worker series passed 80 cases with 1,025 observer files
+and no diagnostics. The largest history contained 320,000 rows.
+The two ext4 power loss checks used six different boot IDs.
+With the response lost, recovery saw the original row, then the
+retry sent a second body for the same asset. The final scans
+each reported two unchanged files and sent no further uploads.
+
+| Record | SHA-256 |
+| --- | --- |
+| Worker checksums | `f6d537624e33404e3cfae75b79254c3db7327f58cc30d701eda4497f1062e42c` |
+| Workers verified | `b4601089a3ce4305558e6f77e59814fc6a3c0229a0922d8d56d2f8de699c9470` |
+| Largest history | `25c941cab20be4e97fcc523cf7b041bdd5d66e7acfc7c1c9d8c1ac044bc2888b` |
+| Acknowledged | `ffceab05d960062970cb656ac23d31a27bb2acf31b5ac2ae806b997881cd2b51` |
+| Lost reply | `e0aa2314c416dc2b4edc7fb6970634d9de069e6c55127dff879381262e8beecb` |
+| Replay | `574fe9c345b159ae7da0fdc3b0a8fc93191c47174902b6b96dd534f3e01d4757` |
+
+## Windows power loss before the upload response
+
+The [x64 trial](../../tools/rust-qa/windows-local/desktop-connection/powercut/README.md)
+used three boots on a fresh encrypted disk, 3,072 MiB of guest
+memory and no network adapter. The ordinary WPF installation
+created the original transfer and was removed. The host retained
+the next upload and cut power 22.28 ms later, before sending a
+response. The disk reported 367 flushes.
+
+On recovery the second complete upload received a duplicate
+response for the same asset. The host recorded one asset and
+two bodies in all. Neither of the next two scans sent another
+upload. The editor exited normally. The offline verification
+reproduced the report after shutdown and removal of the temporary
+guest. Keep the two-cut checkpoint test separate.
+
+| Record | SHA-256 |
+| --- | --- |
+| Installation | `a06a8d42a468efc5733d8767c206600a1a0029d9f1614e1a708dbe5bce48bf7c` |
+| Acknowledgement | `2e560d0cadb5c63704733d834e5ba9c532a5bfdb7c6d4cfb8bec48a6930dd4da` |
+| Power cut | `5c0f53fcfc839bee21570f37a938c0bfe540cef64674318b0ea5675b3ff7471d` |
+| Recovery | `e362fe35881a5fddc0b526c8230867c4ccc6adfe5d2267ad3ea07023fa8e9c88` |
+| Verification | `aed07df50b20645569a8f0e0d609f9a71a804f70abf3177944d8f0e84d998348` |
+
+## Four-target notice review
+
+The four portable archives passed the [notice comparison](../../tools/rust-qa/prototype/offline/notice-inventory.md).
+All 193 reader tests passed. The report lists 126 evidence files.
+Its 269 open Cargo records cover 272 variants and 1,041 program
+rows. The review matched 15,619 compiler files and retained
+39 duplicate warnings across eight graphs. The SPDX documents
+list 1,528 packages, including 1,006 with `NOASSERTION`.
+Keep these observations separate from conclusions on redistribution
+and the pending checks of the installed Windows notices.
+
+| Private record | SHA-256 |
+| --- | --- |
+| Driver inputs | `5ade0cb0a11c57b780a61609a50c40367bd04d90b3adf3d9bf224251c0ccff77` |
+| Report | `0b5615962026eeb67f0c6fa25124f6392e869e72372b0754a2ba22bc6263b243` |
+| Checksums | `bc789e477f5e2f0f916f6f0dcb3dcd251438fbc41973a3261885969d09dffa1e` |
+
+Across the four ZIPs, 7,159 entries matched the
+[excluded predecessor](local-45924d7e.md#four-target-notice-review)
+byte for byte, counting each target separately. Each ZIP retained
+the same list of names. Only `NOTICE.txt`, `manifest.json` and
+`portable.spdx.json` changed in each list.
+
+Both Linux x64 links matched. The comparison covered 22 SQLite
+files, 391 ring files and 12 generated assembly outputs. The four
+Windows links reproduced the portable images. All three GNU-LLVM
+import archives were rebuilt from sources. The final readback
+matched all 40 inputs and 218 manifest entries.
+
+| Private comparison | SHA-256 |
+| --- | --- |
+| Linux object index | `fa1e857f006ba26408e0dd0c93c79a7e09bd5eb9808b72b9558fab92a217783f` |
+| Windows links | `f05a8c93d09c5cbca22b7400d39b6ff659d139277522f5021d5581dbba1af3d2` |
+| Import archive check | `0758e856018bde23e99a3e99095deeb4cd1123732d7685fd3c92c0b5e31edba6` |
+| Readback | `fd6beda0d628746c77b69f71061b780e666bb1f69728e5ff4dd9a0a427348cfe` |
+| Manifest | `7d16550264c82c3f239d32cc211998ce446af4e0f1c439e80ed1011da5b335a0` |

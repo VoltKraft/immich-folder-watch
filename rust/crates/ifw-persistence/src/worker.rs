@@ -5,8 +5,8 @@ pub use albums::AlbumSession;
 
 use crate::SyncEntry;
 use crate::account_history::{HistoryError, get_last_successful_sync, record_successful_sync};
-use crate::config_file::PrivateProfileWriter;
 use crate::config_yaml::LegacyTextProfile;
+use crate::initialization::WorkerLease;
 pub use crate::mapping::{MappingPathMode, MappingWrite};
 pub use crate::mapping_read::{
     MappingFile, MappingReadBudget, MappingSource, SourceCursor, SourcePage,
@@ -506,7 +506,14 @@ pub(crate) struct WorkerSession {
     mode: MappingPathMode,
     albums: albums::State,
     // Kept with the connection during running, unwinding and thread-result delivery.
-    _lease: Option<Arc<PrivateProfileWriter>>,
+    _lease: Option<WorkerLease>,
+}
+
+#[cfg(target_os = "linux")]
+impl WorkerSession {
+    pub(crate) fn lease_mut(&mut self) -> Option<&mut WorkerLease> {
+        self._lease.as_mut()
+    }
 }
 
 type Stopped = (StorageShutdown, WorkerSession);
@@ -545,7 +552,7 @@ impl StorageWorker {
 
     pub(crate) fn start_for_profile(
         db: Connection,
-        lease: Option<Arc<PrivateProfileWriter>>,
+        lease: Option<WorkerLease>,
     ) -> io::Result<Self> {
         let mode = if cfg!(windows) {
             MappingPathMode::Insensitive
@@ -563,7 +570,7 @@ impl StorageWorker {
     fn start_owned(
         db: Connection,
         mode: MappingPathMode,
-        lease: Option<Arc<PrivateProfileWriter>>,
+        lease: Option<WorkerLease>,
     ) -> io::Result<Self> {
         Ok(Self::reserve_thread()?.attach((
             StorageShutdown {

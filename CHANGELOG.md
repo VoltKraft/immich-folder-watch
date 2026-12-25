@@ -97,6 +97,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- On Linux, returning to .NET now checks the active SQLite files before reporting success. An interrupted scan or failed upload also checks for missing files before another Rust session can use outdated history.
 - On Linux, if the Rust worker detects a missing or replaced SQLite journal or shared index, reopening the profile now requires the original files. This prevents a second upload based on outdated history. Recovery to a separate directory remains available.
 - The Rust worker now checks the original SQLite database, WAL and shared index on ordinary shutdown, checkpoint and settings restart. If a file is replaced, the desktop stops the queued restart or settings change.
 - On Linux and local NTFS the Rust worker flushes the initial SQLite WAL index before starting transfers to protect retries after power loss while waiting for an upload response.

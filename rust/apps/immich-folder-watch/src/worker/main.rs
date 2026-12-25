@@ -840,13 +840,12 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
             checkpoint_sequence(checkpoint.startup, now()?.ticks())?,
         )?;
         let sealed = drained.backup(sequence)?;
-        return emit(recovery::export_for_dotnet(
-            profile,
-            &drained,
-            &mut config,
-            &sealed,
-            last,
-        )?);
+        let receipt = recovery::export_for_dotnet(profile, &drained, &mut config, &sealed, last)?;
+        // The copy is independent of the active database. Confirm the
+        // Linux journal handoff before reporting a successful return.
+        #[cfg(target_os = "linux")]
+        drained.close_private()?;
+        return emit(receipt);
     }
     if options.checkpoint {
         let sequence = free_checkpoint(
