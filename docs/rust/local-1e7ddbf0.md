@@ -280,3 +280,84 @@ remain open.
 | HTTPS result | `c65dbfde25114e7d18fb6796d308bfeee7e71a2701f57105c68372acaf74f802` |
 | HTTPS manifest | `076e4cd2468c0d504036e746b23c89450bd9a6c1ac8b833788b1e9d0e146a484` |
 | Desktop handover inputs | `4af90cad2cb94aecca10f3aef9c4465ba57110a413f05b9d34e86fc20508985b` |
+
+## Offline Linux x64 reconstruction
+
+The separate offline build reproduced the Git project pack and used
+486 inputs. All twelve comparisons and the fifteen profile comparisons
+matched. Both groups include `inventory.json`, giving 26 distinct files.
+The import control independently checked four Microsoft imports.
+A controlled XML edit changed both relinked images. The reader located
+the marker in each image and matched 290 editor compiler units and
+286 Job Notebook units. Neither modified image ran.
+
+| Comparison | SHA-256 |
+| --- | --- |
+| Repeat comparison | `00cec8cc0b48f7cd20979b8b772ccc80fd6300faaedf9a2f782e7ec6e71f7dde` |
+| Relink report | `d4bc1c6909455b0a84a93c0857f06d7b7f7adab6d8e10aa728f770e032782cfa` |
+| Import comparison | `7ebfa2d80f8b58ab6488aaad6d4d43632342e9d588998d6e3a38d72f620e1c14` |
+| Relinked editor | `048b851830e79aef8aace5262d0250894beae7baa4f1d49eb66bf01e6efa97fb` |
+| Relinked Notebook | `004b0a19c60b9d90ecc25096582d59d40cc6f674560abf31ecd6c733befb1923` |
+
+## Linux x64 resource comparison inputs
+
+The [comparison reader](../../tools/rust-qa/performance/product/README.md#private-x64-packages)
+refused the new receipt until its digest and corresponding Git
+revision were added. Fourteen tests passed. The preflight checked
+the original 3.0.4 Flatpak and commit signature digest, runtime
+deployments, candidate and two render probes. The reference commit
+was `abeebe13b83cc4b8246fb4a8715daddce7f3dd4bf52861ae4ca33b06755104da`.
+Run the comparison on the idle host.
+
+## Successive Linux profile imports
+
+The [large return](#linux-x64-return-to-net) checked an empty repair
+list. The [four-table import](../../tools/rust-qa/prototype/shipping-handover/successor_wal.py)
+used a separate [synthetic donor](../../rust/tests/fixtures/legacy/linux/sqlite/sensitive.sql).
+It covered four entries, two account clocks, one upload repair and
+two owned albums. Each table changed twice in the WAL. After the
+second change the worker refused the previous confirmation and
+created no destination. The new confirmation imported all nine
+rows with their original row IDs. The first Rust copy, original
+database and donor companions survived unchanged. This check ends
+before a .NET return or resolution of a download repair.
+
+The [interrupted import check](../../tools/rust-qa/prototype/shipping-handover/successor_worker.py)
+exercised both an in-place edit and a replacement directory.
+The worker rejected failed flushes during retirement, registry
+update and destination creation. All six parent directory controls
+refused both attempts before a successful retry.
+
+| Private record | SHA-256 |
+| --- | --- |
+| WAL import | `74ab11a93445c209d25b18ecf999984a055ee566fa2caad54ea60b5bd3054346` |
+| Interrupted imports | `f70499e06b0063e42249d5d50341c8eb6772cb3549a1ad90bc6e6b67123374f8` |
+| Checksums | `ca2fa5a447eeb1aa0913652728c34d826abf321ca482b3ce15d009513b1e5a26` |
+
+## Desktop dependencies and interfaces
+
+All eight [workspace boundary tests](../../tools/rust-qa/workspace-boundaries/test_boundaries.py)
+passed. The Linux x64 [native graph](../../tools/rust-qa/workspace-boundaries/check.py)
+covered eight workspace roots. The worker selected 149 packages
+and 328 edges without a renderer dependency. The graph report
+SHA-256 was `1754833dfdfdb555468ba99755cc606b14c53a597e0a57a2b9eff72cea9bfc25`.
+
+The independent review also covered the [editor](../../rust/desktop/Cargo.toml)
+and [Job Notebook](../../tools/rust-qa/desktop-consumer/Cargo.toml).
+It found no product dependency in the shared lifecycle, platform log,
+tray or filesystem crates. All 369 external Notebook lock identities
+also occur in the editor lock. Linux compiler receipts selected
+235 Notebook packages and 237 editor packages. Notebook added no
+external features when compared by package name and version.
+The independent check matched all 35 Notebook and shared source
+inputs. The Windows x64 GNU LLVM receipts covered 142 editor
+packages and 148 worker packages.
+
+The [transport contract](../../rust/crates/ifw-immich/src/access/connection.rs),
+[controller](../../rust/desktop/src/controller.rs) and [platform interface](../../rust/desktop/src/platform.rs)
+use no egui types. The Linux appearance style belongs to the
+presentation layer. The [worker](../../rust/apps/immich-folder-watch/src/upload_worker.rs)
+still assembles concrete HTTP, watcher and persistence adapters.
+Job Notebook uses its [own profile](../../tools/rust-qa/desktop-consumer/src/profile.rs)
+and a bounded [background queue](../../tools/rust-qa/desktop-consumer/src/worker.rs).
+Check the two applications together on each x64 desktop.

@@ -13,8 +13,10 @@ are ready for login and interrupted upload tests. The experimental
 [ARM64 Flatpak](rust/local-1e7ddbf0.md#experimental-linux-arm64-package)
 passed readback. Both [Windows ZIPs](rust/local-1e7ddbf0.md#windows-portable-packages)
 passed the installer preflight. The [large Linux return](rust/local-1e7ddbf0.md#linux-x64-return-to-net)
-preserved 320,000 historical mappings. Complete the x64 desktop
-suites, writable handovers and offline reconstructions. Both MSI
+preserved 320,000 historical mappings. The [offline Linux build](rust/local-1e7ddbf0.md#offline-linux-x64-reconstruction)
+matched the original. The [four-table import](rust/local-1e7ddbf0.md#successive-linux-profile-imports)
+preserved all row IDs. Complete the x64 desktop suites, writable
+handovers and Windows reconstruction. Both MSI
 builds, rights review, hosted checks, CodeQL findings and independent
 reviews remain open. No release candidate yet.
 
