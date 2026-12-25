@@ -907,3 +907,53 @@ hosted runner inventory or the contents of either MSI.
 | Export checksums | `d025bc3efe515c96bf0dbc53eadba982e3f095871da6e85fe67c8f4902e4f574` |
 | Package index | `741108d5f0d9463590bf934e3d70999e63b29dbdd5572698edd670e77baafd88` |
 | Source index | `8d530b4d998d5dfe7f11c324688b94fbb8e3af7826e5b25173ad7d7c9f71daae` |
+
+## Standalone Linux x64 source kit
+
+The [regular kit builder](../../tools/rust-qa/prototype/offline/kit.py)
+ran offline with the early Git pack and the 486 original or projected
+inputs selected for this revision. The private TAR contained 604
+distinct regular files. These comprised the inputs, two review files,
+110 tool files, the project pack, four helpers and the manifest.
+Four negative checks rejected altered source selections.
+
+The kit's own rebuild started with an empty Cargo target directory.
+All eight members matched. It reproduced both the portable TAR and
+the Flatpak byte for byte, including OSTree commit
+`165252664ca1c80fcb99f8f404d53d8ac1133c9bc759f55f996bcd44a12bd8ab`.
+An edit to the blur protocol XML added the marker `ifw_local_relink`
+to the rebuilt editor. Its digest matched the
+[earlier relink](#offline-linux-x64-reconstruction). The worker stayed
+unchanged. This kit trial covered the editor only. A second check
+matched the inputs, archive, extraction, rebuild and relink.
+These local records leave hosted provenance and source access open.
+
+| Private file | SHA-256 |
+| --- | --- |
+| Source TAR | `54b83234460b35263fa83e4eee450731f8bb345572bed0e2105b9ec45894c8b3` |
+| Manifest | `0415cb605e0ffc380ad64d884be99cdd3327e27a9fcb244350e51b709548c968` |
+| Rebuild | `c2d72be36aa708aa45d286cb1ad3ce4ec16a405f67a375de4f5ffabc229e23a9` |
+| Flatpak | `8c69e95f7e48d14cd08d2a42d6990e8eefef027b61f76a942926bbe8a0b20992` |
+| Editor relink | `2237bdfeb6533dcce613babd8ded768862ef5de8ce410d7c84e879858a9e5347` |
+
+## Windows x64 desktop observations
+
+The [22-case selection](#windows-desktop-inputs) uses the current
+portable pair on an isolated local x64 guest. The table records
+individual child checks. The complete batch requires a separate
+comparison of the shared base, all restores and final cleanup.
+
+| Case | Observation | SHA-256 of native result |
+| --- | --- | --- |
+| [Sign out](../../tools/rust-qa/windows-local/desktop-connection/session_end.md) | The first HTTP reply was lost. On return a duplicate received its original ID, the new file uploaded once and the final scan sent no upload. | `c0b950ef6a9988b0d4b4f2e69c1acd475b0bceca9e035dbf38755d51e651f9ba` |
+| Pipe loss | The watcher exited with code zero in all four cases. | `0396163254adaf1193b6c9a3fe5ddfb2db065b299c1a6e2080e9b4724274821e` |
+| Unchanged file | The locked NTFS comparison recorded no mutation. | `0d748049e64fbd62c2d5295b6cde6ee066d53c30453331354d869be1433f5b6e` |
+| No notification area | Background startup showed the editor. A second launch restored the original window and Quit closed the application. | `9eedac4fbf5d06996523d7b6c521a80531da9f9020c0b124e8641f05f9af5933` |
+
+### Further Windows inputs
+
+The local preflight matched 2,464 observer files for six guided WPF
+handover cases and two low-space cases. Two independent preparations
+also matched the Japanese typing and mixed-DPI media. Each ran 14 IME
+and six display checks on the observer. The host preflight confirmed
+KVM access. These preparations did not run the ten guest cases.
