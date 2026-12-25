@@ -29,8 +29,9 @@ Quit. Use the installed comparison below for acceptance timings.
 
 ### Private x64 packages
 
-Use the [package at d20952e9](../../../../docs/rust/local-d20952e9.md)
-for the current comparison.
+Use the [package at 089b679d](../../../../docs/rust/local-089b679d.md#linux-x64-package)
+for the current comparison. Keep [d20952e9](../../../../docs/rust/local-d20952e9.md#windows-power-loss)
+as an excluded control.
 Set `bundle` to the selected Flatpak
 beside its original `build.json`. Set `checks` to a private directory.
 The portable trial checks each executable against its corresponding

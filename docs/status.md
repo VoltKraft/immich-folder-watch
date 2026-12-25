@@ -7,7 +7,9 @@ passed two-session login and a separate three-session sign-out
 during upload. The [.NET reader](rust/local-089b679d.md#large-linux-profiles-returned-to-net)
 recovered 320,000 historical mappings. The [HTTPS comparison](rust/local-089b679d.md#https-upload-comparison)
 matched all four cases. The [58 Windows test names](rust/local-089b679d.md#windows-ntfs-inputs)
-matched the source and build records.
+matched the source and build records. All 78 [Linux filesystem tests](rust/local-089b679d.md#writer-protection-during-upload-cleanup)
+passed. The [resource inputs](rust/local-089b679d.md#linux-resource-comparison-inputs)
+passed preflight. Run the measurements on the idle host.
 
 Continue the Windows power, NTFS and desktop checks and the writable
 Linux profile exchange. The [current matrix](rust/acceptance.md#package-checks-at-089b679d)

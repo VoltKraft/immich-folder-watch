@@ -508,3 +508,41 @@ identities of the three original files.
 | Input list | `91d13d264c55b781f50995daec8409ecaea447eeef06a380627098da791f066f` |
 | Session events | `0e943acf49004a2ede10feb09c9cfd7499cd7e68cf8e21071212dc59f807159d` |
 | Verification | `e71ac9a448b5170b1dd37561d534ca5d888859d9bc3f3afa0781187629b79e90` |
+
+## Writer protection during upload cleanup
+
+An independent source and test review revisited the [open writer
+reported at 8eb2be54](safe-fs-review-8eb2be54.md). The [worker](../../rust/apps/immich-folder-watch/src/upload_worker.rs)
+rechecks the local bytes inside the deletion callback. It retains
+the mapping on refusal. On [Linux](../../rust/crates/safe-fs/src/linux.rs)
+the worker holds a read lease through quarantine and removal.
+On [Windows](../../rust/crates/safe-fs/src/windows.rs) the deletion
+handle allows read sharing only. This addresses the reviewed case
+in the two implementations.
+
+The Linux x64 build ran 46 unit tests and 32 [handle tests](../../rust/crates/safe-fs/tests/handles.rs)
+under an isolated user ID. All passed, including the two cases
+with an existing writer and a new writer during comparison.
+The packaged worker retained the original in both scan and live
+mode. The live test held the writer for 11.999 s after upload.
+The peer saw both versions even with the modification time
+restored. No additional upload followed restart. This fixture edits
+after cleanup refusal. It does not pause the final unlink.
+Keep Windows execution, portal checks and the remaining filesystem
+review separate.
+
+| Record | SHA-256 |
+| --- | --- |
+| Linux test log | `8c44cb73f4efba9ada7ed8aad37aea9bcc2f0605a94a922516462e90c6a84e6f` |
+| Build and test hashes | `47376e276ee7567bd1fd8434bac3c6d431a1fc4267eba8c48badd60b552fd4d2` |
+| Worker cleanup comparisons | `8a54bb5fc47910bf21710cda186b1d758320d0b0d6aee10533c313765b5bdd3e` |
+
+## Linux resource comparison inputs
+
+The [x64 observer](../../tools/rust-qa/performance/product/README.md#private-x64-packages)
+initially refused the new receipt. After adding its exact revision and
+digest, 14 tests passed. The input check verified the original 3.0.4
+Flatpak, its detached signature digest, both runtime deployments, the
+candidate and the two render probes. The signed reference commit is
+`abeebe13b83cc4b8246fb4a8715daddce7f3dd4bf52861ae4ca33b06755104da`.
+Run the measurements on the idle host.

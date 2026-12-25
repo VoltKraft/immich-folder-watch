@@ -108,7 +108,8 @@ class ProductBudget(unittest.TestCase):
                     'BUSY_RECEIPT': compare.BUSY_REVISION,
                     'INCOMPLETE_RECEIPT': compare.INCOMPLETE_REVISION,
                     'BATCH_RECEIPT': compare.BATCH_REVISION,
-                    'PROFILE_RECEIPT': compare.PROFILE_REVISION}
+                    'PROFILE_RECEIPT': compare.PROFILE_REVISION,
+                    'HANDOFF_RECEIPT': compare.HANDOFF_REVISION}
             for pin, revision in pins.items():
                 with self.subTest(pin=pin):
                     app.write_bytes(b'original')
