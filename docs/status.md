@@ -25,16 +25,17 @@ completed one exported download repair on its first start.
 [Job Notebook](rust/local-1e7ddbf0.md#job-notebook-on-gnome) passed on GNOME.
 All [80 worker reports](rust/local-1e7ddbf0.md#linux-worker-inventory-and-recovery)
 and [eight history comparisons](rust/local-1e7ddbf0.md#diverging-upload-histories-on-linux)
-passed. The [NTFS inputs](rust/local-1e7ddbf0.md#windows-ntfs-inputs)
-and [fresh Windows desktop inputs](rust/local-1e7ddbf0.md#fresh-windows-desktop-inputs)
+passed. [Server Core on NTFS](rust/local-1e7ddbf0.md#server-core-on-ntfs)
+passed 58 native tests and eight transfer groups. The [fresh Windows desktop inputs](rust/local-1e7ddbf0.md#fresh-windows-desktop-inputs)
 are ready. The [22 Windows cases](rust/local-1e7ddbf0.md#windows-desktop-inputs)
 passed the initial preflight. The [earlier run](rust/local-089b679d.md#interrupted-batch)
 stopped after eleven results. The [new NVDA check](rust/local-1e7ddbf0.md#screen-reader-input)
 now runs before provisioning. The [Windows portable rebuild](rust/local-1e7ddbf0.md#offline-windows-x64-reconstruction)
 matched all eleven ZIP entries. Two reads confirmed the [119 GNOME cases](rust/local-1e7ddbf0.md#gnome-x64-desktop-results).
 The [four notice archives](rust/local-1e7ddbf0.md#four-portable-notice-inventories)
-matched 7,159 original texts. Finish NTFS, Windows desktop tests,
-Fedora login, writable handovers and measurements. Both MSI builds, rights review, hosted
+matched 7,159 original texts. Three [writable GNOME handovers](rust/local-1e7ddbf0.md#writable-handovers-on-gnome)
+passed. Finish Windows desktop tests, power loss, Fedora login,
+the remaining handovers and measurements. Both MSI builds, rights review, hosted
 checks, CodeQL findings and independent reviews remain open.
 No release candidate yet.
 

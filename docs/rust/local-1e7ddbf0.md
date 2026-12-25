@@ -267,8 +267,8 @@ All twelve evidence files passed a second read.
 
 The three writable GNOME handovers have separate prepared inputs.
 The preflight matched 2,487 source files, two original 3.0.4 files,
-the runtime metadata and 20 package hashes. Actual desktop writes
-remain open.
+the runtime metadata and 20 package hashes. See the [three desktop results](#writable-handovers-on-gnome)
+for the subsequent writes.
 
 | Private record | SHA-256 |
 | --- | --- |
@@ -734,3 +734,87 @@ license or distribution questions. No MSI was reviewed here.
 | Input selection | `a9c63c8a53c5ebba441ab959f0ae48d5a617c55b3a51dcb22ab1f5a9160119b9` |
 | Inventory report | `19e771b592fc94983d4d44a98a69d9e29a11cc90779fa4b42e1051eb5ba0be9d` |
 | Verified results | `c031138c9875b4b10523904b930ab7f6b7e26cbbc520ac41ba513b249546b6ed` |
+
+### Cargo source decisions and historical inputs
+
+The [historical decision reader](../../tools/rust-qa/prototype/offline/cargo_license_decisions.py)
+reproduced the 177-record report from the original archives. The
+6,652 files and 833 ranges belong to that historical selection.
+
+For the [ten documented exceptions](cargo-notice-review-07e3a7ef.md),
+the current input comparison retained eight entries, checked the
+modified libm input separately and verified the absence of
+zbus-lockstep. The 34 pinned inputs include the current inventory.
+The [historical reconciliation](cargo-regular-2.md) still needs the
+original summary with SHA-256
+`63888df8d5eff284b487ba89d4f5d1960a79a2cea6afcef76fa324e1d2b3d56d`.
+No matching summary was found among 347 local reports under the
+project and private QA archives. The nine current comparisons do
+not replace it or approve distribution.
+
+| Report | SHA-256 |
+| --- | --- |
+| 177 historical records | `3adbc68ac62e24bcc5f83c46ae7650e34fe780b2502f9423e7954f442d8f5a15` |
+| Current inputs | `221c6b11d7dd832ccdc30973a6fcb4269c01dfa7808b7eeb342a2d3c443df094` |
+
+## Server Core on NTFS
+
+One fresh, disconnected Windows Server 2025 x64 Core guest ran all
+nine jobs as LocalService on the same NTFS volume. The serial reader
+accepted 28 result rows without a retry. The supervisor recorded a
+clean shutdown and removal of the temporary disk. Before cleanup the
+operator checked the nine job disc digests. The later offline review
+uses the retained manifests and serial stream.
+
+* The [native tests](../../tools/rust-qa/windows-local/core-worker/README.md)
+  passed all 35 handle, 16 stopped WAL and seven restart tests selected
+  for this build. The selection excluded 99 other application tests.
+* Five jobs exercised eleven portable cases, including connection
+  history at five log levels, restart, inventory and the 512 and 513
+  folder boundaries. Eight transfer groups used ten commands. The
+  connection stop case appears in both protocols.
+* Three date policies each completed one download without uploading it
+  again. Three further cases held the second download while editing
+  the first file. One changed both size and time, one kept the size,
+  and one restored the original time. The first write attempt met a
+  sharing violation in each case. Only the first case also observed
+  the empty mapping immediately after refusal. Successful edits came
+  after the first commit while the scan was still running. All three
+  edits survived and uploaded once across six downloads and nine scans.
+  The [Linux test](#linux-x64-worker) covers an earlier edit window.
+
+The initial joint reader reused its historical replay flag for the
+connection history list and looked for an earlier report. Renaming
+the list in a separate reader preserved every assertion. Two runs
+over the original evidence produced identical reports. An independent
+read checked all 71 input files and compared the 14 compressed reports
+with the saved transfer, date and edit records. The inner
+manifest records the original reader. The separate replay manifest
+covers the corrected reader and the other eight unchanged files.
+Desktop, SMB and sudden power loss checks remain separate.
+
+| Private record | SHA-256 |
+| --- | --- |
+| Native tests | `69a15fba1e400f2509e7699899bd3ee11609e9b8f17d41a50752f2b60fa3d994` |
+| Transfer groups | `7729ca36f25d8ea77c0859c5e07605c1ec42614da8051c3773fe0bad47e03d9b` |
+| Date policies | `d76a0e46b02505e3ffed8699fd4a621883419c41dc35b0d85aa5496b5d33775a` |
+| Local edits | `96bea11ce8739ca16a9b9a9a37dbc48ec547bbebf12a6dbaccc584aa9ad45c74` |
+| Serial capture | `30e7cce2fc009a3281d89ac2f531180991799e189ef934e9bb6a11ccbc1b9995` |
+| Replay manifest | `b1e6c0a36f39f4a5ed311808cba4fbf55f04c7beef4801a9eda716c24705ff34` |
+| Joint reader | `06c4ce608ee072efc64e69e57ecaac00c6b9cf46bc595d8790a1cdbcc5590d73` |
+| Joint report | `bfe92d732e8293a0a5bfe1cd7f5e9ffb9c6f2fe5ee831b5ba82051264b4b6cbe` |
+
+## Writable handovers on GNOME
+
+Three private GNOME Shell 51.2 trials used the original shipping
+application and the current Linux build. The import accepted an
+identical repeat, refused a second copy, recovered an interrupted
+rename and preserved an occupied destination. The shipping application
+reopened both mappings. In the installed Wayland trial the mapping
+count rose from one to two to three. The copy refusal preserved the
+donor and both English and German guidance passed.
+
+The same-profile return contained both original IDs. Omitting its
+16,512-byte WAL in a separate control left only the shipping ID.
+Two readings agreed on the three results. The combined report has
+SHA-256 `25a8d1b2e0267b858f5b45e3b1938d078550437b9bf2c1211f08de638b8ce0b6`.
