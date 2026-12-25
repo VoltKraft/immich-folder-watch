@@ -23,7 +23,11 @@ passed 122 cases. The [storage comparison](rust/local-1e7ddbf0.md#native-storage
 verified four exchanges. The [3.0.4 worker](rust/local-1e7ddbf0.md#download-repair-returned-to-net)
 completed one exported download repair on its first start.
 [Job Notebook](rust/local-1e7ddbf0.md#job-notebook-on-gnome) passed on GNOME.
-Complete the x64 desktop suites, writable handovers
+All [80 worker reports](rust/local-1e7ddbf0.md#linux-worker-inventory-and-recovery)
+and [eight history comparisons](rust/local-1e7ddbf0.md#diverging-upload-histories-on-linux)
+passed. The [NTFS inputs](rust/local-1e7ddbf0.md#windows-ntfs-inputs)
+and [fresh Windows desktop inputs](rust/local-1e7ddbf0.md#fresh-windows-desktop-inputs)
+are ready. Complete the x64 desktop suites, writable handovers
 and Windows reconstruction. Both MSI builds, rights review, hosted
 checks, CodeQL findings and independent reviews remain open.
 No release candidate yet.

@@ -549,3 +549,62 @@ window, before the first mapping is committed.
 | Reports | `c312d451c769460cd5efc9f4b91f21d6dd578b240cca2723718e53d99e4aa0a1` |
 | Aggregate checksums | `71314e13b8f7535da893b48d32b70a57ea38806fd0701661eb8695f63fb06d38` |
 | Service log | `6d5965ba1bab7c05adce54e5ed93982ba8c31a46671c3da35b0a11307e9ffdb3` |
+
+## Diverging upload histories on Linux
+
+The [interrupted settings check](../../tools/rust-qa/prototype/shipping-handover/changed_donor.py)
+ran before and after the settings replacement with both a YAML edit
+and a WAL change. Rust and the 3.0.4 upload client each wrote a
+different mapping at row ID 5 in separate copies. All four trials
+refused stale consent, replaced save evidence and a watcher on the
+retired copy. The chosen history reopened with five mappings,
+three account rows, one repair and two owned albums. The previous
+history and backups remained available.
+
+Four fresh runs added a writable return. The observer first set the
+photo known only to the retired copy aside. The next scan uploaded
+the new arrival and the repeat made no transfer. ID 5 stayed in place,
+the new mapping took ID 6 and all four tables and row IDs matched.
+The separate .NET reader loaded the original 3.0.4 Core on .NET
+10.0.12. This covers the upload client and readback. The trial does
+not merge the two histories or run the .NET watcher.
+
+| Verified report | SHA-256 |
+| --- | --- |
+| Interrupted save | `0bdf42f2a58ee5bce2f9cb3a34351eb9c0f949328ecf87d1048c63726beaf5f7` |
+| Writable return | `b0dbde852429adda5501697f417cc8900c3cd849791286f1c9449c400d70cf8b` |
+
+## Windows NTFS inputs
+
+The offline check matched 35 handle tests, 16 stopped WAL tests
+and seven publication restart tests to their sources. The reader
+replayed the earlier controls and refused 40 invalid frames.
+The three historical lists and source checks agreed.
+
+Two separate media checks verified the Windows package, worker,
+installation medium, embedded Python and eight files per test disc.
+The time cases cover both dates, modification time only and no dates.
+The edit cases change size, time or both while a second download
+is pending. Record an exclusive open refusal separately from a
+successful edit after the first commit. This distinction matters
+when comparing the [Linux publication cases](#linux-x64-worker).
+No Windows process ran in these preparations.
+
+| Input check | SHA-256 |
+| --- | --- |
+| Source comparison | `b62f8839a1edf6d7e3c873d36bd75175b0bbbde84eafaf173684aabca85c000f` |
+| Reader controls | `914e2dc2c20b95f903cdb762505ffcadf5ab6f30ae490e69cd540c7c6a5559b5` |
+| Time inputs | `2ee35a00d5989edec168f7b623d92a58441d8a7907cf538d18f8adf3549ed308` |
+| Edit inputs | `ed8c10d92b4369a02b9650f8836f4e2e3cda6a3099bcb33e1a32431203ac58ff` |
+
+## Fresh Windows desktop inputs
+
+The [three-folder preparation](../../tools/rust-qa/windows-local/desktop-connection/README.md#portable-start-on-a-fresh-windows-desktop)
+matched the original ISO digest, Python archive, portable ZIP,
+repeated assembly report and portable check. The expected observer
+manifest has SHA-256
+`afd18b595626b5dac3555651d636ea24f4b2a23e0caeec707692556ab7a6055c`.
+The reader checked 24 historical files from `d20952e9` and refused
+eleven invalid controls. Repeat both launches and the system runtime
+observations in a fresh guest. A desktop snapshot cannot supply this
+check.

@@ -801,3 +801,18 @@ a reachable server with no remaining errors. Logging was off.
 There was no upload, mapping, account clock or successful sync time.
 The editor closed with code zero. The verified COM1 record has
 SHA-256 `657f655c62a0a5d4a0135061249509b4dc75268f03111137c4a37261efeb72be`.
+
+The ninth child passed the permission checks for album update, asset
+download and asset read. Each optional setting applied. None of the
+blocked drafts was saved. Changing the server URL caused no connection
+or request to the replacement before a key was supplied. The replacement
+received one upload and the original received none. The original COM1
+record matched the saved result and has SHA-256
+`a4bc02d670e75533cd6770da2f12f100608e85c0399a94e70b3c17d4231d2170`.
+
+The tenth child restored the same minimized editor, draft, keyboard
+focus and watcher. Two Restart requests resulted in two watcher
+starts and stops in total, including the original. The separate Quit
+with a saved check pending had one start, one stop, no mapping and
+no upload. The original verified COM1 record has SHA-256
+`350747ce6044a889567ef45667cb142cab7f0c3f2c7b55dcf7ae088a88bc820f`.
