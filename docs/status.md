@@ -1,5 +1,22 @@
 # Project Status
 
+## Linux desktop assessment at bd979833
+
+The [ARM64 assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51694035641/job/159799313226)
+timed out during GNOME startup before Mozc input. The following
+two-monitor session started. Check the compositor during startup
+and allow the same 20 seconds as the [product IME check](../tools/rust-qa/prototype/gnome_ime.py).
+The input and display assertions are unchanged.
+
+The installed handover stopped at a stale test-worker manifest.
+All 24 current source entries match. Relative to `56a25007`, only
+the Linux and Windows filesystem implementations changed. The
+[desktop workflow](../.github/workflows/rust-desktop-assessment.yaml)
+now prints three SHA-256 values after checking the staged worker.
+Record both Ubuntu architectures and the separate Fedora build
+before adding the new mapping. Keep older measurements available
+for their original source sets. The private upload guards remain in place.
+
 ## Resumed work on December 25, 2026
 
 Goal run `01a29e49-e29d-7f02-a13c-8636bebefb0d` resumed for

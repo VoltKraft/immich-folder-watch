@@ -431,7 +431,9 @@ def check_ime(observer, log, app, ibus_engine):
 
 def exercise(stack, observer, *, ime, monitors, ibus_engine):
     result = {}
-    wait_for(lambda: "GNOME Shell started at " in observer.log.read_text(), 12, "Private GNOME startup did not complete")
+    wait_for(lambda: check_alive(observer.mutter, observer.log)
+             or "GNOME Shell started at " in observer.log.read_text(errors="replace"),
+             20, "Private GNOME startup did not complete")
     def shell_property(method, args):
         return observer.bus.call_sync("org.gnome.Shell", "/org/gnome/Shell", "org.freedesktop.DBus.Properties",
                                       method, args, None, observer.flags, 3000, None).unpack()

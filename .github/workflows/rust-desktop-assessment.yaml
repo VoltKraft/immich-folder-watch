@@ -510,6 +510,8 @@ jobs:
           tar -xf "artifacts/rust/yaml-assessment/runs/$NATIVE_TARGET/filtered-sources.tar" -C artifacts/rust/graphics/worker-vendor
           python3 tools/rust-qa/performance/build_worker.py --name graphics-ci --vendor artifacts/rust/graphics/worker-vendor/vendor
           python3 tools/rust-qa/graphics/stage_integrated.py runtime-ci artifacts/rust/performance/subjects/graphics-ci
+          sha256sum tools/rust-qa/performance/worker-inputs.json \
+            artifacts/rust/performance/subjects/graphics-ci/{worker.inputs.json,ifw-performance-worker}
 
       - name: Reopen the Linux GUI by launching its ordinary executable while the inventory worker runs
         if: ${{ !cancelled() && runner.os == 'Linux' && steps.worker.outcome == 'success' }}
