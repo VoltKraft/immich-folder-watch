@@ -13,7 +13,7 @@ REVISIONS = (PINS['DISCONNECT'], PINS['SESSION_MONITOR'], PINS['DIRECTORY_RECHEC
              PINS['STOP_CONTROL'], PINS['STOP_FIX'], PINS['PREVIOUS_MSVC'], PINS['FIRST_MINGW'],
              PINS['RUNTIME_CREDITS'], PINS['DIVISION'], PINS['TEXT'], PINS['REVISION'], PINS['LOCAL_RECOVERY'],
              PINS['QUEUED_EDIT'], PINS['COMMIT_EDIT'], PINS['MAPPING_EDIT'], PINS['INCOMPLETE_EDIT'],
-             PINS['BATCH_EDIT'], PINS['PARENT_EDIT'], PINS['CLOSE_EDIT'], PINS['NTFS_EDIT'])
+             PINS['BATCH_EDIT'], PINS['PARENT_EDIT'], PINS['CLOSE_EDIT'], PINS['NTFS_EDIT'], PINS['WAL_EDIT'])
 GUI, WORKER = 'immich-folder-watch.exe', 'immich-folder-watch-worker.exe'
 # Replay each archived console disc only with its original three package lists.
 PARENT_SOURCES = {

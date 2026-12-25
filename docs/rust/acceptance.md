@@ -31,7 +31,10 @@ measurements, native guest trials and the release matrix remain open.
 
 For RI-AC03 and RI-AC05 the [packaged Linux pair](local-45924d7e.md#linux-shutdown)
 passed the twelve worker shutdown cases and refused the tray restart
-after a failed close. The [Windows x64 reconstruction](local-45924d7e.md#offline-windows-x64-reconstruction)
+after a failed close. The [ext4 recovery checks](local-45924d7e.md#offline-filesystem-checks)
+and [58 NTFS tests](local-45924d7e.md#native-ntfs-checks) passed.
+The [experimental Linux ARM64 Flatpak](local-45924d7e.md#experimental-linux-arm64-package)
+passed its build checks. The [Windows x64 reconstruction](local-45924d7e.md#offline-windows-x64-reconstruction)
 covers the portable ZIP. RI-AC08 still needs installer and installed
 product evidence. The [automated checks](local-45924d7e.md#automated-checks)
 retain two Linux findings. No formal stage advances.

@@ -1,5 +1,22 @@
 # Project Status
 
+## Package and recovery checks at 45924d7e
+
+Both [Linux Flatpaks](rust/candidate-artifacts.md#local-packages-at-45924d7e)
+built. The x64 offline rebuild, both relinks and four imports passed.
+The [ext4 checks](rust/local-45924d7e.md#offline-filesystem-checks)
+covered acknowledged and interrupted transfers and remounting.
+All [58 NTFS tests](rust/local-45924d7e.md#native-ntfs-checks) passed
+in the offline x64 guest. The [four notice inventories](rust/local-45924d7e.md#four-target-notice-review)
+matched their inputs. Keep rights decisions separate.
+
+Run the remaining x64 tests, including the [Windows desktop batch](rust/local-45924d7e.md#windows-desktop-inputs)
+and [Fedora logins](rust/local-45924d7e.md#fedora-login-inputs). The
+preflights alone cover neither runtime. The [older controls](rust/local-bd979833.md#remaining-controls-after-exclusion)
+stay excluded. The [QA checks at 7606cb66](rust/local-45924d7e.md#automated-checks)
+still report two Linux Digest findings. Both MSIs and the Microsoft
+prerequisites remain open. No release candidate yet.
+
 ## Paired shutdown checks at 45924d7e
 
 The [Linux x64 package](rust/local-45924d7e.md#linux-shutdown)

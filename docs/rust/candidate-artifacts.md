@@ -18,10 +18,12 @@ The hosted downloads below are historical.
 
 ## Local packages at 45924d7e
 
-The [Linux x64 TAR and Flatpak](local-45924d7e.md#linux-shutdown)
+The [Linux x64 TAR and Flatpak](local-45924d7e.md#linux-shutdown),
+[experimental Linux ARM64 packages](local-45924d7e.md#experimental-linux-arm64-package)
 and both [Windows ZIPs](local-45924d7e.md#windows-portable-packages)
-are private test packages. The [x64 ZIP](local-45924d7e.md#offline-windows-x64-reconstruction)
-was rebuilt offline. Neither MSI was built. Keep the installer
+are private test packages. Both [Linux x64](local-45924d7e.md#linux-x64-reconstruction)
+and the [Windows x64 ZIP](local-45924d7e.md#offline-windows-x64-reconstruction)
+were rebuilt offline. Neither MSI was built. Keep the installer
 preflight and older NTFS results separate.
 
 ## Local packages at bd979833

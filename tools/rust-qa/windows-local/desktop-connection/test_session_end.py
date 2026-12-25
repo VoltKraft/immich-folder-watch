@@ -108,7 +108,7 @@ class SessionEnd(unittest.TestCase):
             for other in (inputs['files'], trial.BATCH_SOURCES):
                 with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'Changed session observer'):
                     trial.verify(dict(inputs, files={**archived, name: other[name]}), desktop, report)
-        for revision in (candidate.CLOSE_EDIT, candidate.NTFS_EDIT):
+        for revision in (candidate.CLOSE_EDIT, candidate.NTFS_EDIT, candidate.WAL_EDIT):
             inputs, desktop, report = example(revision)
             trial.verify(inputs, desktop, report)
             for sources in (trial.PARENT_SOURCES, trial.BATCH_SOURCES):
@@ -128,6 +128,11 @@ class SessionEnd(unittest.TestCase):
         self.assertIn(candidate.PARENT_EDIT, pins)
         self.assertIn(candidate.CLOSE_EDIT, pins)
         self.assertIn(candidate.NTFS_EDIT, pins)
+        self.assertIn(candidate.WAL_EDIT, pins)
+        for name in candidate.WAL_PAIR:
+            with self.subTest(mixed_wal=name), self.assertRaises(ValueError):
+                trial.check_package(candidate.WAL_EDIT, candidate.WAL_PACKAGE,
+                                    {**candidate.WAL_PAIR, name: candidate.NTFS_PAIR[name]})
         for name in candidate.NTFS_PAIR:
             with self.subTest(mixed_ntfs=name), self.assertRaises(ValueError):
                 trial.check_package(candidate.NTFS_EDIT, candidate.NTFS_PACKAGE,

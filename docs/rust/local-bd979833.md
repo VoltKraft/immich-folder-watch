@@ -251,6 +251,24 @@ reported clock and yielded a clean checkpoint with no repeat upload.
 | Corrected debug worker | `daa52e1ebfb27d2587ef8aaf0387aa1bd1507bd7adc6b31a68bc6b9c45c34fdd` |
 | Twelve cases | `928dd72cb45a1caaf1953bc58092e1768e0100770f1574d18147c8f26888b2ad` |
 
+## Remaining controls after exclusion
+
+All 80 worker cases and the first 67 GNOME comparisons finished on
+the excluded package. The GNOME queue stopped before the next group.
+The disconnected NTFS test cut power after the host had accepted
+the upload and before it returned the first response. Two complete
+bodies produced one asset and one duplicate response. The recovered
+desktop closed normally with no later upload. Host verification
+confirmed that the encrypted disk, key and scratch directory were
+removed. None of these observations qualifies `45924d7e`.
+
+| Control | SHA-256 |
+| --- | --- |
+| Worker aggregate | `01b35dd08fbf615c2704b179b3a11840a17d4ad336d7507afc46f8c2e5418afb` |
+| GNOME comparison | `598757467af717f6f5dd3fac8b3c70b480de0c8b5e9f50757deed778b870bead` |
+| NTFS replay | `962e742f443428c25619280412302df56377071055b42c9355d1c94df63434ab` |
+| Guest installation and cleanup | `be14909ee1e914349a0ab88d50c032069d3e3bb83cdf7a6bb6e8bb491d0da9eb` |
+
 ## Desktop assessment
 
 On both [Ubuntu x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51694035641/job/159799313218)

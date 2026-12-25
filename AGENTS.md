@@ -1336,6 +1336,9 @@ upload and the saved log from that session.
   For a [local portable pair](tools/rust-qa/windows-local/desktop-connection/candidate_pair.py),
   verify the ZIP, editor and worker against the repeated package. Keep
   the separate MSI, Job Notebook and recovery fixture checks.
+  For [45924d7e](docs/rust/local-45924d7e.md#windows-desktop-inputs)
+  match the separate diagnostic compiler before the 22 desktop cases.
+  Require the current sign-out scripts and the complete NTFS edit set.
   For a [console sign-out during upload](tools/rust-qa/windows-local/desktop-connection/session_end.md),
   check the pending request before sign-out and both mappings after the
   second login. Verify the standard account on the guest display before
