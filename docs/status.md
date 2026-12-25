@@ -1,5 +1,19 @@
 # Project Status
 
+## Exclude 45924d7e after a repeated upload
+
+The [Linux x64 worker](rust/local-45924d7e.md#restart-with-both-sqlite-files-missing)
+reported the loss of both SQLite sidecars but accepted the older
+database on the next launch. All four scans before restoration sent
+the same image again. Preserve the detected loss across processes
+and repeat both stop modes before selecting another package.
+The [Windows power cut](rust/local-45924d7e.md#windows-power-loss-before-the-upload-response)
+passed with one asset after two requests.
+The [Fedora menu preflight](rust/local-45924d7e.md#fedora-menu-guest-inputs)
+passed with the new image. Keep the failed live host check separate.
+The [QA checks at b6bb22a2](rust/local-45924d7e.md#automated-checks)
+still report both Linux findings. Both MSIs remain open.
+
 ## Hosted desktop checks at 45924d7e
 
 Both [Ubuntu jobs](rust/local-45924d7e.md#hosted-desktop-checks)
@@ -19,7 +33,7 @@ All [58 NTFS tests](rust/local-45924d7e.md#native-ntfs-checks) passed
 in the offline x64 guest. The [four notice inventories](rust/local-45924d7e.md#four-target-notice-review)
 matched their inputs. Keep rights decisions separate.
 
-Run the remaining x64 tests, including the [Windows desktop batch](rust/local-45924d7e.md#windows-desktop-inputs)
+On a replacement revision run the remaining x64 tests, including the [Windows desktop batch](rust/local-45924d7e.md#windows-desktop-inputs)
 and [Fedora logins](rust/local-45924d7e.md#fedora-login-inputs). The
 preflights alone cover neither runtime. The [older controls](rust/local-bd979833.md#remaining-controls-after-exclusion)
 stay excluded. The [QA checks at 7606cb66](rust/local-45924d7e.md#automated-checks)

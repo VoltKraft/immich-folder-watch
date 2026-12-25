@@ -16,7 +16,9 @@ REVISION = "00ef48f4fca976135323ff8f360a69aab3244cb1"
 CHECKS = ROOT / "artifacts/rust/prototype" / REVISION / "local-1214/checks"
 MEDIA = CHECKS / "menu-guest-prepare-01/media-06"
 PRIVATE_MEDIUM = "media-08"
-MEDIA_NAMES = (MEDIA.name, "media-07", PRIVATE_MEDIUM)
+CURRENT_MEDIUM = "media-09"
+PRIVATE_MEDIA = (PRIVATE_MEDIUM, CURRENT_MEDIUM)
+MEDIA_NAMES = (MEDIA.name, "media-07", *PRIVATE_MEDIA)
 BUNDLE = CHECKS.parent / "rust-flatpak-x86_64/immich-folder-watch.flatpak"
 BUILD = "31736c9361c8d7b0bc877e9f0d0023a45759701b94017b69ca6b0bd6e1e2afe7"
 PLATFORM = "org.freedesktop.Platform"
@@ -99,7 +101,7 @@ def private_root():
 
 def medium_directory(name):
     require(name in MEDIA_NAMES, "Unknown desktop medium")
-    if name == PRIVATE_MEDIUM:
+    if name in PRIVATE_MEDIA:
         return private_root()/"checks"/MEDIA.parent.name/name
     return MEDIA.with_name(name)
 

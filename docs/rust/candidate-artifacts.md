@@ -18,6 +18,9 @@ The hosted downloads below are historical.
 
 ## Local packages at 45924d7e
 
+Exclude this revision after the [repeated upload](local-45924d7e.md#restart-with-both-sqlite-files-missing).
+Use its package results only for comparison.
+
 The [Linux x64 TAR and Flatpak](local-45924d7e.md#linux-shutdown),
 [experimental Linux ARM64 packages](local-45924d7e.md#experimental-linux-arm64-package)
 and both [Windows ZIPs](local-45924d7e.md#windows-portable-packages)

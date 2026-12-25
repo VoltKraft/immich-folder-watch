@@ -240,13 +240,22 @@ python3 -IB "$qa/run.py" --fedora-cloud --medium "$medium" --media-sha256 "$medi
 
 ### Private x64 packages
 
-Use [d20952e9](../../../../../docs/rust/local-d20952e9.md) for the current checks.
-Keep [44fb4fa4](../../../../../docs/rust/local-44fb4fa4.md),
+For the [45924d7e preflight](../../../../../docs/rust/local-45924d7e.md#fedora-menu-guest-inputs)
+use its own 15 driver files and `media-09`. This is an excluded
+package. Two driver files changed since the preceding trial. The
+Fedora inventory now has 25,134 paths. Nine were added, five removed
+and 43 changed. The new image uses the same signed runtime commits.
+Its SquashFS SHA-256 is
+`68cb4add93d5112093ec8ce21a26156d399024734b8154de316ef17dc2175747`.
+The strict comparison covers 46,067 entries.
+
+Keep [d20952e9](../../../../../docs/rust/local-d20952e9.md),
+[44fb4fa4](../../../../../docs/rust/local-44fb4fa4.md),
 [98cc6afe](../../../../../docs/rust/local-98cc6afe.md),
 [0e273981](../../../../../docs/rust/local-0e273981.md),
 [38ed921d](../../../../../docs/rust/local-38ed921d.md),
 [107e3955](../../../../../docs/rust/local-20c5c34d.md#checks-at-107e3955)
-and `20c5c34d` as excluded controls. To repeat a control, set `revision`
+and `20c5c34d` as excluded controls. For these older controls set `revision`
 to its full commit from [run.py](run.py) and select its own private root,
 build receipt and live menu record. The 15 driver files match
 the earlier observer byte for byte. Check the same `media-08`
@@ -258,19 +267,21 @@ Keep `flatpak/immich-folder-watch.flatpak`, `flatpak/build.json` and
 `checks/menu-live2/inputs.json` together under that root. The launcher
 checks the live host record and both package hashes. The host exhausted
 its inotify watches (error 28). Keep the successful fresh-Shell control
-separate. The guest uses all 15 scripts from Git at
+separate. Only the older controls use the scripts from Git at
 `0a77dce020dacd7389b5f6ec2570b6cfeb3e86ec`, including the extended
 GNOME startup timeout used on the host.
 
 The local Fedora inventory changed since `media-07`. Of the 25,130
-current paths, 4,050 were new or changed. Another 81 old paths were
+paths at that time, 4,050 were new or changed. Another 81 old paths were
 absent. Keep the old image intact. The separate `media-08` uses the
 same signed runtime commits. Its SquashFS SHA-256 is
 `e44b249d4b089405f79fb40c5ab603b3164aa9ba3f9663606789f2f625fa46e7`.
 The receipt binds all 46,063 extracted entries. To build a comparison
 image in a new private area, create `checks/menu-guest-prepare-01`
 under that root and use the preparation command above with
-`media.py --medium media-08`. Keep any different receipt separate.
+`media.py --medium media-09` for the newer comparison. Keep
+different receipts separate. The earlier `media-08` receipt is
+`1ef7a6eb98e948252ae89e63c2353bf970f47bb059f9300e53faef7a54de865e`.
 
 Run the preflight against the reviewed image with an unused attempt
 number. Keep the same environment and arguments for the separate
@@ -280,9 +291,9 @@ number. Keep the same environment and arguments for the separate
 umask 077
 export IFW_MENU_PACKAGE_ROOT="${IFW_MENU_PACKAGE_ROOT:?}"
 qa=tools/rust-qa/prototype/flatpak/menu-guest
-revision=d20952e97b6760df008c3c2ed99d5b7e6c6dc17d
-medium=media-08
-media_sha256=1ef7a6eb98e948252ae89e63c2353bf970f47bb059f9300e53faef7a54de865e
+revision=45924d7e08441ee5e244d18eb462d8bd6001cc9c
+medium=media-09
+media_sha256=d7ce72b841b99d1ded35d637d93f712e226b29144499de0b8cea6a964796e0cc
 python3 -IB "$qa/run.py" --fedora-cloud --medium "$medium" --media-sha256 "$media_sha256" \
   --revision "$revision" --attempt 1
 ```

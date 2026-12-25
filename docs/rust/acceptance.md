@@ -29,6 +29,9 @@ measurements, native guest trials and the release matrix remain open.
 
 ## Local checks at 45924d7e
 
+Exclude this revision after the [repeated upload](local-45924d7e.md#restart-with-both-sqlite-files-missing).
+Use its package results only for comparison.
+
 For RI-AC03 and RI-AC05 the [packaged Linux pair](local-45924d7e.md#linux-shutdown)
 passed the twelve worker shutdown cases and refused the tray restart
 after a failed close. The [ext4 recovery checks](local-45924d7e.md#offline-filesystem-checks)

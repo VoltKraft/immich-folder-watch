@@ -5,7 +5,30 @@ checks SQLite file identity during an ordinary stop and a settings
 restart. Its Rust tree is `8a2534a6250c82ed04887201fcc876eca8e51b0d`.
 The [previous product](local-bd979833.md#ordinary-linux-shutdown)
 is excluded. Keep all packages private. Both ARM64 targets are
-experimental.
+experimental. Exclude this revision from release consideration.
+
+## Restart with both SQLite files missing
+
+An independent review identified a gap in the shutdown tests. They
+always restored the original files before the next process opened
+the profile. Moving both WAL and SHM during an active upload is
+outside the [normal profile contract](prototype.md). After detecting
+that loss, the worker still accepted the main file alone on restart.
+
+Eight private Linux x64 trials used the packaged worker and separate
+loopback profiles. The peer received one photo before each stop.
+Ordinary and checkpoint stops all failed as expected. In both modes
+a subsequent description showed the prior clock. A scan, with or
+without that description, sent the photo again, created both sidecars
+and added one backup. Four of four such scans repeated the upload.
+The peer counted request bodies. These tests do not establish whether
+a real server would store another asset. Both controls restored the
+originals first and reported one unchanged file with no retransmission.
+
+| Private record | SHA-256 |
+| --- | --- |
+| Observer | `8e62de6de26e83f0f25c6aa2569c66db8eba63ac45a2d82d15828d009c337555` |
+| Eight cases | `a6187cef90df9f25f1611c28280ee2b925c5f0793f0d453ac9b0e0754f7caf6a` |
 
 ## Linux shutdown
 
@@ -107,6 +130,17 @@ Windows reported zero findings and Linux failed on the same two lines.
 | --- | --- |
 | Linux | `e0f7999848e6cf8916b888dd876f01c19029cd07c406e0e60698609a99f96034` |
 | Windows | `409d7394ae9d56d305a442b57c23f1dffafbfa07b6d08563e2d2bbec0416983d` |
+
+At `b6bb22a2`, [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51708605620)
+and [feasibility](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51708597034)
+passed. The [security reports](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51708605667)
+covered the same 253 sources, 40 queries and 20 rules. The two Linux
+Digest findings remain. Windows reported none.
+
+| QA SARIF at b6bb22a2 | SHA-256 |
+| --- | --- |
+| Linux | `fb9405fd5e8b6e11c767d7f917d6e741d4dc1ad722224058d8f899918fec0b73` |
+| Windows | `fdfea9cd2077ccaf2a700c3debea446595bfff3394e839a1e0ff8e357b4503f3` |
 
 ## Build inputs
 
@@ -294,6 +328,24 @@ These counts do not resolve distribution rights or installed notices.
 | Audit report | `77b98ff329e103ff451c8b7ebe03dcb990dfbd95b26ad73069fd3e1ad4f8e9a5` |
 | Report manifest | `e1fc4e4ea5d61110af30cf6c851bb4e6a6a04f51209d6c0d433a36c6ddd3734a` |
 
+### Object and import checks
+
+A separate run reproduced both x64 Linux executables and all four
+GNU LLVM Windows links from the original linker inputs. It checked
+22 SQLite files, 391 ring files and twelve assembly outputs.
+The import library rebuild covered three archives, 371 libraries and
+20,551 signatures. The independent readback and a second pass over
+all 218 manifest entries agreed. Keep these private comparisons
+separate from installer binding, source delivery and license approval.
+
+| Private comparison | SHA-256 |
+| --- | --- |
+| Linux object index | `298da898e7ee667dd50391d27d3d0309ed8fe3a556113d6f417c222f86712d93` |
+| Windows links | `ebd92c4f27ea7a697bfd607c73133cefc31d07c8046b8e84ca7522a199dca0eb` |
+| Import archive check | `58a1d49056b0a99b8af7a3152195116a6c9dad047587e92baaa3521f15940f38` |
+| Readback | `85042edff40fcaf3e7c9748157d0656326ec2651b6d7d9d804527248a8fcd454` |
+| Manifest | `a6852fd299a5524fe12b26c6e1e03e7b007fee103767a80b3640fa317e6ae931` |
+
 ## Installed Linux worker measurements
 
 The [preceding assessment](local-bd979833.md#desktop-assessment)
@@ -337,3 +389,42 @@ started. An offline reconstruction using all eight original inputs
 matched the previous Unicode table, applied diff, 200 source files
 and eight notices. Only the recipe hash changed among the compared
 fields. A native rerun remains necessary.
+
+## Fedora menu guest inputs
+
+The live host run exhausted its inotify watches (error 28). The
+application did not appear in the live grid. Keep this failure
+separate from a fresh Shell. The [guest preflight](../../tools/rust-qa/prototype/flatpak/menu-guest/README.md#private-x64-packages)
+compared all 15 driver digests with Git and both helpers and the
+observer with the original host record. The desktop and named mirror
+drivers differ from the earlier selection at `0a77dce0`. The retained
+`media-08` still matched its receipt but failed the current RPM check.
+A new strict extraction of `media-09` passed. The preflight records
+`verified=false`. No guest menu result follows from this comparison.
+
+| Input | SHA-256 |
+| --- | --- |
+| Host trial | `e95f9c80e9695424f58b3070001f165ce1ed4361bcdadb883b05d23ca1b6a5e0` |
+| Private medium receipt | `d7ce72b841b99d1ded35d637d93f712e226b29144499de0b8cea6a964796e0cc` |
+| Seed inventory | `43d532ece5fa152fe96ffbdf7170fae91cff8a120ae0985ce746959d62f282f9` |
+| Preflight | `7e67550beeae9d5352dad202e5e93a99c076d8bd33dbcfc1c0aafe3cef59a7e8` |
+
+## Windows power loss before the upload response
+
+The [accepted upload trial](../../tools/rust-qa/windows-local/desktop-connection/powercut/README.md)
+used the private x64 ZIP and three boots on a fresh encrypted disk
+without a network adapter. The host retained the photo and cut power
+23.14 ms after observation, before sending a response. After restart
+the second full body received a duplicate reply for the same asset.
+The host counted one asset, two bodies and no additional requests in
+two subsequent scans. The visible editor exited normally. The offline
+verifier reproduced the result after guest cleanup. Repeat on the
+replacement package and keep the checkpoint trial separate.
+
+| Record | SHA-256 |
+| --- | --- |
+| Installation | `0fca415d6cbe2d62a074d40f2159055399266b787ba45ea12b1a63fbc08e1543` |
+| Acknowledgement | `0b42ad61cacd9aac49322383917971020a6745566944411ffacd375b3b9e731e` |
+| Power cut | `dc6b55e3d5281aa07399817d1392909f801fb9189c2ba4d67321c0ba60d7b03d` |
+| Recovery | `d51b78dac36e3429332003849ad761dfe170d74ba9436fefc49813b596b661ce` |
+| Verification | `34e21f84f119a0c0c7340c277f36928c5ca9af5fe890507484bca38376186477` |

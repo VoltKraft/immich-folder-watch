@@ -46,12 +46,13 @@ def example(revision=media.REVISION):
 class LiveMenu(unittest.TestCase):
     def test_private_package_keeps_product_and_observer_revisions_separate(self):
         for revision in (run.LOCAL_REVISION, run.RECOVERY_REVISION, run.MAPPING_REVISION, run.BUSY_REVISION,
-                         run.INCOMPLETE_REVISION, run.BATCH_REVISION, run.PROFILE_REVISION):
+                         run.INCOMPLETE_REVISION, run.BATCH_REVISION, run.PROFILE_REVISION, run.WAL_REVISION):
             with self.subTest(revision=revision):
                 self.check_private_package(revision)
 
     def check_private_package(self, revision):
-        self.assertEqual(run.driver_revision(revision), "0a77dce020dacd7389b5f6ec2570b6cfeb3e86ec")
+        expected = run.WAL_REVISION if revision == run.WAL_REVISION else "0a77dce020dacd7389b5f6ec2570b6cfeb3e86ec"
+        self.assertEqual(run.driver_revision(revision), expected)
         with tempfile.TemporaryDirectory() as work, patch.dict(os.environ, IFW_MENU_PACKAGE_ROOT=work):
             root = Path(work)
             host = root/"checks/menu-live2/inputs.json"
@@ -78,6 +79,8 @@ class LiveMenu(unittest.TestCase):
                     run.package_inputs(revision)
             self.assertEqual(media.medium_directory(media.PRIVATE_MEDIUM),
                              root/"checks/menu-guest-prepare-01/media-08")
+            self.assertEqual(media.medium_directory(media.CURRENT_MEDIUM),
+                             root/"checks/menu-guest-prepare-01/media-09")
             self.assertEqual(run.checks(media.REVISION), media.CHECKS)
             guest = root/"checks/menu-guest-prepare-01"
             guest.symlink_to(root/"flatpak")
@@ -551,6 +554,11 @@ class LiveMenu(unittest.TestCase):
             (run.BUSY_REVISION, media.PRIVATE_MEDIUM, "0"*64),
             (run.INCOMPLETE_REVISION, "media-07", run.LOCAL_MEDIA_SHA),
             (run.INCOMPLETE_REVISION, media.PRIVATE_MEDIUM, "0"*64),
+            (run.WAL_REVISION, "media-07", run.LOCAL_MEDIA_SHA),
+            (run.WAL_REVISION, media.PRIVATE_MEDIUM, run.LOCAL_MEDIA_SHA),
+            (run.WAL_REVISION, media.CURRENT_MEDIUM, run.LOCAL_MEDIA_SHA),
+            (run.PROFILE_REVISION, media.CURRENT_MEDIUM, run.CURRENT_MEDIA_SHA),
+            (run.DISCONNECT_REVISION, media.CURRENT_MEDIUM, run.CURRENT_MEDIA_SHA),
             (run.PROFILE_REVISION, "media-07", run.LOCAL_MEDIA_SHA),
             (run.PROFILE_REVISION, media.PRIVATE_MEDIUM, "0"*64),
             (run.BATCH_REVISION, "media-07", run.LOCAL_MEDIA_SHA),
