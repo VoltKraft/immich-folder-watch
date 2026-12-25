@@ -546,3 +546,86 @@ Flatpak, its detached signature digest, both runtime deployments, the
 candidate and the two render probes. The signed reference commit is
 `abeebe13b83cc4b8246fb4a8715daddce7f3dd4bf52861ae4ca33b06755104da`.
 Run the measurements on the idle host.
+
+## Windows power loss after acknowledgement
+
+The first local checkpoint attempt used the same 3,072 MiB
+provisioning recipe as the [lost response trial](#windows-power-loss-before-the-upload-response).
+The first cut occurred 30.573 ms after the import signal with
+328 disk flushes recorded. During the next boot the host command
+exited with status 143. The cause was undetermined. The VM was gone
+and the guest slot was free. The nine remaining temporary entries
+were identified and removed separately. Keep the incomplete report
+and exclude this attempt from the recovery results.
+
+| First attempt | SHA-256 |
+| --- | --- |
+| Import acknowledgement | `830a60a4d2647cf5a63a5a45c3436e7eb9cb55075ca9bbd6067bd46d406c6756` |
+| Import cut | `b44afc91178fd62fe017221d918510120b67ede3333deb6544809414feb31995` |
+| Interruption | `adfe89df01b2d3e52db9bce4f0c2e3c59eee6c69a31186a43080de6c4d732870` |
+
+## GNOME x64 desktop results
+
+All 119 product cases completed. The original comparison matched
+118. For the album error, the host registered a native inotify
+watch where the historical control had used periodic scans. The
+first local comparison exited 1. Its exit and evidence remain
+unchanged. An independent reader reproduced that discrepancy,
+accepted only the changed image digests and observed watch mode,
+and checked the 18-second recovery path, the same watcher, both
+languages in AT-SPI, the corrected upload, notifications and three
+screenshots. It also checked the other 66 local reports.
+
+| Group | Cases | Scope |
+| --- | ---: | --- |
+| Local | 67 | Includes Job Notebook alongside the product, IME and Orca in German and English |
+| Portal controls | 2 | Stock folder grant and locking |
+| Container comparisons | 31 | Private Immich and local fixture cases |
+| Installed | 8 | Includes both open-writer checks |
+| Service | 8 | Includes profile history and interrupted updates |
+| Signed | 3 | Includes the direct and installed 3.0.4 comparisons |
+
+Both [installed writer cases](../../tools/rust-qa/prototype/flatpak/README.md)
+preserved the edit and showed a quiet restart. The stock portal
+refused the unprotected read. The separate qualified portal
+refused cleanup over FUSE. Keep the [live menu and tray checks](#gnome-tray-and-menu)
+outside the 119 cases. The waiting terminal exited 143 during the
+signed helper build. The separate user services finished all
+groups. The combined readback matched the recorded digest again.
+
+| Private record | SHA-256 |
+| --- | --- |
+| Local comparisons | `6ffc0234e5fa515f5b21b7b22df0130823d676f765fb713ebebccc8413b1b0e9` |
+| Stock writer | `01d6be8209d752947928b6e77f805b92d6cc9b790c1ca31dc4c1e35e05c641b8` |
+| Qualified writer | `dd909f0a4fc2a66e9aadbe3f04bddc482673a80e4286e3c09d115ad9f82312be` |
+| Signed comparisons | `08e9a8b46ce8c768d8a263ad6814aafe716d32e58f0a6d135e3f311a6b401f67` |
+| Combined result | `3fac3aa994b82133051842608df1808cf06e8f2fc1b7af48dcf5546e55db74bd` |
+| Review manifest | `8f1c8e072e58e401d6da61979ba57cbb6e43a62c1c1a2f0e6853aaf09e153af8` |
+
+## Writable Linux desktop handovers
+
+Three isolated [desktop exchanges](candidate-checks.md#return-to-the-signed-linux-desktop)
+used the pinned 26.08 runtime and original signed .NET 3.0.4 package.
+The first preparation expected four extra tests from a different
+observer. It stopped before product execution. The fresh preparation
+verified 58 tests, 2,485 unmodified project files, two original
+shipping inputs and 20 package checksums. All six .NET sessions
+exited successfully.
+
+- The import trial recovered an interrupted rename, refused a second
+  profile copy and returned both mappings after two Rust sessions.
+- The installed trial checked the refusal of an unsafe direct copy
+  and guidance in both languages. The portable return after removal
+  and the final signed session recorded three distinct uploads.
+- On the same profile the database alone contained one mapping.
+  The signed desktop recovered the second from the 16,512-byte WAL.
+  The account clocks advanced across the handovers.
+
+A separate replay reproduced the verified result. These were
+functional trials on a shared host.
+
+| Record | SHA-256 |
+| --- | --- |
+| Inputs | `13b1e75401bd0005bc584449fd9044c58cfcf29c265a2ea59160cb16044e1989` |
+| Verification | `cdec0cbe74bb9a7ad029938328f7d2fa4b993e83fbbeb6b880261338d5be82fc` |
+| Review manifest | `a220ca0f074b2849d0054ab81cd1f189cfd5eb3be11b0e545fb62eae1f8f4c78` |

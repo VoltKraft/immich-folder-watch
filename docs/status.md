@@ -1,5 +1,15 @@
 # Project Status
 
+## GNOME and writable exchange at 089b679d
+
+All [119 GNOME cases](rust/local-089b679d.md#gnome-x64-desktop-results)
+completed. One native watch differed from the historical periodic
+control and passed separate review. All [three writable exchanges](rust/local-089b679d.md#writable-linux-desktop-handovers)
+with .NET 3.0.4 passed. Repeat the [interrupted Windows checkpoint trial](rust/local-089b679d.md#windows-power-loss-after-acknowledgement)
+before evaluating recovery. The [matrix](rust/acceptance.md#package-checks-at-089b679d)
+keeps the portable Windows, installer, license, resource and CodeQL
+requirements separate. No release candidate yet.
+
 ## Fedora login and .NET readback at 089b679d
 
 The [installed Flatpak](rust/local-089b679d.md#installed-fedora-login)
