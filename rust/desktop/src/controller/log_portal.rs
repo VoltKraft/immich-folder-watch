@@ -200,8 +200,11 @@ mod tests {
         std::fs::create_dir(&directory).unwrap();
         let check = async {
             let server = Builder::address(address)?.build().await?;
+            // Claiming the bus name also delivers replies and signals. Only
+            // method calls belong to the mock portal's request queue.
+            let calls = MatchRule::builder().msg_type(Type::MethodCall).build();
+            let mut messages = MessageStream::for_match_rule(calls, &server, None).await?;
             server.request_name(SERVICE).await?;
-            let mut messages = MessageStream::from(&server);
             for (status, correct_handle) in [(0_u32, true), (1, true), (2, true), (0, false)] {
                 let client = Builder::address(address)?.build().await?;
                 let folder = descriptor(&directory)?;
