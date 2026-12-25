@@ -121,6 +121,14 @@ have separate checks.
 | Two restored timestamps | `a9c549010b76891b7850ab36b88bbff269e4ad94681b95647ad544c81543a006` |
 | Two .NET controls | `fa025b9579c86f50129339db8270004228d30a2bdf40ca2e9c1f64971a4ab192` |
 
+Two runs of the [maintained comparison](../../tools/rust-qa/prototype/README.md#edits-during-download-publication)
+reproduced the four original cases byte for byte. With `--metadata`,
+all six observations matched the individual controls above. The
+input list has SHA-256
+`f01210c801b74a67a9ae299e8c718e10d0f9c53fc3c5cac43459c36dae056301`.
+Both additional reports have SHA-256
+`b7c62275ece5bbc64174e2e6a46860d6342a7ae76d9eb3b25a5b421846fd5127`.
+
 ### Startup before snapshot publication
 
 Run the [new observer](../../tools/rust-qa/prototype/README.md#sqlite-files-during-startup-backup)

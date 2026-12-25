@@ -18,6 +18,22 @@ fail without adopting the new file. Both edits must upload exactly
 once. Verify the initial mapping against the remote original and
 the final mapping against the local bytes. Repeat independently on NTFS.
 
+Run the additional six Linux observations twice on a fresh profile
+per case. Keep their results separate from the four cases above.
+
+```sh
+python3 -IB tools/rust-qa/prototype/download_publication.py "${BIN:?}/immich-folder-watch-worker" --metadata
+```
+
+Check a size change with restored time and a same-length edit with
+a new time. Each must upload once whether edited during publication
+or after the first scan. The two `neither` controls reproduce the
+[known limitation](../../../docs/rust/local-1e7ddbf0.md#edits-with-unchanged-metadata)
+of the fast comparison. With both fields restored, verify that the
+local and mapped digests differ and no upload occurs. Record these
+as unsynchronized edits. If detection changes, review the controls
+against the shipping reference before changing the expectation.
+
 ## Interrupted download date repair
 
 Run the [Linux observer](interrupted_download_repair.py) twice as
