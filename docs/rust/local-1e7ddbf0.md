@@ -949,6 +949,24 @@ comparison of the shared base, all restores and final cleanup.
 | Pipe loss | The watcher exited with code zero in all four cases. | `0396163254adaf1193b6c9a3fe5ddfb2db065b299c1a6e2080e9b4724274821e` |
 | Unchanged file | The locked NTFS comparison recorded no mutation. | `0d748049e64fbd62c2d5295b6cde6ee066d53c30453331354d869be1433f5b6e` |
 | No notification area | Background startup showed the editor. A second launch restored the original window and Quit closed the application. | `9eedac4fbf5d06996523d7b6c521a80531da9f9020c0b124e8641f05f9af5933` |
+| `offline-membership` | The second launch recovered the removed membership’s original and kept the other 256 photos. | `438e0a00c05405fbeb14894407b1d7759864fdf7cd14e600202b8c3c69f7d5de` |
+| `membership-interruption` | The old worker produced a tombstone. Its recorded values were copied to another synchronized profile for the earlier control. | `a8455824a6a7784fdc3acd564a2fc6d44316ff518a41a335c1cc0a92d16f30f4` |
+| `connection-history` | The connection history survived reopening. No upload or successful sync was recorded. | `d77fe859bf51ba36e8c468b1c7c09ca1536421dd5666e7609f84b0b5996f97ba` |
+| `connection-details` | An outage and recovery left zero mappings and no successful sync time. | `80deba75d57415e97e7e13a809ec6b37682b5dd57ec9029eceebb966918ec195` |
+| `cleanup-permissions` | The editor checked three permission changes and required a key for a new server URL. | `2d77cc9880f3ca940e5e92f45bb713a930f2bb562d0b73a80a5b9bfa340dbbb1` |
+| `tray-restart` | The tray restart recorded two watcher starts and two stops. | `77f17fcecc18fd623ec094c6a320f8a3bdeb62db52fafcc7a00e4ee96f681747` |
+| `log-target` | The selected event log target persisted with the source absent. The upload count stayed at one. | `0821f83256b7d263508355c75e676c5699019b4685b0dd67cd58a4464fb74a3e` |
+| `screen-reader` | NVDA 2026.3.1 observed masked text and value fields in both cases. Both editors and the reader quit. | `914ada9a32a6dad9837f32319fb636ca4cb72e598e12519b89fcb4c326b4b00d` |
+| `build-language` | English and German version text included the same product revision. | `d7036764e44687a6dd8759db3d2e94d5016e051983ca4b7ab5348e86df2114c9` |
+| `offline-connection` | The offline editor and worker comparisons passed with temporary profiles removed. | `f6e8beaf4538f16e792f32c8b79be4abff391852372641543360a0cbfadcfbd8` |
+| `upload-new-in-place` | The NTFS reader accepted six commit cases, including the previous control, and five mapping cases. | `32e343731107db076aa4ac0a104ecd69416a4a624545ce4b7ca84f621f0fb75a` |
+
+All fifteen offline children passed a second read without observer
+retries. The [session change](../../tools/rust-qa/windows-local/desktop-connection/session_end.md)
+verified two logons and checked recovery after loss of the first
+reply. The reconstructed membership control retains the second
+profile's own NTFS files. Neither observation establishes graceful
+shutdown of a terminated worker.
 
 ### Further Windows inputs
 

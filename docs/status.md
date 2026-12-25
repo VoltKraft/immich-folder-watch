@@ -28,7 +28,7 @@ All [80 worker reports](rust/local-1e7ddbf0.md#linux-worker-inventory-and-recove
 and [eight history comparisons](rust/local-1e7ddbf0.md#diverging-upload-histories-on-linux)
 passed. [Server Core on NTFS](rust/local-1e7ddbf0.md#server-core-on-ntfs)
 passed 58 native tests and eight transfer groups. The [fresh Windows desktop inputs](rust/local-1e7ddbf0.md#fresh-windows-desktop-inputs)
-are ready. The first [four Windows desktop cases](rust/local-1e7ddbf0.md#windows-x64-desktop-observations)
+are ready. The first [fifteen Windows desktop cases](rust/local-1e7ddbf0.md#windows-x64-desktop-observations)
 passed individual replay. The remaining cases and full batch replay are open. The [earlier run](rust/local-089b679d.md#interrupted-batch)
 stopped after eleven results. The [new NVDA check](rust/local-1e7ddbf0.md#screen-reader-input)
 now runs before provisioning. The [Windows portable rebuild](rust/local-1e7ddbf0.md#offline-windows-x64-reconstruction)
