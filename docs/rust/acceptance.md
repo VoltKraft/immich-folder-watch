@@ -27,6 +27,15 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Local checks at 45924d7e
+
+For RI-AC03 and RI-AC05 the [packaged Linux pair](local-45924d7e.md#linux-shutdown)
+passed the twelve worker shutdown cases and refused the tray restart
+after a failed close. The [Windows x64 reconstruction](local-45924d7e.md#offline-windows-x64-reconstruction)
+covers the portable ZIP. RI-AC08 still needs installer and installed
+product evidence. The [automated checks](local-45924d7e.md#automated-checks)
+retain two Linux findings. No formal stage advances.
+
 ## Local checks at bd979833
 
 The [ordinary Linux stop](local-bd979833.md#ordinary-linux-shutdown)

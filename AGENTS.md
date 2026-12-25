@@ -1470,7 +1470,10 @@ upload and the saved log from that session.
   For the separate [deferred-frame trial](tools/rust-qa/windows-frame-cost/README.md#deferred-readiness-on-the-windows-x64-cpu-adapter),
   retain the native renderer trace and the changed pixels on the reopened window.
   Keep the integrated Linux and Windows inventory subjects bound to the
-  [reviewed worker sources](tools/rust-qa/performance/worker-inputs.json). The
+  [reviewed worker sources](tools/rust-qa/performance/worker-inputs.json).
+  Check the [installed worker measurements](docs/rust/local-45924d7e.md#installed-linux-worker-measurements)
+  separately on both Ubuntu architectures and Fedora 45 x64. Keep the
+  original digests for earlier source manifests. The
   [portal dialog and Flatpak fixture](docs/rust/rw02-portal-dialog.md) controls
   a private desktop and installs only into its disposable test repository.
   Verify [installed editor speech and focus](tools/rust-qa/gui/flatpak/README.md#screen-reader-comparison-on-installed-refs)

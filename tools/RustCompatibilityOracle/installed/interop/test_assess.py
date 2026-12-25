@@ -20,7 +20,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from assess import (EXPECTED_WORKER, FEDORA_45_WORKER, HOSTED_WORKERS, PROFILE_LOCK_HOSTED_WORKERS,
-                    APPLICATION_PATH_HOSTED_WORKERS, APPLICATION_PATH_SOURCES,
+                    APPLICATION_PATH_HOSTED_WORKERS, WAL_FLUSH_HOSTED_WORKERS, WAL_FLUSH_SOURCES,
                     FOLDER_CHECK_HOSTED_WORKERS, FOLDER_CHECK_SOURCES, RECURSIVE_UPLOAD_NEW_WATCH_HOSTED_WORKERS,
                     SETTINGS_DISCARD_HOSTED_WORKERS, SETTINGS_PUBLICATION_HOSTED_WORKERS,
                     SETTINGS_RESERVATION_HOSTED_WORKERS, SETTINGS_STAGE_HOSTED_WORKERS,
@@ -378,10 +378,19 @@ class IdentityTests(unittest.TestCase):
                     self.assertEqual(measured, FOLDER_CHECK_HOSTED_WORKERS[arch])
                     self.assertNotIn(measured, RECURSIVE_UPLOAD_NEW_WATCH_HOSTED_WORKERS.values())
 
-    def test_checked_in_application_path_worker_matches_its_sources_and_native_measurements(self):
+    def test_previous_application_path_keeps_both_hosted_measurements(self):
+        manifest = b'previous application path sources'
+        with patch('assess.APPLICATION_PATH_SOURCES', hashlib.sha256(manifest).hexdigest()):
+            for arch in HOSTED_WORKERS:
+                with self.subTest(arch=arch):
+                    measured = worker_digest(manifest, arch, True)
+                    self.assertEqual(measured, APPLICATION_PATH_HOSTED_WORKERS[arch])
+                    self.assertNotIn(measured, FOLDER_CHECK_HOSTED_WORKERS.values())
+
+    def test_checked_in_wal_flush_worker_matches_its_sources_and_native_measurements(self):
         manifest_path = Path(__file__).resolve().parents[3] / 'rust-qa/performance/worker-inputs.json'
         manifest = manifest_path.read_bytes()
-        self.assertEqual(hashlib.sha256(manifest).hexdigest(), APPLICATION_PATH_SOURCES)
+        self.assertEqual(hashlib.sha256(manifest).hexdigest(), WAL_FLUSH_SOURCES)
         root = manifest_path.parents[3]
         for name, digest in json.loads(manifest).items():
             with self.subTest(source=name):
@@ -389,15 +398,15 @@ class IdentityTests(unittest.TestCase):
         for arch in HOSTED_WORKERS:
             with self.subTest(arch=arch):
                 measured = worker_digest(manifest, arch, True)
-                self.assertEqual(measured, APPLICATION_PATH_HOSTED_WORKERS[arch])
+                self.assertEqual(measured, WAL_FLUSH_HOSTED_WORKERS[arch])
                 self.assertNotEqual(worker_digest(manifest + b' ', arch, True), measured)
-                self.assertNotIn(measured, FOLDER_CHECK_HOSTED_WORKERS.values())
+                self.assertNotIn(measured, APPLICATION_PATH_HOSTED_WORKERS.values())
         with self.assertRaisesRegex(RuntimeError, 'matching native Ubuntu worker'):
             worker_digest(manifest, 'riscv64', True)
         with patch('assess.platform.system', return_value='Linux'), \
                 patch('assess.platform.freedesktop_os_release', return_value={'ID': 'fedora', 'VERSION_ID': '45'}):
             fedora = worker_digest(manifest, 'x86_64', False)
-            self.assertEqual(len({fedora, *APPLICATION_PATH_HOSTED_WORKERS.values()}), 3)
+            self.assertEqual(len({fedora, *WAL_FLUSH_HOSTED_WORKERS.values()}), 3)
             self.assertNotEqual(fedora, EXPECTED_WORKER)
             self.assertNotEqual(worker_digest(manifest + b' ', 'x86_64', False), fedora)
             with self.assertRaisesRegex(RuntimeError, 'Fedora 45 x64'):

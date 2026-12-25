@@ -1,5 +1,22 @@
 # Project Status
 
+## Paired shutdown checks at 45924d7e
+
+The [Linux x64 package](rust/local-45924d7e.md#linux-shutdown)
+passed all twelve displaced SQLite file cases and the GNOME tray
+restart check. Both [Windows ZIPs](rust/local-45924d7e.md#windows-portable-packages)
+passed their payload checks. The x64 offline build reproduced the
+ZIP exactly. The MSI input checks passed on Linux. Both Windows
+installers remain unbuilt. Keep the [Microsoft prerequisites](rust/microsoft-operator-e2845a6c.md#local-compiler-media-and-build-tools-2026)
+and two [Linux Digest findings](rust/acceptance.md#linux-digest-proxy-findings)
+open. No release candidate yet.
+
+Both Ubuntu jobs at `ac00fb9b` passed Mozc composition. The installed
+handover failed on the old worker manifest. The [updated measurements](rust/local-45924d7e.md#installed-linux-worker-measurements)
+passed 32 local reader tests. Repeat the hosted handover, complete
+the package comparisons and run the [native checks](rust/candidate-checks.md)
+on the selected product.
+
 ## Ordinary watcher shutdown on December 25, 2026
 
 Exclude `bd979833` after the [ordinary Linux stop](rust/local-bd979833.md#ordinary-linux-shutdown).
