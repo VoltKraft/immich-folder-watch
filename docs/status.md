@@ -3,8 +3,9 @@
 ## Linux restart and Windows packages at 04b07ae3
 
 The [packaged Linux x64 worker](rust/local-04b07ae3.md#restart-with-missing-sqlite-files)
-passed all 16 stop and restart cases with one upload each. The four
-recovery copies matched the sealed data. Keep the two [Windows
+passed 19 stop and restart cases with one upload each, including
+[three busy checkpoints](rust/local-04b07ae3.md#file-loss-during-a-busy-checkpoint).
+All six recovery copies matched the sealed data. Keep the two [Windows
 portable packages](rust/local-04b07ae3.md#windows-portable-packages)
 and MSI input checks separate from native installer acceptance.
 The [local CodeQL correction](rust/local-04b07ae3.md#codeql-coverage)

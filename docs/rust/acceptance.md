@@ -32,8 +32,9 @@ measurements, native guest trials and the release matrix remain open.
 The [debug results](local-45924d7e.md#guard-against-a-stale-restart)
 cover the detected Linux WAL separation under RI-AC03 and RI-AC05.
 The [packaged worker at 04b07ae3](local-04b07ae3.md#restart-with-missing-sqlite-files)
-passed all 16 repeats and all four recovery copy checks. Verify
-the settings restart on both x64 systems. Earlier native runs remain separate.
+passed the 16 repeats and three [busy checkpoints](local-04b07ae3.md#file-loss-during-a-busy-checkpoint).
+All six recovery copies matched. Verify the settings restart on
+both x64 systems. Earlier native runs remain separate.
 
 ## Local checks at 45924d7e
 

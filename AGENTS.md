@@ -1094,7 +1094,9 @@ upload and the saved log from that session.
   sealed generation before allowing another startup.
   Compare [ordinary shutdown and checkpoint](tools/rust-qa/prototype/README.md#sqlite-files-at-watcher-shutdown)
   after a committed upload. Confirm the original clock and a single upload
-  on retry. On Linux include `--separated-pair` on new packages.
+  on retry. On Linux x64 include `--separated-pair --busy-checkpoint`.
+  Check the worker's lock before and after moving both files with a
+  live reader. Compare the intact pair under the same reader lock.
   Before returning both originals check repeated reads, Scan, Save,
   Watch and an independent restore copy. Keep the 12 earlier controls
   separate. Check the queued tray restart on GNOME and the published

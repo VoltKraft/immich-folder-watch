@@ -146,6 +146,33 @@ close and checkpoint comparison used an independent .NET reader,
 | Schema checksums | `cdf17cdf61bb107af37517952a0a7f82da46034e0460df892f515161550511f3` |
 | Close and checkpoint checksums | `d04f0bbacf991edf09ee9b8f135883a7404a8cb5b636f94b8d270d80b26e4136` |
 
+### File loss during a busy checkpoint
+
+The [x64 observer](../../tools/rust-qa/prototype/README.md#sqlite-files-at-watcher-shutdown)
+held a SQLite read transaction open. It checked the worker PID and
+exclusive byte lock at offset 121 on the same open index before and
+after moving the files. The Unix VFS in the locked `libsqlite3-sys`
+0.40.0 source uses base 120 and checkpoint index 1. Its SQLite source
+matched the offline vendor copy. An initial ordinary stop handed off
+the live journal without taking that lock. The three extra cases
+therefore use `watch --checkpoint`.
+
+With the files in place, the worker reported a busy database and
+left no recovery marker. With both files moved, it reported an
+unconfirmed close. Both the scan-first and description-first cases
+blocked retries, verified a separate recovery copy and rejected a
+byte copy of the WAL. All three cases left one extra backup before
+the failed truncation. No checkpoint was acknowledged. Each final
+scan found one unchanged file with the original clock and no second
+upload. Both workers also reproduced all 16 earlier results exactly.
+
+| Input or result | SHA-256 |
+| --- | --- |
+| SQLite source | `0c657666d819f261cc4007526ad57e1669de9949df7a8ea847aa284a2bf0ee52` |
+| Updated observer | `64635c7c484497e207b794275c531cbace119777b5ba8132c4738355a85fb682` |
+| Nineteen packaged cases | `882b7fae6df1acc633bff0aa23e95023dd9980287b6897135dcff62f3b582c53` |
+| Nineteen debug cases | `5d22ba9c1f2e73e7b7381d275d5f3325ea2184aa714d3306f251aaaeb0322fe6` |
+
 ## Offline Windows x64 reconstruction
 
 A separate Linux namespace rebuilt the editor and worker at the

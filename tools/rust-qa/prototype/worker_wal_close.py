@@ -7,10 +7,12 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import struct
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from worker_flow import KEY, PHOTO, Peer
@@ -21,7 +23,42 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def trial(worker, folder, peer, checkpoint, suffix, replacement, first=None):
+def checkpoint_locked(stream, pid):
+    import fcntl
+
+    # Linux x64 struct flock. SQLite's unix VFS locks the checkpoint byte
+    # at UNIX_SHM_BASE + WAL_CKPT_LOCK. F_GETLK never takes the lock.
+    layout = "hhqqi4x"
+    offset = (22 + 8) * 4 + 1
+    query = struct.pack(layout, fcntl.F_RDLCK, os.SEEK_SET, offset, 1, 0)
+    conflict = fcntl.fcntl(stream.fileno(), fcntl.F_GETLK, query)
+    kind, origin, start, length, owner = struct.unpack(layout, conflict)
+    return (kind == fcntl.F_WRLCK and owner == pid and origin == os.SEEK_SET
+            and start <= offset < start + length)
+
+
+def stop_with_reader(process, database, index, move):
+    # Closing another descriptor of the same inode releases POSIX locks.
+    # Keep it open until the read transaction and the connection are gone.
+    with index.open("rb") as stream, closing(sqlite3.connect(
+            database.as_uri() + "?mode=ro", uri=True)) as reader:
+        reader.execute("BEGIN")
+        assert reader.execute("SELECT COUNT(*) FROM sqlite_schema").fetchone()[0] > 0
+        assert not checkpoint_locked(stream, process.pid)
+        process.stdin.write("stop\n")
+        process.stdin.flush()
+        deadline = time.monotonic() + 5
+        while not checkpoint_locked(stream, process.pid):
+            assert time.monotonic() < deadline and process.poll() is None, "Missed checkpoint lock"
+            time.sleep(0.0005)
+        move()
+        assert checkpoint_locked(stream, process.pid), "Lost checkpoint lock"
+        output = process.communicate(timeout=20)
+        assert not checkpoint_locked(stream, process.pid) and reader.in_transaction
+        return output
+
+
+def trial(worker, folder, peer, checkpoint, suffix, replacement, first=None, busy=False):
     profile, media = folder / "profile", folder / "media"
     media.mkdir()
     peer.uploads = []
@@ -79,25 +116,50 @@ def trial(worker, folder, peer, checkpoint, suffix, replacement, first=None):
             clock = report["lastSuccessfulSync"]
             assert clock
             before = set(backups.iterdir())
-            sidecar.rename(held)
-            if first:
-                index = database.with_name(f"{database.name}-shm")
+            index = database.with_name(f"{database.name}-shm")
+
+            def move_pair():
+                sidecar.rename(held)
                 index.rename(folder / "index")
-            if replacement != "absent":
-                data = held.read_bytes() if replacement == "identical" else b"unrelated file"
-                sidecar.write_bytes(data)
-                inode = sidecar.stat().st_ino
-            stdout, stderr = process.communicate("stop\n", timeout=20)
+                assert not sidecar.exists() and not index.exists()
+
+            if busy:
+                assert checkpoint and suffix == "wal" and (first or replacement == "intact")
+                stdout, stderr = stop_with_reader(process, database, index, move_pair if first else lambda: None)
+            else:
+                if first:
+                    move_pair()
+                else:
+                    sidecar.rename(held)
+                if replacement != "absent":
+                    data = held.read_bytes() if replacement == "identical" else b"unrelated file"
+                    sidecar.write_bytes(data)
+                    inode = sidecar.stat().st_ino
+                stdout, stderr = process.communicate("stop\n", timeout=20)
         finally:
             deadline.cancel()
             if process.poll() is None:
                 process.kill()
     case = dict(checkpoint=checkpoint, sidecar=suffix, replacement=replacement, exit=process.returncode)
     assert process.returncode == 1 and KEY not in stdout + stderr, case
-    assert json.loads(stderr)["error"] == "could not confirm a clean shutdown of the active database"
+    control = busy and not first
+    expected = ("the active database is busy during shutdown" if control
+                else "could not confirm a clean shutdown of the active database")
+    assert json.loads(stderr)["error"] == expected
     assert all("checkpoint" not in json.loads(line) for line in stdout.splitlines())
-    assert set(backups.iterdir()) == before
-    if replacement == "absent":
+    if busy:
+        # The checkpoint seals a backup before waiting for the reader.
+        after = set(backups.iterdir())
+        assert before < after and len(after) == len(before) + 1
+        before = after
+        case.update(checkpointLockObserved=True, readerHeld=True)
+    else:
+        assert set(backups.iterdir()) == before
+    if control:
+        assert index.exists() and sidecar.exists()
+        assert not (database.parent / "interrupted-wal.v1").exists()
+        case.update(sidecar="neither")
+    elif replacement == "absent":
         assert not sidecar.exists()
     else:
         assert sidecar.stat().st_ino == inode and sidecar.read_bytes() == data
@@ -130,7 +192,8 @@ def trial(worker, folder, peer, checkpoint, suffix, replacement, first=None):
         call("scan", refused=True)
         assert peer.uploads == [PHOTO] and set(backups.iterdir()) == before
         sidecar.rename(folder / "copy")
-    held.rename(sidecar)
+    if not control:
+        held.rename(sidecar)
     restored, = call("describe")
     if first:
         assert marker.read_bytes() == receipt
@@ -148,7 +211,11 @@ def main():
     parser.add_argument("worker", type=Path)
     parser.add_argument("--separated-pair", action="store_true",
                         help="Also retry before restoring both missing SQLite sidecars")
+    parser.add_argument("--busy-checkpoint", action="store_true",
+                        help="Observe the Linux x64 checkpoint lock with a live SQLite reader")
     args = parser.parse_args()
+    if args.busy_checkpoint and (sys.platform != "linux" or os.uname().machine != "x86_64" or struct.calcsize("P") != 8):
+        parser.error("The checkpoint lock observer requires Linux x64")
     if not __debug__ or sys.platform != "linux" or os.getuid() == 0:
         parser.error("Use ordinary Linux user privileges and enabled assertions")
     os.umask(0o077)
@@ -168,6 +235,11 @@ def main():
                     for first in ("describe", "scan"):
                         with tempfile.TemporaryDirectory(prefix="ifw-pair-") as folder:
                             cases.append(trial(worker, Path(folder), peer, checkpoint, "wal", "absent", first))
+            if args.busy_checkpoint:
+                for first in (None, "describe", "scan"):
+                    with tempfile.TemporaryDirectory(prefix="ifw-busy-") as folder:
+                        mode = "absent" if first else "intact"
+                        cases.append(trial(worker, Path(folder), peer, True, "wal", mode, first, busy=True))
         finally:
             peer.shutdown()
             thread.join()

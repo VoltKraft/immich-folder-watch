@@ -7,7 +7,7 @@ create disposable profiles and use a local HTTP peer. Run the desktop
 trial on the private GNOME test host with the [tray prerequisites](gnome_quit_check.md).
 
 ```sh
-python3 -IB tools/rust-qa/prototype/worker_wal_close.py "${BIN:?}/immich-folder-watch-worker" --separated-pair
+python3 -IB tools/rust-qa/prototype/worker_wal_close.py "${BIN:?}/immich-folder-watch-worker" --separated-pair --busy-checkpoint
 python3 -B tools/rust-qa/prototype/gnome_desktop.py \
   --exe "${BIN:?}/immich-folder-watch" --check-permission-draft tray-restart-wal \
   --output "${CHECKS:?}/tray-restart-wal-01"
@@ -28,6 +28,20 @@ settings, backups or upload count. Check a sealed recovery copy
 separately. Reject an identical copy of the WAL. After restoring
 both originals, reading the clock must leave the marker intact.
 The checkpoint must remove it and report one unchanged file.
+
+On Linux x64, `--busy-checkpoint` adds three terminal checkpoints.
+Hold a read transaction open and observe the worker's exclusive
+checkpoint lock on the index before and after the operation.
+SQLite's Unix VFS uses byte 121 for this lock. The observer uses
+`F_GETLK` and keeps its descriptor open until after the reader closes.
+A missed lock observation fails the trial.
+
+With both names intact require a busy error and no recovery marker.
+In the other two cases move both files while the lock is held.
+Check the close error, early retries and recovery as above. All
+three stops must leave one extra backup and no acknowledgement.
+The worker creates that backup before trying to truncate the WAL.
+Ordinary Linux shutdown hands off the live journal without truncation.
 
 On GNOME request Restart while the upload is held. Move both files
 before the peer replies. Require a visible shutdown error, one start
