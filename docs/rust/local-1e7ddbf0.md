@@ -1167,3 +1167,46 @@ passed ten host tests, twelve input rejection cases and a historical
 replay. The [Windows budget check](../../tools/rust-qa/windows-local/desktop-connection/product_budget/README.md)
 matched the original ETW archives and 3.0.4 MSI. Its 29 tests and
 replay of eleven historical values passed. Both need new guest runs.
+
+## Japanese input on Windows
+
+The [IME trial](../../tools/rust-qa/prototype/shipping-handover/windows/product-ime.md)
+used the ordinary portable editor on a fresh offline Windows x64
+desktop. The guest waited at the Windows Setup boot option until
+the operator confirmed it. The first attempt completed within the
+original deadline. Composing `あ` displayed `Albumあ`. Cancellation
+restored `Album`. Repeating the input and confirming saved `Albumあ`,
+which was visible again on the second visit. The separate reference
+field recorded the composition events. The guest restored the input
+settings and removed the temporary Japanese language capability
+without a restart. The host verified shutdown and cleanup of the
+encrypted disk, key and scratch area. Replay matched byte for byte.
+
+| Private record | SHA-256 |
+| --- | --- |
+| Native observation | `689c77fe9f3542f15edb80a847492cf694332553eaf21a6cfbfbbcaa196477a9` |
+| Installation | `5b6887c26ea78aca3d495bda32a7e0be6fd33eb8b0e7a107ca51ed1effa9e073` |
+| Verification | `556bdf66c16f637b1b5afd22ae20edb3a0cf10d768f23969475802ecc7263bbc` |
+
+## Mixed DPI on Windows
+
+The first [display trial](../../tools/rust-qa/windows-local/desktop-connection/product-display.md)
+timed out during Windows Setup. The last inspected screen showed
+77 percent. No desktop receipt or application result arrived.
+The host removed the encrypted disk, key and scratch area and its
+storage counters stayed unchanged. The installation report has SHA-256
+`7db1f49b638bfc338877b45af7e83a4de67b670a62e84071ced1748d974224a6`.
+
+A second fresh guest completed the test. The same ordinary editor
+window moved between two virtual RDP monitors at 96 and 192 DPI.
+Focus and the unsaved draft survived the move. The input field
+changed by 506 and 1,730 pixels respectively. Discard left the
+configuration unchanged. Shutdown, cleanup and a separate read
+of the native report passed. Physical monitors were outside this
+comparison.
+
+| Private record | SHA-256 |
+| --- | --- |
+| Native observation | `eeaf3c1ca649e2802f620b2a6886ee259431ec90c38cc18b7eb48fe10c0a70b1` |
+| Installation | `6c29036768454956e90d541e50530e4492bd8979762cd813e9cf43b4dd8d8a0c` |
+| Verification | `eb62b4044839373eee1e28226e7c29b84d65e736e76557a258af62cf958cfb08` |

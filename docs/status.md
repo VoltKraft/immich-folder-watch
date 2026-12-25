@@ -46,7 +46,10 @@ now accounts for the ten historical source exceptions. Both [ext4 power loss tes
 passed replay. The [GNOME comparison](rust/local-1e7ddbf0.md#gnome-resource-measurements)
 met all eleven Xwayland limits. [Windows checkpoint recovery](rust/local-1e7ddbf0.md#windows-checkpoint-recovery-on-ntfs)
 passed after two power cuts. With a [lost upload reply](rust/local-1e7ddbf0.md#windows-recovery-before-the-upload-reply),
-the Windows peer stored only one asset across two requests. On Linux, [four pending repair cases](rust/local-1e7ddbf0.md#changes-while-a-date-repair-is-pending)
+the Windows peer stored only one asset across two requests. [Japanese input](rust/local-1e7ddbf0.md#japanese-input-on-windows)
+passed. The first [DPI installation](rust/local-1e7ddbf0.md#mixed-dpi-on-windows)
+timed out before the desktop. A new guest passed at 96 and 192 DPI.
+On Linux, [four pending repair cases](rust/local-1e7ddbf0.md#changes-while-a-date-repair-is-pending)
 kept the local edit and uploaded it once after recovery. Two runs of
 the updated observer matched all six repair cases.
 The [migration review](rust/local-1e7ddbf0.md#independent-migration-review)
