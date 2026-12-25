@@ -34,9 +34,15 @@ now runs before provisioning. The [Windows portable rebuild](rust/local-1e7ddbf0
 matched all eleven ZIP entries. Two reads confirmed the [119 GNOME cases](rust/local-1e7ddbf0.md#gnome-x64-desktop-results).
 The [four notice archives](rust/local-1e7ddbf0.md#four-portable-notice-inventories)
 matched 7,159 original texts. Three [writable GNOME handovers](rust/local-1e7ddbf0.md#writable-handovers-on-gnome)
-passed. Finish Windows desktop tests, power loss, Fedora login,
-the remaining handovers and measurements. Both MSI builds, rights review, hosted
-checks, CodeQL findings and independent reviews remain open.
+passed. The [changed-profile checks](rust/local-1e7ddbf0.md#changed-profiles-and-writable-returns)
+and [portable SBOM comparison](rust/local-1e7ddbf0.md#portable-software-bills-of-materials)
+also passed. The [recovered Cargo report](rust/local-1e7ddbf0.md#cargo-source-decisions-and-historical-inputs)
+now accounts for the ten historical source exceptions.
+The [migration review](rust/local-1e7ddbf0.md#independent-migration-review)
+covers the tested Linux exchanges. Use the [parity table](rust/acceptance.md#local-parity-at-1e7ddbf0)
+to finish Windows desktop tests, power loss, Fedora login, the remaining
+handovers and measurements. Both MSI builds, rights review, hosted
+checks, CodeQL findings and outstanding independent reviews remain open.
 No release candidate yet.
 
 ## Two Linux fixes after 089b679d

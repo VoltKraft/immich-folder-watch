@@ -36,16 +36,38 @@ with that earlier revision. All criteria remain open.
 
 | Criterion | Evidence at this revision | Remaining work |
 | --- | --- | --- |
-| RI-AC01 | [Local source and portable checks](local-1e7ddbf0.md#sources-and-automated-checks) passed. | Complete the [work-package gates](#work-package-gates) and parity review. |
+| RI-AC01 | [Local source and portable checks](local-1e7ddbf0.md#sources-and-automated-checks) passed. | Complete the [work-package gates](#work-package-gates) and [parity review](#local-parity-at-1e7ddbf0). |
 | RI-AC02 | [Linux x64](local-1e7ddbf0.md#linux-x64-package) and [experimental ARM64](local-1e7ddbf0.md#experimental-linux-arm64-package) Flatpaks passed readback. Both [Windows ZIPs](local-1e7ddbf0.md#windows-portable-packages) matched repeated assembly. | Build both Windows MSIs. |
-| RI-AC03 | [Startup, shutdown and export](local-1e7ddbf0.md#linux-x64-worker) and [three large .NET readbacks](local-1e7ddbf0.md#linux-x64-return-to-net) passed. The [successor import](local-1e7ddbf0.md#successive-linux-profile-imports), [four-table comparison](local-1e7ddbf0.md#four-tables-read-by-net), [interrupted repair](local-1e7ddbf0.md#interrupted-download-date-repair), [YAML tests](local-1e7ddbf0.md#native-yaml-comparison), [native storage comparison](local-1e7ddbf0.md#native-storage-comparison-on-linux), [return of an open repair](local-1e7ddbf0.md#download-repair-returned-to-net), [diverging histories](local-1e7ddbf0.md#diverging-upload-histories-on-linux) and [GNOME handovers](local-1e7ddbf0.md#writable-handovers-on-gnome) passed. | Complete migration, interruption and writable .NET handover checks on x64. |
+| RI-AC03 | [Startup, shutdown and export](local-1e7ddbf0.md#linux-x64-worker) and [three large .NET readbacks](local-1e7ddbf0.md#linux-x64-return-to-net) passed. The [successor import](local-1e7ddbf0.md#successive-linux-profile-imports), [four-table comparison](local-1e7ddbf0.md#four-tables-read-by-net), [interrupted repair](local-1e7ddbf0.md#interrupted-download-date-repair), [YAML tests](local-1e7ddbf0.md#native-yaml-comparison), [native storage comparison](local-1e7ddbf0.md#native-storage-comparison-on-linux), [return of an open repair](local-1e7ddbf0.md#download-repair-returned-to-net), [diverging histories](local-1e7ddbf0.md#diverging-upload-histories-on-linux) and [GNOME handovers](local-1e7ddbf0.md#writable-handovers-on-gnome) passed. [Changed profiles](local-1e7ddbf0.md#changed-profiles-and-writable-returns) passed the worker, dialog and return checks. | Complete migration, interruption and writable .NET handover checks on x64. |
 | RI-AC04 | [Publication and atomic recovery](local-1e7ddbf0.md#linux-x64-worker), [80 worker reports](local-1e7ddbf0.md#linux-worker-inventory-and-recovery) and the [HTTPS comparison](local-1e7ddbf0.md#linux-x64-return-to-net) passed. [NTFS](local-1e7ddbf0.md#server-core-on-ntfs) passed all nine jobs. | Complete power loss, desktop filesystem checks and independent caller review. |
 | RI-AC05 | [Tray restart and repair](local-1e7ddbf0.md#gnome-tray-and-menu) passed. [Fedora inputs](local-1e7ddbf0.md#fedora-guest-preparation) verified. | Exercise login, ownership across sessions and desktop handover. |
 | RI-AC06 | [GNOME menu activation](local-1e7ddbf0.md#gnome-tray-and-menu) and [119 GNOME cases](local-1e7ddbf0.md#gnome-x64-desktop-results) passed. [Measurement inputs](local-1e7ddbf0.md#linux-x64-resource-comparison-inputs) verified. | Complete remaining native desktop checks and compare resource use with the reference. |
 | RI-AC07 | [Dependency and interface review](local-1e7ddbf0.md#desktop-dependencies-and-interfaces) covered the four shared crates. [Job Notebook on GNOME](local-1e7ddbf0.md#job-notebook-on-gnome) passed. | Run Job Notebook alongside the product on Windows x64. |
 | RI-AC08 | [Linux offline reconstruction](local-1e7ddbf0.md#offline-linux-x64-reconstruction), [Windows portable reconstruction](local-1e7ddbf0.md#offline-windows-x64-reconstruction) and [MSI preflight](local-1e7ddbf0.md#installer-preparation) passed. | Verify native MSI reconstruction and both x64 installations, upgrades, repairs, removals and rollbacks. |
-| RI-AC09 | The [four portable inventories](local-1e7ddbf0.md#four-portable-notice-inventories) matched 7,159 original texts. | Check actual source access, installed notices, build tool rights, SBOMs and license decisions. |
-| RI-AC10 | [Debug checks](local-1e7ddbf0.md#debug-worker) passed. | Complete CI, [Linux Digest review](#linux-digest-proxy-findings), migration review and final integration review. |
+| RI-AC09 | The [four portable inventories](local-1e7ddbf0.md#four-portable-notice-inventories) matched 7,159 original texts. [Four portable SBOMs](local-1e7ddbf0.md#portable-software-bills-of-materials) matched a second export. | Check actual source access, installed notices, build tool rights, MSI inventories and license decisions. |
+| RI-AC10 | [Debug checks](local-1e7ddbf0.md#debug-worker) passed. The [Linux migration review](local-1e7ddbf0.md#independent-migration-review) found no further blocker in the tested exchanges. | Complete CI, [Linux Digest review](#linux-digest-proxy-findings), outstanding migration cases and final integration review. |
+
+## Local parity at 1e7ddbf0
+
+These are partial comparisons against the [parity requirements](../rust-rewrite-plan.md).
+The [GNOME record](local-1e7ddbf0.md#gnome-x64-desktop-results)
+covers seven groups. Each example below names a case in those
+groups. The [NTFS observations](local-1e7ddbf0.md#server-core-on-ntfs)
+cover worker behavior on Server Core. A Windows desktop result
+requires a separate check with this build.
+
+| Requirement | Linux x64 observation | Outstanding comparison |
+| --- | --- | --- |
+| PAR-01 Sources | `three` exercised uploadNew, uploadAll and sync together. | Check all modes on a fresh Windows desktop. |
+| PAR-02 Albums | `duplicate-names`, `reserved` and `interrupted-removal` passed. | Compare exact membership and recovery after local and remote removal. |
+| PAR-03 Queue | `filters`, `batch`, `overlap-upload` and `upload-order` passed. | Compare watched and periodic edits, retries and ordering on NTFS. |
+| PAR-04 History | `hot-journal`, `interrupted-journal` and `remote-times` passed. | Compare writable WPF return, interrupted repairs and recovery on full volumes. |
+| PAR-05 Transport | `https`, `video`, `url-guard` and `realtime-history` passed. | Exchange three photos between desktops and compare permission changes. |
+| PAR-06 Editor | `draft`, `rejection`, `pending-scan`, `device-retry` and `loss` passed. | Check Windows recovery and both resource budgets. |
+| PAR-07 Accessibility | `orca-en`, `orca-de` and `dpi` passed. The `ime` trial reopened the saved Japanese album name. | Check NVDA, composition, contrast and scaling on Windows. |
+| PAR-08 Ownership | `single`, `aliases`, `tray-restart` and `quit-check` passed. | Check login and competing writers across sessions. |
+| PAR-09 Packages | `update`, `signed-installed-02` and `retired-portal-01` passed. | Build both MSIs and check the x64 installer lifecycle. |
+| PAR-10 Notifications | `notification` and `notification-repeat` opened the editor. | Check Explorer warnings, completion and activation of the intended profile. |
 
 ## Package checks at 089b679d
 

@@ -745,17 +745,38 @@ For the [ten documented exceptions](cargo-notice-review-07e3a7ef.md),
 the current input comparison retained eight entries, checked the
 modified libm input separately and verified the absence of
 zbus-lockstep. The 34 pinned inputs include the current inventory.
-The [historical reconciliation](cargo-regular-2.md) still needs the
-original summary with SHA-256
-`63888df8d5eff284b487ba89d4f5d1960a79a2cea6afcef76fa324e1d2b3d56d`.
-No matching summary was found among 347 local reports under the
-project and private QA archives. The nine current comparisons do
-not replace it or approve distribution.
+A search of 347 local reports found no matching historical summary.
+The [offline replay](cargo-notice-review-07e3a7ef.md#offline-replay)
+then reproduced it using the original 20 package downloads and
+four link and archive comparisons from GitHub. Both run listings
+matched the manifest for `07e3a7ef`. Their reconstructed receipt
+matched the original SHA-256
+`5063c9e3576038b20f6f4248a66b76a5a8a7266ea9cebb61235c68e531c241e1`.
+
+The file review matched on the first attempt. The isolated reader
+initially lacked the Cargo cache. A second setup referred to a path
+inside a source TAR as a host directory. With the four local caches
+mounted read-only, all eight report hashes matched, including the
+combined 261-record summary with `--review-17`. The two Linux source
+ZIPs supplied identical historical inventories. All 15 selection tests
+and both replay tests passed. The generator reproduced the four
+original notice ZIPs byte for byte before simulating later credits.
+A separate offline Flatpak replay matched all 16 expected files after
+reimport of the simulated Linux x64 package. No fixture was installed.
+
+The [regular comparison](cargo-regular-2.md) mapped the ten earlier
+exceptions to eight retained entries and the two earlier exclusions.
+Each retained entry matched its source, projection, notices, compiler
+tree and reviewed terms in the current inventory. The empty remaining
+list covers those ten entries only. The reader returned
+`distributionApproved=false`.
 
 | Report | SHA-256 |
 | --- | --- |
 | 177 historical records | `3adbc68ac62e24bcc5f83c46ae7650e34fe780b2502f9423e7954f442d8f5a15` |
 | Current inputs | `221c6b11d7dd832ccdc30973a6fcb4269c01dfa7808b7eeb342a2d3c443df094` |
+| Reproduced historical summary | `63888df8d5eff284b487ba89d4f5d1960a79a2cea6afcef76fa324e1d2b3d56d` |
+| Current reconciliation | `c75cf8dd595d3c5ae7c341fb6e581f74c314b145bf055a46b88bc488873ced07` |
 
 ## Server Core on NTFS
 
@@ -818,3 +839,71 @@ The same-profile return contained both original IDs. Omitting its
 16,512-byte WAL in a separate control left only the shipping ID.
 Two readings agreed on the three results. The combined report has
 SHA-256 `25a8d1b2e0267b858f5b45e3b1938d078550437b9bf2c1211f08de638b8ce0b6`.
+
+## Independent migration review
+
+The reviewer matched 28 C# and Rust files to the product revision
+and 15 evidence hashes to the local record at `a646aa58`.
+The four SQLite table definitions and partial asset index agreed
+after normalization. The reviewed Linux exchanges showed no further
+blocking discrepancy. The source review explains three limits on
+what survives a round trip.
+
+* Both writers revoke active album ownership at ordinary startup.
+  A stored exact album ID and permission to remove it are separate.
+* The Rust worker defers excluded download repairs. The released
+  worker resumed a pending repair for its configured source in the
+  [return trial](#download-repair-returned-to-net). The synthetic upload
+  repair tests storage only.
+* The shipping worker expires due tombstones globally. Rust can
+  retain a marker when a previous removal is ambiguous. The tested
+  histories do not cover every expiry boundary.
+
+Writable Windows desktop exchanges, Unicode identities across
+environments, full volumes and sudden power loss still need separate
+checks. The private review has SHA-256
+`32b6c1932a7b3cbd6d66812a2563acf874f48589551cfa4588b9386127a12e5a`.
+The archived copy of the reviewed record has SHA-256
+`0474c319df08f8e76752a28db712d2a1b020d716309a8c2b2ec30667b0d370cc`.
+
+## Changed profiles and writable returns
+
+The [donor checks](../../tools/rust-qa/prototype/shipping-handover/changed-donor.md)
+exercised 26 cases with this worker. These included six first
+imports and four saves followed by a change to the original.
+Four earlier workers supplied 24 separate controls. Eight private
+Wayland trials repeated the confirmation at four interruption points
+in English and German. Each checked eleven rows across four tables
+and reopened the editor once.
+
+Four further trials used two signed .NET sessions each. The blocked
+historical repeat observed three upload bodies. The updated, guided
+and export paths each observed four. The export path returned the
+extra final asset as well as the shipping, Rust and return IDs.
+A second audit matched each group's report.
+
+| Group | SHA-256 |
+| --- | --- |
+| Worker and controls | `bd5b67f0aa91808f0337288c7539ffbc2d99f33b660b01b55c97812390810a40` |
+| Confirmation dialogs | `1c01c4b12f3ca32551f366eadde30299ecaeb16ace990364abb9eeadec285ea4` |
+| Returns | `b85c2ddd54501fefd9489ae4a5a052926c6d5e6c7d7c7ccedc46f554d69c13a3` |
+
+## Portable software bills of materials
+
+Two exports produced identical checksums for 124 files. The check
+matched 98 private inputs and 110 compiler inputs. It compared the four
+SPDX 2.3 documents with their notice archives, including 1,528 package
+entries and 1,725 relationships across the four documents. All 20
+invalid controls failed. The Flatpak comparison used the existing
+import reports. The source index identifies the original archives
+by digest. It does not record delivery to another user.
+
+The [unresolved license entries](#four-portable-notice-inventories)
+still require separate decisions. The local index cannot provide a
+hosted runner inventory or the contents of either MSI.
+
+| Record | SHA-256 |
+| --- | --- |
+| Export checksums | `d025bc3efe515c96bf0dbc53eadba982e3f095871da6e85fe67c8f4902e4f574` |
+| Package index | `741108d5f0d9463590bf934e3d70999e63b29dbdd5572698edd670e77baafd88` |
+| Source index | `8d530b4d998d5dfe7f11c324688b94fbb8e3af7826e5b25173ad7d7c9f71daae` |
