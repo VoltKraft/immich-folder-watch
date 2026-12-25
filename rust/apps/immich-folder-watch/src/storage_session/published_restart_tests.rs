@@ -176,11 +176,12 @@ fn peer_observes(directory: &Path, expected: &str) {
 }
 
 #[cfg(target_os = "linux")]
-fn assert_restart_handles(path: &Path, running: bool) {
+fn assert_restart_handles(path: &Path, running: bool, wal: bool) {
     use std::os::unix::fs::MetadataExt;
     const O_PATH: u32 = 0x200000;
     let file = fs::metadata(path).unwrap();
-    let mut found = false;
+    let mut metadata_handles = 0;
+    let mut data_handles = 0;
     for entry in fs::read_dir("/proc/self/fd").unwrap() {
         let entry = entry.unwrap();
         // Other tests may close an unrelated descriptor during enumeration.
@@ -195,16 +196,23 @@ fn assert_restart_handles(path: &Path, running: bool) {
                 .lines()
                 .find_map(|line| line.strip_prefix("flags:"))
                 .unwrap();
-            // Only metadata pins bridge the close. SQLite owns the data handles
-            // again by the time the new account clock is reported.
-            assert_eq!(
-                u32::from_str_radix(flags.trim(), 8).unwrap() & O_PATH == 0,
-                running
-            );
-            found = true;
+            if u32::from_str_radix(flags.trim(), 8).unwrap() & O_PATH == 0 {
+                data_handles += 1;
+            } else {
+                metadata_handles += 1;
+            }
         }
     }
-    assert!(found, "missing restart handle for {path:?}");
+    // Only a metadata pin bridges the close. SQLite must reopen the data
+    // handle. A running WAL writer retains exactly one fresh metadata pin
+    // per file so it can identify a displaced sidecar on a later shutdown.
+    // SQLite may defer more than one close while it holds POSIX locks.
+    assert_eq!(data_handles > 0, running, "SQLite {path:?}");
+    assert_eq!(
+        metadata_handles,
+        usize::from(!running || wal),
+        "metadata {path:?}"
+    );
 }
 
 #[test]
@@ -255,7 +263,7 @@ fn published_restart_keeps_the_writer_and_runs_startup_for_the_saved_account() {
             |time| {
                 peer_observes(&profile, "writer busy");
                 #[cfg(target_os = "linux")]
-                assert_restart_handles(&profile.join("sync-state.db"), time.is_some());
+                assert_restart_handles(&profile.join("sync-state.db"), time.is_some(), false);
                 status.push(time);
             },
             || {
@@ -333,7 +341,7 @@ fn published_settings_restart_a_closed_wal_profile_with_its_new_account_clock() 
             |time| {
                 #[cfg(target_os = "linux")]
                 for name in ["sync-state.db", "sync-state.db-wal", "sync-state.db-shm"] {
-                    assert_restart_handles(&profile.join(name), time.is_some());
+                    assert_restart_handles(&profile.join(name), time.is_some(), true);
                 }
                 clocks.push(time);
             },

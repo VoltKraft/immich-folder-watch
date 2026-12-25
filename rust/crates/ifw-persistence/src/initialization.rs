@@ -1,5 +1,7 @@
 //! Initialize a known existing shipping database after sealing its original SQLite view.
 pub(crate) mod committed_wal;
+#[cfg(target_os = "linux")]
+mod displaced_wal;
 mod hot_journal;
 #[cfg(target_os = "linux")]
 pub(crate) use hot_journal::admit_rebind;
@@ -74,7 +76,7 @@ pub struct ProfileStorage<T> {
     storage: T,
     profile: ProfileOwnership,
     // SQLite retains the same open files through start, drain and continuation.
-    wal_pair: Option<io::Result<WalPair>>,
+    wal_pair: Option<io::Result<WalSelection>>,
     recovery: RecoveryDestination,
     config: AdmittedConfig,
     paused: Option<WorkerSession>,
@@ -128,14 +130,17 @@ impl ProfileStorage<InitializedWriter> {
             ProfileOwnership::External(_) => None,
         };
         if let Some(pair) = &self.wal_pair {
-            let pair = pair
+            let selected = pair
                 .as_ref()
                 .map_err(|error| io::Error::from(error.kind()))?;
+            let pair = &selected.ids;
             let owner = lease
                 .as_ref()
                 .ok_or_else(|| io::Error::other("missing WAL owner"))?;
             let check = || {
                 owner.check_current().map_err(io::Error::other)?;
+                #[cfg(target_os = "linux")]
+                selected.original.check(owner).map_err(io::Error::other)?;
                 let database = self
                     .recovery
                     .check_database_identity(owner)
@@ -143,8 +148,11 @@ impl ProfileStorage<InitializedWriter> {
                 let volume = owner.directory().directory_identity()?;
                 if !volume.same_volume(database)
                     || pair.iter().any(|file| !volume.same_volume(*file))
-                    || &wal_identity(owner.directory())? != pair
                 {
+                    return Err(io::Error::other("SQLite WAL files changed during startup"));
+                }
+                #[cfg(windows)]
+                if &wal_identity(owner.directory())? != pair {
                     return Err(io::Error::other("SQLite WAL files changed during startup"));
                 }
                 Ok(())
@@ -181,6 +189,28 @@ const WAL_NAME: &str = "sync-state.db-wal";
 const SHM_NAME: &str = "sync-state.db-shm";
 
 type WalPair = [safe_fs::FileIdentity; 2];
+
+struct WalSelection {
+    ids: WalPair,
+    #[cfg(target_os = "linux")]
+    original: PinnedDatabase,
+}
+
+impl WalSelection {
+    fn observe(directory: &safe_fs::Directory) -> io::Result<Self> {
+        #[cfg(target_os = "linux")]
+        {
+            let original = PinnedDatabase::observe_wal(directory)?;
+            let [wal, shm] = original.wal_pair.as_ref().expect("observed WAL pair");
+            let ids = [wal.identity(), shm.identity()];
+            Ok(Self { ids, original })
+        }
+        #[cfg(windows)]
+        Ok(Self {
+            ids: wal_identity(directory)?,
+        })
+    }
+}
 
 fn wal_identity(directory: &safe_fs::Directory) -> io::Result<WalPair> {
     Ok([
@@ -256,16 +286,19 @@ struct PinnedDatabase {
 impl PinnedDatabase {
     fn check(&self, owner: &PrivateProfileWriter) -> Result<(), CheckpointError> {
         let directory = owner.directory();
+        if let Some([wal, shm]) = &self.wal_pair
+            && wal_identity(directory).ok() != Some([wal.identity(), shm.identity()])
+        {
+            #[cfg(target_os = "linux")]
+            self.record_separation(directory)
+                .map_err(|error| CheckpointError::Close(error.into()))?;
+            return Err(CheckpointError::Close(BackupError::UnsafeJournal));
+        }
         let main = directory
             .single_link_identity("sync-state.db".as_ref())
             .map_err(|e| CheckpointError::Recovery(e.into()))?;
         if main != self.main.identity() {
             return Err(CheckpointError::Recovery(RecoveryError::InvalidFile));
-        }
-        if let Some([wal, shm]) = &self.wal_pair
-            && wal_identity(directory).ok() != Some([wal.identity(), shm.identity()])
-        {
-            return Err(CheckpointError::Close(BackupError::UnsafeJournal));
         }
         Ok(())
     }
@@ -522,18 +555,32 @@ impl ProfileStorage<StorageShutdown> {
         owner: &PrivateProfileWriter,
     ) -> Result<Option<WalPair>, CheckpointError> {
         owner.check_current().map_err(CheckpointError::Profile)?;
-        self.recovery
-            .check_database_identity(owner)
-            .map_err(CheckpointError::Recovery)?;
-        if let Some(pair) = &self.wal_pair {
+        // Check the companion names even if the main file is also gone.
+        // Returning just the main file later must not allow a stale restart.
+        let expected = if let Some(pair) = &self.wal_pair {
             let unsafe_pair = || CheckpointError::Close(BackupError::UnsafeJournal);
-            let expected = pair.as_ref().map_err(|_| unsafe_pair())?;
+            let selected = pair.as_ref().map_err(|_| unsafe_pair())?;
+            #[cfg(target_os = "linux")]
+            {
+                selected.original.check(owner)?;
+                selected
+                    .original
+                    .resume_if_restored(owner.directory())
+                    .map_err(|e| CheckpointError::Close(e.into()))?;
+            }
+            let expected = &selected.ids;
+            #[cfg(windows)]
             if wal_identity(owner.directory()).as_ref().ok() != Some(expected) {
                 return Err(unsafe_pair());
             }
-            return Ok(Some(*expected));
-        }
-        Ok(None)
+            Some(*expected)
+        } else {
+            None
+        };
+        self.recovery
+            .check_database_identity(owner)
+            .map_err(CheckpointError::Recovery)?;
+        Ok(expected)
     }
 
     /// Seal the last backup and close the active database before acknowledging
@@ -578,11 +625,15 @@ impl ProfileStorage<StorageShutdown> {
         };
         let wal = self.check_private_database(owner)?.is_some();
         let db = &self.storage.connection;
-        checkpoint_before_close(db, owner, wal).map_err(CheckpointError::Close)?;
+        let checkpoint = checkpoint_before_close(db, owner, wal);
         if wal {
-            // TRUNCATE may wait for readers. SQLite removes sidecars by name
-            // on last close, so leave automatic cleanup disabled on any mismatch.
+            // TRUNCATE can wait for readers. Check the names even if it timed
+            // out, before the next process can mistake a lost pair for a clean stop.
             self.check_private_database(owner)?;
+        }
+        checkpoint.map_err(CheckpointError::Close)?;
+        if wal {
+            // SQLite removes sidecars by name on last close.
             db.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, false)
                 .map_err(|error| CheckpointError::Close(error.into()))?;
         }
@@ -1106,6 +1157,8 @@ impl PrivateProfileWriter {
     /// only after checking the selected configuration and the original files.
     /// As for `SourceJournal::detect`, call before opening SQLite connections.
     pub fn detect_storage_journal(&mut self) -> Result<SourceJournal, BackupError> {
+        #[cfg(target_os = "linux")]
+        self.reconcile_displaced_wal()?;
         self.interrupted_journal = None;
         self.check_current()
             .map_err(|_| BackupError::PrivateRootRequired)?;
@@ -1168,6 +1221,12 @@ fn initialize_selected_profile(
     approval: ConfigApproval<'_>,
 ) -> Result<(Initialization, ProfileStorage<InitializedWriter>), InitializationError> {
     let profile = ownership.selection();
+    #[cfg(target_os = "linux")]
+    if let ProfileOwnership::Leased(writer) = &ownership {
+        writer
+            .reconcile_displaced_wal()
+            .map_err(|_| before(InitializationFailure::UnsafeJournal))?;
+    }
     require_settings_transaction_absent(profile.directory())
         .map_err(|error| before(InitializationFailure::Profile(error)))?;
     if journal == SourceJournal::Wal && matches!(ownership, ProfileOwnership::Leased(_)) {
@@ -1236,7 +1295,7 @@ fn initialize_selected_profile(
     // selection failure at start so the caller still gets the committed receipt.
     let wal_pair = (journal != SourceJournal::Rollback
         && matches!(ownership, ProfileOwnership::Leased(_)))
-    .then(|| wal_identity(profile.directory()));
+    .then(|| WalSelection::observe(profile.directory()));
     Ok((
         receipt,
         ProfileStorage {

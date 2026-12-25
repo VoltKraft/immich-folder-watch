@@ -27,6 +27,13 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Guard against a stale restart
+
+The [debug results](local-45924d7e.md#guard-against-a-stale-restart)
+cover the detected Linux WAL separation under RI-AC03 and RI-AC05.
+Repeat the 16 cases on the packaged worker and verify both x64
+settings restarts. Earlier native runs remain separate.
+
 ## Local checks at 45924d7e
 
 Exclude this revision after the [repeated upload](local-45924d7e.md#restart-with-both-sqlite-files-missing).

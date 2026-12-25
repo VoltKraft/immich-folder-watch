@@ -1,5 +1,20 @@
 # Project Status
 
+## Linux restart after detected SQLite file loss
+
+The [new worker](rust/local-45924d7e.md#guard-against-a-stale-restart)
+refuses stale history after a detected loss of the WAL or index.
+All 16 debug cases passed, including four separate recovery copies.
+The 616 workspace tests, 78 isolated file tests, nine language tests
+and 41 workflow guard tests passed. The [80 earlier worker results](rust/local-45924d7e.md#remaining-worker-controls)
+apply only to the excluded package.
+
+Build the replacement packages from the same commit, repeat the
+worker and desktop checks and verify recovery on both x64 systems.
+The [Microsoft prerequisites](rust/microsoft-operator-e2845a6c.md#local-compiler-media-and-build-tools-2026),
+both MSIs and the [Digest findings](rust/acceptance.md#linux-digest-proxy-findings)
+remain open. No release candidate yet.
+
 ## Exclude 45924d7e after a repeated upload
 
 The [Linux x64 worker](rust/local-45924d7e.md#restart-with-both-sqlite-files-missing)

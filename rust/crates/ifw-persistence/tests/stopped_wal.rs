@@ -282,6 +282,7 @@ fn private_start_refuses_an_aliased_or_replaced_wal_pair() {
         }
         assert!(storage.start().is_err(), "{name}, alias {alias}");
         assert!(other.is_file());
+        assert!(p.profile().join("interrupted-wal.v1").is_file());
         PrivateProfileWriter::acquire(&p.profile()).unwrap();
     }
 }
@@ -479,9 +480,19 @@ fn replaced_sidecar_on_close(name: &str, close: Close, identical: bool) {
     assert_eq!(fs::read(&source).unwrap(), replacement);
     assert_eq!(fs::read(&held).unwrap(), original);
     assert_eq!(fs::read_dir(p.backups()).unwrap().count(), 1);
+    let directory = ConfigDirectory::open(&p.profile()).unwrap();
+    assert!(read_profile_clock(&directory, ACCOUNT).is_err());
     fs::rename(&source, p.0.join("replacement")).unwrap();
     fs::rename(&held, &source).unwrap();
     assert_eq!(p.copy_state("restored", true).clock, NEW_CLOCK);
+    assert_eq!(
+        read_profile_clock(&directory, ACCOUNT)
+            .unwrap()
+            .unwrap()
+            .format_sql(),
+        NEW_CLOCK
+    );
+    assert!(p.profile().join("interrupted-wal.v1").exists());
 }
 
 #[cfg(target_os = "linux")]
@@ -593,6 +604,7 @@ fn settings_handoffs_require_the_original_wal_pair() {
             fs::rename(&source, p.0.join("replacement")).unwrap();
             fs::rename(&held, &source).unwrap();
             let resumed = failure.drained.continue_after_discard(17).unwrap();
+            assert!(!p.profile().join("interrupted-wal.v1").try_exists().unwrap());
             assert!(index_lock_held(&p));
             resumed.quiesce().unwrap().final_checkpoint(18).unwrap();
             assert_eq!(
@@ -727,6 +739,7 @@ fn terminal_checkpoint_refuses_a_reader_holding_back_the_latest_commit() {
     {
         assert!(index_lock_held(&p));
     }
+    assert!(!p.profile().join("interrupted-wal.v1").try_exists().unwrap());
     reader.close().unwrap();
     verify_generation(&p.backups(), 17, PROFILE_ID).unwrap();
     let journal = SourceJournal::detect(&p.database()).unwrap();
@@ -985,4 +998,92 @@ fn incomplete_companions_are_refused_even_if_the_database_was_previously_selecte
         assert_eq!(p.family(), before);
         assert_eq!(fs::read_dir(p.backups()).unwrap().count(), 0);
     }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn separated_pair_cannot_look_like_a_quiescent_database_on_restart() {
+    let p = Profile::new();
+    let worker = running_wal(&p, SourceJournal::QuiescentWal);
+    worker
+        .handle()
+        .try_record_successful_sync(ACCOUNT.into(), UtcTicks::parse_sql(NEW_CLOCK).unwrap())
+        .unwrap()
+        .wait()
+        .unwrap();
+    let drained = worker.quiesce().unwrap();
+    for name in &SIBLINGS[1..=3] {
+        fs::rename(p.profile().join(name), p.0.join(name)).unwrap();
+    }
+    assert!(drained.close_preserving_journal().is_err());
+    // The operator finds only the main file first. Its header still looks clean.
+    fs::rename(p.0.join(SIBLINGS[1]), p.database()).unwrap();
+    assert_eq!(
+        SourceJournal::detect(&p.database()).unwrap(),
+        SourceJournal::QuiescentWal
+    );
+    let marker = p.profile().join("interrupted-wal.v1");
+    let receipt = fs::read(&marker).unwrap();
+    let before = p.family();
+    let profile = ConfigDirectory::open(&p.profile()).unwrap();
+    assert!(read_profile_clock(&profile, ACCOUNT).is_err());
+    assert!(p.admit(SourceJournal::QuiescentWal).is_err());
+    {
+        let mut writer = PrivateProfileWriter::acquire_selected(&profile).unwrap();
+        assert!(writer.read_profile_clock(ACCOUNT).is_err());
+        assert!(writer.settings_save_clock(None).is_err());
+        assert!(writer.detect_storage_journal().is_err());
+    }
+    assert_eq!(p.family(), before);
+    assert_eq!(fs::read_dir(p.backups()).unwrap().count(), 1);
+    for name in &SIBLINGS[2..=3] {
+        fs::rename(p.0.join(name), p.profile().join(name)).unwrap();
+    }
+    for bad in [
+        vec![],
+        receipt[..receipt.len() - 1].to_vec(),
+        vec![0; receipt.len() + 1],
+    ] {
+        fs::write(&marker, &bad).unwrap();
+        assert!(read_profile_clock(&profile, ACCOUNT).is_err());
+        assert!(p.admit(SourceJournal::Wal).is_err());
+        assert_eq!(fs::read(&marker).unwrap(), bad);
+    }
+    fs::write(&marker, &receipt).unwrap();
+    assert_eq!(
+        read_profile_clock(&profile, ACCOUNT)
+            .unwrap()
+            .unwrap()
+            .format_sql(),
+        NEW_CLOCK
+    );
+    assert_eq!(fs::read(&marker).unwrap(), receipt);
+    let mut writer = PrivateProfileWriter::acquire_selected(&profile).unwrap();
+    assert_eq!(writer.detect_storage_journal().unwrap(), SourceJournal::Wal);
+    assert!(!marker.try_exists().unwrap());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_failed_wal_start_protects_the_prior_commit_from_a_stale_restart() {
+    let p = Profile::new();
+    p.leave_committed_wal();
+    let storage = initialized_wal(&p, SourceJournal::Wal);
+    for name in &SIBLINGS[2..=3] {
+        fs::rename(p.profile().join(name), p.0.join(name)).unwrap();
+    }
+    assert!(storage.start().is_err());
+    let profile = ConfigDirectory::open(&p.profile()).unwrap();
+    assert!(read_profile_clock(&profile, ACCOUNT).is_err());
+    assert!(p.admit(SourceJournal::QuiescentWal).is_err());
+    for name in &SIBLINGS[2..=3] {
+        fs::rename(p.0.join(name), p.profile().join(name)).unwrap();
+    }
+    assert_eq!(
+        read_profile_clock(&profile, ACCOUNT)
+            .unwrap()
+            .unwrap()
+            .format_sql(),
+        NEW_CLOCK
+    );
 }

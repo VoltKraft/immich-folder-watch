@@ -293,9 +293,6 @@ fn with_profile_reader(
     use rusqlite::OpenFlags;
     let path = profile.logical_path().join("sync-state.db");
     let journal = SourceJournal::observe_files(&path)?;
-    if journal == SourceJournal::Wal {
-        crate::initialization::committed_wal::verify(profile.directory())?;
-    }
     if journal == SourceJournal::QuiescentWal {
         let acquired;
         let owner = match owner {
@@ -305,10 +302,23 @@ fn with_profile_reader(
                 &acquired
             }
         };
+        // The stopping writer may have recorded a separation just before
+        // releasing the lock. Recheck under the lease. open_immutable also
+        // verifies that neither companion has appeared since observation.
+        #[cfg(target_os = "linux")]
+        owner.check_displaced_wal()?;
         let mut reader = stopped_wal::open_immutable(&path)?;
         let clock = read(&mut reader)?;
         owner.check_current()?;
         return Ok(clock);
+    }
+    #[cfg(target_os = "linux")]
+    match owner {
+        Some(writer) => writer.check_displaced_wal()?,
+        None => profile.check_displaced_wal()?,
+    }
+    if journal == SourceJournal::Wal {
+        crate::initialization::committed_wal::verify(profile.directory())?;
     }
     let mut reader = Connection::open_with_flags(
         path,
@@ -318,7 +328,13 @@ fn with_profile_reader(
     )?;
     reader.busy_timeout(std::time::Duration::from_millis(750))?;
     reader.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON")?;
-    Ok(read(&mut reader)?)
+    let clock = read(&mut reader)?;
+    #[cfg(target_os = "linux")]
+    if owner.is_none() && journal == SourceJournal::Wal {
+        drop(reader);
+        profile.check_displaced_wal()?;
+    }
+    Ok(clock)
 }
 
 /// Record a completed transfer using the exact account scope and 100 ns UTC clock.

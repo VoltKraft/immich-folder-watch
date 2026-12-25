@@ -361,6 +361,8 @@ impl Profile {
             Self::confirm_marker(path, &self.root_directory)?;
         }
         self.check_writer(&writer)?;
+        #[cfg(target_os = "linux")]
+        writer.reconcile_displaced_wal()?;
         Ok(writer)
     }
 
@@ -400,6 +402,8 @@ impl Profile {
 
     pub fn configuration(&self) -> Result<(ActiveConfigFile, DecodedConfig)> {
         let directory = self.active_directory()?;
+        #[cfg(target_os = "linux")]
+        directory.check_displaced_wal()?;
         if super::editor::transaction::pending(directory.directory())? {
             let writer = self.acquire_writer()?;
             super::editor::transaction::recover(self, &writer)?;

@@ -97,6 +97,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- On Linux, if the Rust worker detects a missing or replaced SQLite journal or shared index, reopening the profile now requires the original files. This prevents a second upload based on outdated history. Recovery to a separate directory remains available.
 - The Rust worker now checks the original SQLite database, WAL and shared index on ordinary shutdown, checkpoint and settings restart. If a file is replaced, the desktop stops the queued restart or settings change.
 - On Linux and local NTFS the Rust worker flushes the initial SQLite WAL index before starting transfers to protect retries after power loss while waiting for an upload response.
 - The Rust worker now closes the active SQLite database before confirming a final checkpoint. On Windows a successful scan or watcher stop also finishes the WAL checkpoint so a restart can read the main file without a shared index.

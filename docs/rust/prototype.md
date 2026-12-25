@@ -800,6 +800,22 @@ If a file disappears or changes identity, preserve the complete profile
 and its sealed backups for recovery. A main file separated from its WAL
 can appear to be a clean database while missing recent transfers.
 
+On Linux the private writer records a detected separation of the
+WAL or shared index in `active/interrupted-wal.v1`. Stop all writers.
+Preserve that record and all original files. If the originals were
+moved, return them to their original names on the same filesystem.
+The worker checks the identities and generations of all three files
+and validates the committed WAL before resuming. Viewing the clock
+does not remove the record. A byte copy cannot replace a missing
+original. If the set is incomplete, the record is damaged or file
+generations cannot be verified, use `restore-copy` with a known
+sealed sequence and inspect the separate result before recovery.
+
+Keep checking the exit status. Removing files after a successful
+close or a failure to create the record, for example on a full disk,
+can leave no such warning on the next launch. Other readers,
+including the shipping .NET application, do not enforce this record.
+
 A private worker starting with a WAL database flushes the initial
 SQLite index before accepting work. An interruption can otherwise
 leave an incomplete shared index even with an empty WAL. The worker

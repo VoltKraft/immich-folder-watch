@@ -1094,7 +1094,10 @@ upload and the saved log from that session.
   sealed generation before allowing another startup.
   Compare [ordinary shutdown and checkpoint](tools/rust-qa/prototype/README.md#sqlite-files-at-watcher-shutdown)
   after a committed upload. Confirm the original clock and a single upload
-  on retry. Check the queued tray restart on GNOME and the published
+  on retry. On Linux include `--separated-pair` on new packages.
+  Before returning both originals check repeated reads, Scan, Save,
+  Watch and an independent restore copy. Keep the 12 earlier controls
+  separate. Check the queued tray restart on GNOME and the published
   settings callback on both x64 platforms.
   For [paired recovery](tools/rust-qa/storage/README.md#restoring-the-configuration-and-database-together),
   pass the digest of the independently validated YAML bytes to the initializer.

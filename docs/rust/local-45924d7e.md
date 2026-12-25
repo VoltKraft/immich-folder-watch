@@ -428,3 +428,58 @@ replacement package and keep the checkpoint trial separate.
 | Power cut | `dc6b55e3d5281aa07399817d1392909f801fb9189c2ba4d67321c0ba60d7b03d` |
 | Recovery | `d51b78dac36e3429332003849ad761dfe170d74ba9436fefc49813b596b661ce` |
 | Verification | `34e21f84f119a0c0c7340c277f36928c5ca9af5fe890507484bca38376186477` |
+
+## Remaining worker controls
+
+After exclusion all 80 worker cases completed on this package.
+The independent readback matched the package, 1,025 observer files,
+the input and result lists and 34 primary commands in a read-only
+container without a network. Keep the original binary and these
+results separate from the new worker.
+
+| Record | SHA-256 |
+| --- | --- |
+| Aggregate | `793934781e6d4a4a9d799a6d7429b2f0669cac87445df3fa2f72c5926aa0e898` |
+| Verified results | `24bf2efe08bbf50e294a96dddc9cfdaabb47370c18d7d17444f7dd567885f751` |
+| Run log | `739d6f3c7af4c9c6417c51f08831a915f11b04cc160834d06bcea40ded26c20c` |
+
+## Guard against a stale restart
+
+The [private record](../../rust/crates/ifw-persistence/src/initialization/displaced_wal.rs)
+uses metadata handles for the database, WAL and index. After
+detecting separation the writer reserves and syncs a file under
+the original lock, then writes three 24-byte identities and three
+32-byte generation values. An incomplete record blocks admission.
+The next writer checks the original set and committed frames.
+A retry on the same connection uses its live handles so closing
+a raw descriptor cannot release SQLite's process locks.
+
+An independent review identified four cases to check. A reader
+can acquire the lock just after a failed stop. The writer may
+detect the missing pair at startup. The entire family may move
+before just the main file returns. Finally a checkpoint can
+fail while waiting for a reader. The revised checks cover the
+lock transition, startup and all three displaced names. They
+recheck file identity even after a checkpoint error. The ordinary
+busy test left no record. Concurrent movement during the busy wait
+has not been reproduced.
+
+The original settings restart test assumed that only data handles
+were open once SQLite resumed. The revised test checks that no
+data handles bridge the close, that the data handles return, and
+that exactly one metadata handle per file remains on a running WAL
+profile. The rollback control requires none while running.
+
+For Rust tree `08515ba2efaef6281dbbc01ccbda052dd7c13f12` the
+workspace passed 616 tests outside safe-fs, including 22 stopped
+WAL tests. Another 78 passed under an isolated user without network
+access. All nine language tests, formatting, Clippy and 41 workflow
+guard tests passed. The [debug worker](../../tools/rust-qa/prototype/README.md#sqlite-files-at-watcher-shutdown)
+passed all 16 cases. The four additional cases also verified the
+separate recovery copies against both original digests. Repeat on
+a new package before applying these results to a distribution.
+
+| Debug control | SHA-256 |
+| --- | --- |
+| Worker | `af926be8f0b7dbd243086c3a6c8b88feb4fb18d68bbef5daa746ab0397c0783f` |
+| Results | `5d024c0e17a526341e5c56838ea10829c6f80f0a9fc536ecebb6f30a302f0cd9` |

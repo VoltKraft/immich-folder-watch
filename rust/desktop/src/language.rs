@@ -149,6 +149,9 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "could not confirm a clean shutdown of the active database" => {
             "Der ordnungsgemäße Abschluss der aktiven Datenbank konnte nicht bestätigt werden."
         }
+        "Before restarting, restore the original SQLite files or recover a sealed backup." => {
+            "Stellen Sie vor dem Neustart die ursprünglichen SQLite-Dateien oder eine geprüfte Sicherung wieder her."
+        }
         "the active database is busy during shutdown" => {
             "Die aktive Datenbank wird beim Beenden noch verwendet."
         }
@@ -815,7 +818,10 @@ mod tests {
         let busy = "the active database is busy during shutdown";
         assert!(check_message(true, close).contains("nicht bestätigt"));
         assert!(check_message(true, busy).contains("noch verwendet"));
-        for message in [close, busy] {
+        let restore =
+            "Before restarting, restore the original SQLite files or recover a sealed backup.";
+        assert!(check_message(true, restore).contains("SQLite-Dateien"));
+        for message in [close, busy, restore] {
             assert_eq!(check_message(false, message), message);
         }
     }

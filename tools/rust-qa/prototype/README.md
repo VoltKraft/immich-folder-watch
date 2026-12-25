@@ -7,18 +7,27 @@ create disposable profiles and use a local HTTP peer. Run the desktop
 trial on the private GNOME test host with the [tray prerequisites](gnome_quit_check.md).
 
 ```sh
-python3 -IB tools/rust-qa/prototype/worker_wal_close.py "${BIN:?}/immich-folder-watch-worker"
+python3 -IB tools/rust-qa/prototype/worker_wal_close.py "${BIN:?}/immich-folder-watch-worker" --separated-pair
 python3 -B tools/rust-qa/prototype/gnome_desktop.py \
   --exe "${BIN:?}/immich-folder-watch" --check-permission-draft tray-restart-wal \
   --output "${CHECKS:?}/tray-restart-wal-01"
 ```
 
-In each worker trial the upload has committed before one original
+In the first twelve worker cases the upload has committed before one original
 companion is moved. Leave its name absent or put identical or unrelated
 bytes there. Check both names with and without `--checkpoint`. Require
 a failed close without a receipt or an additional backup. Restore the
 original, check the last successful sync and require a clean checkpoint
 without another upload.
+
+Omit `--separated-pair` only for older workers. It adds four cases
+that move both companions and retry before restoration. Start with
+either a description or a scan. Repeat reads, scans, Save and Watch.
+Require a recovery message and no change to the main database,
+settings, backups or upload count. Check a sealed recovery copy
+separately. Reject an identical copy of the WAL. After restoring
+both originals, reading the clock must leave the marker intact.
+The checkpoint must remove it and report one unchanged file.
 
 On GNOME request Restart while the upload is held. Move both files
 before the peer replies. Require a visible shutdown error, one start
