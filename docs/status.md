@@ -1,5 +1,19 @@
 # Project Status
 
+## Fedora login and .NET readback at 089b679d
+
+The [installed Flatpak](rust/local-089b679d.md#installed-fedora-login)
+passed two-session login and a separate three-session sign-out
+during upload. The [.NET reader](rust/local-089b679d.md#large-linux-profiles-returned-to-net)
+recovered 320,000 historical mappings. The [HTTPS comparison](rust/local-089b679d.md#https-upload-comparison)
+matched all four cases. The [58 Windows test names](rust/local-089b679d.md#windows-ntfs-inputs)
+matched the source and build records.
+
+Continue the Windows power, NTFS and desktop checks and the writable
+Linux profile exchange. The [current matrix](rust/acceptance.md#package-checks-at-089b679d)
+lists the outstanding MSI, licensing, CodeQL and integration work.
+No release candidate yet.
+
 ## Power loss and offline builds at 089b679d
 
 Both [Linux ext4 trials](rust/local-089b679d.md#linux-ext4-recovery)

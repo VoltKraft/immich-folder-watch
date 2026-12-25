@@ -346,6 +346,22 @@ GNU LLVM import archives and verified 40 inputs and 218 results.
 | Readback | `319a09bf900ff285a734952842b7fb05fb3a8e67a0ebd24ee286c5d660fd6a25` |
 | Manifest | `f7c8c19da36f23dd76c9f80a164f46a56d0112c9099ac7a9243ae4839feb7c8f` |
 
+### Ten historical source decisions
+
+The [historical summary](cargo-notice-review-07e3a7ef.md#offline-replay)
+with SHA-256 `63888df8d5eff284b487ba89d4f5d1960a79a2cea6afcef76fa324e1d2b3d56d`
+was unavailable. The full historical comparison remains open.
+Two separate reads compared the ten published names with the
+current kit. Eight sources had 25 references to ten distinct
+supplemental files. The check verified the libm projection and
+the absence of zbus-lockstep separately. The original archive
+reader verified 486 entries and 14 changes.
+
+| Record | SHA-256 |
+| --- | --- |
+| Reader | `ea17fcae6690ffff9f8b307ff1f8f5025a9ca7d02f31701a34ce75a73a612e38` |
+| Comparison | `9fc15b54cf739ba9883a75a254fdaa2cb82b32f20870654f96d18693552a879f` |
+
 ## Linux worker inventory and recovery
 
 The first run used native watches where the observer expected
@@ -387,3 +403,108 @@ video and local container images. Check actual execution separately.
 | Diagnostic comparison | `5aaa1a305199270cb5e2f71516e440e20d58eb9e6f4a813d3e634c81e38c529b` |
 | Host tests | `bea59186f8e058a8cb31c0d9635f10b396df0d70bc47dd2487db70663a1f2136` |
 | Snapshot tests | `191f3aba50ddcfbcd5edb9326be03973ff331dad2e968775307d79756ea97e15` |
+
+## Windows NTFS inputs
+
+A single offline Cargo job built three test programs using the
+regular Windows x64 cross compiler on Linux. The build used a
+separate private adapter with a 12 GiB startup threshold and a
+10 GiB stop threshold. The lowest observed host availability
+was 12,644,495,360 bytes. The guard preserved the storage limits.
+The source checks matched 35 handle tests, 16 journal tests and
+seven restart tests with the earlier Windows selection.
+Check execution and cleanup on the [local guest](../../tools/rust-qa/windows-local/core-worker/README.md)
+separately.
+
+| Record | SHA-256 |
+| --- | --- |
+| Adapter files | `793a546dd8cf2bb8fdff8f64ab2f466ab2dc17cb2001416aedf60a958f6d15bb` |
+| Source manifest | `d5f0469434f77ae14bdf0deb516fc0e22661ebcd21a74292842de88df66dbca8` |
+| Build | `6d47074b48cde371e87189b3d47a6251424ec8099343317a712d97d5f8550989` |
+| Host reserves | `593b2256dd64569ee63954c655cef0b1f7d0e2272d4063b3ff112ed37dbaffa4` |
+
+## Large Linux profiles returned to .NET
+
+The [freelist cases](../../tools/rust-qa/prototype/shipping-handover/large-import-return.md)
+used separate 134,397,952-byte databases and 8,272-byte journals.
+The exact time and the 100 ns change each resulted in one replacement
+upload. Restart and export added none. The .NET 10.0.12 reader
+confirmed the clocks, rows, settings and file mapping.
+
+For the [populated case](../../tools/rust-qa/prototype/shipping-handover/large_populated_return.md)
+the first host scope request stopped before the product ran because
+the session bus was unavailable. The repeat used the verified local
+user bus. The database contained 320,000 historical mappings plus
+one active photo. The database occupied 282,521,600 bytes and the
+committed WAL 20,632 bytes. Rust uploaded one body and retained
+row 320001. The .NET readers checked both clocks and all historical
+points in 40 batches of 8,000. The original donor and initial backup
+remained intact. A separate reconstruction matched 143,680,000
+text bytes. The entire group reached its 1,490 MiB limit with no
+swap or out-of-memory event. All 521 checksums passed.
+These are readbacks. Verify writable desktop migration separately.
+
+| Record | SHA-256 |
+| --- | --- |
+| Exact time | `bcb687db20a03d511aaa5302c11f88fa0523905db6dbf0761a35d2827ea8506e` |
+| One tick later | `68fb0e1c17a5abb8aad5d1f4b00ae9dfcd3d927ed880588a9240bda94244fa35` |
+| Populated return | `812570c06440f2c31a287375ee71a46664e48790976b51bf3acc4af25e1c8dc6` |
+| Historical rows | `1ad2c3b6b64321da9172faa2ec22b06ac5203bb5eff0f97384a4050240e77110` |
+| Full manifest | `336c0fef230a9d813d5c93d1ef7aea0d04dc4fd13afb802801becfa55dc146d1` |
+
+## HTTPS upload comparison
+
+The [production worker comparison](../../tools/rust-qa/prototype/https_upload_reference.py)
+ran the Rust and shipping .NET clients against two synthetic
+addresses. For a certificate naming the wrong address, each
+client sent one ClientHello and no HTTP request. Neither saved
+a mapping. With the matching address each client sent the same
+three requests over TLS 1.3, uploaded `root.jpg` once and stored
+the same SQLite row. The 266 package files and 167 SDK references
+matched before and after the trials.
+
+| Record | SHA-256 |
+| --- | --- |
+| Inputs | `735eaaa366a0a4a34376c82be2b62ca352655f6fa0ed67da0fd4724b6658d695` |
+| Comparison | `76d4650facd716458600ae1a77053a45d432e0c11543b6f2ba46e00657b0869a` |
+| Manifest | `d366cc6e645d739de2c7febc96d6158e2c2893726ec42011db827dec1ff3bc7d` |
+
+## Installed Fedora login
+
+The [ordinary login test](../../tools/rust-qa/prototype/flatpak/login-guest/README.md#one-disposable-boot)
+passed on a disposable Fedora Workstation guest with 4,096 MiB
+and no network adapter. The live user enabled login startup on
+Wayland. Two greeter events preceded the second session. Before
+any foreground activation the original profile received one
+upload through the private Immich relay. Both original readbacks
+matched. With no tray the editor was visible at login. Close
+removed its window. Another ordinary Flatpak launch restored it
+with the same editor, watcher, bus owner and checked login setting.
+The separate replay validated 16 events and matched the preflight
+inputs after allowing for the new trial identifier and seed.
+
+| Record | SHA-256 |
+| --- | --- |
+| Input list | `08df30fcd363b672e14f7bdf34ccfa5b01924663c762ae7449edf374101bdcd0` |
+| Session events | `e32ad93b3f013e1bb2982e629b7a973c19cb150db1bade873c552e94dac89545` |
+| Relay | `a855e6fb475e3579df46e13fe7ce2bcfc14e60a093c35e2d7e9ba0abfd5bd5cd` |
+| Verification | `b6283c6a102fbea7467e46335203f44a503bdb6921ec6207625679a92fce75b2` |
+
+### Sign out during upload
+
+The [separate guest trial](../../tools/rust-qa/prototype/flatpak/login-guest/README.md#end-the-session-during-an-upload)
+used the same package and signed runtimes with a synthetic
+loopback peer. Three GDM sessions completed for the same live user.
+The peer held the first upload response until sign-out stopped
+the ping. At release, 224 ms after logout began, the worker was
+still present and the upload socket remained open. The first
+mapping was saved before the third login. That session uploaded
+only the later photo. A further scan uploaded nothing. The replay
+checked 25 events, both saved rows, the account clock and the
+identities of the three original files.
+
+| Record | SHA-256 |
+| --- | --- |
+| Input list | `91d13d264c55b781f50995daec8409ecaea447eeef06a380627098da791f066f` |
+| Session events | `0e943acf49004a2ede10feb09c9cfd7499cd7e68cf8e21071212dc59f807159d` |
+| Verification | `e71ac9a448b5170b1dd37561d534ca5d888859d9bc3f3afa0781187629b79e90` |

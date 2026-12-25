@@ -29,24 +29,22 @@ measurements, native guest trials and the release matrix remain open.
 
 ## Package checks at 089b679d
 
-For RI-AC03 and RI-AC05 all 29 [packaged worker cases](local-089b679d.md#linux-x64-portable-worker)
-matched the debug controls. The [GNOME desktop](local-089b679d.md#gnome-tray-and-menu)
-refused a restart with missing files and passed live menu refresh.
-Keep the [login preflights](local-089b679d.md#fedora-login-inputs)
-separate from actual logins. For RI-AC08 the [Windows portable rebuild](local-089b679d.md#offline-windows-x64-reconstruction)
-matched. The [Linux x64 reconstruction](local-089b679d.md#offline-linux-x64-reconstruction)
-matched and both relinks passed. The [experimental Linux ARM64 package](local-089b679d.md#experimental-linux-arm64-package)
-passed independent readback. Both installer builds remain open.
+The [same-revision packages](candidate-artifacts.md#local-packages-at-089b679d)
+are under review. The [external recipient trial](../project.md#external-recipient-test)
+was waived. No external transfer took place in these checks.
 
-For RI-AC03 both [ext4 power cuts](local-089b679d.md#linux-ext4-recovery)
-and the [lost Windows reply](local-089b679d.md#windows-power-loss-before-the-upload-response)
-passed. Repeat the Windows import and transfer interruptions after
-acknowledgement. The [22 desktop cases](local-089b679d.md#windows-desktop-inputs)
-passed preflight only. The [Linux worker repeat](local-089b679d.md#linux-worker-inventory-and-recovery)
-passed 80 cases under controlled watch conditions. For RI-AC09
-the [four-target review](local-089b679d.md#four-target-notice-review)
-matched the original notices and all six application links. Keep
-the installed MSI checks and distribution review open.
+| Criterion | Evidence at this revision | Remaining work |
+| --- | --- | --- |
+| RI-AC01 | [Source and CI checks](local-089b679d.md#sources-and-automated-checks) | Complete the [work-package gates](#work-package-gates) and parity review. |
+| RI-AC02 | [Linux x64](local-089b679d.md#linux-x64-package) and [experimental ARM64](local-089b679d.md#experimental-linux-arm64-package) Flatpaks passed readback. [Both Windows ZIPs](local-089b679d.md#windows-portable-packages) matched repeat builds. | Build the Windows x64 and experimental ARM64 MSIs. |
+| RI-AC03 | [29 worker cases](local-089b679d.md#linux-x64-portable-worker), [80 inventory cases](local-089b679d.md#linux-worker-inventory-and-recovery), [large .NET readbacks](local-089b679d.md#large-linux-profiles-returned-to-net), [two ext4 trials](local-089b679d.md#linux-ext4-recovery) and the [lost Windows reply](local-089b679d.md#windows-power-loss-before-the-upload-response) passed. | Check Windows power loss after acknowledgement, NTFS restart and writable migration on both desktops. |
+| RI-AC04 | [HTTPS](local-089b679d.md#https-upload-comparison) matched .NET for both certificate names. [Windows NTFS input checks](local-089b679d.md#windows-ntfs-inputs) passed. | Execute the native tests and complete independent filesystem and caller review. |
+| RI-AC05 | [Fedora autostart](local-089b679d.md#installed-fedora-login) and [logout during an upload](local-089b679d.md#sign-out-during-upload) passed. | Confirm same-account writer exclusion across Windows sessions, interoperation and the paired desktop exchange. |
+| RI-AC06 | [GNOME menu and tray](local-089b679d.md#gnome-tray-and-menu) and [Windows preflight](local-089b679d.md#windows-desktop-inputs) passed. | Finish both x64 desktop trials, accessibility, input, display and installed resource measurements. |
+| RI-AC07 | [Linux Job Notebook relink](local-089b679d.md#offline-linux-x64-reconstruction) passed. | Verify the two desktop consumers together on each x64 host. |
+| RI-AC08 | [Windows portable](local-089b679d.md#offline-windows-x64-reconstruction) and [Linux](local-089b679d.md#offline-linux-x64-reconstruction) offline builds matched. | Reconstruct the native installer and complete installation, upgrade, repair, removal and rollback checks. |
+| RI-AC09 | [Four notice inventories](local-089b679d.md#four-target-notice-review) and [source records](local-089b679d.md#ten-historical-source-decisions) checked. | Verify the outstanding historical evidence, tool rights, installed notices and distribution duties. |
+| RI-AC10 | [CodeQL](local-089b679d.md#codeql-coverage) covered both targets. | Two [Linux Digest findings](#linux-digest-proxy-findings) remain open. Complete independent reviews and reconcile the local record with the draft PR. |
 
 ## Interrupted writer startup
 
