@@ -1,0 +1,99 @@
+name: WiX 6.0.2 private SDK compilation
+
+on:
+  push:
+    branches: [rewrite/rust]
+    paths:
+      - '.github/workflows/rust-wix-sdk-source.yaml'
+      - 'tools/rust-qa/prototype/msi/wix_native_probe.py'
+      - 'tools/rust-qa/prototype/msi/wix_header_trial.py'
+      - 'tools/rust-qa/prototype/msi/wix_mask_review.py'
+      - 'tools/rust-qa/prototype/msi/wix_edited_texts.py'
+      - 'tools/rust-qa/prototype/msi/wix_reference_terms.py'
+      - 'tools/rust-qa/prototype/msi/wix_upstream.py'
+      - 'tools/rust-qa/prototype/msi/wix-cli-reference.json'
+      - 'tools/rust-qa/prototype/msi/wix_locale_trial.py'
+      - 'tools/rust-qa/prototype/msi/wix_burn*.py'
+      - 'tools/rust-qa/prototype/msi/wix_sdk_*.py'
+      - 'tools/rust-qa/prototype/msi/wix_microsoft*.py'
+      - 'tools/rust-qa/prototype/msi/wix_sdk_refs.cs'
+      - 'tools/rust-qa/prototype/msi/wix_framework_probe.py'
+      - 'tools/rust-qa/prototype/msi/wix_source_probe.py'
+      - 'tools/rust-qa/prototype/msi/wix_license.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    if: github.ref == 'refs/heads/rewrite/rust'
+    strategy:
+      fail-fast: false
+      matrix:
+        layout: [full, fixture]
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+      DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE: '1'
+      NUGET_CLI_LANGUAGE: en-US
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Acquire the pinned source TAR in disposable storage
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Expected a disposable hosted runner' }
+          $finder = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $finder -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'Visual Studio C++ tools missing' }
+          $instance = & $finder -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -format json | ConvertFrom-Json
+          if ($instance.installationPath -ne $vs) { throw 'Different compiler instance' }
+          @{
+              image = $env:ImageOS
+              imageVersion = $env:ImageVersion
+              runner = $env:RUNNER_ENVIRONMENT
+              product = $instance.productId
+              installationVersion = $instance.installationVersion
+              channel = $instance.channelId
+              displayVersion = $instance.catalog.productDisplayVersion
+          } | ConvertTo-Json > host.json
+          "VSROOT=$vs" >> $env:GITHUB_ENV
+          $tar = Join-Path $env:RUNNER_TEMP 'wix-source.tar.gz'
+          Invoke-WebRequest 'https://codeload.github.com/wixtoolset/wix/tar.gz/b3f340393117094a75ea8ced77f2357e4aa095e7' -OutFile $tar
+          if ((Get-FileHash -Algorithm SHA256 $tar).Hash -ne '9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30') {
+              throw 'WiX source archive differs'
+          }
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: |
+            6.0.428
+            10.0.401
+
+      - name: Compare edited WiX sources, check both layouts and bind inert fixtures
+        shell: pwsh
+        run: |
+          python -IB -m unittest discover -s tools/rust-qa/prototype/msi -p 'wix_*test.py'
+          if ($LASTEXITCODE) { throw 'WiX diagnostic controls failed' }
+          $tar = Join-Path $env:RUNNER_TEMP 'wix-source.tar.gz'
+          $dotnet = Split-Path (Get-Command dotnet.exe).Source
+          $options = @()
+          if ('${{ matrix.layout }}' -eq 'fixture') { $options += '--bind-fixtures' }
+          python -IB tools/rust-qa/prototype/msi/wix_sdk_comments.py $tar $dotnet $env:VSROOT @options > sdk.json
+          if ($LASTEXITCODE) { throw 'Private SDK compilation failed' }
+          Get-Content sdk.json -Raw | ConvertFrom-Json | Select-Object sourceRevision, sdkExecuted, msiBuilt, signed
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-wix-sdk-${{ matrix.layout }}-${{ github.sha }}
+          path: |
+            sdk.json
+            host.json
+          if-no-files-found: error
+          retention-days: 14

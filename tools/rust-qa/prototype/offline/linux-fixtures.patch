@@ -1,0 +1,64 @@
+--- a/tools/rust-qa/gui/startup/vendor.py
++++ b/tools/rust-qa/gui/startup/vendor.py
+@@ -114,7 +114,10 @@
+     if stock:
+         expected = STOCK_RECEIPTS.get(expected, expected)
+     selected = locked(gui)
+-    cache = ROOT / "artifacts/rust/gui-registry" / expected
++    # Keep the original remap path in the rustc flags and Cargo fingerprints.
++    if expected != "adbbb53211d380ec9862c22434c06ee02b643b6d570b44ae47f0f453bdd9c1f7":
++        raise ValueError("Expected the reduced Linux GUI registry")
++    cache = ROOT / "artifacts/rust/gui-registry" / "5beb13199662f9f654c636124bbb149feac3a723ef7c0e2d035f479f2e55de02"
+     if not cache.exists():
+         cache.parent.mkdir(parents=True, exist_ok=True)
+         with TemporaryDirectory(dir=cache.parent) as scratch:
+--- a/tools/rust-qa/prototype/build_linux.py
++++ b/tools/rust-qa/prototype/build_linux.py
+@@ -35,11 +35,11 @@
+ def stage_recipient_readers(source):
+     """Restore only the five authenticated Python readers lost during git archive."""
+     readers = {
+-        'audit-graph.py': '2555014d81090f4ce590edca8ab3337f6bbfd95159d3ae53fcf32b93c42d3a68',
++        'audit-graph.py': '83598cfe50467a5f323ff84125d1f380cdd6210322b92c002465e640c299cf41',
+         'combined-profile/source_notices.py': '4de1f5a7c6d7f7bfe2853fc3874db2cda5f07a3e96c4d708296b4fce6664a129',
+         'combined-profile/sources.py': '926b3564fd12ad8acf0b8a1a6a3130e1539499504a6bce350f3c42d0f986b223',
+-        'gui/startup/vendor.py': 'a24b7bedc9fc009f914ca30f39b34cd7f18b5808cef77a118346b3b74f87d84d',
+-        'yaml/prepare.py': '39eafa9ff05a4508bfe3bd7ce103b8c7dbe563e24e98b0629c28f52652942733',
++        'gui/startup/vendor.py': '03a76b07a4bfbdc4bbe3d847f46e23ddb3a6a5ae04bb027db9b13f64a528608b',
++        'yaml/prepare.py': '216b4a807c42cd3a56698baa9e0071e3612dc2c3666d2a4a3b87ecd28ec0d1f2',
+     }
+     for relative, expected in readers.items():
+         path = Path('tools/rust-qa') / relative
+@@ -253,6 +253,19 @@
+         with (args.target_dir / '.prototype-build.lock').open('a') as lock:
+             fcntl.flock(lock, fcntl.LOCK_EX)
+             receipt = build(args, source, work, revision, env)
++        # The original package metadata belongs to the old source catalog. Preserve
++        # both actual records before reproducing that one field for comparison.
++        if not args.consumer or args.arch != 'x86_64' or args.host_only or args.flatpak_upgrade:
++            raise ValueError('Only the complete Linux x64 recipient trial is supported')
++        for name in ('compiler.json', 'consumer-compiler.json'):
++            report = work / name
++            data = report.read_bytes()
++            if (json.loads(data)['sources']['desktopRegistry'] != 'adbbb53211d380ec9862c22434c06ee02b643b6d570b44ae47f0f453bdd9c1f7'
++                    or data.count(b'adbbb53211d380ec9862c22434c06ee02b643b6d570b44ae47f0f453bdd9c1f7') != 1):
++                raise ValueError('Unexpected reduced desktop registry')
++            with (args.output / ('recipient-' + name)).open('xb') as copy:
++                copy.write(data)
++            report.write_bytes(data.replace(b'adbbb53211d380ec9862c22434c06ee02b643b6d570b44ae47f0f453bdd9c1f7', b'5beb13199662f9f654c636124bbb149feac3a723ef7c0e2d035f479f2e55de02'))
+         outputs = list(receipt['executables'])
+         if not args.host_only:
+             platform = LINUX_PLATFORMS[args.arch]
+--- a/tools/rust-qa/prototype/portable_notices.py
++++ b/tools/rust-qa/prototype/portable_notices.py
+@@ -195,5 +195,9 @@
+         crate = name + "-" + row["version"]
+         lock = sbom.sha(sbom.blob(revision, "tools/rust-qa/gui/Cargo.lock"))
+-        directory = CACHE / "gui-registry" / vendor.GUI_LOCK_RECEIPTS[lock] / "registry/src/reviewed"
++        # Use the same authenticated registry as Cargo. Its historical path
++        # remains fixed even though the reduced catalog has its own digest.
++        sbom.require(vendor.GUI_LOCK_RECEIPTS[lock] == vendor.CORRECTED_RECEIPT_SHA256,
++                     "Unexpected source lock for reduced notices")
++        directory = vendor.compiler_directory(CACHE / "assessment-cache/registry")
+         vendor.verify_sources(directory, {(name, row["version"]): row["archiveSha256"]}, {crate: row["compilerTree"]})
+         if not atspi:

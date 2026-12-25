@@ -1,0 +1,18 @@
+[env]
+# Compile the reviewed amalgamation with SQLite extension loading omitted.
+LIBSQLITE3_SYS_USE_PKG_CONFIG = { value = "0", force = true }
+LIBSQLITE3_FLAGS = { value = "-USQLITE_ENABLE_LOAD_EXTENSION -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_ENABLE_DBPAGE_VTAB -DSQLITE_DEFAULT_DEFENSIVE", force = true }
+
+# The explicit registry alias in ifw-persistence requires this workspace configuration.
+# Both names identify the same locked crates.io archive checksums.
+[registries.ifw-reviewed]
+index = "https://github.com/rust-lang/crates.io-index"
+
+[source.crates-io]
+replace-with = "reviewed-workspace"
+
+[source.reviewed-workspace]
+directory = "../artifacts/rust/workspace-sources/8b43400a9b4ff6882ab8ffdc9fc49aacc357d1c34d4f7023f4e285199a7e9937/vendor"
+
+[patch.crates-io]
+hyper-util = { path = "../artifacts/rust/realtime-sources/hyper-util" }

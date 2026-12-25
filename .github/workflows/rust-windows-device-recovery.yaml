@@ -1,0 +1,42 @@
+name: Compile Windows device recovery fixture
+
+on:
+  push:
+    branches: [rewrite/rust]
+    paths:
+      - '.github/workflows/rust-windows-device-recovery.yaml'
+      - 'tools/rust-qa/windows-device-recovery/build.py'
+      - 'tools/rust-qa/windows-device-recovery/device_qa.rs'
+
+permissions:
+  contents: read
+
+# These jobs exchange or deliver binaries through Actions artifacts.
+# Anyone signed in with read access can download them. Fail closed on missing visibility.
+jobs:
+  compile:
+    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private'
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      NATIVE_TARGET: x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # Reconstruct the pinned desktop in a separate directory.
+      - name: Install the pinned compiler
+        shell: bash
+        run: bash tools/rust-qa/install-toolchain.sh "$NATIVE_TARGET"
+      - name: Compile the diagnostic editor for the local guest
+        shell: pwsh
+        run: |
+          . ./tools/rust-qa/enter-windows-build.ps1 -Architecture x64
+          python -B tools/rust-qa/windows-device-recovery/build.py --acquire
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-device-recovery-${{ github.sha }}
+          path: artifacts/rust/local-vm-inputs/windows-device-recovery/
+          if-no-files-found: error
+          retention-days: 7

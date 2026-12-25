@@ -1,0 +1,86 @@
+Add-Type -AssemblyName System.Drawing
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class ContrastCrop {
+    [StructLayout(LayoutKind.Sequential)] public struct Point {public int X,Y;}
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point pt);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h,uint what);
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr app);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr app,int mode);
+    public static bool Owned(IntPtr app,int x,int y) {
+        return GetAncestor(WindowFromPoint(new Point {X=x,Y=y}),2)==app;
+    }
+}
+'@
+$dir=$env:IFW_CONTRAST_AREA
+$focus=New-Object -ComObject WScript.Shell
+function Request-ContrastFocus([IntPtr]$window,[string[]]$names) {
+    try {
+        $root=[Windows.Automation.AutomationElement]::FromHandle($window)
+        $state=$root.Current
+        if($state.ProcessId -ne $proc.Id -or $state.NativeWindowHandle -ne $window.ToInt64() -or
+           $state.IsOffscreen -or -not $state.IsEnabled){return 'unavailable'}
+        $target=$null
+        foreach($node in $root.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)){
+            $s=$node.Current
+            if($s.ProcessId -ne $proc.Id -or $s.IsOffscreen -or $s.Name -cnotin $names -or
+               $s.ControlType.ProgrammaticName -cne 'ControlType.Button'){continue}
+            if($target){return 'ambiguous'}
+            $target=$node
+        }
+        if(-not $target){return 'missing'}
+        $s=$target.Current
+        if($s.ProcessId -ne $proc.Id -or $s.IsOffscreen -or -not $s.IsEnabled -or
+           $s.Name -cnotin $names -or $s.ControlType.ProgrammaticName -cne 'ControlType.Button' -or
+           -not $s.IsKeyboardFocusable -or $proc.HasExited -or $proc.MainWindowHandle -ne $window){return 'changed'}
+        $null=$target.SetFocus()
+        return 'requested'
+    }catch [Windows.Automation.ElementNotAvailableException]{return 'stale'}
+    catch [InvalidOperationException]{return 'refused'}
+}
+function Activate-Product([string[]]$names=@('Connection')) {
+    $limit=(Get-Date).AddSeconds(12)
+    $window=$proc.MainWindowHandle
+    $attempt=0
+    $request='untried'
+    do {
+        $proc.Refresh()
+        if($proc.HasExited -or $proc.MainWindowHandle -ne $window){throw 'Contrast editor changed during activation'}
+        if([NativeEditor]::Foreground($proc.Id,$window)){return}
+        if($attempt -eq 0){$null=$focus.AppActivate($proc.Id)}
+        if($attempt -in @(4,12,24,48)){$request=Request-ContrastFocus $window $names}
+        $attempt++
+        Start-Sleep -Milliseconds 150
+    } until((Get-Date) -ge $limit)
+    throw "The ordinary test editor did not return to the foreground (focus $request)"
+}
+function Write-Result([string]$name,$item) {
+    $base=Join-Path $dir $name
+    [IO.File]::WriteAllText(($base+'.tmp'),($item | ConvertTo-Json -Compress -Depth 6),[Text.UTF8Encoding]::new($false))
+    [IO.File]::Move(($base+'.tmp'),($base+'.json'))
+}
+function Measure-Element([string]$name,[string]$key,[string]$phase) {
+    $node=Find-Control $name
+    $v=$node.Current
+    if($v.Name -cne $name -or $v.ProcessId -ne $proc.Id -or $v.IsOffscreen){throw "Missing exact visible $name"}
+    $rect=$v.BoundingRectangle
+    $x=[int][Math]::Ceiling($rect.Left)+1
+    $y=[int][Math]::Ceiling($rect.Top)+1
+    $w=[int][Math]::Floor($rect.Right)-$x-1
+    $h=[int][Math]::Floor($rect.Bottom)-$y-1
+    if($w -lt 7 -or $w -gt 512 -or $h -lt 6 -or $h -gt 96){throw "Unexpected bounds $w x $h of $name"}
+    foreach($i in @(0,[int]($w/2),($w-1))){
+        foreach($j in @(0,[int]($h/2),($h-1))){
+            if(-not [ContrastCrop]::Owned($proc.MainWindowHandle,$x+$i,$y+$j)){throw "Occluded crop for $name"}
+        }
+    }
+    $bmp=[Drawing.Bitmap]::new($w,$h,[Drawing.Imaging.PixelFormat]::Format24bppRgb)
+    try{
+        $g=[Drawing.Graphics]::FromImage($bmp)
+        try{$g.CopyFromScreen($x,$y,0,0,$bmp.Size,[Drawing.CopyPixelOperation]::SourceCopy)}finally{$g.Dispose()}
+        $bmp.Save((Join-Path $dir ($phase+'-'+$key+'.bmp')),[Drawing.Imaging.ImageFormat]::Bmp)
+    }finally{$bmp.Dispose()}
+    return @{name=$name;enabled=$v.IsEnabled;kind=$v.ControlType.ProgrammaticName;rect=@($x,$y,$w,$h)}
+}

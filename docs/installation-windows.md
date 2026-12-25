@@ -55,14 +55,27 @@ The autostart shortcut stays behind as a dead link; delete it manually from `she
 
 ## Upgrade From Older Service-Based Installs
 
-Versions ≤ 1.6.x installed a Windows service (`ImmichFolderWatch`) with a shared config under `C:\ProgramData\Immich Folder Watch\`. When you upgrade via the new MSI:
+Version 1.6.3 installed the `ImmichFolderWatch` Windows service and kept
+its shared configuration in `%ProgramData%\Immich Folder Watch\config.yaml`.
+Keep a private copy of that file before upgrading. It can contain your
+Immich API key.
 
-1. The legacy service is stopped and deleted.
-2. The existing `C:\ProgramData\Immich Folder Watch\config.yaml` is copied into the **installing user's** `%LOCALAPPDATA%\Immich Folder Watch\config.yaml` (only if that user does not already have one).
-3. The `C:\ProgramData\Immich Folder Watch\` folder is removed.
-4. Autostart is enabled for the installing user.
+The published Windows x64 MSI for 3.0.4 removes the older service and
+preserves its configuration in ProgramData. The desktop user starts the
+per-user migration separately. After upgrading, sign in as the user
+who will run the desktop. With the app closed, run the installed application
+once from PowerShell under that account:
 
-Other Windows users on the same machine need to launch the app once to seed their own per-user config — they do not inherit the migrated settings.
+```powershell
+$desktop = Join-Path $env:ProgramFiles 'Immich Folder Watch\bin\ImmichFolderWatch.exe'
+Start-Process -FilePath $desktop -ArgumentList '--migrate-legacy-user' -Wait
+```
+
+The command copies the retained service YAML to
+`%LOCALAPPDATA%\Immich Folder Watch\config.yaml` when that file is absent.
+It preserves existing user settings and requests startup at login for the
+current account. Open the desktop and confirm the watched paths, connection
+and login preference under **Folders**, **Connection** and **Settings**.
 
 ## Multi-User Setup
 

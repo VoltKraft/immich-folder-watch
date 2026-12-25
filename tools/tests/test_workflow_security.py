@@ -1,16 +1,22 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
+import time
 import unittest
 
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
+WINDOWS_CANDIDATE = "rust-candidate-windows.yaml"
+WINDOWS_REFERENCE_LINK = "rust-windows-x64-reference-link.yaml"
 PWSH = os.environ.get("IFW_TEST_PWSH") or shutil.which("pwsh")
 
 
@@ -53,6 +59,851 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         self.assertNotIn("secrets.", smoke)
         self.assertNotIn("environment:", smoke)
         self.assertNotIn("uses: actions/deploy-pages@", smoke)
+        downloads = re.findall(r"uses: actions/download-artifact@([0-9a-f]{40})[^\n]*\n(.*?)(?=\n      -|\Z)", smoke, re.S)
+        self.assertEqual(len(downloads), 2)
+        self.assertEqual(downloads[0][0], downloads[1][0])
+        for _, settings in downloads:
+            self.assertIn("artifact-ids: ${{ steps.upload.outputs.artifact_id }}", settings)
+        self.assertNotIn("continue-on-error: true", smoke.split("      - name: Retry the exact", 1)[1])
+
+    def check_rust_workflow(self, filename, expected_actions):
+        source = (WORKFLOWS / filename).read_text()
+        self.assertIn("branches: [rewrite/rust]", source)
+        self.assertIn("if: github.ref == 'refs/heads/rewrite/rust'", source)
+        self.assertIn("\npermissions:\n  contents: read\n", source)
+        self.assertNotRegex(source, r"(?m)^\s*[\w-]+: write\s*$")
+        self.assertNotIn("secrets.", source)
+        self.assertNotIn("secrets: inherit", source)
+        self.assertNotIn("environment:", source)
+        self.assertIn("persist-credentials: false", source)
+        self.assertIn("${{ github.sha }}", source)
+        actions = re.findall(r"^\s*- uses: (\S+)|^\s*uses: (\S+)", source, re.M)
+        self.assertEqual({(first or second).split("@", 1)[0] for first, second in actions}, expected_actions)
+        # Release listens to the exact CI workflow name. Rust feasibility work
+        # must remain outside that publication event chain even if it succeeds.
+        name = re.search(r"^name: (.+)$", source, re.M).group(1)
+        release = (WORKFLOWS / "release.yaml").read_text()
+        trigger = release.split("\npermissions:", 1)[0]
+        self.assertNotIn(name, trigger)
+        self.assertNotRegex(source, r"(?i)gh\s+(release|workflow)|dispatches|deploy-pages|flatpak\s+build-update-repo")
+
+    def test_rust_reference_is_branch_bound_and_cannot_publish(self):
+        self.check_rust_workflow("rust-compatibility.yaml",
+                                 {"actions/checkout", "actions/setup-dotnet", "actions/upload-artifact"})
+
+    def test_wix_native_probe_limits_inputs_and_only_retains_the_report(self):
+        name = "rust-wix-native-source.yaml"
+        self.check_rust_workflow(name, {"actions/checkout", "actions/upload-artifact"})
+        source = (WORKFLOWS / name).read_text()
+        self.assertIn("arch: [x64, arm64]", source)
+        self.assertIn("runs-on: windows-2025", source)
+        self.assertNotIn("wixnative.exe", source.lower())
+        self.assertIn("-host_arch=x64 -arch=%TARGET_ARCH%", source)
+        self.assertEqual(re.findall(r"https://\S+", source), [
+            "https://codeload.github.com/wixtoolset/wix/tar.gz/b3f340393117094a75ea8ced77f2357e4aa095e7'"])
+        digest = "9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30"
+        self.assertLess(source.index(digest), source.index("wix_native_probe.py", source.index("jobs:")))
+        self.assertEqual(re.findall(r"^ +path: (.+)$", source, re.M), ["native.json"])
+        self.assertNotRegex(source, r"(?i)nuget|dotnet|msbuild|wix\.exe|\.nupkg|msiexec")
+
+    def test_wix_sdk_build_retains_only_the_private_compilation_record(self):
+        name = "rust-wix-sdk-source.yaml"
+        self.check_rust_workflow(name, {"actions/checkout", "actions/setup-dotnet", "actions/upload-artifact"})
+        source = (WORKFLOWS / name).read_text()
+        self.assertIn("runs-on: windows-2025", source)
+        self.assertIn("layout: [full, fixture]", source)
+        self.assertEqual(re.findall(r"^ +path: (.+)$", source, re.M), ["|"])
+        self.assertIn("path: |\n            sdk.json\n            host.json\n          if-no-files-found: error", source)
+        self.assertNotIn("--save-private", source)
+        self.assertIn("if ('${{ matrix.layout }}' -eq 'fixture') { $options += '--bind-fixtures' }", source)
+        self.assertNotRegex(source, r"(?i)wix(native)?\.exe|\.nupkg|msiexec|acceptEula|dotnet (restore|push)")
+        self.assertEqual(re.findall(r"https://\S+", source), [
+            "https://codeload.github.com/wixtoolset/wix/tar.gz/b3f340393117094a75ea8ced77f2357e4aa095e7'"])
+        digest = "9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30"
+        build = source.index("python -IB tools/rust-qa/prototype/msi/wix_sdk_comments.py ", source.index("jobs:"))
+        self.assertLess(source.index(digest), build)
+        self.assertLess(build, source.index("actions/upload-artifact"))
+        self.assertEqual(source.count("actions/upload-artifact"), 1)
+
+    def test_rust_feasibility_is_branch_bound_and_cannot_publish(self):
+        self.check_rust_workflow("rust-feasibility.yaml",
+                                 {"actions/checkout", "actions/setup-dotnet", "actions/upload-artifact"})
+
+    def test_rust_desktop_assessment_is_branch_bound_and_cannot_publish(self):
+        self.check_rust_workflow("rust-desktop-assessment.yaml",
+                                 {"actions/checkout", "actions/setup-dotnet", "actions/upload-artifact"})
+
+    def test_linux_desktop_queue_uses_the_inventory_manifest(self):
+        source = (WORKFLOWS / "rust-desktop-assessment.yaml").read_text()
+        inventory, assessment = source.split("\n  assess:\n", 1)
+        self.assertIn("needs: inventory", assessment)
+        self.assertIn("digest: ${{ steps.manifest.outputs.digest }}", inventory)
+        self.assertIn("contains(matrix.target, 'linux') && needs.inventory.outputs.digest || ''", assessment)
+        self.assertIn("queue: max", assessment)
+        self.assertNotIn("cancel-in-progress: true", assessment)
+        manifest = "tools/rust-qa/performance/worker-inputs.json"
+        self.assertIn("sparse-checkout: " + manifest, inventory)
+        self.assertIn("digest=$(sha256sum " + manifest + ")", inventory)
+        self.assertIn('echo "digest=${digest%% *}" >> "$GITHUB_OUTPUT"', inventory)
+
+    def test_combined_editor_is_exercised_by_both_native_linux_runners(self):
+        filename = "rust-linux-ordinary-combined.yaml"
+        self.check_rust_workflow(filename, {"actions/checkout", "actions/upload-artifact"})
+        source = (WORKFLOWS / filename).read_text()
+        self.assertEqual(set(re.findall(r"- runner: (\S+)\s+target: (\S+)", source)), {
+            ("ubuntu-24.04", "x86_64-unknown-linux-gnu"), ("ubuntu-24.04-arm", "aarch64-unknown-linux-gnu")})
+        for backend in ("x11", "wayland"):
+            self.assertIn(f'--backend {backend} --input --binary "$AREA/native/bin/native-gui-assessment"', source)
+
+    def test_combined_windows_gui_and_storage_are_exercised_only_on_native_arm64(self):
+        filename = "rust-windows-arm64-ordinary-combined.yaml"
+        self.check_rust_workflow(filename, {"actions/checkout", "actions/upload-artifact"})
+        source = (WORKFLOWS / filename).read_text()
+        self.assertEqual(re.findall(r"^    runs-on: (\S+)$", source, re.M), ["windows-11-arm"])
+        self.assertIn("NATIVE_TARGET: aarch64-pc-windows-msvc", source)
+        self.assertIn("native_arm64.py --baseline artifacts/rust/combined-profile/runs/aarch64-pc-windows-msvc", source)
+        self.assertIn("--observations artifacts/rust/combined-profile/runs/ordinary-arm64-observed", source)
+
+    def test_ordinary_native_jobs_follow_their_own_inputs(self):
+        linux = {"linux-ordinary-combined"}
+        arm = {"windows-arm64-ordinary-combined"}
+        x64 = {"windows-x64-" + kind + "-build" for kind in ("combined", "gui", "tray")}
+        desktop = {"desktop-assessment"}
+        jobs = {}
+        for job in linux | arm | x64 | desktop:
+            workflow = WORKFLOWS / ("rust-" + job + ".yaml")
+            push, dispatch, _ = workflow.read_text().partition("  workflow_dispatch:")
+            self.assertTrue(dispatch, workflow.name)
+            jobs[job] = re.findall(r"^      - '([^']+)'$", push, re.M)
+
+        def selected(path, filters):
+            # These filters use literal path components, * and **. The last match wins.
+            for rule in reversed(filters):
+                pattern = re.escape(rule.removeprefix("!")).replace(r"\*\*/", "(?:.*/)?")
+                pattern = pattern.replace(r"\*\*", ".*").replace(r"\*", "[^/]*")
+                if re.fullmatch(pattern, path):
+                    return not rule.startswith("!")
+            return False
+
+        ordinary = "tools/rust-qa/combined-profile/ordinary/"
+        cases = {
+            "run.py": linux | arm | x64, "profile.json": linux | arm | x64,
+            "native_linux.py": linux | arm | x64,  # The Windows compiler imports archive_project from here.
+            "desktop_readback.py": linux, "elf_fonts.py": linux,
+            "windows/compile_x64.py": x64, "windows/source-index.json": x64,
+            "windows/windows_compiler.py": arm | x64, "windows/cargo_witness.py": arm | x64,
+            "windows/source_index.py": arm | x64,
+            "windows/native_arm64.py": arm, "windows/arm64_editor.py": arm, "windows/arm64-source-index.json": arm,
+            "sbom_inputs.py": set(), "sbom_ordinary.py": set(), "windows/pe_fonts.py": set(),
+            "windows/test_pe_fonts.py": set(), "windows/sbom_inputs_windows.py": set(),
+            "windows/sbom_sources.py": set(), "windows/sbom_windows.py": set(),
+        }
+        expected = {ordinary + name: selection for name, selection in cases.items()}
+        expected["tools/rust-qa/combined-profile/src/main.rs"] = linux | arm | x64 | desktop
+        for name in ("kit_sources.py", "kit-sources.json", "kit_samples.py", "kit-keysym.rs", "prototype/offline/libc_ioctl_trial.rs"):
+            expected["tools/rust-qa/" + name] = linux | arm | x64 | desktop
+        expected["tools/rust-qa/windows-local/ordinary_combined_guest.py"] = x64
+        expected["tools/rust-qa/windows-local/test_ordinary_combined_guest.py"] = set()
+        for job in x64:
+            expected[".github/workflows/rust-" + job + ".yaml"] = x64
+        for path, wanted in expected.items():
+            with self.subTest(path=path):
+                self.assertEqual({job for job, filters in jobs.items() if selected(path, filters)}, wanted)
+
+    def test_plasma_menu_and_watcher_have_both_native_linux_runners(self):
+        filename = "rust-linux-plasma.yaml"
+        self.check_rust_workflow(filename, {"actions/checkout", "actions/upload-artifact"})
+        source = (WORKFLOWS / filename).read_text()
+        self.assertEqual(set(re.findall(r"- runner: (\S+)\s+target: (\S+)", source)), {
+            ("ubuntu-24.04", "x86_64-unknown-linux-gnu"),
+            ("ubuntu-24.04-arm", "aarch64-unknown-linux-gnu"),
+        })
+        desktop = (WORKFLOWS / "rust-desktop-assessment.yaml").read_text()
+        for observer in ("tools/rust-qa/linux-services/gui_watcher.py", "--restart-watcher",
+                         'flatpak/run.py plasma-native --hosted-runtime "$PLATFORM_DEPLOYMENT" --tray-menu'):
+            self.assertIn(observer, source)
+            self.assertNotIn(observer, desktop)
+        self.assertIn('tools/RustCompatibilityOracle/installed/launch/graphics.py "$PLATFORM_DEPLOYMENT"', source)
+        self.assertIn("artifacts/rust/flatpak-gui-launch-assessment/", source)
+
+    def test_native_linux_worker_budget_reuses_the_two_desktop_measurements(self):
+        name = "rust-linux-worker-budget.yaml"
+        self.check_rust_workflow(name, {"actions/checkout", "actions/setup-dotnet", "actions/upload-artifact"})
+        source = (WORKFLOWS / name).read_text()
+        self.assertEqual(re.findall(r"^      - '(.*)'$", source.split("permissions:", 1)[0], re.M), [".github/workflows/" + name])
+        self.assertIn("  workflow_dispatch:", source)
+        self.assertNotIn("pull_request", source)
+        self.assertEqual(set(re.findall(r"- runner: (\S+)\s+target: (\S+)", source)), {
+            ("ubuntu-24.04", "x86_64-unknown-linux-gnu"), ("ubuntu-24.04-arm", "aarch64-unknown-linux-gnu")})
+        self.assertIn("  actions: read", source)
+        broad = (WORKFLOWS / "rust-desktop-assessment.yaml").read_text()
+        for phase in ("reference", "candidate"):
+            command = "bash tools/rust-qa/performance/hosted_budget.sh " + phase
+            self.assertIn(command, source)
+            self.assertIn(command, broad)
+
+    def test_focused_windows_workflows_are_branch_bound_and_cannot_publish(self):
+        for name in ("rust-windows-msi-interop.yaml", "rust-windows-installed-upload.yaml", "rust-windows-arm64-display.yaml"):
+            with self.subTest(workflow=name):
+                self.check_rust_workflow(name, {"actions/checkout", "actions/setup-dotnet", "actions/upload-artifact"})
+        for name in ("rust-windows-x64-build.yaml", "rust-windows-x64-gui-build.yaml",
+                     "rust-windows-x64-combined-build.yaml", "rust-windows-x64-tray-build.yaml",
+                     "rust-windows-arm64-notification.yaml"):
+            self.check_rust_workflow(name, {"actions/checkout", "actions/upload-artifact"})
+
+    def test_arm64_display_keeps_both_attempts_and_the_native_builds(self):
+        source = (WORKFLOWS / "rust-windows-arm64-display.yaml").read_text()
+        self.assertEqual(re.findall(r"runs-on: (\S+)", source), ["windows-11-arm"])
+        self.assertIn("NATIVE_TARGET: aarch64-pc-windows-msvc", source)
+        default, job = source.split("\njobs:\n", 1)
+        self.assertNotIn("actions: read", default)
+        self.assertIn("    permissions:\n      contents: read\n      actions: read\n", job)
+        steps = dict(step.split("\n", 1) for step in job.split("      - name: ")[1:])
+        canonical = steps["Observe the canonical source-monitor edit"]
+        retained = steps["Observe the retained source-monitor edit"]
+        private = steps["Measure the canonical source frame on a private input desktop"]
+        private_retained = steps["Measure the retained source frame on a private input desktop"]
+        selection = steps["Select the current or requested original ARM64 selection subject"]
+        sdk = steps["Select the native SDK for the WPF reference"]
+        resources = steps["Compare the ordinary ARM64 GUI with the same desktop's WPF budget"]
+        setup_pin = re.search(r"uses: (actions/setup-dotnet@[a-f0-9]{40})",
+                              (WORKFLOWS / "rust-desktop-assessment.yaml").read_text())[1]
+        self.assertIn(f"uses: {setup_pin}", sdk)
+        self.assertIn("steps.selection.outputs.resources == 'true'", sdk)
+        self.assertIn("architecture: arm64", sdk)
+        self.assertIn("dotnet-version: " + json.loads((WORKFLOWS.parents[1] / "global.json").read_bytes())["sdk"]["version"], sdk)
+        self.assertIn("steps.wpf_sdk.outcome == 'success'", resources)
+        self.assertIn("tools/rust-qa/windows-performance/run.py $env:NATIVE_TARGET", resources)
+        reopened = steps["Reopen the selected filename in the original ARM64 primary"]
+        archive = steps["Retain both measurements and the original compiler outputs"]
+        self.assertIn("windows-display/run.py $env:NATIVE_TARGET --require source-frame", canonical)
+        self.assertIn("windows-display/run.py $env:NATIVE_TARGET --retained --require source-frame", retained)
+        self.assertIn("windows-display/private_source.py\n", private)
+        self.assertIn("windows-display/private_source.py --retained", private_retained)
+        for step in (canonical, retained, private, private_retained, selection, archive):
+            self.assertIn("!cancelled() && steps.inputs.outcome == 'success'", step)
+        self.assertIn("windows-display/selection_archive.py $id", selection)
+        self.assertIn("GH_TOKEN: ${{ github.token }}", selection)
+        self.assertEqual(job.count("GH_TOKEN:"), 1)
+        self.assertIn("!cancelled() && steps.selection.outcome == 'success'", reopened)
+        self.assertIn("windows-display/private_selection.py --archive", reopened)
+        self.assertIn("windows-display/private_selection.py\n", reopened)
+        self.assertIn("windows-display/archive_pair.py", steps["Compile both native GUI subjects and archive the corresponding worker"])
+        self.assertIn("windows-display/venue.py", steps["Read the existing Remote Desktop settings and aggregate WTS session states"])
+        for path in ("windows-display-inputs/", "windows-display-runs/", "windows-display-retained-runs/",
+                     "windows-display-private/", "windows-display-retained-private/", "windows-display-venue/",
+                     "windows-selection-private/"):
+            self.assertIn(path, archive)
+
+    def test_rewrite_windows_x64_has_only_compiler_inputs_on_actions(self):
+        compiler = "rust-windows-x64-build.yaml"
+        gui_compiler = "rust-windows-x64-gui-build.yaml"
+        recovery_compiler = "rust-windows-device-recovery.yaml"
+        combined_compiler = "rust-windows-x64-combined-build.yaml"
+        tray_compiler = "rust-windows-x64-tray-build.yaml"
+        storage_compiler = "rust-windows-x64-storage-build.yaml"
+        yaml_compiler = "rust-windows-x64-yaml-build.yaml"
+        x64_workflows = (compiler, gui_compiler, combined_compiler, tray_compiler, storage_compiler,
+                         yaml_compiler, recovery_compiler, WINDOWS_REFERENCE_LINK,
+                         "rust-wix-native-source.yaml", "rust-wix-sdk-source.yaml")
+        for path in WORKFLOWS.glob("rust-*.yaml"):
+            source = path.read_text()
+            # Look at runner selections, including inline matrix rows.
+            windows = re.findall(r"(?:runs-on|runner|os):\s*['\"]?(windows-[\w.-]+)", source)
+            allowed = {"windows-2025"} if path.name in x64_workflows else {"windows-11-arm"}
+            if path.name == WINDOWS_CANDIDATE:
+                self.assertEqual(set(windows), {"windows-2025", "windows-11-arm"})
+            else:
+                self.assertLessEqual(set(windows), allowed, path.name)
+        source = (WORKFLOWS / compiler).read_text()
+        commands = re.findall(r"^          python -B (.+)$", source, re.M)
+        self.assertEqual(commands, [
+            "tools/rust-qa/workspace_sources.py $env:NATIVE_TARGET --fetch --output (Join-Path $out.FullName 'sources.json') | Out-Null",
+            "tools/rust-qa/prototype/build_windows_launcher.py $out.FullName",
+            "../tools/rust-qa/prototype/portable_units.py --windows-worker $out.FullName --revision $env:GITHUB_SHA",
+            "tools/rust-qa/platform-logs/build_message_dll.py --revision $env:GITHUB_SHA --output artifacts/rust/local-vm-inputs/message-resource",
+            "tools/rust-qa/instance/cross-session/build_msi_endpoint.py $env:NATIVE_TARGET",
+            "tools/rust-qa/windows-local/workspace.py build artifacts/rust/local-vm-inputs/workspace",
+            "tools/rust-qa/realtime/run.py $env:NATIVE_TARGET --build-only --output artifacts/rust/local-vm-inputs/realtime",
+        ])
+        gui = (WORKFLOWS / gui_compiler).read_text()
+        self.assertEqual(re.findall(r"^          python -B (.+)$", gui, re.M), [
+            "tools/rust-qa/gui/prototype_build.py",
+            "tools/rust-qa/build-gui-probe.py $env:NATIVE_TARGET --local-x64-inputs artifacts/rust/local-vm-inputs/gui",
+        ])
+        # The separate GUI job has no early candidate artifact ID. Each upload
+        # must include its own matched project and notices.
+        inputs = "artifacts/rust/local-vm-inputs/"
+        for name, script, raw_dir, output in (
+            ("rust-prototype-desktop", "desktop_gui.py", "prototype-desktop", "desktop-download"),
+            ("desktop-consumer", "notebook_sources.py windows --include-project", "desktop-consumer", "notebook"),
+        ):
+            with self.subTest(upload=name):
+                upload = "name: " + name + "-windows-x64-${{ github.sha }}"
+                self.assertEqual(gui.count(upload), 1)
+                staging, artifact = gui.split(upload)
+                self.assertIn("fetch-depth: 0", staging)
+                step = staging.rsplit("      - name: ", 1)[-1]
+                self.assertIn("python -IB tools/rust-qa/prototype/offline/" + script, step)
+                self.assertIn(inputs + raw_dir + " " + inputs + output, step)
+                self.assertIn("--windows-cache artifacts/rust/assessment-cache/registry/cache", step)
+                self.assertTrue(artifact.startswith("\n          path: " + inputs + output + "/\n"))
+                self.assertNotIn("path: " + inputs + raw_dir + "/", gui)
+        self.check_rust_workflow(recovery_compiler, {"actions/checkout", "actions/upload-artifact"})
+        recovery = (WORKFLOWS / recovery_compiler).read_text()
+        self.assertEqual(re.findall(r"^    runs-on: (.+)$", recovery, re.M), ["windows-2025"])
+        self.assertEqual(re.findall(r"^      - '([^']+)'$", recovery, re.M), [
+            ".github/workflows/" + recovery_compiler,
+            "tools/rust-qa/windows-device-recovery/build.py",
+            "tools/rust-qa/windows-device-recovery/device_qa.rs",
+        ])
+        # The diagnostic image is only compiled and archived. All five runs belong to the local VM.
+        self.assertEqual(re.findall(r"^ +run: (.+(?:\n          .+)*)$", recovery, re.M), [
+            'bash tools/rust-qa/install-toolchain.sh "$NATIVE_TARGET"',
+            "|\n          . ./tools/rust-qa/enter-windows-build.ps1 -Architecture x64\n"
+            "          python -B tools/rust-qa/windows-device-recovery/build.py --acquire\n"
+            "          exit $LASTEXITCODE",
+        ])
+        self.assertEqual(re.findall(r"^          path: (.+)$", recovery, re.M),
+                         ["artifacts/rust/local-vm-inputs/windows-device-recovery/"])
+        combined = (WORKFLOWS / combined_compiler).read_text()
+        self.assertEqual(re.findall(r"^          python -B (.+)$", combined, re.M), [
+            "tools/rust-qa/combined-profile/run.py --x64-vm-inputs --fetch "
+            "--output artifacts/rust/combined-profile/runs/local-x64-inputs",
+            "tools/rust-qa/combined-profile/ordinary/windows/compile_x64.py "
+            "--baseline artifacts/rust/combined-profile/runs/local-x64-inputs --fetch "
+            "--output artifacts/rust/combined-profile/runs/ordinary-x64-inputs",
+        ])
+        tray = (WORKFLOWS / tray_compiler).read_text()
+        paired_filters = re.findall(r"^      - '(.*)'$", gui.split("  workflow_dispatch:", 1)[0], re.M)
+        # Both portable archives must exist even for a worker-only source change.
+        worker_filters = re.findall(r"^      - '(.*)'$", source.split("  workflow_dispatch:", 1)[0], re.M)
+        self.assertIn("rust/**", worker_filters)
+        self.assertEqual(paired_filters.count("rust/**"), 1)
+        # A notebook change needs the same-commit product pair for the local guest.
+        notebook_filters = {"tools/rust-qa/desktop-consumer/Cargo.*", "tools/rust-qa/desktop-consumer/src/**",
+                            "tools/rust-qa/desktop-consumer/graph.py"}
+        portable_inputs = {
+            "tools/rust-qa/workspace_sources.py", "tools/rust-qa/workspace_http.py", "tools/rust-qa/workspace-http/**",
+            "tools/rust-qa/prototype/build_windows_launcher.py", "tools/rust-qa/windows-imports/formats.py",
+            "tools/rust-qa/prototype/windows_codegen.py",
+            "tools/rust-qa/prototype/portable_units.py", "tools/rust-qa/prototype/portable_notices.py",
+            "tools/rust-qa/prototype/portable_sbom.py", "tools/rust-qa/prototype/package.py",
+        }
+        for workflow in (compiler, gui_compiler, storage_compiler, "rust-realtime.yaml",
+                         "rust-linux-plasma.yaml", "rust-windows-arm64-display.yaml"):
+            rules = (WORKFLOWS / workflow).read_text().split("  workflow_dispatch:", 1)[0].splitlines()
+            for item in ("kit_sources.py", "kit-sources.json", "kit_samples.py", "kit-keysym.rs", "prototype/offline/libc_ioctl_trial.rs"):
+                self.assertIn(f"      - 'tools/rust-qa/{item}'", rules, workflow)
+        for workflow in (gui_compiler, tray_compiler, "rust-windows-arm64-display.yaml", "rust-linux-plasma.yaml"):
+            rules = (WORKFLOWS / workflow).read_text().split("  workflow_dispatch:", 1)[0].splitlines()
+            for item in ("gui/**", "build-gui-probe.py", "combined-profile/sources.py"):
+                self.assertIn(f"      - 'tools/rust-qa/{item}'", rules, workflow)
+        for filters in (worker_filters, paired_filters):
+            self.assertCountEqual([p for p in filters if p in portable_inputs], portable_inputs)
+            self.assertCountEqual([p for p in filters if p.startswith("tools/rust-qa/desktop-consumer/")],
+                                  notebook_filters)
+        self.assertEqual([p for p in paired_filters if p != "rust/**" and p not in notebook_filters | portable_inputs],
+                         re.findall(r"^      - '(.*)'$", tray.split("  workflow_dispatch:", 1)[0], re.M))
+        for required in ("tools/rust-qa/yaml/**", "tools/rust-qa/performance/worker/**",
+                         "tools/rust-qa/windows-cpu-paint/**", "tools/rust-qa/gui/**",
+                         ".github/workflows/rust-windows-x64-combined-build.yaml",
+                         "tools/rust-qa/combined-profile/ordinary/windows/windows_compiler.py"):
+            self.assertIn(required, paired_filters)
+        self.assertEqual(re.findall(r"^          python -B (.+)$", tray, re.M), [
+            "tools/rust-qa/windows-launcher/local_build.py $env:NATIVE_TARGET",
+        ])
+        storage = (WORKFLOWS / storage_compiler).read_text()
+        self.assertEqual(re.findall(r"^          python -B (.+)$", storage, re.M), [
+            "tools/rust-qa/storage/run.py x86_64-pc-windows-msvc --compile-for-local-vm "
+            "--output artifacts/rust/local-vm-inputs/storage",
+        ])
+        self.check_rust_workflow(storage_compiler, {"actions/checkout", "actions/setup-dotnet", "actions/upload-artifact"})
+        yaml_build = (WORKFLOWS / yaml_compiler).read_text()
+        self.assertEqual(re.findall(r"^          python -B (.+)$", yaml_build, re.M), [
+            "tools/rust-qa/yaml/run.py x86_64-pc-windows-msvc --compile-for-local-vm "
+            "--output artifacts/rust/yaml-assessment/runs/local-x64-inputs",
+        ])
+        self.check_rust_workflow(yaml_compiler, {"actions/checkout", "actions/setup-dotnet", "actions/upload-artifact"})
+        ci = (WORKFLOWS / "ci.yaml").read_text().split("  build-windows:\n", 1)[1].split("    steps:", 1)[0]
+        self.assertIn("github.ref != 'refs/heads/rewrite/rust'", ci)
+        self.assertIn("github.head_ref == 'rewrite/rust'", ci)
+        self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", ci)
+        for name in ("rust-compatibility", "rust-feasibility", "rust-realtime", "rust-desktop-assessment", "rust-legacy-install"):
+            with self.subTest(workflow=name):
+                runners = re.findall(r"runner: ([\w.-]+)", (WORKFLOWS / (name + ".yaml")).read_text())
+                self.assertCountEqual(runners, ["ubuntu-24.04", "ubuntu-24.04-arm", "windows-11-arm"])
+        activation = (WORKFLOWS / "rust-windows-msi-interop.yaml").read_text()
+        self.assertIn("        arch: [arm64]\n        primary: [Rust, WPF]", activation)
+        self.assertIn("arch: arm64-private-input, sdkArch: arm64, primary: WPF", activation)
+
+    def transfer_workflows(self):
+        transfers = {WINDOWS_CANDIDATE, "rust-candidate-linux.yaml", "rust-linux-candidate-replay.yaml",
+                     "rust-windows-device-recovery.yaml", "rust-windows-x64-build.yaml"}
+        transfers.update(path.name for path in WORKFLOWS.glob("rust-windows-x64-*-build.yaml"))
+        return transfers
+
+    def test_candidate_and_vm_transfers_require_private_visibility_in_every_job(self):
+        for name in sorted(self.transfer_workflows()):
+            jobs = (WORKFLOWS / name).read_text().split("\njobs:\n", 1)[1]
+            blocks = re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:\n|\Z)", jobs, re.M | re.S)
+            self.assertTrue(blocks)
+            for job, body in blocks:
+                with self.subTest(workflow=name, job=job):
+                    conditions = re.findall(r"^    if: (.+)$", body, re.M)
+                    guard = "github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private'"
+                    self.assertIn(conditions, ([guard], [guard + " && !cancelled()"]))
+
+    def test_routine_rust_assessments_run_without_public_artifact_uploads(self):
+        # Only the existing report paths may be uploaded without the private guard.
+        reports = {
+            "rust-codeql.yaml": ["${{ runner.temp }}/ifw-codeql/results/"],
+            "rust-wix-sdk-source.yaml": ["sdk.json", "host.json"],
+            "rust-wix-native-source.yaml": ["native.json"],
+            "rust-linux-import-replay.yaml": ["receipt.json", "updated.json"],
+            "rust-linux-link-replay.yaml": ["artifacts/rust/candidate/" + name for name in (
+                "SHA256SUMS", "link/SHA256SUMS", "link/result.json", "link/object-index.json", "link/linked-objects.json")],
+            WINDOWS_REFERENCE_LINK: ["artifacts/rust/reference-link/${{ matrix.role }}/" + name
+                                     for name in ("comparison.json", "index.json")],
+        }
+        for path in sorted(WORKFLOWS.glob("rust-*.y*ml")):
+            name = path.name
+            source = path.read_text()
+            if "uses: actions/upload-artifact@" not in source or name in self.transfer_workflows():
+                continue
+            if name in reports:
+                with self.subTest(workflow=name):
+                    self.assertEqual(source.count("uses: actions/upload-artifact@"), 1)
+                    upload = source.split("uses: actions/upload-artifact@", 1)[1].split("\n      - ", 1)[0]
+                    paths, = re.findall(r"^          path: (.*(?:\n            .*)*)$", upload, re.M)
+                    self.assertEqual([p.strip() for p in paths.splitlines() if p != "|"], reports[name])
+                continue
+            steps = source.split("\n      - ")
+            guarded = 0
+            for step in steps:
+                if "uses: actions/upload-artifact@" not in step:
+                    continue
+                with self.subTest(workflow=name, step=step.splitlines()[0]):
+                    condition, = re.findall(r"^        if: (.+)$", step, re.M)
+                    prefix = "${{ github.event.repository.visibility == 'private' && "
+                    self.assertTrue(condition.startswith(prefix) and condition.endswith(" }}"))
+                    # No top-level alternative may bypass the visibility check.
+                    tail = condition[len(prefix):-3]
+                    self.assertNotIn("||", re.sub(r"\([^()]*\)", "", tail))
+                    guarded += 1
+            self.assertEqual(guarded, source.count("uses: actions/upload-artifact@"))
+            self.assertGreater(guarded, 0)
+
+    @unittest.skipUnless(all(map(shutil.which, ("bash", "git", "sha256sum"))), "requires Bash, Git and sha256sum")
+    def test_private_assessment_requires_original_project_license(self):
+        source = (WORKFLOWS / "rust-desktop-assessment.yaml").read_text()
+        step, upload = source.split("        id: project_notice\n", 1)[1].split(
+            "      - name: Retain native assessment evidence\n", 1)
+        self.assertIn("if: ${{ github.event.repository.visibility == 'private' && always() }}", step)
+        self.assertIn("if: ${{ github.event.repository.visibility == 'private' && always()"
+                      " && steps.project_notice.outcome == 'success' }}", upload)
+        self.assertIn("          path: |\n            artifacts/rust/LICENSE\n", upload)
+        script = step.split("        run: |\n", 1)[1]
+        original = (ROOT / "LICENSE").read_bytes().replace(b"\r\n", b"\n")
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            target = root / "artifacts/rust/LICENSE"
+            target.parent.mkdir(parents=True)
+            env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+
+            def git(*args):
+                return subprocess.check_output(["git", *args], cwd=root, env=env, text=True).strip()
+
+            git("init", "--quiet", "--template=", "-b", "rewrite/rust")
+            missing = git("write-tree")
+            (root / "LICENSE").write_bytes(original)
+            git("add", "LICENSE")
+            tree = git("write-tree")
+            (root / "LICENSE").write_bytes(b"changed")
+            git("add", "LICENSE")
+            changed = git("write-tree")
+            for revision, success in ((missing, False), (changed, False), (tree, True), (tree, False)):
+                env["GITHUB_SHA"] = revision
+                result = subprocess.run(["bash", "-c", script], cwd=root, env=env, capture_output=True)
+                self.assertEqual(result.returncode == 0, success, result.stderr)
+                if revision == tree:
+                    self.assertEqual(target.read_bytes(), original)
+                else:
+                    target.unlink(missing_ok=True)
+
+    @unittest.skipUnless(shutil.which("bash") and shutil.which("sha256sum"), "requires Bash and sha256sum")
+    def test_notice_receipt_digest_for_both_upload_modes(self):
+        source = (WORKFLOWS / "rust-desktop-assessment.yaml").read_text()
+        assembly = source.split("        id: notices\n", 1)[1].split("      - name:", 1)[0]
+        self.assertIn("github.event.repository.visibility != 'private' || steps.receipt_zip.outcome == 'success'", assembly)
+        arm = (WORKFLOWS / "rust-linux-arm64-combined.yaml").read_text()
+        self.assertIn("RECEIPT_DIGEST: ${{ steps.receipt.outputs.artifact-digest }}", arm)
+        with tempfile.TemporaryDirectory() as work:
+            receipt = Path(work) / "native input.zip"
+            receipt.write_bytes(b"synthetic compiler receipt")
+            local = hashlib.sha256(receipt.read_bytes()).hexdigest()
+            uploaded = "a" * 64
+            for source, variable in ((assembly, "UPLOADED_SHA256"), (arm, "RECEIPT_DIGEST")):
+                self.assertIn("PRIVATE_UPLOAD: ${{ github.event.repository.visibility == 'private' }}", source)
+                start = source.index('          if [[ "$PRIVATE_UPLOAD"')
+                script = source[start:source.index('          fi\n', start) + len('          fi\n')]
+                for private, supplied, expected in (("false", "", local), ("false", uploaded, local),
+                                                    ("true", "sha256:" + uploaded, uploaded),
+                                                    ("true", uploaded, uploaded), ("true", "", None),
+                                                    ("true", "short", None)):
+                    with self.subTest(variable=variable, private=private, supplied=supplied):
+                        result = subprocess.run(
+                            ["bash", "-euc", 'input=$1\n' + script + 'printf %s "$digest"', "bash", str(receipt)],
+                            env={**os.environ, "PRIVATE_UPLOAD": private, variable: supplied},
+                            capture_output=True, text=True,
+                        )
+                        self.assertEqual(result.returncode == 0, expected is not None)
+                        self.assertEqual(result.stdout, expected or "")
+
+    def test_private_candidates_are_isolated_and_keep_windows_execution_local(self):
+        for name in (WINDOWS_CANDIDATE, "rust-candidate-linux.yaml"):
+            actions = {"actions/checkout", "actions/upload-artifact", "actions/download-artifact"}
+            if name == WINDOWS_CANDIDATE:
+                actions.add("actions/setup-dotnet")
+            self.check_rust_workflow(name, actions)
+            source = (WORKFLOWS / name).read_text()
+            trigger, jobs = source.split("\njobs:\n", 1)
+            self.assertEqual(re.findall(r"^  ([a-z_]+):$", trigger, re.M), ["push", "workflow_dispatch"])
+            self.assertEqual(re.findall(r"^      - '([^']+)'$", trigger, re.M), [".github/workflows/" + name])
+            self.assertIn("experimental", jobs)
+            self.assertNotRegex(jobs, r"(?m)^[ ]*(github-token|run-id|repository):")
+            self.assertEqual(jobs.count("uses: actions/checkout@"), jobs.count("persist-credentials: false"))
+        windows = (WORKFLOWS / WINDOWS_CANDIDATE).read_text().split("\njobs:\n", 1)[1]
+        jobs = dict(re.findall(r"^  ([a-z]+):\n(.*?)(?=^  [a-z]+:\n|\Z)", windows, re.M | re.S))
+        self.assertEqual(set(jobs), {"window", "compile", "payload", "link", "inventory"})
+        self.assertIn('started: ${{ steps.clock.outputs.started }}', jobs["window"])
+        self.assertIn('echo "started=$(date -u +%s)" >> "$GITHUB_OUTPUT"', jobs["window"])
+        early = jobs["window"]
+        self.check_candidate_window(early, "windows")
+        self.assertIn("WINDOW_START: ${{ steps.clock.outputs.started }}", early)
+        self.assertNotIn("continue-on-error", windows)
+        self.assertNotIn("always()", windows)
+        self.assertEqual(early.count("uses: actions/upload-artifact@"), 1)
+        self.assertIn("if-no-files-found: error", early)
+        self.assertIn("name: windows-project-sources-${{ github.sha }}", early)
+        expected = ["LICENSE", "README.md", "REVISION.txt", "inputs.json", "project.pack", "SHA256SUMS"]
+        self.assertEqual(early.split("          path: |\n")[1].split("          if-no-files-found:")[0].splitlines(),
+                         ["            ${{ runner.temp }}/project/" + name for name in expected])
+        checks = ["candidate_window.py windows", 'prepare "$GITHUB_SHA"', '"$reader" fetch',
+                  '"$reader" verify', "uses: actions/upload-artifact@"]
+        self.assertEqual(sorted(checks, key=early.index), checks)
+        for job, needs in (("compile", "window"), ("payload", "[window, compile]"),
+                           ("link", "[window, payload]"), ("inventory", "[window, link]")):
+            self.assertIn(f"    needs: {needs}\n", jobs[job])
+            self.assertNotIn("!cancelled()", jobs[job])
+            self.assertIn("WINDOW_START: ${{ needs.window.outputs.started }}", jobs[job])
+            self.check_candidate_window(jobs[job], "windows")
+        linux = (WORKFLOWS / "rust-candidate-linux.yaml").read_text()
+        build, gnome = linux.split("\n  gnome:\n")
+        self.check_candidate_window(build, "linux")
+        self.check_candidate_window(gnome, "linux")
+        self.assertNotIn("!cancelled()", gnome)
+        self.assertLess(gnome.index("candidate_window.py linux"), gnome.index("uses: actions/download-artifact@"))
+        compile_job, link = jobs["compile"], jobs["link"]
+        self.assertIn("runs-on: ${{ matrix.runner }}", compile_job)
+        self.assertEqual(re.findall(r"arch: (\w+), runner: ([\w-]+)", compile_job),
+                         [("x64", "windows-2025"), ("arm64", "windows-11-arm")])
+        self.assertIn("--consumer-only", compile_job)
+        self.assertNotIn("--windows-worker", compile_job)
+        self.assertIn("gnullvm.py fetch", jobs["payload"])
+        self.assertIn('gnullvm.py build "$ARCH" "$GITHUB_SHA"', jobs["payload"])
+        self.assertIn('--cross-inputs "$RUNNER_TEMP/llvm-inputs"', jobs["payload"])
+        self.assertIn("runs-on: windows-2025", link)
+        self.assertIn("arch: [x64, arm64]", link)
+        for job in (compile_job, link):
+            self.assertNotRegex(job, r"(?i)msiexec|cargo test|start-process|unittest|accepteula|dotnet (restore|push)")
+        self.assertNotRegex(compile_job, r"(?i)\.exe\b")
+        self.assertEqual(re.findall(r"[\w.-]+\.exe\b", link, re.I), ["vswhere.exe", "dotnet.exe"])
+        self.assertEqual(re.findall(r"https://\S+", link), [
+            "https://codeload.github.com/wixtoolset/wix/tar.gz/b3f340393117094a75ea8ced77f2357e4aa095e7'"])
+        self.assertIn("$sdk = Join-Path $env:RUNNER_TEMP 'private.nupkg'", link)
+        self.assertEqual(link.count(".nupkg"), 1)
+        self.assertNotIn("wixtoolset.sdk", windows.lower())
+        digest = "9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30"
+        build = link.index('python -IB "$qa/wix_sdk_build.py"')
+        self.assertLess(link.index(digest), build)
+        self.assertIn("--bind-fixtures --save-private $sdk > sdk.json", link)
+        self.assertLess(build, link.index('python -B "$qa/candidate.py" $env:ARCH $env:GITHUB_SHA'))
+        self.assertIn("$sdk artifacts/linked --private --guard-inputs artifacts/payload/process-guard", link)
+        self.assertEqual(re.findall(r"^ +path: (.+)$", link, re.M), ["artifacts/payload", "artifacts/linked/"])
+        self.assertIn("Move-Item sdk.json,host.json artifacts/linked/", link)
+        for name in ("payload", "inventory"):
+            self.assertIn("runs-on: ubuntu-24.04", jobs[name])
+        self.assertIn("tools/rust-qa/prototype/msi/inventory.py", jobs["inventory"])
+        self.assertIn("tools/rust-qa/install-toolchain.sh", compile_job)
+        self.assertIn("enter-windows-build.ps1 -Architecture $env:ARCH", compile_job)
+        self.assertIn("process_guard.py $env:ARCH $env:GITHUB_SHA $guard", compile_job)
+        self.assertIn(".binding.compilerFiles == 34", jobs["inventory"])
+        self.assertIn(".package.sha256 == $product[0].sdkSha256", jobs["inventory"])
+        self.assertIn("--process-guard", jobs["inventory"])
+        self.assertNotIn("wixtoolset.util", windows.lower())
+
+    def check_candidate_window(self, body, platform):
+        timeout = int(re.search(r"^    timeout-minutes: (\d+)$", body, re.M).group(1))
+        self.assertLessEqual(timeout, 90)
+        check = body.index(" -IB tools/rust-qa/candidate_window.py " + platform)
+        self.assertLess(check, body.index("uses: actions/upload-artifact@"))
+
+    def test_candidate_notebooks_reference_the_uploaded_sources_in_the_same_run(self):
+        for platform, source, output in (
+            ("windows", "windows-project-sources", "local-vm-inputs"),
+            ("linux", "rust-linux-inputs", "candidate"),
+        ):
+            with self.subTest(platform=platform):
+                workflow = (WORKFLOWS / f"rust-candidate-{platform}.yaml").read_text()
+                self.assertEqual(workflow.count("        id: sources\n"), 1)
+                self.assertIn("        id: sources\n        with:\n          name: " + source + "-", workflow)
+                step = "tools/rust-qa/prototype/offline/notebook_sources.py " + platform
+                if platform == "windows":
+                    self.assertIn("--windows-cache artifacts/rust/assessment-cache/registry/cache",
+                                  workflow.split(step)[1].split("      - uses:")[0])
+                upload = "name: desktop-consumer-" + platform + "-x64-"
+                self.assertLess(workflow.index("id: sources"), workflow.index(step))
+                self.assertLess(workflow.index(step), workflow.index(upload))
+                self.assertIn(f"path: artifacts/rust/{output}/notebook/", workflow.split(upload)[1].split("if-no-files")[0])
+                for key in ("id", "digest"):
+                    reference = "steps.sources.outputs.artifact-" + key
+                    if platform == "windows":
+                        self.assertIn("project_" + key + ": ${{ " + reference + " }}", workflow)
+                        reference = "needs.window.outputs.project_" + key
+                    self.assertIn("SOURCE_" + key.upper() + ": ${{ " + reference + " }}", workflow.split(step)[0])
+
+    def test_linux_package_directions_follow_the_matching_source_upload(self):
+        workflow = (WORKFLOWS / "rust-candidate-linux.yaml").read_text()
+        source, stage = workflow.split("name: rust-linux-inputs-", 1)[1].split("candidate_linux_source.py stage")
+        for key in ("id", "digest"):
+            self.assertIn("SOURCE_" + key.upper() + ": ${{ steps.sources.outputs.artifact-" + key + " }}", source)
+        self.assertIn("LABEL: ${{ matrix.label }}", source)
+        self.assertTrue(stage.startswith(' "$LABEL" "$OUT"'))
+        for kind in ("portable", "flatpak"):
+            upload = stage.split("name: rust-" + kind + "-", 1)[1].split("if-no-files-found:", 1)[0]
+            self.assertIn("artifacts/rust/candidate/" + kind + "/SOURCE.txt", upload)
+
+    def test_support_and_compiler_carry_matching_project_and_application_notices(self):
+        workflow = (WORKFLOWS / WINDOWS_CANDIDATE).read_text()
+        compile_job, payload = workflow.split("\n  compile:\n", 1)[1].split("\n  payload:\n", 1)
+        payload = payload.split("\n  link:\n", 1)[0]
+        for job, mode, previous, following in [
+                (compile_job, "support", "build_windows_launcher.py", "name: windows-support-"),
+                (payload, "verify", "path: artifacts/compiled\n", "gnullvm.py build"),
+                (payload, "applications", "cmp artifacts/payload/", "cp artifacts/compiled/LICENSE"),
+                (payload, "payload", "name: windows-compiler-", "name: windows-payload-")]:
+            step = f'candidate_binaries.py {mode} "$ARCH"'
+            self.assertLess(job.index(previous), job.index(step))
+            self.assertLess(job.index(step), job.index(following))
+            env = job.split(step)[0].rsplit("      - name:", 1)[1]
+            for key in ("id", "digest"):
+                self.assertIn("SOURCE_" + key.upper() + ": ${{ needs.window.outputs.project_" + key + " }}", env)
+        selection = compile_job.split("name: windows-support-")[1].split("if-no-files-found:")[0]
+        self.assertEqual([line.strip() for line in selection.rstrip().splitlines()[2:]],
+                         ["artifacts/rust/local-vm-inputs/" + path for path in
+                          ("prototype-worker/", "message-resource/", "process-guard/", "LICENSE", "SOURCE.txt")])
+        self.assertIn('applications "$ARCH" artifacts/compiled "artifacts/payload/immich-folder-watch-windows-$ARCH.zip"',
+                      payload)
+
+    def test_candidate_msi_keeps_the_same_project_reference_in_both_downloads(self):
+        windows = (WORKFLOWS / WINDOWS_CANDIDATE).read_text()
+        link, inventory = windows.split("\n  link:\n", 1)[1].split("\n  inventory:\n")
+        for job, action, previous in ((link, "stage", "Move-Item sdk.json,host.json artifacts/linked/"),
+                                      (inventory, "verify", "path: artifacts/linked\n")):
+            step = f'tools/rust-qa/prototype/offline/candidate_msi_source.py {action} "$ARCH" artifacts/linked'
+            self.assertLess(job.index(previous), job.index(step))
+            self.assertLess(job.index(step), job.index("uses: actions/upload-artifact@"))
+            env = job.split(step)[0].rsplit("      - name:", 1)[1]
+            for key in ("id", "digest"):
+                self.assertIn("SOURCE_" + key.upper() + ": ${{ needs.window.outputs.project_" + key + " }}", env)
+        manifest = "sha256sum prototype.msi companion.zip build.json sdk.json host.json SOURCE.txt LICENSE | tee SHA256SUMS"
+        self.assertLess(inventory.index("candidate_msi_source.py verify"), inventory.index(manifest))
+        self.assertLess(inventory.index(manifest), inventory.index("uses: actions/upload-artifact@"))
+
+    def test_candidate_programs_request_less_time_than_their_inputs(self):
+        for workflow, kit, programs in (
+            (WINDOWS_CANDIDATE, "windows-project-sources", [
+                "windows-support", "desktop-consumer-windows-x64", "windows-compiler",
+                "windows-payload", "windows-linked", "private-rust-msi", "windows-x64-sources"]),
+            ("rust-candidate-linux.yaml", "rust-linux-inputs", [
+                "rust-portable", "rust-flatpak", "desktop-consumer-linux-x64"]),
+        ):
+            with self.subTest(workflow=workflow):
+                source = (WORKFLOWS / workflow).read_text()
+                uploads = re.findall(r"^      - uses: actions/upload-artifact@(.+?)(?=^      - |^  \w+:|\Z)",
+                                     source, re.M | re.S)
+                periods = {}
+                for block in uploads:
+                    prefix = re.search(r"^          name: (.+?)-\$\{\{", block, re.M).group(1)
+                    self.assertNotIn(prefix, periods)
+                    periods[prefix] = int(re.search(r"^          retention-days: (\d+)$", block, re.M).group(1))
+                self.assertEqual(periods[kit], 14)
+                for name in programs:
+                    self.assertEqual(periods[name], 13, name)
+                self.assertEqual(set(periods) - {kit, *programs},
+                                 set() if workflow == WINDOWS_CANDIDATE else {"rust-immich-linux-x64", "rust-gnome"})
+                names = list(periods)
+                for name in programs:
+                    self.assertLess(names.index(kit), names.index(name))
+
+    def test_candidate_window_rejects_late_jobs_and_reused_runs(self):
+        script = ROOT / "tools/rust-qa/candidate_window.py"
+
+        def check(mode, days="14", attempt="1", start=None, accepted=False):
+            env = dict(os.environ, GITHUB_RETENTION_DAYS=days, GITHUB_RUN_ATTEMPT=attempt)
+            env.pop("WINDOW_START", None)
+            if start is not None:
+                env["WINDOW_START"] = str(start)
+            run = subprocess.run([sys.executable, "-IB", script, mode], env=env, capture_output=True, text=True)
+            self.assertEqual(run.returncode == 0, accepted, (mode, env.get("WINDOW_START"), run.stderr))
+
+        now = int(time.time())
+        check("linux", accepted=True)
+        check("windows", start=now - 19 * 3600, days="90", accepted=True)
+        for start in [None, "", "NaN", "1e10", now + 3600, now - 20 * 3600, now - 86400]:
+            check("windows", start=start)
+        for mode in ("linux", "windows"):
+            for days in ("", "13", "0", "14.1"):
+                check(mode, days=days, start=now)
+            check(mode, start=now, attempt="2")
+            check(mode, start=now, attempt="")
+
+    def test_candidate_workflows_preserve_inputs_and_exercise_the_packaged_linux_worker(self):
+        windows = (WORKFLOWS / WINDOWS_CANDIDATE).read_text()
+        source_upload = windows.split("name: windows-x64-sources-", 1)[1].split("if-no-files-found", 1)[0]
+        names = ("windows-x64-sources.tar", "SHA256SUMS", "desktop.zip", "worker.zip",
+                 "LICENSE", "SOURCE.txt", "third-party-notices.zip")
+        self.assertEqual([line.strip() for line in source_upload.rstrip().splitlines()[2:]],
+                         ["artifacts/" + n for n in names])
+        copy = "cp " + " ".join("artifacts/compiled/" + n for n in names[-3:]) + " artifacts/"
+        self.assertLess(windows.index(copy), windows.index("name: windows-x64-sources-"))
+        self.assertLess(windows.index("name: windows-x64-sources-"), windows.index("name: windows-compiler-"))
+        linux = (WORKFLOWS / "rust-candidate-linux.yaml").read_text()
+        self.assertIn("librsvg2-common", linux)
+        self.assertLess(linux.index("GdkPixbuf.Pixbuf.new_from_file"), linux.index("build_linux.py"))
+        trial = linux.split("Run the packaged worker", 1)[1]
+        self.assertEqual(trial.count("if: matrix.arch == 'x86_64'"), 2)
+        build = linux.split("\n  gnome:\n", 1)[0]
+        self.assertLess(build.index("hosted-linux-namespace.sh prepare"), build.index("bwrap --unshare-all"))
+        self.assertLess(build.index("bwrap --unshare-all"), build.index("successor_worker.py"))
+        self.assertLess(build.index("--flush-probe /probe.so"), build.index("hosted-linux-namespace.sh cleanup"))
+        self.assertIn("if: always() && matrix.arch == 'x86_64'\n        run: bash tools/rust-qa/hosted-linux-namespace.sh cleanup", build)
+        self.assertIn("sha256sum --check SHA256SUMS", trial)
+        disconnect = trial.split("/qa/editor_disconnect.py /package/immich-folder-watch-worker", 1)
+        self.assertEqual(len(disconnect), 2)
+        self.assertIn('bwrap --unshare-all --clearenv --die-with-parent --new-session', disconnect[0])
+        self.assertIn('--ro-bind "$dir" /package --ro-bind tools/rust-qa/prototype /qa', disconnect[0])
+        self.assertIn('> "$OUT/editor-disconnect.json"', disconnect[1])
+        self.assertIn('artifacts/rust/candidate/editor-disconnect.json', disconnect[1])
+        boundary = disconnect[1].split("/qa/editor_stop_boundary.py /package/immich-folder-watch-worker", 1)
+        self.assertEqual(len(boundary), 2)
+        self.assertIn('bwrap --unshare-all --clearenv --die-with-parent --new-session', boundary[0])
+        self.assertIn('--ro-bind "$dir" /package --ro-bind tools/rust-qa/prototype /qa', boundary[0])
+        self.assertIn('> "$OUT/editor-stop-boundary.json"', boundary[1])
+        self.assertIn('artifacts/rust/candidate/editor-stop-boundary.json', boundary[1])
+        self.assertIn('immich_server.py "$dir/immich-folder-watch-worker"', trial)
+
+    def test_gnome_trials_use_only_same_run_x64_packages_and_retain_only_results(self):
+        source = (WORKFLOWS / "rust-candidate-linux.yaml").read_text()
+        build, gnome = source.split("\n  gnome:\n", 1)
+        for script in ("profile_media", "profile_albums", "accepted_upload"):
+            self.assertIn(f'{script}.py "$dir/immich-folder-watch-worker"', build)
+        self.assertIn('gnome_diagnostics.py results', gnome)
+        self.assertNotIn("actions/download-artifact", build)
+        self.assertIn("needs: build", gnome)
+        self.assertIn("package: [portable, flatpak]", gnome)
+        self.assertIn("rust-${{ matrix.package }}-x86_64-${{ github.sha }}", gnome)
+        self.assertIn("--gpg-verify-remote=ifw-runtime", gnome)
+        self.assertNotIn("--no-gpg-verify", gnome)
+        self.assertIn("sha256sum --check SHA256SUMS", gnome)
+        self.assertIn("--real-server", gnome)
+        session = gnome.split("Cancel a private logout", 1)[1].split("      - name:", 1)[0]
+        self.assertIn("if: matrix.package == 'portable'", session)
+        self.assertIn("tools/rust-qa/prototype/gnome_session_end.py", session)
+        self.assertIn("candidate/immich-folder-watch-linux-x64/immich-folder-watch --output session-end", session)
+        self.assertIn("cat session-end/result.json", session)
+        self.assertIn("--mode single-folder", gnome)
+        self.assertEqual(re.findall(r"^ +path: (.+)$", gnome, re.M), ["candidate", "results/result.json"])
+
+    def test_archived_windows_reference_runs_only_the_original_compilers_and_linker(self):
+        self.check_rust_workflow(WINDOWS_REFERENCE_LINK, {"actions/checkout", "actions/upload-artifact"})
+        source = (WORKFLOWS / WINDOWS_REFERENCE_LINK).read_text()
+        trigger, job = source.split("\njobs:\n", 1)
+        self.assertEqual(re.findall(r"^  ([a-z_]+):$", trigger, re.M), ["push", "workflow_dispatch"])
+        self.assertEqual(re.findall(r"^      - '([^']+)'$", trigger, re.M), [".github/workflows/" + WINDOWS_REFERENCE_LINK])
+        self.assertIn("default: '0caf8165'", trigger)
+        self.assertIn("options: ['0caf8165', '07e3a7ef', '56a25007', '6db1b8ec', 'bcb582c1', 'd0e8d92e', '589014bd']", trigger)
+        self.assertIn("REFERENCE: ${{ github.event_name == 'push' && '0caf8165' || inputs.reference }}", job)
+        self.assertIn("    runs-on: windows-2025\n", job)
+        self.assertIn("        role: [desktop, worker]\n", job)
+        self.assertIn("      NATIVE_TARGET: x86_64-pc-windows-msvc\n", job)
+        self.assertIn("switch -CaseSensitive ($env:REFERENCE)", job)
+        self.assertEqual(re.findall(r"^            '([0-9a-f]{8})' \{ \$revision = '([^']+)' \}$", job, re.M), [
+            ("589014bd", "589014bd62d2fed1c67958b826e7429aeced0bf1"),
+            ("d0e8d92e", "d0e8d92e854256ad7416fcade700aa41049c9293"),
+            ("bcb582c1", "bcb582c189ec9a4f81e98ce75241614e716cdd5d"),
+            ("6db1b8ec", "6db1b8ece884a478711654c55f791936b1730699"),
+            ("56a25007", "56a250079d0ebbe4f2751c9714648ad801ea706e"),
+            ("07e3a7ef", "07e3a7efc245916cccf2236985b6cb91d56fd93c"),
+            ("0caf8165", "0caf81653c615fa148419f7e68d19b46aa8a39ba"),
+        ])
+        self.assertIn("default { throw 'Unknown reference package' }", job)
+        self.assertEqual(re.findall(r"^          git (.+)$", job, re.M), ["switch --detach $revision"])
+        self.assertIn('"REPLAY_REVISION=$revision" >> $env:GITHUB_ENV', job)
+        self.assertIn('run: bash tools/rust-qa/install-toolchain.sh "$NATIVE_TARGET"', job)
+        self.assertEqual(re.findall(r"^          python -B (.+)$", job, re.M), [
+            '"$env:RUNNER_TEMP/ifw-link-observer/reference_link.py" ${{ matrix.role }} '
+            'artifacts/rust/reference-link/${{ matrix.role }} --revision "$env:REPLAY_REVISION" '
+            '--index-python "$($version.FullName)/x64/python.exe"',
+        ])
+        output = "artifacts/rust/reference-link/${{ matrix.role }}/"
+        paths = job.split("          path: |\n", 1)[1].split("          if-no-files-found:", 1)[0]
+        self.assertEqual([line.strip() for line in paths.splitlines()], [output + "comparison.json", output + "index.json"])
+        # All references may run only the reviewed shell steps. A new step,
+        # job or alternate shell needs review even if the commands above remain present.
+        normalized = re.sub(r"^(      - uses: actions/[\w-]+)@[0-9a-f]{40}(?: # [^\n]*)?$",
+                            r"\1@PINNED", source, flags=re.M)
+        self.assertEqual(hashlib.sha256(normalized.encode("utf-8")).hexdigest(),
+                         "3bbea5d82bfb5e890910d019655ab3a53a3099b7f88f21ecd442112069abf2c6")
+        # Only these two Python files come from the triggering revision. Review their
+        # executable behavior before allowing a change to this hosted compiler exception.
+        observers = ROOT / "tools/rust-qa/prototype/offline/windows"
+        for name, digest in {
+            "reference_link.py": "01e9d2050d17f3abc8d454cb631a54fa4a55a0d3be8793f7f05eddfb0a30b54a",
+            "coff_inputs.py": "f44b78b9897206ad1897aab46b351d09b8b3744b9bff1c5206d1658a2650f539",
+        }.items():
+            with self.subTest(observer=name):
+                self.assertIn(f"'{name}' = '{digest}'", job)
+                source_bytes = (observers / name).read_text(encoding="utf-8").encode("utf-8")
+                self.assertEqual(hashlib.sha256(source_bytes).hexdigest(), digest)
+
+    def test_native_linux_notification_workflow_is_branch_bound_and_cannot_publish(self):
+        self.check_rust_workflow("rust-linux-notification.yaml", {"actions/checkout", "actions/upload-artifact"})
+
+    def test_native_notices_use_the_hash_of_the_uploaded_receipt(self):
+        source = (WORKFLOWS / "rust-desktop-assessment.yaml").read_text()
+        stages = source.split("      - name: Retain the exact native compiler receipt ZIP\n", 1)[1]
+        original, rest = stages.split("      - name: Assemble and read back the original notices", 1)
+        assembly, rest = rest.split("      - name: Retain the verified native development notices", 1)
+        published = rest.split("      - name:", 1)[0]
+        self.assertIn("id: receipt_zip", original)
+        self.assertIn("archive: false", original)
+        self.assertIn("rust-native-input-${{ matrix.target }}-${{ github.sha }}.zip", original)
+        self.assertIn("steps.receipt_zip.outputs.artifact-digest", assembly)
+        self.assertEqual(assembly.count('--archive-sha256 "$digest"'), 2)
+        self.assertIn("steps.notices.outcome == 'success'", published)
+        self.assertIn("archive: false", published)
+
+    def test_native_compiler_download_record_is_identical_with_windows_newlines(self):
+        script = (ROOT / "tools/rust-qa/install-toolchain.sh").read_text()
+        selection = script.split("<<'PY'\n", 1)[1].split("\nPY\n", 1)[0]
+        inputs = ROOT / "rust/toolchain-inputs.json"
+        for target, spec in json.loads(inputs.read_text())["targets"].items():
+            with self.subTest(target=target):
+                code = "import sys\nsys.stdout.reconfigure(newline='\\r\\n')\n" + selection
+                pair = subprocess.check_output([sys.executable, "-c", code, str(inputs), target])
+                self.assertEqual(pair, f"{spec['rust']['url']} {spec['rust']['sha256']}\n".encode("ascii"))
 
     def test_winget_scripts_do_not_interpolate_expression_source(self):
         source = (WORKFLOWS / "winget.yaml").read_text()

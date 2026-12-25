@@ -99,7 +99,7 @@ not certify free disk space or permissions on existing temporary files.
 - Confirm `watch.sources[].deleteAfterUpload` is `true` and the source uses `uploadNew` or `uploadAll`. The option is intentionally ignored for `sync` sources.
 - Deletion happens only after upload and album assignment succeed, the successful state is persisted, and the current file size and UTC modification time still match. A file changed during or after upload is preserved.
 - Files that already existed in an `uploadNew` source but have no verified upload entry in `sync-state.db` are preserved.
-- Check write/delete permissions on the watched folder. A deletion failure keeps the verified state and is retried during five-second polling sweeps and after restart without another upload.
+- Restore write access to the watched folder or close the program holding the file open. The verified state survives a local deletion failure. The worker retries by uploading the current file again. Immich can return the existing asset ID for identical content.
 - Local deletion is permanent; the file is not moved to the desktop recycle bin or trash. The corresponding Immich asset is not deleted.
 
 ## Placeholder text remains visible after collapsing options (Windows)

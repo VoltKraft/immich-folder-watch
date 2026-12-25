@@ -1,0 +1,5 @@
+<Project>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'ImmichFolderWatch.Tests.Core'">
+    <Compile Include="$(MSBuildThisFileDirectory)AlbumReference.cs" />
+  </ItemGroup>
+</Project>

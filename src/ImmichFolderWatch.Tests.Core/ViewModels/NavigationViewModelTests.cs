@@ -122,8 +122,10 @@ public sealed class NavigationViewModelTests
         Assert.Equal(vm.ImmichApiKey, config.Immich.ApiKey);
     }
 
-    [Fact]
-    public void Load_RestoresSelectedPathAndPageAfterApply()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Load_RestoresSelectedPathAndPageAfterApply(bool reverseFolders)
     {
         var vm = CreateViewModel();
         vm.SelectedSource!.Path = "/photos/first";
@@ -132,11 +134,16 @@ public sealed class NavigationViewModelTests
         vm.SelectedSectionIndex = 3;
         Assert.True(vm.TryCreateConfig(out var config, out _));
         var previous = vm.SelectedSource;
+        if (reverseFolders)
+        {
+            config.Watch.Sources.Reverse();
+        }
 
         vm.Load(config);
 
         Assert.NotSame(previous, vm.SelectedSource);
         Assert.Equal("/photos/second", vm.SelectedSource!.Path);
+        Assert.Same(vm.Sources[reverseFolders ? 0 : 1], vm.SelectedSource);
         Assert.True(vm.IsSettingsSelected);
         vm.Load(new AppConfig());
         Assert.Same(Assert.Single(vm.Sources), vm.SelectedSource);
