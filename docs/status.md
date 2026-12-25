@@ -1,5 +1,37 @@
 # Project Status
 
+## Windows editor scheduling after 1e7ddbf0
+
+The [ordinary comparison](rust/local-1e7ddbf0.md#windows-resource-comparison)
+and [full repeat](rust/local-1e7ddbf0.md#windows-resource-repeat) both
+exceeded the scan Open limit. The second also exceeded the scan Close
+limit. Neither trace identifies a particular slow frame.
+
+The [Windows handler](../rust/desktop/src/graphics.rs) checks for an
+authorized Open at the start of an event batch and before handing an
+idle loop to eframe. Earlier commands retain priority. After a slow
+software frame, follow-up drawing leaves at least half of the 30 Hz
+interval for messages. Input still interrupts that delay. An idle
+window with no outstanding paint gets no new timer. The change leaves
+the renderer, package tools and measurement limits intact.
+
+The offline Linux desktop suite passed 136 tests. Rerunning the four
+portal tests on a private D-Bus included the one skipped test, for
+137 distinct passes. Both new tests passed, including a simulated
+45 ms frame, interrupted repaint and another wake during activation.
+Formatting and all-target Clippy passed for the desktop crate on
+Linux x64 and the Windows x64 GNU LLVM target. The pinned egui
+dependency still warns about its use of `std::f32::EPSILON`.
+
+Independent review found no command ordering or shutdown defect
+in the change. A wake arriving between the early check and normal
+dispatch can still take the slower redraw path. The command stays
+in the queue. Neither the review nor the state tests measure latency.
+
+Build and measure a new Windows x64 pair in a fresh guest. Repeat
+the tray, shutdown, graphics and input checks before acceptance.
+Keep the older guest reports with their own revision.
+
 ## Local packages and .NET readback at 1e7ddbf0
 
 The [Linux x64 worker](rust/local-1e7ddbf0.md#linux-x64-worker) passed
@@ -53,7 +85,8 @@ The [two-session comparison](rust/local-1e7ddbf0.md#simultaneous-windows-session
 confirmed both writer refusals and four transfers through WPF return.
 The [Windows resource comparison](rust/local-1e7ddbf0.md#windows-resource-comparison)
 failed one of eleven limits. Open during a scan took 33.837 ms at p95
-against a limit of 32.077 ms. Keep the fresh repeat separate.
+against a limit of 32.077 ms. A [full repeat](rust/local-1e7ddbf0.md#windows-resource-repeat)
+exceeded both scan limits. Exclude these packages from acceptance.
 On Linux, [four pending repair cases](rust/local-1e7ddbf0.md#changes-while-a-date-repair-is-pending)
 kept the local edit and uploaded it once after recovery. Two runs of
 the updated observer matched all six repair cases.

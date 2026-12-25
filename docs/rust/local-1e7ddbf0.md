@@ -561,6 +561,12 @@ Both hidden jobs completed 40 batches with sum of squares 22,140.
 The two starts and stops appeared in the log. Secondary activation
 selected the Notebook profile and quitting it left the product running.
 The Windows compiler receipt and native x64 trial remain open.
+A separate search of 74 ZIPs and 36 extracted copies found no matching
+Windows x64 Notebook. The latest local x64 receipts at `d20952e9`
+predate the 46 lines added to [the Windows filesystem library](../../rust/crates/safe-fs/src/windows.rs)
+in `5076c06d`. The [guest installer](../../tools/rust-qa/windows-local/desktop-connection/install.py)
+requires a Notebook built for the same revision as the product. The
+device recovery fixtures exercise the editor alone.
 
 | Private record | SHA-256 |
 | --- | --- |
@@ -1287,3 +1293,41 @@ host removed the disk, key and scratch area. The failure stands.
 | Native observation | `268401937c3f3710c164dcb5670ca39be85148bab50082c5859509cb589cf4fd` |
 | Installation | `268df3e8859644f4fe955868006806b72116996d45144badf761805c49368be4` |
 | Result | `69e68ae77632c958b843e6da02f132b3d2a57e33d326e91877de17a3b40b0aa3` |
+
+### Windows resource repeat
+
+A single full repeat used another fresh offline guest, the same
+inputs and the original observer. All eleven measurements were
+available. Nine met the new WPF limits. The host retained both failures.
+The second guest acknowledged shutdown and the host removed the disk,
+key and scratch area. Separate replay of the native receipts reproduced
+the rejection in each guest.
+
+| Repeat metric | .NET 3.0.4 | Rust | Limit |
+| --- | ---: | ---: | ---: |
+| Startup (ms) | 1191.808 | 411.517 | 1430.169 |
+| Visible CPU (% of one core) | 3.629 | 0.104 | 4.629 |
+| Hidden CPU (% of one core) | 3.837 | 0.104 | 4.838 |
+| Visible working set (MiB) | 128.727 | 73.996 | 141.600 |
+| Hidden working set (MiB) | 126.418 | 71.684 | 139.060 |
+| Visible presentations per second | 0.066 | 0.000 | 0.134 |
+| Hidden presentations per second | 0.000 | 0.000 | 0.067 |
+| Idle Close, p95 (ms) | 12.222 | 15.310 | 22.222 |
+| Idle Open, p95 (ms) | 18.195 | 23.165 | 28.196 |
+| Scan Close, p95 (ms) | 34.261 | **44.826** | 44.261 |
+| Scan Open, p95 (ms) | 24.158 | **34.828** | 34.158 |
+
+| Repeat record | SHA-256 |
+| --- | --- |
+| Native observation | `64282db94a68617b6f2a47a4c1ec9dc2e96ee9f815b86b0c18160321e8867963` |
+| Installation | `0ab87669b66de17fffeb6b0513050f4a0c4e2f739fa5f32fe875105a2fe1a6f2` |
+| Result | `63ba179dbce2b6443297f0d9770d41875dcf1d7263a57bc233533c57ec23b797` |
+
+The [retained Windows editor](../../rust/desktop/src/graphics.rs)
+on the measured revision waited for a user event to check for
+activation. The pinned eframe 0.37.0 can run synchronous logic
+before that event and sleep 10 ms after a hidden pass. On software
+graphics the 30 Hz deadline starts before drawing. A slow draw
+can exhaust that interval and allow another immediate frame.
+Neither observation identifies the cause of an individual delay.
+Both measurements exclude this revision from acceptance.

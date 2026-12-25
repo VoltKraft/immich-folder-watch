@@ -18,6 +18,8 @@ The hosted downloads below are historical.
 
 ## Local packages at 1e7ddbf0
 
+Exclude these packages after [two Windows timing failures](local-1e7ddbf0.md#windows-resource-comparison).
+
 The [local source check](local-1e7ddbf0.md#sources-and-automated-checks)
 covers a private Git copy. Check the [Linux worker](local-1e7ddbf0.md#linux-x64-worker)
 against its own compiler receipt and TAR. Keep the two [earlier failures](local-089b679d.md#two-linux-data-consistency-failures)

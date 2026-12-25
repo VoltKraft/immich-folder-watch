@@ -197,6 +197,20 @@ impl TrayExposure {
         control.hidden()
     }
 
+    // Check an early wake before eframe can start another hidden logic pass.
+    // The wake is only a hint. The editor must accept the oldest command.
+    fn take_open(&self, pending: &AtomicBool, activate: impl FnOnce() -> bool) -> bool {
+        if !self.hidden() || !pending.swap(false, Ordering::AcqRel) {
+            return false;
+        }
+        if activate() {
+            return true;
+        }
+        // Keep the ordinary event path for menu, shutdown and deferred commands.
+        pending.store(true, Ordering::Release);
+        false
+    }
+
     fn hidden(&self) -> bool {
         self.visible == Some(false)
     }
@@ -240,6 +254,15 @@ impl SoftwarePaint {
         self.pending
     }
 
+    // A slow software frame can exhaust the entire interval while the UI
+    // thread is drawing. Leave half a tick for messages before a follow-up.
+    // This never requests a frame and interrupt() still admits input at once.
+    fn completed(&mut self, now: Instant) {
+        if let Some(next) = &mut self.next {
+            *next = (*next).max(now + Duration::from_secs(1) / 60);
+        }
+    }
+
     fn schedule(&mut self, now: Instant, flow: ControlFlow) -> (ControlFlow, bool) {
         let Some(next) = self.next.filter(|_| self.pending) else {
             return (flow, false);
@@ -280,6 +303,33 @@ struct Handler<'a> {
 }
 
 impl Handler<'_> {
+    #[cfg(windows)]
+    fn restore_pending(&mut self, events: &ActiveEventLoop) -> bool {
+        let Some(editor) = self.activation else {
+            return false;
+        };
+        if !self.exposure.hidden()
+            || !editor.wake.pending.load(Ordering::Acquire)
+            || self.surface.lost()
+        {
+            return false;
+        }
+        let window = self.surface.window.borrow().upgrade();
+        if let Some(window) = window
+            && window.is_visible() == Some(false)
+            && window.is_minimized() == Some(false)
+            && self
+                .exposure
+                .take_open(&editor.wake.pending, editor.activate)
+        {
+            crate::platform_windows::show_retained(&window);
+            // Occluded(false) schedules the first visible frame.
+            self.update_exposure(events);
+            return true;
+        }
+        false
+    }
+
     #[cfg(windows)]
     fn update_exposure(&mut self, events: &ActiveEventLoop) {
         // Win32 does not report occlusion when hiding a window. Keep
@@ -339,32 +389,21 @@ impl ApplicationHandler<UserEvent> for Handler<'_> {
         self.dispatch(events, |r| r.resumed(events));
     }
     fn new_events(&mut self, events: &ActiveEventLoop, cause: StartCause) {
+        #[cfg(windows)]
+        self.restore_pending(events);
         self.dispatch(events, |r| r.new_events(events, cause));
     }
     fn user_event(&mut self, events: &ActiveEventLoop, event: UserEvent) {
-        // eframe defers normal hidden repaint requests by 100 ms. Ask the
-        // lifecycle first and keep all other commands on the usual path.
         #[cfg(windows)]
         if let Some(editor) = self.activation
+            && !self.restore_pending(events)
             && editor.wake.pending.swap(false, Ordering::AcqRel)
             && let Some(id) = self.surface.root.get()
         {
             if self.exposure.hidden() {
-                let window = self.surface.window.borrow().upgrade();
-                if !self.surface.lost()
-                    && let Some(window) = window
-                    && window.is_visible() == Some(false)
-                    && window.is_minimized() == Some(false)
-                    && (editor.activate)()
-                {
-                    crate::platform_windows::show_retained(&window);
-                    // Occluded(false) schedules the first visible frame.
-                    self.update_exposure(events);
-                } else {
-                    self.dispatch(events, |r| {
-                        r.window_event(events, id, WindowEvent::RedrawRequested)
-                    });
-                }
+                self.dispatch(events, |r| {
+                    r.window_event(events, id, WindowEvent::RedrawRequested)
+                });
             } else if let Some(window) = self.surface.window.borrow().upgrade() {
                 // The activation event has no current egui pass number.
                 // Visible and minimized windows still need a native redraw.
@@ -487,7 +526,10 @@ impl ApplicationHandler<UserEvent> for Handler<'_> {
         }
         self.dispatch(events, |r| r.window_event(events, id, event));
         if painted && !self.surface.lost() {
-            self.surface.progress.drawn(Instant::now());
+            let now = Instant::now();
+            #[cfg(windows)]
+            self.paint.completed(now);
+            self.surface.progress.drawn(now);
             self.surface.closed.set(false);
         }
     }
@@ -495,6 +537,8 @@ impl ApplicationHandler<UserEvent> for Handler<'_> {
         self.dispatch(events, |r| r.device_event(events, id, event));
     }
     fn about_to_wait(&mut self, events: &ActiveEventLoop) {
+        #[cfg(windows)]
+        self.restore_pending(events);
         self.dispatch(events, |r| r.about_to_wait(events));
         #[cfg(windows)]
         self.schedule_paint(events);
@@ -626,6 +670,52 @@ impl Windows {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_slow_software_paint_leaves_time_for_messages_without_arming_an_idle_timer() {
+        let start = Instant::now();
+        let mut paint = SoftwarePaint::default();
+        assert!(!paint.defer(start));
+        let end = start + Duration::from_millis(45);
+        paint.completed(end);
+        assert_eq!(
+            paint.schedule(end, ControlFlow::Wait),
+            (ControlFlow::Wait, false)
+        );
+        assert!(paint.defer(end));
+        let deadline = end + Duration::from_secs(1) / 60;
+        assert_eq!(
+            paint.schedule(end, ControlFlow::Wait),
+            (ControlFlow::WaitUntil(deadline), false)
+        );
+        assert!(paint.interrupt(&WindowEvent::MouseInput {
+            device_id: DeviceId::dummy(),
+            state: winit::event::ElementState::Pressed,
+            button: winit::event::MouseButton::Left,
+        }));
+        assert!(!paint.defer(end));
+        paint.interrupt(&WindowEvent::CloseRequested);
+        paint.completed(end);
+        assert!(!paint.defer(end));
+    }
+
+    #[test]
+    fn early_open_keeps_deferred_and_concurrent_wakes() {
+        let mut exposure = TrayExposure::default();
+        let pending = AtomicBool::new(true);
+        exposure.observe(Some(true));
+        assert!(!exposure.take_open(&pending, || panic!("visible")));
+        exposure.observe(Some(false));
+        assert!(!exposure.take_open(&pending, || false));
+        assert!(pending.load(Ordering::Acquire));
+        assert!(exposure.take_open(&pending, || {
+            pending.store(true, Ordering::Release);
+            true
+        }));
+        assert!(pending.load(Ordering::Acquire));
+        assert!(exposure.take_open(&pending, || true));
+        assert!(!exposure.take_open(&pending, || panic!("duplicate")));
+    }
 
     #[test]
     fn close_cancels_the_follow_up_and_input_brings_it_forward() {
