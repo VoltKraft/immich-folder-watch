@@ -93,3 +93,36 @@ removal of the encrypted disks, keys and scratch directories.
 
 The three checks cover this revision only. Keep the full desktop
 matrix, performance comparison and MSI acceptance separate.
+
+## Window timing diagnostic
+
+A separate instrumented build used QueryPerformanceCounter for the
+observer, the editor, its Win32 message handler and the tray thread.
+Two builds matched. The ordinary worker ran with synthetic profiles.
+In each case the observer requested Close and Open 32 times on the
+same window, then used Explorer to quit. The second profile contained
+100,000 empty files. The observer waited for the initial inventory to
+settle and recorded a new rise in worker I/O before the requests.
+These counters cannot identify every file visited by a scan.
+
+Of the 32 idle Close requests, nine arrived during the third paint
+after an Open. The median time to detect a hidden window was 25.84 ms
+for those nine and 8.37 ms for the other 23. Three Close requests under
+load overlapped the second paint. In the slowest case the previous
+paint continued for 29.94 ms after Close was issued. Other requests
+returned late to the observer after the editor had already hidden.
+For one Open under load the observer spent 34.28 ms in the event
+signal call even though the tray had received it after 0.023 ms.
+
+The measurements support combining the first follow-up repaints.
+They do not explain every delay or establish an improvement on the
+ordinary editor. Keep the original [failed comparison](#windows-resource-comparison).
+The supervisor verified both traces, guest shutdown and cleanup.
+
+| Record | SHA-256 |
+| --- | --- |
+| Timing editor | `7d48089fddbb1031fb41f61008a4c3db2b8e2bc6cdcf39e9b213c6a63a944ab7` |
+| Timing compiler receipt | `084e76eca6e757d9770e8461fc6d42c2f09f702000c5a5fcba11850d88f9f77f` |
+| Measurement binding | `ce33c93b07271f894c26066619f8c1fdf5ba0095bcd305ec706d6802b46b5306` |
+| Result | `8e5161fdd10568975a38d88b042fe95ad576b07f9e97c4b1d33a3a7c10a6fcb1` |
+| Verified replay | `56a0a0133e91aedba91837860eb4fbdf1c7fdbb881c041bf8bc49330b0496154` |

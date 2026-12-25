@@ -217,17 +217,27 @@ impl TrayExposure {
 }
 
 // A software adapter competes with the event loop for CPU time. Allow
-// the first frame immediately and combine follow-up paints until the
-// next 30 Hz tick. Never sleep on the thread receiving Close and Open.
+// the first frame immediately. A restored window also gets a burst of
+// focus and exposure repaints. Combine those for one 100 ms interval
+// (eframe's Windows background update interval), then resume 30 Hz.
+// Input can interrupt either interval. Never sleep on the event thread.
 #[cfg(any(windows, test))]
 #[derive(Default)]
 struct SoftwarePaint {
+    restored: bool,
     next: Option<Instant>,
     pending: bool,
 }
 
 #[cfg(any(windows, test))]
 impl SoftwarePaint {
+    fn exposure(event: &WindowEvent) -> Self {
+        Self {
+            restored: matches!(event, WindowEvent::Occluded(false)),
+            ..Self::default()
+        }
+    }
+
     fn interrupt(&mut self, event: &WindowEvent) -> bool {
         if matches!(event, WindowEvent::CloseRequested) {
             *self = Self::default();
@@ -249,7 +259,12 @@ impl SoftwarePaint {
     fn defer(&mut self, now: Instant) -> bool {
         self.pending = self.next.is_some_and(|next| now < next);
         if !self.pending {
-            self.next = Some(now + Duration::from_secs(1) / 30);
+            let interval = if std::mem::take(&mut self.restored) {
+                Duration::from_millis(100)
+            } else {
+                Duration::from_secs(1) / 30
+            };
+            self.next = Some(now + interval);
         }
         self.pending
     }
@@ -340,7 +355,7 @@ impl Handler<'_> {
             && let Some(window) = self.surface.window.borrow().upgrade()
             && let Some(event) = self.exposure.observe(window.is_visible())
         {
-            self.paint = SoftwarePaint::default();
+            self.paint = SoftwarePaint::exposure(&event);
             self.renderer.window_event(events, window.id(), event);
         }
     }
@@ -395,6 +410,13 @@ impl ApplicationHandler<UserEvent> for Handler<'_> {
     }
     fn user_event(&mut self, events: &ActiveEventLoop, event: UserEvent) {
         #[cfg(windows)]
+        if matches!(event, UserEvent::AccessKitActionRequest(_))
+            && std::mem::take(&mut self.paint).pending
+            && let Some(window) = self.surface.window.borrow().upgrade()
+        {
+            window.request_redraw();
+        }
+        #[cfg(windows)]
         if let Some(editor) = self.activation
             && !self.restore_pending(events)
             && editor.wake.pending.swap(false, Ordering::AcqRel)
@@ -407,6 +429,7 @@ impl ApplicationHandler<UserEvent> for Handler<'_> {
             } else if let Some(window) = self.surface.window.borrow().upgrade() {
                 // The activation event has no current egui pass number.
                 // Visible and minimized windows still need a native redraw.
+                self.paint = SoftwarePaint::default();
                 window.request_redraw();
                 if let Some(ctx) = self.surface.context.borrow().as_ref() {
                     ctx.request_repaint();
@@ -670,6 +693,92 @@ impl Windows {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_first_follow_up_after_restore_combines_the_focus_burst() {
+        let start = Instant::now();
+        let mut paint = SoftwarePaint::exposure(&WindowEvent::Occluded(false));
+        assert!(!paint.defer(start));
+        paint.completed(start + Duration::from_millis(3));
+        assert_eq!(
+            paint.schedule(start, ControlFlow::Wait),
+            (ControlFlow::Wait, false)
+        );
+        let due = start + Duration::from_millis(100);
+        for ms in [1, 34, 69, 99] {
+            let at = start + Duration::from_millis(ms);
+            assert!(paint.defer(at));
+            assert_eq!(
+                paint.schedule(at, ControlFlow::Wait),
+                (ControlFlow::WaitUntil(due), false)
+            );
+        }
+        assert_eq!(
+            paint.schedule(due, ControlFlow::Wait),
+            (ControlFlow::Wait, true)
+        );
+        assert!(!paint.defer(due));
+        assert!(paint.defer(due));
+        let next = due + Duration::from_secs(1) / 30;
+        assert_eq!(
+            paint.schedule(due, ControlFlow::Wait),
+            (ControlFlow::WaitUntil(next), false)
+        );
+    }
+
+    #[test]
+    fn a_restore_never_delays_typing_resize_or_close() {
+        let start = Instant::now();
+        for event in [
+            WindowEvent::Ime(winit::event::Ime::Enabled),
+            WindowEvent::Resized(winit::dpi::PhysicalSize::new(900, 600)),
+            WindowEvent::CloseRequested,
+        ] {
+            let mut paint = SoftwarePaint::exposure(&WindowEvent::Occluded(false));
+            assert!(!paint.defer(start));
+            assert!(paint.defer(start));
+            assert_eq!(
+                paint.interrupt(&event),
+                !matches!(event, WindowEvent::CloseRequested)
+            );
+            assert_eq!(
+                paint.schedule(start, ControlFlow::Wait),
+                (ControlFlow::Wait, false)
+            );
+            assert!(!paint.defer(start));
+            assert!(!paint.defer(start + Duration::from_millis(34)));
+        }
+        let mut hidden = SoftwarePaint::exposure(&WindowEvent::Occluded(true));
+        assert!(!hidden.defer(start));
+        assert!(!hidden.defer(start + Duration::from_millis(34)));
+    }
+
+    #[test]
+    fn input_before_first_paint_cancels_the_restore_interval() {
+        let start = Instant::now();
+        let mut paint = SoftwarePaint::exposure(&WindowEvent::Occluded(false));
+        assert!(!paint.interrupt(&WindowEvent::Ime(winit::event::Ime::Enabled)));
+        assert!(!paint.defer(start));
+        assert!(!paint.defer(start + Duration::from_millis(34)));
+    }
+
+    #[test]
+    fn a_second_hide_discards_the_restore_deadline() {
+        let mut exposure = TrayExposure::default();
+        exposure.observe(Some(true));
+        exposure.observe(Some(false));
+        let now = Instant::now();
+        let mut paint = SoftwarePaint::exposure(&exposure.observe(Some(true)).unwrap());
+        assert!(!paint.defer(now));
+        assert!(paint.defer(now));
+        paint = SoftwarePaint::exposure(&exposure.observe(Some(false)).unwrap());
+        assert_eq!(
+            paint.schedule(now, ControlFlow::Wait),
+            (ControlFlow::Wait, false)
+        );
+        paint = SoftwarePaint::exposure(&exposure.observe(Some(true)).unwrap());
+        assert!(!paint.defer(now));
+    }
 
     #[test]
     fn a_slow_software_paint_leaves_time_for_messages_without_arming_an_idle_timer() {

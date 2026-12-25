@@ -1,5 +1,27 @@
 # Project Status
 
+## Windows software redraws after reopening
+
+The [timing diagnostic](rust/local-fb94533f.md#window-timing-diagnostic)
+at `fb94533f` found 12 Close requests that overlapped follow-up
+paints. The [Windows event handler](../rust/desktop/src/graphics.rs)
+now draws immediately after restoring the editor and combines the
+first follow-up requests for up to 100 ms on a software adapter.
+It then resumes the usual 30 Hz pacing. Typing, IME, clicks, resizing,
+accessibility actions and another Open can interrupt the wait. Close
+cancels it. A hover or background update may wait for that first
+interval. Independent review found no blocking issue.
+
+Formatting, Linux and Windows x64 desktop Clippy and 142 distinct
+Linux desktop tests passed, including the private D-Bus case.
+Repeat the unchanged resource comparison on the new ordinary
+package and check reactivation, tray fallback and device recovery.
+
+The [33 reviewed commits](https://github.com/VoltKraft/immich-folder-watch/compare/089b679d...3f704e5f)
+reached `rewrite/rust` and [draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
+All 41 local workflow guard tests passed. Four private VM jobs
+skipped as expected. Check CI and CodeQL on that revision separately.
+
 ## Windows idle Open at fb94533f
 
 The [ordinary x64 package](rust/local-fb94533f.md) passed ten of
