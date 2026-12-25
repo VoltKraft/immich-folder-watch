@@ -608,3 +608,35 @@ The reader checked 24 historical files from `d20952e9` and refused
 eleven invalid controls. Repeat both launches and the system runtime
 observations in a fresh guest. A desktop snapshot cannot supply this
 check.
+
+## Windows desktop inputs
+
+The [22-case preflight](../../tools/rust-qa/windows-local/desktop-connection/README.md#additional-offline-and-immich-tests-from-a-cold-snapshot)
+checked the x64 ZIP and receipt, earlier controls, in-place handover
+inputs, synthetic video and local Immich images. The two diagnostic
+builds produced identical executables and identical compiler receipts.
+The comparison checked 162 units, 39 unchanged native objects and
+43,464 archive entries. The diagnostic has three additional imports.
+Use it only for the separate device recovery test.
+
+The Linux host ran 85 tests including a PowerShell parse and mixed
+revision refusals. The two additional native snapshot tests passed
+on temporary Btrfs files. They checked independent copies, changed
+parent refusal and cleanup. No guest ran in the preflight or these
+tests.
+
+The first version of the updated reader rejected the original
+[`089b679d` sign-out](local-089b679d.md#windows-desktop-restores).
+Its three package lists changed when the new pair was added. The
+reader now accepts the earlier set together only for its original
+revision and archive. The saved DVD inventory and original COM1 report
+both passed replay. Mixed sets and reuse with `1e7ddbf0` failed as
+required. This check covers one child of the earlier batch.
+
+| Input | SHA-256 |
+| --- | --- |
+| Ordinary compiler receipt | `6da38bfcf5d4d999c41bf842f41f11be5ab89549f2eaa7bde686b8fd8bab5cd3` |
+| Diagnostic program | `dfa8c57a096e051c39304fb72df955fc9430e43cdbaf7627ecced1dac12851ee` |
+| Diagnostic compiler receipt | `4a0bca87f07fc4c9ac656cbf62ec515846e088a9a38f0d80dad9540b2b6c5dbe` |
+| Diagnostic builder | `690df1c6f5031a4954f681001a8dcab7846271d109e30fa61904bc97bdb1b87a` |
+| Two-build comparison | `7d6b2eaf02c0cc4b34c2cbf4601d6c2ea3716617e117003ed6f13d9a08be70d2` |

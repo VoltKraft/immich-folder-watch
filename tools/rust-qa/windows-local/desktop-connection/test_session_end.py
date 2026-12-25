@@ -109,12 +109,26 @@ class SessionEnd(unittest.TestCase):
                 with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'Changed session observer'):
                     trial.verify(dict(inputs, files={**archived, name: other[name]}), desktop, report)
         for revision in (candidate.CLOSE_EDIT, candidate.NTFS_EDIT, candidate.WAL_EDIT,
-                         candidate.SEPARATION_EDIT, candidate.HANDOFF_EDIT):
+                         candidate.SEPARATION_EDIT, candidate.HANDOFF_EDIT,
+                         candidate.PUBLICATION_EDIT):
             inputs, desktop, report = example(revision)
             trial.verify(inputs, desktop, report)
             for sources in (trial.PARENT_SOURCES, trial.BATCH_SOURCES):
                 with self.assertRaisesRegex(ValueError, 'Changed session observer'):
                     trial.verify(dict(inputs, files={**inputs['files'], **sources}), desktop, report)
+
+    def test_handoff_console_requires_the_whole_original_disc(self):
+        inputs, desktop, report = example(candidate.HANDOFF_EDIT)
+        archived = {**inputs['files'], **trial.HANDOFF_SOURCES}
+        trial.verify(dict(inputs, files=archived), desktop, report)
+        for name in trial.HANDOFF_SOURCES:
+            for other in (inputs['files'], trial.BATCH_SOURCES, trial.PARENT_SOURCES):
+                with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'Changed session observer'):
+                    trial.verify(dict(inputs, files={**archived, name: other[name]}), desktop, report)
+        for revision in set(trial.REVISIONS) - {candidate.HANDOFF_EDIT}:
+            inputs, desktop, report = example(revision)
+            with self.subTest(revision=revision), self.assertRaisesRegex(ValueError, 'Changed session observer'):
+                trial.verify(dict(inputs, files={**inputs['files'], **trial.HANDOFF_SOURCES}), desktop, report)
 
     def test_both_logins_must_use_the_same_reviewed_pair(self):
         source = (trial.HERE/'session_end.ps1').read_text('ascii')
@@ -132,6 +146,11 @@ class SessionEnd(unittest.TestCase):
         self.assertIn(candidate.WAL_EDIT, pins)
         self.assertIn(candidate.SEPARATION_EDIT, pins)
         self.assertIn(candidate.HANDOFF_EDIT, pins)
+        self.assertIn(candidate.PUBLICATION_EDIT, pins)
+        for name in candidate.PUBLICATION_PAIR:
+            with self.subTest(mixed_publication=name), self.assertRaises(ValueError):
+                trial.check_package(candidate.PUBLICATION_EDIT, candidate.PUBLICATION_PACKAGE,
+                                    {**candidate.PUBLICATION_PAIR, name: candidate.HANDOFF_PAIR[name]})
         for name in candidate.HANDOFF_PAIR:
             with self.subTest(mixed_handoff=name), self.assertRaises(ValueError):
                 trial.check_package(candidate.HANDOFF_EDIT, candidate.HANDOFF_PACKAGE,

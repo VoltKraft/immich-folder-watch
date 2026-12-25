@@ -39,7 +39,7 @@ class SnapshotExtra(unittest.TestCase):
                           current.STOP_CONTROL, current.STOP_FIX, current.REVISION, current.LOCAL_RECOVERY,
                           current.QUEUED_EDIT, current.COMMIT_EDIT, current.MAPPING_EDIT, current.INCOMPLETE_EDIT,
                           current.BATCH_EDIT, current.PARENT_EDIT, current.CLOSE_EDIT, current.NTFS_EDIT,
-                          current.WAL_EDIT, current.SEPARATION_EDIT, current.HANDOFF_EDIT})
+                          current.WAL_EDIT, current.SEPARATION_EDIT, current.HANDOFF_EDIT, current.PUBLICATION_EDIT})
         for trial in batch.EXTRA_OBSERVERS:
             observer = install.product_observer(trial)
             check = observer['check_package']
@@ -157,7 +157,7 @@ class SnapshotExtra(unittest.TestCase):
                                  (current.INCOMPLETE_EDIT, 'INCOMPLETE'), (current.BATCH_EDIT, 'BATCH'),
                                  (current.PARENT_EDIT, 'PARENT'), (current.CLOSE_EDIT, 'CLOSE'),
                                  (current.NTFS_EDIT, 'NTFS'), (current.WAL_EDIT, 'WAL'),
-                                 (current.SEPARATION_EDIT, 'SEPARATION'), (current.HANDOFF_EDIT, 'HANDOFF')):
+                                 (current.SEPARATION_EDIT, 'SEPARATION'), (current.HANDOFF_EDIT, 'HANDOFF'), (current.PUBLICATION_EDIT, 'PUBLICATION')):
             with self.subTest(revision=revision):
                 self.check_local_diagnostic(revision, prefix)
 

@@ -31,6 +31,7 @@ CONTROLS = {
 }
 PRESEAL = ('build-language', 'offline-connection')
 DEVICE_COMPILERS = {
+    candidate_pair.PUBLICATION_EDIT: device_recovery.PUBLICATION_RECEIPT,
     candidate_pair.HANDOFF_EDIT: device_recovery.HANDOFF_RECEIPT,
     candidate_pair.SEPARATION_EDIT: device_recovery.SEPARATION_RECEIPT,
     candidate_pair.WAL_EDIT: device_recovery.WAL_RECEIPT,

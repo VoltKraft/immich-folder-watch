@@ -296,6 +296,12 @@ class ExtraSnapshots(unittest.TestCase):
         with patch.object(install.bootstrap, 'ISO_SHA', replay.digest(self.package)):
             self.check_in_place_media_and_replay()
 
+    def test_download_publication_media_and_replay(self):
+        self.assertEqual(ntfs.PUBLICATION_EDIT, batch.candidate_pair.PUBLICATION_EDIT)
+        self.pin, self.hashes = archive(self.package, self.receipt, ntfs.PUBLICATION_EDIT)
+        with patch.object(install.bootstrap, 'ISO_SHA', replay.digest(self.package)):
+            self.check_in_place_media_and_replay()
+
     def test_interrupted_handoff_media_and_replay(self):
         self.assertEqual(ntfs.HANDOFF_EDIT, batch.candidate_pair.HANDOFF_EDIT)
         self.pin, self.hashes = archive(self.package, self.receipt, ntfs.HANDOFF_EDIT)
@@ -458,7 +464,7 @@ class ExtraSnapshots(unittest.TestCase):
             inputs = self.prepare(ntfs.MODE, (kit, receipt))
         self.check_ntfs_result(inputs)
         parent = self.pin['revision'] in (ntfs.PARENT_EDIT, ntfs.CLOSE_EDIT, ntfs.NTFS_EDIT,
-                                          ntfs.WAL_EDIT, ntfs.SEPARATION_EDIT, ntfs.HANDOFF_EDIT)
+                                          ntfs.WAL_EDIT, ntfs.SEPARATION_EDIT, ntfs.HANDOFF_EDIT, ntfs.PUBLICATION_EDIT)
         overlap = parent or self.pin['revision'] == ntfs.BATCH_EDIT
         owner = overlap or self.pin['revision'] == ntfs.INCOMPLETE_EDIT
         mapping = owner or self.pin['revision'] == ntfs.MAPPING_EDIT
@@ -537,7 +543,7 @@ class ExtraSnapshots(unittest.TestCase):
         desktop = dict(fs='NTFS', label='IFWDesktop', user='ifw-ui', administrator=False, session=1,
                        explorer=1, preparationMediumAbsent=True, logonCleanup=True)
         overlap = self.pin['revision'] in (ntfs.BATCH_EDIT, ntfs.PARENT_EDIT, ntfs.CLOSE_EDIT, ntfs.NTFS_EDIT,
-                                           ntfs.WAL_EDIT, ntfs.SEPARATION_EDIT, ntfs.HANDOFF_EDIT)
+                                           ntfs.WAL_EDIT, ntfs.SEPARATION_EDIT, ntfs.HANDOFF_EDIT, ntfs.PUBLICATION_EDIT)
         if overlap or self.pin['revision'] in (ntfs.QUEUED_EDIT, ntfs.COMMIT_EDIT, ntfs.MAPPING_EDIT, ntfs.INCOMPLETE_EDIT):
             with self.assertRaisesRegex(ValueError, 'queued uploadNew'):
                 install.validate_result(inputs, desktop, report)
