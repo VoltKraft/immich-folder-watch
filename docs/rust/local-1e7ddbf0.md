@@ -640,3 +640,18 @@ required. This check covers one child of the earlier batch.
 | Diagnostic compiler receipt | `4a0bca87f07fc4c9ac656cbf62ec515846e088a9a38f0d80dad9540b2b6c5dbe` |
 | Diagnostic builder | `690df1c6f5031a4954f681001a8dcab7846271d109e30fa61904bc97bdb1b87a` |
 | Two-build comparison | `7d6b2eaf02c0cc4b34c2cbf4601d6c2ea3716617e117003ed6f13d9a08be70d2` |
+
+### Screen reader input
+
+The original batch preflight could pass without the NVDA file in the
+observer checkout. The new [check](../../tools/rust-qa/windows-local/desktop-connection/snapshot_batch.py)
+runs only when the screen reader is selected. Its regression test
+failed before the change and passed afterwards. The existing staging
+and guest checks remain in place. The host rerun passed 86 tests.
+The two native disk tests ran separately as described above.
+
+The staged ten-file inventory matched, including the 69,896,584-byte
+NVDA 2026.3.1 file with SHA-256
+`6f80a5b0ca720a7d0d314b5be212f37388bbe81a1107ac3298c1821a1cd3f052`.
+Keep the input out of Git and check it in the observer checkout used
+for replay. No native speech result follows from this comparison.

@@ -357,11 +357,17 @@ For each archived revision keep `windows-x64/immich-folder-watch-windows-x64.zip
 and `checks/windows-package.json` under `artifacts/rust/prototype/<revision>`.
 Preflight checks the revision, ZIP, repeat hash, worker and revision
 marker of each selected control before provisioning the guest.
+For `screen-reader`, keep the [pinned NVDA input](../../prototype/shipping-handover/windows/screen-reader.md)
+under `artifacts/rust/windows-reader/input` in the checkout running
+the observer. The batch checks the file before provisioning and
+again when staging the reader. The `--controls` path selects earlier
+products and does not change the reader input directory.
 
 | Trial | Extra input |
 | --- | --- |
 | `clock-notifications` | `8fb49b5` |
 | `device-recovery` | Separate diagnostic pair and compiler receipt above |
+| `screen-reader` | Verified portable NVDA input in the observer checkout |
 | `offline-membership` | `76d04ef` |
 | `membership-interruption` | `5ec834d` |
 | `log-target` | `1e88621` |

@@ -28,7 +28,9 @@ and [eight history comparisons](rust/local-1e7ddbf0.md#diverging-upload-historie
 passed. The [NTFS inputs](rust/local-1e7ddbf0.md#windows-ntfs-inputs)
 and [fresh Windows desktop inputs](rust/local-1e7ddbf0.md#fresh-windows-desktop-inputs)
 are ready. The [22 Windows cases](rust/local-1e7ddbf0.md#windows-desktop-inputs)
-passed preflight. Complete the x64 desktop suites, writable handovers
+passed the initial preflight. The [earlier run](rust/local-089b679d.md#interrupted-batch)
+stopped after eleven results. The [new NVDA check](rust/local-1e7ddbf0.md#screen-reader-input)
+now runs before provisioning. Complete the x64 desktop suites, writable handovers
 and Windows reconstruction. Both MSI builds, rights review, hosted
 checks, CodeQL findings and independent reviews remain open.
 No release candidate yet.

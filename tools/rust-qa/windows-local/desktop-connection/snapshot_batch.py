@@ -296,6 +296,9 @@ def observe_copy(args, trial, snapshot, base, requested, *, prepare=prepare_offl
 
 def check_offline(args, trials):
     check_trials(trials, args.controls, getattr(args, 'ntfs_inputs', None))
+    if 'screen-reader' in trials:
+        reader = install.product_observer('screen-reader')
+        reader['check_installer'](reader['ROOT']/'artifacts/rust/windows-reader/input'/reader['ASSET'])
     if any(t in (*STANDARD_OBSERVERS, CONSUMER) for t in trials):
         pin = package_pin(args.package, args.receipt)
         entries = json.loads(args.receipt.read_bytes())['entries']

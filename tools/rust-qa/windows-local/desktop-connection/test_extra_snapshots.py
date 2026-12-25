@@ -185,6 +185,23 @@ class ExtraSnapshots(unittest.TestCase):
         replay.extra_inventory(inputs, {}, self.pin, self.hashes, ntfs_inputs)
         return inputs
 
+    def test_screen_reader_input_is_checked_before_provisioning(self):
+        args = SimpleNamespace(controls=self.root/'controls')
+        reader = dict(install.product_observer('screen-reader'), ROOT=self.root)
+        installer = self.root/'artifacts/rust/windows-reader/input'/reader['ASSET']
+        with patch.object(install, 'product_observer', return_value=reader):
+            batch.check_offline(args, ['build-language'])
+            with self.assertRaisesRegex(ValueError, 'pinned portable NVDA'):
+                batch.check_offline(args, ['screen-reader'])
+            installer.parent.mkdir(parents=True)
+            installer.write_bytes(b'wrong media')
+            with self.assertRaisesRegex(ValueError, 'pinned portable NVDA'):
+                batch.check_offline(args, ['screen-reader'])
+            checked = []
+            reader['check_installer'] = checked.append
+            batch.check_offline(args, ['build-language', 'screen-reader'])
+            self.assertEqual(checked, [installer])
+
     def test_selected_worker_controls_are_checked_before_provisioning(self):
         args = SimpleNamespace(controls=self.root)
         for trial, (argument, selection) in batch.CONTROLS.items():

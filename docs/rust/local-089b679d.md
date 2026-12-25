@@ -816,3 +816,19 @@ starts and stops in total, including the original. The separate Quit
 with a saved check pending had one start, one stop, no mapping and
 no upload. The original verified COM1 record has SHA-256
 `350747ce6044a889567ef45667cb142cab7f0c3f2c7b55dcf7ae088a88bc820f`.
+
+### Interrupted batch
+
+The eleventh child reopened the saved event log target. Both the
+initial settings and the original backup matched. The reopened YAML
+matched the changed file. The verified COM1 SHA-256 was
+`042564582ab0e22673ac9dd975f22b99797a45e35157a57701ce02b1bd1a3137`.
+
+The batch stopped while preparing child 12. The observer checkout
+lacked the portable NVDA input. No reader ran. The first eleven
+children each had a matching native result, accepted UI report,
+acknowledged shutdown and completed cleanup. The parent recorded
+failure and scratch removal. Keep those eleven results as individual
+controls. They do not establish a batch pass. Use the corrected
+[preflight](local-1e7ddbf0.md#screen-reader-input) before starting
+the complete selection on the new product.
