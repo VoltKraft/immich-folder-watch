@@ -108,3 +108,71 @@ Combining the startup and shutdown flags failed with exit 2 as expected.
 | Earlier failure | `df091f33201b7797db89acd5ac4d91290594be6ae91436e72677d490c3614d5c` |
 | Two fresh startups | `f3089291b384cbe82e045dc7f3b94368211f85014a6850d68771fb2abb25a9e2` |
 | Checksums | `594caadff8704fecf1459d8b8d643df803421055ed0a6eb37e9db22574ff4a75` |
+
+## Linux x64 package
+
+The Flatpak build receipt identifies the [original TAR](#linux-x64-worker)
+and the two compiled executables. All 20 native input hashes matched.
+The first readback checked the 486 source files, five font matches,
+the notice ZIP and its SPDX document. The installation tests below
+are separate from this check.
+
+| Private record | SHA-256 |
+| --- | --- |
+| Flatpak | `fffe638f8319119c3559cbbd78a5cc1cdf2ac0b04f9c33cf2157eb34964e5faf` |
+| Build receipt | `e8e9f0e226cddcb8226bc686e7c361250bcaf9d345b3574fa752841d4c00deae` |
+| OSTree commit | `165252664ca1c80fcb99f8f404d53d8ac1133c9bc759f55f996bcd44a12bd8ab` |
+| Notice ZIP | `01e8bf8ac88711c4fd0f51fa064e2b50822ea95aa8e6ddab49ccdfc960fc3b12` |
+| SPDX document | `6fc3d461f33cc9892635bfe665059d7debfd8d0e8c05f2e86414e9428465dbbe` |
+| Audit | `118e3b2160794e58f0479c8f71e27a386b506cf57e7bcad1154645020f8418fe` |
+| Native inputs | `19f1019c4cc132110a2a0284f91c6c74b1b77aa6ac6b6b83950dcf4c09f71cf1` |
+
+### GNOME tray and menu
+
+The tray refused a restart with the original SQLite companions
+missing. One watcher started and stopped. The photo uploaded once.
+After restoring the originals the next scan found one unchanged file.
+
+GNOME Shell 51.2 registered the export watch and updated its application
+grid in the same process. The [live menu trial](../../tools/rust-qa/prototype/flatpak/README.md#open-the-installed-app-from-the-gnome-grid-and-repair-it)
+activated the installed app before and after repair. In each session
+a second activation retained the same editor and worker. The peer
+accepted one transfer. The app disappeared on removal and its profile
+survived. The test invoked the mapped icon's action. It covered neither
+a physical click nor a display manager login.
+
+| Private record | SHA-256 |
+| --- | --- |
+| Tray result | `a39374f3fb19bdb8802609dd5bf9898b80e2b577b5cfe849130f5d0a52888dce` |
+| Tray readback | `1c97b7e8d1640a649538e3fcf58e663737eb9b61702e2425e21f7c1d33673bc7` |
+| Menu inputs | `c0cf755f47faf840b36c6adf2a3d893adad2e81b43a8f0e5cb723c36a07fb6f3` |
+| Menu result | `85a022ef7012d3c4ed02ef94f4af70e36b1d71b4527e5fb47a48657d8c6261ad` |
+| Menu readback | `1377e2533c7aaa6e1b7e394d9f98d7e52851633e12e834c4053a2d21f1a214e5` |
+
+### Fedora guest preparation
+
+The [menu preflight](../../tools/rust-qa/prototype/flatpak/menu-guest/README.md#private-x64-packages)
+bound the 15 drivers and live inputs to the new build. The signed
+Fedora Cloud base verified. All 46,067 filesystem entries in
+`media-09` matched. The two [login preflights](../../tools/rust-qa/prototype/flatpak/login-guest/README.md#private-x64-packages)
+checked the Workstation image, boot files and runtime exports.
+Both selected a 2,048 MiB store. The ordinary and interrupted
+upload projections were 6,001,968,116 and 6,002,098,829 bytes.
+All three preflights report `verified: false`. They establish
+preparation only.
+
+The first package test required its missing private login directory.
+The separate checkout also lacked the reference archives. Supplying
+the original archives read-only still left no working directory for
+the signature check and six additional historical packages were missing.
+With temporary storage and all six extra archives mounted read-only
+at their original paths, 32 menu, 39 login and 22 logout tests passed.
+
+| Private record | SHA-256 |
+| --- | --- |
+| Menu inputs list | `4522e07d64be2e0e56a9ee1526aa38e87085fec2b88b728efbf039b67da93506` |
+| Menu preparation | `52b6f3c9a3005162361944d7e43f4f61172ab0281ee003f9f8690c7e59f566a9` |
+| Login inputs list | `9dac4a7131aa1a1ec73bf2d660c016c930523fa1232dbbd0b4365a93396868c4` |
+| Login preparation | `2498a0ee06498609c6259471f428e5a9743007bbfa013fb1b95ae46f93a245d7` |
+| Logout inputs list | `0202b8b9ccd42fcb2cdcd156b42dca6f81e2fe21faac8859596c4458b08830b3` |
+| Logout preparation | `d24d37dfad19392652c3bc34d3688396a14ef7ae36fd117f20d004f2b633ba52` |

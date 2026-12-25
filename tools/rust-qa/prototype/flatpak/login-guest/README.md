@@ -1,6 +1,6 @@
 # Fedora Workstation login check
 
-Use the [private x64 package at `089b679d`](#private-x64-packages)
+Use the [private x64 package at `1e7ddbf0`](#private-x64-packages)
 for the local login and upload shutdown checks. Retain the
 [`e2845a6c` procedure](../../../../../docs/rust/candidate-checks.md#gnome-at-e2845a6c)
 for that package.
@@ -117,8 +117,9 @@ unreviewed packages or a different runtime.
 
 ### Private x64 packages
 
-Use [089b679d](../../../../../docs/rust/local-089b679d.md#linux-x64-package) for the current checks.
-Keep [04b07ae3](../../../../../docs/rust/local-04b07ae3.md#linux-x64-package),
+Use [1e7ddbf0](../../../../../docs/rust/local-1e7ddbf0.md#linux-x64-package) for the current checks.
+Keep [089b679d](../../../../../docs/rust/local-089b679d.md#linux-x64-package),
+[04b07ae3](../../../../../docs/rust/local-04b07ae3.md#linux-x64-package),
 [45924d7e](../../../../../docs/rust/local-45924d7e.md#fedora-login-inputs),
 [d20952e9](../../../../../docs/rust/local-d20952e9.md),
 [44fb4fa4](../../../../../docs/rust/local-44fb4fa4.md),
@@ -145,7 +146,7 @@ qa=tools/rust-qa/prototype/flatpak/login-guest
 rev=00ef48f4fca976135323ff8f360a69aab3244cb1
 original="artifacts/rust/prototype/$rev/local-1214/checks/login-guest-prepare-01"
 out="$IFW_LOGIN_PACKAGE_ROOT/checks/login-guest-prepare-01"
-candidate=089b679d0bf7d2ad8dd049741880dc111fb9be71
+candidate=1e7ddbf0afe509286597cd4ccfcfa2b820c5948f
 mkdir -m 700 "$out" "$out/bundles" &&
   cp --reflink=auto "$original/Fedora-Workstation-Live-45-1.4.x86_64.iso" \
     "$original/Fedora-Workstation-45-1.4-x86_64-CHECKSUM" "$out/" &&
@@ -159,7 +160,7 @@ env HOME="$out" TMPDIR="$out" python3 -IB "$qa/launch.py" --revision "$candidate
 
 Check the regenerated `runtime-receipt.json` against the pinned
 SHA-256 `4c749c8ccb76b941edf1a6ca440be45e0fa87eee83556b611a44b7bc12cedfbb`.
-Inspect `preflight-089b679d-01` and `preflight-logout-upload-089b679d-01`
+Inspect `preflight-1e7ddbf0-01` and `preflight-logout-upload-1e7ddbf0-01`
 for a fresh run. The earlier pair at `45924d7e` used attempt 02. Use the selected
 revision prefix for each earlier control.
 Both must have the same application, signed runtimes and original

@@ -7,8 +7,10 @@ both repeated startup interruptions and all four download publication
 cases. The 19 shutdown and ten export cases matched the debug results.
 The [matrix](rust/acceptance.md#package-checks-at-1e7ddbf0) separates
 the [earlier Windows controls](rust/local-089b679d.md#windows-desktop-restores)
-from this private build. Verify both architectures and repeat the native
-x64 checks. The MSI builds, rights review, hosted checks, CodeQL findings
+from this private build. The [Flatpak and GNOME menu](rust/local-1e7ddbf0.md#linux-x64-package)
+passed their first checks. The [Fedora inputs](rust/local-1e7ddbf0.md#fedora-guest-preparation)
+are ready for login and interrupted upload tests. Finish the x64
+desktop suites and verify the experimental ARM64 builds. The MSI builds, rights review, hosted checks, CodeQL findings
 and independent reviews remain open. No release candidate yet.
 
 ## Two Linux fixes after 089b679d

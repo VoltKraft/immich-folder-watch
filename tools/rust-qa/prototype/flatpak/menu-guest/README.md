@@ -240,8 +240,11 @@ python3 -IB "$qa/run.py" --fedora-cloud --medium "$medium" --media-sha256 "$medi
 
 ### Private x64 packages
 
-For the [089b679d preflight](../../../../../docs/rust/local-089b679d.md#gnome-tray-and-menu)
-use the command below. Verify the 15 drivers at the product revision.
+For [1e7ddbf0](../../../../../docs/rust/local-1e7ddbf0.md#gnome-tray-and-menu)
+use the command below. Verify all 15 drivers and the live menu inputs.
+The [089b679d preflight](../../../../../docs/rust/local-089b679d.md#gnome-tray-and-menu)
+used its own package and drivers.
+
 The host refreshed the application grid in the same GNOME Shell.
 Keep the separate guest preflight distinct from a guest login.
 
@@ -301,7 +304,7 @@ number. Keep the same environment and arguments for the separate
 umask 077
 export IFW_MENU_PACKAGE_ROOT="${IFW_MENU_PACKAGE_ROOT:?}"
 qa=tools/rust-qa/prototype/flatpak/menu-guest
-revision=089b679d0bf7d2ad8dd049741880dc111fb9be71
+revision=1e7ddbf0afe509286597cd4ccfcfa2b820c5948f
 medium=media-09
 media_sha256=d7ce72b841b99d1ded35d637d93f712e226b29144499de0b8cea6a964796e0cc
 python3 -IB "$qa/run.py" --fedora-cloud --medium "$medium" --media-sha256 "$media_sha256" \

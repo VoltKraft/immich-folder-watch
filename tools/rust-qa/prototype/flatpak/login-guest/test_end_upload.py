@@ -59,7 +59,7 @@ class Archive(unittest.TestCase):
                          sources.LOCAL_REVISION, sources.RECOVERY_REVISION, sources.MAPPING_REVISION,
                          sources.BUSY_REVISION, sources.INCOMPLETE_REVISION, sources.BATCH_REVISION,
                          sources.PROFILE_REVISION, sources.WAL_REVISION, sources.SEPARATION_REVISION,
-                         sources.HANDOFF_REVISION):
+                         sources.HANDOFF_REVISION, sources.PUBLICATION_REVISION):
             with self.subTest(revision=revision):
                 events, report = sample()
                 report["revision"] = revision
