@@ -429,6 +429,141 @@ fn empty_wal_and_zero_index_headers_still_require_inspection() {
     }
 }
 
+#[cfg(target_os = "linux")]
+fn replaced_sidecar_on_close(name: &str, seal: bool, identical: bool) {
+    use std::io::Read;
+
+    let p = Profile::new();
+    let worker = running_wal(&p, SourceJournal::QuiescentWal);
+    worker
+        .handle()
+        .try_record_successful_sync(ACCOUNT.into(), UtcTicks::parse_sql(NEW_CLOCK).unwrap())
+        .unwrap()
+        .wait()
+        .unwrap();
+    let drained = worker.quiesce().unwrap();
+    let source = p.profile().join(name);
+    let held = p.0.join("original");
+    // Keep this descriptor open until SQLite closes to preserve POSIX locks.
+    let mut probe = fs::File::open(&source).unwrap();
+    let mut original = Vec::new();
+    probe.read_to_end(&mut original).unwrap();
+    assert!(index_lock_held(&p));
+    fs::rename(&source, &held).unwrap();
+    let replacement: &[u8] = if identical {
+        &original
+    } else {
+        b"unrelated file"
+    };
+    fs::write(&source, replacement).unwrap();
+    let result = if seal {
+        drained.final_checkpoint(17).map(|_| ())
+    } else {
+        drained.close_private()
+    };
+    assert_eq!(
+        result,
+        Err(CheckpointError::Close(BackupError::UnsafeJournal)),
+        "{name}, replacement present: {}",
+        source.exists()
+    );
+    drop(probe);
+    assert_eq!(fs::read(&source).unwrap(), replacement);
+    assert_eq!(fs::read(&held).unwrap(), original);
+    assert_eq!(fs::read_dir(p.backups()).unwrap().count(), 1);
+    fs::rename(&source, p.0.join("replacement")).unwrap();
+    fs::rename(&held, &source).unwrap();
+    assert_eq!(p.copy_state("restored", true).clock, NEW_CLOCK);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn terminal_checkpoint_preserves_a_replaced_wal() {
+    for seal in [true, false] {
+        for identical in [true, false] {
+            replaced_sidecar_on_close(SIBLINGS[2], seal, identical);
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn terminal_checkpoint_preserves_a_replaced_shm() {
+    for seal in [true, false] {
+        for identical in [true, false] {
+            replaced_sidecar_on_close(SIBLINGS[3], seal, identical);
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn settings_handoffs_require_the_original_wal_pair() {
+    use ifw_persistence::initialization::ContinueError;
+
+    for publish in [true, false] {
+        let p = Profile::new();
+        let lease = PrivateProfileWriter::acquire(&p.profile()).unwrap();
+        let (original, decoded) =
+            ActiveConfigFile::open(lease.directory(), LegacyTextProfile::IcuUnicode15_1).unwrap();
+        let mut edit = decoded.into_editable().unwrap();
+        edit.set_retry_max_attempts(12);
+        let save = edit.prepare_save().unwrap();
+        let (_, writer) = lease
+            .initialize_storage(
+                &original,
+                SourceJournal::QuiescentWal,
+                &p.backups(),
+                16,
+                PROFILE_ID,
+            )
+            .unwrap();
+        let mut drained = writer.start().unwrap().quiesce().unwrap();
+        let sealed = drained.backup(17).unwrap();
+        let applied = if publish {
+            drained
+                .prepare_settings_publication(&sealed, &save)
+                .unwrap();
+            Some(
+                drained
+                    .complete_settings_publication(17, save.proposed_sha256())
+                    .unwrap(),
+            )
+        } else {
+            drained.stage_settings(&sealed, &save).unwrap();
+            drained.begin_discard(17).unwrap();
+            None
+        };
+        let source = p.profile().join(SIBLINGS[3]);
+        let held = p.0.join("original");
+        fs::rename(&source, &held).unwrap();
+        fs::write(&source, b"unrelated file").unwrap();
+        let expected = CheckpointError::Close(BackupError::UnsafeJournal);
+        if let Some(applied) = applied {
+            assert_eq!(
+                drained.close_for_published_restart(&applied).err(),
+                Some(expected)
+            );
+        } else {
+            let failure = drained.continue_after_discard(17).err().unwrap();
+            assert_eq!(failure.cause, ContinueError::Verify(expected));
+            assert!(PrivateProfileWriter::acquire(&p.profile()).is_err());
+            fs::rename(&source, p.0.join("replacement")).unwrap();
+            fs::rename(&held, &source).unwrap();
+            let resumed = failure.drained.continue_after_discard(17).unwrap();
+            assert!(index_lock_held(&p));
+            resumed.quiesce().unwrap().final_checkpoint(18).unwrap();
+            assert_eq!(
+                SourceJournal::detect(&p.database()).unwrap(),
+                SourceJournal::QuiescentWal
+            );
+            continue;
+        }
+        assert_eq!(fs::read(&source).unwrap(), b"unrelated file");
+        assert!(held.exists());
+    }
+}
+
 #[test]
 fn terminal_checkpoint_closes_the_wal_before_a_cold_start() {
     let p = Profile::new();

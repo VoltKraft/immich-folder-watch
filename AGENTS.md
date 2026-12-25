@@ -1086,6 +1086,10 @@ upload and the saved log from that session.
   compare a [clean last WAL close](docs/rust/acceptance.md#opening-the-original-database-after-a-clean-wal-shutdown)
   with an account clock committed only in an existing WAL. For older schemas,
   compare both Rust starts and their backups with the shipping initializer, including the account clock after a metadata-only edit.
+  For [replaced WAL files](docs/rust/local-f685f996.md#replacement-during-shutdown-or-settings-restart),
+  test both names before close and both settings decisions on Linux.
+  Remove or copy the pair during the restart callback and check the last
+  sealed generation before allowing another startup.
   For [paired recovery](tools/rust-qa/storage/README.md#restoring-the-configuration-and-database-together),
   pass the digest of the independently validated YAML bytes to the initializer.
   Verify a subsequent save is refused before SQLite or backup reservation, then reopen the restored profile with both shipping readers.

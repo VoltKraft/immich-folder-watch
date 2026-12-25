@@ -18,6 +18,8 @@ The hosted downloads below are historical.
 
 ## Local packages at f685f996
 
+Exclude this revision after the [SQLite file replacement failures](local-f685f996.md#replacement-during-shutdown-or-settings-restart).
+
 The [local checks](local-f685f996.md) use revision
 `f685f996f37dac4c818e0c3bd62e5eeeccef16cd`. Both ARM64 targets
 are experimental. Keep the packages private. The Flatpak commits

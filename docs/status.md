@@ -1,12 +1,30 @@
 # Project Status
 
+## Resumed work on December 25, 2026
+
+Goal run `01a29e49-e29d-7f02-a13c-8636bebefb0d` resumed for
+[M-RUST-IMPLEMENTATION-20261114](project.md#m-rust-implementation-20261114)
+through RW-07. The [Linux shutdown and settings failures](rust/local-f685f996.md#replacement-during-shutdown-or-settings-restart)
+exclude `f685f996`. The corrective working tree passed formatting,
+Clippy, the offline workspace and desktop compile check, 612 workspace
+tests and 78 separate filesystem tests. The host account exhausted its
+inotify quota. Both filesystem harnesses ran in the pinned offline
+container under a separate UID. Four TLS tests require their own peer.
+
+Rebuild all four targets from the same corrected commit, then repeat
+the x64 checks. Keep the [additional controls](rust/local-f685f996.md#additional-historical-controls)
+with the old packages. Do not retry their interrupted MSI. Check the
+Microsoft prerequisites below before using those tools. The
+[Linux Digest findings](rust/acceptance.md#linux-digest-proxy-findings)
+remain open.
+
 ## Acceptance update on December 25, 2026
 
 The owner [deferred the Windows tooling migration](project.md#windows-tooling-after-the-first-rust-release)
 until after the first Rust build is published. The current build and
 installer workflow is unchanged.
 
-The goal remains paused. The owner [waived the external recipient test](project.md#external-recipient-test).
+During the pause the owner [waived the external recipient test](project.md#external-recipient-test).
 Keep the two x64 offline reconstructions and the independent technical
 reviews. Earlier requests for a separate test recipient are historical.
 

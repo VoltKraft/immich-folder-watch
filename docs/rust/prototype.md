@@ -787,6 +787,15 @@ of a WAL database on local NTFS. A transfer can succeed before the
 worker reports an error on shutdown. Check the process exit status
 as well as the transfer summary. The .NET export uses a separate copy.
 
+Keep the profile directory under exclusive control throughout a session,
+including SQLite's own close operation and any settings restart. The worker
+checks the identities of the database, WAL and shared index before the
+final checkpoint and again before SQLite can remove its files. The settings
+handoff also checks the original files before resuming or reopening.
+If a file disappears or changes identity, preserve the complete profile
+and its sealed backups for recovery. A main file separated from its WAL
+can appear to be a clean database while missing recent transfers.
+
 A private worker starting with a WAL database flushes the initial
 SQLite index before accepting work. An interruption can otherwise
 leave an incomplete shared index even with an empty WAL. The worker

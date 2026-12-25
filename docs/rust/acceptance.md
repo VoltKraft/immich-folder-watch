@@ -29,6 +29,11 @@ measurements, native guest trials and the release matrix remain open.
 
 ## Local checks at f685f996
 
+Retain this revision only as a control. The Linux
+[shutdown and settings failures](local-f685f996.md#replacement-during-shutdown-or-settings-restart)
+exclude it under RI-AC03 and RI-AC05. Repeat package and native checks
+on the corrected revision.
+
 The [Windows handle and WAL tests](local-f685f996.md#initial-wal-index-on-ntfs),
 two [lost responses](local-f685f996.md#windows-transfer-with-a-lost-response)
 and [both checkpoints](local-f685f996.md#windows-checkpoints) passed.

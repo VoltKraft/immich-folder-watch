@@ -53,15 +53,11 @@ pub struct Initialization {
 /// Dropping the writer closes the connection. The independent recovery receipt stays valid.
 pub struct InitializedWriter {
     connection: Connection,
-    wal_pair: Option<io::Result<[safe_fs::FileIdentity; 2]>>,
 }
 
 impl InitializedWriter {
     fn new(connection: Connection) -> Self {
-        Self {
-            connection,
-            wal_pair: None,
-        }
+        Self { connection }
     }
 
     /// Transfer the initialized connection directly to the bounded storage worker.
@@ -77,6 +73,8 @@ pub struct ProfileStorage<T> {
     // Drop the connection or join the worker before releasing the writer lock.
     storage: T,
     profile: ProfileOwnership,
+    // SQLite retains the same open files through start, drain and continuation.
+    wal_pair: Option<io::Result<WalPair>>,
     recovery: RecoveryDestination,
     config: AdmittedConfig,
     paused: Option<WorkerSession>,
@@ -115,6 +113,7 @@ impl<T> ProfileStorage<T> {
         Ok(ProfileStorage {
             storage: operation(self.storage)?,
             profile: self.profile,
+            wal_pair: self.wal_pair,
             recovery: self.recovery,
             config: self.config,
             paused: self.paused,
@@ -128,7 +127,7 @@ impl ProfileStorage<InitializedWriter> {
             ProfileOwnership::Leased(owner) => Some(owner.clone()),
             ProfileOwnership::External(_) => None,
         };
-        if let Some(pair) = &self.storage.wal_pair {
+        if let Some(pair) = &self.wal_pair {
             let pair = pair
                 .as_ref()
                 .map_err(|error| io::Error::from(error.kind()))?;
@@ -181,7 +180,9 @@ impl ProfileStorage<InitializedWriter> {
 const WAL_NAME: &str = "sync-state.db-wal";
 const SHM_NAME: &str = "sync-state.db-shm";
 
-fn wal_identity(directory: &safe_fs::Directory) -> io::Result<[safe_fs::FileIdentity; 2]> {
+type WalPair = [safe_fs::FileIdentity; 2];
+
+fn wal_identity(directory: &safe_fs::Directory) -> io::Result<WalPair> {
     Ok([
         directory.single_link_identity(WAL_NAME.as_ref())?,
         directory.single_link_identity(SHM_NAME.as_ref())?,
@@ -200,6 +201,7 @@ impl ProfileStorage<StorageWorker> {
             storage,
             paused: Some(paused),
             profile: self.profile,
+            wal_pair: self.wal_pair,
             config: self.config,
             recovery: self.recovery,
         })
@@ -247,6 +249,7 @@ impl<T> fmt::Debug for ContinueFailure<T> {
 /// the exact published edit remain pinned through creation of the replacement worker.
 pub struct PublishedProfileRestart {
     writer: std::sync::Arc<PrivateProfileWriter>,
+    wal_pair: Option<WalPair>,
     destination: RecoveryDestination,
     applied: recovery::AppliedSettings,
 }
@@ -288,9 +291,19 @@ impl PublishedProfileRestart {
                 RecoveryError::WrongGeneration,
             )));
         }
-        // The previous writer has closed under this same lease. An initial
-        // sidecar-free WAL can now have committed frames or be checkpointed
-        // again. Keep the journal family while selecting its current view.
+        // The startup callback runs after close. A missing pair here can hide
+        // commits even when the main database looks like a clean, stopped WAL.
+        self.destination
+            .check_database_identity(&self.writer)
+            .map_err(|e| before(InitializationFailure::Recovery(e)))?;
+        if self.wal_pair.is_some() != (journal != SourceJournal::Rollback)
+            || self
+                .wal_pair
+                .is_some_and(|pair| wal_identity(self.writer.directory()).ok() != Some(pair))
+        {
+            return Err(before(InitializationFailure::UnsafeJournal));
+        }
+        // A profile first opened without sidecars can now have committed frames.
         let journal = match journal {
             SourceJournal::Rollback => SourceJournal::Rollback,
             SourceJournal::Wal | SourceJournal::QuiescentWal => {
@@ -341,11 +354,13 @@ impl ProfileStorage<StorageShutdown> {
         if checked != *applied {
             return Err(CheckpointError::Recovery(RecoveryError::WrongGeneration));
         }
+        let wal_pair = self.check_private_database(owner)?;
         let writer = owner.clone();
         drop(self.storage);
         drop(self.paused);
         Ok(PublishedProfileRestart {
             writer,
+            wal_pair,
             destination: self.recovery,
             applied: checked,
         })
@@ -367,7 +382,8 @@ impl ProfileStorage<StorageShutdown> {
             self.recovery
                 .require_discarded(owner, &mut self.config, sequence)
                 .map_err(|error| ContinueError::Verify(CheckpointError::Recovery(error)))?;
-            owner.check_current().map_err(check)?;
+            self.check_private_database(owner)
+                .map_err(ContinueError::Verify)?;
             StorageWorker::reserve_thread().map_err(|error| ContinueError::Thread(error.kind()))
         };
         let waiting = match prepare() {
@@ -388,6 +404,7 @@ impl ProfileStorage<StorageShutdown> {
             storage: waiting.attach((self.storage, session)),
             paused: None,
             profile: self.profile,
+            wal_pair: self.wal_pair,
             config: self.config,
             recovery: self.recovery,
         })
@@ -438,6 +455,25 @@ impl ProfileStorage<StorageShutdown> {
         Ok(generation)
     }
 
+    fn check_private_database(
+        &self,
+        owner: &PrivateProfileWriter,
+    ) -> Result<Option<WalPair>, CheckpointError> {
+        owner.check_current().map_err(CheckpointError::Profile)?;
+        self.recovery
+            .check_database_identity(owner)
+            .map_err(CheckpointError::Recovery)?;
+        if let Some(pair) = &self.wal_pair {
+            let unsafe_pair = || CheckpointError::Close(BackupError::UnsafeJournal);
+            let expected = pair.as_ref().map_err(|_| unsafe_pair())?;
+            if wal_identity(owner.directory()).as_ref().ok() != Some(expected) {
+                return Err(unsafe_pair());
+            }
+            return Ok(Some(*expected));
+        }
+        Ok(None)
+    }
+
     /// Seal the last backup and close the active database before acknowledging
     /// a terminal checkpoint. A sealed backup alone does not make the active
     /// profile independent of its volatile WAL index after a power loss.
@@ -449,10 +485,7 @@ impl ProfileStorage<StorageShutdown> {
         let ProfileOwnership::Leased(owner) = &self.profile else {
             return Err(CheckpointError::WriterLeaseRequired);
         };
-        owner.check_current().map_err(CheckpointError::Profile)?;
-        self.recovery
-            .check_database_identity(owner)
-            .map_err(CheckpointError::Recovery)?;
+        self.check_private_database(owner)?;
         let sealed = self.backup(sequence)?;
         self.close_private()?;
         Ok(sealed)
@@ -464,11 +497,23 @@ impl ProfileStorage<StorageShutdown> {
         let ProfileOwnership::Leased(owner) = &self.profile else {
             return Err(CheckpointError::WriterLeaseRequired);
         };
-        owner.check_current().map_err(CheckpointError::Profile)?;
-        self.recovery
-            .check_database_identity(owner)
-            .map_err(CheckpointError::Recovery)?;
-        close_checkpoint(self.storage.connection, owner).map_err(CheckpointError::Close)?;
+        let wal = self.check_private_database(owner)?.is_some();
+        let db = &self.storage.connection;
+        checkpoint_before_close(db, owner, wal).map_err(CheckpointError::Close)?;
+        if wal {
+            // TRUNCATE may wait for readers. SQLite removes sidecars by name
+            // on last close, so leave automatic cleanup disabled on any mismatch.
+            self.check_private_database(owner)?;
+            db.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, false)
+                .map_err(|error| CheckpointError::Close(error.into()))?;
+        }
+        self.storage
+            .connection
+            .close()
+            .map_err(|(_, error)| CheckpointError::Close(error.into()))?;
+        if wal {
+            verify_wal_close(owner).map_err(CheckpointError::Close)?;
+        }
         owner.check_current().map_err(CheckpointError::Profile)?;
         self.recovery
             .check_database_identity(owner)
@@ -719,18 +764,20 @@ fn require_finalized_journal(source: &Path) -> Result<(), BackupError> {
     Ok(())
 }
 
-fn close_checkpoint(db: Connection, owner: &PrivateProfileWriter) -> Result<(), BackupError> {
+fn checkpoint_before_close(
+    db: &Connection,
+    owner: &PrivateProfileWriter,
+    wal: bool,
+) -> Result<(), BackupError> {
     let mode: String = db.query_one("PRAGMA main.journal_mode", [], |row| row.get(0))?;
-    if mode != "wal" {
-        return db.close().map_err(|(_, error)| error.into());
+    if (mode == "wal") != wal {
+        return Err(BackupError::UnsafeJournal);
+    }
+    if !wal {
+        return Ok(());
     }
     let path = owner.profile().logical_path().join("sync-state.db");
     backup::check_source_files(&path, true)?;
-    for name in ["sync-state.db-wal", "sync-state.db-shm"] {
-        owner
-            .directory()
-            .single_link_identity(std::ffi::OsStr::new(name))?;
-    }
     let result: (i64, i64, i64) =
         db.query_one("PRAGMA main.wal_checkpoint(TRUNCATE)", [], |row| {
             Ok((row.get(0)?, row.get(1)?, row.get(2)?))
@@ -741,10 +788,11 @@ fn close_checkpoint(db: Connection, owner: &PrivateProfileWriter) -> Result<(), 
     if result != (0, 0, 0) {
         return Err(BackupError::UnsafeJournal);
     }
-    // Let SQLite remove its own sidecars on the last close. A concurrent
-    // reader can prevent that even when the checkpoint itself succeeded.
-    db.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, false)?;
-    db.close().map_err(|(_, error)| BackupError::from(error))?;
+    Ok(())
+}
+
+fn verify_wal_close(owner: &PrivateProfileWriter) -> Result<(), BackupError> {
+    let path = owner.profile().logical_path().join("sync-state.db");
     #[cfg(target_os = "linux")]
     owner.directory().sync_entries()?;
     #[cfg(windows)]
@@ -1107,17 +1155,15 @@ fn initialize_selected_profile(
     // SQLite keeps both files open from initialization through handoff. Bind
     // their identities here, before returning control to the caller. Report a
     // selection failure at start so the caller still gets the committed receipt.
-    let writer = InitializedWriter {
-        wal_pair: (journal != SourceJournal::Rollback
-            && matches!(ownership, ProfileOwnership::Leased(_)))
-        .then(|| wal_identity(profile.directory())),
-        ..writer
-    };
+    let wal_pair = (journal != SourceJournal::Rollback
+        && matches!(ownership, ProfileOwnership::Leased(_)))
+    .then(|| wal_identity(profile.directory()));
     Ok((
         receipt,
         ProfileStorage {
             storage: writer,
             profile: ownership,
+            wal_pair,
             recovery,
             config,
             paused: None,

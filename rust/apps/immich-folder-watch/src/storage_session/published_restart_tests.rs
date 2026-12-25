@@ -341,6 +341,74 @@ fn published_settings_restart_a_closed_wal_profile_with_its_new_account_clock() 
     next.shutdown().unwrap();
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn published_restart_refuses_a_lost_or_replaced_wal_after_close() {
+    use ifw_persistence::initialization::InitializationFailure;
+
+    for replace in [false, true] {
+        let Publication {
+            fixture,
+            saved,
+            drained,
+            applied,
+            ..
+        } = published(SourceJournal::QuiescentWal, |_| {});
+        let profile = fixture.0.join("profile");
+        let backups = fixture.0.join("backups");
+        let mut status = Vec::new();
+        let result = drained.restart_after_publication(
+            &applied,
+            3,
+            |time| {
+                status.push(time);
+                if status.len() == 1 {
+                    // The old connection is closed, but its latest clock is still in the WAL.
+                    for name in ["sync-state.db-wal", "sync-state.db-shm"] {
+                        let source = profile.join(name);
+                        let held = fixture.0.join(name);
+                        fs::rename(&source, &held).unwrap();
+                        if replace {
+                            fs::copy(held, source).unwrap();
+                        }
+                    }
+                }
+            },
+            || UtcTicks::from_ticks(124).unwrap(),
+        );
+        assert!(
+            matches!(
+                result,
+                Err(RestartSettingsError::Startup(
+                    StorageStartError::Initialize(InitializationError {
+                        cause: InitializationFailure::UnsafeJournal,
+                        backup_path: None,
+                        ..
+                    })
+                ))
+            ),
+            "replacement: {replace}, observed clocks: {status:?}"
+        );
+        assert_eq!(status, [None]);
+        assert_eq!(fs::read(profile.join("config.yaml")).unwrap(), saved);
+        assert_eq!(
+            verify_generation(&backups, 2, PROFILE_ID).unwrap(),
+            applied.generation
+        );
+        assert!(verify_generation(&backups, 3, PROFILE_ID).is_err());
+        for name in ["sync-state.db-wal", "sync-state.db-shm"] {
+            if replace {
+                assert_eq!(
+                    fs::read(profile.join(name)).unwrap(),
+                    fs::read(fixture.0.join(name)).unwrap()
+                );
+            } else {
+                assert!(!profile.join(name).exists());
+            }
+        }
+    }
+}
+
 fn assert_start_refuses(
     directory: &Path,
     backup_root: &Path,

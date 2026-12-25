@@ -7,6 +7,32 @@ server acceptance and loss of the upload response.
 Keep these trials private. The [tool and transfer review](recovery-9694c2ee.md#outstanding-operator-and-recipient-evidence)
 remains outstanding.
 
+## Replacement during shutdown or settings restart
+
+Exclude this revision. On Linux, moving either open sidecar aside and
+putting a byte-identical copy in its place let the terminal checkpoint
+report success and delete the copy. A settings handoff also accepted
+a different shared index. Moving both files away in the startup status
+callback after a save exposed the older main database. The next status
+still had no clock despite a committed value of 123 ticks.
+
+Run the [storage tests](../../rust/crates/ifw-persistence/tests/stopped_wal.rs)
+with `cargo test --frozen -p ifw-persistence --test stopped_wal` from
+`rust/`. Run the [callback test](../../rust/apps/immich-folder-watch/src/storage_session/published_restart_tests.rs)
+with `cargo test --frozen -p immich-folder-watch --lib published_restart_tests`.
+Use only their synthetic directories. Keep the original name displaced
+until after SQLite closes and check the shared index lock before closing.
+
+The correction retains both identities from admission. All 18 Linux WAL
+tests and seven restart tests passed. Each name was tested with an
+identical copy and unrelated bytes, with and without a final backup.
+The originals and replacements survived. Restoring the original pair
+recovered the latest clock. Discard retained the lease for a retry.
+After publication, removing both files or replacing both with copies
+during the callback stopped startup before generation 3. Generation 2 and
+the saved configuration remained intact. The checks require control of
+the directory while SQLite itself is running.
+
 ## Initial WAL index on NTFS
 
 [5076c06d](https://github.com/VoltKraft/immich-folder-watch/commit/5076c06d7559d3fa3f8d232b0f2024686d83ee26)
@@ -243,3 +269,22 @@ comparison helper passed 79. The helper is restricted to testing.
 | Stock provider | `e20b2e1eba8c226369b892b73e0be18f8082e082bf7f535cbcfe953f95062972` |
 | Locking comparison | `76fd23419e1b5a3d31abb703e676f6ec2e6c27a2c3f58cfe1457206c9e5f7318` |
 | Installed local cases | `6dd0ff21ed32f6313e16048eaf6b1b626a2ed35d111f6c4cc2596e87f6115d66` |
+
+### Additional historical controls
+
+Eight installed GNOME service cases passed, bringing the observed
+total to 116. The menu observation used a new Shell session. The
+desktop account could not register an inotify watch for live refresh.
+In the offline ext4 guest the mount ID changed from 94 to 361.
+The worker recovered the original file and preserved its neighbour.
+Restart required no further transfer. The Linux x64 comparison
+reproduced both links and 12 assembly outputs, checked 22 SQLite and
+391 ring files and traced 1,041 program entries across eight roles.
+The Windows archives supplied comparison data only.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Installed service cases | `b8db5b3c64dee8c574d9ad21b97096ceae9a68653b18da6af0c121b25798c8e9` |
+| ext4 guest receipt | `704cedcf1e7e3d02c165126c630c8dd84be70feff70dcbb1e5762d2d44b72af6` |
+| ext4 remount | `7edf616ebeff0485b8ae5f1ca3973d769129af8f8259ae90ac432fd0c6da5700` |
+| Historical source and link comparison | `4c91cd14f4d778b7b7681b2ae007868ce991734c5c1d5796c662c34e9fa5d0d4` |

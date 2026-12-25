@@ -97,6 +97,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The Rust worker now refuses to finish a checkpoint or resume after a settings change if the original SQLite WAL or shared index has been replaced. This protects unrelated files and prevents reopening a stale database after a save.
 - On Linux and local NTFS the Rust worker flushes the initial SQLite WAL index before starting transfers to protect retries after power loss while waiting for an upload response.
 - The Rust worker now closes the active SQLite database before confirming a final checkpoint. On Windows a successful scan or watcher stop also finishes the WAL checkpoint so a restart can read the main file without a shared index.
 - Open and save imported profiles from older databases before the first sync. The editor shows the last successful transfer for the selected account even when the database has no account history table yet.
