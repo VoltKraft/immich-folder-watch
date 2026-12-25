@@ -27,6 +27,16 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Windows desktop checks at da922da4
+
+The [ordinary Windows comparison](local-da922da4.md#windows-resource-comparison)
+passed all eleven RI-AC06 resource limits. The result covers the
+portable editor with the packaged worker in a disconnected x64 guest.
+The [three Windows trials](local-da922da4.md#three-windows-desktop-checks)
+passed selected RI-AC05 and RI-AC06 cases for the tray, its absence
+and device recovery. Other desktop, installed package and Linux
+checks remain separate.
+
 ## Windows desktop checks at fb94533f
 
 The [tray, fallback and graphics checks](local-fb94533f.md#three-windows-desktop-checks)
@@ -4424,6 +4434,10 @@ original report is
 [Windows x64 compiler archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896577).
 
 #### Linux Digest proxy findings
+
+At [3f704e5f](local-da922da4.md#hosted-checks-at-3f704e5f), both
+reports matched the 254 source files. Windows passed and Linux
+reported the same two open findings.
 
 At [089b679d](local-089b679d.md#codeql-coverage) both reports
 matched all 254 files. Windows passed and Linux reported both

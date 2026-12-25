@@ -1,5 +1,19 @@
 # Project Status
 
+## Windows performance at da922da4
+
+The [portable x64 editor and worker](rust/local-da922da4.md)
+passed all eleven Windows resource limits on the first attempt.
+Idle Open took 25.577 ms against a 29.078 ms limit. Open during
+a scan took 35.314 ms against a 37.337 ms limit. All three
+[desktop trials](rust/local-da922da4.md#three-windows-desktop-checks)
+passed without retries. Continue with text input, scaling, migration
+and package checks on this revision.
+
+The [hosted checks on the parent](rust/local-da922da4.md#hosted-checks-at-3f704e5f)
+include a successful CI run and two completed CodeQL analyses.
+The two Linux Digest findings remain open.
+
 ## Windows software redraws after reopening
 
 The [timing diagnostic](rust/local-fb94533f.md#window-timing-diagnostic)

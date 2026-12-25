@@ -16,6 +16,12 @@ separate. Release requires all four packages on one revision and
 the [reconstruction and access evidence](recovery-9694c2ee.md).
 The hosted downloads below are historical.
 
+## Local Windows x64 package at da922da4
+
+The [portable ZIP and source kit](local-da922da4.md) passed their
+checks. The ordinary pair passed all eleven Windows limits. No MSI
+or distribution approval is recorded for this revision.
+
 ## Local Windows x64 package at fb94533f
 
 The [x64 ZIP and source kit](local-fb94533f.md) matched the private build
