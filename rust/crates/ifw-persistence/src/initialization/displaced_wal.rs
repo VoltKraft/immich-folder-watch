@@ -1,7 +1,10 @@
 //! Keep a detected separation distinct from a normally checkpointed database.
 //! This record is private to the Rust writer. It cannot detect files removed
 //! after a successful shutdown or compensate for a failed filesystem write.
-use super::{PinnedDatabase, PrivateProfileWriter, SHM_NAME, WAL_NAME, WorkerLease, committed_wal};
+use super::{
+    PinnedDatabase, PrivateProfileWriter, SHM_NAME, WAL_NAME, WalSelection, committed_wal,
+};
+use crate::backup::BackupError;
 use safe_fs::Directory;
 use std::io::{self, Read, Write};
 
@@ -10,21 +13,58 @@ const RESTORE: &str =
     "Before restarting, restore the original SQLite files or recover a sealed backup.";
 const LENGTH: usize = 3 * (24 + 32);
 
-impl Drop for WorkerLease {
+impl Drop for PrivateProfileWriter {
     fn drop(&mut self) {
-        // A callback may drop its own worker before the last accepted job.
-        // The session keeps this lease until the connection has closed, even
-        // on panic or a broken report pipe.
-        let owner = &self.owner;
-        if let Some(original) = &self.wal
-            && owner
-                .check_directory(owner.profile().logical_path())
-                .is_ok()
-        {
-            // No caller remains to receive the error. A detected separation
-            // still needs a durable record before another writer can start.
-            let _ = original.check(owner);
+        // This is the last reference, including abandoned startup and a
+        // worker closing its own connection while unwinding. The original
+        // directory and writer lock are still held.
+        if self.check_directory(self.profile().logical_path()).is_ok() {
+            let _ = self.check_selected_wal();
         }
+    }
+}
+
+impl PrivateProfileWriter {
+    pub(super) fn check_selected_wal(&self) -> Result<(), BackupError> {
+        if let Some(selected) = self
+            .selected_wal
+            .lock()
+            .map_err(|_| BackupError::UnsafeJournal)?
+            .as_ref()
+        {
+            selected
+                .original
+                .check(self)
+                .map_err(|_| BackupError::UnsafeJournal)?;
+        }
+        Ok(())
+    }
+
+    /// Keep the first observations under the writer lock. Reopening the
+    /// names after the backup could silently adopt a replacement pair.
+    pub(super) fn select_wal(&self) -> Result<WalSelection, BackupError> {
+        let mut stored = self
+            .selected_wal
+            .lock()
+            .map_err(|_| BackupError::UnsafeJournal)?;
+        if let Some(selected) = stored.as_ref() {
+            selected
+                .original
+                .check(self)
+                .map_err(|_| BackupError::UnsafeJournal)?;
+            return Ok(selected.clone());
+        }
+        let selected =
+            WalSelection::observe(self.directory()).map_err(|_| BackupError::UnsafeJournal)?;
+        *stored = Some(selected.clone());
+        Ok(selected)
+    }
+
+    pub(super) fn release_checkpointed_wal(&self) {
+        self.selected_wal
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take();
     }
 }
 

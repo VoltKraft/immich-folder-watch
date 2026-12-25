@@ -191,20 +191,14 @@ const SHM_NAME: &str = "sync-state.db-shm";
 
 type WalPair = [safe_fs::FileIdentity; 2];
 
-struct WalSelection {
+#[derive(Clone)]
+pub(crate) struct WalSelection {
     ids: WalPair,
     #[cfg(target_os = "linux")]
     original: std::sync::Arc<PinnedDatabase>,
 }
 
-#[cfg(windows)]
 pub(crate) type WorkerLease = std::sync::Arc<PrivateProfileWriter>;
-
-#[cfg(target_os = "linux")]
-pub(crate) struct WorkerLease {
-    owner: std::sync::Arc<PrivateProfileWriter>,
-    wal: Option<std::sync::Arc<PinnedDatabase>>,
-}
 
 impl WalSelection {
     fn observe(directory: &safe_fs::Directory) -> io::Result<Self> {
@@ -322,8 +316,6 @@ impl PinnedDatabase {
 /// the exact published edit remain pinned through creation of the replacement worker.
 pub struct PublishedProfileRestart {
     // The restart callback can fail before the next connection is opened.
-    #[cfg(target_os = "linux")]
-    _guard: Option<WorkerLease>,
     writer: std::sync::Arc<PrivateProfileWriter>,
     database: std::sync::Arc<PinnedDatabase>,
     destination: RecoveryDestination,
@@ -475,8 +467,6 @@ impl ProfileStorage<StorageShutdown> {
             .close()
             .map_err(|(_, error)| CheckpointError::Close(error.into()))?;
         Ok(PublishedProfileRestart {
-            #[cfg(target_os = "linux")]
-            _guard: self.paused.and_then(WorkerSession::into_lease),
             writer,
             database,
             destination: self.recovery,
@@ -667,9 +657,7 @@ impl ProfileStorage<StorageShutdown> {
                 .map_err(|error| CheckpointError::Close(error.into()))?;
             // Only a successful TRUNCATE permits SQLite to remove the pair.
             #[cfg(target_os = "linux")]
-            if let Some(mut lease) = self.paused.and_then(WorkerSession::into_lease) {
-                lease.wal = None;
-            }
+            owner.release_checkpointed_wal();
         }
         self.storage
             .connection
@@ -1192,12 +1180,19 @@ impl PrivateProfileWriter {
     /// As for `SourceJournal::detect`, call before opening SQLite connections.
     pub fn detect_storage_journal(&mut self) -> Result<SourceJournal, BackupError> {
         #[cfg(target_os = "linux")]
-        self.reconcile_displaced_wal()?;
+        {
+            self.reconcile_displaced_wal()?;
+            self.check_selected_wal()?;
+        }
         self.interrupted_journal = None;
         self.check_current()
             .map_err(|_| BackupError::PrivateRootRequired)?;
         let source = self.profile().logical_path().join("sync-state.db");
         let journal = SourceJournal::observe_files(&source)?;
+        #[cfg(target_os = "linux")]
+        if journal == SourceJournal::Wal {
+            self.select_wal()?;
+        }
         match require_finalized_journal(&source) {
             Ok(()) => (),
             Err(BackupError::UnsafeJournal) if journal == SourceJournal::Rollback => {
@@ -1260,6 +1255,18 @@ fn initialize_selected_profile(
         writer
             .reconcile_displaced_wal()
             .map_err(|_| before(InitializationFailure::UnsafeJournal))?;
+        // A caller can pass a mode directly, without calling detect_storage_journal.
+        if journal == SourceJournal::Wal {
+            writer
+                .select_wal()
+                .map_err(source_failure)
+                .map_err(before)?;
+        } else {
+            writer
+                .check_selected_wal()
+                .map_err(source_failure)
+                .map_err(before)?;
+        }
     }
     require_settings_transaction_absent(profile.directory())
         .map_err(|error| before(InitializationFailure::Profile(error)))?;
@@ -1324,25 +1331,20 @@ fn initialize_selected_profile(
             |result| seal(result, &mut None),
         )?,
     };
-    // SQLite keeps both files open from initialization through handoff. Bind
-    // their identities here, before returning control to the caller. Report a
-    // selection failure at start so the caller still gets the committed receipt.
-    let wal_pair = (journal != SourceJournal::Rollback
-        && matches!(ownership, ProfileOwnership::Leased(_)))
-    .then(|| WalSelection::observe(profile.directory()));
-    if let ProfileOwnership::Leased(owner) = &ownership {
-        #[cfg(target_os = "linux")]
-        let lease = WorkerLease {
-            owner: owner.clone(),
-            wal: wal_pair
-                .as_ref()
-                .and_then(|pair| pair.as_ref().ok())
-                .map(|pair| pair.original.clone()),
-        };
-        #[cfg(windows)]
-        let lease = owner.clone();
-        writer.lease = Some(lease);
-    }
+    // Keep an existing selection through backup and handoff. A quiescent
+    // database gets its first pair here. Return the committed receipt even
+    // if the subsequent worker start must refuse the selected files.
+    let wal_pair = if let ProfileOwnership::Leased(owner) = &ownership {
+        writer.lease = Some(owner.clone());
+        (journal != SourceJournal::Rollback).then(|| {
+            #[cfg(target_os = "linux")]
+            return owner.select_wal().map_err(io::Error::other);
+            #[cfg(windows)]
+            WalSelection::observe(profile.directory())
+        })
+    } else {
+        None
+    };
     Ok((
         receipt,
         ProfileStorage {

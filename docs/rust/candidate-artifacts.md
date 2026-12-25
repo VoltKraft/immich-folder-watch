@@ -18,6 +18,9 @@ The hosted downloads below are historical.
 
 ## Local packages at 089b679d
 
+Exclude these packages after [two Linux data consistency failures](local-089b679d.md#two-linux-data-consistency-failures).
+Repeat the package checks on the corrected sources.
+
 Match the [project and inputs](local-089b679d.md#sources-and-automated-checks)
 before checking the [Windows portable outputs](local-089b679d.md#windows-portable-packages).
 The [x64 ZIP](local-089b679d.md#offline-windows-x64-reconstruction)

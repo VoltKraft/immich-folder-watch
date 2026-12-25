@@ -1091,6 +1091,11 @@ upload and the saved log from that session.
   compare both Rust starts and their backups with the shipping initializer, including the account clock after a metadata-only edit.
   For [replaced WAL files](docs/rust/local-f685f996.md#replacement-during-shutdown-or-settings-restart),
   test both names before close and both settings decisions on Linux.
+  For [startup and download checks](docs/rust/local-089b679d.md#two-linux-data-consistency-failures)
+  move the selected WAL and index before initialization and during backup.
+  Check the restored clock and upload count. Repeat the four
+  [download publication cases](tools/rust-qa/prototype/README.md#edits-during-download-publication)
+  with the Linux x64 package. Check NTFS separately.
   For [interrupted startup](docs/rust/local-9019aa6c.md#regression-tests)
   abandon the writer before starting its thread. Also combine a lost
   pair with a settings reservation during restart. Remove only the

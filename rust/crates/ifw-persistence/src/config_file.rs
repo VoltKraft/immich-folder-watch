@@ -108,6 +108,8 @@ impl ConfigDirectory {
 pub struct PrivateProfileWriter {
     profile: ConfigDirectory,
     lock: FileLock,
+    #[cfg(target_os = "linux")]
+    pub(crate) selected_wal: std::sync::Mutex<Option<crate::initialization::WalSelection>>,
     pub(crate) interrupted_journal: Option<crate::initialization::unfinished_journal::Interrupted>,
 }
 
@@ -147,6 +149,8 @@ impl PrivateProfileWriter {
                 logical_path: path.to_owned(),
             },
             lock,
+            #[cfg(target_os = "linux")]
+            selected_wal: std::sync::Mutex::new(None),
             interrupted_journal: None,
         };
         writer.check_directory(path)?;
@@ -171,6 +175,8 @@ impl PrivateProfileWriter {
                 logical_path: path.to_owned(),
             },
             lock,
+            #[cfg(target_os = "linux")]
+            selected_wal: std::sync::Mutex::new(None),
             interrupted_journal: None,
         })
     }

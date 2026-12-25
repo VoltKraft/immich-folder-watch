@@ -2309,13 +2309,16 @@ impl Source {
                 stage.cancel()?;
                 return Err(problem("destination changed while downloading"));
             }
+            // Once the name is visible a local editor can change the same
+            // inode before publication returns. Only the staged bytes and
+            // times describe the original received from the server.
+            let fingerprint = Fingerprint::from_metadata(&stage.metadata()?)?;
             let published = stage.hold_identity()?;
             identity = safe_fs::FileIdentity::from_file(&published)?;
             stage.publish().map_err(io::Error::other)?;
             if identity != parent.single_link_identity(name)? {
                 return Err(problem("published download changed identity"));
             }
-            let fingerprint = Fingerprint::from_metadata(&published.metadata()?)?;
             witness = moves::LocalFile::Published(published);
             fingerprint
         };

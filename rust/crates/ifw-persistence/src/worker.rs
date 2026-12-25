@@ -509,13 +509,6 @@ pub(crate) struct WorkerSession {
     _lease: Option<WorkerLease>,
 }
 
-#[cfg(target_os = "linux")]
-impl WorkerSession {
-    pub(crate) fn into_lease(self) -> Option<WorkerLease> {
-        self._lease
-    }
-}
-
 type Stopped = (StorageShutdown, WorkerSession);
 
 /// Reserve the replacement thread before moving the admitted connection out of its owner.

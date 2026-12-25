@@ -1,12 +1,25 @@
 # Project Status
 
+## Two Linux fixes after 089b679d
+
+Exclude the [reviewed packages](rust/local-089b679d.md#two-linux-data-consistency-failures).
+The Linux writer now retains the original SQLite files from journal
+selection through startup. The sync worker records the size and time
+of the staged download before publishing it. Both failures reproduced
+on the packaged worker and passed on the corrected debug worker.
+Repeat on new packages before acceptance. The [historical matrix](rust/acceptance.md#package-checks-at-089b679d)
+records the [Windows checkpoint repeat](rust/local-089b679d.md#windows-power-loss-after-acknowledgement)
+and [NTFS trials](rust/local-089b679d.md#windows-server-core-on-ntfs).
+Both MSIs, native acceptance, usage rights, CodeQL findings and
+independent reviews remain open. No release candidate yet.
+
 ## GNOME and writable exchange at 089b679d
 
 All [119 GNOME cases](rust/local-089b679d.md#gnome-x64-desktop-results)
 completed. One native watch differed from the historical periodic
 control and passed separate review. All [three writable exchanges](rust/local-089b679d.md#writable-linux-desktop-handovers)
-with .NET 3.0.4 passed. Repeat the [interrupted Windows checkpoint trial](rust/local-089b679d.md#windows-power-loss-after-acknowledgement)
-before evaluating recovery. The [matrix](rust/acceptance.md#package-checks-at-089b679d)
+with .NET 3.0.4 passed. The first [Windows checkpoint trial](rust/local-089b679d.md#windows-power-loss-after-acknowledgement)
+was interrupted. The [matrix](rust/acceptance.md#package-checks-at-089b679d)
 keeps the portable Windows, installer, license, resource and CodeQL
 requirements separate. No release candidate yet.
 

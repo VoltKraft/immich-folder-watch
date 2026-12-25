@@ -564,6 +564,23 @@ and exclude this attempt from the recovery results.
 | Import cut | `b44afc91178fd62fe017221d918510120b67ede3333deb6544809414feb31995` |
 | Interruption | `adfe89df01b2d3e52db9bce4f0c2e3c59eee6c69a31186a43080de6c4d732870` |
 
+The fresh repeat ran under a separate local user service and
+passed four boots on the same encrypted disk. The supervisor cut
+power 20.052 ms after import acknowledgement and 21.005 ms after
+transfer acknowledgement. The recovered checkpoint matched both
+hashes. The two scans after recovery made no further upload. The
+complete trial recorded one new upload and zero repeats. The editor
+exited normally and the supervisor removed the scratch directory.
+Separate verification reproduced the result.
+
+| Repeat | SHA-256 |
+| --- | --- |
+| Installation | `578392ca36ffffc6b2d0769bff16d9c9b80b0277fa59cf5933b4eb1863a24a5e` |
+| Import cut | `90eae67ca2b715b5a47cc98e3983eed166caad4f3a1aec1e43f7a100c6f11bb1` |
+| Transfer cut | `93a981eac8cc904a8d1785534e372088347e969e32e4a52f3f0e98b28f3af1e2` |
+| Recovery | `b718aa2bf01720a8e5a5ff5d098e2231214def545908b9bd94a402d2532c6ed5` |
+| Verification | `9997365a4f2e91947c40b29b249887088b01521afc9eec362a845d17c772134a` |
+
 ## GNOME x64 desktop results
 
 All 119 product cases completed. The original comparison matched
@@ -629,3 +646,104 @@ functional trials on a shared host.
 | Inputs | `13b1e75401bd0005bc584449fd9044c58cfcf29c265a2ea59160cb16044e1989` |
 | Verification | `cdec0cbe74bb9a7ad029938328f7d2fa4b993e83fbbeb6b880261338d5be82fc` |
 | Review manifest | `a220ca0f074b2849d0054ab81cd1f189cfd5eb3be11b0e545fb62eae1f8f4c78` |
+
+## Windows Server Core on NTFS
+
+A fresh disconnected guest ran seven read-only jobs as LocalService
+with 2,048 MiB of RAM. The first job passed the [58 selected tests](#windows-ntfs-inputs)
+including both open-writer cases. Five jobs used the packaged worker
+for eleven cases covering connection history, stop, status and deadline,
+realtime history, encoded inventory, large album directories, restart,
+final inventory, reorder and legacy scope. The older journal came from
+the verified `9bada23` package.
+
+The last job passed eight transfer groups in ten calls. Those groups
+include fifteen album cases, four keep variants and a stop case also
+present in the eleven reports. Do not count the stop case twice.
+The live writer stayed open for over eleven seconds. Both originals
+survived and restart made no further transfer.
+
+An independent reader reproduced the report from 58 evidence files,
+both ZIPs and the source tree. It matched all seven serial segments,
+the same NTFS volume, 22 result records and seven successful exits.
+The temporary discs were already gone. The reader compared their
+input records and saved digests. Windows acknowledged shutdown,
+QMP reported a guest shutdown and the image check found no errors.
+All 54 resource samples passed the guard. The supervisor released
+the guest slot and scratch space. This covers the worker on NTFS.
+The standard desktop and installer require separate results.
+
+| Private record | SHA-256 |
+| --- | --- |
+| First job | `9bbe6e3bebf2a6109399df153ad078bbfdb9e775a46976e45eb0aee989b219e4` |
+| Transfer checks | `7825d47722c26ba3012bdf5d6498590aec688a2642988b546311995afa37b2d4` |
+| Cleanup | `dd6ecc75f1f8b7e2edc55db47d54f5d0898677c10d22d49a753d6cdc024aeed0` |
+| Independent report | `9dfed8dd8578bde038098d6ae75f6c69172797e27e60f3ee3649e912fc5caa7e` |
+| Independent manifest | `6d5cff916ff03ad19ac3bf860b4e3bc4fdadb8c43db1d67789f89100d8129774` |
+
+## Two Linux data consistency failures
+
+Independent migration and filesystem reviews identified two new
+intervals. Both reproduced with the original packaged x64 worker.
+Exclude this revision. Preserve completed checks and ongoing Windows
+observations as controls for later builds.
+
+### Existing WAL during startup backup
+
+After one upload committed, the observer stopped the watcher before
+a clean exit. During the next scan it paused the process when the
+new backup contained `snapshot.partial` and moved the original
+WAL and SHM aside. Twice startup failed and a separate description
+read an older clock from the main file. Neither run had a separation
+marker. Returning both original files restored the committed clock.
+
+The [Linux writer](../../rust/crates/ifw-persistence/src/initialization/displaced_wal.rs)
+now holds the first observations under the profile lock, including
+an abandoned journal selection and a failed backup. Only a successful
+truncate checkpoint releases them before SQLite removes the files.
+The new [four paths](../../rust/crates/ifw-persistence/tests/stopped_wal.rs)
+cover abandonment, initialization, a second detection and replacement
+with identical copies. The original implementation failed on abandonment.
+Both mid-backup repeats with the debug worker blocked the stale read.
+After restoration each reported the original clock and an unchanged
+file on retry. The peer received one upload per profile. An independent
+review of the change confirmed the earlier selection. Loss before that
+selection and failure to persist the marker are outside this guarantee.
+
+### Download edited before the first mapping
+
+The packaged worker wrote the local edit's 49-byte size and modified
+time against a 19-byte remote original. Two separate scans left the
+server unchanged. The edit survived locally. Editing only after the
+scan produced one upload. Repeating the [publication test](../../tools/rust-qa/prototype/README.md#edits-during-download-publication)
+with the packaged worker failed on the initial mapping in the in-place
+case. The new [sync path](../../rust/apps/immich-folder-watch/src/upload_worker/reconcile.rs)
+captures size and time after setting the private payload's timestamps.
+It still checks the published name and file identity.
+
+The debug worker passed all four cases. Both edits uploaded once,
+followed by a quiet scan. The unchanged file stayed quiet. Replacing
+the file produced a scan failure with no mapping. The first observer
+draft required a successful process exit even for replacement. The
+corrected observer requires exit 1 and both failure messages there.
+
+### Local regression checks
+
+The offline debug workspace passed 621 tests outside safe-fs,
+including 25 journal, 42 recovery and eight published restart tests.
+All 78 safe-fs tests passed in a separate container. The four TLS
+cases omitted by default passed using the isolated peer. All 41
+workflow guard tests, formatting and Clippy on the two changed crates
+passed. The upstream hyper-util timer warning remained. The debug
+worker also passed 19 shutdown and ten export and error cases.
+These checks do not qualify a new package.
+
+| Private comparison | SHA-256 |
+| --- | --- |
+| Startup before | `c84043df5a7e26cdafba3ec55a0b0fad6cd7cdb7cb410d7236f7e811b0882be1` |
+| Startup after | `c9f93f9d1b47f427b2f5c40c8a6b3c1cbb042841b8cec1b4b77d72703a9c26b8` |
+| Download before | `d0d778ba1a74e5a35d6542b2a4c2cf6b55bdbb76d44827d5b4c2e33f9a26683f` |
+| Download after | `aae370939b72283d7ecad7eec930f171e2decc8dd178c62100e15e34d89a5ea6` |
+| Debug worker | `d1f2b99000dcf184e78f5043dfd1bee42887a9bf04c36a8fa2293dfa5dde9829` |
+| Shutdown | `3451a593e3922dfc2278d9bfae1df87c4dbcdb49769d9570229edb253c2fbc0b` |
+| Export | `8a1996e46ab34d8a4e56d8c8a5393f3b997ac2a99a7c791642d0d958d47c2d9f` |

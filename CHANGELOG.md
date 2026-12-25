@@ -97,6 +97,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A local edit made just as a Rust download appears now remains eligible for upload on the next sync.
+- On Linux, moving the SQLite journal and shared index during startup backup now blocks reuse of outdated transfer history until recovery.
 - On Linux, an interrupted Rust startup or settings restart now preserves the warning about missing SQLite files even if the worker never starts.
 - On Linux, returning to .NET now checks the active SQLite files before reporting success. An interrupted scan or failed upload also checks for missing files before another Rust session can use outdated history.
 - On Linux, if the Rust worker detects a missing or replaced SQLite journal or shared index, reopening the profile now requires the original files. This prevents a second upload based on outdated history. Recovery to a separate directory remains available.

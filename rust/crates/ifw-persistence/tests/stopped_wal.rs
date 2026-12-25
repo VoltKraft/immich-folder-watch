@@ -1141,3 +1141,54 @@ fn private_backup_rejects_missing_wal_before_sealing_an_export() {
     assert!(p.profile().join("interrupted-wal.v1").is_file());
     assert_eq!(fs::read_dir(p.backups()).unwrap().count(), 1);
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn existing_wal_is_protected_between_detection_and_initialization() {
+    for case in ["abandon", "initialize", "reselect", "replace"] {
+        let p = Profile::new();
+        p.leave_committed_wal();
+        let profile = ConfigDirectory::open(&p.profile()).unwrap();
+        let mut writer = PrivateProfileWriter::acquire(&p.profile()).unwrap();
+        let (original, _) =
+            ActiveConfigFile::open(writer.directory(), LegacyTextProfile::IcuUnicode15_1).unwrap();
+        let mode = writer.detect_storage_journal().unwrap();
+        assert_eq!(mode, SourceJournal::Wal);
+        for name in &SIBLINGS[2..=3] {
+            fs::rename(p.profile().join(name), p.0.join(name)).unwrap();
+            if case == "replace" {
+                fs::copy(p.0.join(name), p.profile().join(name)).unwrap();
+            }
+        }
+        match case {
+            "abandon" => drop(writer),
+            "reselect" => {
+                assert!(writer.detect_storage_journal().is_err());
+                drop(writer);
+            }
+            _ => {
+                assert!(
+                    writer
+                        .initialize_storage(&original, mode, &p.backups(), 17, PROFILE_ID)
+                        .is_err()
+                );
+            }
+        }
+        assert!(read_profile_clock(&profile, ACCOUNT).is_err(), "{case}");
+        assert!(p.admit(SourceJournal::QuiescentWal).is_err());
+        assert_eq!(fs::read_dir(p.backups()).unwrap().count(), 0);
+        for name in &SIBLINGS[2..=3] {
+            fs::rename(p.0.join(name), p.profile().join(name)).unwrap();
+        }
+        assert_eq!(
+            read_profile_clock(&profile, ACCOUNT)
+                .unwrap()
+                .unwrap()
+                .format_sql(),
+            NEW_CLOCK
+        );
+        let receipt = p.admit(SourceJournal::Wal).unwrap();
+        assert!(receipt.exists());
+        assert!(!p.profile().join("interrupted-wal.v1").exists());
+    }
+}

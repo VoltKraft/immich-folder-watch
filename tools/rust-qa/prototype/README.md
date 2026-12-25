@@ -1,5 +1,23 @@
 # Local x64 Linux prototype
 
+## Edits during download publication
+
+Run the [four cases](download_publication.py) as an ordinary Linux user
+with a C compiler and a dynamically linked worker. The test compiles a
+[temporary observer](download_publication_sync.c) for the initial scan.
+It waits at the first successful directory sync with the new photo in
+place. The observer is absent from both subsequent scans.
+
+```sh
+python3 -IB tools/rust-qa/prototype/download_publication.py "${BIN:?}/immich-folder-watch-worker"
+```
+
+Compare an unchanged photo, a later edit, replacement by a different
+file and an in-place edit before the initial mapping. Replacement must
+fail without adopting the new file. Both edits must upload exactly
+once. Verify the initial mapping against the remote original and
+the final mapping against the local bytes. Repeat independently on NTFS.
+
 ## SQLite files at watcher shutdown
 
 Use the verified Linux x64 package as an ordinary user. These checks
