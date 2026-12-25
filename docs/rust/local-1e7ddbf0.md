@@ -307,7 +307,39 @@ revision were added. Fourteen tests passed. The preflight checked
 the original 3.0.4 Flatpak and commit signature digest, runtime
 deployments, candidate and two render probes. The reference commit
 was `abeebe13b83cc4b8246fb4a8715daddce7f3dd4bf52861ae4ca33b06755104da`.
-Run the comparison on the idle host.
+
+### GNOME resource measurements
+
+The portable pair completed 24 Close and Open cycles, including
+12 rapid cycles, then quit normally. Both installed render probes
+passed. GNOME Shell 51.2 ran the installed pair under Xwayland at
+1280 × 900. No other guest or build ran during the comparison.
+The 3.0.4 reference ran first. Each product ran three trials with
+two recursive uploadNew scans per trial over 100,000 synthetic JPEGs
+on tmpfs. The frame observer ran separately.
+
+| Metric | .NET 3.0.4 | Rust | Limit |
+| --- | ---: | ---: | ---: |
+| Median startup (ms) | 1076.448 | 287.882 | 1291.739 |
+| Visible median RSS (MiB) | 229.875 | 140.680 | 252.863 |
+| Hidden median RSS (MiB) | 231.238 | 140.680 | 254.362 |
+| Visible CPU (% of one core) | 0.667 | 0.133 | 1.667 |
+| Hidden CPU (% of one core) | 0.800 | 0.067 | 1.800 |
+| Close during scan, p95 (ms) | 10.911 | 13.376 | 20.911 |
+| Open during scan, p95 (ms) | 19.214 | 9.580 | 29.214 |
+
+Both programs recorded zero idle render passes and damage rectangles
+per second, visible and hidden. Each of those four limits was 0.067.
+Close during a scan was slower in Rust. All eleven measurements were
+present and within limits. These timings apply only to Xwayland.
+
+| Private record | SHA-256 |
+| --- | --- |
+| Portable cycles | `b7cc5ed671df7cd29c6bd404aa530b294183aa3a8fa5cfa28b9eff1526e1f736` |
+| Render checks | `3b2d8c7203c9aae2f0cde320aefccc8e46c6f59fd1fadeb25fd435331bf19cd3` |
+| Reference budget | `f56b32276dfa350ebde6ffb071ff17ad1fed03404a5e58536d3d543a6ed9c42c` |
+| Comparison | `736055bf71042cbdfa74cf9992affa8e8260cb02bc3e191fd942f59f97162d4e` |
+| Verified evidence list | `30369aecdc9051b45f1b39177cf025cae73d806353ba71a181083f291029a528` |
 
 ## Successive Linux profile imports
 
@@ -471,12 +503,31 @@ matched direct and buffered reads of the original evaluation ISO.
 The historical Btrfs count stayed at 725 with the other four counters
 at zero. Seven stopped-profile tests, seven reserve tests and twenty
 Windows observer tests passed. No guest ran in these preparations.
-Both pending scenarios on each filesystem require fresh boots.
+Both scenarios on each filesystem require fresh boots.
 
 | Input manifest | SHA-256 |
 | --- | --- |
 | Linux ext4 | `b1cc53d5e102c2543ffde3814c358b2c6bcbe1a342d6d414ff0cb476d29870b3` |
 | Windows NTFS | `e070e7f4ebcd2aee47251d4b1cb9be7ccb4fefd7a99704680418e907616787b7` |
+
+### Power loss on ext4
+
+Two successive 1536 MiB guests used four ext4 volumes and six distinct
+boots. Each lost power immediately after acknowledgement of the import.
+The .NET donor and its existing mapping survived. The second cut came
+after upload acknowledgement in one guest and after the origin accepted
+the upload but withheld the reply in the other. In the latter case the
+old row was present before retry. The origin received two identical
+bodies, stored one new asset and returned its ID in the duplicate reply.
+Both trials recovered the transfer clock and two unchanged files with
+no further upload. Two offline verifications produced identical logs.
+
+| Private record | SHA-256 |
+| --- | --- |
+| Acknowledged | `3d337553c82d53bbbf240153b575f6fa9184569a8aa3775b593bf56620e8f9c2` |
+| Reply withheld | `d57a9b19295ecdcfd25f94debff6f2f8bd2af689c8fdc50d611b28322f6b04e3` |
+| Combined verification | `539b513665243c7d658bb4c5daff4cc6f2420147b3f6865ddfdfc9eea7fcb52b` |
+| Each replay log | `6b34c7366c39b40edfe959590855098a7359efbccd5f5990a8a333c27a12a8b5` |
 
 ## Native storage comparison on Linux
 
@@ -940,8 +991,11 @@ These local records leave hosted provenance and source access open.
 
 The [22-case selection](#windows-desktop-inputs) uses the current
 portable pair on an isolated local x64 guest. The table records
-individual child checks. The complete batch requires a separate
-comparison of the shared base, all restores and final cleanup.
+individual child checks. The complete replay matched the shared
+base, 22 cold restores, separate peer records and final cleanup.
+The base and all disposable child disks, keys and scratch directories
+were removed. The original host output and independent replay both
+have SHA-256 `f182efbe98a9241546454b279b1107cf9454ebd6397edb28d2b470c1e8269cf4`.
 
 | Case | Observation | SHA-256 of native result |
 | --- | --- | --- |
@@ -960,9 +1014,17 @@ comparison of the shared base, all restores and final cleanup.
 | `build-language` | English and German version text included the same product revision. | `d7036764e44687a6dd8759db3d2e94d5016e051983ca4b7ab5348e86df2114c9` |
 | `offline-connection` | The offline editor and worker comparisons passed with temporary profiles removed. | `f6e8beaf4538f16e792f32c8b79be4abff391852372641543360a0cbfadcfbd8` |
 | `upload-new-in-place` | The NTFS reader accepted six commit cases, including the previous control, and five mapping cases. | `32e343731107db076aa4ac0a104ecd69416a4a624545ce4b7ca84f621f0fb75a` |
+| `real-immich` | The server retained one original and the matching album member across restart. | `0f8bd1ffa9d0d83d7359b6b2ed31f648209b0b6c6cbede839487f785a1d072b3` |
+| `album-selection` | Initial selection, Apply and restart produced no upload or successful mutation. | `30f79ec32628ba3cd6d3047135c2508274837d5628ec82eba4286b029c332191` |
+| `real-immich-https` | The same upload and restart checks passed with a separate test trust root. | `f29c2a0bfe0b2b42648f6a048f00750c6044968289f7aafbdc22563f41c81845` |
+| `real-immich-video` | The guest and server matched the 6,079,342-byte video and its album membership. | `a5f75188a4dc00e3d2da2f8142b4402b9e0c15f9ce3843a62f2bccaa52b79270` |
+| `album-names` | All fourteen reports passed, including reserved titles, long names and separators. | `599cebd7bf93137ff7b1a4fa0fdf2f8123a559135991fcd6fa9fceca9ab62d0f` |
+| `clock-notifications` | Five clock cases and the action, order and delivery checks passed without missed intervals. | `14d344cf04b128dd6f8ad320719f5e54bbccc03052837f36b492ce8528bb36e9` |
+| `device-recovery` | The ordinary editor and the separate retry, limit, visible and hidden diagnostics passed. | `186cae6f26f076f9e19fff41cb17771c69ee872667cf63fef35bbd76f01d37fa` |
 
-All fifteen offline children passed a second read without observer
-retries. The [session change](../../tools/rust-qa/windows-local/desktop-connection/session_end.md)
+All 22 children passed without an observer retry. Four trials used
+separate private Immich projects and synthetic media. The other
+eighteen used offline observations. The [session change](../../tools/rust-qa/windows-local/desktop-connection/session_end.md)
 verified two logons and checked recovery after loss of the first
 reply. The reconstructed membership control retains the second
 profile's own NTFS files. Neither observation establishes graceful

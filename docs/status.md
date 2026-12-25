@@ -28,8 +28,9 @@ All [80 worker reports](rust/local-1e7ddbf0.md#linux-worker-inventory-and-recove
 and [eight history comparisons](rust/local-1e7ddbf0.md#diverging-upload-histories-on-linux)
 passed. [Server Core on NTFS](rust/local-1e7ddbf0.md#server-core-on-ntfs)
 passed 58 native tests and eight transfer groups. The [fresh Windows desktop inputs](rust/local-1e7ddbf0.md#fresh-windows-desktop-inputs)
-are ready. The first [fifteen Windows desktop cases](rust/local-1e7ddbf0.md#windows-x64-desktop-observations)
-passed individual replay. The remaining cases and full batch replay are open. The [earlier run](rust/local-089b679d.md#interrupted-batch)
+are ready. All [22 Windows desktop cases](rust/local-1e7ddbf0.md#windows-x64-desktop-observations)
+passed. The independent replay matched the original report with no
+observer retries. The [earlier run](rust/local-089b679d.md#interrupted-batch)
 stopped after eleven results. The [new NVDA check](rust/local-1e7ddbf0.md#screen-reader-input)
 now runs before provisioning. The [Windows portable rebuild](rust/local-1e7ddbf0.md#offline-windows-x64-reconstruction)
 matched all eleven ZIP entries. Two reads confirmed the [119 GNOME cases](rust/local-1e7ddbf0.md#gnome-x64-desktop-results).
@@ -38,11 +39,13 @@ matched 7,159 original texts. Three [writable GNOME handovers](rust/local-1e7ddb
 passed. The [changed-profile checks](rust/local-1e7ddbf0.md#changed-profiles-and-writable-returns)
 and [portable SBOM comparison](rust/local-1e7ddbf0.md#portable-software-bills-of-materials)
 also passed. The [recovered Cargo report](rust/local-1e7ddbf0.md#cargo-source-decisions-and-historical-inputs)
-now accounts for the ten historical source exceptions.
+now accounts for the ten historical source exceptions. Both [ext4 power loss tests](rust/local-1e7ddbf0.md#power-loss-on-ext4)
+passed replay. The [GNOME comparison](rust/local-1e7ddbf0.md#gnome-resource-measurements)
+met all eleven Xwayland limits.
 The [migration review](rust/local-1e7ddbf0.md#independent-migration-review)
 covers the tested Linux exchanges. Use the [parity table](rust/acceptance.md#local-parity-at-1e7ddbf0)
-to finish Windows desktop tests, power loss, Fedora login, the remaining
-handovers and measurements. Both MSI builds, rights review, hosted
+to finish the Windows guests, NTFS power loss, Fedora login, remaining
+handovers and Windows measurements. Both MSI builds, rights review, hosted
 checks, CodeQL findings and outstanding independent reviews remain open.
 No release candidate yet.
 
