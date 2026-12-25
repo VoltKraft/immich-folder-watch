@@ -1,5 +1,27 @@
 # Project Status
 
+## Show the first scan without continuous repainting
+
+The [ordinary Windows run](rust/local-1d31288e.md#windows-resource-comparison)
+at `1d31288e` passed ten limits. Open during a scan passed. Close
+took 34.522 ms against a 29.613 ms limit. Exclude this package.
+
+The next editor shows **Initial scan** or **Erster Scan** until the
+watcher's first report. The [controller](../rust/desktop/src/controller.rs)
+wakes the editor for transfers and reports. Transfers, manual scans,
+stopping and parallel checks retain their activity animation. In
+particular, the automatic connection check may overlap the first scan.
+Independent review confirmed the report and wake paths.
+
+The Linux desktop tests passed 138 distinct cases including the
+separate D-Bus case. The tests compared both rendered labels in
+English and German and verified that the watcher stops asking for
+frames before and after the first report. Formatting and desktop
+Clippy passed on Linux with Linux and Windows x64 targets. Repeat
+the Windows comparison with the same observer and a fresh guest.
+Run the [three-profile tray test](#windows-tray-comparison-for-1d31288e)
+and the remaining native checks on the new product.
+
 ## Windows tray comparison for 1d31288e
 
 The [tray test](../tools/rust-qa/prototype/shipping-handover/windows/tray-minimized.md)

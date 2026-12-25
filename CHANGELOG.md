@@ -97,6 +97,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The Rust editor now shows “Initial scan” while checking watched folders for the first time, reducing redraws when no transfer or other operation is active.
 - The Windows Rust editor now checks for an Open request before processing background window updates and leaves time for input after slow software rendering.
 - When you edit a file just as a Rust download appears, the next sync now picks up changes to its size or modification time. Edits that preserve both can still go undetected.
 - On Linux, moving the SQLite journal and shared index during startup backup now blocks reuse of outdated transfer history until recovery.

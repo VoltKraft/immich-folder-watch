@@ -30,10 +30,11 @@ measurements, native guest trials and the release matrix remain open.
 ## Windows editor follow-up at 1d31288e
 
 The [scheduling change](../status.md#windows-editor-scheduling-after-1e7ddbf0)
-passed the desktop unit tests. Verify the [new tray case](../status.md#windows-tray-comparison-for-1d31288e)
-on the same Windows x64 build as the timing comparison before using
-these results for RI-AC05 and RI-AC06. Keep the two earlier timing
-failures separate.
+passed the desktop unit tests. [Scan Close](local-1d31288e.md#windows-resource-comparison)
+failed on Windows x64. Exclude this package. Check the
+[first scan indicator](../status.md#show-the-first-scan-without-continuous-repainting)
+and [new tray case](../status.md#windows-tray-comparison-for-1d31288e)
+on the next build for RI-AC05 and RI-AC06.
 
 ## Package checks at 1e7ddbf0
 

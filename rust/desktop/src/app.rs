@@ -416,34 +416,66 @@ fn local_version_is_available_with_or_without_a_packaged_source_revision() {
     }
 }
 
-fn worker_indicator(ui: &mut Ui, action: Option<Action>, busy: bool) {
-    // A watcher can run for the whole login session. Each worker event wakes
-    // the UI, so an idle watcher needs no animation to poll for progress.
-    if action == Some(Action::Watch) && !busy {
-        ui.strong_label(tr(ui, "Monitoring active"));
-    } else if action.is_some() || busy {
+fn worker_indicator(ui: &mut Ui, worker: Option<(Action, bool)>, busy: bool) {
+    // The first inventory may run for minutes. Transfers and the first report
+    // wake the editor themselves, so the watcher needs no animation to poll.
+    if let Some((Action::Watch, received_report)) = worker
+        && !busy
+    {
+        let label = if received_report {
+            "Monitoring active"
+        } else {
+            "Initial scan"
+        };
+        ui.strong_label(tr(ui, label));
+    } else if worker.is_some() || busy {
         ui.spinner();
+    }
+}
+
+#[test]
+fn the_watcher_distinguishes_the_first_scan_from_active_monitoring_in_both_languages() {
+    let ctx = egui::Context::default();
+    for (german, initial, active) in [
+        (false, "Initial scan", "Monitoring active"),
+        (true, "Erster Scan", "Überwachung aktiv"),
+    ] {
+        for (received_report, expected) in [(false, initial), (true, active)] {
+            let output = ctx.run_ui(Default::default(), |ui| {
+                ui.data_mut(|d| d.insert_temp(egui::Id::unique("editor-german"), german));
+                egui::CentralPanel::default().show(ui, |ui| {
+                    worker_indicator(ui, Some((Action::Watch, received_report)), false);
+                });
+            });
+            assert!(output.shapes.iter().any(|shape| matches!(
+                &shape.shape, egui::Shape::Text(text) if text.galley.text() == expected
+            )));
+            output.drop_without_applying_deltas();
+        }
     }
 }
 
 #[test]
 fn idle_monitoring_stops_requesting_frames_after_a_transfer() {
     let ctx = egui::Context::default();
-    let frame = |action, busy| {
+    let frame = |worker, busy| {
         let output = ctx.run_ui(Default::default(), |ui| {
-            egui::CentralPanel::default().show(ui, |ui| worker_indicator(ui, action, busy));
+            egui::CentralPanel::default().show(ui, |ui| worker_indicator(ui, worker, busy));
         });
         let delay = output.viewport_output[&egui::ViewportId::ROOT].repaint_delay;
         output.drop_without_applying_deltas();
         delay
     };
     // egui can request an extra frame after an animated widget disappears.
-    let settles = |action| (0..4).any(|_| frame(action, false) == Duration::MAX);
+    let settles = |worker| (0..4).any(|_| frame(worker, false) == Duration::MAX);
     assert!(settles(None));
-    assert!(settles(Some(Action::Watch)));
-    assert!(frame(Some(Action::Watch), true).is_zero());
-    assert!(settles(Some(Action::Watch)));
-    assert!(frame(Some(Action::Scan), false).is_zero());
+    for received_report in [false, true] {
+        let watcher = Some((Action::Watch, received_report));
+        assert!(settles(watcher));
+        assert!(frame(watcher, true).is_zero());
+        assert!(settles(watcher));
+    }
+    assert!(frame(Some((Action::Scan, false)), false).is_zero());
     assert!(settles(None));
 }
 
@@ -2872,9 +2904,8 @@ impl eframe::App for App {
             ui.horizontal_wrapped(|ui| {
                 worker_indicator(
                     ui,
-                    self.running.as_ref().map(|worker| worker.action),
-                    self.running.as_ref().is_some_and(|worker| !worker.received_report)
-                        || self.active_transfer.is_some()
+                    self.running.as_ref().map(|worker| (worker.action, worker.received_report)),
+                    self.active_transfer.is_some()
                         || self.inspection.is_some()
                         || self.stopping,
                 );

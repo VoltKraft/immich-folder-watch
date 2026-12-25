@@ -16,6 +16,11 @@ separate. Release requires all four packages on one revision and
 the [reconstruction and access evidence](recovery-9694c2ee.md).
 The hosted downloads below are historical.
 
+## Local Windows x64 package at 1d31288e
+
+The [portable ZIP and source kit](local-1d31288e.md) passed readback.
+Exclude this build after the [scan Close failure](local-1d31288e.md#windows-resource-comparison).
+
 ## Local packages at 1e7ddbf0
 
 Exclude these packages after [two Windows timing failures](local-1e7ddbf0.md#windows-resource-comparison).
