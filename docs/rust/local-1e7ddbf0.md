@@ -518,6 +518,13 @@ asset remained intact and there was no removal or second download.
 | Recovery inputs | `60e50529fd00b88f093f00d905b097330ca0a04e95dd7c1a37be81d7908026ad` |
 | Recovery | `1dfaa6643a915ee69b2a0d50e998f29bbcf40cd83ef69b0c6cba4f766e4e10e3` |
 
+The [maintained observer](../../tools/rust-qa/prototype/README.md#interrupted-download-date-repair)
+now repeats these four cases with `--edits`. Its input list has SHA-256
+`81c60f24baef114758fce309af6d08ca51a36dea43cd7a53d78b804591f8fcf0`.
+Both runs matched the original two-case report above and produced the
+same four-case report with SHA-256
+`29d0fc8a58b271cb0a47a1ddbefea34d7a1ccc7c8491f41996bcb46cd90390ce`.
+
 ### Native YAML comparison
 
 The [offline driver](../../tools/rust-qa/yaml/run.py) completed all

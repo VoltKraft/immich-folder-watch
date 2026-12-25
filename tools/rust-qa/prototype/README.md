@@ -41,6 +41,21 @@ one download overall, no upload, the original inode and content,
 an unchanged account clock and an empty journal. This tests a
 process interruption. Run power loss and NTFS checks separately.
 
+To check a local edit while the journal is pending, repeat twice with
+the same binary and the following option.
+
+```sh
+python3 -IB tools/rust-qa/prototype/interrupted_download_repair.py "${BIN:?}/immich-folder-watch-worker" --edits
+```
+
+Compare an in-place edit and a replacement of the same size. With
+the old modification time, require two refused scans and an intact
+journal. The observer then changes only the timestamp. The other
+two cases keep the target time from the interrupted repair. All four
+must upload the edited bytes once, retain the original server asset
+and record the new mapping. Verify a quiet restart and no pending
+repair. Keep a missed interruption separate from a completed case.
+
 ## SQLite files during startup backup
 
 Use a verified Linux x64 package as an ordinary user. Run this

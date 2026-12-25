@@ -45,7 +45,8 @@ now accounts for the ten historical source exceptions. Both [ext4 power loss tes
 passed replay. The [GNOME comparison](rust/local-1e7ddbf0.md#gnome-resource-measurements)
 met all eleven Xwayland limits. [Windows checkpoint recovery](rust/local-1e7ddbf0.md#windows-checkpoint-recovery-on-ntfs)
 passed after two power cuts. On Linux, [four pending repair cases](rust/local-1e7ddbf0.md#changes-while-a-date-repair-is-pending)
-kept the local edit and uploaded it once after recovery.
+kept the local edit and uploaded it once after recovery. Two runs of
+the updated observer matched all six repair cases.
 The [migration review](rust/local-1e7ddbf0.md#independent-migration-review)
 covers the tested Linux exchanges. Use the [parity table](rust/acceptance.md#local-parity-at-1e7ddbf0)
 to finish the Windows guests, lost NTFS reply, Fedora login, remaining

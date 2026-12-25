@@ -527,7 +527,9 @@ Check `result.json` for the same Explorer process on return to Default,
 closed desktop handles and removal of the temporary profile. Require the
 accepted native result, guest shutdown and disk and key cleanup in
 `installation.json`. This trial covers an unavailable tray at startup.
-The tray restart test covers losing an existing notification area.
+The [delivery check](#interrupted-uploads-and-explorer-notifications-on-one-offline-console)
+in `clock-notifications` covers losing an existing notification area.
+The `tray-restart` trial restarts the watcher from the tray.
 
 ## Interrupted uploads and Explorer notifications on one offline console
 
