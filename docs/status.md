@@ -1,5 +1,18 @@
 # Project Status
 
+## Private checks at 089b679d
+
+The [x64 Windows ZIP](rust/local-089b679d.md#windows-portable-packages)
+matched its second assembly. On Linux, two [refused worker starts](rust/local-089b679d.md#worker-startup-and-file-ownership)
+preserved the committed clock. The [automated checks](rust/local-089b679d.md#sources-and-automated-checks)
+include all 254 file hashes per CodeQL target. Windows passed.
+Both Linux Digest findings remain open.
+
+Finish the package builds, repeat the native x64 checks and keep
+the [Microsoft build prerequisites](rust/microsoft-operator-e2845a6c.md#local-compiler-media-and-build-tools-2026)
+separate from the portable comparisons. Neither MSI is ready.
+No release candidate yet.
+
 ## Guard the writer before its thread starts
 
 Exclude `9019aa6c` after two [interrupted startups](rust/local-9019aa6c.md#interrupted-startup)

@@ -29,6 +29,11 @@ measurements, native guest trials and the release matrix remain open.
 
 ## Interrupted writer startup
 
+At [089b679d](local-089b679d.md#worker-startup-and-file-ownership)
+the file ownership review covered the changed Linux paths only.
+Two thread reservations failed with intact SQLite files. The
+committed clock remained readable after both failures.
+
 For RI-AC03 and RI-AC05 exclude `9019aa6c` after two [stale clock reads](local-9019aa6c.md#interrupted-startup).
 The [debug repeat](local-9019aa6c.md#regression-tests) covers the
 in-process callback and the initialized writer before thread startup.
@@ -4339,6 +4344,10 @@ original report is
 [Windows x64 compiler archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896577).
 
 #### Linux Digest proxy findings
+
+At [089b679d](local-089b679d.md#codeql-coverage) both reports
+matched all 254 files. Windows passed and Linux reported both
+Digest findings again. Both remain open.
 
 The [fcdb686f scan](local-04b07ae3.md#repeat-codeql-scan-at-fcdb686f)
 verified all 254 file hashes on both targets. Windows passed

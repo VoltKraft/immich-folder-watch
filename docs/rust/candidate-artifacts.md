@@ -16,6 +16,12 @@ separate. Release requires all four packages on one revision and
 the [reconstruction and access evidence](recovery-9694c2ee.md).
 The hosted downloads below are historical.
 
+## Local packages at 089b679d
+
+Match the [project and inputs](local-089b679d.md#sources-and-automated-checks)
+before checking the [Windows portable outputs](local-089b679d.md#windows-portable-packages).
+Keep the compiler records separate from native MSI builds.
+
 ## Local packages at 9019aa6c
 
 Exclude the [portable builds](local-9019aa6c.md#source-and-portable-checks)
