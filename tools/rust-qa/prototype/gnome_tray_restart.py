@@ -44,13 +44,17 @@ def tray_menu(pid, bus, call):
         yield click, menu, entries
 
 
-def prepare(exe, profile, media, peer, url):
+def prepare(exe, profile, media, peer, url, *, wal=False):
     draft = invoke(exe, profile, 'describe')
     draft.update(serverUrl=url, apiKey=KEY, allowInsecureHttp=True, batchIntervalSeconds=1,
                  maxBatchSize=1, sources=[dict(path=str(media), mode='uploadAll',
                                                albumName='Saved', extensions=['.jpg'])])
     invoke(exe, profile, 'save', draft)
     peer.albums = [dict(id='saved-album-id', albumName='Saved'), dict(id='draft-album-id', albumName='Edited')]
+    if wal:
+        invoke(exe, profile, 'scan')
+        with closing(sqlite3.connect(profile / 'active/sync-state.db')) as db:
+            assert db.execute('PRAGMA journal_mode=WAL').fetchone() == ('wal',)
     peer.permission_gate_timeout = 90
     peer.permission_gate = threading.Event(), threading.Event(), 200
 
@@ -61,6 +65,51 @@ def watch_counts(description):
     activity = [line.removesuffix(fallback) for line in description['activity']]
     return tuple(sum(line.endswith(f'Folder monitoring {state}.') for line in activity)
                  for state in ('started', 'stopped'))
+
+
+def verify_wal(app, exe, profile, media, peer, output, ui, bus, call):
+    """A failed ordinary stop must discard the queued tray restart."""
+    entered, finish_check, _ = peer.permission_gate
+    assert entered.wait(10)
+    first, = ui.wait(lambda: ui.workers(b'watch'), 'original profile watcher')
+    yaml = profile / 'active/config.yaml'
+    saved = yaml.read_bytes()
+    database = profile / 'active/sync-state.db'
+    held = profile.parent / 'displaced'
+    held.mkdir()
+    pair = [database.with_name(database.name + suffix) for suffix in ('-wal', '-shm')]
+    with tray_menu(app.pid, bus, call) as (click, _, _):
+        with hold_original(peer) as posting:
+            (media / 'draining.jpg').write_bytes(PHOTO)
+            assert posting.wait(15) and ui.workers(b'watch') == [first]
+            click('Restart')
+            ui.control('Waiting for the current scan to finish…', ('label',))
+            before = set((profile / 'backups').iterdir())
+            for path in pair:
+                path.rename(held / path.name)
+        ui.wait(lambda: peer.assignments == ['synthetic-photo-id'], 'accepted upload')
+        ui.control('could not confirm a clean shutdown of the active database', ('label',))
+        assert not ui.workers(b'watch') and not finish_check.is_set()
+        ui.snapshot('failedWatchClose')
+        finish_check.set()
+        ui.wait(lambda: not ui.workers(b'check'), 'saved check after failed stop')
+        ui.control('Start watching', ('button',))
+        assert not ui.workers(b'watch')
+        click('Quit')
+        assert app.wait(timeout=12) == 0
+    assert set((profile / 'backups').iterdir()) == before and yaml.read_bytes() == saved
+    for path in pair:
+        assert not path.exists()
+        (held / path.name).rename(path)
+    assert watch_counts(invoke(exe, profile, 'describe')) == (1, 1)
+    report = invoke(exe, profile, 'scan')
+    assert report['unchanged'] == 1 and not any(report[k] for k in ('uploaded', 'failed', 'pending'))
+    assert peer.uploads == [PHOTO]
+    result = dict(editorPid=app.pid, initialWatcher=first, restartRefused=True, uploads=1,
+                  watchStarts=1, watchStops=1, restoredUnchanged=report['unchanged'],
+                  sha256={p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                          for p in (exe, exe.with_name('immich-folder-watch-worker'))})
+    (output / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
 
 
 def busy_frame(editor, stack):

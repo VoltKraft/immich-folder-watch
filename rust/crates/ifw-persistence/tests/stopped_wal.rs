@@ -430,7 +430,15 @@ fn empty_wal_and_zero_index_headers_still_require_inspection() {
 }
 
 #[cfg(target_os = "linux")]
-fn replaced_sidecar_on_close(name: &str, seal: bool, identical: bool) {
+#[derive(Clone, Copy)]
+enum Close {
+    Checkpoint,
+    Truncate,
+    Preserve,
+}
+
+#[cfg(target_os = "linux")]
+fn replaced_sidecar_on_close(name: &str, close: Close, identical: bool) {
     use std::io::Read;
 
     let p = Profile::new();
@@ -456,10 +464,10 @@ fn replaced_sidecar_on_close(name: &str, seal: bool, identical: bool) {
         b"unrelated file"
     };
     fs::write(&source, replacement).unwrap();
-    let result = if seal {
-        drained.final_checkpoint(17).map(|_| ())
-    } else {
-        drained.close_private()
+    let result = match close {
+        Close::Checkpoint => drained.final_checkpoint(17).map(|_| ()),
+        Close::Truncate => drained.close_private(),
+        Close::Preserve => drained.close_preserving_journal(),
     };
     assert_eq!(
         result,
@@ -479,9 +487,9 @@ fn replaced_sidecar_on_close(name: &str, seal: bool, identical: bool) {
 #[cfg(target_os = "linux")]
 #[test]
 fn terminal_checkpoint_preserves_a_replaced_wal() {
-    for seal in [true, false] {
+    for close in [Close::Checkpoint, Close::Truncate] {
         for identical in [true, false] {
-            replaced_sidecar_on_close(SIBLINGS[2], seal, identical);
+            replaced_sidecar_on_close(SIBLINGS[2], close, identical);
         }
     }
 }
@@ -489,11 +497,45 @@ fn terminal_checkpoint_preserves_a_replaced_wal() {
 #[cfg(target_os = "linux")]
 #[test]
 fn terminal_checkpoint_preserves_a_replaced_shm() {
-    for seal in [true, false] {
+    for close in [Close::Checkpoint, Close::Truncate] {
         for identical in [true, false] {
-            replaced_sidecar_on_close(SIBLINGS[3], seal, identical);
+            replaced_sidecar_on_close(SIBLINGS[3], close, identical);
         }
     }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn ordinary_close_refuses_replaced_wal_files_without_truncating_them() {
+    for name in &SIBLINGS[2..=3] {
+        for identical in [true, false] {
+            replaced_sidecar_on_close(name, Close::Preserve, identical);
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn ordinary_close_leaves_the_committed_wal_for_the_next_reader() {
+    let p = Profile::new();
+    let worker = running_wal(&p, SourceJournal::QuiescentWal);
+    worker
+        .handle()
+        .try_record_successful_sync(ACCOUNT.into(), UtcTicks::parse_sql(NEW_CLOCK).unwrap())
+        .unwrap()
+        .wait()
+        .unwrap();
+    let drained = worker.quiesce().unwrap();
+    assert!(index_lock_held(&p));
+    drained.close_preserving_journal().unwrap();
+    assert!(!index_lock_held(&p));
+    assert_eq!(
+        SourceJournal::detect(&p.database()).unwrap(),
+        SourceJournal::Wal
+    );
+    assert_ne!(p.copy_state("main-only", false).clock, NEW_CLOCK);
+    assert_eq!(p.copy_state("with-wal", true).clock, NEW_CLOCK);
+    assert_eq!(fs::read_dir(p.backups()).unwrap().count(), 1);
 }
 
 #[cfg(target_os = "linux")]

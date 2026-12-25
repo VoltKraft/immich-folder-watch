@@ -230,10 +230,17 @@ impl QuiescedStorage {
         self.worker.final_checkpoint(sequence)
     }
 
-    /// Finish an ordinary Windows session without leaving a volatile shared index.
-    #[cfg(windows)]
+    /// Verify the original files on ordinary shutdown. Linux hands the live
+    /// WAL to the next reader. Windows must also finish the volatile index.
     pub fn close_private(self) -> Result<(), CheckpointError> {
-        self.worker.close_private()
+        #[cfg(target_os = "linux")]
+        {
+            self.worker.close_preserving_journal()
+        }
+        #[cfg(windows)]
+        {
+            self.worker.close_private()
+        }
     }
 
     pub(super) fn stage_settings(

@@ -782,8 +782,10 @@ must transfer the committed pages to the main database and remove both
 sidecars. Close other readers before requesting the checkpoint. If a reader
 blocks the close, a sealed generation can exist without a success receipt.
 Keep that generation intact and retry after closing the reader.
-On Windows, a normal scan or watcher stop also checks the final close
-of a WAL database on local NTFS. A transfer can succeed before the
+On Linux, ordinary scans and watcher stops check the original files
+through close and leave a live WAL available for the next reader.
+On local NTFS, the worker finishes the WAL checkpoint on ordinary
+shutdown as well. A transfer can succeed before the
 worker reports an error on shutdown. Check the process exit status
 as well as the transfer summary. The .NET export uses a separate copy.
 
@@ -791,7 +793,9 @@ Keep the profile directory under exclusive control throughout a session,
 including SQLite's own close operation and any settings restart. The worker
 checks the identities of the database, WAL and shared index before the
 final checkpoint and again before SQLite can remove its files. The settings
-handoff also checks the original files before resuming or reopening.
+handoff holds the original files by metadata handles while SQLite is
+closed and checks them before reopening. If a normal stop fails, the
+desktop cancels the queued restart or settings change.
 If a file disappears or changes identity, preserve the complete profile
 and its sealed backups for recovery. A main file separated from its WAL
 can appear to be a clean database while missing recent transfers.

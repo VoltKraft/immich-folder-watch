@@ -146,6 +146,12 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "The import worker stopped unexpectedly" => {
             "Der Hintergrundprozess für die Übernahme wurde unerwartet beendet."
         }
+        "could not confirm a clean shutdown of the active database" => {
+            "Der ordnungsgemäße Abschluss der aktiven Datenbank konnte nicht bestätigt werden."
+        }
+        "the active database is busy during shutdown" => {
+            "Die aktive Datenbank wird beim Beenden noch verwendet."
+        }
         "The import source or destination changed. Review the current paths before importing." => {
             "Quelle oder Ziel der Übernahme hat sich geändert. Prüfen Sie vor der Übernahme die aktuellen Pfade."
         }
@@ -801,6 +807,17 @@ mod tests {
         assert!(
             missing_album_guidance(true, "/Camera: the Immich album list is unavailable").is_none()
         );
+    }
+
+    #[test]
+    fn shutdown_diagnostics_distinguish_an_unverified_close_from_a_busy_database() {
+        let close = "could not confirm a clean shutdown of the active database";
+        let busy = "the active database is busy during shutdown";
+        assert!(check_message(true, close).contains("nicht bestätigt"));
+        assert!(check_message(true, busy).contains("noch verwendet"));
+        for message in [close, busy] {
+            assert_eq!(check_message(false, message), message);
+        }
     }
 
     #[test]

@@ -1,5 +1,30 @@
 # Local x64 Linux prototype
 
+## SQLite files at watcher shutdown
+
+Use the verified Linux x64 package as an ordinary user. These checks
+create disposable profiles and use a local HTTP peer. Run the desktop
+trial on the private GNOME test host with the [tray prerequisites](gnome_quit_check.md).
+
+```sh
+python3 -IB tools/rust-qa/prototype/worker_wal_close.py "${BIN:?}/immich-folder-watch-worker"
+python3 -B tools/rust-qa/prototype/gnome_desktop.py \
+  --exe "${BIN:?}/immich-folder-watch" --check-permission-draft tray-restart-wal \
+  --output "${CHECKS:?}/tray-restart-wal-01"
+```
+
+In each worker trial the upload has committed before one original
+companion is moved. Leave its name absent or put identical or unrelated
+bytes there. Check both names with and without `--checkpoint`. Require
+a failed close without a receipt or an additional backup. Restore the
+original, check the last successful sync and require a clean checkpoint
+without another upload.
+
+On GNOME request Restart while the upload is held. Move both files
+before the peer replies. Require a visible shutdown error, one start
+and stop, unchanged settings and no new backup. After Quit return both
+originals and check the mapping with a fresh scan.
+
 ## Cancel and confirm logout on a private desktop
 
 Use the paired editor and worker from one verified package and a fresh

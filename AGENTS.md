@@ -1090,6 +1090,10 @@ upload and the saved log from that session.
   test both names before close and both settings decisions on Linux.
   Remove or copy the pair during the restart callback and check the last
   sealed generation before allowing another startup.
+  Compare [ordinary shutdown and checkpoint](tools/rust-qa/prototype/README.md#sqlite-files-at-watcher-shutdown)
+  after a committed upload. Confirm the original clock and a single upload
+  on retry. Check the queued tray restart on GNOME and the published
+  settings callback on both x64 platforms.
   For [paired recovery](tools/rust-qa/storage/README.md#restoring-the-configuration-and-database-together),
   pass the digest of the independently validated YAML bytes to the initializer.
   Verify a subsequent save is refused before SQLite or backup reservation, then reopen the restored profile with both shipping readers.

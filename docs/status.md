@@ -1,5 +1,28 @@
 # Project Status
 
+## Ordinary watcher shutdown on December 25, 2026
+
+Exclude `bd979833` after the [ordinary Linux stop](rust/local-bd979833.md#ordinary-linux-shutdown).
+The worker reported success with the active WAL moved aside. The
+explicit checkpoint covered by the preceding change failed safely.
+The [private package checks](rust/local-bd979833.md) include all four
+portable builds, both Flatpaks and both x64 offline reconstructions.
+Neither Windows installer was built.
+
+The correction checks the original files through close and retains
+metadata handles during the settings callback. The new tests failed
+on the old shutdown paths. The working tree passed formatting, Clippy,
+614 Rust workspace tests, 78 additional filesystem tests under a separate
+offline UID, nine language tests and all twelve [worker shutdown cases](../tools/rust-qa/prototype/README.md#sqlite-files-at-watcher-shutdown).
+The 20 stopped WAL and seven published restart tests are included
+in the workspace count. The Windows callback test needs a native run.
+
+Repeat the [GNOME restart](../tools/rust-qa/prototype/README.md#sqlite-files-at-watcher-shutdown)
+and the x64 package checks with a single corrected revision. Keep
+the [Microsoft prerequisites](rust/microsoft-operator-e2845a6c.md#local-compiler-media-and-build-tools-2026)
+and [Digest findings](rust/acceptance.md#linux-digest-proxy-findings)
+open. Keep Windows tooling unchanged.
+
 ## Linux desktop assessment at bd979833
 
 The [ARM64 assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51694035641/job/159799313226)

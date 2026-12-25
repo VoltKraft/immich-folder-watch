@@ -176,17 +176,35 @@ fn peer_observes(directory: &Path, expected: &str) {
 }
 
 #[cfg(target_os = "linux")]
-fn has_open_fd_for(path: &Path) -> bool {
+fn assert_restart_handles(path: &Path, running: bool) {
     use std::os::unix::fs::MetadataExt;
+    const O_PATH: u32 = 0x200000;
     let file = fs::metadata(path).unwrap();
-    fs::read_dir("/proc/self/fd").unwrap().any(|entry| {
+    let mut found = false;
+    for entry in fs::read_dir("/proc/self/fd").unwrap() {
+        let entry = entry.unwrap();
         // Other tests may close an unrelated descriptor during enumeration.
-        entry
-            .unwrap()
+        if entry
             .path()
             .metadata()
             .is_ok_and(|m| (m.dev(), m.ino()) == (file.dev(), file.ino()))
-    })
+        {
+            let info =
+                fs::read_to_string(Path::new("/proc/self/fdinfo").join(entry.file_name())).unwrap();
+            let flags = info
+                .lines()
+                .find_map(|line| line.strip_prefix("flags:"))
+                .unwrap();
+            // Only metadata pins bridge the close. SQLite owns the data handles
+            // again by the time the new account clock is reported.
+            assert_eq!(
+                u32::from_str_radix(flags.trim(), 8).unwrap() & O_PATH == 0,
+                running
+            );
+            found = true;
+        }
+    }
+    assert!(found, "missing restart handle for {path:?}");
 }
 
 #[test]
@@ -237,10 +255,7 @@ fn published_restart_keeps_the_writer_and_runs_startup_for_the_saved_account() {
             |time| {
                 peer_observes(&profile, "writer busy");
                 #[cfg(target_os = "linux")]
-                assert_eq!(
-                    has_open_fd_for(&profile.join("sync-state.db")),
-                    time.is_some()
-                );
+                assert_restart_handles(&profile.join("sync-state.db"), time.is_some());
                 status.push(time);
             },
             || {
@@ -315,7 +330,13 @@ fn published_settings_restart_a_closed_wal_profile_with_its_new_account_clock() 
         .restart_after_publication(
             &applied,
             3,
-            |time| clocks.push(time),
+            |time| {
+                #[cfg(target_os = "linux")]
+                for name in ["sync-state.db", "sync-state.db-wal", "sync-state.db-shm"] {
+                    assert_restart_handles(&profile.join(name), time.is_some());
+                }
+                clocks.push(time);
+            },
             || UtcTicks::from_ticks(124).unwrap(),
         )
         .unwrap();
@@ -341,7 +362,6 @@ fn published_settings_restart_a_closed_wal_profile_with_its_new_account_clock() 
     next.shutdown().unwrap();
 }
 
-#[cfg(target_os = "linux")]
 #[test]
 fn published_restart_refuses_a_lost_or_replaced_wal_after_close() {
     use ifw_persistence::initialization::InitializationFailure;
@@ -350,6 +370,7 @@ fn published_restart_refuses_a_lost_or_replaced_wal_after_close() {
         let Publication {
             fixture,
             saved,
+            account,
             drained,
             applied,
             ..
@@ -402,10 +423,17 @@ fn published_restart_refuses_a_lost_or_replaced_wal_after_close() {
                     fs::read(profile.join(name)).unwrap(),
                     fs::read(fixture.0.join(name)).unwrap()
                 );
+                fs::rename(profile.join(name), fixture.0.join(format!("copy-{name}"))).unwrap();
             } else {
                 assert!(!profile.join(name).exists());
             }
+            fs::rename(fixture.0.join(name), profile.join(name)).unwrap();
         }
+        let owner = PrivateProfileWriter::acquire(&profile).unwrap();
+        assert_eq!(
+            owner.read_profile_clock(&account).unwrap(),
+            Some(UtcTicks::from_ticks(123).unwrap())
+        );
     }
 }
 

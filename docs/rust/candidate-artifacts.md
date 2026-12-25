@@ -16,6 +16,15 @@ separate. Release requires all four packages on one revision and
 the [reconstruction and access evidence](recovery-9694c2ee.md).
 The hosted downloads below are historical.
 
+## Local packages at bd979833
+
+Exclude [this revision](local-bd979833.md#ordinary-linux-shutdown).
+The [Windows portable archives](local-bd979833.md#windows-archives-and-installer-inputs)
+and [Linux x64](local-bd979833.md#linux-x64-package) and
+[experimental ARM64](local-bd979833.md#experimental-linux-arm64-package) builds are private
+controls. Neither MSI was built. Preserve the [separate rebuilds](local-bd979833.md#offline-rebuilds)
+with their original packages.
+
 ## Local packages at f685f996
 
 Exclude this revision after the [SQLite file replacement failures](local-f685f996.md#replacement-during-shutdown-or-settings-restart).

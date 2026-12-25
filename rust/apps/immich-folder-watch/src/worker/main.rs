@@ -861,10 +861,6 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
             "databaseSha256": editor::hex(sealed.snapshot.sha256)
         }}));
     }
-    // On Windows a power cut can discard the memory-mapped WAL index even
-    // after a clean process exit. Linux also supports returning a live WAL
-    // pair to the shipping application after an ordinary scan.
-    #[cfg(windows)]
     drained.close_private()?;
     Ok(())
 }

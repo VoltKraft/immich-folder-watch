@@ -27,6 +27,17 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Local checks at bd979833
+
+The [ordinary Linux stop](local-bd979833.md#ordinary-linux-shutdown)
+excludes this revision under RI-AC03 and RI-AC05. The
+[NTFS harnesses](local-bd979833.md#ntfs-startup-and-close) and
+[ext4 trials](local-bd979833.md#offline-filesystem-checks) passed.
+Keep the [desktop assessment](local-bd979833.md#desktop-assessment)
+and [automated checks](local-bd979833.md#automated-checks) separate.
+The [package record](candidate-artifacts.md#local-packages-at-bd979833)
+does not qualify an installer or the corrected product.
+
 ## Local checks at f685f996
 
 Retain this revision only as a control. The Linux

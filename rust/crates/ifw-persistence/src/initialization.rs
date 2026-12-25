@@ -244,12 +244,39 @@ impl<T> fmt::Debug for ContinueFailure<T> {
     }
 }
 
+// Closing SQLite releases its references to all three objects. Keep metadata
+// handles across the handoff so a new file cannot reuse a recorded identity.
+// On Linux these are O_PATH handles. Closing an extra readable descriptor
+// could release SQLite's process-wide locks.
+struct PinnedDatabase {
+    main: safe_fs::FileObservation,
+    wal_pair: Option<[safe_fs::FileObservation; 2]>,
+}
+
+impl PinnedDatabase {
+    fn check(&self, owner: &PrivateProfileWriter) -> Result<(), CheckpointError> {
+        let directory = owner.directory();
+        let main = directory
+            .single_link_identity("sync-state.db".as_ref())
+            .map_err(|e| CheckpointError::Recovery(e.into()))?;
+        if main != self.main.identity() {
+            return Err(CheckpointError::Recovery(RecoveryError::InvalidFile));
+        }
+        if let Some([wal, shm]) = &self.wal_pair
+            && wal_identity(directory).ok() != Some([wal.identity(), shm.identity()])
+        {
+            return Err(CheckpointError::Close(BackupError::UnsafeJournal));
+        }
+        Ok(())
+    }
+}
+
 /// A verified, still-current settings publication and its original writer lock.
 /// The previous SQLite connection has closed. The original private backup root and
 /// the exact published edit remain pinned through creation of the replacement worker.
 pub struct PublishedProfileRestart {
     writer: std::sync::Arc<PrivateProfileWriter>,
-    wal_pair: Option<WalPair>,
+    database: PinnedDatabase,
     destination: RecoveryDestination,
     applied: recovery::AppliedSettings,
 }
@@ -293,14 +320,11 @@ impl PublishedProfileRestart {
         }
         // The startup callback runs after close. A missing pair here can hide
         // commits even when the main database looks like a clean, stopped WAL.
-        self.destination
-            .check_database_identity(&self.writer)
-            .map_err(|e| before(InitializationFailure::Recovery(e)))?;
-        if self.wal_pair.is_some() != (journal != SourceJournal::Rollback)
-            || self
-                .wal_pair
-                .is_some_and(|pair| wal_identity(self.writer.directory()).ok() != Some(pair))
-        {
+        self.database.check(&self.writer).map_err(|e| match e {
+            CheckpointError::Recovery(cause) => before(InitializationFailure::Recovery(cause)),
+            _ => before(InitializationFailure::UnsafeJournal),
+        })?;
+        if self.database.wal_pair.is_some() != (journal != SourceJournal::Rollback) {
             return Err(before(InitializationFailure::UnsafeJournal));
         }
         // A profile first opened without sidecars can now have committed frames.
@@ -311,7 +335,7 @@ impl PublishedProfileRestart {
                 let observed = SourceJournal::detect(&database)
                     .map_err(source_failure)
                     .map_err(before)?;
-                if observed == SourceJournal::Rollback {
+                if observed != SourceJournal::Wal {
                     return Err(before(InitializationFailure::UnsafeJournal));
                 }
                 observed
@@ -330,6 +354,41 @@ impl PublishedProfileRestart {
 }
 
 impl ProfileStorage<StorageShutdown> {
+    fn pin_private_database(
+        &self,
+        owner: &PrivateProfileWriter,
+    ) -> Result<PinnedDatabase, CheckpointError> {
+        let directory = owner.directory();
+        let expected = self.check_private_database(owner)?;
+        let main = directory
+            .observe_child_file("sync-state.db".as_ref())
+            .map_err(|e| CheckpointError::Recovery(e.into()))?;
+        if self
+            .recovery
+            .check_database_identity(owner)
+            .map_err(CheckpointError::Recovery)?
+            != main.identity()
+        {
+            return Err(CheckpointError::Recovery(RecoveryError::InvalidFile));
+        }
+        let wal_pair = if let Some(pair) = expected {
+            let pin = |name: &str| {
+                directory
+                    .observe_child_file(name.as_ref())
+                    .map_err(|_| CheckpointError::Close(BackupError::UnsafeJournal))
+            };
+            let wal = pin(WAL_NAME)?;
+            let shm = pin(SHM_NAME)?;
+            if [wal.identity(), shm.identity()] != pair {
+                return Err(CheckpointError::Close(BackupError::UnsafeJournal));
+            }
+            Some([wal, shm])
+        } else {
+            None
+        };
+        Ok(PinnedDatabase { main, wal_pair })
+    }
+
     /// Close this drain's SQLite connection after verifying a completed publication.
     /// The existing lock is moved to the next startup. A pending decision or a
     /// receipt from another drain cannot initiate or complete a publication here.
@@ -354,13 +413,16 @@ impl ProfileStorage<StorageShutdown> {
         if checked != *applied {
             return Err(CheckpointError::Recovery(RecoveryError::WrongGeneration));
         }
-        let wal_pair = self.check_private_database(owner)?;
+        let database = self.pin_private_database(owner)?;
         let writer = owner.clone();
-        drop(self.storage);
+        self.storage
+            .connection
+            .close()
+            .map_err(|(_, error)| CheckpointError::Close(error.into()))?;
         drop(self.paused);
         Ok(PublishedProfileRestart {
             writer,
-            wal_pair,
+            database,
             destination: self.recovery,
             applied: checked,
         })
@@ -489,6 +551,23 @@ impl ProfileStorage<StorageShutdown> {
         let sealed = self.backup(sequence)?;
         self.close_private()?;
         Ok(sealed)
+    }
+
+    /// Return the original database and live WAL to the next Linux reader.
+    /// Keep SQLite's automatic checkpoint disabled and refuse to acknowledge
+    /// the handoff if any name stopped referring to its original file.
+    #[cfg(target_os = "linux")]
+    pub fn close_preserving_journal(self) -> Result<(), CheckpointError> {
+        let ProfileOwnership::Leased(owner) = &self.profile else {
+            return Err(CheckpointError::WriterLeaseRequired);
+        };
+        let pinned = self.pin_private_database(owner)?;
+        self.storage
+            .connection
+            .close()
+            .map_err(|(_, error)| CheckpointError::Close(error.into()))?;
+        owner.check_current().map_err(CheckpointError::Profile)?;
+        pinned.check(owner)
     }
 
     /// Close a stopped private writer without creating a backup. Keep the
