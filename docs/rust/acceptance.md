@@ -483,6 +483,31 @@ rejected each comparison with its recorded failures. Both guests
 acknowledged shutdown and removed their scratch data with unchanged
 storage counters. No combined pass can be inferred from these trials.
 
+### Separate Windows timing diagnostic
+
+Two offline LLVM-MinGW builds reproduced the same instrumented editor
+and compiler record. A separate 3072 MiB guest paired that editor
+with the original worker. This diagnostic checked 32 Close and Open
+pairs while idle and 32 during inventory. It polled visibility on a
+known window handle. The ordinary comparison also processes window
+events and locates the editor among the desktop windows. Neither
+measurement establishes when a complete frame first becomes usable.
+
+The three slowest idle Close observations included 8.5 to 28.1 ms
+after the native call returned. Four inventory Open requests overlapped
+earlier window events. None of the four overlapped an earlier paint.
+The inventory Open p95 was 11.799 ms and its maximum was 14.097 ms.
+This shorter diagnostic did not reproduce the longer scan delays in
+the ordinary comparison. It cannot qualify the package or establish
+a renderer defect. The archived reader reproduced all 128 measurements.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Diagnostic build comparison | `9395bfb73d98c687b00f6c2caae8f8f30802b41105e731f9304d7e2ff2657372` |
+| Native result | `eb5c4c63093af0dd211ba73fc55be3032278431da96d6de4354d53dd39279a3c` |
+| Verification | `16265126b649952892f5da9dffa2250405df179ea71294f04d15e114f3c4ca23` |
+| Analysis | `0bb1e0c287cd263d655c65d5c94964907801612e2174fcde85c58ca54ebb1d80` |
+
 ## Desktop reuse at 239ac522
 
 The independent review matched the three image hashes on each
