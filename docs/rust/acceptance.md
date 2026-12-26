@@ -38,7 +38,7 @@ targets meet the build requirement. No ARM64 runtime result is claimed.
 | --- | --- | --- |
 | RI-AC01 and RI-AC02 | [Windows x64](candidate-artifacts.md#windows-x64-at-239ac522), [Windows ARM64](candidate-artifacts.md#experimental-windows-arm64-at-239ac522), [Linux x64](candidate-artifacts.md#linux-x64-at-239ac522) and [Linux ARM64](candidate-artifacts.md#experimental-linux-arm64-at-239ac522) built at the same commit. | Complete the parity and stage exit checks. |
 | RI-AC03 and RI-AC04 | [Linux worker recovery](#linux-worker-recovery-at-239ac522), [writable handovers](#linux-writable-handovers-at-239ac522) and [WPF return](#installed-wpf-profile-at-239ac522). | Complete the native storage, interrupted migration, power loss and boundary comparisons. |
-| RI-AC05 and RI-AC06 | [119 GNOME cases](#gnome-desktop-at-239ac522), [Fedora login, logout](#fedora-login-and-logout), [menu refresh](#fedora-menu) and [eleven Xwayland limits](#installed-linux-performance-at-239ac522). | Retain the [host menu timeouts](#gnome-menu-and-shutdown-at-239ac522). Repeat [Windows contrast](#windows-console-handover-at-239ac522). Check the remaining Windows x64 sessions, accessibility, rendering and resource limits. |
+| RI-AC05 and RI-AC06 | [119 GNOME cases](#gnome-desktop-at-239ac522), [Fedora login, logout](#fedora-login-and-logout), [menu refresh](#fedora-menu), [eleven Xwayland limits](#installed-linux-performance-at-239ac522) and [Windows contrast](#windows-console-handover-at-239ac522). | Retain the [host menu timeouts](#gnome-menu-and-shutdown-at-239ac522). Check the remaining Windows x64 sessions, accessibility, rendering and resource limits. |
 | RI-AC07 | Job Notebook compiled on both x64 platforms and passed the [GNOME trial](#gnome-desktop-at-239ac522). | Verify the Windows desktop session and independent profiles. |
 | RI-AC08 | [Windows x64 replay](#windows-x64-offline-build-at-239ac522), [Linux x64 replay](candidate-artifacts.md#linux-x64-at-239ac522), [Windows upgrade pair](#installed-windows-pair-at-239ac522), separate WPF rollback, [signed Flatpak rollback](#ordinary-flatpak-update-at-239ac522) and [Linux writable return](#linux-writable-handovers-at-239ac522) passed. | Complete the remaining Windows transitions and distinguish installed maintenance from portable worker tests. |
 | RI-AC09 | [Four portable inventories](candidate-artifacts.md#four-package-comparisons-at-239ac522), [installer supplements](msi-rust-supplement-239ac522.md) and [three writer caches](windows-tooling-review.md#writer-inputs-at-239ac522). | Complete source, notice, access and distribution checks. Preserve earlier operator obligations separately. |
@@ -281,8 +281,16 @@ At `542da70a` the observer selects one eligible top-level window by
 process and exact UI Automation control. It pins the native handle,
 thread and class through each click, capture and deliberate minimize.
 Only the diagnostic path reads the .NET property. Six local tests
-passed, including changed root and thread controls. Repeat in a
-fresh guest before accepting any contrast result.
+passed, including changed root and thread controls.
+
+The fourth trial used this observer in a fresh disconnected guest
+with 3072 MiB. All four phases passed with the same process and
+window. The ordinary, dark, light and restored captures matched
+the expected roles. Windows changed to light contrast while the
+editor was minimized. The original three crops and system colors
+returned. The unconfirmed import prompt passed its dark contrast
+check and exited after one verified Quit click. The offline replay
+found no differences. This test used the original portable images.
 
 | Private result | SHA-256 |
 | --- | --- |
@@ -302,6 +310,10 @@ fresh guest before accepting any contrast result.
 | Third contrast base | `6bccb2225ab85b32958cb5bf84a7a2c329fe5c06fd4176914a38aebbf8eeda10` |
 | Third contrast installation | `4e62cd40478c652927fc247de62ffafa2c7d97292b85eee40e7ff7313af83444` |
 | Third contrast failure | `8580eab5bfd35091d90018c2e06b393cce36deedba372a64c0cf341c6b4c2336` |
+| Fourth contrast installation | `981cb9fd28da014a91d81ea2429538b3efa5b138fe847a39f6b325c66126ed68` |
+| Fourth contrast result | `40de4e653cb3496c6e2cb2da11fef10de92bdcac8664d9201379ea94b9a9c906` |
+| Fourth contrast verification | `17e41d52e07acf50cb8c994e5bf9ed7155494b34c6335a5011eac66e9e37a078` |
+| Fourth contrast review | `8ff98d21ed6c45027ff8793e80757a9043230ae77677792ad850da5b0f19d0d4` |
 
 ## Installed WPF profile at 239ac522
 

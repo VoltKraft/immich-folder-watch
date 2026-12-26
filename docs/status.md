@@ -49,8 +49,9 @@ passed return, rollback and batch import individually. Both repeated
 handovers passed, each retaining four originals. Contrast stopped
 during restoration, then at an obscured control. The third attempt
 found a different .NET main window handle while the original editor
-was still in the foreground. Repeat with observer `542da70a` and
-retain all three incomplete attempts.
+was still in the foreground. The fourth trial with observer `542da70a`
+passed all four phases and the import prompt on the original package.
+The three incomplete attempts remain in the record.
 
 ## Installed Flatpak at 239ac522
 
