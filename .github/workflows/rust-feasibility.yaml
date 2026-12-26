@@ -106,6 +106,8 @@ jobs:
             test -s "tools/rust-qa/prototype/msi/$suite"
             "$python" -IB -m unittest discover -s tools/rust-qa/prototype/msi -p "$suite"
           done
+          test -s tools/rust-qa/prototype/msi/linux/test_rebuild.py
+          "$python" -IB -m unittest discover -s tools/rust-qa/prototype/msi/linux -p test_rebuild.py
           for suite in test_candidate_rust_msi.py test_candidate_packs.py test_candidate_windows_kit.py; do
             test -s "tools/rust-qa/prototype/offline/$suite"
             "$python" -IB -m unittest discover -s tools/rust-qa/prototype/offline -p "$suite"

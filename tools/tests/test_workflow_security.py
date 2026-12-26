@@ -192,6 +192,8 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
                  'cargo check --frozen --all-targets --manifest-path "$manifest"',
                  'cargo clippy --frozen --all-targets --manifest-path "$manifest" -- -D warnings',
                  'cargo test --frozen --manifest-path "$manifest"', "test_linux.py", "test_rust_readback.py",
+                 'test -s tools/rust-qa/prototype/msi/linux/test_rebuild.py',
+                 '"$python" -IB -m unittest discover -s tools/rust-qa/prototype/msi/linux -p test_rebuild.py',
                  "test_candidate_rust_msi.py", "test_candidate_packs.py", "test_candidate_windows_kit.py",
                  'test -s "tools/rust-qa/prototype/offline/$suite"',
                  '"$python" -IB -m unittest discover -s tools/rust-qa/prototype/offline -p "$suite"',
