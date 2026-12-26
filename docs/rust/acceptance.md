@@ -61,7 +61,7 @@ does not close a stage.
 | PAR-02 and PAR-04 | [Album and successor trials](#linux-import-and-profile-checks-at-239ac522), [WPF return](#windows-console-handover-at-239ac522), [NTFS interruptions](#windows-recovery-at-239ac522) and [Core inventory, restart and clocks](#windows-core-at-239ac522) | Verify the cross-desktop exchange. |
 | PAR-05 | [HTTP reference comparison](#linux-import-and-profile-checks-at-239ac522) and [synthetic services](#windows-desktop-at-239ac522) | Separate transport exceptions from HTTP replies. Keep [both proxy findings](#linux-digest-proxy-findings) open. |
 | PAR-06 and PAR-07 | [GNOME](#gnome-desktop-at-239ac522), [Windows controls](#windows-desktop-at-239ac522), [contrast](#windows-console-handover-at-239ac522), [input and scaling](#additional-windows-checks-at-239ac522) | Both [Windows performance comparisons](#windows-performance-at-239ac522) failed. |
-| PAR-08 | [Login and logout](#fedora-login-and-logout), [Windows sessions](#windows-desktop-at-239ac522), [two sessions with WPF](#wpf-and-rust-in-two-sessions-at-239ac522) and [Job Notebook](#desktop-reuse-at-239ac522) | Verify the separate retired service migration. |
+| PAR-08 | [Login and logout](#fedora-login-and-logout), [Windows sessions](#windows-desktop-at-239ac522), [two sessions with WPF](#wpf-and-rust-in-two-sessions-at-239ac522), [service migration](#windows-service-migration-at-239ac522) and [Job Notebook](#desktop-reuse-at-239ac522) | Keep portable migration separate from installer maintenance. |
 | PAR-09 | [Four builds](#package-checks-at-239ac522), [Flatpak rollback](#ordinary-flatpak-update-at-239ac522), [clean installation](#clean-installation-of-022862) and direct upgrades from [0.2.2526](#direct-upgrade-from-022526) and [0.1.4](#direct-upgrade-from-014) | Keep the installed WPF rollback rehearsal separate. Publication is excluded. |
 | PAR-10 | [GNOME](#gnome-desktop-at-239ac522) and [Windows notification checks](#windows-desktop-at-239ac522) | Retain the [notification policy](rw01-parity.md#notification-policy-selected-from-the-plan) for the final review. |
 
@@ -640,6 +640,30 @@ found no differences. This test used the original portable images.
 | Fourth contrast result | `40de4e653cb3496c6e2cb2da11fef10de92bdcac8664d9201379ea94b9a9c906` |
 | Fourth contrast verification | `17e41d52e07acf50cb8c994e5bf9ed7155494b34c6335a5011eac66e9e37a078` |
 | Fourth contrast review | `8ff98d21ed6c45027ff8793e80757a9043230ae77677792ad850da5b0f19d0d4` |
+
+## Windows service migration at 239ac522
+
+The [portable service migration](../../tools/rust-qa/windows-local/desktop-connection/README.md#migrate-the-original-windows-service-profile)
+ran with the original 1.6.3 MSI, its archived VC++ runtime and the
+current x64 portable pair. The 3072 MiB guest used observer `95127b04`.
+The observer loaded 212.18 seconds after the desktop became ready.
+It checked the registered service and source permission refusals,
+the original ProgramData settings and the default profile controls.
+The second session could not migrate while the console editor held
+the default profile.
+
+After the editor closed, the portable migration and one upload
+succeeded. The host verified service retirement, both writer locks,
+login shortcut repair and 119 resource samples. Guest shutdown and
+removal of the isolated server passed. There was no installed Rust
+successor in this trial. It establishes no automatic MSI conversion
+from the service edition.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Native result | `984463a2a8731bb67652e12cf192d69696b5bfb2534b24b2e0f770026f3a662a` |
+| Server | `6b96b58ed7069c22cdfb9573a8d12ee0015672450803d00e0ecd5051ce3f918b` |
+| Verification | `67086c776b93067f4efbce8c7efb3dd543f648180b647520444ec4abd78b5568` |
 
 ## WPF and Rust in two sessions at 239ac522
 

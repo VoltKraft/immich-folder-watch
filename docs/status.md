@@ -71,6 +71,9 @@ and correctly retained the server original.
 The [two-session WPF trial](rust/acceptance.md#wpf-and-rust-in-two-sessions-at-239ac522)
 passed both directions under one standard account. The second writer
 was refused and the history survived the return to WPF.
+The [portable migration from service 1.6.3](rust/acceptance.md#windows-service-migration-at-239ac522)
+passed both writer locks, login repair and one upload. There was
+no installed service successor in that test.
 
 The [Windows performance comparison](rust/acceptance.md#windows-performance-at-239ac522)
 failed idle Close and Open. The other nine limits passed. A second
