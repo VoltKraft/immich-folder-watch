@@ -16,6 +16,22 @@ separate. Release requires all four packages on one revision and
 the [reconstruction and access evidence](recovery-9694c2ee.md).
 The hosted downloads below are historical.
 
+## Linux x64 at 239ac522
+
+The private manifest matched all 20 files. The first bundle passed
+its build audit. Use the original binaries and test consumer together
+for GNOME and the distribution checks.
+
+| Private input or output | SHA-256 |
+| --- | --- |
+| Native test manifest | `296db1aace4d4b5e160f5c255b7a689cc7ec9ab2edd3db9e0e45093e2384c0af` |
+| Portable TAR | `4568d3db1499fa158cc40fa754a79b794909a539683853a0215f12acd31eeab7` |
+| Editor | `10afbfd3031a8b9d2ded6992a765ce20f287a6bb047622f783bebd690da7181c` |
+| Worker | `4419754fb84da0a57df5c51d480bb0e993c600040a8c773e052da315a49fa5d4` |
+| Flatpak | `217532269f1acd85da573096998321f55778cedea2c7c99e479ca17eb2757eea` |
+| Flatpak receipt | `4c0d17fd05ff5f035cebbda1bffbf0889cd31955a4ae0f5516ccb46751562380` |
+| OSTree commit | `b0b0ac23d62b9c16768345584766b5e80b8da477a36c998a8c0b09b9487f8f4c` |
+
 ## Experimental Linux ARM64 at ac066754
 
 The private build completed on December 26. The older Ubuntu
@@ -84,6 +100,20 @@ the advertisement check separate from file and registry observations.
 | Build receipt | `8703c7011f303ea87e539825cd8141225061d9046fd9efb5c875c847874e4460` |
 | Companion | `8f0bb1922b14799bf941fa95f30d33de414ae7f88718197a132a5d60bd358d97` |
 
+### Experimental Windows ARM64 at 239ac522
+
+Both portable assemblies and both writes of the 0.2.2862 MSI
+matched. The [independent database check](acceptance.md#corrected-databases-at-239ac522)
+covers this installer and the corresponding x64 package. This
+completes the experimental Windows build requirement.
+
+| Private input | SHA-256 |
+| --- | --- |
+| Portable ZIP | `43c72ff319a38f6cffbfaeb206a8fe86cd87b44f6218af79181bf49069929ec9` |
+| MSI | `d514b9e4c4efd23ced36c5aea0610cd405bda8951d3abe39eea246072bd8ead9` |
+| Build receipt | `85873db7963f536bbb5a8c6c31001800c6d4b905bc611caa4fc0c6dff07bc5c4` |
+| Companion | `b5da0f9e6d691186bf203e63d5e8f43fc146f53e5562dad3a04a4735b9ce8448` |
+
 ### WPF rollback inputs at 239ac522
 
 The [private 3.0.5 rehearsal](../../tools/rust-qa/windows-local/desktop-connection/README.md#rehearse-wpf-rollback-with-the-linux-built-rust-installer)
@@ -93,6 +123,9 @@ rejected the previous 0.2.2858 MSI. Its new package code is
 `{2B7A7A32-BCFC-5D80-88B6-B397D16DE8E2}`. The unsigned client passed
 independent relinking with 168 compiler units and 55 archive inputs.
 Keep this trial separate from the candidate and the original WPF MSI.
+The first media preparation at `74a75ead` stopped before boot because
+its file-list digest still selected the predecessor. Check both the
+new digest and the distinct package code before staging the test.
 
 | Private input | SHA-256 |
 | --- | --- |

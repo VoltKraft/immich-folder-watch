@@ -26,10 +26,10 @@ PINS = {'new.zip': ARCHIVE, 'successor.msi': TRIAL, UPGRADE: CLIENT, 'client-bui
 
 def description(files):
     actual = hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
-    if actual != '962a7e3795d45ba132a3f01181a2b4363cdcbb6662ff6c764359a547a8bb0931':
+    if actual != '04bad0bb2468125fb11e87aab89a9e63bd266e8d09b12c464429a8ce4aa248d1':
         raise ValueError('Different x64 portable files')
     return dict(revision=REVISION, archiveSha256=ARCHIVE, version='3.0.5', productCode=PRODUCT,
-                packageCode='{A3B0E38F-C6E9-58E7-A09F-9319A68C0668}', sha256=TRIAL, repeatedSha256=TRIAL,
+                packageCode='{2B7A7A32-BCFC-5D80-88B6-B397D16DE8E2}', sha256=TRIAL, repeatedSha256=TRIAL,
                 clientSha256=CLIENT, compilerReceiptSha256=RECEIPT, files=files, eventMessages=EVENT,
                 distributionApproved=False)
 

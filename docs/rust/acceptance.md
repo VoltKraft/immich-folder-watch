@@ -27,6 +27,31 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Corrected databases at 239ac522
+
+Both [Windows builds](candidate-artifacts.md#windows-x64-at-239ac522)
+passed independent database, compound-file, cabinet and source checks.
+Each database has 359 rows, including 228 schema rows. All 873
+references to the 225 table strings were accounted for on both targets.
+The eight advertising actions satisfy the [allowed list](https://learn.microsoft.com/en-us/windows/win32/msi/advtexecutesequence-table).
+Only the install sequence registers the product, at 6100. All 16
+modified controls failed as expected, including reintroducing
+`RegisterProduct` during advertisement. The independent replay matched
+both private reports.
+
+| Report | SHA-256 |
+| --- | --- |
+| Database and cabinet | `0ea7cf1436c8e8094b23347cd589766191393acf1e53e85f4e5359a251a929f0` |
+| Rejected changes | `0d7506da6366d776ec61e4e99b509269fab0de0c8ec7212c9dd86e9aff3276c8` |
+| Private manifest | `f91461fe4f461cb5cac9ce6bfa0e24689c2bab2fe9f5aae5d262dfa1ecf271e5` |
+
+The host suite passed 817 MSI tests. Of 373 desktop checks, 372
+passed together and the reserved-space test passed separately with a
+private 12 MiB tmpfs. The additional WPF manifest regression passed
+with the other 37 targeted checks. Job Notebook and the workspace
+test executables cross-compiled. Eleven desktop and nine worker
+groups passed media preflight. Keep native results separate.
+
 ## Installed WPF profile at ac066754
 
 The [private rollback rehearsal](candidate-artifacts.md#wpf-rollback-inputs-at-ac066754)

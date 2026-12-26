@@ -1,5 +1,14 @@
 # Project Status
 
+## Three packages at 239ac522
+
+Both [Windows installers](rust/acceptance.md#corrected-databases-at-239ac522)
+passed independent readback. The [Linux x64 bundle](rust/candidate-artifacts.md#linux-x64-at-239ac522)
+passed its first build and audit. Experimental Linux ARM64, x64 replay,
+native testing and final package decisions remain open. The
+[two proxy findings](rust/acceptance.md#linux-digest-proxy-findings)
+remain open by decision.
+
 ## Corrected x64 package on December 26
 
 The [Windows x64 MSI](rust/candidate-artifacts.md#windows-x64-at-239ac522)
