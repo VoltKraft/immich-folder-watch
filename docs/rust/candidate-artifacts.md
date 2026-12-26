@@ -236,6 +236,27 @@ for both targets. Keep the exact project, portable archive, helper
 inputs, installer, companion and matching receipts together privately.
 The WiX recipes below apply to their historical packages only.
 
+### Guide correction for 239ac522
+
+All four portable guides at `239ac522` direct readers to obtain
+modified WiX sources. Disregard that sentence for these packages.
+Keep this correction beside the original guides and retain their
+digests. The two relative report links in the same guides refer to
+[Linux uploads](local-44fb4fa4.md#edits-after-a-successful-upload)
+and [Windows power loss](local-d20952e9.md#windows-power-loss).
+The [updated guide](prototype.md#find-the-matching-build-inputs)
+applies to future builds.
+
+For either Windows target, start with the full history through
+`239ac522b75e520faef213caf4c8eb60f67006d4`. Run the matching
+[Linux build script](../../tools/rust-qa/prototype/msi/linux/build.sh)
+with the [four offline inputs](../../tools/rust-qa/prototype/msi/linux/README.md#build-from-cached-inputs).
+Select `x64` or `arm64` and a separate empty destination for each.
+The script uses LLVM-MinGW and the locked Rust MSI and CAB writer.
+The [x64 replay](acceptance.md#windows-x64-offline-build-at-239ac522)
+also required the original compiler receipts and notices for a byte
+comparison. Retain those separately from newly generated records.
+
 ### Windows x64 at 239ac522
 
 The private 0.2.2862 build selected the full history at

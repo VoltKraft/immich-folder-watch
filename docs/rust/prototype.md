@@ -6,11 +6,13 @@ for **Windows ARM64 and Linux ARM64 are experimental**. Their
 package build. Desktop operation, synchronization and upgrades may be untested.
 
 Use a disposable account, synthetic photos and an isolated Immich server.
-Read the full build commit from your Actions run. Look it up in the
+Read the full build commit from your local build receipt or private
+Actions run. Look it up in the
 [private package list](https://github.com/VoltKraft/immich-folder-watch/blob/rewrite/rust/docs/rust/candidate-artifacts.md).
 The list and the [native checklist](https://github.com/VoltKraft/immich-folder-watch/blob/rewrite/rust/docs/rust/candidate-checks.md)
 change as testing progresses and may still describe an earlier build.
-Match the full commit, platform and architecture to your Actions run. Compare the SHA-256 of each downloaded Actions ZIP
+Match the full commit, platform and architecture to your build.
+Compare the SHA-256 of each downloaded Actions ZIP
 with that run's artifact digest before extracting it into its own directory.
 For the portable app, extract the inner program archive, check that
 `REVISION.txt` matches the build commit and verify the files against
@@ -39,8 +41,14 @@ the sandbox.
 
 ## Find the matching build inputs
 
-For an authorized candidate comparison, use the same run and replace
-`<sha>` with its full build commit. Check the ZIP digest before extracting.
+For local Windows builds on x86-64 Linux, use the
+[offline build procedure](../../tools/rust-qa/prototype/msi/linux/README.md#build-from-cached-inputs).
+Keep the full Git history, matching source archives, Rust toolchain,
+LLVM-MinGW inputs and locked Rust MSI and CAB writer dependencies
+together. Use a fresh checkout and output directory for each target.
+
+For private Actions builds, use the same run and replace `<sha>`
+with its full build commit. Check the ZIP digest before extracting.
 Keep these QA inputs private. If the matching files or instructions
 are unavailable, record the gap with the operator before proceeding.
 
@@ -58,8 +66,7 @@ are unavailable, record the gap with the operator before proceeding.
   Check availability of the matching third-party sources separately.
   Windows x64 also uses `windows-x64-sources-<sha>`. Follow the
   [MSI input list](../../tools/rust-qa/prototype/msi/README.md)
-  for the matching support, compiler and payload files. Obtain the
-  authorized compiler tools and modified WiX sources separately.
+  for the matching support, compiler and payload files.
   Preserve the build and installation scripts with the sources.
 
 ## Test the installed packages
@@ -1379,12 +1386,12 @@ edited file has the same size and its earlier modification time is
 restored. A restart or manual scan may still show the file as unchanged.
 When editing a photo that has already uploaded, let the editor update
 its modification time. Keep the local copy until you have checked the
-new original in Immich. See the [Linux comparison](local-44fb4fa4.md#edits-after-a-successful-upload).
+new original in Immich. See the [Linux comparison](../rust/local-44fb4fa4.md#edits-after-a-successful-upload).
 
 Some scan totals and
 technical log messages appear in English with the German interface selected.
 
-Use a separate test profile throughout. The [Windows package at d20952e9](local-d20952e9.md#windows-power-loss)
+Use a separate test profile throughout. The [Windows package at d20952e9](../rust/local-d20952e9.md#windows-power-loss)
 could refuse to reopen an imported profile after a power cut following
 a confirmed checkpoint. Keep the complete profile, including any WAL
 and SHM files, together with the backups. Do not remove journal files.

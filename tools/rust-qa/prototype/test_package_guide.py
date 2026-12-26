@@ -47,9 +47,15 @@ class PackageGuide(unittest.TestCase):
         self.assertIn("`kit.json`", self.guide)
         self.assertNotIn("The Linux source kit includes", self.guide)
 
+    def test_local_windows_inputs_match_the_linux_writer(self):
+        self.assertIn("LLVM-MinGW", self.guide)
+        self.assertIn("Rust MSI and CAB", self.guide)
+        self.assertNotIn("modified WiX sources", self.guide)
+
     def test_build_instructions_are_pinned_independently_of_live_verification_lists(self):
         root = "https://github.com/VoltKraft/immich-folder-watch/blob/" + "a" * 40 + "/tools/rust-qa/prototype/"
         for target in ("flatpak/README.md", "msi/README.md", "offline/native-relink.md", "offline/candidate-project.md",
+                       "msi/linux/README.md#build-from-cached-inputs",
                        "offline/README.md#relink-the-desktop-with-changed-library-sources"):
             with self.subTest(target=target):
                 self.assertIn(root + target, self.links)

@@ -18,6 +18,12 @@ remain open by decision. The formal release gate remains open.
 The [parity review](rust/acceptance.md#parity-review-at-239ac522)
 maps the current observations to PAR-01 through PAR-10.
 
+The [guide correction](rust/candidate-artifacts.md#guide-correction-for-239ac522)
+covers the WiX instruction and two relative report links in all
+four original guides. Keep those bytes for replay. Future packages
+use the Linux build instructions and commit-specific report links.
+All five guide tests and 20 MSI inventory tests passed.
+
 ## GNOME desktop at 239ac522
 
 The [119 desktop cases](rust/acceptance.md#gnome-desktop-at-239ac522)
