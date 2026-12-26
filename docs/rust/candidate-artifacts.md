@@ -84,6 +84,23 @@ the advertisement check separate from file and registry observations.
 | Build receipt | `8703c7011f303ea87e539825cd8141225061d9046fd9efb5c875c847874e4460` |
 | Companion | `8f0bb1922b14799bf941fa95f30d33de414ae7f88718197a132a5d60bd358d97` |
 
+### WPF rollback inputs at 239ac522
+
+The [private 3.0.5 rehearsal](../../tools/rust-qa/windows-local/desktop-connection/README.md#rehearse-wpf-rollback-with-the-linux-built-rust-installer)
+uses the original 0.2.2862 cabinet and guard. Two writes matched
+and readback checked all 20 tables and 104 columns. The example
+rejected the previous 0.2.2858 MSI. Its new package code is
+`{2B7A7A32-BCFC-5D80-88B6-B397D16DE8E2}`. The unsigned client passed
+independent relinking with 168 compiler units and 55 archive inputs.
+Keep this trial separate from the candidate and the original WPF MSI.
+
+| Private input | SHA-256 |
+| --- | --- |
+| Test MSI | `4f88479eaf0d88cd652d000a86f8ba78310c1594e6e65969ae698d1ec4f5d4ac` |
+| Readback | `1907f7f218fed4791548fde354402aef59232cc9b29f73e9fcb28d759fa7382d` |
+| Client | `7349bd3ed1c8b0f45a0ff1efcb71af1eb33de4269958a4b8c479472fe4a4c03b` |
+| Client receipt | `aae0f4c7cc9cc3b6372b4be5f5d6c2a599f1bd6dc668a8542f1539454b013c51` |
+
 ### Windows x64 at ac066754
 
 The private 0.2.2858 build at `ac0667543ffecd3ceb5971f502a05d8485c44f62`

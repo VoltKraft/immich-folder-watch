@@ -1905,12 +1905,14 @@ size, digest and product information leave the disposable working disk.
 ### Rehearse WPF rollback with the Linux-built Rust installer
 
 Use the [GNU LLVM client](../../prototype/msi/wpf/README.md) from
-`ac066754`, the original Windows x64 portable ZIP and its matching
+`239ac522`, the original Windows x64 portable ZIP and its matching
 receipt. The [separate test writer](../../../rust-msi/examples/wpf_trial.rs)
 accepts only the x64 MSI from that revision. Run it twice on Linux with
 the reviewed Cargo cache. Keep the two outputs in a fresh private
 directory. Set the checked msitools paths as for the
 [original writer](../../prototype/msi/linux/README.md).
+The historical rehearsal at `ac066754` uses the observer and example
+at `9472ee36`. Keep its distinct package code and compiler receipt.
 
 ```bash
 export CARGO_TARGET_DIR="$private_target"
@@ -1949,6 +1951,10 @@ profile locks, transfer history and downgrade refusal. Verify shortcut,
 worker component and event provider ownership before and after the
 return to WPF. Retain the local compiler receipt instead of a hosted
 compiler archive for this trial.
+Check the restarted editor's localized scan row under its own heading.
+Compare two unchanged files and zero uploads, downloads, pending items,
+failures and any reported deletions. If the check fails after the
+confirmed import, keep the failure receipt and use a fresh guest.
 
 ### Upgrade the installed WPF desktop with the private Rust client
 
