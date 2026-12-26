@@ -34,8 +34,10 @@ passed all eleven RI-AC06 resource limits. The result covers the
 portable editor with the packaged worker in a disconnected x64 guest.
 The [three Windows trials](local-da922da4.md#three-windows-desktop-checks)
 passed selected RI-AC05 and RI-AC06 cases for the tray, its absence
-and device recovery. Other desktop, installed package and Linux
-checks remain separate.
+and device recovery. [Japanese composition and virtual monitors](local-da922da4.md#japanese-text-entry-and-virtual-monitors)
+also passed. Other desktop, installed package and Linux checks
+remain separate. The [toolchain review](windows-tooling-review.md)
+selects a route for RI-AC08 and RI-AC09. Both remain open.
 
 ## Windows desktop checks at fb94533f
 

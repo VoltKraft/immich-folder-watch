@@ -1,5 +1,23 @@
 # Project Status
 
+## Windows tooling decision on December 26, 2026
+
+The [license review](rust/windows-tooling-review.md) supports the
+[earlier migration](project.md#windows-tooling-for-the-first-rust-release).
+The next implementation step is to isolate a Linux Rust package
+generator and replace remaining Visual Studio invocations for new
+Rust builds and required tests. Check active CI triggers before
+another push. No new dependency or workflow has been installed.
+No MSI or release candidate is available for this revision.
+
+The [Japanese input and mixed DPI checks](rust/local-da922da4.md#japanese-text-entry-and-virtual-monitors)
+passed. Both guests shut down and the guest slot is free. The nine
+NTFS jobs passed host preflight only. No new Linux package or ARM64
+build was started. Keep those and the migration checks open for
+the selected product revision. The hosted Windows ARM64 desktop
+[assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/51854883142)
+was still pending at handoff.
+
 ## Windows performance at da922da4
 
 The [portable x64 editor and worker](rust/local-da922da4.md)
@@ -436,9 +454,9 @@ remain open.
 
 ## Acceptance update on December 25, 2026
 
-The owner [deferred the Windows tooling migration](project.md#windows-tooling-after-the-first-rust-release)
-until after the first Rust build is published. The current build and
-installer workflow is unchanged.
+The owner initially deferred the Windows tooling migration. The
+[December 26 decision](project.md#windows-tooling-for-the-first-rust-release)
+supersedes that deferral.
 
 During the pause the owner [waived the external recipient test](project.md#external-recipient-test).
 Keep the two x64 offline reconstructions and the independent technical

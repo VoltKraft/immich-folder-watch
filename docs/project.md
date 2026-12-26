@@ -172,18 +172,23 @@ experimental in release notes and download listings.
 The x64 checks, shared security and licensing requirements, and publication
 boundaries remain unchanged. This decision applies only to the Rust rewrite.
 
-### Windows tooling after the first Rust release
+### Windows tooling for the first Rust release
 
-On 2026-12-25 the owner deferred changes to the Windows build and
-installer toolchain until after the first Rust build is published.
+On 2026-12-26 the owner moved the toolchain change forward subject
+to a positive license review. The [review](rust/windows-tooling-review.md)
+supports that choice. It supersedes the December 25 deferral. Report
+the review and close the current tests before implementation.
+
 Keep the [existing LLVM-MinGW builds](rust/windows-gnullvm.md#regular-private-packages)
-for the editor and worker and the current WiX and Microsoft build
-steps through that release. Existing licensing checks still apply.
+for the editor and worker. Replace remaining proprietary build steps
+for the Rust candidate and its required tests. Generate both MSIs
+with a Linux build tool using `rust-msi` and `rust-cab` in place of
+WiX. Keep the Windows operating system, native installer tests and
+the shipping .NET reference separate from the build tools.
 
-For subsequent development, extend LLVM-MinGW to the remaining
-native build steps and target `rust-msi` and `rust-cab` for MSI
-generation in place of WiX. This work is outside RW-01 through RW-07.
-Publication still requires separate authorization.
+This change is in scope for RW-01 through RW-07. The four package
+targets, x64 checks, licensing and reconstruction requirements remain
+in force. Publication still requires separate authorization.
 
 ### External recipient test
 

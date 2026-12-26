@@ -105,3 +105,23 @@ ordinary worker and stayed outside the ZIP.
 | No-tray result | `d51031254ee3465b243239afc853bbc6b407b21ef88ffed9a9dd021cf769e8dc` |
 | Device result | `b5144efadca06680559259aaa5726efe5cef75f9465cabc050708bfb8a1f92f4` |
 | Combined verification | `7d33d1a2706108b65594f9253daadc3b88284ece4fec76c026c27d6e73c59776` |
+
+## Japanese text entry and virtual monitors
+
+Both trials passed on their first attempts with the same portable
+pair in separate fresh Windows x64 guests with 3,072 MiB of RAM.
+The host reproduced both reports and verified shutdown and cleanup.
+
+- In the disconnected guest the Japanese input method composed the
+  last character of `Albumあ`, cancelled it, then entered it again.
+  The editor saved `Albumあ`. The test restored the original language
+  list, keyboard layout and absence of the temporary language feature.
+- The display guest used restricted loopback RDP with virtual monitors
+  at 96 and 192 DPI. The observer counted 475 and 1,730 changed pixels
+  respectively. Discarding the draft left the settings unchanged.
+  This observation covers virtual monitors only.
+
+| Trial | Result SHA-256 | Verification SHA-256 |
+| --- | --- | --- |
+| Japanese input | `83441d4e64f129ab43d1033ad0d1949775177f3c191474ab66fc257d27fc6bb3` | `3d5816b741648669533d009984e7cb141f03db0c79e98b251cd8875f06cffb41` |
+| Virtual monitors | `02bbbcdfa85e1f089648ecda5312adab99b8de702e30eacbed873fa8a48987c7` | `787684cdf0889ba07fa7cb6c1aac8fdb9a80dc777bd4e3346739b29a56542d4b` |
