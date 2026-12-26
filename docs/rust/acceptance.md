@@ -62,7 +62,7 @@ does not close a stage.
 | PAR-05 | [HTTP reference comparison](#linux-import-and-profile-checks-at-239ac522) and [synthetic services](#windows-desktop-at-239ac522) | Separate transport exceptions from HTTP replies. Keep [both proxy findings](#linux-digest-proxy-findings) open. |
 | PAR-06 and PAR-07 | [GNOME](#gnome-desktop-at-239ac522), [Windows controls](#windows-desktop-at-239ac522), [contrast](#windows-console-handover-at-239ac522), [input and scaling](#additional-windows-checks-at-239ac522) | Both [Windows performance comparisons](#windows-performance-at-239ac522) failed. |
 | PAR-08 | [Login and logout](#fedora-login-and-logout), [Windows sessions](#windows-desktop-at-239ac522) and [Job Notebook](#desktop-reuse-at-239ac522) | Repeat simultaneous WPF and Rust use under one account in two Windows sessions. |
-| PAR-09 | [Four builds](#package-checks-at-239ac522), [Flatpak rollback](#ordinary-flatpak-update-at-239ac522), [clean installation](#clean-installation-of-022862) and [direct Windows upgrade](#direct-upgrade-from-022526) | Verify the separate 0.1.4 transition. Publication is excluded. |
+| PAR-09 | [Four builds](#package-checks-at-239ac522), [Flatpak rollback](#ordinary-flatpak-update-at-239ac522), [clean installation](#clean-installation-of-022862) and direct upgrades from [0.2.2526](#direct-upgrade-from-022526) and [0.1.4](#direct-upgrade-from-014) | Keep the installed WPF rollback rehearsal separate. Publication is excluded. |
 | PAR-10 | [GNOME](#gnome-desktop-at-239ac522) and [Windows notification checks](#windows-desktop-at-239ac522) | Retain the [notification policy](rw01-parity.md#notification-policy-selected-from-the-plan) for the final review. |
 
 ## GNOME desktop at 239ac522
@@ -137,7 +137,7 @@ At `09bcea4b` the [pair reader](../../tools/rust-qa/windows-local/desktop-connec
 accepted the original 0.1.4 and 0.2.2526 records for direct comparison
 with 0.2.2862. All 36 focused offline tests passed. The
 [direct upgrade from 0.2.2526](#direct-upgrade-from-022526) passed.
-The standalone 0.1.4 predecessor requires its own test.
+The [separate 0.1.4 trial](#direct-upgrade-from-014) also passed.
 The [restart simulation](../../tools/rust-qa/windows-local/desktop-connection/test_upgrade_reboot.py)
 at `b0914244` passed three tests with 14 simulated results covering
 0, 1603, 1641 and 3010. The [separate native trial](#restart-after-the-direct-upgrade)
@@ -900,6 +900,28 @@ matched the verification and audit digests. No restart was required.
 | Native result | `c6d1c8ac92db22f11b0493a2d805096730c00032a213cb67f0fc2e9ef4fc136a` |
 | Verification | `70bba84e0eebda2d450b66ac84095e761ee4b55e7343698deb5e39b2da8bd3b0` |
 | Audit | `c66bfd4e22321052ea6533fe779d9cfb7e81d46d6528044930c5ed404b9ddaa2` |
+
+## Direct upgrade from 0.1.4
+
+The original standalone 0.1.4 MSI from `170eb55a` and the new
+0.2.2862 MSI passed all seven stages with observer `09bcea4b`.
+The fresh disconnected x64 guest used 3072 MiB RAM. It installed
+the archived VC++ runtime for the old product. Keep this trial
+separate from the [system UCRT comparison](#direct-upgrade-from-022526).
+The reader checked both 12-file cabinets, the historical Util action,
+the new named guard and 13 installed credits.
+
+Both busy attempts returned 1603. Installation, both repairs, the
+direct upgrade and uninstall returned zero. The reader confirmed
+three different uploads. Repeating the offline comparison produced
+the same verification and host audit.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Historical MSI | `229326ecac51f4f6ad9d2dad862c733888819040630ac8cee1e45757c9e46374` |
+| Native result | `d9a35b44ad4f14065f1152e4ef5d5223a3d9034727cddca5655cb0493c01dd09` |
+| Verification | `42a0e385dd2cdedf5831e36e5872a6cfee12d23bc5cbcf11fd475f42ce0c7bcd` |
+| Host audit | `3742aac2f3c78b181f8b296b94367f5886fca515aeb9be33737315a9eaef5b7c` |
 
 ## Clean installation of 0.2.2862
 
