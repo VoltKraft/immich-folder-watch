@@ -471,6 +471,49 @@ def standard_seed(seed, python):
     shutil.copyfile(CORE / 'finish.ps1', seed / 'finish.ps1')
 
 
+# ac066754 switched both Windows Notebook jobs to LLVM, later than the
+# application itself. Freeze the pre-switch selections at 9d5307ff so new
+# package pins never enable MSVC in a Git-free observer.
+MSVC_NOTEBOOK_PAIRS = '''
+    STOP_FIX PREVIOUS_MSVC FIRST_MINGW RUNTIME_CREDITS DIVISION TEXT REVISION STOP_CONTROL
+    DIRECTORY_RECHECK SESSION_MONITOR DISCONNECT PREVIOUS LOCAL_RECOVERY QUEUED_EDIT COMMIT_EDIT
+    MAPPING_EDIT INCOMPLETE_EDIT BATCH_EDIT PARENT_EDIT CLOSE_EDIT FLUSH_EDIT NTFS_EDIT WAL_EDIT
+    SEPARATION_EDIT HANDOFF_EDIT PUBLICATION_EDIT
+'''.split()
+# Earlier downloads without a candidate_pair entry. These keys only select
+# the manifest. The entry must name the complete product revision.
+MSVC_NOTEBOOK_ARCHIVES = frozenset('''
+    00ef48f4 01d41985 08551812 0b717dbc 0bbaf0d7 0c18cca7 0ef64328 11ed12c4 1782c07f 182d21a4 25221fec
+    2d37d918 2ecb1c08 37a79e77 3c272064 448d53b9 473eca1e 47f0cd28 485cd259 49418a6f 49860d2b 567c8472
+    586c6c36 58d54666 5f8f3644 600e58ab 635d0c64 63f54660 659dcc94 6d89e7d4 6fb3f711 77569b9f 78c47669
+    7fb475ba 83b43f00 89770be3 8eb2be54 9153d990 9334ec76 982ec3a9 98a2b39f 9bd98eb0 9c2f5565 a531bdfd
+    a83ecf87 a98ebe9e b38fec32 b97c7ae0 bb98cf11 bfeb00c3 c4612411 d1ef8a39 dab7a4d5 db0ade09 de3531ce
+    df8cb56f e1b3b728 e9d077f7 eb9e9adb ebfbe9f5 edbe2024 f20c4f99 f69ded14 f6ca516c f6f4ace6 fea47882
+'''.split())
+# Excluded controls have neither a complete download set nor a desktop pin.
+MSVC_NOTEBOOK_CONTROLS = frozenset({
+    '2017a1aff3f0e925b262652c9d3ffa4b0f95442e',
+    '2f93e483111c521247fe0cb51c6a663974deef40',
+    '9ada748036edc4e6d6feb8ef838fb05e4ac2767f',
+})
+
+
+def historical_notebook(pin):
+    revision = pin['revision']
+    if revision in MSVC_NOTEBOOK_CONTROLS:
+        return True
+    pairs = runpy.run_path(str(HERE/'candidate_pair.py'))
+    if revision in {pairs[key] for key in MSVC_NOTEBOOK_PAIRS}:
+        return pairs['PACKAGES'][revision][0] == pin['packageSha256']
+    if revision[:8] not in MSVC_NOTEBOOK_ARCHIVES or not re.fullmatch('[a-f0-9]{40}', revision):
+        return False
+    name = 'archives' if revision.startswith('182d21a4') else revision[:8]
+    manifest = HERE.parents[3]/'docs/rust'/f'candidate-{name}.sha256'
+    entry = f'desktop-consumer-windows-x64-{revision}.zip'
+    return any(re.fullmatch('[a-f0-9]{64}  ' + re.escape(entry), line)
+               for line in manifest.read_text(encoding='ascii').splitlines())
+
+
 def check_consumer(compiler, pin, image):
     """Keep the original MSVC receipt separate from the paired, replayed LLVM build."""
     digest = bootstrap.digest(image)
@@ -479,7 +522,9 @@ def check_consumer(compiler, pin, image):
             or compiler['executableSha256'] != digest):
         raise ValueError('Different Job Notebook compiler receipt.')
     target = compiler['target']
-    if (target == 'x86_64-pc-windows-msvc' and graph.get('target', target) == target
+    if (target == 'x86_64-pc-windows-msvc' and historical_notebook(pin)
+            and graph.get('target', target) == target
+            and compiler.get('compilerUnits', {}).get('target', target) == target
             and 'gnullvm' not in compiler and 'format' not in compiler):
         return
     if target != 'x86_64-pc-windows-gnullvm' or compiler.get('format') != 'ifw-notebook-gnullvm-v1':

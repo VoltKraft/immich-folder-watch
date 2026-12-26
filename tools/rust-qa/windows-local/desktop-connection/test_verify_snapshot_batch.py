@@ -121,6 +121,7 @@ class ReplayTests(unittest.TestCase):
         write(compiler, dict(revision=revision, target='x86_64-pc-windows-msvc',
                              executableSha256=notebook, dependencies={'root': 'job-notebook'}))
         self.enterContext(patch.dict(batch.NOTEBOOKS, {revision: ('test', notebook, replay.digest(compiler))}))
+        self.enterContext(patch.object(batch.install, 'MSVC_NOTEBOOK_CONTROLS', frozenset({revision})))
         self.assertEqual(batch.options(trial, self.root, revision=revision)['consumer_build'], folder)
         batch.consumer_build(self.root, self.pin, entries)
         out = self.child.rename(self.out/trial)
