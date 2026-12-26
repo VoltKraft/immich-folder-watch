@@ -43,6 +43,9 @@ The 0.1.4 predecessor and hosted checks remain open.
 The [signed snapshots and successor checks](rust/acceptance.md#linux-import-and-profile-checks-at-239ac522)
 passed with the extracted worker. The HTTP comparison covered 704 cases
 and excluded 40 transport exceptions.
+The [eight reader controls](rust/acceptance.md#linux-reader-path-controls)
+matched both workers at identical paths. Resolving the default log
+directory explains the change in the normalized model.
 
 The [standalone kit and input index](rust/candidate-artifacts.md#standalone-linux-kit-and-input-index-at-239ac522)
 passed. The 604-entry TAR reproduced the portable and Flatpak archives

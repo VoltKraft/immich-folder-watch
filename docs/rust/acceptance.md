@@ -196,6 +196,34 @@ The HTTP replay excluded 40 transport exceptions.
 | Albums | `ed455b53b3a3028459c7712c203f3d0bafbd65c3ca1d364f35cb39884a491135` |
 | Permissions | `e9fd8553b10e5b12dcf731d0724704336357fd6df5fb63bd63ad06f2448fe83d` |
 
+### Linux reader path controls
+
+The first Linux x64 comparison with `1e7ddbf0` matched the settings
+bytes and editing model. The .NET 10.0.12 reader returned a different
+normalized model. The earlier reports omit the temporary roots, so
+their individual normalized hashes cannot be reproduced.
+
+Eight isolated reads used the two original worker binaries, two fixed
+roots and both the original and `export-for-dotnet` variants. Within
+each pair the YAML, both model hashes and staged database matched.
+The exported databases also matched for both export pairs. All nine
+rows and their IDs across four tables, ten queries, both account clocks
+and two writable starts of each album copy agreed. The raw WAL and
+export sequence values varied between runs.
+
+Moving only the settings file to a sibling directory changed the
+normalized model for the empty configuration. The
+[loader](../../src/ImmichFolderWatch.Core/Configuration/AppConfigLoader.cs)
+resolves the default `logs` path against that directory. Explicitly
+using the original absolute path restored the normalized model in
+all four controls. For exports the two paths were already absolute.
+Moving the settings file alone left both models unchanged.
+
+The private manifest SHA-256 is
+`7bacdabeccb2fedd627f88182349d2213d81e2cdcf3598a202e9ea5bd8b6830c`.
+The archived comparison reproduced
+`08502bc5ee8323bceddcc98caf88992815126c9d1dad95bbb84d99eee2b4d8c8`.
+
 ## Linux writable handovers at 239ac522
 
 The additional [return after deletion and repair](../../tools/rust-qa/prototype/shipping-handover/README.md#writable-return-with-an-exhausted-inotify-quota)
