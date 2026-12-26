@@ -823,7 +823,9 @@ paths in `test_folder_scope.py`, set `IFW_TEST_PWSH` to the local
 
 On the first profile the [folder observer](../../prototype/windows_folder_default.py)
 posts two root photos to a local fixture. The pre-existing nested photo
-stays local. The editor enables subfolders and uploads a new child photo
+stays local. The observer uses UI Automation Invoke for the footer
+buttons Save and apply and Quit. It checks the visible, enabled button
+and foreground editor first. The editor enables subfolders and uploads a new child photo
 before Quit and another after reopening. On a separate profile the
 [manual scan observer](../../prototype/shipping-handover/windows/README.md#manual-scan-after-an-external-folder-change)
 pauses monitoring and uses the packaged worker to change the source.

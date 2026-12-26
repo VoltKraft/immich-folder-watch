@@ -4,6 +4,20 @@ $folder=$env:IFW_TEST_FOLDER
 $profile=$env:IFW_EDITOR_PROFILE
 $receipts=$env:IFW_TEST_RECEIPTS
 $held=@()
+function Invoke-FooterButton([string]$name) {
+    # Use the editor's accessible action. The button centre may fall outside the guest work area.
+    $button=Find-Control $name 'Button'
+    $window=$proc.MainWindowHandle
+    $action=$button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern)
+    $state=$button.Current
+    if($proc.HasExited -or $state.ProcessId -ne $proc.Id -or $state.IsOffscreen -or
+       -not $state.IsEnabled -or $state.Name -cne $name -or
+       $state.ControlType.ProgrammaticName -cne 'ControlType.Button' -or
+       -not [NativeEditor]::Foreground($proc.Id,$window)){
+        throw 'The requested footer button is unavailable in the foreground editor'
+    }
+    $action.Invoke()
+}
 function Read-Toggle {
     $box=Find-Control 'Include subfolders' 'CheckBox'
     $pattern=$box.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
@@ -52,7 +66,7 @@ function Await-Post([string]$name){
     throw "Missing upload of $name"
 }
 function Quit-Checked {
-    Click-Control 'Quit' 'Button'
+    Invoke-FooterButton 'Quit'
     $exit=[NativeEditor]::ExitCode($heldProcess,12000)
     if($exit -ne 0){throw "The ordinary editor returned $exit after Quit in $phase"}
     foreach($child in $held){if(-not $child.WaitForExit(12000)){throw 'Watcher failed to exit on quit'}}
@@ -105,7 +119,7 @@ try {
     Click-Control 'Immich album' 'Edit'
     [NativeEditor]::Replace($proc.Id,'')
     $script:scopeStep='save'
-    Click-Control 'Save and apply' 'Button'
+    Invoke-FooterButton 'Save and apply'
     $running=Applied-Worker 0
     $held+=@($running)
     $script:scopeStep='source'
@@ -136,7 +150,7 @@ try {
         Click-Control 'Include subfolders' 'CheckBox'
         if((Read-Toggle) -cne 'On'){throw 'Editor did not enable recursion'}
         $script:scopeStep='save'
-        Click-Control 'Save and apply' 'Button'
+        Invoke-FooterButton 'Save and apply'
         $enabled=Applied-Worker 3
         $script:scopeStep='source'
         $second=Read-Source

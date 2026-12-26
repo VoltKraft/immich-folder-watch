@@ -62,6 +62,58 @@ class FolderDiagnostics(unittest.TestCase):
         self.assertLess(len(command.encode('utf-16-le')) // 2, 32767)
 
     @unittest.skipUnless(os.getenv('IFW_TEST_PWSH'), 'Local PowerShell required')
+    def test_footer_invokes_only_the_current_foreground_button(self):
+        source = (install.QA/'windows_folder_default.ps1').read_text('ascii')
+        self.assertEqual(source.count("Invoke-FooterButton 'Save and apply'"), 2)
+        self.assertEqual(source.count("Invoke-FooterButton 'Quit'"), 1)
+        function = source[source.index('function Invoke-FooterButton'):source.index('function Read-Toggle')]
+        # The Linux PowerShell runner has no Windows UI Automation assemblies.
+        script = r"""
+$ErrorActionPreference='Stop'
+class NativeEditor {
+    static [bool] Foreground([int]$id,[IntPtr]$window){return $id -eq 1880 -and $window -eq 66086}
+}
+$proc=[pscustomobject]@{Id=1880;MainWindowHandle=66086;HasExited=$false}
+$script:count=0
+function Find-Control($name,$kind) {
+    if($kind -cne 'Button'){throw 'wrong kind'}
+    $item=[pscustomobject]@{Current=$script:state}
+    $item | Add-Member ScriptMethod GetCurrentPattern {
+        if($args[0] -cne 'Invoke'){throw 'wrong pattern'}
+        return $this
+    }
+    $item | Add-Member ScriptMethod Invoke {$script:count++}
+    return $item
+}
+""" + function.replace('[Windows.Automation.InvokePattern]::Pattern', "'Invoke'") + r"""
+foreach($name in 'Save and apply','Quit'){
+    foreach($fault in 'none','process','label','role','offscreen','disabled','foreground','exit'){
+        $state=@{Name=$name;ProcessId=1880;IsOffscreen=$false;IsEnabled=$true;
+                 ControlType=@{ProgrammaticName='ControlType.Button'}}
+        $proc.MainWindowHandle=66086
+        $proc.HasExited=$false
+        switch($fault){
+            process {$state.ProcessId=1881}
+            label {$state.Name+=' changed'}
+            role {$state.ControlType.ProgrammaticName='ControlType.Text'}
+            offscreen {$state.IsOffscreen=$true}
+            disabled {$state.IsEnabled=$false}
+            foreground {$proc.MainWindowHandle=99}
+            exit {$proc.HasExited=$true}
+        }
+        $before=$count
+        $failed=$false
+        try {Invoke-FooterButton $name} catch {$failed=$true}
+        if($failed -ne ($fault -ne 'none') -or $count-$before -ne [int]($fault -eq 'none')){
+            throw "Unexpected invocation for $name with $fault"
+        }
+    }
+}
+"""
+        subprocess.run([os.environ['IFW_TEST_PWSH'], '-NoProfile', '-NonInteractive',
+                        '-Command', script], check=True, timeout=20)
+
+    @unittest.skipUnless(os.getenv('IFW_TEST_PWSH'), 'Local PowerShell required')
     def test_script_failure_stays_fatal_and_redacted(self):
         stubs = r"""
 $ErrorActionPreference='Stop'

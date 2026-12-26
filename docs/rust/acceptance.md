@@ -387,6 +387,21 @@ and bounded numeric fields from a complete diagnostic line. All 13
 local tests passed, including two simulated PowerShell failures.
 The first attempt supplies no scope or manual scan pass.
 
+The second guest used observer `8c1c604b`. The initial Save and apply
+step failed at line 127 of the combined script, inside the native
+pointer call, before any upload. The editor and its main window were
+in the foreground when sampled after the exception. The record cannot
+distinguish a transient focus change, another window at the button
+centre or a failed cursor move. The peer again received EOF before
+server startup. The guest shut down and removed its scratch area.
+Installation record SHA-256
+`99498456228d6aced642d3bcd811ebde992277f324c6f896ffe41f34c4c39a9d`.
+
+The next observer invokes the accessible Save and apply and Quit
+actions after checking the exact button, process and foreground
+window. All 14 local tests passed, including unavailable and
+misidentified controls for both actions.
+
 ## Three Windows folder modes at 239ac522
 
 The [three-folder comparison](../../tools/rust-qa/windows-local/desktop-connection/README.md#three-folder-modes)
