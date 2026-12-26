@@ -68,6 +68,10 @@ and correctly retained the server original.
 
 ## Windows console at 239ac522
 
+The [two-session WPF trial](rust/acceptance.md#wpf-and-rust-in-two-sessions-at-239ac522)
+passed both directions under one standard account. The second writer
+was refused and the history survived the return to WPF.
+
 The [Windows performance comparison](rust/acceptance.md#windows-performance-at-239ac522)
 failed idle Close and Open. The other nine limits passed. A second
 guest exceeded the scan Open limit at 30.3947 ms against 26.975 ms.

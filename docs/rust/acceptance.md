@@ -61,7 +61,7 @@ does not close a stage.
 | PAR-02 and PAR-04 | [Album and successor trials](#linux-import-and-profile-checks-at-239ac522), [WPF return](#windows-console-handover-at-239ac522), [NTFS interruptions](#windows-recovery-at-239ac522) and [Core inventory, restart and clocks](#windows-core-at-239ac522) | Verify the cross-desktop exchange. |
 | PAR-05 | [HTTP reference comparison](#linux-import-and-profile-checks-at-239ac522) and [synthetic services](#windows-desktop-at-239ac522) | Separate transport exceptions from HTTP replies. Keep [both proxy findings](#linux-digest-proxy-findings) open. |
 | PAR-06 and PAR-07 | [GNOME](#gnome-desktop-at-239ac522), [Windows controls](#windows-desktop-at-239ac522), [contrast](#windows-console-handover-at-239ac522), [input and scaling](#additional-windows-checks-at-239ac522) | Both [Windows performance comparisons](#windows-performance-at-239ac522) failed. |
-| PAR-08 | [Login and logout](#fedora-login-and-logout), [Windows sessions](#windows-desktop-at-239ac522) and [Job Notebook](#desktop-reuse-at-239ac522) | Repeat simultaneous WPF and Rust use under one account in two Windows sessions. |
+| PAR-08 | [Login and logout](#fedora-login-and-logout), [Windows sessions](#windows-desktop-at-239ac522), [two sessions with WPF](#wpf-and-rust-in-two-sessions-at-239ac522) and [Job Notebook](#desktop-reuse-at-239ac522) | Verify the separate retired service migration. |
 | PAR-09 | [Four builds](#package-checks-at-239ac522), [Flatpak rollback](#ordinary-flatpak-update-at-239ac522), [clean installation](#clean-installation-of-022862) and direct upgrades from [0.2.2526](#direct-upgrade-from-022526) and [0.1.4](#direct-upgrade-from-014) | Keep the installed WPF rollback rehearsal separate. Publication is excluded. |
 | PAR-10 | [GNOME](#gnome-desktop-at-239ac522) and [Windows notification checks](#windows-desktop-at-239ac522) | Retain the [notification policy](rw01-parity.md#notification-policy-selected-from-the-plan) for the final review. |
 
@@ -640,6 +640,30 @@ found no differences. This test used the original portable images.
 | Fourth contrast result | `40de4e653cb3496c6e2cb2da11fef10de92bdcac8664d9201379ea94b9a9c906` |
 | Fourth contrast verification | `17e41d52e07acf50cb8c994e5bf9ed7155494b34c6335a5011eac66e9e37a078` |
 | Fourth contrast review | `8ff98d21ed6c45027ff8793e80757a9043230ae77677792ad850da5b0f19d0d4` |
+
+## WPF and Rust in two sessions at 239ac522
+
+The [two-session handover](../../tools/rust-qa/windows-local/desktop-connection/README.md#wpf-and-rust-in-two-sessions-of-the-same-windows-account)
+used one standard account in a 3072 MiB Windows x64 guest. The
+observer at `95127b04` used the archived WPF 3.0.4 installer and the
+original Rust portable package. The RDP session ran over the local
+test connection. There were no observer retries.
+
+The console copy of WPF held the original donor after removal of
+the MSI. The remote Rust import refused it with exit 1. In the
+reverse direction, the remote watcher retained both NTFS locks
+while the console WPF launch reported a configuration failure.
+WPF uploaded nothing during that refusal. The watcher uploaded a
+new photo and released both locks on stop. The reinstalled WPF
+application showed the retained time, uploaded the fourth photo
+and preserved the history on reopen. The second verification
+matched the original after guest shutdown and scratch removal.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Native result | `a1a286af0673b012608aeeb979d275db37d3dcc0bb31e55384ee16852283614c` |
+| Verification | `0696f05e158975c7f5709402c6a9b6cae249f72f17b9f9f1bd28189cb8d7cf10` |
+| Supervisor | `8f2f60cac5ec31124ba671548052450218c097017376874fbc66519e95c1a9e0` |
 
 ## Installed WPF profile at 239ac522
 
