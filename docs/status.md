@@ -49,6 +49,11 @@ and correctly retained the server original.
 
 ## Windows console at 239ac522
 
+All [22 desktop cases](rust/acceptance.md#windows-desktop-at-239ac522)
+passed, including session change, NVDA, synthetic Immich transfers,
+notifications and graphics recovery. The independent replay matched
+the host report.
+
 [Job Notebook on Windows](rust/acceptance.md#windows-job-notebook-at-239ac522)
 passed the second desktop application check. Both native results
 and the [independent crate review](rust/acceptance.md#desktop-reuse-at-239ac522)

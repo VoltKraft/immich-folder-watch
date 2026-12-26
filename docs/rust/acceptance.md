@@ -38,7 +38,7 @@ targets meet the build requirement. No ARM64 runtime result is claimed.
 | --- | --- | --- |
 | RI-AC01 and RI-AC02 | [Windows x64](candidate-artifacts.md#windows-x64-at-239ac522), [Windows ARM64](candidate-artifacts.md#experimental-windows-arm64-at-239ac522), [Linux x64](candidate-artifacts.md#linux-x64-at-239ac522) and [Linux ARM64](candidate-artifacts.md#experimental-linux-arm64-at-239ac522) built at the same commit. | Complete the parity and stage exit checks. |
 | RI-AC03 and RI-AC04 | [Linux worker recovery](#linux-worker-recovery-at-239ac522), [writable handovers](#linux-writable-handovers-at-239ac522) and [WPF return](#installed-wpf-profile-at-239ac522). | Complete the native storage, interrupted migration, power loss and boundary comparisons. |
-| RI-AC05 and RI-AC06 | [119 GNOME cases](#gnome-desktop-at-239ac522), [Fedora login, logout](#fedora-login-and-logout), [menu refresh](#fedora-menu), [eleven Xwayland limits](#installed-linux-performance-at-239ac522) and [Windows contrast](#windows-console-handover-at-239ac522). | Retain the [host menu timeouts](#gnome-menu-and-shutdown-at-239ac522). Check the remaining Windows x64 sessions, accessibility, rendering and resource limits. |
+| RI-AC05 and RI-AC06 | [119 GNOME cases](#gnome-desktop-at-239ac522), [Fedora login, logout](#fedora-login-and-logout), [menu refresh](#fedora-menu), [eleven Xwayland limits](#installed-linux-performance-at-239ac522), [Windows contrast](#windows-console-handover-at-239ac522) and [22 Windows trials](#windows-desktop-at-239ac522). | Retain the [host menu timeouts](#gnome-menu-and-shutdown-at-239ac522). Check Windows x64 composition, display changes, resource limits and remaining session coverage. |
 | RI-AC07 | Passed. Job Notebook ran on [GNOME](#gnome-desktop-at-239ac522) and [Windows x64](#windows-job-notebook-at-239ac522) alongside the ordinary product. The [crate boundary review](#desktop-reuse-at-239ac522) passed. | Repeat if the selected desktop or shared crates change. |
 | RI-AC08 | [Windows x64 replay](#windows-x64-offline-build-at-239ac522), [Linux x64 replay](candidate-artifacts.md#linux-x64-at-239ac522), [Windows upgrade pair](#installed-windows-pair-at-239ac522), separate WPF rollback, [signed Flatpak rollback](#ordinary-flatpak-update-at-239ac522) and [Linux writable return](#linux-writable-handovers-at-239ac522) passed. | Complete the remaining Windows transitions and distinguish installed maintenance from portable worker tests. |
 | RI-AC09 | [Four portable inventories](candidate-artifacts.md#four-package-comparisons-at-239ac522), [installer supplements](msi-rust-supplement-239ac522.md) and [three writer caches](windows-tooling-review.md#writer-inputs-at-239ac522). | Complete source, notice, access and distribution checks. Preserve earlier operator obligations separately. |
@@ -224,6 +224,28 @@ and the measured software renderer.
 | Reference limits | `ba17c43d60dea7bac3335ef87cdf2212fe6cf471a06aee3ba71632493a78ec04` |
 | Pair | `c22a85fe8ac58dd4e82e741ff7f96298016ecdb771af9fb4dfffdc5c47a00963` |
 | Evidence manifest | `8a85600467156d08c3d49ff97ef42b99e969d109ef38d2dbb79043cd35e393ec` |
+
+## Windows desktop at 239ac522
+
+The [22-case batch](../../tools/rust-qa/windows-local/desktop-connection/immich_snapshot.py)
+used observer `d7ff104d` and 3072 MiB per guest. The verifier
+replayed each original observation and matched the full host report.
+Each guest accepted the result, acknowledged shutdown and removed
+its scratch area. The ordinary portable package remained unchanged.
+
+| Checks | Results |
+| --- | --- |
+| Session and tray | The same standard account returned after logout. Pipe loss, missing tray and tray restart passed. |
+| Files and membership | Unchanged NTFS originals, offline membership, interruption and in-place upload changes passed. The edit comparison included six commit cases, five mapping cases, two incomplete-owner cases and overlapping batches. |
+| Desktop | Connection history and details, cleanup permissions, log destination, offline connection, build language and NVDA in English and German passed. |
+| Synthetic services | Immich, album selection, HTTPS, video upload and album names passed. The private test services used synthetic data. |
+| Timing and graphics | The clock and notification cases passed. The ordinary editor and the separate retry, limit, visible-loss and hidden-loss checks passed. |
+
+| Private result | SHA-256 |
+| --- | --- |
+| Base installation | `340904354db07784c1cc6c136259c248e9bdd543ef100e5b417bf3b4007d8516` |
+| Host report | `481dfd385e28e9777642ccc333950efe3bb1ac1f2e6962b92aa822a3c09a2d92` |
+| Verification | `79385e3a6529b9843d60a069f5c20cb168e83b7a2f792680fb698edf54a44537` |
 
 ## Desktop reuse at 239ac522
 
