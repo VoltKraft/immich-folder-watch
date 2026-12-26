@@ -18,6 +18,12 @@ remain open by decision. The formal release gate remains open.
 The [parity review](rust/acceptance.md#parity-review-at-239ac522)
 maps the current observations to PAR-01 through PAR-10.
 
+The [Unicode migration comparison](rust/acceptance.md#unicode-migration-at-239ac522)
+found different filter decisions on rare case pairs. The current
+worker may omit a file selected by the signed .NET filter. An
+unconditional table switch can discard a filename exclusion. Preserve
+the source profile and resolve ambiguous imports before acceptance.
+
 The [guide correction](rust/candidate-artifacts.md#guide-correction-for-239ac522)
 covers the WiX instruction and two relative report links in all
 four original guides. Keep those bytes for replay. Future packages

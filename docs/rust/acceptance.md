@@ -37,7 +37,7 @@ targets meet the build requirement. No ARM64 runtime result is claimed.
 | Criteria | Current evidence | Remaining work |
 | --- | --- | --- |
 | RI-AC01 and RI-AC02 | [Windows x64](candidate-artifacts.md#windows-x64-at-239ac522), [Windows ARM64](candidate-artifacts.md#experimental-windows-arm64-at-239ac522), [Linux x64](candidate-artifacts.md#linux-x64-at-239ac522) and [Linux ARM64](candidate-artifacts.md#experimental-linux-arm64-at-239ac522) built at the same commit. | Complete the parity and stage exit checks. |
-| RI-AC03 and RI-AC04 | [Linux worker recovery](#linux-worker-recovery-at-239ac522), [writable handovers](#linux-writable-handovers-at-239ac522), [WPF return](#installed-wpf-profile-at-239ac522) and [Windows recovery after space exhaustion and power loss](#windows-recovery-at-239ac522). | Complete the native storage and boundary comparisons. |
+| RI-AC03 and RI-AC04 | [Linux worker recovery](#linux-worker-recovery-at-239ac522), [writable handovers](#linux-writable-handovers-at-239ac522), [WPF return](#installed-wpf-profile-at-239ac522) and [Windows recovery after space exhaustion and power loss](#windows-recovery-at-239ac522). | Resolve [different Unicode rules during migration](#unicode-migration-at-239ac522). Complete the native storage and boundary comparisons. |
 | RI-AC05 and RI-AC06 | [119 GNOME cases](#gnome-desktop-at-239ac522), [Fedora login, logout](#fedora-login-and-logout), [menu refresh](#fedora-menu), [eleven Xwayland limits](#installed-linux-performance-at-239ac522), [Windows contrast](#windows-console-handover-at-239ac522), [22 Windows trials](#windows-desktop-at-239ac522) and [composition and scaling](#additional-windows-checks-at-239ac522). | [Windows idle and scan transitions failed in separate trials](#windows-performance-at-239ac522). Retain the [host menu timeouts](#gnome-menu-and-shutdown-at-239ac522). Check the remaining session coverage. |
 | RI-AC07 | Passed. Job Notebook ran on [GNOME](#gnome-desktop-at-239ac522) and [Windows x64](#windows-job-notebook-at-239ac522) alongside the ordinary product. The [crate boundary review](#desktop-reuse-at-239ac522) passed. | Repeat if the selected desktop or shared crates change. |
 | RI-AC08 | [Windows x64 replay](#windows-x64-offline-build-at-239ac522), [Linux x64 replay](candidate-artifacts.md#linux-x64-at-239ac522), [Windows upgrade pair](#installed-windows-pair-at-239ac522), separate WPF rollback, [signed Flatpak rollback](#ordinary-flatpak-update-at-239ac522) and [Linux writable return](#linux-writable-handovers-at-239ac522) passed. | Complete the remaining Windows transitions and distinguish installed maintenance from portable worker tests. |
@@ -295,6 +295,56 @@ returned WAL. The two report reads were identical. The inputs had
 SHA-256 `8f39beaa209d3b63d37cca161b13b48b1b6cc27ec56224a622296fe815b5fe7e`
 and the verification had SHA-256
 `06418e2941a8023d04d9da00cebcedbdeb50bef35e6b5b5db69dbfced322bbe7`.
+
+## Unicode migration at 239ac522
+
+The [worker](../../rust/apps/immich-folder-watch/src/worker/profile.rs)
+selects ICU Unicode 15.1. The source YAML does not identify which of the
+[three supported sets of rules](../../tools/rust-qa/yaml/text-profiles/README.md)
+the original application used. This matters for case comparison and for
+removing duplicate exclusions before matching filenames.
+
+The Linux x64 package saved seven synthetic filter settings and
+performed two scans of each against a private loopback peer. Each
+successful upload matched its SQLite mapping and did not repeat.
+The signed .NET 3.0.4 configuration loader and file filter evaluated
+the same names on .NET 10.0.12 with the host ICU and in managed
+invariant mode. Both comparisons reproduced. The .NET checks used
+the filter directly. Only the Rust worker sent files.
+
+| Extension or exclusion | Filename | Rust upload | .NET ICU match | .NET invariant match |
+| --- | --- | --- | --- | --- |
+| Allow `.jpg` | `Média.JPG` | Yes | Yes | Yes |
+| Exclude `äPFEL.JPG` | `Äpfel.jpg` | No | No | No |
+| Allow `.꟒` | `photo.ꟓ` | No | Yes | No |
+| Allow `.꟒` | `photo.꟒` | Yes | Yes | Yes |
+| Allow `.ƛ` | `photo.Ƛ` | No | Yes | Yes |
+| Exclude `꟒.jpg` | `ꟓ.jpg` | Yes | Yes | Yes |
+| Exclude `꟒.jpg` and `ꟓ.jpg` | `ꟓ.jpg` | No | Yes | No |
+
+The last row shows why switching every profile to a newer table
+could discard an explicit exclusion. The first isolated Rust setup
+lacked its HTTP client's CA bundle. It stopped before completing the
+first scan. The first .NET compile used an invalid absolute source
+argument. The two successful repetitions used the read-only CA
+bundle and a relative source argument.
+
+A separate Rust comparison exercised 396 mapping reads and twelve
+new writes, including synchronized and deleted rows. The import
+copied the original YAML and six rows without changing the donor.
+Under simulated case-insensitive lookup, two rows matched and four
+returned `UnresolvedMappingKey`. Five ambiguous new writes left both
+the account and mapping tables empty. Exact case-sensitive lookups
+passed. This Linux comparison did not execute on NTFS.
+
+Keep migration acceptance open. The selected history must remain
+intact and effective filters must be checked before transfer.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Linux worker selection | `67e433fa95c4bb7b86d0d8db18300dfc9b0caec031fb0f27bcc72c21ce007b04` |
+| Signed .NET comparisons | `31a40ac3ed0303ddc57b1688ac4c08c45155154c8fa9dbf6478b79abafaaf8b3` |
+| Rust import and identity comparison | `2de083949489fc7649ac025cc65e8c5a63893b1221ca33dd882912bd9ea297eb` |
 
 ## Divergent Linux histories at 239ac522
 
