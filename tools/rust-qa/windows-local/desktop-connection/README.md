@@ -1754,9 +1754,9 @@ IDs and the account time survive the final repair and uninstall.
 
 ### Test the two private x64 candidate installers
 
-For the [Rust-built pair](../../../../docs/rust/candidate-artifacts.md#windows-x64-at-ac066754)
-use the original 0.2.2857 and 0.2.2858 directories from the Linux driver.
-Only that transition is permitted for these products. Stage the original
+For the [corrected pair](../../../../docs/rust/candidate-artifacts.md#windows-x64-at-239ac522)
+use the original 0.2.2858 and 0.2.2862 directories from the Linux driver.
+Keep the earlier 0.2.2857 to 0.2.2858 comparison historical. Stage the original
 successor portable ZIP and its matching kit receipt. In the following
 command `old` and `new` refer to the two driver work directories.
 
@@ -1771,9 +1771,24 @@ python3 -IB "$vm/prototype_msi_disc.py" "$output"
 
 Follow the desktop-ready and observer instructions below during the
 first command. Keep the system UCRT and seven-stage checks. Verify
-the Linux helper links and [new installed checks](prototype_msi_installed_2858.ps1).
+the Linux helper links and [new installed checks](prototype_msi_installed_2862.ps1).
 Retain the original receipt and companion separately for each version.
 Run rollback and WPF migration separately.
+
+For direct comparisons with archived WiX products, the
+[pair verifier](candidate_msi_pair.py) also accepts the following
+predecessors for 0.2.2862. Run each comparison on its own fresh guest.
+Preserve the original installer and receipt. Never substitute a rebuilt
+predecessor or use the excluded 0.2.2858 as the successor in these cases.
+
+| Archived predecessor | Inputs for the direct comparison |
+| --- | --- |
+| 0.2.2526 at `e2845a6c` | Use the same four arguments to `--prototype-ucrt-inputs` with the archived MSI and receipt in the first two positions. |
+| 0.1.4 at `170eb55a` | Use `--prototype-candidate-inputs` with the archived MSI and receipt, successor MSI and receipt, then the pinned historical VC++ redistributable. This cannot establish a clean system UCRT result. |
+
+Passing the offline pair checks only qualifies the inputs. Verify the
+advertisement, seven installed stages and retained profile separately
+for each direct transition. Keep the 3.0.4 WPF product family separate.
 
 #### Earlier WiX pair
 

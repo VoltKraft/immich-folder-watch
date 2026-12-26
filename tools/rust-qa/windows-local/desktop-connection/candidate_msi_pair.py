@@ -546,15 +546,19 @@ RUST_2862 = {
     'new-build.json': '8703c7011f303ea87e539825cd8141225061d9046fd9efb5c875c847874e4460',
 }
 
-# Each normal predecessor has exactly one successor. The standalone
-# installer is also exercised separately against each candidate.
+# Each normal WiX predecessor has exactly one successor. The standalone
+# installer is also exercised separately against each WiX candidate.
 UPGRADES = (PINS, REPLACEMENT, UPDATE_1932, UPDATE_1948, UPDATE_1965, UPDATE_1978, UPDATE_1986, UPDATE_1996, UPDATE_2002, UPDATE_2010, UPDATE_2017, UPDATE_2020, UPDATE_2028, UPDATE_2038, UPDATE_2061, UPDATE_2071, UPDATE_2079, UPDATE_2091, UPDATE_2099, UPDATE_2105, UPDATE_2113, UPDATE_2121, UPDATE_2126, UPDATE_2135, UPDATE_2138, UPDATE_2155, UPDATE_2162, UPDATE_2167, UPDATE_2171, UPDATE_2180, UPDATE_2182, UPDATE_2184, UPDATE_2187, UPDATE_2189, UPDATE_2190, UPDATE_2197, UPDATE_2209, UPDATE_2217, UPDATE_2222, UPDATE_2231, UPDATE_2237, UPDATE_2255, UPDATE_2264, UPDATE_2269, UPDATE_2273, UPDATE_2277, UPDATE_2302, UPDATE_2307, UPDATE_2313, UPDATE_2319, UPDATE_2322, UPDATE_2324, UPDATE_2326, UPDATE_2335, UPDATE_2370, UPDATE_2395, UPDATE_2407, UPDATE_2420, UPDATE_2436, UPDATE_2495, UPDATE_2505, UPDATE_2508, UPDATE_2511, UPDATE_2518, UPDATE_2526)
 
 
 def verify_pair(directory, *, exported=False, inputs=None):
     """Check original media or the two generation directories before trusting their receipts."""
     builds = {}
-    eligible = (STANDALONE, *UPGRADES, RUST_2858, RUST_2862)
+    # The last WiX candidate and the original standalone installer can
+    # each cross to the corrected Rust database. Never admit 2858 for either.
+    wix_to_rust = {**RUST_2862, 'old.msi': UPDATE_2526['new.msi'],
+                   'old-build.json': UPDATE_2526['new-build.json']}
+    eligible = (STANDALONE, *UPGRADES, RUST_2858, RUST_2862, wix_to_rust)
     for generation in ('old', 'new'):
         msi, receipt = generation+'.msi', generation+'-build.json'
         paths = {msi: directory/msi, receipt: directory/receipt}
@@ -576,7 +580,7 @@ def verify_pair(directory, *, exported=False, inputs=None):
             raise ValueError('Expected the Windows x64 MSI target.')
         if not pins[msi] == build['sha256'] == build['repeatedSha256']:
             raise ValueError('Expected the repeated Windows x64 MSI build.')
-        eligible = UPGRADES if pins is STANDALONE else (pins,)
+        eligible = (*UPGRADES, RUST_2862) if pins is STANDALONE else (pins,)
     if inputs is not None:
         verify_payload(builds['new'], inputs)
     return builds

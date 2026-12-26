@@ -186,7 +186,7 @@ class CandidateInputs(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, name):
                         pair.verify_pair(self.root)
 
-    def test_rust_pair_cannot_be_mixed_with_the_standalone_or_wix_predecessor(self):
+    def test_rust_2858_cannot_be_mixed_with_the_standalone_or_wix_predecessor(self):
         with patch.dict(pair.RUST_2858, self.hashes):
             self.assertEqual(pair.verify_pair(self.root)['new']['revision'], 'new')
             self.files[0].write_bytes(b'other')
@@ -268,6 +268,8 @@ class CandidateInputs(unittest.TestCase):
                 facts.update(version='0.1.4', revision='170eb55a178f121aa570d42730b572cfc4bf9093')
             else:
                 facts.update(target='x86_64-pc-windows-msvc')
+            if name in ('e2845a6c', '9d5307ff', 'ac066754', '239ac522'):
+                facts.update(applicationTarget='x86_64-pc-windows-gnullvm')
             return payload, json.dumps(facts).encode()
 
         def pins(generation, name):
@@ -285,9 +287,14 @@ class CandidateInputs(unittest.TestCase):
                        ('56a25007', '07e3a7ef'), ('07e3a7ef', '0caf8165'), ('0caf8165', 'af03720d'), ('af03720d', 'c77a5a00'),
                        ('c77a5a00', '35097ab0'), ('35097ab0', '6860e960'), ('6860e960', 'e2845a6c')]
         permitted = set(transitions) | {('standalone', new) for _, new in transitions}
+        rust = [('9d5307ff', 'ac066754'), ('ac066754', '239ac522')]
+        permitted.update(rust)
+        permitted.update({('standalone', '239ac522'), ('e2845a6c', '239ac522')})
         with ExitStack() as stack:
             stack.enter_context(patch.dict(pair.STANDALONE, pins('old', 'standalone')))
             for binding, (old, new) in zip(pair.UPGRADES, transitions, strict=True):
+                stack.enter_context(patch.dict(binding, pins('old', old) | pins('new', new)))
+            for binding, (old, new) in zip((pair.RUST_2858, pair.RUST_2862), rust, strict=True):
                 stack.enter_context(patch.dict(binding, pins('old', old) | pins('new', new)))
             versions = {name for choice in permitted for name in choice}
             for old in versions:
@@ -298,10 +305,24 @@ class CandidateInputs(unittest.TestCase):
                         inputs = dict(revision=new, packageSha256=new+'-zip',
                                       msiBuildInputs=pins('old', old) | pins('new', new))
                         if (old, new) in permitted:
-                            self.assertEqual(pair.verify_pair(self.root, inputs=inputs)['new']['revision'], new)
+                            builds = pair.verify_pair(self.root, inputs=inputs)
+                            self.assertEqual(builds['new']['revision'], new)
+                            if new == '239ac522':
+                                self.check_corrected_pair(builds, system_ucrt=old != 'standalone')
                         else:
                             with self.assertRaisesRegex(ValueError, r'(old|new)\.msi'):
                                 pair.verify_pair(self.root, inputs=inputs)
+
+    def check_corrected_pair(self, builds, *, system_ucrt):
+        disc.verify_runtime_selection(builds, system_ucrt)
+        with self.assertRaisesRegex(ValueError, 'Use --prototype-'):
+            disc.verify_runtime_selection(builds, not system_ucrt)
+        for receipt, other in ((self.files[1], self.files[3]), (self.files[3], self.files[1])):
+            original = receipt.read_bytes()
+            receipt.write_bytes(other.read_bytes())
+            with self.assertRaisesRegex(ValueError, receipt.name):
+                pair.verify_pair(self.root)
+            receipt.write_bytes(original)
 
     def test_repeated_build_required_both_generations(self):
         for generation in ('old', 'new'):
