@@ -241,6 +241,15 @@ was empty and the original profile was restored. Two readbacks of
 the archived checkpoint agreed. Keep this result separate from the
 installed MSI maintenance and WPF cutover trials.
 
+The separate repeat group passed both album and sync handovers
+with observer `95127b04` and 3072 MiB. Each transferred one original
+at the WPF seed, first import and return. Cancellation, confirmation
+and the stale login transferred nothing during the second switch.
+The next arrival transferred once. Each restart reported all four
+originals unchanged with no pending transfers or failures. Both
+observers completed without retries. The offline reader reproduced
+the group report.
+
 The [contrast observer](../../tools/rust-qa/prototype/shipping-handover/windows/contrast.py)
 received the ordinary, dark and light captures. When ordinary colors
 returned, the activation check reported either a process exit or a
@@ -262,6 +271,17 @@ to clear before capture. All nine points, focus, window identity,
 control state and bounds must still match after the copy. A failed
 pixel comparison gets no retry.
 
+The third attempt at `5f742698` stopped before the ordinary label
+capture. The original top-level window was visible, in the foreground
+and owned by the live editor. The refreshed .NET `MainWindowHandle`
+reported a different handle. The record does not identify that window.
+At `542da70a` the observer selects one eligible top-level window by
+process and exact UI Automation control. It pins the native handle,
+thread and class through each click, capture and deliberate minimize.
+Only the diagnostic path reads the .NET property. Six local tests
+passed, including changed root and thread controls. Repeat in a
+fresh guest before accepting any contrast result.
+
 | Private result | SHA-256 |
 | --- | --- |
 | Group installation | `e7936b08fdc98df71b44d00746ca33cbcb521c9dada05d3e10ba4102912e2bdd` |
@@ -270,10 +290,16 @@ pixel comparison gets no retry.
 | Checkpoint readback | `8fa69df2a4bc0bd17d2f007b9c0dfa3828e62d405884a11db010165ef97c3f38` |
 | Rollback, native | `19aea503ba8448d3983c4e1b6e311ad14474ce9973d14f81f6619554b7db8657` |
 | Batch, native | `f867fab4ad6a8b1acff16a0d12a9c0fb9bca52df0d5f1e16559d78f59fcec1b1` |
+| Repeat, albums | `ded9bc567b0c0ab120552351645c6beb3c4f789464769f3bfd93904279a36a34` |
+| Repeat, sync | `f69a37f69903deca4975b61b48299fd94742e382fddb596103c8dc136e843871` |
+| Repeat, verification | `eccbac6685977945d6a0083b9a2ed0861e19555f2203c265ad2f356a2a092fe9` |
 | Contrast installation | `c5302b177ceb69d108160c99fdf99fc1ddbb4bb0f37a9d0ae784c4cd6acfa3f5` |
 | Contrast observer failure | `c552e4841c0b0295527ee1823ad6018eeec8b2c2797649b48449ab2abdfdc236` |
 | Second contrast installation | `17287673f77cfeb862ea5c4f9e8094f6cc682a0cd030cd6aacdb694b59dcdea5` |
 | Second contrast failure | `edf70673198f12601d415cd714ca7835a29472f9ca5b68206c4506ea7ea41961` |
+| Third contrast base | `6bccb2225ab85b32958cb5bf84a7a2c329fe5c06fd4176914a38aebbf8eeda10` |
+| Third contrast installation | `4e62cd40478c652927fc247de62ffafa2c7d97292b85eee40e7ff7313af83444` |
+| Third contrast failure | `8580eab5bfd35091d90018c2e06b393cce36deedba372a64c0cf341c6b4c2336` |
 
 ## Installed WPF profile at 239ac522
 

@@ -44,10 +44,12 @@ and correctly retained the server original.
 ## Windows console at 239ac522
 
 The [console group](rust/acceptance.md#windows-console-handover-at-239ac522)
-passed return, rollback and batch import individually. Contrast failed
-during restoration of ordinary colors. The second attempt stopped
-at an obscured control in the first capture. Repeat with checked
-window placement and keep both failures.
+passed return, rollback and batch import individually. Both repeated
+handovers passed, each retaining four originals. Contrast stopped
+during restoration, then at an obscured control. The third attempt
+found a different .NET main window handle while the original editor
+was still in the foreground. Repeat with observer `542da70a` and
+retain all three incomplete attempts.
 
 ## Installed Flatpak at 239ac522
 
