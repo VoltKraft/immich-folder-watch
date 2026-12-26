@@ -65,6 +65,10 @@ failed idle Close and Open. The other nine limits passed. The separate
 [Japanese composition, display, NTFS and local SMB checks](rust/acceptance.md#additional-windows-checks-at-239ac522)
 passed.
 
+The [nine Core groups](rust/acceptance.md#windows-core-at-239ac522)
+passed on the second guest, including 58 native tests. Host suspend
+interrupted the first inventory attempt.
+
 The [space and power loss checks](rust/acceptance.md#windows-recovery-at-239ac522)
 passed. The two checkpoint interruptions preserved the completed import
 and transfer. After a lost server response the repeated body received

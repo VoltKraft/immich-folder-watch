@@ -58,7 +58,7 @@ does not close a stage.
 | Contract | Current observations | Qualification |
 | --- | --- | --- |
 | PAR-01 and PAR-03 | [Linux worker](#linux-worker-recovery-at-239ac522), [GNOME profiles](#gnome-desktop-at-239ac522) and [Windows transfers](#additional-windows-checks-at-239ac522) | Check all three folder modes through the installed system UCRT and portable Windows starter. |
-| PAR-02 and PAR-04 | [Album and successor trials](#linux-import-and-profile-checks-at-239ac522), [WPF return](#windows-console-handover-at-239ac522) and [NTFS interruptions](#windows-recovery-at-239ac522) | Reconcile the remaining NTFS inventory, restart and clock cases and the cross-desktop exchange. |
+| PAR-02 and PAR-04 | [Album and successor trials](#linux-import-and-profile-checks-at-239ac522), [WPF return](#windows-console-handover-at-239ac522), [NTFS interruptions](#windows-recovery-at-239ac522) and [Core inventory, restart and clocks](#windows-core-at-239ac522) | Verify the cross-desktop exchange. |
 | PAR-05 | [HTTP reference comparison](#linux-import-and-profile-checks-at-239ac522) and [synthetic services](#windows-desktop-at-239ac522) | Separate transport exceptions from HTTP replies. Keep [both proxy findings](#linux-digest-proxy-findings) open. |
 | PAR-06 and PAR-07 | [GNOME](#gnome-desktop-at-239ac522), [Windows controls](#windows-desktop-at-239ac522), [contrast](#windows-console-handover-at-239ac522), [input and scaling](#additional-windows-checks-at-239ac522) | The [Windows performance comparison](#windows-performance-at-239ac522) failed two limits. |
 | PAR-08 | [Login and logout](#fedora-login-and-logout), [Windows sessions](#windows-desktop-at-239ac522) and [Job Notebook](#desktop-reuse-at-239ac522) | Repeat simultaneous WPF and Rust use under one account in two Windows sessions. |
@@ -304,6 +304,39 @@ and the measured software renderer.
 | Reference limits | `ba17c43d60dea7bac3335ef87cdf2212fe6cf471a06aee3ba71632493a78ec04` |
 | Pair | `c22a85fe8ac58dd4e82e741ff7f96298016ecdb771af9fb4dfffdc5c47a00963` |
 | Evidence manifest | `8a85600467156d08c3d49ff97ef42b99e969d109ef38d2dbb79043cd35e393ec` |
+
+## Windows Core at 239ac522
+
+The [Core worker suite](../../tools/rust-qa/windows-local/core-worker/README.md)
+used observer `66d8a950` with a fresh disconnected x64 Server 2025
+guest, 2048 MiB RAM, two CPUs and an encrypted disposable disk.
+The host suspended for over six minutes during the first inventory
+group. The encoded inventory scan exceeded its 35-second timeout.
+The first attempt remains incomplete. The second guest used the same
+nine input recipes and time limits. All 28 entries passed.
+
+| Group | Entries | Checks |
+| --- | ---: | --- |
+| Native | 3 | 35 handle tests including NTFS short names, 16 stopped WAL tests and seven restart tests. The restart filter excluded 99 other tests. |
+| Connection | 4 | History, stop, status and deadline |
+| Realtime, inventory and albums | 3 | History, encoded inventory and large album directories |
+| Pending work | 4 | Restart, final inventory, reordered folders and legacy scope |
+| Transfers | 8 | Connection stop, download clocks and ordering, overlapping deletion, Upload New stop, retry, album removal and cleanup with an open writer |
+| Clocks and edits | 6 | Both dates, modified only, no dates and three edit combinations including same size or same timestamp |
+
+The run, disc comparison and independent readback produced identical
+reports. Both guests shut down and released their temporary storage.
+Storage error counters stayed unchanged. The edit trials keep at
+least one changed attribute. They do not address a same-size edit
+with a restored timestamp.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Interrupted attempt | `1d8721a0b890daba966cded6d3273798d3e5558d789673d2a7c2ccc8121b5d77` |
+| Second preflight | `19c0668d58bf58f83b5b8674b630be300154b852c1ae9c6a60cc5ad02cd686a5` |
+| Native tests | `4ba819339cdfb156f828cb6ae51decc6cba5f717bfe9f80472e915d1c5dc9295` |
+| Nine groups | `d61c692509203e39631694afd0efcff3c185598eebe6735ffe557777c316eb8b` |
+| Final verification | `b7ad895bb9954a337f3f0660b83d3763a19ec0823f2bf8e43e27e9cb70205e90` |
 
 ## Windows recovery at 239ac522
 
