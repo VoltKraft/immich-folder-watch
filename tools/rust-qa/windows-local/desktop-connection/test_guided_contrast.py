@@ -83,6 +83,19 @@ public class NativeEditor {
     public static uint ExitCode(System.IntPtr process,uint millis) {return process==(System.IntPtr)21 ? 42u : 0u;}
 }
 public class ContrastCrop {
+    public static string Token="3:editor";
+    public static bool Iconic;
+    public static int Requests;
+    public static bool SetForegroundWindow(System.IntPtr h) {
+        if(h!=(System.IntPtr)11)throw new System.Exception("Wrong activation");
+        Requests++;
+        return true;
+    }
+    public static bool IsIconic(System.IntPtr h) {return Iconic;}
+    public static System.IntPtr[] Candidates(System.IntPtr process,int pid) {return new[]{(System.IntPtr)11};}
+    public static string Identity(System.IntPtr h,System.IntPtr process,int pid) {
+        return h==(System.IntPtr)11 && process==(System.IntPtr)21 && pid==7 ? Token : null;
+    }
     public static string Describe(System.IntPtr app,System.IntPtr process) {return "original="+app+" held="+process;}
     public struct Rect {public int Left,Top,Right,Bottom;}
     public static Rect Frame;
@@ -107,8 +120,6 @@ $phase='restored'
 $window=[IntPtr]11
 $proc=[pscustomobject]@{Id=7;HasExited=$false;MainWindowHandle=$window}
 $proc | Add-Member ScriptMethod Refresh {}
-$focus=[pscustomobject]@{Requests=0}
-$focus | Add-Member ScriptMethod AppActivate {$this.Requests++;return $true}
 $button=[pscustomobject]@{Requests=0;Current=@{Name='Connection';ProcessId=7;IsOffscreen=$false
     IsEnabled=$true;IsKeyboardFocusable=$true;ControlType=@{ProgrammaticName='ControlType.Button'}}}
 $button | Add-Member ScriptMethod SetFocus {$this.Requests++;[NativeEditor]::Active=$true}
@@ -117,6 +128,12 @@ $panel | Add-Member ScriptMethod FindAll {return $script:items}
 [Windows.Automation.AutomationElement]::Root=$panel
 $script:items=@($button,$button)
 if((Request-ContrastFocus $window @('Connection')) -ne 'ambiguous'){throw 'Duplicate'}
+$script:items=@($button)
+$null=Wait-ContrastNode @('Connection') Button -discover
+if($original -ne $window -or $windowIdentity -cne '3:editor'){throw 'Wrong root'}
+$script:items=@($button,$button)
+try {Find-ContrastNode $original @('Connection') Button;throw 'Accepted duplicate'}
+catch {if($_.Exception.Message -notlike 'Ambiguous Button *'){throw}}
 $script:items=@($button)
 foreach($name in @('IsEnabled','IsKeyboardFocusable','IsOffscreen','ProcessId','Name')){
     $prior=$button.Current[$name]
@@ -132,23 +149,38 @@ if($button.Requests -ne 1 -or -not [NativeEditor]::Active){throw 'Unconfirmed fo
 $button.Current.Name='Beenden'
 Activate-Product @('Beenden','Quit')
 if($button.Requests -ne 2 -or -not [NativeEditor]::Active){throw 'Prompt focus'}
-$before=$focus.Requests
+$before=[ContrastCrop]::Requests
 $proc | Add-Member -Force ScriptMethod Refresh {
     $this.HasExited=$script:next -eq 'exited'
     if(-not $this.HasExited){$this.MainWindowHandle=[IntPtr]$script:next}
 }
-foreach($script:next in @(0,12,'exited')){
-    $proc.MainWindowHandle=$window
+foreach($script:next in @(0,12)){
+    Activate-Product -window $window
+    Assert-ContrastWindow $window after -requireFocus
+}
+foreach($token in @('','4:editor','3:other','exited')){
+    $script:next=if($token -eq 'exited'){'exited'}else{12}
+    [ContrastCrop]::Token=$token
     try {Activate-Product -window $window;throw 'Accepted changed editor'}
     catch {
-        if($_.Exception.Message -notlike "Contrast phase=restored step=activation-0-untried pid=7 expected=11 actual=$script:next exited=* code=42 original=11 held=21"){throw}
+        if($_.Exception.Message -notlike "Contrast phase=restored step=activation-0-untried pid=7 expected=11 actual=$script:next exited=* code=42 original=11 held=21*"){throw}
     }
 }
 $script:next=11
+[ContrastCrop]::Token=$windowIdentity
+[ContrastCrop]::Iconic=$true
+Assert-ContrastWindow $window request -allowMinimized
+try {Assert-ContrastWindow $window crop -requireFocus;throw 'Accepted minimized capture'}
+catch {if($_.Exception.Message -notlike 'Contrast phase=restored step=crop *'){throw}}
+[ContrastCrop]::Iconic=$false
+$panel.Current.NativeWindowHandle=12
+try {Assert-ContrastWindow $window crop -requireFocus;throw 'Accepted replaced UIA root'}
+catch {if($_.Exception.Message -notlike 'Contrast phase=restored step=crop *'){throw}}
+$panel.Current.NativeWindowHandle=11
 [NativeEditor]::Active=$false
 try {Assert-ContrastWindow $window after -requireFocus;throw 'Accepted background capture'}
 catch {if($_.Exception.Message -notlike 'Contrast phase=restored step=after *'){throw}}
-if($focus.Requests -ne $before -or $button.Requests -ne 2){throw 'Input after changed editor'}
+if([ContrastCrop]::Requests -ne $before -or $button.Requests -ne 2){throw 'Input after changed editor'}
 [NativeEditor]::Active=$true
 $workArea=[pscustomobject]@{Left=0;Top=0;Right=1024;Bottom=720;Width=1024;Height=720}
 [ContrastCrop]::Frame=[ContrastCrop+Rect]@{Left=35;Top=103;Right=855;Bottom=733}
@@ -158,8 +190,8 @@ if([ContrastCrop]::Moves -ne 1 -or [ContrastCrop]::Frame.Top -ne 90 -or
    [ContrastCrop]::Frame.Left -ne 35){throw 'Unexpected move'}
 $key='disabled';$name='Save changes'
 $bounds=@(140,657,96,20)
-$snapshot=@{rect='fixed';name=$name;enabled=$false}
-$node=[pscustomobject]@{Current=@{ProcessId=7;Name=$name;IsOffscreen=$false;IsEnabled=$false;BoundingRectangle='fixed'}}
+$snapshot=@{rect='fixed';name=$name;kind='ControlType.Button';enabled=$false}
+$node=[pscustomobject]@{Current=@{ProcessId=7;Name=$name;IsOffscreen=$false;IsEnabled=$false;ControlType=@{ProgrammaticName='ControlType.Button'};BoundingRectangle='fixed'}}
 [ContrastCrop]::Block=2
 Assert-ClearCrop $window $node $snapshot $bounds $key (Get-Date).AddSeconds(6)
 if([ContrastCrop]::Samples -ne 11){throw 'Not all nine samples were checked after obstruction'}

@@ -1,16 +1,15 @@
 try{
     $phase='ready'
-    $null=Find-Control 'Connection'
-    $original=$proc.MainWindowHandle
+    $null=Wait-ContrastNode @('Connection') Button -discover
     Activate-Product -window $original
     $workArea=[Windows.Forms.Screen]::FromHandle($original).WorkingArea
     Place-ContrastWindow $original $workArea
-    Click-Control 'Connection'
-    $null=Find-Control 'Immich API URL'
+    $null=Click-ContrastButton @('Connection')
+    $null=Wait-ContrastNode @('Immich API URL') Text
     Assert-ContrastWindow $original ready -requireFocus
     $root=[Windows.Automation.AutomationElement]::FromHandle($original)
     $edge=$root.Current.BoundingRectangle
-    $null=[ContrastCrop]::SetCursorPos([int]($edge.Right-30),[int]($edge.Top+5))
+    $null=[ContrastCrop]::SetCursorPos([int]($edge.Left+$edge.Width/2),[int]($edge.Top+5))
     $hwnd=$original.ToInt64()
     Write-Result 'ready' @{pid=$proc.Id;hwnd=$hwnd}
     foreach($phase in @('ordinary','dark','light','restored')){
@@ -20,11 +19,11 @@ try{
             if((Get-Date) -ge $limit){throw "Missing capture request for $phase"}
             Start-Sleep -Milliseconds 100
         }
-        Assert-ContrastWindow $original request
+        Assert-ContrastWindow $original request -allowMinimized:($phase -eq 'light')
         $wasMinimized=[ContrastCrop]::IsIconic($original)
         if($phase -eq 'light'){
             if(-not $wasMinimized){throw 'The light theme must change while the editor is minimized'}
-            $null=[ContrastCrop]::ShowWindow($proc.MainWindowHandle,9)
+            $null=[ContrastCrop]::ShowWindow($original,9)
         }
         Activate-Product -window $original
         Start-Sleep -Milliseconds 1050
@@ -37,12 +36,12 @@ try{
         Assert-ContrastWindow $original after -requireFocus
         if($items.disabled.enabled){throw 'Expected the unchanged editor to disable Save changes'}
         if($phase -eq 'dark'){
-            $null=[ContrastCrop]::ShowWindow($proc.MainWindowHandle,6)
-            if(-not [ContrastCrop]::IsIconic($proc.MainWindowHandle)){throw 'Minimize did not reach the owned window'}
+            $null=[ContrastCrop]::ShowWindow($original,6)
+            if(-not [ContrastCrop]::IsIconic($original)){throw 'Minimize did not reach the owned window'}
         }
         Write-Result $phase @{pid=$proc.Id;hwnd=$hwnd;foregroundAtCapture=$true;resumedFromMinimize=$wasMinimized;controls=$items}
     }
-    Click-Control 'Quit' 'Button'
+    $null=Click-ContrastButton @('Quit')
     $exit=[NativeEditor]::ExitCode($heldProcess,12000)
     if($exit -ne 0){throw "Ordinary editor exit code $exit"}
     @{pid=$proc.Id;hwnd=$hwnd;quitExit=$exit} | ConvertTo-Json -Compress

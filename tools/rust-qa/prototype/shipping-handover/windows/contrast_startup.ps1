@@ -4,20 +4,10 @@ $proc=Start-Editor ''
 $owner=Get-Process -Id $proc.Id
 $heldProcess=$owner.Handle
 $phase='startup'
-function Find-Control([string]$name){return Wait-Label $proc @($name) -Exact}
-function Read-QuitTarget {
-    $item=(Wait-Label $proc @($env:IFW_IMPORT_QUIT,'Quit') -Exact).Current
-    if($item.ProcessId -ne $proc.Id -or $item.IsOffscreen -or -not $item.IsEnabled -or
-       $item.ControlType -ne [Windows.Automation.ControlType]::Button -or
-       $item.Name -cnotin @($env:IFW_IMPORT_QUIT,'Quit')){throw 'Missing the visible prompt Quit button'}
-    $rect=$item.BoundingRectangle
-    if($rect.Width -lt 7 -or $rect.Height -lt 6){throw 'Empty prompt Quit bounds'}
-    return $rect
-}
 try {
-    $heading=Wait-Label $proc @($env:IFW_IMPORT_HEADING,'Import your .NET profile?') -Exact
+    $heading=Wait-ContrastNode @($env:IFW_IMPORT_HEADING,'Import your .NET profile?') Text -discover
     $title=$heading.Current.Name
-    $window=$proc.MainWindowHandle
+    $window=$original
     Activate-Product @($env:IFW_IMPORT_QUIT,'Quit') -window $window
     $workArea=[Windows.Forms.Screen]::FromHandle($window).WorkingArea
     Place-ContrastWindow $window $workArea
@@ -26,20 +16,8 @@ try {
     $cropDeadline=(Get-Date).AddSeconds(6)
     $control=Measure-Element $title label startup $window
     Assert-ContrastWindow $window after -requireFocus
-    Write-Result 'startup' @{pid=$proc.Id;hwnd=$proc.MainWindowHandle.ToInt64();controls=@{label=$control}}
-    # Wait for the first layout and pointer hover to settle. Dispatch only once.
-    $sent=$false
-    for($attempt=1;$attempt -le 8;$attempt++){
-        $rect=Read-QuitTarget
-        $x=[int]($rect.Left+$rect.Width/2)
-        $y=[int]($rect.Top+$rect.Height/2)
-        if(-not [NativeEditor]::Aim($proc.Id,$window,$x,$y)){throw 'Prompt Quit is not under the pointer'}
-        Start-Sleep -Milliseconds 250
-        if(-not $rect.Equals((Read-QuitTarget))){continue}
-        $sent=[NativeEditor]::TryClickOrScroll($proc.Id,$window,$x,$y,0)
-        if($sent){break}
-    }
-    if(-not $sent){throw 'No stable foreground Quit button to click'}
+    Write-Result 'startup' @{pid=$proc.Id;hwnd=$original.ToInt64();controls=@{label=$control}}
+    $attempt=Click-ContrastButton @($env:IFW_IMPORT_QUIT,'Quit')
     $code=[NativeEditor]::ExitCode($heldProcess,12000)
     if($code -eq 259 -and -not $proc.HasExited){throw "Import prompt still running 12 seconds after one verified Quit click (aim $attempt)"}
     if($code -ne 0){throw "The unmodified import prompt exited $code"}
