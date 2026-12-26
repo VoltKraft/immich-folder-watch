@@ -261,6 +261,12 @@ def exercise(volume, *, update=False):
     if candidate:
         pair['verify_pair'](STATE, exported=True)
     assert not products() and not BIN.exists() and not LINK.exists()
+    clean_digest = None
+    if (HERE/'prototype_msi_clean.py').is_file():
+        if not (candidate and system_ucrt and update):
+            raise ValueError('Expected the prebuilt clean installation pair.')
+        clean = runpy.run_path(str(HERE/'prototype_msi_clean.py'))
+        clean_digest = clean['run'](globals(), volume, facts, events, resource, runtime)
     phases = (*STAGES[:-1], 'repair-update', 'uninstall') if update else STAGES
     if candidate and 'processGuard' in facts['new']:
         phases = ('install', 'repair', 'blocked', 'blocked-worker', 'upgrade', 'repair-update', 'uninstall')
@@ -270,6 +276,8 @@ def exercise(volume, *, update=False):
         op, version = {'install':('/i','old'), 'repair':('/fa','old'), 'blocked':('/i','new'), 'blocked-worker':('/i','new'),
                        'upgrade':('/i','new'), 'repair-update':('/fa','new'), 'uninstall':('/x','new')}[stage]
         detail = {'stage': stage, 'before': products(), 'msiSha256': facts[version]['sha256'], 'actorSid': 'S-1-5-18'}
+        if stage == 'install' and clean_digest is not None:
+            detail['cleanSha256'] = clean_digest
         if stage == 'install' and candidate and facts['new']['revision'] == '239ac522b75e520faef213caf4c8eb60f67006d4':
             detail['advertisement'] = advertising_script(facts['new'])
         if stage in ('repair', 'repair-update'):
@@ -336,6 +344,8 @@ def main():
             former_error_byte = identity[error.start]
         volume = evidence_disk()
         reboot = (HERE/'prototype_msi_reboot.py').is_file()
+        if reboot and (HERE/'prototype_msi_clean.py').is_file():
+            raise ValueError('Clean installation and reboot require separate trials.')
         prefix = 'resume-' if reboot and (STATE/'resume-started.json').is_file() else ''
         started = prefix + 'started.json'
         shutil.copyfile(STATE/started, volume/started)

@@ -1790,6 +1790,27 @@ Passing the offline pair checks only qualifies the inputs. Verify the
 advertisement, seven installed stages and retained profile separately
 for each direct transition. Keep the 3.0.4 WPF product family separate.
 
+#### Install the successor on a clean system
+
+Use the 0.2.2526 and 0.2.2862 pair with `--prototype-ucrt-inputs`,
+`--prototype-clean`, `--storage encrypted-local` and a new output
+directory on the disconnected x64 guest. Do not select a restart
+or supply a VC runtime. Load the observer once at desktop readiness.
+
+The [additional observer](prototype_msi_clean.py) first checks that
+neither product, shortcut nor event resource is present. It installs
+0.2.2862 directly, checks the refusal of 0.2.2526, removes the worker
+and event resource for repair, and uninstalls 0.2.2862. Check both
+the expected 1603 and the downgrade condition in the installer log.
+The installed files and event provider must still match after the
+refusal and after repair. Only after removal can the original
+seven-stage upgrade trial start.
+
+Use the same [offline verifier](prototype_msi_disc.py) on the completed
+output. Match all four extra JSON and log pairs to the digest in the
+ordinary install receipt and inspect the separate `clean.returnCodes`.
+Previous upgrade receipts cannot establish a clean successor install.
+
 #### Restart after an upgrade
 
 Use a new disconnected x64 guest for this optional diagnostic after

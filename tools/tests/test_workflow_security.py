@@ -203,7 +203,7 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
                  'test_candidate_msi_pair.py', 'test_rust_msi.py', 'test_system_ucrt.py',
                  'test_prototype_msi_worker.py', 'test_prototype_msi_event_update.py',
                  'test_cutover_rust.py', 'test_cutover_rust_guest.py', 'test_upgrade_reboot.py',
-                 'test_prototype_msi_reboot.py', 'test_msi_resume_host.py',
+                 'test_prototype_msi_reboot.py', 'test_msi_resume_host.py', 'test_prototype_msi_clean.py',
                  'test_device_recovery.py', 'test_product_observers.py',
                  'test -s "$observers/desktop-connection/$suite"',
                  '"$python" -IB -m unittest discover -s "$observers/desktop-connection" -p "$suite"']

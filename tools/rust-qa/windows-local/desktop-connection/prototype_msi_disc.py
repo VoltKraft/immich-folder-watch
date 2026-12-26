@@ -151,7 +151,10 @@ def verify_system_ucrt(directory):
         assert receipt['systemUcrtSha256'] == runtime['dllSha256']
 
 
-def stage_candidate(root, seed, receipt, old, old_build, new, new_build, *, system_ucrt=False, reboot=False):
+def stage_candidate(root, seed, receipt, old, old_build, new, new_build, *, system_ucrt=False, reboot=False,
+                    clean=False):
+    if clean and (not system_ucrt or reboot):
+        raise ValueError('The clean installation requires the ordinary system UCRT trial.')
     directory = seed/'prototype-msi'
     directory.mkdir()
     for name, source in [('old.msi', old), ('old-build.json', old_build),
@@ -163,6 +166,10 @@ def stage_candidate(root, seed, receipt, old, old_build, new, new_build, *, syst
     pair['verify_payload'](builds['new'], receipt)
     for build in builds.values():
         verify_sdk(build)
+    if clean:
+        script = HERE/'prototype_msi_clean.py'
+        runpy.run_path(str(script))['require_pair'](builds)
+        shutil.copyfile(script, directory/script.name)
     if reboot:
         runpy.run_path(str(HERE/'prototype_msi_reboot.py'))['require_pair'](builds)
         for name in ('prototype_msi_reboot.py', 'cutover_events.py'):
@@ -214,10 +221,13 @@ def retrieve(root, output, required):
     update = 'old.msi' in inputs
     old_results = ('prototype.msi', 'build.json') if update else BUILD_RESULTS
     new_results = old_results if candidate else BUILD_RESULTS
-    resume = ['resume-started.json', 'resume-preflight.json', 'resume.json'] if trial.get('msiReboot') else []
+    additional = ['resume-started.json', 'resume-preflight.json', 'resume.json'] if trial.get('msiReboot') else []
+    if trial.get('msiClean') or 'prototype_msi_clean.py' in inputs:
+        clean = runpy.run_path(str(HERE/'prototype_msi_clean.py'))
+        additional.extend(clean['outputs']())
     for name in [*(f'old/{item}' for item in old_results), *(f'new/{item}' for item in new_results),
                  *(stage+suffix for stage in trial_stages(inputs) for suffix in ('.log', '.json')),
-                 'error.txt', 'runtime.json', 'started.json', 'preflight.json', *resume, *(['BOUND.ID'] if update else [])]:
+                 'error.txt', 'runtime.json', 'started.json', 'preflight.json', *additional, *(['BOUND.ID'] if update else [])]:
         target = destination/name
         target.parent.mkdir(exist_ok=True)
         result = subprocess.run(['mcopy', '-i', local_disk, '::'+name, target], capture_output=True)
@@ -338,13 +348,28 @@ def verify_installed_check(row, build, media):
     script = INSTALLATION_CHECKS.get(build['revision'])
     if not script or row['stage'] not in ('upgrade', 'repair-update'):
         return
+    verify_installed_proof(row['installedCheck'], build, media)
+
+
+def verify_installed_proof(proof, build, media):
+    script = INSTALLATION_CHECKS[build['revision']]
     assert media[INSTALLED_CHECK] == sha(HERE/script)
     expected = dict(scriptSha256=media[INSTALLED_CHECK], productCode=build['productCode'],
                     versionString=build['version'], message='All twelve installed files match the verified build receipt.')
     if build['revision'] == NAMED_REVISION or build['revision'] in RUST_DATABASES:
-        assert row['installedCheck'].get('msiExportMatched') is True
+        assert proof.get('msiExportMatched') is True
         expected['msiExportMatched'] = True
-    assert row['installedCheck'] == expected
+    assert proof == expected
+
+
+def clean_selected(inputs):
+    media = inputs['msiBuildInputs']
+    staged = 'prototype_msi_clean.py' in media
+    if inputs.get('msiClean', False) is not staged or (staged and (
+            inputs['trial'] != 'prototype-msi' or inputs.get('msiSystemUcrt') is not True
+            or 'candidate_msi_pair.py' not in media or inputs.get('msiReboot') or 'prototype_msi_reboot.py' in media)):
+        raise ValueError('Inconsistent clean installation selection.')
+    return staged
 
 
 def verify_advertisement(record, build):
@@ -360,6 +385,7 @@ def verify_advertisement(record, build):
 
 def verify_native_outputs(directory, inputs):
     """Match the returned media with the exact source inputs and Installed Product records."""
+    clean = clean_selected(inputs)
     if inputs.get('msiReboot') or 'prototype_msi_reboot.py' in inputs['msiBuildInputs']:
         return runpy.run_path(str(HERE/'prototype_msi_reboot_verify.py'))['verify_native_outputs'](
             directory, inputs, globals())
@@ -461,7 +487,13 @@ def verify_native_outputs(directory, inputs):
         if candidate:
             verify_installed_check(row, builds['new'], media)
         before = after
-    return dict(builds={key: row['sha256'] for key,row in builds.items()},
+    extra = {}
+    if clean:
+        check = runpy.run_path(str(HERE/'prototype_msi_clean.py'))
+        extra['clean'] = check['verify'](directory, builds, media, stages['install'], globals())
+    elif 'cleanSha256' in stages['install'] or any(directory.glob('clean-*')):
+        raise ValueError('Unexpected clean installation evidence.')
+    return dict(**extra, builds={key: row['sha256'] for key,row in builds.items()},
                 productCodes={key: row['productCode'] for key,row in builds.items()},
                 returnCodes={stage: row['exitCode'] for stage,row in stages.items()},
                 files={str(file.relative_to(directory)): sha(file) for file in sorted(directory.rglob('*')) if file.is_file()})
@@ -500,6 +532,7 @@ def verify_shortcut_installation(generation, build):
 def verify_trial(output):
     import fcntl
     inputs = json.loads((output/'inputs.json').read_bytes())
+    clean_selected(inputs)
     if inputs.get('msiReboot') or 'prototype_msi_reboot.py' in inputs['msiBuildInputs']:
         return runpy.run_path(str(HERE/'prototype_msi_reboot_verify.py'))['verify_trial'](output, globals())
     installation = json.loads((output/'installation.json').read_bytes())

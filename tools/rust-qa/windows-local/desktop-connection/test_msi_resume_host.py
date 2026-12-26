@@ -1,6 +1,8 @@
 """Synthetic boot records and temporary guest files. No system or guest operations."""
 import base64
+import contextlib
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -22,8 +24,8 @@ class Media(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
 
-    def prepare(self, reboot):
-        root = self.root/str(reboot)
+    def prepare(self, reboot, *, clean=False, wrong_marker=False):
+        root = self.root/('clean' if clean else str(reboot))
         root.mkdir()
         package = root/'package.zip'
         iso, python = root/'fixture.iso', root/'python.zip'
@@ -43,6 +45,9 @@ class Media(unittest.TestCase):
         def dvd(path, label, directory):
             media[label] = (directory/'session.ps1').read_bytes() if label == 'IFWGUISEED' else None
         def stage(*args, **kwargs):
+            if clean:
+                self.assertEqual(kwargs, dict(system_ucrt=True, clean=True))
+                return {} if wrong_marker else {'prototype_msi_clean.py': 'a'*64}
             self.assertEqual(kwargs, dict(system_ucrt=True, reboot=True) if reboot else dict(system_ucrt=True))
             return {'prototype_msi_reboot.py': 'a'*64} if reboot else {}
         original = install.runpy.run_path
@@ -58,10 +63,43 @@ class Media(unittest.TestCase):
               patch.object(install.subprocess, 'check_output', return_value='')):
             inputs = install.prepare(root, iso, python, package, receipt, 'encrypted-local', 'prototype-msi', root,
                                      prototype_candidate=[root]*4, console_login='fixture' if reboot else None,
-                                     prototype_reboot=reboot)
+                                     prototype_reboot=reboot, prototype_clean=clean)
         inputs['files'].update(install.observer_files(root/'job', inputs['trial'], root,
                                                      service_inputs=inputs['msiBuildInputs']))
         return media['IFWGUISEED'], install.manifest(inputs, inputs['files'])
+
+    def test_clean_install_keeps_the_ordinary_session_and_selects_only_the_system_probe(self):
+        ordinary, first = self.prepare(False)
+        clean, second = self.prepare(False, clean=True)
+        self.assertEqual(clean, ordinary)
+        self.assertNotIn('msiClean', first)
+        self.assertEqual(second, dict(first, msiClean=True))
+
+    def test_clean_install_requires_its_protected_observer(self):
+        with self.assertRaisesRegex(ValueError, 'clean install'):
+            self.prepare(False, clean=True, wrong_marker=True)
+
+    def test_clean_install_is_a_separate_disconnected_ucrt_trial(self):
+        options = dict(trial='prototype-msi', mode='encrypted-local',
+                       prototype_candidate=[self.root]*4, prototype_clean=True)
+        for override in (dict(prototype_reboot=True, console_login='fixture'), dict(trial='three-folders'),
+                         dict(mode='tmpfs'), dict(snapshot_files={}), dict(connected_service=True),
+                         dict(prototype_candidate=[self.root]*5), dict(prototype_candidate=None),
+                         dict(runtime_control=[self.root]*3), dict(console_login='fixture')):
+            with self.subTest(override=override), self.assertRaisesRegex(ValueError, 'clean install'):
+                install.prepare(*([self.root]*5), output=self.root, **dict(options, **override))
+
+    def test_cli_rejects_clean_install_with_restart_or_redistributable(self):
+        argv = ['install.py', *(['fixture'] * 5), '--trial', 'prototype-msi',
+                '--storage', 'encrypted-local', '--prototype-clean']
+        for extra, message in ((['--prototype-reboot', '--prototype-ucrt-inputs', *(['p'] * 4)],
+                                'not allowed with argument'),
+                               (['--prototype-candidate-inputs', *(['p'] * 5)], 'Use --prototype-clean')):
+            with self.subTest(extra=extra), patch('sys.argv', argv + extra), contextlib.redirect_stderr(io.StringIO()) as log:
+                with self.assertRaises(SystemExit) as stopped:
+                    install.main()
+                self.assertEqual(stopped.exception.code, 2)
+                self.assertIn(message, log.getvalue())
 
     def test_only_selected_seed_and_observer_include_the_two_phase_session(self):
         ordinary, first = self.prepare(False)
