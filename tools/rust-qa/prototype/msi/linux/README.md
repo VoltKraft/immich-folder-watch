@@ -130,11 +130,19 @@ Complete x64 runtime checks on the [local Windows VM](../../../windows-local/REA
 ARM64 requires only a successful build. Keep historical installer checks
 paired with their own revisions and tools.
 
-## Verify the offline x64 rebuild at ac066754
+## Verify the offline x64 rebuild
 
 Use [rebuild.py](rebuild.py) from a later observer checkout with the
 [private x64 pins](../../../../../docs/rust/candidate-artifacts.md#windows-x64-at-ac066754).
-Pass the full, clean `ac066754` product checkout as `full`, the original
+The default product remains `2858`. For `239ac522` pass `--product 2862`
+to both commands. Use the same selection throughout.
+
+| Selection | Product | First parent | Private MSI version |
+| --- | --- | --- | --- |
+| `2858` | `ac066754` | `9d5307ff` | `0.2.2858` |
+| `2862` | `239ac522` | `9472ee36` | `0.2.2862` |
+
+Pass the full, clean product checkout as `full`, the original
 offline work directory as `original`, and the separately extracted
 `windows-x64-sources.tar` directory as `kit`. Retain the original TAR,
 compiler ZIPs, compiled helpers, writer, payload and linked outputs.
@@ -146,14 +154,15 @@ directory. Keep all original inputs read-only.
 set -euo pipefail
 umask 077
 observer="$PWD/tools/rust-qa/prototype/msi/linux"
+product=2858
 python3 -IB -m unittest discover -s "$observer" -p test_rebuild.py
-python3 -IB "$observer/rebuild.py" "$full" "$original" "$kit" --preflight
+python3 -IB "$observer/rebuild.py" "$full" "$original" "$kit" --product "$product" --preflight
 ```
 
 Preflight checks the source TAR, all extracted files against the pinned
 manifest, the original archives, helper hashes, writer sources, receipts,
 MSI and companion. It requires the complete first-parent history with
-2,858 commits and the selected tree and predecessor. The kit restores a
+the selected count, tree and predecessor. The kit restores a
 separate one-commit checkout for its application builds. Leave its shallow
 boundary intact. Preflight alone supplies no new compilation evidence.
 
@@ -171,7 +180,7 @@ CARGO_HOME="$writer_cargo_home" CARGO_TARGET_DIR="$scratch/writer" \
 writer="$scratch/writer/release/ifw-msi"
 read -r digest _ < <(sha256sum "$writer")
 python3 -IB "$observer/rebuild.py" "$full" "$original" "$kit" \
-  --replay "$scratch/replay" --writer "$writer" --writer-sha256 "$digest" \
+  --product "$product" --replay "$scratch/replay" --writer "$writer" --writer-sha256 "$digest" \
   --output "$scratch/rebuilt" > "$scratch/verification.json"
 ```
 

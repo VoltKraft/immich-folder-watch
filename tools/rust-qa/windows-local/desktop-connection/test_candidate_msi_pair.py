@@ -176,6 +176,16 @@ class CandidateInputs(unittest.TestCase):
             disc.stage_candidate(self.root, self.seed, self.inputs, *self.files)
         create.assert_not_called()
 
+    def test_corrected_rust_pair_requires_the_exact_preceding_installer_and_receipt(self):
+        for suffix in ('.msi', '-build.json'):
+            self.assertEqual(pair.RUST_2862['old'+suffix], pair.RUST_2858['new'+suffix])
+        with patch.dict(pair.RUST_2862, self.hashes):
+            self.assertEqual(pair.verify_pair(self.root)['new']['revision'], 'new')
+            for name in ('new.msi', 'new-build.json'):
+                with self.subTest(name=name), patch.dict(pair.RUST_2862, {name: pair.RUST_2858[name]}):
+                    with self.assertRaisesRegex(ValueError, name):
+                        pair.verify_pair(self.root)
+
     def test_rust_pair_cannot_be_mixed_with_the_standalone_or_wix_predecessor(self):
         with patch.dict(pair.RUST_2858, self.hashes):
             self.assertEqual(pair.verify_pair(self.root)['new']['revision'], 'new')

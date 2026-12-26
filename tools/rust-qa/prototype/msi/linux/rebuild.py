@@ -1,5 +1,6 @@
-"""Verify the offline x64 replay of the ac066754 Rust MSI without editing the shallow kit checkout."""
+"""Verify the offline x64 replay of a selected Rust MSI without editing the shallow kit checkout."""
 import argparse
+from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
@@ -15,20 +16,63 @@ import candidate_pair as programs
 import package
 import replay
 
-REVISION = programs.RUST_MSI
-TREE = 'd80947f38fdab5646c23bad31a9dffe84be5cb60'
-PARENT = '9d5307ff30c069ddf5ecfc61812fec6d7e9ad2ba'
-COUNT = 2858
-VERSION = f'0.2.{COUNT}'
-KIT = 'dfa25d8d2ed6744c0386c75461ed4d1421f8f79cf325d67ae154b1c638461903'
-MANIFEST = '75e97227a18ef1da94dc07f261139d9a045a64c5d682b8157b7303a2638fa0ad'
 PORTABLE = 'immich-folder-watch-windows-x64'
-RECEIPT = '1bd3a0de7d2fb6cff7d0b97f41502da3767fe3bb9889c03ce13de5fe3f88d4d1'
-COMPANION = '933655228461fe5187b99eecfb0a9603eb1cfea7c16b09daf97e887116890e5f'
-LINKED = {'prototype.msi': installers.RUST_2858['new.msi'], 'companion.zip': COMPANION}
 PE = {'desktop': ('immich-folder-watch.exe', 'compiler.json'),
       'worker': ('immich-folder-watch-worker.exe', 'build.json')}
 MSI = Path('tools/rust-qa/prototype/msi')
+
+
+@dataclass(frozen=True)
+class Product:
+    revision: str
+    tree: str
+    parent: str
+    count: int
+    kit: str
+    manifest: str
+    receipt: str
+    companion: str
+    installer: dict
+
+    @property
+    def version(self):
+        return f'0.2.{self.count}'
+
+    @property
+    def linked(self):
+        return {'prototype.msi': self.installer['new.msi'], 'companion.zip': self.companion}
+
+    @property
+    def portable(self):
+        return programs.PACKAGES[self.revision][0]
+
+    @property
+    def images(self):
+        return programs.PACKAGES[self.revision][1]
+
+
+PRODUCTS = {
+    '2858': Product(
+        revision=programs.RUST_MSI,
+        tree='d80947f38fdab5646c23bad31a9dffe84be5cb60',
+        parent='9d5307ff30c069ddf5ecfc61812fec6d7e9ad2ba',
+        count=2858,
+        kit='dfa25d8d2ed6744c0386c75461ed4d1421f8f79cf325d67ae154b1c638461903',
+        manifest='75e97227a18ef1da94dc07f261139d9a045a64c5d682b8157b7303a2638fa0ad',
+        receipt='1bd3a0de7d2fb6cff7d0b97f41502da3767fe3bb9889c03ce13de5fe3f88d4d1',
+        companion='933655228461fe5187b99eecfb0a9603eb1cfea7c16b09daf97e887116890e5f',
+        installer=installers.RUST_2858),
+    '2862': Product(
+        revision=programs.RUST_2862,
+        tree='356a4e32589f8d3117868024bf935fcfd04e6ce1',
+        parent='9472ee3623f44cf385ba5033c9f911fd4e1a2359',
+        count=2862,
+        kit='56a96a30d03c2569f8b48e85bc80b5850a2576339537dea39e26668f939657a1',
+        manifest='a07f57d6c270b5ed89d4b743ded217f37b524a65713d6b76547da2ee5da18841',
+        receipt='83648c4ae27e27c8551fc8d6af5a7a55b1cca8d5ab543e449142b04088b15772',
+        companion='8f0bb1922b14799bf941fa95f30d33de414ae7f88718197a132a5d60bd358d97',
+        installer=installers.RUST_2862),
+}
 
 
 def require(ok, message):
@@ -54,46 +98,47 @@ def git(root, *args):
                                    env=environment(), text=True).strip()
 
 
-def history(root, *, shallow):
+def history(product, root, *, shallow):
     """Only the authenticated full history can supply the private product version."""
     require(git(root, 'rev-parse', '--is-shallow-repository') == ('true' if shallow else 'false'),
             'Expected the one-commit replay' if shallow else 'Supply the full product history')
-    require(git(root, 'rev-parse', 'HEAD', 'HEAD^{tree}').splitlines() == [REVISION, TREE],
+    require(git(root, 'rev-parse', 'HEAD', 'HEAD^{tree}').splitlines() == [product.revision, product.tree],
             'Different product commit or tree')
     count = int(git(root, 'rev-list', '--first-parent', '--count', 'HEAD'))
-    require(count == (1 if shallow else COUNT), 'Different first-parent count')
+    require(count == (1 if shallow else product.count), 'Different first-parent count')
     if not shallow:
-        require(git(root, 'rev-parse', 'HEAD^1') == PARENT, 'Different predecessor')
+        require(git(root, 'rev-parse', 'HEAD^1') == product.parent, 'Different predecessor')
     require(not git(root, 'status', '--porcelain', '--untracked-files=all'), 'Modified product checkout')
     return count
 
 
-def original(full, work, kit):
-    count = history(full, shallow=False)
-    pin(work / 'windows-x64-sources.tar', KIT)
-    pin(kit / 'kit.json', MANIFEST)
+def original(product, full, work, kit):
+    count = history(product, full, shallow=False)
+    pin(work / 'windows-x64-sources.tar', product.kit)
+    pin(kit / 'kit.json', product.manifest)
     manifest = replay.check_kit(kit)
-    require(manifest['revision'] == REVISION and manifest['target'] == replay.GNULLVM
+    require(manifest['revision'] == product.revision and manifest['target'] == replay.GNULLVM
             and manifest['starterTarget'] == replay.TARGET, 'Different x64 source kit')
     pin(Path(replay.__file__), manifest['files']['replay.py'])
     for name in ('desktop', 'worker'):
         pin(work / (name + '.zip'), manifest['compilerArchives'][name])
     root = work / 'linked'
-    for name, digest in LINKED.items():
+    for name, digest in product.linked.items():
         pin(root / name, digest)
-    pin(root / 'build.json', installers.RUST_2858['new-build.json'])
+    pin(root / 'build.json', product.installer['new-build.json'])
     build = replay.read(root / 'build.json')
-    require(build['version'] == VERSION and build['architecture'] == 'x64'
-            and build['sha256'] == build['repeatedSha256'] == LINKED['prototype.msi']
-            and build['companionSha256'] == COMPANION, 'Different original installer identity')
+    require(build['revision'] == product.revision and build['version'] == product.version
+            and build['architecture'] == 'x64'
+            and build['sha256'] == build['repeatedSha256'] == product.linked['prototype.msi']
+            and build['companionSha256'] == product.companion, 'Different original installer identity')
     for name, digest in build['writerSources'].items():
         pin(full / name, digest)
     pin(work / 'writer/release/ifw-msi', build['writerSha256'])
     pin(Path(package.__file__), replay.digest(full / 'tools/rust-qa/prototype/package.py'))
     payload = work / 'payload'
-    pin(payload / (PORTABLE + '.zip'), programs.RUST_MSI_PACKAGE)
-    pin(payload / 'windows-package.json', RECEIPT)
-    pin(kit / 'reference/portable-package.json', RECEIPT)
+    pin(payload / (PORTABLE + '.zip'), product.portable)
+    pin(payload / 'windows-package.json', product.receipt)
+    pin(kit / 'reference/portable-package.json', product.receipt)
     receipt = replay.read(payload / 'windows-package.json')
     installers.verify_payload(build, receipt)
     programs.check_package(receipt['revision'], receipt['packageSha256'], receipt['entries'])
@@ -105,19 +150,19 @@ def original(full, work, kit):
         if not name.startswith('prototype-worker/'):
             pin(payload / name, digest)
     require(replay.read(work / 'linux-support.json') == build['linuxSupport'], 'Different Linux support report')
-    return dict(revision=REVISION, tree=TREE, firstParentCount=count, version=VERSION,
-                originalArchives=manifest['compilerArchives'], kitSha256=KIT, manifestSha256=MANIFEST,
-                originalWriterSha256=build['writerSha256'], originalBuildSha256=installers.RUST_2858['new-build.json'],
-                installerSha256=LINKED['prototype.msi'], companionSha256=COMPANION,
+    return dict(revision=product.revision, tree=product.tree, firstParentCount=count, version=product.version,
+                originalArchives=manifest['compilerArchives'], kitSha256=product.kit, manifestSha256=product.manifest,
+                originalWriterSha256=build['writerSha256'], originalBuildSha256=product.installer['new-build.json'],
+                installerSha256=product.linked['prototype.msi'], companionSha256=product.companion,
                 replayVerified=False, nativeTested=False, distributionApproved=False)
 
 
-def checked_replay(kit, work):
+def checked_replay(product, kit, work):
     """Check fresh receipts separately from the native-compatible metadata inside the ZIP."""
-    count = history(work / 'project', shallow=True)
+    count = history(product, work / 'project', shallow=True)
     records = kit / 'reference'
     sources = replay.read(work / 'sources.json')
-    require(sources['revision'] == REVISION and sources['target'] == replay.GNULLVM
+    require(sources['revision'] == product.revision and sources['target'] == replay.GNULLVM
             and sources['starterTarget'] == replay.TARGET and sources['workspaceProjection'] == replay.HOST,
             'Different compiler replay')
     for role, name in [('workerSources', 'worker-sources'), ('desktopVendor', 'desktop-vendor'),
@@ -129,14 +174,14 @@ def checked_replay(kit, work):
     require(comparison == replay.read(work / 'pe-comparison.json'), 'Changed PE comparison')
     for role, (image, name) in PE.items():
         directory = work / 'programs' / ('prototype-' + role)
-        pin(directory / image, programs.RUST_MSI_PAIR[image])
-        pin(work / 'cross-build/target' / replay.GNULLVM / 'release' / image, programs.RUST_MSI_PAIR[image])
+        pin(directory / image, product.images[image])
+        pin(work / 'cross-build/target' / replay.GNULLVM / 'release' / image, product.images[image])
         comparison[role].update(freshReceiptSha256=replay.digest(directory / name),
                                 originalReceiptSha256=replay.digest(records / (role + '.json')))
     return dict(shallowCommitCount=count, programs=comparison)
 
 
-def assemble(kit, restored, helpers, destination):
+def assemble(product, kit, restored, helpers, destination):
     """Regenerate the original ZIP using replayed PEs and the authenticated original receipt bytes."""
     source = kit / 'reference'
     directory = destination / PORTABLE
@@ -148,15 +193,15 @@ def assemble(kit, restored, helpers, destination):
     shutil.copyfile(helpers / 'prototype-worker' / package.WINDOWS_LAUNCHER, directory / package.WINDOWS_LAUNCHER)
     shutil.copyfile(source / 'starter.json', directory / (Path(package.WINDOWS_LAUNCHER).stem + '-compiler.json'))
     shutil.copyfile(source / 'third-party-notices.zip', directory / 'third-party-notices.zip')
-    package.write_project_files(directory, REVISION, None)
-    (directory / 'REVISION.txt').write_bytes((REVISION + '\n').encode())
+    package.write_project_files(directory, product.revision, None)
+    (directory / 'REVISION.txt').write_bytes((product.revision + '\n').encode())
     sums = ''.join(f'{replay.digest(p)}  {p.name}\n' for p in sorted(directory.iterdir()))
     (directory / 'SHA256SUMS').write_bytes(sums.encode())
     payload = destination / 'payload'
     payload.mkdir()
     archive = payload / (PORTABLE + '.zip')
     package.write_windows_zip(directory, archive)
-    pin(archive, programs.RUST_MSI_PACKAGE)
+    pin(archive, product.portable)
     shutil.copyfile(source / 'portable-package.json', payload / 'windows-package.json')
     for folder in ('process-guard', 'message-resource'):
         shutil.copytree(helpers / folder, payload / folder)
@@ -169,7 +214,7 @@ def compare_build(original_build, new_build, writer_sha256):
     require(new_build == dict(original_build, writerSha256=writer_sha256), 'Changed build or readback fields')
 
 
-def rebuild(args, report):
+def rebuild(product, args, report):
     full, output = args.full, args.output.resolve()
     require(not args.output.is_symlink() and not output.exists()
             and all(not output.is_relative_to(path.resolve())
@@ -177,29 +222,33 @@ def rebuild(args, report):
     pin(args.writer, args.writer_sha256)
     require(not args.writer.resolve().is_relative_to(args.original.resolve())
             and not args.writer.samefile(args.original / 'writer/release/ifw-msi'), 'Use a separate writer')
-    report.update(checked_replay(args.kit, args.replay))
+    report.update(checked_replay(product, args.kit, args.replay))
     output.mkdir(mode=0o700)
     helpers = output / 'helpers'
-    command = [sys.executable, '-IB', full.resolve() / MSI / 'linux_support.py', 'x64', REVISION, helpers]
+    command = [sys.executable, '-IB', full.resolve() / MSI / 'linux_support.py', 'x64', product.revision, helpers]
     result = subprocess.check_output(command, cwd=full, env=environment())
     original_build = replay.read(args.original / 'linked/build.json')
     require(json.loads(result) == original_build['linuxSupport'], 'Different rebuilt Linux support')
     (output / 'linux-support.json').write_bytes(result)
     # The observer can itself be shallow. Read the guide and license at
-    # REVISION from the full product history already checked above.
-    package.ROOT = full.resolve()
-    payload = assemble(args.kit, args.replay, helpers, output)
+    # the selected revision from the full product history already checked above.
+    previous = package.ROOT
+    try:
+        package.ROOT = full.resolve()
+        payload = assemble(product, args.kit, args.replay, helpers, output)
+    finally:
+        package.ROOT = previous
     linked = output / 'linked'
-    driver = [sys.executable, '-IB', full.resolve() / MSI / 'linux.py', 'x64', REVISION,
+    driver = [sys.executable, '-IB', full.resolve() / MSI / 'linux.py', 'x64', product.revision,
               payload, args.writer.resolve(), linked]
     for extra in ([], ['--verify']):
         subprocess.run(driver + extra, cwd=full, env=environment(), stdout=sys.stderr, check=True)
     pin(args.writer, args.writer_sha256)
-    for name, digest in LINKED.items():
+    for name, digest in product.linked.items():
         pin(linked / name, digest)
     compare_build(original_build, replay.read(linked / 'build.json'), args.writer_sha256)
     report.update(replayVerified=True, rebuiltWriterSha256=args.writer_sha256,
-                  rebuiltBuildSha256=replay.digest(linked / 'build.json'), portableSha256=programs.RUST_MSI_PACKAGE,
+                  rebuiltBuildSha256=replay.digest(linked / 'build.json'), portableSha256=product.portable,
                   noticesReused=True, originalCompilerReceiptsReused=True)
 
 
@@ -207,6 +256,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('full', 'original', 'kit'):
         parser.add_argument(name, type=Path)
+    parser.add_argument('--product', choices=PRODUCTS, default='2858',
+                        help='Pinned first-parent count. Defaults to the original 0.2.2858 replay.')
     parser.add_argument('--preflight', action='store_true')
     for name in ('replay', 'writer', 'output'):
         parser.add_argument('--' + name, type=Path)
@@ -218,9 +269,10 @@ def main():
     if (args.preflight and any(options)) or (not args.preflight and not all(options)):
         parser.error('Use --preflight alone or supply all four replay arguments')
     os.umask(0o077)
-    report = original(args.full, args.original, args.kit)
+    product = PRODUCTS[args.product]
+    report = original(product, args.full, args.original, args.kit)
     if not args.preflight:
-        rebuild(args, report)
+        rebuild(product, args, report)
     print(json.dumps(report, indent=2, sort_keys=True))
 
 

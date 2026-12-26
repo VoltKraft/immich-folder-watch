@@ -531,12 +531,19 @@ UPDATE_2526 = {
     'new-build.json': '052ddd22895152515ad2541beef7595b7d8b589d46747d838280600ce735c75c',
 }
 
-# Rust writer on Linux. Only this verified pair uses the new receipt format.
+# Rust writer on Linux. Bind each successor to its own exact predecessor.
 RUST_2858 = {
     'old.msi': '243baf1b88b19f62c4bc3a64bc6bf971f6f6e2fb2e003173ccbbabfde351e645',
     'old-build.json': '2a3cbfb2c0aea6718d96a5df578e37f2d743f4a497be86453b6b4559f1479d17',
     'new.msi': '6a341ead5074c11cbaaa32a33a6f62753d67e46087c57567813ea312188e28d2',
     'new-build.json': '0bb4510968dc1d000f93ccdfa297469503dd6b60a9bb947106d92daa918f009c',
+}
+
+RUST_2862 = {
+    'old.msi': RUST_2858['new.msi'],
+    'old-build.json': RUST_2858['new-build.json'],
+    'new.msi': '34c296b611f10e4cd5551d2b04776bc1ab99b871397ab57d5f800da540f0e41a',
+    'new-build.json': '8703c7011f303ea87e539825cd8141225061d9046fd9efb5c875c847874e4460',
 }
 
 # Each normal predecessor has exactly one successor. The standalone
@@ -547,7 +554,7 @@ UPGRADES = (PINS, REPLACEMENT, UPDATE_1932, UPDATE_1948, UPDATE_1965, UPDATE_197
 def verify_pair(directory, *, exported=False, inputs=None):
     """Check original media or the two generation directories before trusting their receipts."""
     builds = {}
-    eligible = (STANDALONE, *UPGRADES, RUST_2858)
+    eligible = (STANDALONE, *UPGRADES, RUST_2858, RUST_2862)
     for generation in ('old', 'new'):
         msi, receipt = generation+'.msi', generation+'-build.json'
         paths = {msi: directory/msi, receipt: directory/receipt}

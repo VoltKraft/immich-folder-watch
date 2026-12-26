@@ -1,5 +1,14 @@
 # Project Status
 
+## Corrected x64 package on December 26
+
+The [Windows x64 MSI](rust/candidate-artifacts.md#windows-x64-at-239ac522)
+passed repeated generation and readback. Test the original 0.2.2858
+predecessor and corrected 0.2.2862 successor on the disconnected VM.
+All four packages at the earlier revision now have build records,
+including [experimental Linux ARM64](rust/candidate-artifacts.md#experimental-linux-arm64-at-ac066754).
+The earlier pair remains excluded.
+
 ## WPF rollback and program checks on December 26
 
 The [WPF rehearsal](rust/acceptance.md#installed-wpf-profile-at-ac066754)

@@ -31,6 +31,7 @@ EVENT_DLL = 'ImmichFolderWatchMessages.dll'
 INSTALLED_CHECK = 'prototype_msi_installed.ps1'
 NAMED_REVISION = 'e2845a6cfe4b4f342c2170cfa41317ab2933a243'
 RUST_DATABASES = {
+    '239ac522b75e520faef213caf4c8eb60f67006d4': '14e589576b1123b9556829d5640951a38d7d262c731fa546c826f37a3088132f',
     '9d5307ff30c069ddf5ecfc61812fec6d7e9ad2ba': '393e3b8fc2670d9d6b1438732930ec2f1aad1266d57b07616da042d9fb3b2665',
     'ac0667543ffecd3ceb5971f502a05d8485c44f62': '07bbcd41a1ef0d3e0c561da4bc4d5eabd33f5764d62178b33723909ba3dd2960',
 }
@@ -53,6 +54,7 @@ TEXT_BINDER = dict(SOURCE_BINDER,
                    compilerSha256='a4f739ab7144cf1c420dcf3d2c377ea992fedfb72f0abb6b535bd537c5bb6b94',
                    generatorSha256='53d3398cb0d43bb597f7cdb1630f43ae87f15d2263e743ba36c4642ac9a21e01')
 INSTALLATION_CHECKS = {
+    '239ac522b75e520faef213caf4c8eb60f67006d4': 'prototype_msi_installed_2862.ps1',
     'd0e8d92e854256ad7416fcade700aa41049c9293': 'prototype_msi_installed_2370.ps1',
     'bcb582c189ec9a4f81e98ce75241614e716cdd5d': 'prototype_msi_installed_2395.ps1',
     '6db1b8ece884a478711654c55f791936b1730699': 'prototype_msi_installed_2407.ps1',

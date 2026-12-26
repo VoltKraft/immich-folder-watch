@@ -16,6 +16,30 @@ separate. Release requires all four packages on one revision and
 the [reconstruction and access evidence](recovery-9694c2ee.md).
 The hosted downloads below are historical.
 
+## Experimental Linux ARM64 at ac066754
+
+The private build completed on December 26. The older Ubuntu
+Flatpak importer printed three GLib and OSTree diagnostics. The
+separate Debian 13.8 readback under QEMU user mode verified the
+bundle and the selected OSTree commit. The strict comparison and
+the recorded checksums passed. This covers the experimental build.
+No native ARM64 runtime result is claimed.
+
+| Private input or output | SHA-256 |
+| --- | --- |
+| Portable TAR | `f152d7785bcafad04dce05234052fb4049b669f5fb6b29a8dd9a850613ababa8` |
+| Flatpak | `0a3dc257801da0cb5bbb00f482dad0419fc7ff3920ee1fdd40c6b0e299b6e81e` |
+| Flatpak receipt | `78057815287a5044b9f84d36a8d281ca4471145644b161f43b3b9d990c6aba9e` |
+| OSTree commit | `625455eda4a7d5c9ca3bf8000266bfdf526691d38bb6b8d8096fe4a51c975521` |
+| Strict readback | `c4de33b2c8333a9492a12246abe95f431f3b3a974f025d9bd5ee286acf888e1b` |
+
+The four private packages share 486 source inputs. The combined
+report (`8206c206dcb15195fdad465bc22439dfee16d07d18b812196f03f8659c26487e`)
+compared 2,016 files and 2,768 ranges. The source comparison
+(`183b34dd9f3e8417da9b8ed5b2b9a15987cf6e0c7b59b54dd5cdb4ff21cf4170`)
+covers 269 Cargo records. Both are technical comparisons. Keep them
+with the [excluded installers](acceptance.md#windows-installer-advertising-at-ac066754).
+
 ## Linux x64 at ac066754
 
 The private first build used the same product tree as the Windows
@@ -38,6 +62,27 @@ Use the [Linux Rust installer driver](../../tools/rust-qa/prototype/msi/linux/RE
 for both targets. Keep the exact project, portable archive, helper
 inputs, installer, companion and matching receipts together privately.
 The WiX recipes below apply to their historical packages only.
+
+### Windows x64 at 239ac522
+
+The private 0.2.2862 build selected the full history at
+`239ac522b75e520faef213caf4c8eb60f67006d4`. Its two portable archives
+matched. The two MSI writes and companion comparisons passed. Readback
+matched the corrected sequence digest
+`14e589576b1123b9556829d5640951a38d7d262c731fa546c826f37a3088132f`.
+All eleven writer source files and thirteen selected notice entries
+matched. The [native observer](../../tools/rust-qa/windows-local/desktop-connection/prototype_msi_installed_2862.ps1)
+uses the original 0.2.2858 predecessor for upgrade testing. Keep
+the advertisement check separate from file and registry observations.
+
+| Private input | SHA-256 |
+| --- | --- |
+| Portable ZIP | `94f63bcc3bc5864d9ec65c0ff467477224023ec5e85a78f5057a50311abfd92d` |
+| Portable receipt | `83648c4ae27e27c8551fc8d6af5a7a55b1cca8d5ab543e449142b04088b15772` |
+| Source kit | `56a96a30d03c2569f8b48e85bc80b5850a2576339537dea39e26668f939657a1` |
+| MSI | `34c296b611f10e4cd5551d2b04776bc1ab99b871397ab57d5f800da540f0e41a` |
+| Build receipt | `8703c7011f303ea87e539825cd8141225061d9046fd9efb5c875c847874e4460` |
+| Companion | `8f0bb1922b14799bf941fa95f30d33de414ae7f88718197a132a5d60bd358d97` |
 
 ### Windows x64 at ac066754
 

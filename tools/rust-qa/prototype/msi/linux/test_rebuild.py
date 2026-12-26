@@ -13,16 +13,48 @@ class OfflineReplay(unittest.TestCase):
         self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
 
     def test_only_full_history_supplies_the_version(self):
-        identity = check.REVISION + '\n' + check.TREE
-        full = ['false', identity, str(check.COUNT), check.PARENT, '']
-        shallow = ['true', identity, '1', '']
-        for values, expected, count in [(full, False, 2858), (shallow, True, 1)]:
-            with patch.object(check, 'git', side_effect=values):
-                self.assertEqual(check.history(self.home, shallow=expected), count)
-        for values in [shallow, ['false', identity, '1'], ['false', 'wrong'],
-                       [*full[:3], 'other'], [*full[:4], ' M changed']]:
-            with patch.object(check, 'git', side_effect=values), self.assertRaises(ValueError):
-                check.history(self.home, shallow=False)
+        for label, product in check.PRODUCTS.items():
+            identity = product.revision + '\n' + product.tree
+            full = ['false', identity, label, product.parent, '']
+            shallow = ['true', identity, '1', '']
+            for values, expected, count in [(full, False, int(label)), (shallow, True, 1)]:
+                with self.subTest(label=label, shallow=expected), patch.object(check, 'git', side_effect=values):
+                    self.assertEqual(check.history(product, self.home, shallow=expected), count)
+            for values in [shallow, ['false', identity, '1'], ['false', 'wrong'],
+                           [*full[:3], 'other'], [*full[:4], ' M changed']]:
+                with patch.object(check, 'git', side_effect=values), self.assertRaises(ValueError):
+                    check.history(product, self.home, shallow=False)
+
+    def test_reject_other_commit_before_reading_any_archive(self):
+        old = check.PRODUCTS['2858']
+        other = check.PRODUCTS['2862']
+        for selected, actual in ((old, other), (other, old)):
+            identity = actual.revision + '\n' + actual.tree
+            with patch.object(check, 'git', side_effect=['false', identity]), self.assertRaisesRegex(
+                    ValueError, 'Different product commit'):
+                check.original(selected, self.home, self.home, self.home)
+
+    def test_candidate_pairs_and_source_kits_cannot_be_interchanged(self):
+        first, second = check.PRODUCTS['2858'], check.PRODUCTS['2862']
+        self.assertEqual(second.installer['old.msi'], first.linked['prototype.msi'])
+        self.assertEqual(second.installer['old-build.json'], first.installer['new-build.json'])
+        for field in ('kit', 'manifest', 'receipt', 'companion', 'portable'):
+            self.assertNotEqual(getattr(first, field), getattr(second, field))
+        for product, wrong in ((first, second), (second, first)):
+            with self.assertRaises(ValueError):
+                check.programs.check_package(product.revision, wrong.portable, product.images)
+            with self.assertRaises(ValueError):
+                check.programs.check_package(product.revision, product.portable, wrong.images)
+
+    def test_package_and_installer_records_must_belong_to_one_product(self):
+        for label, product in check.PRODUCTS.items():
+            self.assertEqual(product.version, '0.2.' + label)
+            self.assertEqual(set(product.images), {row[0] for row in check.PE.values()})
+            check.programs.check_package(product.revision, product.portable, product.images)
+            self.assertEqual(product.installer, getattr(check.installers, 'RUST_' + label))
+            for digest in (product.kit, product.manifest, product.receipt, product.companion,
+                           *product.linked.values(), *product.images.values(), product.portable):
+                self.assertRegex(digest, r'^[0-9a-f]{64}$')
 
     def test_never_inherit_external_git_selection_or_online_mode(self):
         with patch.dict('os.environ', GIT_DIR='/other', GIT_WORK_TREE='/wrong', CARGO_NET_OFFLINE='false'):
@@ -47,7 +79,8 @@ class OfflineReplay(unittest.TestCase):
         work = self.home / 'work'
         target = work / 'cross-build/target' / check.replay.GNULLVM / 'release'
         target.mkdir(parents=True)
-        sources = dict(revision=check.REVISION, target=check.replay.GNULLVM,
+        product = check.PRODUCTS['2858']
+        sources = dict(revision=product.revision, target=check.replay.GNULLVM,
                        starterTarget=check.replay.TARGET, workspaceProjection=check.replay.HOST)
         for key, name in [('workerSources', 'worker-sources'), ('desktopVendor', 'desktop-vendor'),
                           ('workerVendor', 'worker-vendor')]:
@@ -71,18 +104,19 @@ class OfflineReplay(unittest.TestCase):
         comparison = check.replay.compare_cross(records, work / 'programs')
         receipt = work / 'pe-comparison.json'
         receipt.write_text(json.dumps(comparison))
-        with patch.object(check, 'history', return_value=1), patch.object(check.programs, 'RUST_MSI_PAIR', expected):
-            result = check.checked_replay(records.parent, work)
+        pairs = {product.revision: (product.portable, expected)}
+        with patch.object(check, 'history', return_value=1), patch.dict(check.programs.PACKAGES, pairs):
+            result = check.checked_replay(product, records.parent, work)
             for row in result['programs'].values():
                 self.assertTrue(row['identical'])
                 self.assertNotEqual(row['freshReceiptSha256'], row['originalReceiptSha256'])
             receipt.write_text('{}')
             with self.assertRaisesRegex(ValueError, 'PE comparison'):
-                check.checked_replay(records.parent, work)
+                check.checked_replay(product, records.parent, work)
             receipt.write_text(json.dumps(comparison))
             (target / image).write_bytes(b'other')
             with self.assertRaisesRegex(ValueError, 'Different'):
-                check.checked_replay(records.parent, work)
+                check.checked_replay(product, records.parent, work)
 
 
 if __name__ == '__main__':
