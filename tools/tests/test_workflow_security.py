@@ -188,11 +188,22 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         step = source.split("      - name: Check the locked Linux MSI writer", 1)[1].split("      - ", 1)[0]
         self.assertIn("if: matrix.target == 'x86_64-unknown-linux-gnu'", step)
         order = ["manifest=tools/rust-msi/Cargo.toml", 'cargo fetch --locked --manifest-path "$manifest"',
+                 'export CARGO_NET_OFFLINE=true', 'cargo fmt --all --manifest-path "$manifest" --check',
                  'cargo check --frozen --all-targets --manifest-path "$manifest"',
+                 'cargo clippy --frozen --all-targets --manifest-path "$manifest" -- -D warnings',
                  'cargo test --frozen --manifest-path "$manifest"', "test_linux.py", "test_rust_readback.py",
                  "test_candidate_rust_msi.py", "test_candidate_packs.py", "test_candidate_windows_kit.py",
                  'test -s "tools/rust-qa/prototype/offline/$suite"',
-                 '"$python" -IB -m unittest discover -s tools/rust-qa/prototype/offline -p "$suite"']
+                 '"$python" -IB -m unittest discover -s tools/rust-qa/prototype/offline -p "$suite"',
+                 'export IFW_TEST_RUSTC="$PWD/artifacts/rust/toolchain/bin/rustc"', 'test -x "$IFW_TEST_RUSTC"',
+                 'observers=tools/rust-qa/windows-local', 'test -s "$observers/test_llvm_inputs.py"',
+                 '"$python" -IB -m unittest discover -s "$observers" -p test_llvm_inputs.py',
+                 'test_candidate_msi_pair.py', 'test_rust_msi.py', 'test_system_ucrt.py',
+                 'test_prototype_msi_worker.py', 'test_prototype_msi_event_update.py',
+                 'test_cutover_rust.py', 'test_cutover_rust_guest.py', 'test_upgrade_reboot.py',
+                 'test_device_recovery.py', 'test_product_observers.py',
+                 'test -s "$observers/desktop-connection/$suite"',
+                 '"$python" -IB -m unittest discover -s "$observers/desktop-connection" -p "$suite"']
         self.assertEqual(sorted(order, key=step.index), order)
         self.assertNotRegex(step, r"(?i)upload-artifact|msiexec|\.exe\b|artifacts/rust/feasibility/")
 

@@ -48,7 +48,9 @@ updates:
       prefix: chore(deps)
 
   - package-ecosystem: cargo
-    directory: /rust
+    directories:
+      - /rust
+      - /tools/rust-msi
     target-branch: rewrite/rust
     schedule:
       interval: weekly
