@@ -38,6 +38,8 @@ HANDOFF_REVISION = '089b679d0bf7d2ad8dd049741880dc111fb9be71'
 HANDOFF_RECEIPT = 'c796e22f12b890ab6da0a8f6f2bd825989dbd8184a06eeaa5afa61b2eaed4eff'
 PUBLICATION_REVISION = '1e7ddbf0afe509286597cd4ccfcfa2b820c5948f'
 PUBLICATION_RECEIPT = 'e8e9f0e226cddcb8226bc686e7c361250bcaf9d345b3574fa752841d4c00deae'
+REGISTRATION_REVISION = '239ac522b75e520faef213caf4c8eb60f67006d4'
+REGISTRATION_RECEIPT = '4c0d17fd05ff5f035cebbda1bffbf0889cd31955a4ae0f5516ccb46751562380'
 DEFAULT = ART / 'prototype' / REVISION / 'cloud-1219/rust-flatpak-x86_64/immich-folder-watch.flatpak'
 SYSTEM = Path('/tmp/private-flatpak-system')
 
@@ -76,7 +78,8 @@ def verified_build(candidate):
                 INCOMPLETE_RECEIPT: INCOMPLETE_REVISION,
                 BATCH_RECEIPT: BATCH_REVISION, PROFILE_RECEIPT: PROFILE_REVISION,
                 HANDOFF_RECEIPT: HANDOFF_REVISION,
-                PUBLICATION_RECEIPT: PUBLICATION_REVISION}.get(digest)
+                PUBLICATION_RECEIPT: PUBLICATION_REVISION,
+                REGISTRATION_RECEIPT: REGISTRATION_REVISION}.get(digest)
     require(revision is not None, 'Wrong Rust build receipt')
     build = json.loads(raw)
     require(build['revision'] == revision and sha(candidate) == build['bundleSha256'], 'Wrong Rust package')

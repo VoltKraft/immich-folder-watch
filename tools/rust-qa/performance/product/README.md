@@ -29,8 +29,9 @@ Quit. Use the installed comparison below for acceptance timings.
 
 ### Private x64 packages
 
-Use the [package at 1e7ddbf0](../../../../docs/rust/local-1e7ddbf0.md#linux-x64-package)
-for the current comparison. Keep [089b679d](../../../../docs/rust/local-089b679d.md#two-linux-data-consistency-failures)
+Use the [package at 239ac522](../../../../docs/rust/candidate-artifacts.md#linux-x64-at-239ac522)
+for the current comparison. Retain the [prior measurements](../../../../docs/rust/local-1e7ddbf0.md#linux-x64-package)
+with their original package. Keep [089b679d](../../../../docs/rust/local-089b679d.md#two-linux-data-consistency-failures)
 and [d20952e9](../../../../docs/rust/local-d20952e9.md#windows-power-loss)
 as excluded controls.
 Set `bundle` to the selected Flatpak
