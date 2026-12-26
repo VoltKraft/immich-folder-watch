@@ -37,7 +37,7 @@ targets meet the build requirement. No ARM64 runtime result is claimed.
 | Criteria | Current evidence | Remaining work |
 | --- | --- | --- |
 | RI-AC01 and RI-AC02 | [Windows x64](candidate-artifacts.md#windows-x64-at-239ac522), [Windows ARM64](candidate-artifacts.md#experimental-windows-arm64-at-239ac522), [Linux x64](candidate-artifacts.md#linux-x64-at-239ac522) and [Linux ARM64](candidate-artifacts.md#experimental-linux-arm64-at-239ac522) built at the same commit. | Complete the parity and stage exit checks. |
-| RI-AC03 and RI-AC04 | [Linux worker recovery](#linux-worker-recovery-at-239ac522), [writable handovers](#linux-writable-handovers-at-239ac522) and [WPF return](#installed-wpf-profile-at-239ac522). | Complete the native storage, interrupted migration, power loss and boundary comparisons. |
+| RI-AC03 and RI-AC04 | [Linux worker recovery](#linux-worker-recovery-at-239ac522), [writable handovers](#linux-writable-handovers-at-239ac522), [WPF return](#installed-wpf-profile-at-239ac522) and [Windows recovery after space exhaustion and power loss](#windows-recovery-at-239ac522). | Complete the native storage and boundary comparisons. |
 | RI-AC05 and RI-AC06 | [119 GNOME cases](#gnome-desktop-at-239ac522), [Fedora login, logout](#fedora-login-and-logout), [menu refresh](#fedora-menu), [eleven Xwayland limits](#installed-linux-performance-at-239ac522), [Windows contrast](#windows-console-handover-at-239ac522) and [22 Windows trials](#windows-desktop-at-239ac522). | Retain the [host menu timeouts](#gnome-menu-and-shutdown-at-239ac522). Check Windows x64 composition, display changes, resource limits and remaining session coverage. |
 | RI-AC07 | Passed. Job Notebook ran on [GNOME](#gnome-desktop-at-239ac522) and [Windows x64](#windows-job-notebook-at-239ac522) alongside the ordinary product. The [crate boundary review](#desktop-reuse-at-239ac522) passed. | Repeat if the selected desktop or shared crates change. |
 | RI-AC08 | [Windows x64 replay](#windows-x64-offline-build-at-239ac522), [Linux x64 replay](candidate-artifacts.md#linux-x64-at-239ac522), [Windows upgrade pair](#installed-windows-pair-at-239ac522), separate WPF rollback, [signed Flatpak rollback](#ordinary-flatpak-update-at-239ac522) and [Linux writable return](#linux-writable-handovers-at-239ac522) passed. | Complete the remaining Windows transitions and distinguish installed maintenance from portable worker tests. |
@@ -224,6 +224,36 @@ and the measured software renderer.
 | Reference limits | `ba17c43d60dea7bac3335ef87cdf2212fe6cf471a06aee3ba71632493a78ec04` |
 | Pair | `c22a85fe8ac58dd4e82e741ff7f96298016ecdb771af9fb4dfffdc5c47a00963` |
 | Evidence manifest | `8a85600467156d08c3d49ff97ef42b99e969d109ef38d2dbb79043cd35e393ec` |
+
+## Windows recovery at 239ac522
+
+The [guided recovery checks](../../tools/rust-qa/windows-local/desktop-connection/verify_guided_recovery.py)
+used separate offline x64 guests with observer `95127b04` and 3072 MiB.
+Both completed without observer retries. The hot journal check covered
+four interrupted database captures and two space refusals. The first
+start test left 24 KiB available on its private NTFS volume. All four
+Folders actions used Toggle. After space was released, each trial
+uploaded one original and repeated none.
+
+The two [power loss campaigns](../../tools/rust-qa/windows-local/desktop-connection/powercut/README.md)
+used fresh encrypted 3072 MiB guests and seven boots in total. The
+checkpoint guest lost power after acknowledging import and again
+after a new transfer and checkpoint. The final boot verified the
+checkpoint, original files and NTFS identities with one new upload
+and no repeat. The other guest lost power after the isolated test
+peer had accepted the complete original and before it replied.
+Two complete upload bodies reached that peer. It created one asset,
+returned one duplicate reply and received no later upload requests.
+The host replays matched both original reports.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Hot journal and space, native | `256d943ae273f0e54e4aa34a7e5e3e796b3f66633bde7c688bf7ff9a8759fc5a` |
+| Hot journal and space, verification | `bc910358ba123066ec35ee8a2099c66d8b00aa1ae7e332f688bd5a17da21e722` |
+| First start, native | `d1736da94febe479dbc9c1d88b1614fbbd89eae1b443777c91aadc227a99e95d` |
+| First start, verification | `6c27bb32ffcb4c75349c7b8fcd9748bff779af476fb020933056b47db5621bbc` |
+| Checkpoint, verification | `f1b74f643e9d2f72e358ffa4819a144af4848ac33981d582f376b78ad3a03170` |
+| Accepted upload, verification | `e34403144b8b85124b7abe1a6f54a333d27175c06155fd0d225748fa94722906` |
 
 ## Windows desktop at 239ac522
 

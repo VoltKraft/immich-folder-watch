@@ -49,6 +49,11 @@ and correctly retained the server original.
 
 ## Windows console at 239ac522
 
+The [space and power loss checks](rust/acceptance.md#windows-recovery-at-239ac522)
+passed. The two checkpoint interruptions preserved the completed import
+and transfer. After a lost server response the repeated body received
+a duplicate reply for the original asset.
+
 All [22 desktop cases](rust/acceptance.md#windows-desktop-at-239ac522)
 passed, including session change, NVDA, synthetic Immich transfers,
 notifications and graphics recovery. The independent replay matched
