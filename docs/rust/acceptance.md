@@ -48,6 +48,23 @@ The Windows import used real package bytes inside locally constructed
 ZIPs with synthetic service metadata. No hosted package import or
 distribution is recorded for this revision.
 
+### Parity review at 239ac522
+
+The [reference cases](rw01-parity.md) and [stage exits](#work-package-gates)
+remain the acceptance criteria. These observations identify which
+current checks contribute to each comparison. An individual result
+does not close a stage.
+
+| Contract | Current observations | Qualification |
+| --- | --- | --- |
+| PAR-01 and PAR-03 | [Linux worker](#linux-worker-recovery-at-239ac522), [GNOME profiles](#gnome-desktop-at-239ac522) and [Windows transfers](#additional-windows-checks-at-239ac522) | Check all three folder modes through the installed system UCRT and portable Windows starter. |
+| PAR-02 and PAR-04 | [Album and successor trials](#linux-import-and-profile-checks-at-239ac522), [WPF return](#windows-console-handover-at-239ac522) and [NTFS interruptions](#windows-recovery-at-239ac522) | Reconcile the remaining NTFS inventory, restart and clock cases and the cross-desktop exchange. |
+| PAR-05 | [HTTP reference comparison](#linux-import-and-profile-checks-at-239ac522) and [synthetic services](#windows-desktop-at-239ac522) | Separate transport exceptions from HTTP replies. Keep [both proxy findings](#linux-digest-proxy-findings) open. |
+| PAR-06 and PAR-07 | [GNOME](#gnome-desktop-at-239ac522), [Windows controls](#windows-desktop-at-239ac522), [contrast](#windows-console-handover-at-239ac522), [input and scaling](#additional-windows-checks-at-239ac522) | The [Windows performance comparison](#windows-performance-at-239ac522) failed two limits. |
+| PAR-08 | [Login and logout](#fedora-login-and-logout), [Windows sessions](#windows-desktop-at-239ac522) and [Job Notebook](#desktop-reuse-at-239ac522) | Repeat simultaneous WPF and Rust use under one account in two Windows sessions. |
+| PAR-09 | [Four builds](#package-checks-at-239ac522), [Flatpak rollback](#ordinary-flatpak-update-at-239ac522) and [direct Windows upgrade](#direct-upgrade-from-022526) | Verify a clean 0.2.2862 install and the separate 0.1.4 transition. Publication is excluded. |
+| PAR-10 | [GNOME](#gnome-desktop-at-239ac522) and [Windows notification checks](#windows-desktop-at-239ac522) | Retain the [notification policy](rw01-parity.md#notification-policy-selected-from-the-plan) for the final review. |
+
 ## GNOME desktop at 239ac522
 
 The [seven groups](local-1e7ddbf0.md#gnome-x64-desktop-results)
@@ -524,6 +541,19 @@ encrypted disk and scratch area and destroyed the key.
 | Verification | `79a22eac3bc1d862fd8399960576a44a773bacee520266719b026a23d30f0952` |
 
 ## Linux worker recovery at 239ac522
+
+The separate Linux schema trial exercised describe, scan and import
+across seven input variants with ordinary, quiescent WAL and committed
+WAL databases. All 63 cases matched their expected outcomes, including
+42 refusals. The independent reader checked 139 database snapshots.
+All ten differences limited to SQLite shared memory were reproduced
+by the SQLite read control. This comparison uses the extracted worker
+and disposable copies. The signed desktop handovers remain separate.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Schema verification | `807da69ea5cce2afb93fc0a66b5250b45be4afc06038c326e862f657b2e3b494` |
+| SQLite control | `986f84c828e1dcd7bd5b30fc3ef5a11fa3ce837eff0f2132f658fe5a10b96c49` |
 
 The private inventory run completed all 80 cases in 17 groups with
 zero diagnostics. A separate audit compared the reports and their
@@ -3553,10 +3583,10 @@ The [RW-01 feature/lifecycle mapping](rw01-parity.md),
 | RW-01 | Accepted 2026-11-20 | [Four native reference runs and reviewed corpora](rw01-native-reference.md), plus the feature, security and lifecycle cases above |
 | RW-02 | In progress | [Four native filesystem, lifecycle-policy and scalar runs](rw02-filesystem.md#four-native-hosts), [legacy codecs](rw02-legacy.md), [storage and WAL](rw02-storage-inputs.md), [fault recovery](rw02-storage-faults.md), [combined graph and offline relink](rw02-combined-profile.md), [native Windows](rw02-windows-window.md#windows-results-at-ead9fb3), [native Ubuntu](rw02-native-gui.md#ubuntu-native-results-at-ead9fb3) and [realtime transport](rw02-realtime-transport.md). The [Documents grant trials](rw02-portal-noble.md#native-ubuntu-grant-replay-at-e796d30) completed all 110 operations per architecture. The [installed Ubuntu x64 comparison](rw02-portal-noble.md#installed-patch-and-rollback-on-the-same-native-guest) passed upgrade, contention and rollback. The [stack decision](rw02-stack-decision.md) records the remaining native requirements. |
 | RW-03 | In progress | The [product adapter](#rw-03-album-ownership-and-repair-records) reads all four v1 tables and exchanges album writes with C# on four native targets. [Repair transaction trials](#rw-03-timestamp-repair-transactions) exercise the pending journal and original mapping. The [pinned WAL backup](#rw-03-product-wal-backup) preserves both committed generations, and the [initializer](#rw-03-initialization-of-existing-databases) holds its SQLite writer reservation across the [legacy backup](#rw-03-backup-before-initializing-an-older-profile), schema changes and one-time history backfill. The [bounded database worker](#rw-03-recording-successful-transfers) records completion times and [expires tombstones](#rw-03-expiration-of-stored-tombstones) on all four targets. The product [inserts and updates mappings](#rw-03-ordinary-file-mapping-writes) and [reads a source or a single file](#rw-03-source-and-file-mapping-reads). Its [application storage session](#rw-03-storage-startup-on-the-initialized-sqlite-connection) starts the worker on the connection that initialized the admitted profile. The [settings session](#holding-the-profile-through-an-application-check) retains the original configuration through a connection check and can publish an approved change on [private Linux](#applying-checked-settings-on-a-private-linux-profile) and [private Windows](#applying-checked-settings-on-a-private-windows-profile) profiles. The [paired recovery API](#rw-03-paired-configuration-and-database-recovery) restores an original configuration and database into a fresh private profile. The [ordinary x64 worker](#paired-recovery-after-ordinary-x64-transfers) exports settings and state after real transfers on a private profile. [Installed 3.0.4 desktops resumed the latest export](#installed-net-desktop-resumes-a-current-rust-checkpoint-on-x64) on both x64 targets. Existing-profile admission, rollback after intervening changes, independent safe-fs review and remaining native results are open. |
-| RW-04 | Not started | RW-03 accepted; all upload modes/order/filter/retry/history and differential protocol/crash evidence |
-| RW-05 | Not started | RW-04 accepted; complete bidirectional reconciliation, repairs, tombstones, realtime and deletion gates |
-| RW-06 | Not started | RW-03 interfaces and RW-05 acceptance; full GUI/DE/EN/accessibility/performance plus isolated second desktop consumer |
-| RW-07 | Not started | RW-05/06 accepted. Four package builds, x64 offline reconstruction and installed migration/rollback, notices/SBOM and independent final review |
+| RW-04 | In progress | [Worker comparisons](#linux-worker-recovery-at-239ac522) and [HTTP replay](#linux-import-and-profile-checks-at-239ac522). Requires RW-03 acceptance and the remaining upload mode, ordering, retry and recovery comparisons. |
+| RW-05 | In progress | [Writable returns](#linux-writable-handovers-at-239ac522) and [Windows recovery](#windows-recovery-at-239ac522). Requires RW-04 acceptance and complete inventory, deletion and realtime comparisons. |
+| RW-06 | In progress | The [second consumer](#desktop-reuse-at-239ac522) passed. Two [Windows limits](#windows-performance-at-239ac522) failed. Requires RW-05 acceptance and final desktop review. |
+| RW-07 | In progress | [Packages and reconstruction](#package-checks-at-239ac522) are available. Requires RW-05 and RW-06 acceptance, installed migration, license and independent final reviews. |
 
 The table tracks formal release-candidate gates. The portable x64 prototype
 already exercises uploads, bidirectional sync and both desktop interfaces

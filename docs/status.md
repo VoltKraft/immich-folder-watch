@@ -15,6 +15,8 @@ matched all eight compiler records and validated eight SPDX documents.
 Continue the x64 checks and independent reviews. The
 [two Linux proxy findings](rust/acceptance.md#linux-digest-proxy-findings)
 remain open by decision. The formal release gate remains open.
+The [parity review](rust/acceptance.md#parity-review-at-239ac522)
+maps the current observations to PAR-01 through PAR-10.
 
 ## GNOME desktop at 239ac522
 
