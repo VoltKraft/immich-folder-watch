@@ -48,6 +48,10 @@ and excluded 40 transport exceptions.
 The [eight reader controls](rust/acceptance.md#linux-reader-path-controls)
 matched both workers at identical paths. Resolving the default log
 directory explains the change in the normalized model.
+All [three installed comparisons](rust/acceptance.md#installed-comparison-after-snapshot-replay)
+passed after the snapshot replay. The [worker checks](rust/acceptance.md#linux-worker-recovery-at-239ac522)
+also verified startup backups, queue recovery, four repair edits and
+twelve overlapping batch cases with a separate UID for the batch trial.
 
 The [standalone kit and input index](rust/candidate-artifacts.md#standalone-linux-kit-and-input-index-at-239ac522)
 passed. The 604-entry TAR reproduced the portable and Flatpak archives

@@ -169,7 +169,8 @@ earlier installed trials. The observer now recognizes the worker and
 revision from this package. The original signed-worker report ZIP
 matched the x64 pin in two local copies. Default, custom and manual
 import each passed all five snapshots and refused a missing index.
-Keep this order distinct from a new installed run following the replay.
+The [later installed run](#installed-comparison-after-snapshot-replay)
+followed the snapshot replay.
 
 The successor trials exercised interruption before the registry change,
 reservation of both paths, parent directory creation and failed flushes.
@@ -223,6 +224,24 @@ The private manifest SHA-256 is
 `7bacdabeccb2fedd627f88182349d2213d81e2cdcf3598a202e9ea5bd8b6830c`.
 The archived comparison reproduced
 `08502bc5ee8323bceddcc98caf88992815126c9d1dad95bbb84d99eee2b4d8c8`.
+
+### Installed comparison after snapshot replay
+
+The repeat used three fresh GNOME profiles after the signed imports,
+flush failures and WAL refusal. The first repeat stopped during
+import when the extra memory controller throttled the test service.
+Another attempt stopped before starting any desktop because its
+launcher omitted `NoNewPrivileges`. Both attempts remain incomplete.
+
+The next service enabled that restriction with the original memory
+reserve. All 2,516 observer files, both signed inputs and all 20
+package checksums matched. The three
+[writable trials](#linux-writable-handovers-at-239ac522) reproduced
+the mapping counts, six recovered flush failures and 16,512-byte
+returned WAL. The two report reads were identical. The inputs had
+SHA-256 `8f39beaa209d3b63d37cca161b13b48b1b6cc27ec56224a622296fe815b5fe7e`
+and the verification had SHA-256
+`06418e2941a8023d04d9da00cebcedbdeb50bef35e6b5b5db69dbfced322bbe7`.
 
 ## Linux writable handovers at 239ac522
 
@@ -624,6 +643,28 @@ encrypted disk and scratch area and destroyed the key.
 | Verification | `79a22eac3bc1d862fd8399960576a44a773bacee520266719b026a23d30f0952` |
 
 ## Linux worker recovery at 239ac522
+
+Two [interrupted startup backups](../../tools/rust-qa/prototype/worker_wal_close.py)
+stayed unpublished. The worker refused reads, restored the account
+clock and uploaded once on each clean retry. The
+[export queue](../../tools/rust-qa/prototype/dotnet_export_queue.py)
+refused export after HTTP 503. Recovery received 201 and restart
+preserved the last successful sync without another upload.
+Four [edits during date repair](../../tools/rust-qa/prototype/interrupted_download_repair.py)
+passed twice. The startup and edit reports matched the archived
+`1e7ddbf0` controls after substitution of the worker digest only.
+These seven distinct cases have private summary SHA-256
+`9384ca56a65e6201b2fce10ac83eccf6808742feda0e00e2d9673a94352e3d52`.
+
+The first [overlapping batch trial](../../tools/rust-qa/prototype/upload_batch_overlap.py)
+could only register one native source. The second returned `ENOSPC`.
+The separate isolated test UID 65531 registered both sources in
+all twelve cases. Across both configuration orders 18 originals
+produced 18 uploads and 18 mappings. Each restart retained the
+checkpoints with no uploads, failures or pending work. The original
+worker and four observer sources matched the package and Git before
+and after the offline trial. Report SHA-256
+`8428e8ecf0ec2a5cd5b3cf8bb14daf9b97383245868a82aac3beebd6fcee85c9`.
 
 The separate Linux schema trial exercised describe, scan and import
 across seven input variants with ordinary, quiescent WAL and committed
