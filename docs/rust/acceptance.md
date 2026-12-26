@@ -144,6 +144,41 @@ Dependabot schedule and the draft PR checks are separate. The existing
 Rust CodeQL source inventory excludes the build-only writer workspace.
 Keep the [two proxy findings](#linux-digest-proxy-findings) open.
 
+## Linux import and profile checks at 239ac522
+
+The [signed snapshots](../../tools/rust-qa/prototype/shipping-handover/README.md#import-the-archived-signed-worker-profiles)
+ran against the extracted x64 worker in an isolated namespace after the
+earlier installed trials. The observer now recognizes the worker and
+revision from this package. The original signed-worker report ZIP
+matched the x64 pin in two local copies. Default, custom and manual
+import each passed all five snapshots and refused a missing index.
+Keep this order distinct from a new installed run following the replay.
+
+The successor trials exercised interruption before the registry change,
+reservation of both paths, parent directory creation and failed flushes.
+An independent settings save and sibling startup passed. The WAL
+trial refused the stale offer. After confirmation all nine rows and
+row IDs across the four tables matched. The first Rust copy and the
+donor database family were unchanged.
+
+The [profile checks](../../tools/rust-qa/prototype/README.md#protect-private-profiles)
+refused 15 overlapping folders. The worker stopped when the late
+registration conflicted. The staging control retained the private
+copy and uploaded the ordinary sibling once. Eight album cases passed.
+The [permission comparison](../../tools/rust-qa/prototype/permission_oracle.py)
+replayed 704 HTTP cases with 8,628 requests. All 7,040 display rows
+matched the signed observations, including warnings and denials.
+The HTTP replay excluded 40 transport exceptions.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Signed snapshots | `aac03f26e915a47438aa7b99a1b3ad0351d6625d01722e083cb87a40434921aa` |
+| Successor and flushes | `af1f79306bfc9fcc9e315138e2432dcab3f95aff9a637134d61f426b57e0d508` |
+| Successor WAL | `1603a33bbf8615b4d06e555eeecd74f2b3cf28658ce741d50f9a7fb17b45a075` |
+| Media | `dfa22bf81680d9af01aa73d655dda1fe031e989e1cce749a3e552e0103998c47` |
+| Albums | `ed455b53b3a3028459c7712c203f3d0bafbd65c3ca1d364f35cb39884a491135` |
+| Permissions | `e9fd8553b10e5b12dcf731d0724704336357fd6df5fb63bd63ad06f2448fe83d` |
+
 ## Linux writable handovers at 239ac522
 
 The additional [return after deletion and repair](../../tools/rust-qa/prototype/shipping-handover/README.md#writable-return-with-an-exhausted-inotify-quota)

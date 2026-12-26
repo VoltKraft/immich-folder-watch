@@ -56,7 +56,8 @@ The default command keeps the original single-namespace trial.
 
 ### Import the archived signed-worker profiles
 
-Use the Linux x64 package from `07e3a7ef` for the current comparison,
+Use the [Linux x64 package from 239ac522](../../../../docs/rust/candidate-artifacts.md#linux-x64-at-239ac522)
+for the current comparison. Retain `07e3a7ef` for its earlier run,
 `a98ebe9e` for the return-copy checks,
 `08551812` for the active directory
 recovery checks or `182d21a4` and `a531bdfd` as controls. The worker
