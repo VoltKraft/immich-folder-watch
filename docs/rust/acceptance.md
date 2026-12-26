@@ -62,7 +62,7 @@ does not close a stage.
 | PAR-05 | [HTTP reference comparison](#linux-import-and-profile-checks-at-239ac522) and [synthetic services](#windows-desktop-at-239ac522) | Separate transport exceptions from HTTP replies. Keep [both proxy findings](#linux-digest-proxy-findings) open. |
 | PAR-06 and PAR-07 | [GNOME](#gnome-desktop-at-239ac522), [Windows controls](#windows-desktop-at-239ac522), [contrast](#windows-console-handover-at-239ac522), [input and scaling](#additional-windows-checks-at-239ac522) | Both [Windows performance comparisons](#windows-performance-at-239ac522) failed. |
 | PAR-08 | [Login and logout](#fedora-login-and-logout), [Windows sessions](#windows-desktop-at-239ac522) and [Job Notebook](#desktop-reuse-at-239ac522) | Repeat simultaneous WPF and Rust use under one account in two Windows sessions. |
-| PAR-09 | [Four builds](#package-checks-at-239ac522), [Flatpak rollback](#ordinary-flatpak-update-at-239ac522) and [direct Windows upgrade](#direct-upgrade-from-022526) | Verify a clean 0.2.2862 install and the separate 0.1.4 transition. Publication is excluded. |
+| PAR-09 | [Four builds](#package-checks-at-239ac522), [Flatpak rollback](#ordinary-flatpak-update-at-239ac522), [clean installation](#clean-installation-of-022862) and [direct Windows upgrade](#direct-upgrade-from-022526) | Verify the separate 0.1.4 transition. Publication is excluded. |
 | PAR-10 | [GNOME](#gnome-desktop-at-239ac522) and [Windows notification checks](#windows-desktop-at-239ac522) | Retain the [notification policy](rw01-parity.md#notification-policy-selected-from-the-plan) for the final review. |
 
 ## GNOME desktop at 239ac522
@@ -834,6 +834,29 @@ matched the verification and audit digests. No restart was required.
 | Native result | `c6d1c8ac92db22f11b0493a2d805096730c00032a213cb67f0fc2e9ef4fc136a` |
 | Verification | `70bba84e0eebda2d450b66ac84095e761ee4b55e7343698deb5e39b2da8bd3b0` |
 | Audit | `c66bfd4e22321052ea6533fe779d9cfb7e81d46d6528044930c5ed404b9ddaa2` |
+
+## Clean installation of 0.2.2862
+
+The [clean test](../../tools/rust-qa/windows-local/desktop-connection/README.md#install-the-successor-on-a-clean-system)
+used observer `dea2818a` with the original 0.2.2526 and 0.2.2862
+installers in a fresh disconnected x64 guest with 3072 MiB.
+The guest used the system UCRT. The observer confirmed that both
+products, the shortcut and event resource were absent before setup.
+
+The Rust MSI installed directly. The earlier installer failed with
+1603 at the downgrade condition. The newer files and event provider
+remained intact. Repair restored the removed worker and event resource.
+Removal passed before the seven original upgrade stages began. Both
+busy attempts returned 1603. Installation, both repairs, upgrade and
+removal returned zero. The reader verified three distinct uploads.
+The separate replay reproduced both verification digests.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Four additional stages | `6f375bcd6ad8b01b2888bf0e27df47809dbd4bc0dadb7b356afb9109627f55ba` |
+| Native result | `0408fbe458ee50d5b7e7cc7171292c59e4e33c3e16e2c6f40431869d7e80a77d` |
+| Verification | `403ae25095a6b12f88ba6df780ff88a3449a136e562a730c6e6fcaf7d60fd2e7` |
+| Host audit | `adb574507eabbd309814e8ec312d152a12442c2d167be80097b0d460d6f7266c` |
 
 ## Restart after the direct upgrade
 

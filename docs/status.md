@@ -36,6 +36,8 @@ preserved transfer and repair state through two WPF starts. The
 [direct WiX to Rust MSI upgrade](rust/acceptance.md#direct-upgrade-from-022526)
 passed all seven stages without a restart. The [separate 3010 trial](rust/acceptance.md#restart-after-the-direct-upgrade)
 passed one real guest restart, the retained transfer and a new upload.
+The [clean installation](rust/acceptance.md#clean-installation-of-022862)
+passed downgrade refusal, repair, removal and the full upgrade pair.
 The 0.1.4 predecessor and hosted checks remain open.
 
 ## Linux x64 at 239ac522
