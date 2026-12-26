@@ -1,9 +1,11 @@
 # Portable Windows x64 sources
 
-For new private runs first check the [shared project download](../candidate-project.md).
-The [separate recipient instructions](../../../../../docs/rust/windows-project-recovery.md)
-cover the Microsoft and WiX input comparison and the x64 compiler. The
-mixed x64 kit below still contains programs.
+For local runs start with a clean full Git checkout and the
+[offline Linux driver](../../msi/linux/README.md). For private Actions
+runs first check the [shared project download](../candidate-project.md).
+The [historical recipient instructions](../../../../../docs/rust/windows-project-recovery.md)
+cover the Microsoft and WiX input comparison. The mixed x64 kit below
+still contains programs.
 
 For [current private candidates](../../msi/README.md#compile-a-current-x64-and-experimental-arm64-pair)
 the workflow assembles `windows-x64-sources.tar` with
@@ -50,9 +52,12 @@ The same commit supplies all three programs. In `kit.json`, `target` is
 `starterTarget` is `x86_64-pc-windows-msvc`. The Git pack includes the
 compiler drivers, [toolchain pins](../../gnullvm-inputs.json) and notice
 sources. Supply the Linux host compiler, LLVM-MinGW and Rust target
-archives separately. Native starter replay requires the matching Windows
-Rust distribution. Check the [starter receipt](#rebuild-the-llvm-mingw-applications-and-native-starter)
-for the import method. The [installer procedure](../../msi/offline-msi.md#offline-check-with-the-source-built-sdk)
+archives separately. For new installers use the [Linux helper build](../../msi/linux/README.md)
+with the matching Rust target metadata. Keep its actual Linux link
+record alongside the reconstructed Windows-format starter receipt.
+Historical [native starter replay](#rebuild-the-llvm-mingw-applications-and-native-starter)
+requires the matching Windows Rust distribution. The [historical WiX
+procedure](../../msi/offline-msi.md#offline-check-with-the-source-built-sdk)
 has separate Microsoft tool and full Git history requirements.
 The [pinned guest builds](#rebuild-a-pinned-candidate-in-the-local-x64-guest)
 apply to historical MSVC applications only.

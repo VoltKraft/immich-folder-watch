@@ -27,7 +27,7 @@ class CandidateInputs(unittest.TestCase):
         media = {disc.INSTALLED_CHECK: digest}
         result = dict(scriptSha256=digest, productCode='current', versionString='synthetic',
                       message='All twelve installed files match the verified build receipt.')
-        if revision == disc.NAMED_REVISION:
+        if revision == disc.NAMED_REVISION or revision in disc.RUST_DATABASES:
             with self.assertRaises(AssertionError):
                 disc.verify_installed_check(dict(stage='upgrade', installedCheck=result), build, media)
             result['msiExportMatched'] = True
@@ -175,6 +175,23 @@ class CandidateInputs(unittest.TestCase):
         with patch.object(disc, 'create_evidence_disk') as create, self.assertRaisesRegex(ValueError, 'old.msi'):
             disc.stage_candidate(self.root, self.seed, self.inputs, *self.files)
         create.assert_not_called()
+
+    def test_rust_pair_cannot_be_mixed_with_the_standalone_or_wix_predecessor(self):
+        with patch.dict(pair.RUST_2858, self.hashes):
+            self.assertEqual(pair.verify_pair(self.root)['new']['revision'], 'new')
+            self.files[0].write_bytes(b'other')
+            digest = disc.sha(self.files[0])
+            wix = dict(revision='other', target='x86_64-pc-windows-msvc', sha256=digest, repeatedSha256=digest)
+            self.files[1].write_text(json.dumps(wix))
+            alternate = {'old.msi': digest, 'old-build.json': disc.sha(self.files[1])}
+            with patch.dict(pair.UPDATE_2526, alternate), self.assertRaisesRegex(ValueError, 'new.msi'):
+                pair.verify_pair(self.root)
+            standalone = dict(revision='170eb55a178f121aa570d42730b572cfc4bf9093', version='0.1.4',
+                              sha256=alternate['old.msi'], repeatedSha256=alternate['old.msi'])
+            self.files[1].write_text(json.dumps(standalone))
+            alternate['old-build.json'] = disc.sha(self.files[1])
+            with patch.dict(pair.STANDALONE, alternate), self.assertRaisesRegex(ValueError, 'new.msi'):
+                pair.verify_pair(self.root)
 
     def test_mixed_generations_and_missing_media(self):
         with patch.dict(pair.PINS, self.hashes):

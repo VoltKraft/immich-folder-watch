@@ -23,6 +23,43 @@ for both targets. Keep the exact project, portable archive, helper
 inputs, installer, companion and matching receipts together privately.
 The WiX recipes below apply to their historical packages only.
 
+### Windows x64 at ac066754
+
+The private 0.2.2858 build at `ac0667543ffecd3ceb5971f502a05d8485c44f62`
+used the full Git history, local source archives and Linux toolchain.
+The portable ZIPs matched. Two MSI writes, both companions and a separate
+offline readback matched. Both generations passed comparisons of the
+eleven writer source hashes and thirteen selected notice entries. The
+17 installer SPDX file records still leave the editor, worker and
+notice archive without final file-level conclusions. Native installation
+and an independent rebuild remain separate checks.
+
+| Private input | SHA-256 |
+| --- | --- |
+| Portable ZIP | `ae2c75828759421bbcbe401d485daf74690581d3fe7ac0c979b0eee0aaa5e946` |
+| Portable receipt | `1bd3a0de7d2fb6cff7d0b97f41502da3767fe3bb9889c03ce13de5fe3f88d4d1` |
+| Source kit | `dfa25d8d2ed6744c0386c75461ed4d1421f8f79cf325d67ae154b1c638461903` |
+| MSI | `6a341ead5074c11cbaaa32a33a6f62753d67e46087c57567813ea312188e28d2` |
+| Build receipt | `0bb4510968dc1d000f93ccdfa297469503dd6b60a9bb947106d92daa918f009c` |
+| Companion | `933655228461fe5187b99eecfb0a9603eb1cfea7c16b09daf97e887116890e5f` |
+
+### First Rust writer predecessor
+
+The offline x64 build at `9d5307ff30c069ddf5ecfc61812fec6d7e9ad2ba`
+used the Linux driver and full first-parent count 2857. Both portable
+assemblies matched. Two MSI writes, both companion generations and the
+separate offline readback passed. The reader compared the eleven portable
+files, event DLL and embedded guard. Use 0.2.2857 only as a predecessor
+to the equal-version protection in `ac066754`.
+
+| Private input | SHA-256 |
+| --- | --- |
+| Portable ZIP | `3a43ed24673a87663698c1fa30b4afa2e6482a8fa9dbb6425616aa54427feaee` |
+| Source kit | `ccd702ac6e35fec446bbea7e6c7f5098ed2029c9a183f1419b4e1c2e809977bd` |
+| MSI | `243baf1b88b19f62c4bc3a64bc6bf971f6f6e2fb2e003173ccbbabfde351e645` |
+| Build receipt | `2a3cbfb2c0aea6718d96a5df578e37f2d743f4a497be86453b6b4559f1479d17` |
+| Companion | `9f722ad779af3e8b0d325a572399d252de76a1a28200ba16f74d33911965de4e` |
+
 ## Local Windows x64 package at da922da4
 
 The [portable ZIP and source kit](local-da922da4.md) passed their

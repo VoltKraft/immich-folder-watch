@@ -30,6 +30,10 @@ GUARDED_STAGES = ('install', 'repair', 'blocked', 'blocked-worker', 'upgrade', '
 EVENT_DLL = 'ImmichFolderWatchMessages.dll'
 INSTALLED_CHECK = 'prototype_msi_installed.ps1'
 NAMED_REVISION = 'e2845a6cfe4b4f342c2170cfa41317ab2933a243'
+RUST_DATABASES = {
+    '9d5307ff30c069ddf5ecfc61812fec6d7e9ad2ba': '393e3b8fc2670d9d6b1438732930ec2f1aad1266d57b07616da042d9fb3b2665',
+    'ac0667543ffecd3ceb5971f502a05d8485c44f62': '07bbcd41a1ef0d3e0c561da4bc4d5eabd33f5764d62178b33723909ba3dd2960',
+}
 NAMED_GUARD = '89c249c0f7ae67db9c6d8d1ad84c306a115d2d69895a46e29a4b82e0f3483657'
 IMPORT_BUILDER = '793e2a744bf8b89dfdb07452c9f5915554cfd346835d4951b2b3ec138badac8d'
 NAMED_IMPORTS = {'kernel32.dll': 'c1d8938bd0d25552b90fc6658fa7f62ee4526ceb868617828b3f46ef9555011b',
@@ -60,6 +64,7 @@ INSTALLATION_CHECKS = {
     DIVISION_REVISION: 'prototype_msi_installed_2511.ps1',
     TEXT_REVISION: 'prototype_msi_installed_2518.ps1',
     NAMED_REVISION: INSTALLED_CHECK,
+    'ac0667543ffecd3ceb5971f502a05d8485c44f62': 'prototype_msi_installed_2858.ps1',
 }
 OLD_EVENT_INPUTS = {
     'old.msi': '09ec368137a3e4b04446d457c506ac0cab8acd03b89a49db05e2a3d088d2a88c',
@@ -247,9 +252,53 @@ def verify_event_provider(observed, build):
                                            locale=1033, text='Native event resource: Grüße 二'))
 
 
+def verify_rust_writer(build):
+    """The pair pins authenticate the two MSI files and their complete original receipts."""
+    revision = build['revision']
+    if (revision not in RUST_DATABASES or build.get('architecture') != 'x64'
+            or build.get('experimental') is not False or build.get('target') != 'x86_64-pc-windows-msvc'
+            or build.get('applicationTarget') != 'x86_64-pc-windows-gnullvm'
+            or build.get('nativeTested') is not False or build.get('distributionApproved') is not False
+            or {'sdkSha256', 'sourceBinder', 'utilSha256', 'templateSha256'} & build.keys()):
+        raise ValueError('Expected an x64 Linux Rust MSI build')
+    guard, event = build['processGuard'], build['eventMessages']
+    if (guard['revision'] != revision or guard['target'] != build['target']
+            or guard['sha256'] != NAMED_GUARD or guard['repeatedSha256'] != NAMED_GUARD
+            or guard['importBuilderSha256'] != IMPORT_BUILDER or guard['generatedImportSha256'] != NAMED_IMPORTS
+            or guard['imports']['msi.dll'] != ['MsiSetPropertyW'] or 'sdkImportLibrarySha256' in guard
+            or event['name'] != EVENT_DLL):
+        raise ValueError('Expected named Rust guard imports and the event resource')
+    proof, files = build['linuxSupport'], build['files']
+    links = ('linuxStarterLinks', 'linuxGuardLinks', 'linuxMessageLinks')
+    members = proof['compilerFiles']
+    if (proof['revision'] != revision or proof['target'] != build['target']
+            or proof['nativeBuilt'] is not False or proof['reconstructedNativeReceipts'] is not True
+            or any(proof[name] != 2 for name in links) or len(members) != 6
+            or members['process-guard/process-guard.dll'] != NAMED_GUARD
+            or members['message-resource/' + EVENT_DLL] != event['sha256']
+            or members['message-resource/compiler.json'] != event['compilerSha256']
+            or members['prototype-worker/Start-Immich-Folder-Watch.exe'] != files['Start-Immich-Folder-Watch.exe']
+            or members['prototype-worker/launcher-compiler.json'] != files['Start-Immich-Folder-Watch-compiler.json']):
+        raise ValueError('Different Linux support link evidence')
+    sources = build['writerSources']
+    if (build['builderSha256'] != sources['tools/rust-qa/prototype/msi/linux.py']
+            or sources['tools/rust-msi/Cargo.lock'] != 'c99b2d110921ba0d25fb20e1a442d90e8a5b0a1d12c7db7c6f0ea7c8a1c50d30'
+            or not re.fullmatch('[a-f0-9]{64}', build['writerSha256'])
+            or build['command'] != ['ifw-msi', 'x64', build['version'], build['productCode'],
+                                    build['packageCode'], 'STAGE', 'prototype.msi']):
+        raise ValueError('Different Rust writer recipe')
+    readback = build['readback']
+    if (readback['databaseSha256'] != RUST_DATABASES[revision] or readback['guardSha256'] != NAMED_GUARD
+            or len(files) != 11 or readback['installed'] != {**files, EVENT_DLL: event['sha256']}
+            or (readback['tables'], readback['columns'], readback['streams']) != (20, 104, 27)):
+        raise ValueError('Different independent Rust MSI readback')
+
+
 def verify_sdk(build):
     """Match the SDK independently for each generation across the binder change."""
     revision = build['revision']
+    if revision in RUST_DATABASES:
+        return verify_rust_writer(build)
     text = (TEXT_REVISION, NAMED_REVISION)
     mingw = (MINGW_REVISION, CREDITS_REVISION, DIVISION_REVISION, *text)
     if revision in mingw:
@@ -283,7 +332,7 @@ def verify_installed_check(row, build, media):
     assert media[INSTALLED_CHECK] == sha(HERE/script)
     expected = dict(scriptSha256=media[INSTALLED_CHECK], productCode=build['productCode'],
                     versionString=build['version'], message='All twelve installed files match the verified build receipt.')
-    if build['revision'] == NAMED_REVISION:
+    if build['revision'] == NAMED_REVISION or build['revision'] in RUST_DATABASES:
         assert row['installedCheck'].get('msiExportMatched') is True
         expected['msiExportMatched'] = True
     assert row['installedCheck'] == expected

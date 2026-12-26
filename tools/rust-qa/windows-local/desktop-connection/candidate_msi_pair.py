@@ -531,6 +531,14 @@ UPDATE_2526 = {
     'new-build.json': '052ddd22895152515ad2541beef7595b7d8b589d46747d838280600ce735c75c',
 }
 
+# Rust writer on Linux. Only this verified pair uses the new receipt format.
+RUST_2858 = {
+    'old.msi': '243baf1b88b19f62c4bc3a64bc6bf971f6f6e2fb2e003173ccbbabfde351e645',
+    'old-build.json': '2a3cbfb2c0aea6718d96a5df578e37f2d743f4a497be86453b6b4559f1479d17',
+    'new.msi': '6a341ead5074c11cbaaa32a33a6f62753d67e46087c57567813ea312188e28d2',
+    'new-build.json': '0bb4510968dc1d000f93ccdfa297469503dd6b60a9bb947106d92daa918f009c',
+}
+
 # Each normal predecessor has exactly one successor. The standalone
 # installer is also exercised separately against each candidate.
 UPGRADES = (PINS, REPLACEMENT, UPDATE_1932, UPDATE_1948, UPDATE_1965, UPDATE_1978, UPDATE_1986, UPDATE_1996, UPDATE_2002, UPDATE_2010, UPDATE_2017, UPDATE_2020, UPDATE_2028, UPDATE_2038, UPDATE_2061, UPDATE_2071, UPDATE_2079, UPDATE_2091, UPDATE_2099, UPDATE_2105, UPDATE_2113, UPDATE_2121, UPDATE_2126, UPDATE_2135, UPDATE_2138, UPDATE_2155, UPDATE_2162, UPDATE_2167, UPDATE_2171, UPDATE_2180, UPDATE_2182, UPDATE_2184, UPDATE_2187, UPDATE_2189, UPDATE_2190, UPDATE_2197, UPDATE_2209, UPDATE_2217, UPDATE_2222, UPDATE_2231, UPDATE_2237, UPDATE_2255, UPDATE_2264, UPDATE_2269, UPDATE_2273, UPDATE_2277, UPDATE_2302, UPDATE_2307, UPDATE_2313, UPDATE_2319, UPDATE_2322, UPDATE_2324, UPDATE_2326, UPDATE_2335, UPDATE_2370, UPDATE_2395, UPDATE_2407, UPDATE_2420, UPDATE_2436, UPDATE_2495, UPDATE_2505, UPDATE_2508, UPDATE_2511, UPDATE_2518, UPDATE_2526)
@@ -539,7 +547,7 @@ UPGRADES = (PINS, REPLACEMENT, UPDATE_1932, UPDATE_1948, UPDATE_1965, UPDATE_197
 def verify_pair(directory, *, exported=False, inputs=None):
     """Check original media or the two generation directories before trusting their receipts."""
     builds = {}
-    eligible = (STANDALONE, *UPGRADES)
+    eligible = (STANDALONE, *UPGRADES, RUST_2858)
     for generation in ('old', 'new'):
         msi, receipt = generation+'.msi', generation+'-build.json'
         paths = {msi: directory/msi, receipt: directory/receipt}

@@ -1744,6 +1744,29 @@ IDs and the account time survive the final repair and uninstall.
 
 ### Test the two private x64 candidate installers
 
+For the [Rust-built pair](../../../../docs/rust/candidate-artifacts.md#windows-x64-at-ac066754)
+use the original 0.2.2857 and 0.2.2858 directories from the Linux driver.
+Only that transition is permitted for these products. Stage the original
+successor portable ZIP and its matching kit receipt. In the following
+command `old` and `new` refer to the two driver work directories.
+
+```bash
+python3 -B "$vm/install.py" "$iso" "$python_zip" \
+  "$new/payload/immich-folder-watch-windows-x64.zip" "$new/payload/windows-package.json" \
+  "$output" --trial prototype-msi --storage encrypted-local --guest-ram-mib 3072 \
+  --prototype-ucrt-inputs "$old/linked/prototype.msi" "$old/linked/build.json" \
+                          "$new/linked/prototype.msi" "$new/linked/build.json"
+python3 -IB "$vm/prototype_msi_disc.py" "$output"
+```
+
+Follow the desktop-ready and observer instructions below during the
+first command. Keep the system UCRT and seven-stage checks. Verify
+the Linux helper links and [new installed checks](prototype_msi_installed_2858.ps1).
+Retain the original receipt and companion separately for each version.
+Run rollback and WPF migration separately.
+
+#### Earlier WiX pair
+
 Use the [candidate checklist](../../../../docs/rust/candidate-checks.md#repeat-the-private-msi-upgrade)
 to obtain the 0.2.2518 and 0.2.2526 installers and receipts. Use
 `6860e960` as the predecessor. The successor and its matching portable

@@ -1,5 +1,13 @@
 # Private x64 candidate checks
 
+For new Windows candidates follow the [Linux MSI build and independent
+verification](../../tools/rust-qa/prototype/msi/linux/README.md).
+Keep the two original package generations and check each receipt
+against its own Git revision before the local upgrade test. The
+following WiX and MSVC instructions apply only to historical builds.
+
+## Historical Windows inputs
+
 Before rebuilding the private WiX SDK, [verify the nine retained files](wix-candidate-rebuild.md#verify-the-retained-windows-notices).
 Keep Microsoft tool authorization and notice comparisons separate.
 

@@ -35,6 +35,11 @@ database, guard and cabinet checks passed for those diagnostics only.
 RI-AC02 and RI-AC08 still require the selected product builds and
 the native x64 installation, recovery and reconstruction evidence.
 
+The x64 [predecessor](candidate-artifacts.md#first-rust-writer-predecessor)
+was rebuilt offline from `9d5307ff`. Reserve it for the old generation
+in a private upgrade trial. Static guard checks and an installer refusal
+before the transaction starts cannot demonstrate rollback.
+
 ## Windows desktop checks at da922da4
 
 The [ordinary Windows comparison](local-da922da4.md#windows-resource-comparison)

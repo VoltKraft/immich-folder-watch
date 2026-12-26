@@ -1,7 +1,8 @@
-"""Private current-project WiX replay controls without running compilers or fetching inputs."""
+"""Historical WiX replay controls without running compilers or fetching inputs."""
 from hashlib import sha256
 from pathlib import Path
 import tempfile
+import shutil
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -14,11 +15,30 @@ class CandidateReplay(unittest.TestCase):
         self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
 
     def test_require_the_independently_reviewed_project(self):
-        candidate.verify_recipe(candidate.HERE.parents[3])
+        project = candidate.HERE.parents[3]
+        # A new Rust workflow must never authorize the historical WiX build.
+        with self.assertRaisesRegex(ValueError, 'workflow'):
+            candidate.verify_recipe(project)
+        # Preserve the reviewed workflow as inert text for shallow and offline checkouts.
+        workflow = self.home / '.github/workflows/rust-candidate-windows.yaml'
+        workflow.parent.mkdir(parents=True)
+        shutil.copyfile(candidate.HERE / 'fixtures/wix-windows-workflow.txt', workflow)
+        manifest = candidate.BASE / 'wix-edited-recipes.sha256'
+        files = set(candidate.recipes.paths((project / manifest).read_bytes()))
+        files.update(str(candidate.BASE / name) for name in (
+            'wix-edited-recipes.sha256', 'wix_sdk_selected.py', 'wix_sdk_offline.py', 'wix_sdk_notices.py',
+            'wix_reference_terms.py', 'wix_sdk_linux.patch', 'wix_candidate.py', 'wix_candidate_sources.py',
+            'wix_candidate_trial.py', 'wix_candidate_terms.py', 'wix_project_texts.py'))
+        for name in files:
+            target = self.home / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(project / name, target)
+        candidate.verify_recipe(self.home)
         with self.assertRaisesRegex(ValueError, 'trusted project'):
             candidate.restore(self.home, 'HEAD', self.home / 'work', False)
-        with patch.object(candidate, 'WORKFLOW', '0' * 64), self.assertRaisesRegex(ValueError, 'workflow'):
-            candidate.verify_recipe(candidate.HERE.parents[3])
+        workflow.write_bytes(workflow.read_bytes() + b'\n')
+        with self.assertRaisesRegex(ValueError, 'workflow'):
+            candidate.verify_recipe(self.home)
         with patch.object(candidate, 'SELECTOR', '0' * 64), self.assertRaisesRegex(ValueError, 'helpers'):
             candidate.verify_recipe(candidate.HERE.parents[3])
 

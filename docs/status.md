@@ -1,5 +1,26 @@
 # Project Status
 
+## First Linux-built x64 MSI
+
+The [0.2.2857 predecessor](rust/candidate-artifacts.md#first-rust-writer-predecessor)
+passed the full offline build and separate readback. The selected
+successor is `ac0667543ffecd3ceb5971f502a05d8485c44f62`, first-parent
+count 2858. Its Linux source preparation checked 486 inputs and the
+14 modified archives. A local depth-one checkout reproduced its tree.
+This comparison does not establish public availability.
+
+The historical workflow fixture matches the last WiX workflow at
+`9d5307ff`. The original verifier rejects the new Linux workflow and
+any altered fixture. All 812 MSI tests passed. The 620 offline
+tests included seven skips. The desktop host suite collected 360
+tests with nine skips. Its one loopback error passed on an isolated
+rerun of all four timing tests with local sockets enabled.
+The [Windows x64 successor](rust/candidate-artifacts.md#windows-x64-at-ac066754)
+passed both portable assemblies, repeated MSI generation, independent
+readback and companion checks. Both generations rejected all 15 altered
+receipt controls each. Next check the [matched pair](../tools/rust-qa/windows-local/desktop-connection/README.md#test-the-two-private-x64-candidate-installers)
+in a fresh local VM. Windows ARM64 and both Linux packages remain open.
+
 ## Linux installer writer on December 26, 2026
 
 The [license review](rust/windows-tooling-review.md) supports the

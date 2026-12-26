@@ -2,19 +2,22 @@
 
 ## Compile a current x64 and experimental ARM64 pair
 
-[Build private Rust MSI candidates](../../../../.github/workflows/rust-candidate-windows.yaml)
-runs on a push touching that workflow on `rewrite/rust`. It also accepts
-manual dispatch on that branch where GitHub makes dispatch available.
+Use the [local Linux build](linux/README.md) for private work in a public
+repository. [Build private Rust MSI candidates](../../../../.github/workflows/rust-candidate-windows.yaml)
+accepts a push touching that workflow on `rewrite/rust` or a manual dispatch
+where available. Every package job requires a private repository.
 Use the same full commit as the [Linux candidates](../flatpak/README.md).
-The Windows runners compile native support files and bind the MSI.
-The Linux jobs [cross-compile and replay](../../../../docs/rust/windows-gnullvm.md)
-the editor and worker, then assemble two portable ZIPs
-per architecture from the compiler outputs, compare them, and verify the
-[MSI contents](inventory.md). No job installs, signs or publishes a package.
+On Linux, build the starter and both support DLLs twice, then
+[cross-compile and replay](../../../../docs/rust/windows-gnullvm.md)
+the editor and worker. Assemble two portable ZIPs
+per architecture from the compiler outputs. Compare them and use the
+[Rust generator](../../../rust-msi/README.md) to write two MSIs. Verify
+the [actual embedded files](rust_readback.py). No job installs, signs
+or publishes a package.
 
-The native compilers use the target in [toolchain-inputs.json](../../../../rust/toolchain-inputs.json).
-For ARM64 the SHA-256 of `rust-lld.exe` was measured in the matching
-`rustc` component, after verifying the archive against the same file.
+Use [toolchain-inputs.json](../../../../rust/toolchain-inputs.json).
+The helper records retain the reference Windows compiler metadata.
+Use `linuxSupport` in the matching receipt for the actual host tools.
 Each compiler records the target, linker and images. The MSI builder
 checks all three PE machines and the resource-only Event Log DLL. The
 x64 package can update the earlier private 0.1.4 standalone install.
@@ -32,7 +35,7 @@ later downloads including the mixed x64 kit. Use a fresh run ID.
 Check actual access even after a failure.
 
 - `windows-project-sources-<sha>` carries the [project tree and plan](../offline/candidate-project.md)
-  before either native job starts. Recheck all dependencies independently.
+  before either compiler job starts. Recheck all dependencies independently.
 
 - `windows-support-<arch>-<sha>` contains the native starter, event
   resource and guard with their receipts. New downloads also carry
@@ -54,13 +57,17 @@ Check actual access even after a failure.
   `reference/portable-package.json` inside the kit.
 - `private-rust-msi-x64-<sha>` and
   `private-rust-msi-arm64-experimental-<sha>` each contain
-  `prototype.msi`, `build.json`, `companion.zip`, `sdk.json`, `host.json`
-  and `SHA256SUMS`. New linked and final downloads include
+  `prototype.msi`, `build.json`, `companion.zip` and `SHA256SUMS`.
+  Linked and final downloads include
   `LICENSE` and `SOURCE.txt` for that MSI. After
   verifying the Actions digest, run `sha256sum --check SHA256SUMS` inside
   the extracted directory before staging the files on the VM. Only these last
-  artifacts have passed the [cabinet and transaction checks](inventory.md).
-  The earlier `windows-linked` artifacts are intermediate compiler output.
+  artifacts have passed the final independent verification job.
+  The earlier `windows-linked` downloads are intermediate compiler output.
+  The local equivalent runs `linux.py --verify` with the positional
+  arguments shown in the [driver instructions](linux/README.md).
+
+## Historical WiX packages
 
 From `63e61fd1` the native product job builds the [process check](process-guard.md)
 twice alongside the programs. The x64 link hosts independently build
