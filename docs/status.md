@@ -36,6 +36,10 @@ The 0.1.4 predecessor and hosted checks remain open.
 
 ## Linux x64 at 239ac522
 
+The [standalone kit and input index](rust/candidate-artifacts.md#standalone-linux-kit-and-input-index-at-239ac522)
+passed. The 604-entry TAR reproduced the portable and Flatpak archives
+and the example change reached the relinked editor.
+
 The [installed Xwayland comparison](rust/acceptance.md#installed-linux-performance-at-239ac522)
 passed all eleven limits. The [writable handovers](rust/acceptance.md#linux-writable-handovers-at-239ac522)
 passed import recovery, installed guidance and shared-profile return.

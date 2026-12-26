@@ -57,6 +57,40 @@ original binaries.
 | Relink report | `aad1961a9e581f03af5df020dbd8c913f7d14bbf859aec9388460fd63c36e8c5` |
 | Supplemental import check | `c46d9d22322b96a897facdcb925ba6257e6640f55d58ed0ad0aa9fcdcd2e48af` |
 
+## Standalone Linux kit and input index at 239ac522
+
+The private index and a second read matched 160 source and package
+inputs and 110 Linux compiler inputs. Both reproduced the
+[four portable inventories](#four-package-comparisons-at-239ac522)
+and rejected 20 altered controls. The 148 exported files include
+the source index and a Windows input record. The latter binds the
+2,862 first-parent revisions, both targets, compiler archives, cross
+tools, writer lock and three 43-crate caches. Keep these files and
+the original notices and compiler receipts alongside the Windows kit.
+The index contains hashes. It cannot replace those inputs.
+
+The [Linux kit builder](../../tools/rust-qa/prototype/offline/kit.py)
+assembled an independent x64 archive with 603 indexed files and
+`kit.json`. All 604 entries matched on extraction. An offline rebuild
+with a fresh Cargo target reproduced the eight portable members,
+complete TAR, Flatpak and worker inputs. The example Plasma XML change
+reached the relinked editor. The original editor lacked the marker
+and the worker hash stayed unchanged. The final replay checked the
+archive, extracted files, rebuild and relink again. No edited image ran.
+The [external recipient trial](../project.md#external-recipient-test)
+remains waived.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Index verification manifest | `f7e89f1b579f6a12303ae2e739b3deaaf1328aebb86fa34cacf2fa382d298220` |
+| Package index | `bfdc6ee5bf5d90388feba1994a0399fe5053525e2b3098655b33ecfd4a1e7704` |
+| Source index | `af0946954ccf917af4e44e4a23619fabf77a6b7e4ac1f397a3ce575bbcb67f57` |
+| Windows inputs | `37bca43b2101fbc8145fbca179b208a1ed3e624b3d09732fdd2f3de26fa26e8d` |
+| Linux x64 kit TAR | `9c6f405f55504b33653dd9271d7ebf999dd58353a0e32ab5d3b5e672d108c8ef` |
+| Kit manifest | `3403e8073d355d4b36c528f8a13857b2f3d029be02c81b66de683f89b176a7e9` |
+| Rebuild report | `851d3cade1c0a41be5ad3b4f5eb71c4dc57158a82e25ab8cb92fd657741240e3` |
+| Relink report | `748df0488ebe9eed8be533144caefaba2361fa819c4e2900fa1015b81bea7adc` |
+
 ## Experimental Linux ARM64 at 239ac522
 
 The private December 26 build used the same project pack and source
