@@ -41,6 +41,16 @@ supplemental summary gained the `microsoftImports` record. Keep these
 comparisons separate from the installed GNOME tests, which use the
 original binaries.
 
+The [independent Flatpak reader](../../tools/rust-qa/prototype/flatpak/inventory.md#run-on-linux)
+imported each local bundle into a fresh OSTree repository. Both
+imports had empty diagnostic logs. The 16 files, including exported
+copies, matched the portable bytes and Git sources. The notice
+comparison checked 1,937 originals, 343 Cargo packages, 457 SPDX
+packages and five font references per build. Both inventory reports
+had SHA-256 `11cd5875e26935e1a64e3402e1c355b2d8dacacd7dff541a0b35db24c825d42f`.
+All 16 reader tests passed with the separate `dab7a4d5` archive
+controls. Neither import launched an application.
+
 | Private input or output | SHA-256 |
 | --- | --- |
 | Project pack | `add62f5e41fe995ff20b44c7e1e8a8ddc0b07a09cdfd001298da1b197a8072dc` |

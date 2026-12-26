@@ -15,6 +15,13 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[4]
 PINS = runpy.run_path(str(ROOT / 'tools/tests/linux_replay_pins.py'))
+# Private builds have no Actions run, outer ZIP or service receipt.
+LOCAL_OUTPUTS = {
+    '239ac522b75e520faef213caf4c8eb60f67006d4': (
+        '4568d3db1499fa158cc40fa754a79b794909a539683853a0215f12acd31eeab7',
+        '4c0d17fd05ff5f035cebbda1bffbf0889cd31955a4ae0f5516ccb46751562380',
+        '217532269f1acd85da573096998321f55778cedea2c7c99e479ca17eb2757eea'),
+}
 APP = 'io.github.voltkraft.immich-folder-watch'
 REF = f'app/{APP}/x86_64/master'
 TARGET = 'x86_64-unknown-linux-gnu'
@@ -58,12 +65,14 @@ def members(raw):
 
 
 def pinned(revision, tar, receipt, bundle):
-    require(tuple(map(sha, (tar, receipt, bundle))) == PINS['OUTPUTS'][revision],
+    expected = LOCAL_OUTPUTS[revision] if revision in LOCAL_OUTPUTS else PINS['OUTPUTS'][revision]
+    require(tuple(map(sha, (tar, receipt, bundle))) == expected,
             'The portable, receipt or Flatpak differs from the independent replay pins')
     return tar, receipt, bundle
 
 
 def inputs(archives, revision):
+    require(revision not in LOCAL_OUTPUTS, 'Local build requires --rebuilt')
     pin = PINS['INPUTS'][revision]
     rows = (ROOT / 'docs/rust' / pin.manifest).read_text().splitlines()
 
@@ -301,7 +310,7 @@ def verify_payload(revision, tar, receipt, bundle, *, reject_critical=False):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('archives', type=Path, help='Directory with both original Actions ZIPs or rebuilt outputs')
-    parser.add_argument('--revision', required=True, choices=PINS['OUTPUTS'])
+    parser.add_argument('--revision', required=True, choices=(*PINS['OUTPUTS'], *LOCAL_OUTPUTS))
     parser.add_argument('--rebuilt', action='store_true',
                         help='Read portable/ and flatpak/ directly and reject CRITICAL import diagnostics')
     args = parser.parse_args()
