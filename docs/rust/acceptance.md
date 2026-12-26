@@ -57,7 +57,7 @@ does not close a stage.
 
 | Contract | Current observations | Qualification |
 | --- | --- | --- |
-| PAR-01 and PAR-03 | [Linux worker](#linux-worker-recovery-at-239ac522), [GNOME profiles](#gnome-desktop-at-239ac522) and [Windows transfers](#additional-windows-checks-at-239ac522) | Check all three folder modes through the installed system UCRT and portable Windows starter. |
+| PAR-01 and PAR-03 | [Linux worker](#linux-worker-recovery-at-239ac522), [GNOME profiles](#gnome-desktop-at-239ac522), [Windows transfers](#additional-windows-checks-at-239ac522) and [three folder modes](#three-windows-folder-modes-at-239ac522) | Verify scope changes and manual scan after an external edit. |
 | PAR-02 and PAR-04 | [Album and successor trials](#linux-import-and-profile-checks-at-239ac522), [WPF return](#windows-console-handover-at-239ac522), [NTFS interruptions](#windows-recovery-at-239ac522) and [Core inventory, restart and clocks](#windows-core-at-239ac522) | Verify the cross-desktop exchange. |
 | PAR-05 | [HTTP reference comparison](#linux-import-and-profile-checks-at-239ac522) and [synthetic services](#windows-desktop-at-239ac522) | Separate transport exceptions from HTTP replies. Keep [both proxy findings](#linux-digest-proxy-findings) open. |
 | PAR-06 and PAR-07 | [GNOME](#gnome-desktop-at-239ac522), [Windows controls](#windows-desktop-at-239ac522), [contrast](#windows-console-handover-at-239ac522), [input and scaling](#additional-windows-checks-at-239ac522) | Both [Windows performance comparisons](#windows-performance-at-239ac522) failed. |
@@ -324,6 +324,24 @@ and the measured software renderer.
 | Pair | `c22a85fe8ac58dd4e82e741ff7f96298016ecdb771af9fb4dfffdc5c47a00963` |
 | Evidence manifest | `8a85600467156d08c3d49ff97ef42b99e969d109ef38d2dbb79043cd35e393ec` |
 
+## Three Windows folder modes at 239ac522
+
+The [three-folder comparison](../../tools/rust-qa/windows-local/desktop-connection/README.md#three-folder-modes)
+used the original x64 portable starter and the system UCRT in a
+3072 MiB guest.
+It covered explicit and default profile selection, initial transfer,
+stop, pause, resume, live changes and restart. Upload All sent the
+initial photo and the arrival during pause. Upload New sent only
+the new live photo. The mirror downloaded the initial photo and
+the server arrival during pause. The comparison matched the original
+bytes and retained mappings and checked all five attachments.
+
+The guest and local server exited successfully. Two independent
+reads agreed. Native SHA-256
+`4321033d5231f3b4326869ae1c8fb33dc063f392e77adc227f773d14ef5d9979`.
+Verification SHA-256
+`b52cd6ecdb119b8f3892fa90ab4fe168482e486313d4f29b12df026cceae2da5`.
+
 ## Windows Core at 239ac522
 
 The [Core worker suite](../../tools/rust-qa/windows-local/core-worker/README.md)
@@ -507,6 +525,28 @@ a renderer defect. The archived reader reproduced all 128 measurements.
 | Native result | `eb5c4c63093af0dd211ba73fc55be3032278431da96d6de4354d53dd39279a3c` |
 | Verification | `16265126b649952892f5da9dffa2250405df179ea71294f04d15e114f3c4ca23` |
 | Analysis | `0bb1e0c287cd263d655c65d5c94964907801612e2174fcde85c58ca54ebb1d80` |
+
+### Full inventory timing diagnostic
+
+A different 3072 MiB guest ran the original WPF and Rust programs
+with added timestamps in the measurement code. The comparison
+retained the complete inventory and ETW coverage checks. Scan Open
+measured 30.9522 ms against 32.863 ms. Idle Close measured 23.2242 ms
+against 22.452 ms. The diagnostic remains ineligible for acceptance.
+
+The second reader selected responses at or above the p95 of each
+trial. It summed disjoint observer intervals across those responses.
+Gaps between polls accounted for 49.0% of the Rust time (48 of 929
+eligible opens selected) and 44.8% of the WPF time (163 of 3,247).
+Activation occupied 17.7% and 16.6% respectively. These intervals
+do not establish how much time the application spent rendering or
+why the observer was waiting.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Native result | `31ead49dd4eaf912e10e62e4fa627f1ade6e5ad01e59c349fad571e59bfe6ef5` |
+| Verification | `2808f1fe03e53c2e02ed65824588693f2021f6aa17ba6b1321388e5b61d3b72c` |
+| Three-report comparison | `451284cf55950c20346684f37ed07d816d415f6fe00047dd3fdc0fc05a688b99` |
 
 ## Desktop reuse at 239ac522
 

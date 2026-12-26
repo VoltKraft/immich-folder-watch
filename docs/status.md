@@ -78,13 +78,17 @@ no installed service successor in that test.
 The [Windows performance comparison](rust/acceptance.md#windows-performance-at-239ac522)
 failed idle Close and Open. The other nine limits passed. A second
 guest exceeded the scan Open limit at 30.3947 ms against 26.975 ms.
-Neither performance trial passed. The separate
+Neither performance trial passed. The
+[full timing diagnostic](rust/acceptance.md#full-inventory-timing-diagnostic)
+measured gaps between polls in both applications. The separate
 [Japanese composition, display, NTFS and local SMB checks](rust/acceptance.md#additional-windows-checks-at-239ac522)
 passed.
 
 The [nine Core groups](rust/acceptance.md#windows-core-at-239ac522)
 passed on the second guest, including 58 native tests. Host suspend
 interrupted the first inventory attempt.
+The [three Windows folder modes](rust/acceptance.md#three-windows-folder-modes-at-239ac522)
+passed with three uploads and two downloads across pause and restart.
 
 The [space and power loss checks](rust/acceptance.md#windows-recovery-at-239ac522)
 passed. The two checkpoint interruptions preserved the completed import
