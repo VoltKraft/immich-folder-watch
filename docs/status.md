@@ -14,6 +14,15 @@ Continue the x64 checks and independent reviews. The
 [two Linux proxy findings](rust/acceptance.md#linux-digest-proxy-findings)
 remain open by decision. The formal release gate remains open.
 
+## Integration review for 239ac522
+
+The [migration and build review](rust/acceptance.md#integration-checks-for-239ac522)
+checked both MSI families and the historical Notebook receipts.
+The [Windows checkpoint return](rust/acceptance.md#windows-console-handover-at-239ac522)
+preserved transfer and repair state through two WPF starts. The
+direct predecessor upgrades, actual restart cases and hosted checks
+remain open.
+
 ## Linux x64 at 239ac522
 
 The [installed Xwayland comparison](rust/acceptance.md#installed-linux-performance-at-239ac522)

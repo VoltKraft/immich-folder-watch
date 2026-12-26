@@ -48,6 +48,42 @@ The Windows import used real package bytes inside locally constructed
 ZIPs with synthetic service metadata. No hosted package import or
 distribution is recorded for this revision.
 
+## Integration checks for 239ac522
+
+The independent migration review checked the two Windows product
+families separately. The [ordinary upgrade](#installed-windows-pair-at-239ac522)
+kept the same configuration digest and database identity. It ran with
+the system UCRT and no VC++ redistributable. The
+[WPF rehearsal](#installed-wpf-profile-at-239ac522) used its own
+successor and verified rollback. The ordinary private MSI does not
+perform that WPF cutover. The review identified missing direct
+predecessor and restart coverage.
+
+At `09bcea4b` the [pair reader](../../tools/rust-qa/windows-local/desktop-connection/README.md#test-the-two-private-x64-candidate-installers)
+accepted the original 0.1.4 and 0.2.2526 records for direct comparison
+with 0.2.2862. All 36 focused offline tests passed. Neither direct
+upgrade has run. The [restart simulation](../../tools/rust-qa/windows-local/desktop-connection/test_upgrade_reboot.py)
+at `b0914244` passed three tests with 14 simulated results covering
+0, 1603, 1641 and 3010. Actual reboot outcomes remain open.
+
+The workflow review found no automatic invocation of Visual Studio
+Build Tools or WiX for the new Rust candidate. The Windows target names
+in helper records and the .NET reference jobs have separate purposes.
+At `bb22eed4` the [Notebook reader](../../tools/rust-qa/windows-local/desktop-connection/install.py)
+rejected MSVC reports relabelled for the two current LLVM builds.
+Both original LLVM reports and 73 historical MSVC archives passed.
+Two older local copies had only their saved digests checked.
+
+The [Linux CI](../../.github/workflows/rust-feasibility.yaml) now
+checks the separate [writer workspace](../../tools/rust-msi/README.md)
+and eleven Windows observer suites. With the new Notebook checks,
+67 observer tests, 13 snapshot tests, 43 workflow tests and the five
+writer tests passed locally. Formatting and Clippy passed. The local
+observer runs used Python 3.15. Hosted Python 3.13 execution, the
+Dependabot schedule and the draft PR checks are separate. The existing
+Rust CodeQL source inventory excludes the build-only writer workspace.
+Keep the [two proxy findings](#linux-digest-proxy-findings) open.
+
 ## Linux writable handovers at 239ac522
 
 Three [writable profile trials](../../tools/rust-qa/prototype/shipping-handover/README.md#import-into-a-writable-gnome-profile-and-return-to-net)
@@ -117,6 +153,16 @@ the cold installation, observer inputs, native results and shutdown
 records. The group failed on the fourth child. Preserve the incomplete
 group and the three individual results separately.
 
+The [checkpoint return](../../tools/rust-qa/prototype/shipping-handover/windows/README.md)
+used the current portable Rust worker and installed WPF 3.0.4.
+Rust downloaded and uploaded originals, requested recoverable deletion
+and corrected the NTFS timestamp. Both mappings survived. WPF
+downloaded one additional original on its first start and retained
+all three rows on its second. Both exits were clean. The final WAL
+was empty and the original profile was restored. Two readbacks of
+the archived checkpoint agreed. Keep this result separate from the
+installed MSI maintenance and WPF cutover trials.
+
 The [contrast observer](../../tools/rust-qa/prototype/shipping-handover/windows/contrast.py)
 received the ordinary, dark and light captures. When ordinary colors
 returned, the activation check reported either a process exit or a
@@ -131,6 +177,8 @@ window state before cleanup if activation fails again.
 | --- | --- |
 | Group installation | `e7936b08fdc98df71b44d00746ca33cbcb521c9dada05d3e10ba4102912e2bdd` |
 | Return, native | `06a57066f76821b845b320aafde91c5e7c79e09b377c0377cb6ba9d3b9d1af8c` |
+| Embedded checkpoint | `143bb032e9ceaec41bb9c02134dc4117efc9542319c6d1381657bdab2ead8ce8` |
+| Checkpoint readback | `8fa69df2a4bc0bd17d2f007b9c0dfa3828e62d405884a11db010165ef97c3f38` |
 | Rollback, native | `19aea503ba8448d3983c4e1b6e311ad14474ce9973d14f81f6619554b7db8657` |
 | Batch, native | `f867fab4ad6a8b1acff16a0d12a9c0fb9bca52df0d5f1e16559d78f59fcec1b1` |
 | Contrast installation | `c5302b177ceb69d108160c99fdf99fc1ddbb4bb0f37a9d0ae784c4cd6acfa3f5` |
