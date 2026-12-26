@@ -68,6 +68,11 @@ and correctly retained the server original.
 
 ## Windows console at 239ac522
 
+The [first folder scope attempt](rust/acceptance.md#windows-folder-scope-at-239ac522)
+failed in the initial PowerShell invocation. The peer ended before
+server startup. All 13 observer tests passed with the additional
+diagnostic fields. Repeat both profiles on a fresh guest.
+
 The [two-session WPF trial](rust/acceptance.md#wpf-and-rust-in-two-sessions-at-239ac522)
 passed both directions under one standard account. The second writer
 was refused and the history survived the return to WPF.

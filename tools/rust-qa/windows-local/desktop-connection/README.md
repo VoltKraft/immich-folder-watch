@@ -811,6 +811,16 @@ values. The verifier regenerates the copy and compares it with both
 the recorded seed and the file read by the standard account.
 The shared snapshot seed remains unchanged.
 
+If the first profile fails, check the guest's error record in the private
+installer log. A complete `IFW_SCOPE_V1` line adds a `folder` object with
+the phase, step, combined script line, HRESULT, window and process
+observations and receipt count. A missing count means the directory
+could not be read. Other error text is discarded. The peer may see EOF
+before the second profile contacts it. Preserve both logs and use a
+fresh guest for another attempt. To exercise the PowerShell failure
+paths in `test_folder_scope.py`, set `IFW_TEST_PWSH` to the local
+`pwsh` executable.
+
 On the first profile the [folder observer](../../prototype/windows_folder_default.py)
 posts two root photos to a local fixture. The pre-existing nested photo
 stays local. The editor enables subfolders and uploads a new child photo

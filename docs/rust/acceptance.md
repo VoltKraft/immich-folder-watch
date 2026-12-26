@@ -324,6 +324,22 @@ and the measured software renderer.
 | Pair | `c22a85fe8ac58dd4e82e741ff7f96298016ecdb771af9fb4dfffdc5c47a00963` |
 | Evidence manifest | `8a85600467156d08c3d49ff97ef42b99e969d109ef38d2dbb79043cd35e393ec` |
 
+## Windows folder scope at 239ac522
+
+The [folder and manual scan test](../../tools/rust-qa/windows-local/desktop-connection/README.md#folder-scope-and-a-manual-scan-after-an-external-edit)
+used the original x64 portable package on a fresh 3072 MiB guest.
+With observer `95127b04`, the first PowerShell invocation failed after
+the empty profile checks. Its traceback identifies the invocation
+but omits the failing UI step. The peer saw EOF before the second
+profile requested a server. Both processes exited 1. Shutdown and
+scratch removal were confirmed. The installation record has SHA-256
+`a5010d6e9fb8f97ce9f8d9f1c08c310987e93c87f47d61a4ad4e9b5be388f8cb`.
+
+The revised observer accepts only a fixed set of phases and steps
+and bounded numeric fields from a complete diagnostic line. All 13
+local tests passed, including two simulated PowerShell failures.
+The first attempt supplies no scope or manual scan pass.
+
 ## Three Windows folder modes at 239ac522
 
 The [three-folder comparison](../../tools/rust-qa/windows-local/desktop-connection/README.md#three-folder-modes)

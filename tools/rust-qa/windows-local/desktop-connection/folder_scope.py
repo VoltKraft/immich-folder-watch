@@ -23,6 +23,31 @@ FOLDER_SESSION = '34885193959599e639fb69cac678edcb74f001969d8cbbd180d32b4605abed
 check_package = runpy.run_path(str(HERE/'candidate_pair.py'))['check_package']
 
 
+def failure_report(exc):
+    """Keep the original frames. Accept only the complete fixed-format folder diagnostic."""
+    frames = traceback.extract_tb(exc.__traceback__)[-6:]
+    report = dict(error=type(exc).__name__, frames=[(Path(t.filename).name, t.lineno) for t in frames])
+    if type(exc) is not RuntimeError or len(exc.args) != 1 or not isinstance(exc.args[0], str):
+        return report
+    match = re.fullmatch(
+        r'IFW_SCOPE_V1 (initial|recursive|reopen) ([a-z]+) ([1-9][0-9]{0,4}) ([0-9A-F]{8}) '
+        r'([1-9][0-9]{0,9}) (0|[1-9][0-9]{0,9}) (-1|[01]) (-1|[01]) (-1|[0-5])(?:\r?\n)?', exc.args[0])
+    if not match:
+        return report
+    phase, step, line, hr, pid, hwnd, active, foreground, posts = match.groups()
+    common = {'toggle', 'overview', 'start', 'inventory', 'watcher', 'settled', 'quit'}
+    apply = {'save', 'applied', 'source'}
+    allowed = {'initial': apply | {'add', 'path', 'album', 'root', 'fence', 'stop'},
+               'recursive': apply | {'select', 'child'}, 'reopen': {'select', 'child'}}
+    if step not in common | allowed[phase] or int(pid) >= 2**31 or int(hwnd) >= 2**32:
+        return report
+    state = {'-1': None, '0': False, '1': True}
+    report['folder'] = dict(phase=phase, step=step, scriptLine=int(line), hresult=hr, editorPid=int(pid),
+                            mainWindow=int(hwnd), editorActive=state[active], windowForeground=state[foreground],
+                            receipts=int(posts) if posts != '-1' else None)
+    return report
+
+
 def require(condition, message):
     if not condition:
         raise ValueError(message)
@@ -198,7 +223,5 @@ if __name__ == '__main__':
     try:
         main()
     except Exception as exc:
-        frames = traceback.extract_tb(exc.__traceback__)[-6:]
-        print(json.dumps(dict(error=type(exc).__name__, frames=[(Path(t.filename).name, t.lineno) for t in frames])),
-              file=sys.stderr)
+        print(json.dumps(failure_report(exc)), file=sys.stderr)
         sys.exit(1)

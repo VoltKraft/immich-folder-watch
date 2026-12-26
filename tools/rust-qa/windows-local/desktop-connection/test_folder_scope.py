@@ -4,7 +4,10 @@ import copy
 from hashlib import sha256
 import io
 import json
+import os
 from pathlib import Path
+import runpy
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
@@ -15,6 +18,77 @@ import folder_scope as scope
 import folder_scope_peer as peer
 import install
 import verify_folder_scope as replay
+
+
+class FolderDiagnostics(unittest.TestCase):
+    marker = 'IFW_SCOPE_V1 initial inventory 271 80004005 1880 66086 1 0 2'
+
+    def test_only_structured_folder_observations(self):
+        for phase in ('initial', 'recursive', 'reopen'):
+            try:
+                raise RuntimeError(self.marker.replace('initial', phase) + '\r\n')
+            except RuntimeError as exc:
+                report = scope.failure_report(exc)
+            self.assertEqual(report['frames'][-1][0], 'test_folder_scope.py')
+            self.assertEqual(report['folder'], dict(phase=phase, step='inventory', scriptLine=271,
+                             hresult='80004005', editorPid=1880, mainWindow=66086, editorActive=True,
+                             windowForeground=False, receipts=2))
+        unknown = self.marker.replace('66086 1 0 2', '0 -1 -1 -1')
+        row = scope.failure_report(RuntimeError(unknown))['folder']
+        for field in ('editorActive', 'windowForeground', 'receipts'):
+            self.assertIsNone(row[field])
+
+    def test_no_raw_or_ambiguous_stderr(self):
+        raw = r'C:\private\example'
+        for value in (raw, self.marker + ' ' + raw, raw + '\n' + self.marker, self.marker + '\n' + self.marker,
+                      self.marker.replace('initial', 'arbitrary'), self.marker.replace('inventory', 'arbitrary'),
+                      self.marker.replace('initial inventory', 'reopen save'), self.marker.replace('271', '0'),
+                      self.marker.replace('80004005', 'untrusted'), self.marker.replace('1880', '4294967295'),
+                      self.marker.replace('66086', '4294967296'), self.marker.replace('1 0 2', '2 0 2'),
+                      self.marker.replace('1 0 2', '1 1 7'), self.marker.replace('271', '٢٧١')):
+            self.assertEqual(scope.failure_report(RuntimeError(value)), dict(error='RuntimeError', frames=[]))
+        self.assertNotIn('folder', scope.failure_report(ValueError(self.marker)))
+        self.assertNotIn('folder', scope.failure_report(RuntimeError(self.marker, raw)))
+
+    def test_combined_windows_command_length(self):
+        qa = install.QA
+        script = (runpy.run_path(str(qa/'windows_editor.py'))['EDITOR_HOST']
+                  + (qa/'shipping-handover/windows/launch_controls.ps1').read_text('ascii')
+                  + (qa/'windows_folder_default.ps1').read_text('ascii'))
+        run = runpy.run_path(str(qa/'windows_guest.py'))['run_ps']
+        with patch.object(subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, '{}')) as call:
+            run(script)
+        command = subprocess.list2cmdline(call.call_args.args[0])
+        self.assertLess(len(command.encode('utf-16-le')) // 2, 32767)
+
+    @unittest.skipUnless(os.getenv('IFW_TEST_PWSH'), 'Local PowerShell required')
+    def test_script_failure_stays_fatal_and_redacted(self):
+        stubs = r"""
+$ErrorActionPreference='Stop'
+class NativeEditor {
+    static [bool] Active([int]$id){return $true}
+    static [bool] Foreground([int]$id,[IntPtr]$window){return $false}
+    static [void] Restore([object]$cursor){}
+    static [void] SetThreadDpiAwarenessContext([object]$prior){}
+}
+$proc=[pscustomobject]@{Id=1880;MainWindowHandle=[IntPtr]66086;HasExited=$true}
+$identity=[IO.MemoryStream]::new()
+function Click-Control {throw 'private path and UI text'}
+function Find-Control {throw 'private path and UI text'}
+"""
+        script = stubs + (install.QA/'windows_folder_default.ps1').read_text('ascii')
+        with tempfile.TemporaryDirectory() as name:
+            for reopen, phase, step in [('no', 'initial', 'add'), ('yes', 'reopen', 'start')]:
+                result = subprocess.run([os.environ['IFW_TEST_PWSH'], '-NoProfile', '-NonInteractive',
+                                         '-Command', script], capture_output=True, text=True, timeout=20,
+                                        env=dict(os.environ, IFW_TEST_RECEIPTS=name, IFW_REOPEN_SCOPE=reopen))
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, '')
+                self.assertNotIn('private', result.stderr)
+                row = scope.failure_report(RuntimeError(result.stderr))['folder']
+                self.assertEqual((row['phase'], row['step'], row['receipts']), (phase, step, 0))
+                self.assertEqual((row['mainWindow'], row['editorActive'], row['windowForeground']),
+                                 (66086, True, False))
 
 
 def result(files):
