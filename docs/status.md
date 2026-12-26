@@ -44,6 +44,11 @@ and correctly retained the server original.
 
 ## Windows console at 239ac522
 
+[Job Notebook on Windows](rust/acceptance.md#windows-job-notebook-at-239ac522)
+passed the second desktop application check. Both native results
+and the [independent crate review](rust/acceptance.md#desktop-reuse-at-239ac522)
+complete RI-AC07 for the selected product.
+
 The [console group](rust/acceptance.md#windows-console-handover-at-239ac522)
 passed return, rollback and batch import individually. Both repeated
 handovers passed, each retaining four originals. Contrast stopped

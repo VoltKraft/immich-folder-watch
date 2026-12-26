@@ -39,7 +39,7 @@ targets meet the build requirement. No ARM64 runtime result is claimed.
 | RI-AC01 and RI-AC02 | [Windows x64](candidate-artifacts.md#windows-x64-at-239ac522), [Windows ARM64](candidate-artifacts.md#experimental-windows-arm64-at-239ac522), [Linux x64](candidate-artifacts.md#linux-x64-at-239ac522) and [Linux ARM64](candidate-artifacts.md#experimental-linux-arm64-at-239ac522) built at the same commit. | Complete the parity and stage exit checks. |
 | RI-AC03 and RI-AC04 | [Linux worker recovery](#linux-worker-recovery-at-239ac522), [writable handovers](#linux-writable-handovers-at-239ac522) and [WPF return](#installed-wpf-profile-at-239ac522). | Complete the native storage, interrupted migration, power loss and boundary comparisons. |
 | RI-AC05 and RI-AC06 | [119 GNOME cases](#gnome-desktop-at-239ac522), [Fedora login, logout](#fedora-login-and-logout), [menu refresh](#fedora-menu), [eleven Xwayland limits](#installed-linux-performance-at-239ac522) and [Windows contrast](#windows-console-handover-at-239ac522). | Retain the [host menu timeouts](#gnome-menu-and-shutdown-at-239ac522). Check the remaining Windows x64 sessions, accessibility, rendering and resource limits. |
-| RI-AC07 | Job Notebook compiled on both x64 platforms and passed the [GNOME trial](#gnome-desktop-at-239ac522). | Verify the Windows desktop session and independent profiles. |
+| RI-AC07 | Passed. Job Notebook ran on [GNOME](#gnome-desktop-at-239ac522) and [Windows x64](#windows-job-notebook-at-239ac522) alongside the ordinary product. The [crate boundary review](#desktop-reuse-at-239ac522) passed. | Repeat if the selected desktop or shared crates change. |
 | RI-AC08 | [Windows x64 replay](#windows-x64-offline-build-at-239ac522), [Linux x64 replay](candidate-artifacts.md#linux-x64-at-239ac522), [Windows upgrade pair](#installed-windows-pair-at-239ac522), separate WPF rollback, [signed Flatpak rollback](#ordinary-flatpak-update-at-239ac522) and [Linux writable return](#linux-writable-handovers-at-239ac522) passed. | Complete the remaining Windows transitions and distinguish installed maintenance from portable worker tests. |
 | RI-AC09 | [Four portable inventories](candidate-artifacts.md#four-package-comparisons-at-239ac522), [installer supplements](msi-rust-supplement-239ac522.md) and [three writer caches](windows-tooling-review.md#writer-inputs-at-239ac522). | Complete source, notice, access and distribution checks. Preserve earlier operator obligations separately. |
 | RI-AC10 | Independent packaging review checked the two installer layouts, workflow guards and source directions. The three added import suites passed locally at `b98da4a5` with the two writer suites (40 tests) and 43 workflow checks. | Repeat hosted checks on the selected source. Keep [both proxy findings](#linux-digest-proxy-findings) open. Complete independent migration and integration reviews and reconcile the draft PR. |
@@ -223,6 +223,48 @@ and the measured software renderer.
 | Reference limits | `ba17c43d60dea7bac3335ef87cdf2212fe6cf471a06aee3ba71632493a78ec04` |
 | Pair | `c22a85fe8ac58dd4e82e741ff7f96298016ecdb771af9fb4dfffdc5c47a00963` |
 | Evidence manifest | `8a85600467156d08c3d49ff97ef42b99e969d109ef38d2dbb79043cd35e393ec` |
+
+## Desktop reuse at 239ac522
+
+The independent review matched the three image hashes on each
+x64 desktop to the corresponding compiler records. The
+[Notebook graphs](../../tools/rust-qa/desktop-consumer/graph.py)
+matched all 35 source inputs to Git. The second application uses
+the shared lifecycle, tray, platform logging and filesystem crates
+with its own profile, activation names, settings and background job.
+All 369 external Notebook lock identities occur in the editor lock.
+The compiled Notebook feature sets added no external feature to
+the product pair on either target.
+
+| Target | Notebook packages / compiler units | Editor | Worker |
+| --- | ---: | ---: | ---: |
+| Linux x64 | 235 / 286 | 237 / 290 | 149 / 169 |
+| Windows x64 GNU LLVM | 138 / 155 | 142 / 162 | 148 / 168 |
+
+Neither worker included a renderer. The review found no renderer
+references in 172 Rust sources covering the seven crate source
+trees, application, tray and model, controller and platform interfaces.
+The Linux appearance adapter belongs to the presentation layer.
+The Windows window implementation uses winit. The Windows comparison
+used the actual compiler records and desktop result. The native
+workspace checker does not run on a GNU LLVM Windows host.
+
+## Windows Job Notebook at 239ac522
+
+The [second desktop application](../../tools/rust-qa/desktop-consumer/README.md)
+ran alongside the ordinary product on the disconnected Server 2025 x64
+desktop with observer `95127b04` and 3072 MiB. The same hidden job
+finished once with the sum of squares 22140. The tray Open and Quit
+actions belonged to the original process. The second start retained
+the long batches setting. Activation reached the intended profile and
+the product configuration and database matched the original hashes.
+Both Notebook sessions and the product exited cleanly.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Compiler record | `aba65fa9d44c5c6b7dde0b6fadbe8e3d632a5e7999b83595c3e6007d8bed15a9` |
+| Native result | `3d786b1b36072f4c5c1558a588a6744fd4ac7dc031e85be5d1cbc36fa9d55efb` |
+| Verification | `00b0870dd56e22c01ce0c6f73b580a0c407e965e1173932427397636556e61f2` |
 
 ## Windows console handover at 239ac522
 
