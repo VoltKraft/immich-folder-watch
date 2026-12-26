@@ -103,6 +103,10 @@ jobs:
             test -s "tools/rust-qa/prototype/msi/$suite"
             "$python" -IB -m unittest discover -s tools/rust-qa/prototype/msi -p "$suite"
           done
+          for suite in test_candidate_rust_msi.py test_candidate_packs.py test_candidate_windows_kit.py; do
+            test -s "tools/rust-qa/prototype/offline/$suite"
+            "$python" -IB -m unittest discover -s tools/rust-qa/prototype/offline -p "$suite"
+          done
 
       - name: Exercise the workspace and release probes with the native ARM64 C compiler
         if: runner.os == 'Windows'

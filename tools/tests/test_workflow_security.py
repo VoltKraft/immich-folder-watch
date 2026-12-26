@@ -189,7 +189,10 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         self.assertIn("if: matrix.target == 'x86_64-unknown-linux-gnu'", step)
         order = ["manifest=tools/rust-msi/Cargo.toml", 'cargo fetch --locked --manifest-path "$manifest"',
                  'cargo check --frozen --all-targets --manifest-path "$manifest"',
-                 'cargo test --frozen --manifest-path "$manifest"', "test_linux.py", "test_rust_readback.py"]
+                 'cargo test --frozen --manifest-path "$manifest"', "test_linux.py", "test_rust_readback.py",
+                 "test_candidate_rust_msi.py", "test_candidate_packs.py", "test_candidate_windows_kit.py",
+                 'test -s "tools/rust-qa/prototype/offline/$suite"',
+                 '"$python" -IB -m unittest discover -s tools/rust-qa/prototype/offline -p "$suite"']
         self.assertEqual(sorted(order, key=step.index), order)
         self.assertNotRegex(step, r"(?i)upload-artifact|msiexec|\.exe\b|artifacts/rust/feasibility/")
 
