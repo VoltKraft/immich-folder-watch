@@ -37,14 +37,17 @@ remain open.
 The [installed Xwayland comparison](rust/acceptance.md#installed-linux-performance-at-239ac522)
 passed all eleven limits. The [writable handovers](rust/acceptance.md#linux-writable-handovers-at-239ac522)
 passed import recovery, installed guidance and shared-profile return.
-Check signed-origin deployment changes separately.
+The separate return after deletion and timestamp repair passed with
+an isolated checkpoint UID. The host attempt had no native watches
+and correctly retained the server original.
 
 ## Windows console at 239ac522
 
 The [console group](rust/acceptance.md#windows-console-handover-at-239ac522)
 passed return, rollback and batch import individually. Contrast failed
-during restoration of ordinary colors. Repeat with process and window
-diagnostics before deciding whether the editor needs a change.
+during restoration of ordinary colors. The second attempt stopped
+at an obscured control in the first capture. Repeat with checked
+window placement and keep both failures.
 
 ## Installed Flatpak at 239ac522
 

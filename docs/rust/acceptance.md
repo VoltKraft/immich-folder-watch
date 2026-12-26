@@ -40,7 +40,7 @@ targets meet the build requirement. No ARM64 runtime result is claimed.
 | RI-AC03 and RI-AC04 | [Linux worker recovery](#linux-worker-recovery-at-239ac522), [writable handovers](#linux-writable-handovers-at-239ac522) and [WPF return](#installed-wpf-profile-at-239ac522). | Complete the native storage, interrupted migration, power loss and boundary comparisons. |
 | RI-AC05 and RI-AC06 | [119 GNOME cases](#gnome-desktop-at-239ac522), [Fedora login, logout](#fedora-login-and-logout), [menu refresh](#fedora-menu) and [eleven Xwayland limits](#installed-linux-performance-at-239ac522). | Retain the [host menu timeouts](#gnome-menu-and-shutdown-at-239ac522). Repeat [Windows contrast](#windows-console-handover-at-239ac522). Check the remaining Windows x64 sessions, accessibility, rendering and resource limits. |
 | RI-AC07 | Job Notebook compiled on both x64 platforms and passed the [GNOME trial](#gnome-desktop-at-239ac522). | Verify the Windows desktop session and independent profiles. |
-| RI-AC08 | [Windows x64 replay](#windows-x64-offline-build-at-239ac522), [Linux x64 replay](candidate-artifacts.md#linux-x64-at-239ac522), [Windows upgrade pair](#installed-windows-pair-at-239ac522), separate WPF rollback and [signed Flatpak rollback](#ordinary-flatpak-update-at-239ac522) passed. | Complete the remaining transition checks and the Linux return after deletion and repair. |
+| RI-AC08 | [Windows x64 replay](#windows-x64-offline-build-at-239ac522), [Linux x64 replay](candidate-artifacts.md#linux-x64-at-239ac522), [Windows upgrade pair](#installed-windows-pair-at-239ac522), separate WPF rollback, [signed Flatpak rollback](#ordinary-flatpak-update-at-239ac522) and [Linux writable return](#linux-writable-handovers-at-239ac522) passed. | Complete the remaining Windows transitions and distinguish installed maintenance from portable worker tests. |
 | RI-AC09 | [Four portable inventories](candidate-artifacts.md#four-package-comparisons-at-239ac522), [installer supplements](msi-rust-supplement-239ac522.md) and [three writer caches](windows-tooling-review.md#writer-inputs-at-239ac522). | Complete source, notice, access and distribution checks. Preserve earlier operator obligations separately. |
 | RI-AC10 | Independent packaging review checked the two installer layouts, workflow guards and source directions. The three added import suites passed locally at `b98da4a5` with the two writer suites (40 tests) and 43 workflow checks. | Repeat hosted checks on the selected source. Keep [both proxy findings](#linux-digest-proxy-findings) open. Complete independent migration and integration reviews and reconcile the draft PR. |
 
@@ -143,6 +143,27 @@ Keep the [two proxy findings](#linux-digest-proxy-findings) open.
 
 ## Linux writable handovers at 239ac522
 
+The additional [return after deletion and repair](../../tools/rust-qa/prototype/shipping-handover/README.md#writable-return-with-an-exhausted-inotify-quota)
+used the current portable worker and the installed signed 3.0.4
+desktop. The first attempt registered no native watch. Rust kept
+the server original when it could not observe the local removal.
+Both desktop starts remained unexecuted in that attempt.
+
+The second attempt used the separate test UID 65532 for the Rust
+checkpoint. Upload, download, one recoverable deletion and timestamp
+correction passed. After transfer, the reader compared all three
+generations again. The five database states contained 2, 2, 2, 3 and
+3 mappings, including two writable starts of the installed desktop.
+The comparison checked file identity within each phase only.
+
+| Private result | SHA-256 |
+| --- | --- |
+| First incomplete result | `b33b5368a975cd25f73d95b22d0cef90e56f81fa8be98a2c23594daed57ca768` |
+| Second inputs | `f7e18af07004c6f65886704c00d241d58cdd3c2aa1900710c3a9cc297a9d6611` |
+| Transferred checkpoint | `6544a641df29bb64ed04976ae57d87034014d0144b3c1efe5f5af74d346d0a3a` |
+| Second result | `3cd5d14cf53f099b9196cc84708aeec24d071eb338f8f7395f4c75dff2efd5fe` |
+| Verification | `6632f4260ca8639b3803acf1f3ff79b00e3250bf813a0ab7aec4474034ba595d` |
+
 Three [writable profile trials](../../tools/rust-qa/prototype/shipping-handover/README.md#import-into-a-writable-gnome-profile-and-return-to-net)
 passed with the signed 3.0.4 reference and the current x64 inputs.
 All 58 observer tests passed. Two independent reads of the same
@@ -230,6 +251,17 @@ the supervisor removed its scratch disks and keys. Repeat on the same
 product with the original window pinned and record the process and
 window state before cleanup if activation fails again.
 
+The second contrast attempt used observer `c4e3320c` in a fresh
+guest. A point in the disabled Save changes crop was obscured at
+the first ordinary capture. The observer stopped before the dark
+theme. It could not identify the obstruction or repeat the earlier
+restoration failure. The [updated observer](../../tools/rust-qa/prototype/shipping-handover/windows/contrast_pixels.ps1)
+at `5f742698` places the original window inside the work area without
+resizing it. It allows up to six seconds per phase for obstructions
+to clear before capture. All nine points, focus, window identity,
+control state and bounds must still match after the copy. A failed
+pixel comparison gets no retry.
+
 | Private result | SHA-256 |
 | --- | --- |
 | Group installation | `e7936b08fdc98df71b44d00746ca33cbcb521c9dada05d3e10ba4102912e2bdd` |
@@ -240,6 +272,8 @@ window state before cleanup if activation fails again.
 | Batch, native | `f867fab4ad6a8b1acff16a0d12a9c0fb9bca52df0d5f1e16559d78f59fcec1b1` |
 | Contrast installation | `c5302b177ceb69d108160c99fdf99fc1ddbb4bb0f37a9d0ae784c4cd6acfa3f5` |
 | Contrast observer failure | `c552e4841c0b0295527ee1823ad6018eeec8b2c2797649b48449ab2abdfdc236` |
+| Second contrast installation | `17287673f77cfeb862ea5c4f9e8094f6cc682a0cd030cd6aacdb694b59dcdea5` |
+| Second contrast failure | `edf70673198f12601d415cd714ca7835a29472f9ca5b68206c4506ea7ea41961` |
 
 ## Installed WPF profile at 239ac522
 
