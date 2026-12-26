@@ -14,12 +14,20 @@ Continue the x64 checks and independent reviews. The
 [two Linux proxy findings](rust/acceptance.md#linux-digest-proxy-findings)
 remain open by decision. The formal release gate remains open.
 
+## Windows console at 239ac522
+
+The [console group](rust/acceptance.md#windows-console-handover-at-239ac522)
+passed return, rollback and batch import individually. Contrast failed
+during restoration of ordinary colors. Repeat with process and window
+diagnostics before deciding whether the editor needs a change.
+
 ## Installed Flatpak at 239ac522
 
 The [Fedora login and logout tests](rust/acceptance.md#fedora-login-and-logout)
 passed. The late file transferred once after logout during an upload.
 The [menu guest](rust/acceptance.md#fedora-menu) also passed. Keep the
-first host menu failure open pending a separate comparison.
+[two host menu failures](rust/acceptance.md#gnome-menu-and-shutdown-at-239ac522)
+open. The first timed out after removal and the second after installation.
 
 ## Installed WPF profile at 239ac522
 

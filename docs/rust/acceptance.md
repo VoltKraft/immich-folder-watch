@@ -38,7 +38,7 @@ targets meet the build requirement. No ARM64 runtime result is claimed.
 | --- | --- | --- |
 | RI-AC01 and RI-AC02 | [Windows x64](candidate-artifacts.md#windows-x64-at-239ac522), [Windows ARM64](candidate-artifacts.md#experimental-windows-arm64-at-239ac522), [Linux x64](candidate-artifacts.md#linux-x64-at-239ac522) and [Linux ARM64](candidate-artifacts.md#experimental-linux-arm64-at-239ac522) built at the same commit. | Complete the parity and stage exit checks. |
 | RI-AC03 and RI-AC04 | [Linux worker recovery](#linux-worker-recovery-at-239ac522) and [WPF return](#installed-wpf-profile-at-239ac522). | Complete the native storage, interrupted migration, power loss and boundary comparisons. |
-| RI-AC05 and RI-AC06 | [Fedora login, logout](#fedora-login-and-logout) and [menu refresh](#fedora-menu). | Reconcile the [host removal timeout](#gnome-menu-and-shutdown-at-239ac522). Check the remaining x64 sessions, accessibility, rendering and resource limits. |
+| RI-AC05 and RI-AC06 | [Fedora login, logout](#fedora-login-and-logout) and [menu refresh](#fedora-menu). | Reconcile both [host menu timeouts](#gnome-menu-and-shutdown-at-239ac522) and the [Windows contrast failure](#windows-console-handover-at-239ac522). Check the remaining x64 sessions, accessibility, rendering and resource limits. |
 | RI-AC07 | Job Notebook compiled on both x64 platforms. | Verify the two installed desktop sessions and their independent profiles. |
 | RI-AC08 | [Windows x64 replay](#windows-x64-offline-build-at-239ac522), [Linux x64 replay](candidate-artifacts.md#linux-x64-at-239ac522), [Windows upgrade pair](#installed-windows-pair-at-239ac522) and separate WPF rollback passed. | Finish installed Flatpak update, rollback and profile comparisons. |
 | RI-AC09 | [Four portable inventories](candidate-artifacts.md#four-package-comparisons-at-239ac522), [installer supplements](msi-rust-supplement-239ac522.md) and [three writer caches](windows-tooling-review.md#writer-inputs-at-239ac522). | Complete source, notice, access and distribution checks. Preserve earlier operator obligations separately. |
@@ -47,6 +47,34 @@ targets meet the build requirement. No ARM64 runtime result is claimed.
 The Windows import used real package bytes inside locally constructed
 ZIPs with synthetic service metadata. No hosted package import or
 distribution is recorded for this revision.
+
+## Windows console handover at 239ac522
+
+The first [guided snapshot](../../tools/rust-qa/windows-local/desktop-connection/guided_snapshot.py)
+group used observer `95127b04` and a fresh disconnected x64 guest.
+Return, rollback and batch import passed individual checks against
+the cold installation, observer inputs, native results and shutdown
+records. The group failed on the fourth child. Preserve the incomplete
+group and the three individual results separately.
+
+The [contrast observer](../../tools/rust-qa/prototype/shipping-handover/windows/contrast.py)
+received the ordinary, dark and light captures. When ordinary colors
+returned, the activation check reported either a process exit or a
+different main window handle. The original check did not distinguish
+these cases or a zero handle. It stopped before completing the raster
+comparison or observing the import prompt. The guest shut down and
+the supervisor removed its scratch disks and keys. Repeat on the same
+product with the original window pinned and record the process and
+window state before cleanup if activation fails again.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Group installation | `e7936b08fdc98df71b44d00746ca33cbcb521c9dada05d3e10ba4102912e2bdd` |
+| Return, native | `06a57066f76821b845b320aafde91c5e7c79e09b377c0377cb6ba9d3b9d1af8c` |
+| Rollback, native | `19aea503ba8448d3983c4e1b6e311ad14474ce9973d14f81f6619554b7db8657` |
+| Batch, native | `f867fab4ad6a8b1acff16a0d12a9c0fb9bca52df0d5f1e16559d78f59fcec1b1` |
+| Contrast installation | `c5302b177ceb69d108160c99fdf99fc1ddbb4bb0f37a9d0ae784c4cd6acfa3f5` |
+| Contrast observer failure | `c552e4841c0b0295527ee1823ad6018eeec8b2c2797649b48449ab2abdfdc236` |
 
 ## Installed WPF profile at 239ac522
 
@@ -149,12 +177,20 @@ The trial stopped before checking the exported file and retained
 profile. Its cause is open. Keep the failed run separate from a
 repeat and the [Fedora guest](../../tools/rust-qa/prototype/flatpak/menu-guest/README.md#private-x64-packages).
 
+The second isolated host trial used identical inputs and stopped
+earlier. The installed files and exports matched, but the live grid
+showed no mapped icon after installation. The initial watch probe
+succeeded again. A later watch failure in the session bus log
+concerned another directory. It does not explain either Shell timeout.
+
 | Private result | SHA-256 |
 | --- | --- |
 | Shutdown verification | `44bfe6d3c9e4d812c79db5f11b503b6feee49e513e284a1e5665594acdb50c61` |
 | Menu inputs | `ad0e1ba100b2184bbf78953d86345ccfd6ddadd39d0fac10fad0b82fba03ebf5` |
 | First menu result | `3744805526bfa672a9d2da325600b28653171cabba8aa6e15d17af95fbc97e65` |
-| Last grid | `6a7cca9c5b524732ff98771b3a87b8237512f017589b0339bb42eb338d47bc6a` |
+| Grid after removal | `6a7cca9c5b524732ff98771b3a87b8237512f017589b0339bb42eb338d47bc6a` |
+| Second menu result | `85025c5e54072b9e443fef095d130a3dd917a694afe9a452c18a06fa283dd661` |
+| Grid after installation | `8b8d0f3e143c992a29d826456d58aae63486c49d9671ea7d569edecaa8080507` |
 
 The menu, login and logout-during-upload guest preflights passed.
 All 93 reader tests passed with the six historical archives. The

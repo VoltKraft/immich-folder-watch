@@ -9,6 +9,20 @@ public static class ContrastCrop {
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);
     [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr app);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr app,int mode);
+    [DllImport("user32.dll")] static extern bool IsWindow(IntPtr app);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr app);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr app,out uint pid);
+    [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr process,uint millis);
+    public static string Describe(IntPtr app,IntPtr process) {
+        uint owner,active;
+        uint thread=GetWindowThreadProcessId(app,out owner);
+        IntPtr front=GetForegroundWindow();
+        GetWindowThreadProcessId(front,out active);
+        return String.Format("valid={0} visible={1} iconic={2} root={3} owner={4} thread={5} foreground={6} active={7} wait={8}",
+            IsWindow(app),IsWindowVisible(app),IsIconic(app),GetAncestor(app,2),owner,thread,front,active,
+            WaitForSingleObject(process,0));
+    }
     public static bool Owned(IntPtr app,int x,int y) {
         return GetAncestor(WindowFromPoint(new Point {X=x,Y=y}),2)==app;
     }
@@ -40,14 +54,23 @@ function Request-ContrastFocus([IntPtr]$window,[string[]]$names) {
     }catch [Windows.Automation.ElementNotAvailableException]{return 'stale'}
     catch [InvalidOperationException]{return 'refused'}
 }
-function Activate-Product([string[]]$names=@('Connection')) {
+function Assert-ContrastWindow([IntPtr]$window,[string]$step,[switch]$requireFocus) {
+    $proc.Refresh()
+    $exited=$proc.HasExited
+    $actual=if($exited){'exited'}else{$proc.MainWindowHandle}
+    if(-not $exited -and $window -ne [IntPtr]::Zero -and $actual -eq $window -and
+       (-not $requireFocus -or [NativeEditor]::Foreground($proc.Id,$window))){return}
+    # Sample the original process before cleanup. Never include window titles or profile data.
+    $details=[ContrastCrop]::Describe($window,$heldProcess)
+    $code=try{[NativeEditor]::ExitCode($heldProcess,0)}catch{'unknown'}
+    throw "Contrast phase=$phase step=$step pid=$($proc.Id) expected=$window actual=$actual exited=$exited code=$code $details"
+}
+function Activate-Product([string[]]$names=@('Connection'),[IntPtr]$window=$proc.MainWindowHandle) {
     $limit=(Get-Date).AddSeconds(12)
-    $window=$proc.MainWindowHandle
     $attempt=0
     $request='untried'
     do {
-        $proc.Refresh()
-        if($proc.HasExited -or $proc.MainWindowHandle -ne $window){throw 'Contrast editor changed during activation'}
+        Assert-ContrastWindow $window "activation-$attempt-$request"
         if([NativeEditor]::Foreground($proc.Id,$window)){return}
         if($attempt -eq 0){$null=$focus.AppActivate($proc.Id)}
         if($attempt -in @(4,12,24,48)){$request=Request-ContrastFocus $window $names}

@@ -80,14 +80,20 @@ namespace Windows.Automation {
 public class NativeEditor {
     public static bool Active;
     public static bool Foreground(int pid,System.IntPtr hwnd) {return pid==7 && hwnd==(System.IntPtr)11 && Active;}
+    public static uint ExitCode(System.IntPtr process,uint millis) {return process==(System.IntPtr)21 ? 42u : 0u;}
+}
+public class ContrastCrop {
+    public static string Describe(System.IntPtr app,System.IntPtr process) {return "original="+app+" held="+process;}
 }
 '@
 """ + functions + r"""
+$heldProcess=[IntPtr]21
+$phase='restored'
 $window=[IntPtr]11
 $proc=[pscustomobject]@{Id=7;HasExited=$false;MainWindowHandle=$window}
 $proc | Add-Member ScriptMethod Refresh {}
-$focus=[pscustomobject]@{}
-$focus | Add-Member ScriptMethod AppActivate {return $true}
+$focus=[pscustomobject]@{Requests=0}
+$focus | Add-Member ScriptMethod AppActivate {$this.Requests++;return $true}
 $button=[pscustomobject]@{Requests=0;Current=@{Name='Connection';ProcessId=7;IsOffscreen=$false
     IsEnabled=$true;IsKeyboardFocusable=$true;ControlType=@{ProgrammaticName='ControlType.Button'}}}
 $button | Add-Member ScriptMethod SetFocus {$this.Requests++;[NativeEditor]::Active=$true}
@@ -111,6 +117,23 @@ if($button.Requests -ne 1 -or -not [NativeEditor]::Active){throw 'Unconfirmed fo
 $button.Current.Name='Beenden'
 Activate-Product @('Beenden','Quit')
 if($button.Requests -ne 2 -or -not [NativeEditor]::Active){throw 'Prompt focus'}
+$before=$focus.Requests
+$proc | Add-Member -Force ScriptMethod Refresh {
+    $this.HasExited=$script:next -eq 'exited'
+    if(-not $this.HasExited){$this.MainWindowHandle=[IntPtr]$script:next}
+}
+foreach($script:next in @(0,12,'exited')){
+    $proc.MainWindowHandle=$window
+    try {Activate-Product -window $window;throw 'Accepted changed editor'}
+    catch {
+        if($_.Exception.Message -notlike "Contrast phase=restored step=activation-0-untried pid=7 expected=11 actual=$script:next exited=* code=42 original=11 held=21"){throw}
+    }
+}
+$script:next=11
+[NativeEditor]::Active=$false
+try {Assert-ContrastWindow $window after -requireFocus;throw 'Accepted background capture'}
+catch {if($_.Exception.Message -notlike 'Contrast phase=restored step=after *'){throw}}
+if($focus.Requests -ne $before -or $button.Requests -ne 2){throw 'Input after changed editor'}
 """
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)/'focus.ps1'

@@ -1,12 +1,15 @@
 try{
+    $phase='ready'
     $null=Find-Control 'Connection'
-    Activate-Product
+    $original=$proc.MainWindowHandle
+    Activate-Product -window $original
     Click-Control 'Connection'
     $null=Find-Control 'Immich API URL'
-    $root=[Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
+    Assert-ContrastWindow $original ready -requireFocus
+    $root=[Windows.Automation.AutomationElement]::FromHandle($original)
     $edge=$root.Current.BoundingRectangle
     $null=[ContrastCrop]::SetCursorPos([int]($edge.Right-30),[int]($edge.Top+5))
-    $hwnd=$proc.MainWindowHandle.ToInt64()
+    $hwnd=$original.ToInt64()
     Write-Result 'ready' @{pid=$proc.Id;hwnd=$hwnd}
     foreach($phase in @('ordinary','dark','light','restored')){
         $limit=(Get-Date).AddSeconds(100)
@@ -15,18 +18,20 @@ try{
             if((Get-Date) -ge $limit){throw "Missing capture request for $phase"}
             Start-Sleep -Milliseconds 100
         }
-        $wasMinimized=[ContrastCrop]::IsIconic($proc.MainWindowHandle)
+        Assert-ContrastWindow $original request
+        $wasMinimized=[ContrastCrop]::IsIconic($original)
         if($phase -eq 'light'){
             if(-not $wasMinimized){throw 'The light theme must change while the editor is minimized'}
             $null=[ContrastCrop]::ShowWindow($proc.MainWindowHandle,9)
         }
-        Activate-Product
+        Activate-Product -window $original
         Start-Sleep -Milliseconds 1050
-        if($proc.MainWindowHandle.ToInt64() -ne $hwnd -or -not [NativeEditor]::Foreground($proc.Id,$proc.MainWindowHandle)){throw 'Editor ownership changed'}
+        Assert-ContrastWindow $original before -requireFocus
         $items=@{}
         $items.label=Measure-Element 'Immich API URL' label $phase
         $items.tab=Measure-Element 'Connection' tab $phase
         $items.disabled=Measure-Element 'Save changes' disabled $phase
+        Assert-ContrastWindow $original after -requireFocus
         if($items.disabled.enabled){throw 'Expected the unchanged editor to disable Save changes'}
         if($phase -eq 'dark'){
             $null=[ContrastCrop]::ShowWindow($proc.MainWindowHandle,6)

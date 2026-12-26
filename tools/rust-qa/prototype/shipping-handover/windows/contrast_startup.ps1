@@ -2,7 +2,8 @@ $gui=$env:IFW_EDITOR_EXE
 $mode='Windows contrast import prompt'
 $proc=Start-Editor ''
 $owner=Get-Process -Id $proc.Id
-$handle=$owner.Handle
+$heldProcess=$owner.Handle
+$phase='startup'
 function Find-Control([string]$name){return Wait-Label $proc @($name) -Exact}
 function Read-QuitTarget {
     $item=(Wait-Label $proc @($env:IFW_IMPORT_QUIT,'Quit') -Exact).Current
@@ -16,11 +17,12 @@ function Read-QuitTarget {
 try {
     $heading=Wait-Label $proc @($env:IFW_IMPORT_HEADING,'Import your .NET profile?') -Exact
     $title=$heading.Current.Name
-    Activate-Product @($env:IFW_IMPORT_QUIT,'Quit')
     $window=$proc.MainWindowHandle
+    Activate-Product @($env:IFW_IMPORT_QUIT,'Quit') -window $window
     Start-Sleep -Milliseconds 1050
-    if(-not [NativeEditor]::Foreground($proc.Id,$window)){throw 'Import prompt lost focus before capture'}
+    Assert-ContrastWindow $window before -requireFocus
     $control=Measure-Element $title label startup
+    Assert-ContrastWindow $window after -requireFocus
     Write-Result 'startup' @{pid=$proc.Id;hwnd=$proc.MainWindowHandle.ToInt64();controls=@{label=$control}}
     # Wait for the first layout and pointer hover to settle. Dispatch only once.
     $sent=$false
@@ -35,7 +37,7 @@ try {
         if($sent){break}
     }
     if(-not $sent){throw 'No stable foreground Quit button to click'}
-    $code=[NativeEditor]::ExitCode($handle,12000)
+    $code=[NativeEditor]::ExitCode($heldProcess,12000)
     if($code -eq 259 -and -not $proc.HasExited){throw "Import prompt still running 12 seconds after one verified Quit click (aim $attempt)"}
     if($code -ne 0){throw "The unmodified import prompt exited $code"}
     @{heading=$title;quitExit=$code;aimAttempts=$attempt;verifiedClicks=1} | ConvertTo-Json -Compress
