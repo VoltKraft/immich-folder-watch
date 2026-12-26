@@ -381,7 +381,7 @@ def manifest(inputs, files):
                 packageExecutables={n: inputs['files']['app/' + n] for n in PACKAGE_FILES if n.endswith('.exe')},
                 files=files, **{key: inputs[key] for key in
                                 ('checkpointReturn','contrast','portableUpdate','runtimeControl','msiSystemUcrt','firstStartControl','batchControl','clockControl','albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl','hotJournalControl','logTargetControl',
-                                 'photoSha256','consumerSha256','installedProfile','serviceProfileGuards','serviceRdpGuard','wpfRdpGuard','checkUploadNewReplacement','ntfsInputs','unlinkWorkspace','smbWorkspace','etwControllerSha256','folderSessionSha256') if key in inputs})
+                                 'photoSha256','consumerSha256','installedProfile','rustCutover','serviceProfileGuards','serviceRdpGuard','wpfRdpGuard','checkUploadNewReplacement','ntfsInputs','unlinkWorkspace','smbWorkspace','etwControllerSha256','folderSessionSha256') if key in inputs})
 
 
 def read_worker_control(selection, package, receipt_file):
@@ -535,7 +535,12 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         runtime = runpy.run_path(str(HERE/'runtime_disc.py'))
     if portable:
         runtime['stage_seed'](seed, portable[2])
-    if cutover:
+    if cutover and len(cutover) == 3:
+        if not installed_profile or minor_update or mode != 'encrypted-local':
+            raise ValueError('The private Rust successor requires an isolated installed profile.')
+        cutover_inputs = runpy.run_path(str(HERE/'cutover_disc.py'))['stage_rust'](
+            root, seed, package, *cutover, msi)
+    elif cutover:
         client, sdk, extension, redist = cutover
         runpy.run_path(str(HERE/'runtime_disc.py'))['stage_seed'](seed, redist)
         cutover_inputs = runpy.run_path(str(HERE/'cutover_disc.py'))['stage'](
@@ -686,6 +691,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         shutil.copyfile(powershell, job/'powershell.zip')
         files['powershell.zip'] = PWSH_SHA
         inputs['cutoverInputs'] = cutover_inputs
+        if len(cutover) == 3:
+            inputs['rustCutover'] = True
         if installed_profile:
             inputs['installedProfile'] = True
     if prototype_msi or prototype_events or prototype_event_update or prototype_candidate or service_reference or service_successor or service_portable:
@@ -2070,6 +2077,9 @@ def main():
                           help='Compare in-place changes on NTFS using the authenticated MSI inputs and portable ZIP.')
     controls.add_argument('--cutover-inputs', nargs=4, type=Path, metavar=('CLIENT_ZIP','WIX','UTIL','VC_REDIST'),
                           help='Exercise the bound native client with the actual shipping x64 MSI.')
+    controls.add_argument('--rust-cutover-inputs', dest='cutover_inputs', nargs=3, type=Path,
+                          metavar=('CLIENT', 'RECEIPT', 'TRIAL_MSI'),
+                          help='Test the private Rust successor and its GNU LLVM client with the installed WPF profile.')
     controls.add_argument('--prototype-msi-inputs', nargs=4, type=Path, metavar=('OLD_ZIP','WIX','UTIL','VC_REDIST'),
                           help='Compare two locally built private prototype MSIs on the disposable desktop.')
     controls.add_argument('--prototype-candidate-inputs', nargs=5, type=Path,
@@ -2158,7 +2168,10 @@ def main():
             parser.error('Use the 589014bd portable archive as the encoded-inventory control.')
     portable = args.runtime_control or args.portable_update_from
     if bool(args.cutover_inputs) != (args.trial == 'installed-cutover'):
-        parser.error('Use --cutover-inputs with --trial installed-cutover.')
+        parser.error('Select the cutover inputs with --trial installed-cutover.')
+    if args.cutover_inputs and len(args.cutover_inputs) == 3 and (
+            not args.installed_profile or args.minor_update or args.storage != 'encrypted-local'):
+        parser.error('The Rust successor requires --installed-profile --storage encrypted-local without a minor update.')
     if args.minor_shortcut_starts and not args.minor_guard_client:
         parser.error('Use --minor-shortcut-starts with --minor-guard-client.')
     if args.minor_guard_client and (not args.minor_update or args.minor_guard_probe):

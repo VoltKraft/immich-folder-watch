@@ -14,6 +14,10 @@ import traceback
 import winreg
 
 
+if not __debug__:
+    raise RuntimeError('The cutover observer requires Python assertions.')
+
+
 HERE = Path(__file__).resolve().parent
 S = runpy.run_path(str(HERE/'msi_support.py'))
 EVENTS = runpy.run_path(str(HERE/'cutover_events.py'))
@@ -33,10 +37,41 @@ MSI.MsiGetComponentPathExW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR, winty
                                        wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
 MSI.MsiGetComponentPathExW.restype = ctypes.c_int
 WPF_COMPONENT = '{60DA48D0-8717-5313-82A1-051AF3056A20}'
+WORKER_COMPONENT = '{F052FE0B-7DAC-59E6-994A-150688FA69DE}'
 
 
 def states():
     return [MSI.MsiQueryProductStateW(code) for code in (OLD_CODE,NEW_CODE)]
+
+
+def trial_checks(build, installed):
+    """Recheck the system CRT, advertised shortcut, machine key path and shared event provider."""
+    runtime = S['observe_ucrt']()
+    assert runtime == json.loads((STATE/'runtime.json').read_bytes())
+    assert not (SUCCESSOR/'vcruntime140.dll').exists()
+    link = Path(os.environ['ProgramData'])/'Microsoft/Windows/Start Menu/Programs'/f'{SUCCESSOR.name}.lnk'
+    assert link.is_file() == installed
+    events = runpy.run_path(str(HERE/'prototype_msi_events.py'))
+    resource = Path(os.environ['CommonProgramFiles'])/'Immich Folder Watch'/events['DLL']
+    product = dict(productCode=NEW_CODE, eventMessages=build['eventMessages']) if installed else None
+    provider = S['event_provider'](events, resource, product)
+    assert events['clients'](WORKER_COMPONENT) == ([NEW_CODE] if installed else [])
+    worker = None
+    if installed:
+        size = wintypes.DWORD(32768)
+        path = ctypes.create_unicode_buffer(size.value)
+        status = MSI.MsiGetComponentPathExW(NEW_CODE, WORKER_COMPONENT, None, 4, path, ctypes.byref(size))
+        assert status == 3 and Path(path.value) == SUCCESSOR/'immich-folder-watch-worker.exe'
+        worker = path.value
+        assert S['sha'](Path(worker)) == build['files']['immich-folder-watch-worker.exe']
+        key = r'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall' + '\\' + NEW_CODE
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key, 0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as handle:
+            assert winreg.QueryValueEx(handle, 'DisplayName')[0] == 'Immich Folder Watch Rust Successor Trial (x64)'
+            assert winreg.QueryValueEx(handle, 'DisplayVersion')[0] == '3.0.5'
+    else:
+        assert not SUCCESSOR.exists()
+    return dict(systemUcrtSha256=runtime['dllSha256'], shortcutPresent=installed,
+                eventProvider=provider, workerPath=worker)
 
 
 def image():
@@ -157,7 +192,7 @@ def msiexec(msi, log):
     return subprocess.run(command, cwd=STATE, timeout=360).returncode
 
 
-def return_to_shipping(released, build, volume):
+def return_to_shipping(released, build, volume, *, rust=False):
     S['wait_file'](Path('C:/ifw-ui/msi-downgrade.request'))
     assert states() == [-1, 5] and not WPF.exists()
     downgrade_log = STATE/'downgrade.log'
@@ -169,7 +204,8 @@ def return_to_shipping(released, build, volume):
     installed = {f.name:S['sha'](f) for f in SUCCESSOR.iterdir() if f.is_file()}
     assert code == 1603 and matches and states() == [-1, 5] and not WPF.exists() and installed == build['files']
     S['protected_result']('downgrade', dict(actorSid='S-1-5-18', stage='downgrade', exitCode=code,
-                          detected=matches, productStates=states(), oldFilePresent=False, files=installed), volume)
+                          detected=matches, productStates=states(), oldFilePresent=False, files=installed,
+                          **(trial_checks(build, True) if rust else {})), volume)
     if (HERE/'minor.zip').is_file():
         runpy.run_path(str(HERE/'cutover_minor_system.py'))['update'](HERE, STATE, volume, SUCCESSOR, build, S)
     S['wait_file'](Path('C:/ifw-ui/msi-return.request'))
@@ -179,20 +215,30 @@ def return_to_shipping(released, build, volume):
     shutil.copyfile(removal, volume/removal.name)
     after_removal = states()
     assert code == 0 and after_removal == [-1, -1] and not SUCCESSOR.exists()
+    if rust:
+        trial_checks(build, False)
     reinstall = STATE/'shipping-return.log'
     code = msiexec(released, reinstall)
     shutil.copyfile(reinstall, volume/reinstall.name)
     assert code == 0 and states() == [5, -1]
     S['protected_result']('return', dict(actorSid='S-1-5-18', stage='return', exitCode=code,
                           afterRemoval=after_removal, productStates=states(), image=image(),
-                          releaseSha256=S['sha'](released)), volume)
+                          releaseSha256=S['sha'](released), **(trial_checks(build, False) if rust else {})), volume)
 
 
 def run(volume):
-    runtime = HERE.parent/'vc-runtime.json'
-    S['wait_file'](runtime)
-    assert json.loads(runtime.read_bytes())['signature']=='Valid'
-    shutil.copyfile(runtime,volume/'runtime.json')
+    rust = (HERE/'successor.msi').is_file()
+    if rust:
+        if not (HERE/'installed-profile').is_file() or any(
+                (HERE/name).exists() for name in ('minor.zip', 'wix.nupkg', 'util.nupkg')):
+            raise ValueError('Use the Rust-built WPF rehearsal alone.')
+        S['wait_file'](Path('C:/ifw-ui/msi-install.request'))
+        S['protected_result']('runtime', S['observe_ucrt'](), volume)
+    else:
+        runtime = HERE.parent/'vc-runtime.json'
+        S['wait_file'](runtime)
+        assert json.loads(runtime.read_bytes())['signature']=='Valid'
+        shutil.copyfile(runtime,volume/'runtime.json')
     assert states()==[-1,-1] and not WPF.exists() and not SUCCESSOR.exists()
     released = HERE/'release.msi'
     assert S['sha'](released)=='419938c3fec0c113bf0f33dbf1a9bd4a6748df1e7930acb20fec5fc3f265a187'
@@ -205,22 +251,26 @@ def run(volume):
     candidate = STATE/'candidate'
     (volume/'candidate').mkdir()
     log = STATE/'compile.log'
-    args = [sys.executable,'-X','utf8','-IB',HERE/'build.py',HERE/'new.zip',HERE/'wix.nupkg',
-            HERE/'util.nupkg',candidate,'--shipping-successor','--client',HERE/CLIENT,
-            '--compiler-receipt',HERE/'client-build.json']
     try:
-        if (HERE/'minor.zip').is_file():
+        if rust:
+            log.write_text('Binding the prebuilt private successor twice on Windows.\n', encoding='ascii')
+            runpy.run_path(str(HERE/'seal_client.py'))['bind_successor'](HERE, candidate)
+        elif (HERE/'minor.zip').is_file():
             candidate.mkdir()
             for name in ('prototype.msi',CLIENT,'build.json','wix-1.log','wix-2.log'):
                 shutil.copyfile(HERE/('prior-'+name), candidate/name)
             log.write_text('Using the archived 3.0.5 MSI and its original build receipt.\n', encoding='ascii')
             runpy.run_path(str(HERE/'cutover_minor_system.py'))['build_target'](HERE, STATE, volume)
         else:
+            args = [sys.executable,'-X','utf8','-IB',HERE/'build.py',HERE/'new.zip',HERE/'wix.nupkg',
+                    HERE/'util.nupkg',candidate,'--shipping-successor','--client',HERE/CLIENT,
+                    '--compiler-receipt',HERE/'client-build.json']
             with log.open('wb') as stream:
                 subprocess.run(args,cwd=STATE,stdout=stream,stderr=subprocess.STDOUT,timeout=850,check=True)
     finally:
         shutil.copyfile(log,volume/log.name)
-        for name in ('prototype.msi',CLIENT,'build.json','wix-1.log','wix-2.log'):
+        exports = ('prototype.msi', CLIENT, 'build.json')
+        for name in (exports if rust else exports + ('wix-1.log', 'wix-2.log')):
             if (candidate/name).is_file():
                 shutil.copyfile(candidate/name,volume/'candidate'/name)
     build = json.loads((candidate/'build.json').read_bytes())
@@ -233,7 +283,8 @@ def run(volume):
     assert direct==1603 and states()==[5,-1] and image()==initial
     S['protected_result']('install',dict(actorSid='S-1-5-18', stage='install', exitCode=0, oldImage=initial,releaseSha256=S['sha'](released),
                                          productStates=states(),directExitCode=direct,
-                                         candidateSha256=build['sha256'],clientSha256=S['sha'](client)),volume)
+                                         candidateSha256=build['sha256'],clientSha256=S['sha'](client),
+                                         **(trial_checks(build, False) if rust else {})),volume)
     for name in ('mismatch','active','rollback','commit'):
         S['wait_file'](Path('C:/ifw-ui')/('msi-'+name+'.request'))
         assert states()==[5,-1] and image()==initial
@@ -254,9 +305,11 @@ def run(volume):
             assert result['exitCode']==0 and result['sharingViolation'] and not WPF.exists() and states()==[-1,5], result
             result['files']={p.name:S['sha'](p) for p in SUCCESSOR.iterdir() if p.is_file()}
             assert result['files']==build['files']
+        if rust:
+            result.update(trial_checks(build, name == 'commit'))
         S['protected_result'](name,result,volume)
     if (HERE/'installed-profile').is_file():
-        return_to_shipping(released, build, volume)
+        return_to_shipping(released, build, volume, rust=rust)
 
 
 def main():

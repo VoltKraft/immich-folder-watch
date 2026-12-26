@@ -1889,9 +1889,57 @@ older remote backup and cleanup in `native-com1-result.json`. The portable
 executable hashes bind this workspace evidence to the package revision.
 Desktop transfers and the separate local NTFS trial have their own results.
 
+### Rehearse WPF rollback with the Linux-built Rust installer
+
+Use the [GNU LLVM client](../../prototype/msi/wpf/README.md) from
+`ac066754`, the original Windows x64 portable ZIP and its matching
+receipt. The [separate test writer](../../../rust-msi/examples/wpf_trial.rs)
+accepts only the x64 MSI from that revision. Run it twice on Linux with
+the reviewed Cargo cache. Keep the two outputs in a fresh private
+directory. Set the checked msitools paths as for the
+[original writer](../../prototype/msi/linux/README.md).
+
+```bash
+export CARGO_TARGET_DIR="$private_target"
+cargo build --manifest-path tools/rust-msi/Cargo.toml --release --frozen --example wpf_trial
+for name in successor repeat; do
+  "$CARGO_TARGET_DIR/release/examples/wpf_trial" "$original_msi" "$trial/$name.msi"
+done
+python3 -IB tools/rust-qa/prototype/msi/wpf_trial.py "$original_msi" \
+  "$trial/successor.msi" "$trial/repeat.msi"
+```
+
+Check all database rows against the allowed changes. The twelve files
+inside the cabinet and the embedded Rust process guard remain identical.
+The private 3.0.5 database selects exactly the x64 WPF 3.0.4 predecessor,
+uses the disposable desktop name and provides a rollback action after
+InstallExecute. The privileged client checks the WPF process and holds
+the old installed file during the transaction. Rehearse this only on
+the fresh disconnected local x64 guest. Never distribute this database
+or use it as the candidate MSI.
+
+From this directory use the original 3.0.4 installer and PowerShell ZIP.
+The SYSTEM task binds the prebuilt client twice via the Windows resource
+API. It checks system UCRT without installing a VC redistributable.
+
+```bash
+python3 install.py "$windows_iso" "$python_zip" "$portable_zip" "$portable_receipt" "$new_evidence" \
+  --trial installed-cutover --storage encrypted-local --guest-ram-mib 3072 --installed-profile \
+  --msi "$shipping_304_msi" --powershell "$powershell_zip" \
+  --rust-cutover-inputs "$client/immich-folder-watch-upgrade.exe" "$client/build.json" "$trial/successor.msi"
+python3 -IB cutover_disc.py "$new_evidence"
+```
+
+Use the boot and observer checks below. Compare the active application
+and wrong-package refusals, WPF file identity after rollback, donor
+profile locks, transfer history and downgrade refusal. Verify shortcut,
+worker component and event provider ownership before and after the
+return to WPF. Retain the local compiler receipt instead of a hosted
+compiler archive for this trial.
+
 ### Upgrade the installed WPF desktop with the private Rust client
 
-Use the original x64 3.0.4 release MSI, the repeated portable build from
+For historical evidence only, use the original x64 3.0.4 release MSI, the repeated portable build from
 `8c1996c2` and the authenticated GitHub compiler ZIP containing the x64
 upgrade client and its build receipt. Keep the verified GitHub `origin.json`
 beside that ZIP. Run the test on the disposable

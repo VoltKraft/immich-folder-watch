@@ -18,6 +18,8 @@ WPF = 'b8354424bd6c6eba133bb7939ce0de42afbe234bcbb77853b30c25dd645f8675'
 PACKAGE = '748edbfd4f5f783ddd4c1b2dae63bf7d41f92864fbe07c22fc6b377cc29b51b2'
 UPGRADE = 'immich-folder-watch-upgrade.exe'
 STAGES = ('install', 'mismatch', 'active', 'rollback', 'commit')
+RUST = runpy.run_path(str(HERE/'cutover_rust.py'))
+stage_rust = RUST['stage']
 
 
 def check_package(checksum, installed_profile):
@@ -224,7 +226,9 @@ def retrieve(root, out, required):
     dest.mkdir()
     results=['started.json','runtime.json','compile.log','direct.log','shipping-install.log','rollback-events.xml',
              'candidate/build.json','candidate/prototype.msi','candidate/'+UPGRADE,
-             'candidate/wix-1.log','candidate/wix-2.log',*(v+'.json' for v in STAGES)]
+             *(v+'.json' for v in STAGES)]
+    if not json.loads((out/'inputs.json').read_bytes()).get('rustCutover'):
+        results.extend(('candidate/wix-1.log','candidate/wix-2.log'))
     if json.loads((out/'inputs.json').read_bytes()).get('installedProfile'):
         results.extend(('downgrade.json','downgrade.log','return.json','successor-uninstall.log','shipping-return.log'))
     pins = json.loads((out/'inputs.json').read_bytes())['cutoverInputs'].get('minorUpdate')
@@ -265,7 +269,10 @@ def verify_installer(out):
         assert json.loads((dest/(s+'.json')).read_bytes())==native['stages'][s]
     assert SHA(dest/'candidate/prototype.msi')==build['sha256']==build['repeatedSha256']
     assert build['archiveSha256']==inputs['packageSha256']
-    assert build['revision'] == inputs['revision'] == check_package(inputs['packageSha256'], bool(inputs.get('installedProfile')))
+    if inputs.get('rustCutover'):
+        RUST['verify'](dest, inputs, build)
+    else:
+        assert build['revision'] == inputs['revision'] == check_package(inputs['packageSha256'], bool(inputs.get('installedProfile')))
     if inputs.get('installedProfile'):
         g = native['guardedImport']
         assert json.loads((dest/'downgrade.json').read_bytes()) == g['guard']['downgrade']
@@ -287,7 +294,8 @@ def verify_installer(out):
     if rollback['verboseLog']:
         assert (dest/'rollback.log').is_file()
     assert rollback['verboseLog'] or rollback['rollbackEvents']
-    SUPPORT['read_cabinet'](dest/'candidate/prototype.msi',build['files'])
+    if not inputs.get('rustCutover'):
+        SUPPORT['read_cabinet'](dest/'candidate/prototype.msi',build['files'])
     minor_update = 'minorUpdate' in inputs['cutoverInputs']
     assert minor_update == ('minorUpdate' in native.get('guardedImport', {}))
     if minor_update:
@@ -333,8 +341,13 @@ def verify_trial(out):
             if not inputs['cutoverInputs']['minorUpdate'].get('shortcutStarts'):
                 receipts.append(out/'installer/minor-bound-observation.json')
         receipts.extend(out/'installer/minor'/name for name in ('build.json','prototype.msi','wix-1.log','wix-2.log'))
+    compiler = 'compilerArchiveSha256'
+    if inputs.get('rustCutover'):
+        compiler = 'compilerReceiptSha256'
+        receipts.extend(out/'installer'/name for name in ('started.json', 'runtime.json', 'compile.log',
+                         'direct.log', 'shipping-install.log', 'candidate/build.json'))
     verified = dict(client=build['client'], revision=inputs['revision'], candidateSha256=build['sha256'],
-                    compilerArchiveSha256=inputs['cutoverInputs']['compilerArchiveSha256'], originalMsiSha256=WPF_MSI,
+                    **{compiler: inputs['cutoverInputs'][compiler]}, originalMsiSha256=WPF_MSI,
                     originalImage=result['stages']['rollback']['after'], guestRamMiB=ram, guestSlotAvailable=True,
                     profile=result['privateRustProfile'], actor=result['userSid'], originalProfileRetained=True,
                     receiptSha256={p.relative_to(out).as_posix(): SHA(p) for p in receipts})

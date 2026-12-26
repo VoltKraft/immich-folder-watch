@@ -17,6 +17,8 @@ try {
     }
     $builder = if ([IO.File]::Exists((Join-Path $code 'candidate_msi_pair.py'))) {
         'candidate_msi_pair.py'
+    } elseif ([IO.File]::Exists((Join-Path $code 'successor.msi'))) {
+        'seal_client.py'
     } elseif ([IO.File]::Exists((Join-Path $code 'old.msi'))) {
         'build_event_update.py'
     } elseif ([IO.File]::Exists((Join-Path $code 'service-portable.json'))) {

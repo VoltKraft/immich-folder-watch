@@ -16,6 +16,22 @@ separate. Release requires all four packages on one revision and
 the [reconstruction and access evidence](recovery-9694c2ee.md).
 The hosted downloads below are historical.
 
+## Linux x64 at ac066754
+
+The private first build used the same product tree as the Windows
+packages. All 20 files in the native test manifest matched. The
+extracted portable editor and worker matched the compiler outputs.
+Track offline reconstruction and installed GNOME checks separately.
+
+| Private input or output | SHA-256 |
+| --- | --- |
+| Native test manifest | `ecceec11e688cdf93277c2a403731af093bfd334df95152618597a6216e94395` |
+| Portable TAR | `fb205e94d7bc04171e631e81063ca2463888aea03687283d865cb475efee4843` |
+| Editor | `2cd0cf9d2488902273784e9ca67526c5ef9e29bd2e58c15daae12200f22477ff` |
+| Worker | `7c6d6c562333330e75dcf9d87caaf2c9cd27e5874a85acbb89f60fc16fcd6b85` |
+| Flatpak | `e96257ae46d504c94e4149d6ef8d269e77747ae067428a36822708693f726984` |
+| Flatpak receipt | `fee214898c605b1cc585ffdeac2b43c6c7d04e39aea138adb94a859c77ea2c2b` |
+
 ## New Windows builds
 
 Use the [Linux Rust installer driver](../../tools/rust-qa/prototype/msi/linux/README.md)
@@ -42,6 +58,25 @@ and an independent rebuild remain separate checks.
 | MSI | `6a341ead5074c11cbaaa32a33a6f62753d67e46087c57567813ea312188e28d2` |
 | Build receipt | `0bb4510968dc1d000f93ccdfa297469503dd6b60a9bb947106d92daa918f009c` |
 | Companion | `933655228461fe5187b99eecfb0a9603eb1cfea7c16b09daf97e887116890e5f` |
+
+### WPF rollback inputs at ac066754
+
+These are private [migration test inputs](../../tools/rust-qa/windows-local/desktop-connection/README.md#rehearse-wpf-rollback-with-the-linux-built-rust-installer).
+The [client](../../tools/rust-qa/prototype/msi/wpf/README.md) relinked
+identically on Linux. Its review covered 168 Cargo units, 55 linker
+inputs and 36 mapped native contributions. The two private MSI builds
+matched. The [reader](../../tools/rust-qa/prototype/msi/wpf_trial.py)
+checked the expected changes across 20 tables, the summary and all 104
+columns. The cabinet and process guard matched the original 0.2.2858
+MSI. Keep this 3.0.5 rehearsal separate from the candidate and the
+shipping release.
+
+| Test input | SHA-256 |
+| --- | --- |
+| Unbound upgrade client | `1222788358c9124f1ccf395a1c92e17737d7dbca540d133ca53ed3b551429b7c` |
+| Client compiler record | `4799c7a8397d46fdc6de433a053ee472090cbd544b51c3db3655ce20a0043cb3` |
+| Trial MSI | `101cb22800572e9488fdb0797ce85f890166fea73bffffe99da43c0032067746` |
+| Readback report | `88197482307511d82b7e50753f85761ae62114ff2b56fc2702dd8c45028cf0c2` |
 
 ### Experimental Windows ARM64 at ac066754
 

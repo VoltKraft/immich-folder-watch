@@ -98,10 +98,14 @@ def previous_sessions(*, installed_profile=False):
 
 def trial(editor, attempt):
     spec = json.loads((HERE/'manifest.json').read_bytes())
+    rust = spec.get('rustCutover', False)
+    if rust and (rust is not True or spec.get('installedProfile') is not True):
+        raise ValueError('The Rust successor requires the installed-profile rehearsal.')
     identity = DESKTOP['powershell']('identity', editor, WORK)
     checkpoint = WORK/'verified-wpf-sessions.json'
     if attempt == '1':
-        (WORK/'install-vc-runtime.request').touch(exist_ok=True)
+        request = 'msi-install.request' if rust else 'install-vc-runtime.request'
+        (WORK/request).touch(exist_ok=True)
         previous = previous_sessions(installed_profile=bool(spec.get('installedProfile')))
         with checkpoint.open('x', encoding='utf-8') as stream:
             json.dump(previous, stream)

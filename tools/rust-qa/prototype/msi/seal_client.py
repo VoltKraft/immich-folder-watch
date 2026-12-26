@@ -8,11 +8,15 @@ import re
 import shutil
 import struct
 import tempfile
+from zipfile import ZipFile
 
 
 RT_RCDATA = 10
 PACKAGE_DIGEST = 24001
 NEUTRAL = 0
+CLIENT = 'immich-folder-watch-upgrade.exe'
+TRIAL_REVISION = 'ac0667543ffecd3ceb5971f502a05d8485c44f62'
+TRIAL_PACKAGE = 'ae2c75828759421bbcbe401d485daf74690581d3fe7ac0c979b0eee0aaa5e946'
 
 
 def sha(path):
@@ -76,12 +80,17 @@ def package_digest(api, path):
         checked(api.FreeLibrary(module))
 
 
-def seal_client(client, receipt, output, installer_sha256):
+def seal_client(client, receipt, output, installer_sha256, *, linux_trial=False):
     compiler = json.loads(receipt.read_bytes())
-    if (compiler['target'] != 'x86_64-pc-windows-msvc' or
+    expected = 'x86_64-pc-windows-gnullvm' if linux_trial else 'x86_64-pc-windows-msvc'
+    if (compiler['target'] != expected or
             not re.fullmatch('[0-9a-f]{40}', compiler['revision']) or
             not re.fullmatch('[0-9a-f]{64}', compiler['sha256'])):
         raise ValueError('Unexpected installer client compiler receipt.')
+    if linux_trial and (compiler['format'] != 'ifw-upgrade-gnullvm-v1' or compiler['name'] != CLIENT
+                        or compiler['revision'] != TRIAL_REVISION or compiler['packageSha256'] != TRIAL_PACKAGE
+                        or compiler['replaySha256'] != compiler['sha256']):
+        raise ValueError('Unexpected GNU LLVM upgrade client.')
     content = bytes.fromhex(installer_sha256)
     if len(content) != 32:
         raise ValueError('Expected one complete MSI SHA-256.')
@@ -109,3 +118,40 @@ def seal_client(client, receipt, output, installer_sha256):
                 unsealedSha256=compiler['sha256'], sealedSha256=sha(output),
                 resourceType=RT_RCDATA, resourceId=PACKAGE_DIGEST, language=NEUTRAL,
                 embeddedMsiSha256=content.hex())
+
+
+def bind_successor(source, output):
+    """Bind the prebuilt private WPF rehearsal only, using the protected SYSTEM inputs."""
+    facts = json.loads((source / 'linux.json').read_bytes())
+    receipt = source / 'client-build.json'
+    compiler = json.loads(receipt.read_bytes())
+    msi = source / 'successor.msi'
+    archive = source / 'new.zip'
+    if (facts['revision'] != TRIAL_REVISION or (source / 'installed-profile').read_text().strip() != TRIAL_REVISION
+            or facts['archiveSha256'] != TRIAL_PACKAGE or sha(archive) != TRIAL_PACKAGE
+            or sha(msi) != facts['sha256'] or facts['sha256'] != facts['repeatedSha256']
+            or sha(receipt) != facts['compilerReceiptSha256']
+            or sha(source / CLIENT) != facts['clientSha256'] or compiler['sha256'] != facts['clientSha256']
+            or compiler['workerSha256'] != facts['files']['immich-folder-watch-worker.exe']
+            or 'client' in facts):
+        raise ValueError('Different private successor inputs.')
+    prefix = 'immich-folder-watch-windows-x64/'
+    with ZipFile(archive) as package:
+        if (len(facts['files']) != 11 or sorted(package.namelist()) != sorted(prefix + n for n in facts['files'])
+                or any(hashlib.sha256(package.read(prefix + n)).hexdigest() != digest
+                       for n, digest in facts['files'].items())):
+            raise ValueError('Different private successor files.')
+
+    output.mkdir()
+    target = output / 'prototype.msi'
+    shutil.copyfile(msi, target)
+    if sha(target) != facts['sha256']:
+        raise ValueError('Different staged successor MSI.')
+    first = seal_client(source / CLIENT, receipt, output / CLIENT, facts['sha256'], linux_trial=True)
+    with tempfile.TemporaryDirectory(dir=output) as temp:
+        second = seal_client(source / CLIENT, receipt, Path(temp) / CLIENT, facts['sha256'], linux_trial=True)
+        if (first != second or sha(output / CLIENT) != second['sealedSha256']
+                or first['sealedSha256'] == facts['clientSha256']):
+            raise ValueError('Independent successor bindings produced different clients.')
+    facts['client'] = dict(first, repeatedSha256=second['sealedSha256'])
+    (output / 'build.json').write_bytes((json.dumps(facts, indent=2, sort_keys=True) + '\n').encode())

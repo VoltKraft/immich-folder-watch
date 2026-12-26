@@ -5,8 +5,9 @@
 Both [Windows targets](rust/candidate-artifacts.md#windows-x64-at-ac066754)
 built successfully on Linux at `ac066754`. The [seven native x64 stages](rust/acceptance.md#native-windows-installer-at-ac066754)
 passed, including repair, two live refusal cases and removal. The
-offline VM shut down and released its slot. The Linux x64 build
-started from the same commit. Linux ARM64, the x64 source replays,
+offline VM shut down and released its slot. The [Linux x64 Flatpak](rust/candidate-artifacts.md#linux-x64-at-ac066754)
+built from the same commit. The [private WPF rehearsal inputs](rust/candidate-artifacts.md#wpf-rollback-inputs-at-ac066754)
+passed the Linux checks. Linux ARM64, the x64 source replays,
 WPF rollback, the remaining native checks and final package decisions
 are still open. Keep the two [Linux proxy findings](rust/acceptance.md#linux-digest-proxy-findings)
 separate. No release candidate or publication is approved.

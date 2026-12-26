@@ -12,12 +12,15 @@ case "${3:-both}" in
 esac
 case "${5:-product}" in
     product) roles=(worker desktop) ;;
-    notebook|workspace) [[ $3 == x64 ]] || exit 2; roles=("$5") ;;
+    notebook|workspace|upgrade) [[ $3 == x64 ]] || exit 2; roles=("$5") ;;
     *) exit 2 ;;
 esac
 export PATH="$root/artifacts/rust/toolchain/bin:$PATH"
 host=$(dirname "$(command -v cargo)")
 root=${4:-$root}
+if [[ ${roles[0]} == upgrade ]]; then
+    host="$root/artifacts/rust/toolchain/bin"
+fi
 inputs=$(realpath "${1:?Supply the checked input directory}")
 work=$(realpath "${2:?Supply an empty private work directory}")
 if [[ "$work" =~ [[:space:],] || -n "$(ls -A "$work")" ]]; then
@@ -71,7 +74,11 @@ for arch in "${arches[@]}"; do
         export "CARGO_TARGET_${key^^}_RUSTFLAGS=$flags"
         args=(--frozen --target "$target" --release --message-format=json-render-diagnostics)
         cd "$root"
-        if [[ $role == worker ]]; then
+        if [[ $role == upgrade ]]; then
+            export CARGO_BUILD_JOBS=2
+            cd rust
+            args+=(-p immich-folder-watch --bin immich-folder-watch-upgrade)
+        elif [[ $role == worker ]]; then
             cd rust
             args+=(-p immich-folder-watch --bin immich-folder-watch-worker)
             if [[ $arch == aarch64 ]]; then
