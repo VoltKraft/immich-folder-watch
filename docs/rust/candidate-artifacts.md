@@ -52,6 +52,71 @@ original binaries.
 | Relink report | `aad1961a9e581f03af5df020dbd8c913f7d14bbf859aec9388460fd63c36e8c5` |
 | Supplemental import check | `c46d9d22322b96a897facdcb925ba6257e6640f55d58ed0ad0aa9fcdcd2e48af` |
 
+## Experimental Linux ARM64 at 239ac522
+
+The private December 26 build used the same project pack and source
+TAR as Linux x64. Rust 1.100.0 ran under QEMU user mode 11.1.4.
+The build reused 3,860 verified cache entries and recompiled the
+project crates. The original cache and all copied entries remained
+unchanged.
+
+The older Ubuntu importer repeated three GLib and OSTree diagnostics.
+The separate readback, bundle audit and strict Debian ARM64 import
+with Flatpak 1.16.6 agreed on the files and OSTree commit. All three
+diagnostic logs were empty. This meets the experimental package
+build requirement. No native ARM64 runtime test was performed.
+
+| Private output | SHA-256 |
+| --- | --- |
+| Portable TAR | `a089beeaf17d2126158376ec994570e376acbdf1bbcf33d554bf7959aadf10b5` |
+| Flatpak | `0f5390bcd8544d80ed488b8ca4f0f230d5f1db1df6521420b520d88f1428d4e4` |
+| Flatpak receipt | `368724cdb323399dd55e61f82f7c38f88d62bae0a9db430c8dbe9b4464699df4` |
+| OSTree commit | `888fac5506952978be14a213edd381f75aa43e38aa1eabe121574aee1ea5ee43` |
+| Strict readback | `d5cbeebd095e2678dc8d06bba7ec812fd5953c689d9c39a5abb84047fd109745` |
+| Verification manifest | `029527ed57594c52d5e365d1a14630ab60ef30be353d3c09963efcd2ef20bb88` |
+
+## Four package comparisons at 239ac522
+
+The four private packages share 486 source inputs. The comparison
+matched 7,159 original texts with the [earlier selection](local-1e7ddbf0.md#four-portable-notice-inventories)
+and checked each generated notice, manifest and SPDX document separately.
+Both Windows results matched the Windows-only review of this revision.
+
+The four original portable SPDX documents contain 1,528 package records
+and 1,725 relationships. The 1,006 instances of `licenseConcluded` set
+to `NOASSERTION` count packages separately on each target. These
+documents have no SPDX file records. The installer file decisions
+are separate.
+
+| Target | Cargo | Runtime references | Executables | Portable package | mingw-w64 | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Linux x64 | 264 | 4 | 2 | 1 | 0 | 271 |
+| Linux ARM64 | 263 | 4 | 2 | 1 | 0 | 270 |
+| Windows x64 | 193 | 37 | 2 | 1 | 1 | 234 |
+| Windows ARM64 | 192 | 35 | 2 | 1 | 1 | 231 |
+
+The 912 Cargo entries represent 269 distinct name and version pairs.
+Their source worksheet covers 2,016 files and 2,768 ranges. The
+[historical source check](cargo-license-decisions.md#offline-replay)
+reproduced the 177-record report. The [combined review](cargo-notice-review-07e3a7ef.md#offline-replay)
+with `--review-17` reproduced the 261-record summary. The
+[regular comparison](cargo-regular-2.md#reproduce-the-review) used
+the current inventory and source TAR. All three report hashes matched
+the [recorded results](local-1e7ddbf0.md#cargo-source-decisions-and-historical-inputs).
+
+Against the `07e3a7ef` worksheet, 258 of the 269 source records
+matched in full, accounting for 874 Cargo entries. The other eleven
+use modified sources. The changes to libc and quick-xml account for
+six entries, the eight regular selections for 28 and libm for four.
+Both zbus-lockstep crates were absent. This comparison preserves the
+original SPDX documents and makes no new license decisions or
+distribution approvals.
+
+| Private report | SHA-256 |
+| --- | --- |
+| Combined comparison | `bb763ca5d499550559d5a64e6288ec397f7a499eaa363654ef7c6fb2a65b48b6` |
+| Source comparison | `74bdeea60c184dcbc4079e130dc65a844b9d4152a9b0744a85bae4f9fd7781b4` |
+
 ## Experimental Linux ARM64 at ac066754
 
 The private build completed on December 26. The older Ubuntu

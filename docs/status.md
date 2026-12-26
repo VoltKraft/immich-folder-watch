@@ -1,5 +1,19 @@
 # Project Status
 
+## Four packages at 239ac522
+
+The [current acceptance matrix](rust/acceptance.md#package-checks-at-239ac522)
+covers both x64 packages and both experimental ARM64 builds. All four
+use the same product commit, first-parent count 2862. The Windows
+packages use LLVM-MinGW and the Linux Rust MSI and CAB writer.
+All five Rust writer tests, Clippy and 817 MSI tests passed.
+Keep the [earlier WPF failure](rust/acceptance.md#installed-wpf-profile-at-ac066754)
+separate from the corrected pair.
+
+Continue the x64 checks and independent reviews. The
+[two Linux proxy findings](rust/acceptance.md#linux-digest-proxy-findings)
+remain open by decision. The formal release gate remains open.
+
 ## Installed Flatpak at 239ac522
 
 The [Fedora login and logout tests](rust/acceptance.md#fedora-login-and-logout)
@@ -45,43 +59,6 @@ matched using the original compiler receipts and notices. Both
 document validation. The [Linux x64 replay](rust/candidate-artifacts.md#linux-x64-at-239ac522)
 matched the package outputs, both relinks and the import comparisons.
 Native acceptance remains open.
-
-## Three packages at 239ac522
-
-Both [Windows installers](rust/acceptance.md#corrected-databases-at-239ac522)
-passed independent readback. The [Linux x64 bundle](rust/candidate-artifacts.md#linux-x64-at-239ac522)
-passed its first build and audit. Experimental Linux ARM64,
-native testing and final package decisions remain open. The
-[two proxy findings](rust/acceptance.md#linux-digest-proxy-findings)
-remain open by decision.
-
-## Corrected x64 package on December 26
-
-The [Windows x64 MSI](rust/candidate-artifacts.md#windows-x64-at-239ac522)
-passed repeated generation and readback.
-All four packages at the earlier revision now have build records,
-including [experimental Linux ARM64](rust/candidate-artifacts.md#experimental-linux-arm64-at-ac066754).
-The earlier pair remains excluded.
-
-## WPF rollback and program checks on December 26
-
-The [WPF rehearsal](rust/acceptance.md#installed-wpf-profile-at-ac066754)
-recorded rollback and commit, then stopped at a scan label check after
-import. Repeat on a fresh VM with the localized observer. The
-[program comparisons](rust/msi-rust-programs-ac066754.md) cover the
-two earlier installers only. The corrected builds need their own
-comparisons.
-
-## Corrected installer source at 239ac522
-
-The corrected product commit is `239ac522b75e520faef213caf4c8eb60f67006d4`
-with first-parent count 2862. All five Rust writer tests, Clippy and
-817 MSI checks passed. The two products from `ac066754` have a
-[database and cabinet review](rust/msi-rust-schema-ac066754.md)
-and [supplemental notice decisions](rust/msi-rust-notices-ac066754.md).
-Check the new products against their own files. The [advertisement
-script check](../tools/rust-qa/windows-local/desktop-connection/README.md#verify-the-advertisement-without-assigning-the-product)
-still requires the corrected x64 installer and the local VM.
 
 ## Correcting the advertised Windows installation
 

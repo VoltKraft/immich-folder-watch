@@ -27,6 +27,27 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Package checks at 239ac522
+
+The private product is `239ac522b75e520faef213caf4c8eb60f67006d4`
+on `rewrite/rust`. Later observer commits supply tests and records.
+Keep their revisions separate from the four builds. Both experimental
+targets meet the build requirement. No ARM64 runtime result is claimed.
+
+| Criteria | Current evidence | Remaining work |
+| --- | --- | --- |
+| RI-AC01 and RI-AC02 | [Windows x64](candidate-artifacts.md#windows-x64-at-239ac522), [Windows ARM64](candidate-artifacts.md#experimental-windows-arm64-at-239ac522), [Linux x64](candidate-artifacts.md#linux-x64-at-239ac522) and [Linux ARM64](candidate-artifacts.md#experimental-linux-arm64-at-239ac522) built at the same commit. | Complete the parity and stage exit checks. |
+| RI-AC03 and RI-AC04 | [Linux worker recovery](#linux-worker-recovery-at-239ac522) and [WPF return](#installed-wpf-profile-at-239ac522). | Complete the native storage, interrupted migration, power loss and boundary comparisons. |
+| RI-AC05 and RI-AC06 | [Fedora login, logout](#fedora-login-and-logout) and [menu refresh](#fedora-menu). | Reconcile the [host removal timeout](#gnome-menu-and-shutdown-at-239ac522). Check the remaining x64 sessions, accessibility, rendering and resource limits. |
+| RI-AC07 | Job Notebook compiled on both x64 platforms. | Verify the two installed desktop sessions and their independent profiles. |
+| RI-AC08 | [Windows x64 replay](#windows-x64-offline-build-at-239ac522), [Linux x64 replay](candidate-artifacts.md#linux-x64-at-239ac522), [Windows upgrade pair](#installed-windows-pair-at-239ac522) and separate WPF rollback passed. | Finish installed Flatpak update, rollback and profile comparisons. |
+| RI-AC09 | [Four portable inventories](candidate-artifacts.md#four-package-comparisons-at-239ac522), [installer supplements](msi-rust-supplement-239ac522.md) and [three writer caches](windows-tooling-review.md#writer-inputs-at-239ac522). | Complete source, notice, access and distribution checks. Preserve earlier operator obligations separately. |
+| RI-AC10 | Independent packaging review checked the two installer layouts, workflow guards and source directions. The three added import suites passed locally at `b98da4a5` with the two writer suites (40 tests) and 43 workflow checks. | Repeat hosted checks on the selected source. Keep [both proxy findings](#linux-digest-proxy-findings) open. Complete independent migration and integration reviews and reconcile the draft PR. |
+
+The Windows import used real package bytes inside locally constructed
+ZIPs with synthetic service metadata. No hosted package import or
+distribution is recorded for this revision.
+
 ## Installed WPF profile at 239ac522
 
 The [private 3.0.5 rehearsal](candidate-artifacts.md#wpf-rollback-inputs-at-239ac522)
