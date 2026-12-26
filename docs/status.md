@@ -61,7 +61,9 @@ and correctly retained the server original.
 ## Windows console at 239ac522
 
 The [Windows performance comparison](rust/acceptance.md#windows-performance-at-239ac522)
-failed idle Close and Open. The other nine limits passed. The separate
+failed idle Close and Open. The other nine limits passed. A second
+guest exceeded the scan Open limit at 30.3947 ms against 26.975 ms.
+Neither performance trial passed. The separate
 [Japanese composition, display, NTFS and local SMB checks](rust/acceptance.md#additional-windows-checks-at-239ac522)
 passed.
 

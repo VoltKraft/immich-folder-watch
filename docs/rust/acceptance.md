@@ -38,7 +38,7 @@ targets meet the build requirement. No ARM64 runtime result is claimed.
 | --- | --- | --- |
 | RI-AC01 and RI-AC02 | [Windows x64](candidate-artifacts.md#windows-x64-at-239ac522), [Windows ARM64](candidate-artifacts.md#experimental-windows-arm64-at-239ac522), [Linux x64](candidate-artifacts.md#linux-x64-at-239ac522) and [Linux ARM64](candidate-artifacts.md#experimental-linux-arm64-at-239ac522) built at the same commit. | Complete the parity and stage exit checks. |
 | RI-AC03 and RI-AC04 | [Linux worker recovery](#linux-worker-recovery-at-239ac522), [writable handovers](#linux-writable-handovers-at-239ac522), [WPF return](#installed-wpf-profile-at-239ac522) and [Windows recovery after space exhaustion and power loss](#windows-recovery-at-239ac522). | Complete the native storage and boundary comparisons. |
-| RI-AC05 and RI-AC06 | [119 GNOME cases](#gnome-desktop-at-239ac522), [Fedora login, logout](#fedora-login-and-logout), [menu refresh](#fedora-menu), [eleven Xwayland limits](#installed-linux-performance-at-239ac522), [Windows contrast](#windows-console-handover-at-239ac522), [22 Windows trials](#windows-desktop-at-239ac522) and [composition and scaling](#additional-windows-checks-at-239ac522). | [Windows idle Close and Open failed](#windows-performance-at-239ac522). Retain the [host menu timeouts](#gnome-menu-and-shutdown-at-239ac522). Check the remaining session coverage. |
+| RI-AC05 and RI-AC06 | [119 GNOME cases](#gnome-desktop-at-239ac522), [Fedora login, logout](#fedora-login-and-logout), [menu refresh](#fedora-menu), [eleven Xwayland limits](#installed-linux-performance-at-239ac522), [Windows contrast](#windows-console-handover-at-239ac522), [22 Windows trials](#windows-desktop-at-239ac522) and [composition and scaling](#additional-windows-checks-at-239ac522). | [Windows idle and scan transitions failed in separate trials](#windows-performance-at-239ac522). Retain the [host menu timeouts](#gnome-menu-and-shutdown-at-239ac522). Check the remaining session coverage. |
 | RI-AC07 | Passed. Job Notebook ran on [GNOME](#gnome-desktop-at-239ac522) and [Windows x64](#windows-job-notebook-at-239ac522) alongside the ordinary product. The [crate boundary review](#desktop-reuse-at-239ac522) passed. | Repeat if the selected desktop or shared crates change. |
 | RI-AC08 | [Windows x64 replay](#windows-x64-offline-build-at-239ac522), [Linux x64 replay](candidate-artifacts.md#linux-x64-at-239ac522), [Windows upgrade pair](#installed-windows-pair-at-239ac522), separate WPF rollback, [signed Flatpak rollback](#ordinary-flatpak-update-at-239ac522) and [Linux writable return](#linux-writable-handovers-at-239ac522) passed. | Complete the remaining Windows transitions and distinguish installed maintenance from portable worker tests. |
 | RI-AC09 | [Four portable inventories](candidate-artifacts.md#four-package-comparisons-at-239ac522), [installer supplements](msi-rust-supplement-239ac522.md) and [three writer caches](windows-tooling-review.md#writer-inputs-at-239ac522). | Complete source, notice, access and distribution checks. Preserve earlier operator obligations separately. |
@@ -60,7 +60,7 @@ does not close a stage.
 | PAR-01 and PAR-03 | [Linux worker](#linux-worker-recovery-at-239ac522), [GNOME profiles](#gnome-desktop-at-239ac522) and [Windows transfers](#additional-windows-checks-at-239ac522) | Check all three folder modes through the installed system UCRT and portable Windows starter. |
 | PAR-02 and PAR-04 | [Album and successor trials](#linux-import-and-profile-checks-at-239ac522), [WPF return](#windows-console-handover-at-239ac522), [NTFS interruptions](#windows-recovery-at-239ac522) and [Core inventory, restart and clocks](#windows-core-at-239ac522) | Verify the cross-desktop exchange. |
 | PAR-05 | [HTTP reference comparison](#linux-import-and-profile-checks-at-239ac522) and [synthetic services](#windows-desktop-at-239ac522) | Separate transport exceptions from HTTP replies. Keep [both proxy findings](#linux-digest-proxy-findings) open. |
-| PAR-06 and PAR-07 | [GNOME](#gnome-desktop-at-239ac522), [Windows controls](#windows-desktop-at-239ac522), [contrast](#windows-console-handover-at-239ac522), [input and scaling](#additional-windows-checks-at-239ac522) | The [Windows performance comparison](#windows-performance-at-239ac522) failed two limits. |
+| PAR-06 and PAR-07 | [GNOME](#gnome-desktop-at-239ac522), [Windows controls](#windows-desktop-at-239ac522), [contrast](#windows-console-handover-at-239ac522), [input and scaling](#additional-windows-checks-at-239ac522) | Both [Windows performance comparisons](#windows-performance-at-239ac522) failed. |
 | PAR-08 | [Login and logout](#fedora-login-and-logout), [Windows sessions](#windows-desktop-at-239ac522) and [Job Notebook](#desktop-reuse-at-239ac522) | Repeat simultaneous WPF and Rust use under one account in two Windows sessions. |
 | PAR-09 | [Four builds](#package-checks-at-239ac522), [Flatpak rollback](#ordinary-flatpak-update-at-239ac522) and [direct Windows upgrade](#direct-upgrade-from-022526) | Verify a clean 0.2.2862 install and the separate 0.1.4 transition. Publication is excluded. |
 | PAR-10 | [GNOME](#gnome-desktop-at-239ac522) and [Windows notification checks](#windows-desktop-at-239ac522) | Retain the [notification policy](rw01-parity.md#notification-policy-selected-from-the-plan) for the final review. |
@@ -423,7 +423,8 @@ external peer.
 The first [paired comparison](../../tools/rust-qa/windows-performance/metrics.py)
 used a 3072 MiB guest and failed two of eleven limits against the installed WPF reference.
 Each value below is the median of three trials. The 95th percentile
-of eight measured transitions selects the slowest in each trial.
+of eight measured idle transitions selects the slowest in each trial.
+During scans the observer uses responses within qualified inventory passes.
 
 | Transition | Rust p95 in ms | Maximum in ms | Result |
 | --- | ---: | ---: | --- |
@@ -441,6 +442,27 @@ failure separately from any repeat or instrumented comparison.
 
 Native SHA-256 `0826258411ae225606793cc7ab99c111e779b5dc6d7f693a000cce109669b285`.
 Host SHA-256 `4b4f04ebe7b1293778cdfa9300d8075be8bee2c5cd322673c78829d434c73b3e`.
+
+A second 3072 MiB guest ran the same comparison with the original
+package. The WPF reference ran again and fixed its limits before the
+Rust trials. The other ten metrics passed. Each Rust scan Open p95
+exceeded 26.975 ms. The three values were 27.4237, 30.5714 and
+30.3947 ms from 339, 344 and 341 eligible responses respectively.
+
+| Transition | Rust p95 in ms | Maximum in ms | Result |
+| --- | ---: | ---: | --- |
+| Idle Close | 14.7096 | 35.658 | Passed |
+| Idle Open | 19.8751 | 36.242 | Passed |
+| Scan Close | 15.7616 | 31.609 | Passed |
+| Scan Open | 30.3947 | 26.975 | Failed |
+
+Second native SHA-256 `2e99e557fccecb3b32775ee84b1728570578be8b557ef6d6f28561a51a7f8658`.
+Host SHA-256 `a0337efc2a091a0f3a229c53ad1d131e06e2920d1d8eff1c99c46beb151c880e`.
+The [observer](../../tools/rust-qa/windows-local/desktop-connection/product_budget/observer.py)
+recomputed the trial metrics from both original serial results and
+rejected each comparison with its recorded failures. Both guests
+acknowledged shutdown and removed their scratch data with unchanged
+storage counters. No combined pass can be inferred from these trials.
 
 ## Desktop reuse at 239ac522
 
