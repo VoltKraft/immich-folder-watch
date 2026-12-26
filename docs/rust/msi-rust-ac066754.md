@@ -68,13 +68,13 @@ matching source material for intact accompanying copies on both targets.
 The term sets and matching source bytes do not authenticate the earlier
 individual SPDX ranges or their comments.
 
-## Remaining decisions
+## Follow-up decisions
 
-| Record | Work needed before entering a new conclusion |
+| Record | Evidence and remaining work |
 | --- | --- |
 | `third-party-notices.zip` | The [new range review](msi-rust-notices-ac066754.md) resolves the intact accompanying archives for both products. Keep the 46 factual labels separate. Preserve the original companions. |
-| `immich-folder-watch.exe` | Reconcile the [28 / 26 editor terms](msi-editor-decision.md) with the current source, registry and direct and indirect library selections. Relative to the historical x64 compiler receipt, `src/app.rs`, `src/controller/log_portal.rs`, `src/graphics.rs` and `src/language.rs` changed. |
-| `immich-folder-watch-worker.exe` | Recheck the [20 / 19 worker terms](msi-worker-decision.md) against the current worker and shared sources. Match the separate header-omission control for 13 / 21 compiled members. Twelve x64 ring object hashes differ from the historical cabinet receipt. |
+| `immich-folder-watch.exe` | The [program review](msi-rust-programs-ac066754.md) reconciled the [28 / 26 editor terms](msi-editor-decision.md) with the current source and linked inputs. |
+| `immich-folder-watch-worker.exe` | The [same review](msi-rust-programs-ac066754.md) confirmed the [20 / 19 worker terms](msi-worker-decision.md) and 13 / 21 header controls. The twelve differing x64 ring objects carried different debug paths. |
 | Installer package | The [database and cabinet review](msi-rust-schema-ac066754.md) identified an invalid advertising action. Recheck the corrected products and recompute the aggregate from all twelve files and the guard. The earlier 46 / 47 terms describe the WiX products. |
 
 For an exact [historical replay](msi-decisions-e2845a6c.md), the local

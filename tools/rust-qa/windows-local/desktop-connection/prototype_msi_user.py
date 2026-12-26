@@ -317,6 +317,20 @@ def verify_images(inputs, old, new):
         assert old['images'][EXES[1]] != new['images'][EXES[1]] and old['images'][EXES[2]] != new['images'][EXES[2]]
 
 
+def verify_inventory(ui, count):
+    """Reconstruct the localized row, allowing an optional zero deletion count."""
+    english = ('uploaded', 'downloaded', 'unchanged', 'pending', 'deleted', 'failed')
+    german = ('hochgeladen', 'heruntergeladen', 'unverändert', 'ausstehend', 'gelöscht', 'fehlgeschlagen')
+    labels = {'Last scan': english, 'Letzter Durchlauf': german}
+    assert ui.get('scanHeading') in labels
+    counts = (0, 0, count, 0, 0, 0)
+    for words, key in ((english, 'inventory'), (labels[ui['scanHeading']], 'overview')):
+        fields = [f'{n} {name}' for n, name in zip(counts, words, strict=True)]
+        if ' deleted  ·  ' not in ui['inventory']:
+            del fields[4]
+        assert ui[key] == '  ·  '.join(fields)
+
+
 def verify(inputs, desktop, result):
     """Validate phase evidence and asset identities again after the guest is stopped."""
     assert result['explorerPid'] == desktop['explorer'] and result['userSid'] == desktop['sid']
@@ -355,7 +369,11 @@ def verify(inputs, desktop, result):
     assert result['uploadedSha256'] == [hashlib.sha256(body).hexdigest() for body in PHOTOS]
     for count, phase in enumerate(('installed','repaired','upgraded','restarted')):
         ui, snapshot = result['sessions'][phase], history[phase]
-        assert ui['inventory'] == f'0 uploaded  ·  0 downloaded  ·  {count} unchanged  ·  0 pending  ·  0 failed'
+        if 'scanHeading' in ui or 'overview' in ui:
+            verify_inventory(ui, count)
+        else:
+            # Original English-only receipts did not include a separate visible row.
+            assert ui['inventory'] == f'0 uploaded  ·  0 downloaded  ·  {count} unchanged  ·  0 pending  ·  0 failed'
         assert ui['profile'] == result['profile'] and ui['session'] == desktop['session']
         directory = PureWindowsPath(new['entry']['target']).parent
         assert PureWindowsPath(ui['editor']) == directory/EXES[1] and PureWindowsPath(ui['worker']) == directory/EXES[2]

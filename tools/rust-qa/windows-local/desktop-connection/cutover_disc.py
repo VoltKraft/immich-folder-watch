@@ -187,6 +187,8 @@ def verify_profile(result):
     assert '1 uploaded' in first['newScan'] and '0 uploaded' in second['initialScan'] and '2 unchanged' in second['initialScan']
     assert all(v['exit'] == 0 and g['claimSha256'] in v['watcher']['command'] for v in (first,second))
     guard = g['guard']
+    if result['sourceRevision'] == RUST['REVISION']:
+        runpy.run_path(str(HERE/'prototype_msi_user.py'))['verify_inventory'](guard['session'], 2)
     assert len({first['pid'], second['pid'], guard['session']['editorPid']}) == 3 and guard['session']['quit']
     assert guard['session']['clockLabel'].endswith(g['nextClock']) and PureWindowsPath(guard['session']['profile']) == dest
     digest = result['shippingFiles']['config.yaml'][1]

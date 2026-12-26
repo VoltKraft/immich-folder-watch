@@ -1,5 +1,14 @@
 # Project Status
 
+## WPF rollback and program checks on December 26
+
+The [WPF rehearsal](rust/acceptance.md#installed-wpf-profile-at-ac066754)
+recorded rollback and commit, then stopped at a scan label check after
+import. Repeat on a fresh VM with the localized observer. The
+[program comparisons](rust/msi-rust-programs-ac066754.md) cover the
+two earlier installers only. The corrected builds need their own
+comparisons.
+
 ## Corrected installer source at 239ac522
 
 The corrected product commit is `239ac522b75e520faef213caf4c8eb60f67006d4`

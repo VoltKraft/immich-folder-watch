@@ -15,6 +15,24 @@ import prototype_msi_user as user
 
 
 class WorkerRefusalTests(unittest.TestCase):
+    def test_installed_profile_restart_checks_the_localized_overview(self):
+        english = '0 uploaded  ·  0 downloaded  ·  2 unchanged  ·  0 pending  ·  0 failed'
+        german = '0 hochgeladen  ·  0 heruntergeladen  ·  2 unverändert  ·  0 ausstehend  ·  0 fehlgeschlagen'
+        for heading, line in [('Last scan', english), ('Letzter Durchlauf', german)]:
+            ui = dict(scanHeading=heading, overview=line, inventory=english)
+            user.verify_inventory(ui, 2)
+            for invalid in [dict(ui, overview=line.replace('2 ', '1 ')), dict(ui, scanHeading='Activity'),
+                            dict(ui, inventory=english.replace('0 failed', '1 failed'))]:
+                with self.assertRaises(AssertionError):
+                    user.verify_inventory(invalid, 2)
+        ui.update(overview=german.replace('0 fehl', '0 gelöscht  ·  0 fehl'),
+                  inventory=english.replace('0 failed', '0 deleted  ·  0 failed'))
+        user.verify_inventory(ui, 2)
+        for invalid in [dict(ui, overview=german), dict(ui, overview=english),
+                        dict(ui, overview=ui['overview'].replace('0 gelöscht', '1 gelöscht'))]:
+            with self.assertRaises(AssertionError):
+                user.verify_inventory(invalid, 2)
+
     def test_reused_executables_must_match_each_pinned_installer(self):
         old = dict(images=dict.fromkeys(user.EXES, 'base'))
         for changed in ([], [user.EXES[1]], [user.EXES[2]], user.EXES[1:]):

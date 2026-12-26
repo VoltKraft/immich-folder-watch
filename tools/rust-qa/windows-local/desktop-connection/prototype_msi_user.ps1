@@ -154,9 +154,13 @@ $worker = Get-Process -Id $workers[0].ProcessId
 $null = $worker.Handle
 $observation = @{editor=$app.Path;editorPid=$app.Id;worker=$worker.Path;workerPid=$worker.Id;profile=$Profile;session=$session}
 if ($Unchanged -ge 0) {
-    $separator = '  ' + [char]0x00b7 + '  '
-    $summary = @('0 uploaded','0 downloaded',"$Unchanged unchanged",'0 pending','0 failed') -join $separator
-    $observation.inventory = Wait-LabelText $app @($summary) -Exact
+    $scan = Wait-Scan $app @{uploaded=0; downloaded=0; unchanged=$Unchanged; pending=0; failed=0}
+    if ($scan.counts.ContainsKey('deleted') -and $scan.counts.deleted -ne 0) {
+        throw 'Unexpected deletion after restarting the installed editor.'
+    }
+    $observation.inventory = $scan.canonical
+    $observation.scanHeading = $scan.heading
+    $observation.overview = $scan.visible
 }
 if ($Clock) {$observation.clockLabel = Wait-LabelText $app @($Clock)}
 if ($Action -eq 'quit') {

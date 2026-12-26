@@ -27,6 +27,27 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Installed WPF profile at ac066754
+
+The [private rollback rehearsal](candidate-artifacts.md#wpf-rollback-inputs-at-ac066754)
+stopped at the third Rust session. The disconnected x64 guest recorded
+the 3.0.4 installation, the wrong-package and live-process refusals
+and exit 1603 during the forced rollback. Both product states returned
+to `[5, -1]`. The next transaction committed with `[-1, 5]`.
+The guest reached the inspection of the retained profile after import
+and reopen. The observer required an exact English summary regardless
+of the heading. The failure receipt contains the requested text only.
+It does not establish what the editor actually displayed.
+
+The failed run has no final user receipt or clean shutdown confirmation.
+The supervisor removed the scratch directory and encrypted disk and
+destroyed the key. A second attempt in the same profile would repeat
+an already committed import. Use a fresh guest for the corrected pair.
+Check the visible row immediately after its localized heading, all
+five mandatory counts and any deletion count. Keep the visible row
+and heading for host comparison. Downgrade refusal, export and return
+to WPF still require a complete run.
+
 ## Windows Installer advertising at ac066754
 
 The [Windows Installer specification](https://learn.microsoft.com/en-us/windows/win32/msi/advtexecutesequence-table)
