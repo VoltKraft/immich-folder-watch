@@ -4,18 +4,68 @@ This developer test cuts power to a disposable Windows Server 2025 x64 guest aft
 
 ## Prepare the four test DVDs
 
-Start with a completed, independently checked local Windows x64 storage campaign for the revision under test. Its directory must contain the original Actions compiler ZIP and metadata (`original-storage.zip`, `storage-actions-metadata.json`), the guest ZIP and verified publication result (`original-guest.zip`, `publication-verified.json`), the authenticated .NET runtime (`disc/dotnet.zip`, `runtime-source.json`) and the host's backing-image inventory (`base-before.json`). Keep those originals together. The compiled Rust application, independent generation verifier, shipping C# readers, SQLite donors and approved YAML all come from that campaign. [Windows storage campaign](../storage.md)
+Start with a completed, independently checked local [Windows x64 storage campaign](../storage.md).
+Its directory must contain the original Actions compiler ZIP and metadata
+(`original-storage.zip`, `storage-actions-metadata.json`), the guest ZIP and
+verified publication result (`original-guest.zip`, `publication-verified.json`),
+the authenticated .NET runtime (`disc/dotnet.zip`, `runtime-source.json`) and
+the host's backing-image inventory (`base-before.json`). Keep those originals
+together. Each selection retains its shipping C# readers, runtime, SQLite
+donors and approved YAML. For a new Rust revision replace both Rust examples
+using the local cross-build below.
 
 From the repository root on the native x64 KVM host, set `campaign` to that directory and `media` to a fresh private output path. The preparer requires Python 3.11 or newer, Git and xorriso. It checks the native compiler and guest digests, extracts the actual Windows paths from both approved configurations and builds one publication and one recovery DVD for each journal. The four DVDs and their hashes stay in the output directory.
 
 ```sh
 umask 077
 fixture=tools/rust-qa/windows-local/publication-powercut
-python3 -B -m unittest discover -s "$fixture" -p test_fixture.py
+python3 -B -m unittest discover -s "$fixture" -p 'test_*.py'
+```
+
+### Build a private publication pair with LLVM-MinGW
+
+Use the full product commit as `candidate_commit`. Keep that commit available
+in the observer repository for verification. Set `project` to a clean,
+separate Linux x64 checkout of the product with the pinned Rust host,
+reviewed workspace vendor and realtime sources in `artifacts/rust`.
+Use the same offline `llvm.tar.xz` and `x86_64.tar.xz` inputs as the
+[Windows package](../../../../docs/rust/windows-gnullvm.md). Use fresh
+private paths for the work directory, pair ZIP and media. Avoid spaces and
+commas in the project and work paths. The two examples build sequentially
+with two Cargo jobs. Nothing runs on Windows at this stage.
+
+```sh
+python3 -IB "$fixture/llvm_pair.py" build "$candidate_commit" "$project" \
+    "$llvm_inputs" "$work" "$pair_zip"
+```
+
+Retain the printed SHA-256 independently as `pair_sha256`. Keep the original
+ZIP with its two Cargo streams, source review and compiler receipt. The
+reader checks the exact product sources and fixture, host compiler, target
+libraries, linker, example paths and both AMD64 UCRT images.
+
+```sh
+python3 -IB "$fixture/llvm_pair.py" verify "$candidate_commit" "$pair_zip" "$pair_sha256"
+python3 -IB "$fixture/prepare.py" "$campaign" "$media" \
+    --revision "$candidate_commit" --llvm-archive "$pair_zip" --sha256 "$pair_sha256"
+```
+
+The manifest on the DVD identifies `storage_startup.exe` and
+`initialize_profile.exe` as `x86_64-pc-windows-gnullvm`. Both boots check its
+digest and program hashes. The supervisor compares the reported target,
+manifest and archive to the media contract. A successful build or media
+check leaves both native journal trials open.
+
+### Replay historical MSVC inputs
+
+To replay the original campaign with its own Rust examples, omit all
+candidate arguments.
+
+```sh
 python3 -B "$fixture/prepare.py" "$campaign" "$media"
 ```
 
-To exercise a newer Rust implementation against the same independently measured
+To replay a separate historical MSVC implementation against the same independently measured
 shipping control, keep the original campaign as the first argument. Put the new
 `original-storage.zip` and its GitHub `storage-actions-metadata.json` in a separate
 directory. Select the full candidate commit explicitly. The preparer verifies

@@ -43,6 +43,34 @@ and an independent rebuild remain separate checks.
 | Build receipt | `0bb4510968dc1d000f93ccdfa297469503dd6b60a9bb947106d92daa918f009c` |
 | Companion | `933655228461fe5187b99eecfb0a9603eb1cfea7c16b09daf97e887116890e5f` |
 
+### Experimental Windows ARM64 at ac066754
+
+The same commit produced two identical ARM64 portable ZIPs and two
+identical ARM64 MSIs. The separate Linux observer read 104 columns,
+the guard and twelve installed files. No ARM64 runtime was exercised.
+
+| Private input | SHA-256 |
+| --- | --- |
+| Portable ZIP | `23cfc9e7720b53d5c4669558bfe3d3caeb78fce0c8412278483895b1c4889967` |
+| MSI | `d5204b1f446b937d924dd74b4f3df52c2d06b4c2ae01e0dc33541db1c30e95a2` |
+| Build receipt | `4633f35c8514935af4adfb021ce4f31871a9ef3b8eac2593629b618f59880b5e` |
+| Companion | `7a1c182e96eba7b4b273650a5aedad08e10280c1902fff0bbe8d536aafb957c9` |
+
+### Windows comparisons at ac066754
+
+The x64 kit has 500 entries including its manifest, 14 projected
+archives and the original portable receipt. Both compiler ZIP digests
+and the package digest matched. An independent comparison across both
+architectures matched 1,646 and 1,642 notice files respectively with
+their earlier counterparts. The link comparison covered 726 inputs,
+161,290 archive entries and 180 native COFF objects. It required the
+complete member path to distinguish ARM64 and ARM64EC. All 15 altered
+controls failed as intended. The private comparison and source report
+hashes are `a56a06a802ffe2e3ad5449b94639d7ed7b7eb5f7fb077ada5c2dd79686d20c2f`
+and `816da9a7f9cd4a4cbbd5dadc7f18a138279c2f7536f49f66f2284b02d2341086`.
+Keep the file and package license conclusions open. Earlier decisions
+refer to different editor sources.
+
 ### First Rust writer predecessor
 
 The offline x64 build at `9d5307ff30c069ddf5ecfc61812fec6d7e9ad2ba`

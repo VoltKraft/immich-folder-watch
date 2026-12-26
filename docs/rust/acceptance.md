@@ -27,6 +27,41 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Native Windows installer at ac066754
+
+Both [Windows package builds](candidate-artifacts.md#windows-x64-at-ac066754)
+passed at `ac066754`, including [experimental ARM64](candidate-artifacts.md#experimental-windows-arm64-at-ac066754).
+The [local x64 test](../../tools/rust-qa/windows-local/desktop-connection/README.md#test-the-two-private-x64-candidate-installers)
+used observer `5fa5aad0` and 3,072 MiB of guest memory. Windows Server
+2025 started from the checked installation medium in a new disconnected
+VM. No VC redistributable or registration was present. The same system
+UCRT digest was observed through all seven stages.
+
+| Stage | Native result |
+| --- | --- |
+| Install 0.2.2857 and repair | Both returned 0 and restored the expected files and event resource |
+| Upgrade with the editor open | Refused with 1603 and the expected Quit message |
+| Upgrade with only the worker open | Refused with 1603 and the same worker remained active |
+| Upgrade after Quit and repair 0.2.2858 | Both returned 0. All twelve files, notices and named installer export matched |
+| Uninstall | Returned 0. Program files and event registration removed |
+
+The desktop recorded three distinct synthetic uploads. The host
+matched the independent user and system receipts, both cabinets and
+the shutdown record. The encrypted disk and scratch directory were
+removed and the guest slot released. A second verification on a copy
+reproduced the exact report. Keep these records private.
+
+| Record | SHA-256 |
+| --- | --- |
+| Inputs | `b607b7dd1dc9473485cd2cfad91b0c0e82660500727e5147f87157e79f361251` |
+| Native result | `dae5669f3de8e83d8bf5262b07da4470da1e1ac6198c1793144dbd540d6dd399` |
+| Installation | `3227ea1318e4a41bc0fbbfceb6604016b5c9e91b7854c9804a320d2490e2a84f` |
+| Verified | `36e1dceb16bd1091fe4a740abd9ad7b6feb5410a2537e087066ae657e620318a` |
+
+The two refusals preceded installation. WPF migration, transactional
+rollback, source rebuild and the remaining native and license checks
+are separate requirements for RI-AC03, RI-AC08 and RI-AC09.
+
 ## Linux Rust installer transition
 
 The [new writer](../../tools/rust-msi/README.md) produced byte-identical

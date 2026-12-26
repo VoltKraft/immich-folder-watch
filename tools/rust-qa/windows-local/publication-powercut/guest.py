@@ -180,6 +180,25 @@ def emit(event, **data):
     print(json.dumps({"event": event, **data}, ensure_ascii=True, separators=(",", ":")), flush=True)
 
 
+def compiler_identity(dvd, cfg):
+    """Keep local compiler evidence distinct from the original hosted MSVC controls."""
+    manifest = dvd / "storage-build.json"
+    if "compilerTarget" not in cfg:
+        require("actions" in cfg and "run" in cfg and "compilerManifest" not in cfg and not manifest.exists(),
+                "Missing or mixed compiler identity")
+        return {}
+    raw = manifest.read_bytes()
+    build = json.loads(raw)
+    require("actions" not in cfg and "run" not in cfg
+            and cfg["compilerManifest"] == hashlib.sha256(raw).hexdigest()
+            and cfg["compilerTarget"] == build["target"] == "x86_64-pc-windows-gnullvm"
+            and build["format"] == "ifw-publication-gnullvm-v1" and build["revision"] == cfg["revision"]
+            and build["gnullvm"]["host"] == "x86_64-unknown-linux-gnu"
+            and all(build["files"][name] == cfg["programs"][name]
+                    for name in ("storage_startup.exe", "initialize_profile.exe")), "Wrong LLVM publication pair")
+    return {key: cfg[key] for key in ("compilerTarget", "compilerManifest", "buildArchive")}
+
+
 def main():
     journal, stage = sys.argv[1:]
     require(journal in ("delete", "wal") and stage in ("publish", "recover"), "Unknown guest stage")
@@ -203,7 +222,8 @@ def main():
     require(len(original) == cfg["originalBytes"] and hashlib.sha256(original).hexdigest() == cfg["original"]
             and len(approved) == case["approvedBytes"] and hashlib.sha256(approved).hexdigest() == case["approved"],
             "Unexpected independently measured YAML on the DVD")
-    emit("boot", trial=cfg["trial"], mode=journal, phase=stage, boot=os.environ["IFW_BOOT"], programs=cfg["programs"])
+    emit("boot", trial=cfg["trial"], mode=journal, phase=stage, boot=os.environ["IFW_BOOT"], programs=cfg["programs"],
+         **compiler_identity(DVD, cfg))
     if stage == "publish":
         area.mkdir(parents=True, exist_ok=False)
         for path in (p, b, p / "Média", p / "second"):

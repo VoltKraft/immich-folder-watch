@@ -224,6 +224,11 @@ def boot(work, media, journal, phase, cfg, fd, *, reference=None, variables="uef
                 if kind == "boot":
                     require(row["trial"] == cfg["contract"]["trial"] and row["mode"] == journal and row["phase"] == phase
                             and row["programs"] == cfg["contract"]["programs"], "Wrong test boot")
+                    if "compilerTarget" in cfg["contract"]:
+                        require(row["compilerTarget"] == "x86_64-pc-windows-gnullvm"
+                                and all(row[k] == cfg["contract"][k]
+                                        for k in ("compilerTarget", "compilerManifest", "buildArchive")),
+                                "Boot used a different publication compiler")
                 if kind == "ack":
                     arrival = time.monotonic_ns()
                     check_ack(events, cfg["contract"], case, phase)

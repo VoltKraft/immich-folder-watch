@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path, PureWindowsPath
 import re
+import runpy
 import secrets
 import shutil
 import sqlite3
@@ -59,7 +60,7 @@ def use_candidate(directory, revision, donor_pin, media, fixture_bytes):
     with ZipFile(archive) as z:
         require(len(z.namelist()) == len(set(z.namelist())), "Duplicate candidate compiler archive member")
         build = json.loads(z.read("storage-build.json"))
-        require(build["revision"] == revision and build["target"] == "x86_64-pc-windows-msvc"
+        require(build["revision"] == revision and build["target"] == "x86_64-pc-windows-msvc" and "gnullvm" not in build
                 and int(build["compilerRun"]) == workflow["id"], "Wrong native candidate manifest")
         programs = {}
         for name in ("storage_startup.exe", "initialize_profile.exe"):
@@ -74,7 +75,11 @@ def use_candidate(directory, revision, donor_pin, media, fixture_bytes):
                       "buildArchive": pin["digest"].removeprefix("sha256:")}
 
 
-def run(source, out, candidate=None, revision=None):
+def run(source, out, candidate=None, revision=None, *, llvm_archive=None, sha256=None):
+    require(candidate is None or llvm_archive is None, "Select a single candidate compiler")
+    require((llvm_archive is None) == (sha256 is None), "Supply both the LLVM archive and its SHA-256")
+    require((candidate is None and llvm_archive is None) == (revision is None),
+            "Select both a candidate compiler and its exact revision")
     source, out = source.resolve(), out.resolve()
     pin = json.loads((source / "storage-actions-metadata.json").read_bytes())
     checked = json.loads((source / "publication-verified.json").read_bytes())
@@ -151,10 +156,12 @@ def run(source, out, candidate=None, revision=None):
     programs["dotnet.exe"] = rt_pin["dotnetSha256"]
     selected = {"revision": checked["revision"], "actions": pin["id"], "run": pin["workflow_run"]["id"],
                 "buildArchive": sha(compiler)}
-    if (candidate is None) != (revision is None):
-        raise ValueError("Select both a candidate compiler directory and its exact revision")
     if candidate is not None:
         replacements, selected = use_candidate(candidate, revision, pin, media, fixture_bytes)
+        programs.update(replacements)
+    if llvm_archive is not None:
+        pair = runpy.run_path(str(HERE / "llvm_pair.py"))
+        replacements, selected = pair["select"](revision, llvm_archive, sha256, media, fixture_bytes)
         programs.update(replacements)
     inputs = json.loads((source / "base-before.json").read_bytes())
     cfg = {"knownBackingImages": inputs, "root": root, "cases": cases, "programs": programs, "trial": secrets.token_hex(16),
@@ -178,7 +185,10 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("source", type=Path)
     cli.add_argument("out", type=Path)
-    cli.add_argument("--candidate", type=Path, help="directory with the candidate compiler ZIP and Actions metadata")
+    compiler = cli.add_mutually_exclusive_group()
+    compiler.add_argument("--candidate", type=Path, help="directory with historical MSVC ZIP and Actions metadata")
+    compiler.add_argument("--llvm-archive", type=Path, help="private GNU LLVM publication pair")
+    cli.add_argument("--sha256", help="independently retained digest of --llvm-archive")
     cli.add_argument("--revision", help="independently selected full commit of the candidate")
     args = cli.parse_args()
-    run(args.source, args.out, args.candidate, args.revision)
+    run(args.source, args.out, args.candidate, args.revision, llvm_archive=args.llvm_archive, sha256=args.sha256)

@@ -1,5 +1,16 @@
 # Project Status
 
+## Native Rust MSI upgrade on December 26, 2026
+
+Both [Windows targets](rust/candidate-artifacts.md#windows-x64-at-ac066754)
+built successfully on Linux at `ac066754`. The [seven native x64 stages](rust/acceptance.md#native-windows-installer-at-ac066754)
+passed, including repair, two live refusal cases and removal. The
+offline VM shut down and released its slot. The Linux x64 build
+started from the same commit. Linux ARM64, the x64 source replays,
+WPF rollback, the remaining native checks and final package decisions
+are still open. Keep the two [Linux proxy findings](rust/acceptance.md#linux-digest-proxy-findings)
+separate. No release candidate or publication is approved.
+
 ## First Linux-built x64 MSI
 
 The [0.2.2857 predecessor](rust/candidate-artifacts.md#first-rust-writer-predecessor)

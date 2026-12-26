@@ -129,3 +129,64 @@ python3 -IB -m unittest discover -s tools/rust-qa/prototype/offline -p test_cand
 Complete x64 runtime checks on the [local Windows VM](../../../windows-local/README.md).
 ARM64 requires only a successful build. Keep historical installer checks
 paired with their own revisions and tools.
+
+## Verify the offline x64 rebuild at ac066754
+
+Use [rebuild.py](rebuild.py) from a later observer checkout with the
+[private x64 pins](../../../../../docs/rust/candidate-artifacts.md#windows-x64-at-ac066754).
+Pass the full, clean `ac066754` product checkout as `full`, the original
+offline work directory as `original`, and the separately extracted
+`windows-x64-sources.tar` directory as `kit`. Retain the original TAR,
+compiler ZIPs, compiled helpers, writer, payload and linked outputs.
+Use Linux x86-64, a compatible Python and compression library, the pinned
+Linux Rust toolchain, both cross archives and a separate private scratch
+directory. Keep all original inputs read-only.
+
+```bash
+set -euo pipefail
+umask 077
+observer="$PWD/tools/rust-qa/prototype/msi/linux"
+python3 -IB -m unittest discover -s "$observer" -p test_rebuild.py
+python3 -IB "$observer/rebuild.py" "$full" "$original" "$kit" --preflight
+```
+
+Preflight checks the source TAR, all extracted files against the pinned
+manifest, the original archives, helper hashes, writer sources, receipts,
+MSI and companion. It requires the complete first-parent history with
+2,858 commits and the selected tree and predecessor. The kit restores a
+separate one-commit checkout for its application builds. Leave its shallow
+boundary intact. Preflight alone supplies no new compilation evidence.
+
+After successful preflight, use a fresh, space-free `scratch` path and
+the verified `llvm_inputs` directory from the build. Use a separate,
+trusted, offline Cargo cache for the writer. Never execute a writer selected
+from an unauthenticated download.
+
+```bash
+export PATH="$full/artifacts/rust/toolchain/bin:$PATH"
+export CARGO_NET_OFFLINE=true
+python3 -B "$kit/replay.py" --work "$scratch/replay" --cross-inputs "$llvm_inputs"
+CARGO_HOME="$writer_cargo_home" CARGO_TARGET_DIR="$scratch/writer" \
+  cargo build --frozen --release --manifest-path "$full/tools/rust-msi/Cargo.toml"
+writer="$scratch/writer/release/ifw-msi"
+read -r digest _ < <(sha256sum "$writer")
+python3 -IB "$observer/rebuild.py" "$full" "$original" "$kit" \
+  --replay "$scratch/replay" --writer "$writer" --writer-sha256 "$digest" \
+  --output "$scratch/rebuilt" > "$scratch/verification.json"
+```
+
+The verifier checks both compiler output locations and repeats the kit's
+PE and link comparison. It retains both sets of receipt hashes. Rust
+archive metadata can depend on the build directory, so the reconstructed
+ZIP uses the two fresh application images with the original compiler
+receipts and original notice archive. It rebuilds the three helpers from
+the product tree, runs the original Linux driver twice through its normal
+build path, and separately verifies the result. The portable ZIP, MSI and
+companion must match the original SHA-256 values exactly. Only the writer
+ELF digest may differ in the build receipt. The explicit digest binds the
+writer selected for this run. Keep its separate compilation evidence.
+
+This check cannot establish authorship of a supplied replay directory,
+independent recipient access, regeneration of notice texts, Windows runtime
+behavior or distribution approval. Retain the full original and replay
+directories with their private records.
