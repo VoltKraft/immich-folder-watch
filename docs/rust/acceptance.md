@@ -59,7 +59,7 @@ does not close a stage.
 | --- | --- | --- |
 | PAR-01 and PAR-03 | [Linux worker](#linux-worker-recovery-at-239ac522), [GNOME profiles](#gnome-desktop-at-239ac522), [Windows transfers](#additional-windows-checks-at-239ac522) and [three folder modes](#three-windows-folder-modes-at-239ac522) | Verify scope changes and manual scan after an external edit. |
 | PAR-02 and PAR-04 | [Album and successor trials](#linux-import-and-profile-checks-at-239ac522), [WPF return](#windows-console-handover-at-239ac522), [NTFS interruptions](#windows-recovery-at-239ac522), [paired desktops](#paired-desktops-at-239ac522) and [Core inventory, restart and clocks](#windows-core-at-239ac522) | Repeat the ext4 interruption tests on this package. |
-| PAR-05 | [HTTP reference comparison](#linux-import-and-profile-checks-at-239ac522) and [synthetic services](#windows-desktop-at-239ac522) | Separate transport exceptions from HTTP replies. Keep [both proxy findings](#linux-digest-proxy-findings) open. |
+| PAR-05 | [HTTP reference comparison](#linux-import-and-profile-checks-at-239ac522), [40 transport exceptions](#permission-decisions-at-239ac522) and [synthetic services](#windows-desktop-at-239ac522) | Keep [both proxy findings](#linux-digest-proxy-findings) open. |
 | PAR-06 and PAR-07 | [GNOME](#gnome-desktop-at-239ac522), [Windows controls](#windows-desktop-at-239ac522), [contrast](#windows-console-handover-at-239ac522), [input and scaling](#additional-windows-checks-at-239ac522) | Both [Windows performance comparisons](#windows-performance-at-239ac522) failed. |
 | PAR-08 | [Login and logout](#fedora-login-and-logout), [Windows sessions](#windows-desktop-at-239ac522), [two sessions with WPF](#wpf-and-rust-in-two-sessions-at-239ac522), [service migration](#windows-service-migration-at-239ac522) and [Job Notebook](#desktop-reuse-at-239ac522) | Keep portable migration separate from installer maintenance. |
 | PAR-09 | [Four builds](#package-checks-at-239ac522), [Flatpak rollback](#ordinary-flatpak-update-at-239ac522), [clean installation](#clean-installation-of-022862) and direct upgrades from [0.2.2526](#direct-upgrade-from-022526) and [0.1.4](#direct-upgrade-from-014) | Keep the installed WPF rollback rehearsal separate. Publication is excluded. |
@@ -196,6 +196,32 @@ The HTTP replay excluded 40 transport exceptions.
 | Media | `dfa22bf81680d9af01aa73d655dda1fe031e989e1cce749a3e552e0103998c47` |
 | Albums | `ed455b53b3a3028459c7712c203f3d0bafbd65c3ca1d364f35cb39884a491135` |
 | Permissions | `e9fd8553b10e5b12dcf731d0724704336357fd6df5fb63bd63ad06f2448fe83d` |
+
+### Permission decisions at 239ac522
+
+The separate in-memory comparison linked the original test harness
+against the x64 worker build's Rust libraries with Rust 1.100.0.
+The [permission checker](../../rust/crates/ifw-immich/src/access/permissions.rs)
+matched all 744 signed .NET 3.0.4 cases, including 9,108 calls, 7,440
+permission rows and 238 blocking results. The harness compared the
+method, path, body, outcome and blocking reason. It represented each
+empty multipart upload with the same placeholder as the earlier trial.
+
+The 40 cases excluded from the HTTP replay inject an exception in
+one of ten permission checks for each combination of album and sync
+requirements. A separate run reproduced all 480 calls and 400 rows.
+The checker returned 22 blocking failures, nine warnings and nine
+passes with optional failures. The worker's display rules would show
+18 warnings and 22 failures. No UI was observed in this run.
+Four altered controls were rejected. Both output streams matched
+again after archiving.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Signed observations | `70223943bc4aed490f61ea2b2ed78c3b48f0891cc894c70620052d244e8d9448` |
+| All cases | `2d1d81d95324ed5f78b0cabde169c878f48d4f23e33c05d9c0db8f8fb24070c6` |
+| Exceptions only | `3a56ebce613303b30fa1c558748cb489515b28c07f1f2b31088b1285c67ba1dd` |
+| Archive manifest | `ba36f1ebf0c2fa7fb667e9eb7f4f542b35aaeb6900a920d66b7dbf7091074167` |
 
 ### Linux reader path controls
 

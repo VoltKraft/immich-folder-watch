@@ -189,6 +189,34 @@ zero messages. File-level conclusions and distribution remain open.
 Two executions produced the same private report, SHA-256
 `ae2d195d95a3737901236294ffbbe74aac33de2c2493298a923caa8b2394856f`.
 
+### Linux x64 native objects at 239ac522
+
+For both the worker and editor, all 26 nonempty, file-backed allocated
+ELF sections matched the corresponding unstripped build by address,
+size, name and digest. The [native comparison](../../tools/rust-qa/prototype/offline/native-provenance.md)
+checked the selected sources, generator references and packaged
+excerpts. The private replay matched object sections to these
+particular executable bytes using the recorded relocation rules.
+
+| Input | Matched text | Additional evidence |
+| --- | ---: | --- |
+| SQLite | 1,891 sections, 1,621,295 bytes | 169 source ranges and 161 distinct excerpt files |
+| ring | 90 sections, 259,456 bytes | 26 of 29 core objects, 45 source ranges and 31 distinct excerpts |
+| Plasma | 32 matches at 26 distinct locations | Ten blur locations and the two existing relink records |
+
+No separate linker map was available. Repeated identical symbols
+cannot identify a unique archive member. The comparison does not
+establish that every other object was discarded. Five license files
+matched in the OSTree commit recorded as the signed update's successor.
+This replay read the commit directly. Keep live installation and
+distribution review separate.
+
+The archived comparison and ten negative controls reproduced
+`b7b3085128015b3f3f03a74009c228a6ff27cea5a14336a1a9faf5a401042431`
+and `e620c1bbde72fd7130a84b150706f2c55dc6f7e93f87dba70ef290c8e0bb1109`
+respectively. Retain the original release directories, source inputs,
+OSTree repository and relink results with the private replay.
+
 ## Experimental Linux ARM64 at ac066754
 
 The private build completed on December 26. The older Ubuntu

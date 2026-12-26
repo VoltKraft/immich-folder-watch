@@ -56,7 +56,12 @@ Hosted checks remain open.
 
 The [signed snapshots and successor checks](rust/acceptance.md#linux-import-and-profile-checks-at-239ac522)
 passed with the extracted worker. The HTTP comparison covered 704 cases
-and excluded 40 transport exceptions.
+and excluded 40 transport exceptions. The [in-memory comparison](rust/acceptance.md#permission-decisions-at-239ac522)
+covered all 744 decisions and repeated those 40 exceptions separately.
+The [Linux x64 object comparison](rust/candidate-artifacts.md#linux-x64-native-objects-at-239ac522)
+matched retained SQLite, ring and Plasma sections and five license
+files in the recorded Flatpak commit. Preserve the limits on attribution
+without a separate linker map.
 The [eight reader controls](rust/acceptance.md#linux-reader-path-controls)
 matched both workers at identical paths. Resolving the default log
 directory explains the change in the normalized model.
