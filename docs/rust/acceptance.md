@@ -27,6 +27,38 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Windows x64 offline build at 239ac522
+
+The [source kit](candidate-artifacts.md#windows-x64-at-239ac522)
+contained 500 files, including 476 crate archives with 14 projections.
+The [replay observer](../../tools/rust-qa/prototype/msi/linux/rebuild.py)
+at `95127b04` checked the full 2,862-commit history separately from
+the one-commit application checkout and rejected both mismatched
+2858 and 2862 selections.
+
+The offline build reproduced the editor, worker, starter, message DLL
+and guard. Fresh compiler receipts differed in object and archive
+metadata. Reusing the original receipts and notices with the rebuilt
+programs reproduced the portable ZIP. Both MSI writes and the companion
+matched the originals byte for byte. Only the Linux writer digest
+changed in the rebuilt installer receipt. The original source kit and
+companion remain intact.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Preflight | `1273894591cba4aaa77d967bd9919d5189924b4d42a7ee381614eb6fe144c7f1` |
+| Rebuilt Linux writer | `60eed7a7e5e417595541f5b829dc589b3c2394f030298122bfe570949d3139ac` |
+| Rebuilt installer receipt | `41f79b27c59d5da40f278a0aa20cf86b0693403f3291a68207fdc8113b4f26ec` |
+| Verification report | `9055ce6ac0f43f3cadbc9b8abe4a2e3c73362c8d416e2ef97827e4aab2cc507a` |
+| Replay manifest | `5e554f74b7308b455baf0c9c8cc4e0f753a888f09598dcb1f7b097a56320e402` |
+
+The [program](msi-rust-programs-239ac522.md) and
+[notice](msi-rust-notices-239ac522.md) records cover both Windows
+targets. The independent replay matched all four reports for
+cabinet contents, references, prior terms and callers. Its private
+manifest is `c8f62576d5540702e6e2c83db8fa7f5bd99aa88560928abe21bb09995a2579dc`.
+The original SPDX records remain unchanged.
+
 ## Corrected databases at 239ac522
 
 Both [Windows builds](candidate-artifacts.md#windows-x64-at-239ac522)

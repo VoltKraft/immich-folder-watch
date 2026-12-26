@@ -1,5 +1,12 @@
 # Project Status
 
+## Windows offline reconstruction at 239ac522
+
+The [x64 replay](rust/acceptance.md#windows-x64-offline-build-at-239ac522)
+reproduced both programs, the MSI and companion. The portable ZIP
+matched using the original compiler receipts and notices. Recheck
+native x64 results and the Linux reconstruction separately.
+
 ## Three packages at 239ac522
 
 Both [Windows installers](rust/acceptance.md#corrected-databases-at-239ac522)
