@@ -9,7 +9,11 @@ import shutil
 import stat
 import subprocess
 
-from install import available, guest_slot_path, owned_pidfds
+from install import available, digest, encrypted, guest_slot_path, owned_pidfds
+
+
+OBSERVATIONS = ('qmp.jsonl', 'resources.jsonl', 'serial.log')
+CORE_RECEIPTS = ('installation.json', 'shutdown-request.json', *OBSERVATIONS, 'encrypted-core.json')
 
 
 def main():
@@ -38,7 +42,15 @@ def main():
                 raise RuntimeError(f'Unexpected file in test directory: {file.name}')
         system_disk = root / 'core.qcow2'
         image_check = None
-        if system_disk.exists():
+        local = installation.get('storage') == 'encrypted-local'
+        if local:
+            # Keep failed diagnostics only after the supervisor has proven disposal.
+            closed = encrypted()['verify_closed'](root, allow_failed=True)
+            image_check = closed['imageCheck']
+        elif (installation.get('storage', 'tmpfs') != 'tmpfs'
+              or any((root/name).exists() for name in ('encrypted-core.json', 'encrypted-live.json'))):
+            raise RuntimeError('Unexpected Core storage mode or encrypted guest records.')
+        elif system_disk.exists():
             held = owned_pidfds(root)
             if held:
                 for fd in held:
@@ -56,16 +68,28 @@ def main():
                     image_check = dict(code=checked.returncode, output=checked.stdout+checked.stderr)
                 else:
                     image_check = dict(code=None, output='The standalone system disk was not completely initialized.')
-        args.evidence.mkdir(parents=True, exist_ok=False)
-        optional = ['qmp.jsonl', 'resources.jsonl', 'serial.log']
-        for name in ['installation.json', 'shutdown-request.json', *optional]:
+        args.evidence.mkdir(mode=0o700, parents=True, exist_ok=False)
+        hashes = {}
+        for name in CORE_RECEIPTS:
             if (root / name).is_file():
                 shutil.copyfile(root / name, args.evidence / name)
+                if local:
+                    hashes[name] = digest(args.evidence/name)
+                    if hashes[name] != digest(root/name):
+                        raise RuntimeError('Core evidence changed during collection.')
+        if local and (hashes['installation.json'] != closed['installationSha256']
+                      or json.loads((args.evidence/'installation.json').read_bytes()) != installation
+                      or json.loads((args.evidence/'encrypted-core.json').read_bytes()) != closed):
+            raise RuntimeError('Encrypted guest evidence differs from the verified receipts.')
         events = []
         last_partial = False
         for line in (args.evidence / 'qmp.jsonl').read_text(errors='replace').splitlines() if (args.evidence / 'qmp.jsonl').is_file() else []:
             try:
-                events.append(json.loads(line))
+                event = json.loads(line)
+                if isinstance(event, dict) and isinstance(event.get('event'), str):
+                    events.append(event)
+                else:
+                    last_partial = True
             except json.JSONDecodeError:
                 last_partial = True
         serial_file = args.evidence / 'serial.log'
@@ -76,11 +100,13 @@ def main():
         receipt = dict(installation=installation, guestJobExits=results,
                        qmpShutdown=[e.get('data') for e in events if e['event']=='SHUTDOWN'],
                        blockErrors=[e for e in events if e['event']=='BLOCK_IO_ERROR'],
-                       missingObservations=[name for name in optional if not (args.evidence/name).is_file()],
+                       missingObservations=[name for name in OBSERVATIONS if not (args.evidence/name).is_file()],
                        malformedQmpLine=last_partial, imageCheck=image_check,
                        guestSlotAvailable=True, temporaryTreeRemoved=not root.exists(), allocatedBytesReleased=allocated,
                        tmpfsFreeBefore=bytes_before, tmpfsFreeAfter=shutil.disk_usage(root.parent).free,
                        availableHostBytes=available())
+        if local:
+            receipt['evidenceSha256'] = hashes
         (args.evidence / 'cleanup.json').write_text(json.dumps(receipt, indent=2)+'\n')
     print(json.dumps(receipt))
 

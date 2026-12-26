@@ -4,6 +4,16 @@ Use this route for Windows x64 worker checks on NTFS. It installs Windows Server
 
 The host needs KVM, QEMU, the 4 MiB OVMF QCOW2 firmware files, xorriso and Python 3.11 or later. Installation requires at least 12 GiB available host RAM and 10 GiB available on /tmp, which must be tmpfs. The supervisor stops the guest below 4.25 GiB available host memory, below 3 GiB free tmpfs space or above 9.5 GiB allocated to the guest disk. Keep the supervisor running throughout a trial. The embedded Windows Python archive and installation ISO are verified by SHA-256 before use. The installer generates a fresh local provisioning credential for each guest installation. The tested worker runs under LocalService in a dedicated writable directory.
 
+By default the disk also lives on tmpfs. For an anonymous local LUKS
+disk, append `--storage encrypted-local` to the install command. This
+uses the [desktop storage helper](../desktop-connection/encrypted_disk.py)
+and keeps firmware, setup files and job DVDs in private tmpfs. Admission
+requires 8.05 GiB available memory, 3.95 GiB free tmpfs and 51 GiB free
+on the local filesystem. The running memory, tmpfs and allocation limits
+above still apply. Keep 8 GiB of disk space free. The maximum image
+length is 11 GiB. Keep the supervisor alive through the final integrity
+check, storage counter comparison and disposal of the image and key.
+
 From the repository root, choose the supplied ISO and a new scratch name. Run the installer in its own terminal.
 
 ```sh
@@ -144,6 +154,8 @@ Each job has its own read-only DVD digest and temporary profiles. The host write
 touch "$scratch/finish"
 # After the installer command exits
 python3 -B "$core/cleanup.py" "$scratch" "$shutdown_evidence"
+# For a completed encrypted-local trial, verify the six retained records offline
+python3 -B "$core/verify_cleanup.py" "$shutdown_evidence"
 ```
 
 The host sends a fixed shutdown request over a separate private serial port. A provisioned guest helper acknowledges it and runs the Windows shutdown command. The worker keeps its limited account throughout. The host falls back to ACPI if the helper does not acknowledge the request or if the guest remains active for another 45 seconds. Read shutdown-request.json, the job's exit and QMP's shutdown reason separately. The supervisor ends a remaining guest after 240 seconds. A fresh installation is required for another session.

@@ -1,6 +1,7 @@
-"""Install and supervise one ephemeral Server Core worker guest on Linux tmpfs."""
+"""Install and supervise one ephemeral Server Core worker guest with private tmpfs staging."""
 import argparse
 from contextlib import ExitStack
+from functools import cache
 import hashlib
 import json
 import os
@@ -39,28 +40,41 @@ MEMORY_MIB = 2048
 VCPUS = 2
 
 
-def record_installation(root, iso_sha, python_sha, provenance='created-before-installation'):
+@cache
+def encrypted():
+    return runpy.run_path(str(HERE/'encrypted_core.py'))
+
+
+def verify_encrypted_live(root, proc):
+    encrypted()['verify_live'](root, proc)
+
+
+def record_installation(root, iso_sha, python_sha, provenance='created-before-installation', *, local=False):
     identity = root.stat()
     receipt = dict(format='ifw-ephemeral-core-v1', provenance=provenance, directoryDevice=identity.st_dev,
                    directoryInode=identity.st_ino, directoryOwner=identity.st_uid, isoSha256=iso_sha,
                    pythonSha256=python_sha, ramMiB=MEMORY_MIB, vcpus=VCPUS, network='none',
                    virtualDiskBytes=42*GIB, machine='q35,accel=kvm')
+    if local:
+        receipt['storage'] = 'encrypted-local'
     with (root / 'installation.json').open('x') as out:
         json.dump(receipt, out, indent=2)
         out.write('\n')
 
 
-def prepare(root, iso, python):
+def prepare(root, iso, python, *, local=False):
     if (root.parent != Path('/tmp') or not re.fullmatch(r'ifw-core-[A-Za-z0-9_-]+', root.name)
             or subprocess.check_output(['stat', '-f', '-c', '%T', root.parent], text=True).strip() != 'tmpfs'):
         raise ValueError('Use a new ifw-core-* directory immediately below the host tmpfs /tmp.')
-    if available() < 12*GIB or shutil.disk_usage(root.parent).free < 10*GIB:
+    if local:
+        encrypted()['preflight'](root.parent, available())
+    elif available() < 12*GIB or shutil.disk_usage(root.parent).free < 10*GIB:
         raise RuntimeError('Insufficient free host memory or tmpfs space for a fresh installation.')
     iso_sha, python_sha = digest(iso), digest(python)
     if iso_sha != ISO_SHA or python_sha != PYTHON_SHA:
         raise ValueError('The local installation medium or embedded Python differs from the verified input.')
     root.mkdir(mode=0o700)  # Reject any existing directory, including old disk images.
-    record_installation(root, iso_sha, python_sha)
+    record_installation(root, iso_sha, python_sha, local=local)
     seed = root / 'seed'
     seed.mkdir()
     template = (HERE / 'unattend.xml').read_text()
@@ -72,7 +86,8 @@ def prepare(root, iso, python):
     shutil.copyfile(python, seed / 'python.zip')
     subprocess.run(['xorriso', '-as', 'mkisofs', '-quiet', '-J', '-R', '-V', 'IFWCORESEED',
                     '-o', root / 'seed.iso', seed], check=True)
-    subprocess.run(['qemu-img', 'create', '-f', 'qcow2', root / 'core.qcow2', '42G'], check=True)
+    if not local:
+        subprocess.run(['qemu-img', 'create', '-f', 'qcow2', root / 'core.qcow2', '42G'], check=True)
     shutil.copyfile(FIRMWARE / 'OVMF_VARS_4M.qcow2', root / 'uefi.qcow2')
     (root / 'jobs').mkdir()
 
@@ -87,13 +102,15 @@ def guest_slot_path():
     return slot
 
 
-def start(root, iso):
-    args = ['qemu-system-x86_64', '-name', 'ifw-core-worker', '-nodefaults', '-no-user-config',
+def arguments(iso, disk=None):
+    drive = (['-drive', 'if=none,id=core,format=qcow2,discard=unmap,detect-zeroes=unmap,file=core.qcow2']
+             if disk is None else [*disk.qemu_args, '-drive', 'if=none,id=core,discard=unmap,detect-zeroes=unmap,' + disk.drive])
+    return ['qemu-system-x86_64', '-name', 'ifw-core-worker', '-nodefaults', '-no-user-config',
             '-machine', 'q35,accel=kvm', '-cpu', 'host,hv-relaxed=on,hv-vapic=on,hv-time=on',
             '-smp', str(VCPUS), '-m', f'{MEMORY_MIB}M', '-nic', 'none', '-display', 'none', '-device', 'VGA,vgamem_mb=16',
             '-drive', f'if=pflash,unit=0,format=qcow2,readonly=on,file={FIRMWARE}/OVMF_CODE_4M.qcow2',
             '-drive', 'if=pflash,unit=1,format=qcow2,file=uefi.qcow2',
-            '-drive', 'if=none,id=core,format=qcow2,discard=unmap,detect-zeroes=unmap,file=core.qcow2',
+            *drive,
             '-device', 'ide-hd,drive=core,bus=ide.0,bootindex=1',
             '-drive', f'if=none,id=install,format=raw,media=cdrom,readonly=on,file={iso}',
             '-device', 'ide-cd,drive=install,bus=ide.1,bootindex=2',
@@ -103,7 +120,11 @@ def start(root, iso):
             '-device', 'ide-cd,id=test-disc,drive=tests,bus=ide.3',
             '-qmp', 'unix:monitor.sock,server=on,wait=off', '-serial', 'file:serial.log',
             '-serial', 'unix:finish.sock,server=on,wait=off',
-            '-pidfile', 'qemu.pid', '-D', 'qemu.log', '-daemonize']
+            '-pidfile', 'qemu.pid', '-D', 'qemu.log']
+
+
+def start(root, iso):
+    args = [*arguments(iso), '-daemonize']
     guest_slot_path()
     soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
     maximum = 11 * GIB if soft == resource.RLIM_INFINITY else min(soft, 11 * GIB)
@@ -216,7 +237,7 @@ def request_guest_shutdown(root):
         return False
 
 
-def supervise(root, monitor, stop_requested, *, boot=True):
+def supervise(root, monitor, stop_requested, *, boot=True, disk=None, child=None):
     pidfile = root / 'qemu.pid'
     started = time.monotonic()
     stop_at = None
@@ -225,15 +246,18 @@ def supervise(root, monitor, stop_requested, *, boot=True):
     last_log = -30
     with (root / 'resources.jsonl').open('a') as log:
         while pidfile.exists():
+            if child is not None and encrypted()['exited'](child):
+                break
             elapsed = time.monotonic() - started
             free = available()
-            allocated = (root / 'core.qcow2').stat().st_blocks * 512
+            storage = encrypted()['sample'](disk).copy() if disk is not None else {}
+            allocated = storage.pop('allocatedBytes') if storage else (root / 'core.qcow2').stat().st_blocks * 512
             tmp_free = shutil.disk_usage(root).free
             if free < 4.25*GIB or tmp_free < 3*GIB or allocated > 9.5*GIB:
                 raise RuntimeError('Host resource reserve reached.')
             if elapsed - last_log >= 20:
                 log.write(json.dumps(dict(seconds=round(elapsed), availableHostBytes=free,
-                                         allocatedDiskBytes=allocated, freeTmpfsBytes=tmp_free)) + '\n')
+                                         allocatedDiskBytes=allocated, freeTmpfsBytes=tmp_free, **storage)) + '\n')
                 log.flush()
                 last_log = elapsed
                 if not (root / 'guest-ready').exists():
@@ -280,10 +304,12 @@ def main():
     parser.add_argument('scratch', type=Path)
     parser.add_argument('windows_iso', type=Path)
     parser.add_argument('python_zip', type=Path)
+    parser.add_argument('--storage', choices=['tmpfs', 'encrypted-local'], default='tmpfs')
     args = parser.parse_args()
     os.umask(0o077)
     iso = args.windows_iso.resolve(strict=True)
-    prepare(args.scratch, iso, args.python_zip.resolve(strict=True))
+    local = args.storage == 'encrypted-local'
+    prepare(args.scratch, iso, args.python_zip.resolve(strict=True), local=local)
     stopping = False
 
     def request_stop(_signum, _frame):
@@ -292,6 +318,10 @@ def main():
 
     signal.signal(signal.SIGTERM, request_stop)
     signal.signal(signal.SIGINT, request_stop)
+    if local:
+        guest_slot_path()
+        encrypted()['run'](args.scratch, iso, arguments, Monitor, supervise, available, lambda: stopping)
+        return
     try:
         start(args.scratch, iso)
         with ExitStack() as stack:
