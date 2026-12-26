@@ -60,6 +60,10 @@ findings still block CodeQL. The draft PR description is stale.
 Both [ext4 power loss trials](rust/acceptance.md#ext4-power-loss-at-239ac522)
 passed across six boots and four interruptions, including one lost
 upload response. Both final inventories reported two unchanged files.
+The [divergent profile checks](rust/acceptance.md#divergent-linux-histories-at-239ac522)
+also passed four interrupted saves and four writable returns. Signed
+.NET readback matched the selected history after the retired photo
+was set aside.
 
 The [signed snapshots and successor checks](rust/acceptance.md#linux-import-and-profile-checks-at-239ac522)
 passed with the extracted worker. The HTTP comparison covered 704 cases

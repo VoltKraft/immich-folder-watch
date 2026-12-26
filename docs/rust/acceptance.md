@@ -296,6 +296,31 @@ SHA-256 `8f39beaa209d3b63d37cca161b13b48b1b6cc27ec56224a622296fe815b5fe7e`
 and the verification had SHA-256
 `06418e2941a8023d04d9da00cebcedbdeb50bef35e6b5b5db69dbfced322bbe7`.
 
+## Divergent Linux histories at 239ac522
+
+The [writable comparison](../../tools/rust-qa/prototype/shipping-handover/changed-donor.md#writable-restart-and-net-export-after-a-change-of-donor)
+ran four interrupted saves and four writable returns. Both groups
+covered YAML and WAL changes on either side of the save boundary.
+The packaged worker and signed .NET upload client had independently
+assigned different files to row 5 in their own copies. In every case
+the worker rejected stale approval, refused the retired watcher and
+preserved the old mapping and backups. The selected profile followed
+the new donor.
+
+The writable checks moved the retired copy's original out of the
+watched folder first. This manual reconciliation matters when the
+new history has no mapping for that photo. The worker preserved the
+selected row 5, uploaded one arrival into row 6 and found two unchanged
+photos after restart. The export matched all four tables and row IDs.
+The signed .NET 3.0.4 Core on runtime 10.0.12 read both mappings,
+the repair list, settings and clock. This comparison ended at readback.
+Keep the installed desktop and watcher observations separate.
+
+Both reports reproduced twice. Save verification SHA-256
+`4e8ac4008d6ad71b39317b47b0af51b606a5362477061cc11829c28effcce4eb`.
+Writable return verification SHA-256
+`26914fe4ff3e066582b2d51cc31d7f8caee90e931d9d875730e473a4470a948d`.
+
 ## Linux writable handovers at 239ac522
 
 The additional [return after deletion and repair](../../tools/rust-qa/prototype/shipping-handover/README.md#writable-return-with-an-exhausted-inotify-quota)
@@ -693,6 +718,17 @@ These counters cannot identify the other threads, assign the gaps
 to rendering or convert cycles to elapsed time. The 53 selected
 Rust scan Open responses spent 52.9% of their time between polls.
 Keep both ordinary budget failures open.
+
+Each of the four paired measurements recorded a successful DXGI
+Present ending inside four of the 24 Rust idle Close intervals.
+In this diagnostic, the two over-limit responses included a Present
+ending 1.8053 and 3.1758 ms after the request. The next visibility
+polls started at 27.9759 and 34.0223 ms. In the first ordinary run,
+both slow requests came just after a Present. Neither over-limit
+idle Close in the preceding diagnostic contained a Present.
+The [event reader](../../tools/rust-qa/windows-performance/present.cpp)
+observes the end of the call. The overlap alone cannot attribute the
+delay to the software renderer. Retain the existing limits.
 
 | Private result | SHA-256 |
 | --- | --- |
