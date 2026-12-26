@@ -40,13 +40,42 @@ targets meet the build requirement. No ARM64 runtime result is claimed.
 | RI-AC03 and RI-AC04 | [Linux worker recovery](#linux-worker-recovery-at-239ac522), [writable handovers](#linux-writable-handovers-at-239ac522), [WPF return](#installed-wpf-profile-at-239ac522) and [Windows recovery after space exhaustion and power loss](#windows-recovery-at-239ac522). | Resolve [different Unicode rules during migration](#unicode-migration-at-239ac522). Complete the native storage and boundary comparisons. |
 | RI-AC05 and RI-AC06 | [119 GNOME cases](#gnome-desktop-at-239ac522), [Fedora login, logout](#fedora-login-and-logout), [menu refresh](#fedora-menu), [eleven Xwayland limits](#installed-linux-performance-at-239ac522), [Windows contrast](#windows-console-handover-at-239ac522), [22 Windows trials](#windows-desktop-at-239ac522) and [composition and scaling](#additional-windows-checks-at-239ac522). | [Windows idle and scan transitions failed in separate trials](#windows-performance-at-239ac522). Retain the [host menu timeouts](#gnome-menu-and-shutdown-at-239ac522). Check the remaining session coverage. |
 | RI-AC07 | Passed. Job Notebook ran on [GNOME](#gnome-desktop-at-239ac522) and [Windows x64](#windows-job-notebook-at-239ac522) alongside the ordinary product. The [crate boundary review](#desktop-reuse-at-239ac522) passed. | Repeat if the selected desktop or shared crates change. |
-| RI-AC08 | [Windows x64 replay](#windows-x64-offline-build-at-239ac522), [Linux x64 replay](candidate-artifacts.md#linux-x64-at-239ac522), [Windows upgrade pair](#installed-windows-pair-at-239ac522), separate WPF rollback, [signed Flatpak rollback](#ordinary-flatpak-update-at-239ac522) and [Linux writable return](#linux-writable-handovers-at-239ac522) passed. | Complete the remaining Windows transitions and distinguish installed maintenance from portable worker tests. |
+| RI-AC08 | Passed for these four private packages. The [package and rollback review](#package-and-rollback-review-at-239ac522) matched both portable workers to the installed files and checked the two returns to the shipping application. | Repeat on replacement packages. The [Unicode migration issue](#unicode-migration-at-239ac522) remains open under RI-AC03. |
 | RI-AC09 | [Four portable inventories](candidate-artifacts.md#four-package-comparisons-at-239ac522), [installer supplements](msi-rust-supplement-239ac522.md) and [three writer caches](windows-tooling-review.md#writer-inputs-at-239ac522). | Complete source, notice, access and distribution checks. Preserve earlier operator obligations separately. |
 | RI-AC10 | Independent packaging review checked the two installer layouts, workflow guards and source directions. The three added import suites passed locally at `b98da4a5` with the two writer suites (40 tests) and 43 workflow checks. [Hosted checks at f4ddaad9](#hosted-checks-at-f4ddaad9) finished. | Keep [both proxy findings](#linux-digest-proxy-findings) open. Complete independent migration and integration reviews and reconcile the draft PR. |
 
 The Windows import used real package bytes inside locally constructed
 ZIPs with synthetic service metadata. No hosted package import or
 distribution is recorded for this revision.
+
+### Package and rollback review at 239ac522
+
+The [rollback requirement](../rust-rewrite-plan.md) covers the latest
+state after upload, download, recoverable deletion and timestamp repair.
+On each x64 platform the portable Rust worker performed all four actions.
+The installed 3.0.4 application then opened the transferred state twice
+and retained all three final mappings. No earlier database was used to
+undo remote operations. Separate installed trials exercised maintenance.
+
+| Target | Reconstruction and installed maintenance | Return to the shipping application |
+| --- | --- | --- |
+| Linux x64 | [Offline Flatpak builds](candidate-artifacts.md#linux-x64-at-239ac522), [installed sessions](#gnome-desktop-at-239ac522), [live repair and removal](#fedora-menu) and [signed rollback](#ordinary-flatpak-update-at-239ac522) | The [writable checkpoint](#linux-writable-handovers-at-239ac522) and both signed transitions used the same worker. The separate test accounts checked identity within each phase. |
+| Windows x64 | [Offline MSI replay](#windows-x64-offline-build-at-239ac522), [clean installation](#clean-installation-of-022862), [upgrade and repair](#installed-windows-pair-at-239ac522) and [restart](#restart-after-the-direct-upgrade) | The [WPF return](#windows-console-handover-at-239ac522) matched the cabinet, installed upgrade and repaired worker. The [3.0.5 rollback rehearsal](#installed-wpf-profile-at-239ac522) used a separate MSI. |
+
+Two independent reviews compared the original receipts. The Windows
+reader at `95127b04` rechecked the embedded checkpoint, including the
+SQLite rows and NTFS times. The failed contrast observation in the same
+group remains separate. These checks cover the tested state transitions.
+Neither platform ran all four initial actions inside one installed Rust
+session. Both experimental ARM64 targets met the build requirement only.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Linux worker | `4419754fb84da0a57df5c51d480bb0e993c600040a8c773e052da315a49fa5d4` |
+| Signed direct transition | `0d3ee733f8d091a658011bd602ad049a5b95b85a8230fbe93aa03845cc319262` |
+| Signed installed transition | `325d3d0ef1115dce480a1fd7eae210f26e6e9b77d5440bd6cd104a3ad59403b3` |
+| Windows worker | `386142b29966f40da79ead825a757a2bc61d2c302dca7c49556ebcc9f4e6f230` |
+| Windows receipt comparison | `cbe08b62e63f7f9bd2ec2a8fd620bdb788c1b374f2a3374662ea164380645577` |
 
 ### Parity review at 239ac522
 
@@ -345,6 +374,42 @@ intact and effective filters must be checked before transfer.
 | Linux worker selection | `67e433fa95c4bb7b86d0d8db18300dfc9b0caec031fb0f27bcc72c21ce007b04` |
 | Signed .NET comparisons | `31a40ac3ed0303ddc57b1688ac4c08c45155154c8fa9dbf6478b79abafaaf8b3` |
 | Rust import and identity comparison | `2de083949489fc7649ac025cc65e8c5a63893b1221ca33dd882912bd9ea297eb` |
+
+### Effective filter comparison at 239ac522
+
+Two enumerations of all 1,112,064 Unicode scalars found the same 66
+ordered pairs for which single-character extension matching differs
+between the three tables. The Rust probe used the original filter and
+the local compiler outputs. A separate reader reconstructed the pairs
+from the lowercase and ordinal tables. Each case kept its result after
+a save and reload with the same rules.
+
+The signed 3.0.4 loader and filter on Linux agreed with the respective
+Rust table in all 337 cases with host ICU and all 337 in managed
+invariant mode. Both runs reproduced byte for byte. This comparison
+tested filter calls without sending media. It did not determine the
+source environment of any imported profile.
+
+| Synthetic case | Cases | Different selection across the three profiles |
+| --- | ---: | ---: |
+| One extension, other spelling on disk | 66 | 66 |
+| Both extensions listed | 66 | 0 |
+| Both filenames excluded | 66 | 6 |
+| Both directories excluded | 66 | 6 |
+| One filename excluded | 66 | 0 |
+| Inherited extension controls | 7 | 0 |
+
+In 33 of the 66 single-extension cases the normalized lists were
+identical across all three profiles. A comparison of those lists alone
+would miss the differing file selections. In all 66 two-extension
+cases the lists differed and the selected sample still matched.
+The counts describe the chosen examples only. They do not measure
+how often a migration encounters these characters.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Rust filter comparison | `93516eefd8dd1a1c8c68512cb256892bea3dd253000ca46d56a4649f219ac113` |
+| Both .NET modes, each repetition | `9749cbcfa0793726fba490519891030ea059c007d06bcbe8b6a87ee436ad3011` |
 
 ## Divergent Linux histories at 239ac522
 

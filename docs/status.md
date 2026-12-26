@@ -18,11 +18,18 @@ remain open by decision. The formal release gate remains open.
 The [parity review](rust/acceptance.md#parity-review-at-239ac522)
 maps the current observations to PAR-01 through PAR-10.
 
+The [package and rollback review](rust/acceptance.md#package-and-rollback-review-at-239ac522)
+passed RI-AC08 for the four private packages. The two installed 3.0.4
+applications retained state after all four actions by the matching
+portable workers. Installed maintenance ran separately.
+
 The [Unicode migration comparison](rust/acceptance.md#unicode-migration-at-239ac522)
 found different filter decisions on rare case pairs. The current
 worker may omit a file selected by the signed .NET filter. An
 unconditional table switch can discard a filename exclusion. Preserve
 the source profile and resolve ambiguous imports before acceptance.
+The [337 filter cases](rust/acceptance.md#effective-filter-comparison-at-239ac522)
+include 33 different selections despite identical normalized lists.
 
 The [guide correction](rust/candidate-artifacts.md#guide-correction-for-239ac522)
 covers the WiX instruction and two relative report links in all
