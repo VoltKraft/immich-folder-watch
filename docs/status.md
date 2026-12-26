@@ -10,6 +10,8 @@ All five Rust writer tests, Clippy and 817 MSI tests passed.
 Keep the [earlier WPF failure](rust/acceptance.md#installed-wpf-profile-at-ac066754)
 separate from the corrected pair.
 
+The [independent inventory replay](rust/candidate-artifacts.md#independent-spdx-and-compiler-replay)
+matched all eight compiler records and validated eight SPDX documents.
 Continue the x64 checks and independent reviews. The
 [two Linux proxy findings](rust/acceptance.md#linux-digest-proxy-findings)
 remain open by decision. The formal release gate remains open.

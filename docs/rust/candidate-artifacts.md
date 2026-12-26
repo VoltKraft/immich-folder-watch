@@ -156,6 +156,29 @@ distribution approvals.
 | Combined comparison | `bb763ca5d499550559d5a64e6288ec397f7a499eaa363654ef7c6fb2a65b48b6` |
 | Source comparison | `74bdeea60c184dcbc4079e130dc65a844b9d4152a9b0744a85bae4f9fd7781b4` |
 
+### Independent SPDX and compiler replay
+
+The private replay compared all eight editor and worker compiler
+records with the archived [Cargo inventory](../../tools/rust-qa/prototype/offline/cargo-inventory.md)
+at `1e7ddbf0`. It covered 1,580 compilation units and 1,200 Cargo
+packages counted once per target. The two Linux targets account for
+343 and 342 packages and the two Windows targets for 258 and 257
+(x64 first). No unit selected the inspection feature. Each editor
+included eframe and each worker excluded it.
+
+The original policy results covered licenses, bans and sources.
+The comparison retained all 39 warnings for 14 names and checked
+216 immediate parents with 220 requirements against the archived
+metadata. This was a replay. Advisory coverage remains separate.
+
+The four original portable SPDX documents, both original installer
+documents extracted from their companions and both separate supplements
+passed the pinned SPDX 2.3.1 schema with format checking and the
+spdx-tools 0.8.3 document validator. The eight validations returned
+zero messages. File-level conclusions and distribution remain open.
+Two executions produced the same private report, SHA-256
+`ae2d195d95a3737901236294ffbbe74aac33de2c2493298a923caa8b2394856f`.
+
 ## Experimental Linux ARM64 at ac066754
 
 The private build completed on December 26. The older Ubuntu
