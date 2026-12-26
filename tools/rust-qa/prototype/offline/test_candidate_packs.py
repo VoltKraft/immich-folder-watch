@@ -201,6 +201,39 @@ class CandidatePacks(unittest.TestCase):
                 receipt.main()
             self.assertEqual(output.getvalue(), '')
 
+    def test_rust_workflow_authenticates_both_msi_stages_before_the_mixed_kit(self):
+        args, _, report = self.command()
+        workflow = (Path(__file__).resolve().parents[4] / '.github/workflows/rust-candidate-windows.yaml').read_bytes()
+        row = dict(run=2, executableSha256=project.digest(b'notebook'), compilerSha256='a'*64)
+        installers = {arch: {'portableSha256': arch} for arch in ('x64', 'arm64')}
+        linux = self.linux_workflow.read_bytes()
+
+        def verify_kit(directory, records, data):
+            self.assertEqual(data['installers']['x64']['portableSha256'], 'x64')
+            for arch, info in data['installers'].items():
+                self.assertEqual(info['payloadSha256'], records['windows-payload-' + arch]['sha256'])
+            return {'checked': True}
+
+        with patch.object(receipt, 'workflow', side_effect=lambda *a, **k: linux if k.get('linux') else workflow), \
+                patch('notebook_receipt.check', return_value={'linux': row}), \
+                patch('candidate_msi_source.check', side_effect=AssertionError('unexpected WiX reader')), \
+                patch('candidate_binaries.check', return_value={}), patch('candidate_binaries.check_kit', return_value={}), \
+                patch('candidate_rust_msi.check', side_effect=[ValueError('bad Rust MSI'), installers]) as check, \
+                patch('candidate_windows_kit.check', side_effect=verify_kit) as kit, \
+                patch.object(sys, 'stdout', io.StringIO()) as output:
+            with patch.object(sys, 'argv', args), self.assertRaisesRegex(ValueError, 'bad Rust MSI'):
+                receipt.main()
+            self.assertEqual(output.getvalue(), '')
+            kit.assert_not_called()
+            with patch.object(sys, 'argv', args + ['--project-report', str(report)]):
+                receipt.main()
+            self.assertEqual(check.call_count, 2)
+            kit.assert_called_once()
+            self.assertEqual(json.loads(report.read_bytes())['windowsKitContents'], {'checked': True})
+            workflow += b'\ncandidate_msi_source.py stage\n'
+            with patch.object(sys, 'argv', args), self.assertRaisesRegex(ValueError, 'Conflicting Windows'):
+                receipt.main()
+
     def test_source_checks_are_required_before_printing_even_without_project_report(self):
         args, _, _ = self.command()
         for marker, module in [(b'candidate_linux_source.py stage', 'candidate_linux_source'),

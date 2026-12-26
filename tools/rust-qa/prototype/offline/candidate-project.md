@@ -5,7 +5,17 @@ and Windows runs has 23 downloads. For Windows obtain the original
 `windows-project-sources-<sha>` ZIP and check its byte count and SHA-256
 against the authenticated listing and a separately trusted candidate
 manifest. Record run ID, attempt, recipient access, creation and expiry.
-Use the offline import in docs/rust/candidate-project-receipts.md.
+Use the listing and manifest procedure in docs/rust/candidate-project-receipts.md.
+For a Rust MSI use a trusted Linux x64 observer with the matching
+writer and reader sources, full product history, Python 3.13 or later,
+`msiinfo` and `7z`. The current `candidate_receipt.py` compares the
+linked and final MSIs for both targets, reads the embedded action and
+cabinet, checks the portable inputs and regenerates the companions.
+The project report records the inner portable ZIP and the outer
+payload separately. This import reads the writer digest from the
+authenticated build record. Rebuild the writer separately for the
+offline comparison. No Windows program runs during import.
+
 With the trusted observer checkout, authenticated receipt, original
 ZIP and a fresh destination use the following command.
 
@@ -17,13 +27,14 @@ python3 -IB tools/rust-qa/prototype/offline/candidate_project.py restore \
 Expect six regular files after a successful check. Keep the
 ZIP itself outside. Obtain the full trusted product commit separately.
 
-For the separate x64 MSI comparison, the observer can restore the six
-files from this ZIP and an independently authenticated full Windows
-listing before the local build. Use the restore and verify commands in
-"Check the retrieved installer sources" in docs/rust/candidate-project-receipts.md.
-Preserve the original listing and ZIP. The 486 inputs below omit the
-separate windows-rs source selection, edited WiX texts and build tools.
-Check those alongside the installer record before assessing delivery.
+For the Linux-built Rust MSI follow tools/rust-qa/prototype/msi/linux/README.md.
+Keep the original listing, ZIP and matching full checkout. The single
+commit in the pack cannot supply the private MSI version. The 486
+regular inputs below omit the separate windows-rs source selection,
+Rust toolchain and target archives, LLVM-MinGW and the locked crates
+for tools/rust-msi. Obtain and verify those separately. Use the
+matching product revision for the build and the approved observer
+revision for the independent offline x64 replay.
 
 ## Separate public availability test
 
@@ -127,7 +138,12 @@ used twelve modified archives and retained the six fixtures.
 
 ## Separate Windows Notebook notices
 
-For a standalone Windows candidate use a separate restored tree with
+The LLVM-MinGW Job Notebook uses the notice archive from the same
+revision's Windows x64 portable ZIP. Compare both copies and the
+separate NOTEBOOK-NOTICE.txt and compiler record. Follow "Repeat the
+Windows compiler check" in tools/rust-qa/desktop-consumer/README.md.
+
+For historical MSVC Notebook downloads use a separate restored tree with
 the same authenticated downloads. Remain offline. Install the pinned
 Linux Rust tools as described in docs/rust/notebook-downloads.md and
 run from the project root in a disposable guest. The command creates
@@ -156,7 +172,13 @@ Microsoft license texts. Rebuild the three GNU LLVM archives in a
 second offline guest without the upstream binary libraries. Review the
 host and downstream grants separately.
 
-## Separate WiX source trial
+## Historical WiX source trial
+
+Only for earlier WiX-built installers, restore the six files from the
+project ZIP and an independently authenticated full Windows listing.
+Follow "Check the retrieved installer sources" in
+docs/rust/candidate-project-receipts.md. The acquisition plan omits
+the edited WiX texts and build tools.
 
 For the private 179-file SDK comparison see docs/rust/wix-candidate-rebuild.md
 in the restored tree. Use the same revision, a fresh guest and the public
@@ -184,15 +206,20 @@ materials and notices before allowing any program downloads. The reduced
 inputs still include import libraries and object code. Review those
 separately. Do not redistribute an acquisition cache as a source offer.
 
-Use tools/rust-qa/prototype/msi/README.md in the restored tree for
-current build stages. For the offline x64 application build follow
-docs/rust/windows-project-recovery.md in the same project tree.
-Compare against your actual revision and authenticated producer records.
-Obtain the first-parent build number separately
-from verified full history. In a one-commit observer supply that number
+For current builds keep the mixed x64 source kit, both original compiler
+ZIPs, original receipts, matching payload and installer downloads.
+Compare against the selected revision and authenticated producer records.
+Follow tools/rust-qa/prototype/msi/linux/README.md for the clean build
+and offline checks. Preserve the fresh compiler records separately.
+
+## Historical WiX reconstruction
+
+For earlier installers follow docs/rust/windows-project-recovery.md.
+Obtain the first-parent build number from verified full history.
+In a one-commit observer supply that number
 to recipient_installer.py with --first-parent-count for the limited
 x64 comparison. Authenticate it independently of both ZIPs. The full
-import still needs the history. For a new private x64 MSI use the observer's
+import still needs the history. For a private WiX MSI use the observer's
 authenticated projects.json or the separate installer-inputs.json
 with --local-inputs and tools/rust-qa/prototype/msi/recipient_candidate.py
 in a fresh one-commit checkout. See docs/rust/candidate-project-receipts.md

@@ -83,6 +83,11 @@ class WindowsKit(unittest.TestCase):
         self.write('windows-payload-x64', {'windows-package.json': encoded(self.receipt)})
         return kit.check(self.home, self.records, self.report)
 
+    def test_kit_cannot_supply_its_own_missing_installer_check(self):
+        del self.report['installers']
+        with self.assertRaisesRegex(ValueError, 'Verify both Windows installer downloads'):
+            self.check()
+
     def test_self_consistent_repacking_cannot_substitute_any_input_or_reference(self):
         self.assertEqual(self.check()['files'], len(self.parts) + 1)
         for name in self.parts:

@@ -57,7 +57,9 @@ The [program](msi-rust-programs-239ac522.md) and
 targets. The independent replay matched all four reports for
 cabinet contents, references, prior terms and callers. Its private
 manifest is `c8f62576d5540702e6e2c83db8fa7f5bd99aa88560928abe21bb09995a2579dc`.
-The original SPDX records remain unchanged.
+The [separate SPDX supplements](msi-rust-supplement-239ac522.md)
+passed schema and document validation on both targets. The original
+SPDX records remain unchanged.
 
 ## Corrected databases at 239ac522
 

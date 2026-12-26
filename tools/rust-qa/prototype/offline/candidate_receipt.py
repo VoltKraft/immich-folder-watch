@@ -204,9 +204,16 @@ def main():
                     or notebooks['linux']['executableSha256'] != linux['sha256']['job-notebook']):
                 raise ValueError('Different Linux Notebook download')
             linux['sha256']['consumer-compiler.json'] = notebooks['linux']['compilerSha256']
-        if b'candidate_msi_source.py stage' in definition:
-            import candidate_msi_source
-            report['installers'] = candidate_msi_source.check(args.archives, records, args.revision)
+        rust_msi = b'prototype/msi/linux.py ' in definition
+        wix_msi = b'candidate_msi_source.py stage' in definition
+        if rust_msi and wix_msi:
+            raise ValueError('Conflicting Windows installer recipes')
+        if rust_msi or wix_msi:
+            if rust_msi:
+                import candidate_rust_msi as installers
+            else:
+                import candidate_msi_source as installers
+            report['installers'] = installers.check(args.archives, records, args.revision)
             for arch, entry in report['installers'].items():
                 entry['payloadSha256'] = records['windows-payload-' + arch]['sha256']
         if b'candidate_binaries.py applications' in definition:

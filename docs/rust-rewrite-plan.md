@@ -384,10 +384,17 @@ journald and file log semantics and default target selection.
 
 | Build/test lane | Rust target | Package and platform checks |
 | --- | --- | --- |
-| Windows x64 | `x86_64-pc-windows-msvc` | x64 MSI and native checks on the local Windows x64 VM |
-| Windows ARM64 (experimental) | `aarch64-pc-windows-msvc` | Successful ARM64 MSI build only |
+| Windows x64 | `x86_64-pc-windows-gnullvm` | x64 MSI and native checks on the local Windows x64 VM |
+| Windows ARM64 (experimental) | `aarch64-pc-windows-gnullvm` | Successful ARM64 MSI build only |
 | Linux x64 | `x86_64-unknown-linux-gnu` | x86_64 Flatpak and native checks on Linux x64, starting with GNOME |
 | Linux ARM64 (experimental) | `aarch64-unknown-linux-gnu` | Successful aarch64 Flatpak build only |
+
+Build the Windows editor and worker with LLVM-MinGW on Linux. The
+[Rust MSI and CAB build](../tools/rust-qa/prototype/msi/linux/README.md)
+uses the corresponding `pc-windows-msvc` ABI for the separate Rust
+starter, guard and event message resource. The Linux host links these
+helpers with Rust's bundled linker and generated import libraries.
+Keep historical Visual Studio and WiX replays separate.
 
 The [release matrix](project.md#rust-release-targets) applies across all stages.
 Keep real x64 desktop and VM checks for Wayland/X11, GNOME/KDE, Windows

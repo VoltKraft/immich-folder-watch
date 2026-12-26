@@ -1,17 +1,20 @@
 # Project Status
 
-## Windows offline reconstruction at 239ac522
+## Offline reconstruction at 239ac522
 
 The [x64 replay](rust/acceptance.md#windows-x64-offline-build-at-239ac522)
 reproduced both programs, the MSI and companion. The portable ZIP
-matched using the original compiler receipts and notices. Recheck
-native x64 results and the Linux reconstruction separately.
+matched using the original compiler receipts and notices. Both
+[installer supplements](rust/msi-rust-supplement-239ac522.md) passed
+document validation. The [Linux x64 replay](rust/candidate-artifacts.md#linux-x64-at-239ac522)
+matched the package outputs, both relinks and the import comparisons.
+Native acceptance remains open.
 
 ## Three packages at 239ac522
 
 Both [Windows installers](rust/acceptance.md#corrected-databases-at-239ac522)
 passed independent readback. The [Linux x64 bundle](rust/candidate-artifacts.md#linux-x64-at-239ac522)
-passed its first build and audit. Experimental Linux ARM64, x64 replay,
+passed its first build and audit. Experimental Linux ARM64,
 native testing and final package decisions remain open. The
 [two proxy findings](rust/acceptance.md#linux-digest-proxy-findings)
 remain open by decision.

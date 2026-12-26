@@ -100,6 +100,7 @@ def check(directory, records, report):
     """Run after the four packs, shared dependency plan, installed payloads and compiler ZIPs agree."""
     revision = report['revision']
     hashes = report['windowsKit']
+    require('x64' in report.get('installers', {}), 'Verify both Windows installer downloads before the source kit')
     archives = dict(package=report['installers']['x64']['portableSha256'],
                     desktop=hashes['desktop.zip'], worker=hashes['worker.zip'])
     expected = dict(VENDORS)

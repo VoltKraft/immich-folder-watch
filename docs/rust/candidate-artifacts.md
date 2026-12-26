@@ -18,12 +18,28 @@ The hosted downloads below are historical.
 
 ## Linux x64 at 239ac522
 
-The private manifest matched all 20 files. The first bundle passed
-its build audit. Use the original binaries and test consumer together
-for GNOME and the distribution checks.
+Two private offline builds on December 26 used separate one-commit
+checkouts of `239ac522b75e520faef213caf4c8eb60f67006d4` from the same
+[project pack](../../tools/rust-qa/prototype/offline/candidate-project.md)
+and 486 verified source inputs. The reconstructed pack matched the
+original. Both runs produced identical portable archives, Flatpaks and
+audit reports. All 12 comparison entries and 15 combined profile outputs
+matched byte for byte. Both groups include the inventory. All 20 native
+test manifest entries passed verification, including the extracted
+editor, worker and compiler record.
+
+The separate Plasma XML edit reached the relinked editor and Job
+Notebook with 290 and 286 matching compiler units respectively. Neither
+modified image ran. A separate check against `windows-rs` at `db06b51c`
+matched both MSVC import libraries and both license files. Only the
+supplemental summary gained the `microsoftImports` record. Keep these
+comparisons separate from the installed GNOME tests, which use the
+original binaries.
 
 | Private input or output | SHA-256 |
 | --- | --- |
+| Project pack | `add62f5e41fe995ff20b44c7e1e8a8ddc0b07a09cdfd001298da1b197a8072dc` |
+| Source TAR | `bd05c9b9f8aaf95576fc3deca72cd9af89f0216c3c742c225a97bfa39d92de4a` |
 | Native test manifest | `296db1aace4d4b5e160f5c255b7a689cc7ec9ab2edd3db9e0e45093e2384c0af` |
 | Portable TAR | `4568d3db1499fa158cc40fa754a79b794909a539683853a0215f12acd31eeab7` |
 | Editor | `10afbfd3031a8b9d2ded6992a765ce20f287a6bb047622f783bebd690da7181c` |
@@ -31,6 +47,10 @@ for GNOME and the distribution checks.
 | Flatpak | `217532269f1acd85da573096998321f55778cedea2c7c99e479ca17eb2757eea` |
 | Flatpak receipt | `4c0d17fd05ff5f035cebbda1bffbf0889cd31955a4ae0f5516ccb46751562380` |
 | OSTree commit | `b0b0ac23d62b9c16768345584766b5e80b8da477a36c998a8c0b09b9487f8f4c` |
+| Build audit | `ccf5c25e28804420478f1d419c05562680fab12fe9cc8f9d8b603d6c3380f4a0` |
+| Offline comparison | `c43b6356bb876c6efbfc90a57972900d5f693b8deace356615cbce5d4e6c2c3d` |
+| Relink report | `aad1961a9e581f03af5df020dbd8c913f7d14bbf859aec9388460fd63c36e8c5` |
+| Supplemental import check | `c46d9d22322b96a897facdcb925ba6257e6640f55d58ed0ad0aa9fcdcd2e48af` |
 
 ## Experimental Linux ARM64 at ac066754
 
