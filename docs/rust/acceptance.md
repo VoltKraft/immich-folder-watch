@@ -27,6 +27,65 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## GNOME menu and shutdown at 239ac522
+
+The [shutdown trial](../../tools/rust-qa/prototype/README.md#sqlite-files-at-watcher-shutdown)
+used the verified portable Linux x64 pair. Restart was refused with
+both SQLite companions displaced. One watcher started and stopped.
+The fresh scan after restoration reported one unchanged item. There
+was one upload.
+
+The first installed menu trial failed on GNOME Shell 51.2. The
+isolated host recorded both sessions, repair and one transfer.
+Flatpak returned success for removal and listed no installed app.
+After 20 seconds the same Shell still showed the desktop entry and
+mapped icon with no windows. The initial watch probe succeeded.
+The trial stopped before checking the exported file and retained
+profile. Its cause is open. Keep the failed run separate from a
+repeat and the [Fedora guest](../../tools/rust-qa/prototype/flatpak/menu-guest/README.md#private-x64-packages).
+
+| Private result | SHA-256 |
+| --- | --- |
+| Shutdown verification | `44bfe6d3c9e4d812c79db5f11b503b6feee49e513e284a1e5665594acdb50c61` |
+| Menu inputs | `ad0e1ba100b2184bbf78953d86345ccfd6ddadd39d0fac10fad0b82fba03ebf5` |
+| First menu result | `3744805526bfa672a9d2da325600b28653171cabba8aa6e15d17af95fbc97e65` |
+| Last grid | `6a7cca9c5b524732ff98771b3a87b8237512f017589b0339bb42eb338d47bc6a` |
+
+The menu, login and logout-during-upload guest preflights passed.
+All 93 reader tests passed with the six historical archives. The
+three private preparation records below precede guest execution.
+
+| Guest preflight | SHA-256 |
+| --- | --- |
+| Menu | `8912cd2597ee4dcb8b58a4a85226607c3c323d5e0affe4b3bb53a6ace633a26f` |
+| Login | `d8d6f8bf04bd9d25e75f55ca89d07b2f37709281637d7c5d7e0b2a61ac6acd5d` |
+| Logout during upload | `6a98a6f80c885f840e483889840b831463e1da21b43d9888a85e5b47104aa97f` |
+
+## Installed Windows pair at 239ac522
+
+On December 26 the disconnected local Server 2025 x64 VM (3,072 MiB)
+used observer `95127b04` with the original 0.2.2858 predecessor and
+the [0.2.2862 installer](candidate-artifacts.md#windows-x64-at-239ac522).
+Before installing either product, Windows Installer generated a 928-byte
+[advertisement script](../../tools/rust-qa/windows-local/desktop-connection/README.md#verify-the-advertisement-without-assigning-the-product)
+from 0.2.2862. Reading it returned the expected product name, code,
+language 1033, package name and version 133934. The script was not applied.
+
+Installation, repair, upgrade, repair after upgrade and removal
+returned zero. The editor and worker each blocked the upgrade while
+running (1603). The verifier matched all twelve cabinet files in
+each package and three synthetic upload digests. The guest acknowledged
+shutdown. The supervisor removed its encrypted disk and scratch space
+and destroyed the key. Test migration from the WPF profile separately.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Advertisement script | `3433d9e664746543a088188dba2356b442ea6301fde9b68b4fc77d15823c502c` |
+| Install stage | `c8537a6ed4efbfdeeac4c456736a3b51df3804ef6f726f23644794c68a0480a0` |
+| Guest record | `0f63944b5ecd386976b526f66aaa90f2a88353bdcf0fcad4c97fd2d855bb2fc5` |
+| Native result | `a5ee979b4857778a0dd75a2962dc0f09301934f3821b8f57f9910d9211c73c94` |
+| Verification | `316971a041e8e0df39bdb5728bfc9b559437f880d4caf76576f621120f858061` |
+
 ## Windows diagnostic build at 239ac522
 
 Two independent LLVM-MinGW builds produced the same diagnostic editor

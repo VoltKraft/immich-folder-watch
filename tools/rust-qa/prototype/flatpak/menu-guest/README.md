@@ -1,7 +1,8 @@
 # Live GNOME grid on an isolated Linux x64 boot
 
 Use this check when the [ordinary menu test](../README.md#open-the-installed-app-from-the-gnome-grid-and-repair-it)
-reports inotify error 28. The guest has its own kernel and inotify accounting.
+reports inotify error 28 or the running Shell retains the icon after removal.
+The guest has its own kernel and inotify accounting.
 The test uses the GNOME 51 headless Wayland compositor with software rendering.
 It exercises the exported AppIcon in the **same running Shell** before installation,
 across repair and after uninstall. Keep any host failure and fresh-Shell result.
@@ -240,12 +241,17 @@ python3 -IB "$qa/run.py" --fedora-cloud --medium "$medium" --media-sha256 "$medi
 
 ### Private x64 packages
 
-For [1e7ddbf0](../../../../../docs/rust/local-1e7ddbf0.md#gnome-tray-and-menu)
-use the command below. Verify all 15 drivers and the live menu inputs.
+For `239ac522` use the command below. Compare all 15 drivers with that
+revision. The live host input record has SHA-256
+`ad0e1ba100b2184bbf78953d86345ccfd6ddadd39d0fac10fad0b82fba03ebf5`.
+The first host trial registered its watch but timed out after uninstall.
+Keep that result separate from the guest and any later host trials.
+Keep the [1e7ddbf0 preflight](../../../../../docs/rust/local-1e7ddbf0.md#fedora-guest-preparation)
+with its own host record and application.
 The [089b679d preflight](../../../../../docs/rust/local-089b679d.md#gnome-tray-and-menu)
 used its own package and drivers.
 
-The host refreshed the application grid in the same GNOME Shell.
+At `1e7ddbf0` the host refreshed the grid in the same GNOME Shell.
 Keep the separate guest preflight distinct from a guest login.
 
 For the [04b07ae3 preflight](../../../../../docs/rust/local-04b07ae3.md#gnome-restart-and-fedora-menu-inputs)
@@ -304,7 +310,7 @@ number. Keep the same environment and arguments for the separate
 umask 077
 export IFW_MENU_PACKAGE_ROOT="${IFW_MENU_PACKAGE_ROOT:?}"
 qa=tools/rust-qa/prototype/flatpak/menu-guest
-revision=1e7ddbf0afe509286597cd4ccfcfa2b820c5948f
+revision=239ac522b75e520faef213caf4c8eb60f67006d4
 medium=media-09
 media_sha256=d7ce72b841b99d1ded35d637d93f712e226b29144499de0b8cea6a964796e0cc
 python3 -IB "$qa/run.py" --fedora-cloud --medium "$medium" --media-sha256 "$media_sha256" \

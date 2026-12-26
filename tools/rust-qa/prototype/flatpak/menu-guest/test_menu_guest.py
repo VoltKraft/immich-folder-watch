@@ -48,13 +48,14 @@ class LiveMenu(unittest.TestCase):
         for revision in (run.LOCAL_REVISION, run.RECOVERY_REVISION, run.MAPPING_REVISION, run.BUSY_REVISION,
                          run.INCOMPLETE_REVISION, run.BATCH_REVISION, run.PROFILE_REVISION,
                          run.WAL_REVISION, run.SEPARATION_REVISION, run.HANDOFF_REVISION,
-                         run.PUBLICATION_REVISION):
+                         run.PUBLICATION_REVISION, run.REGISTRATION_REVISION):
             with self.subTest(revision=revision):
                 self.check_private_package(revision)
 
     def check_private_package(self, revision):
         expected = (revision if revision in (run.WAL_REVISION, run.SEPARATION_REVISION,
-                                             run.HANDOFF_REVISION, run.PUBLICATION_REVISION)
+                                             run.HANDOFF_REVISION, run.PUBLICATION_REVISION,
+                                             run.REGISTRATION_REVISION)
                     else "0a77dce020dacd7389b5f6ec2570b6cfeb3e86ec")
         self.assertEqual(run.driver_revision(revision), expected)
         with tempfile.TemporaryDirectory() as work, patch.dict(os.environ, IFW_MENU_PACKAGE_ROOT=work):
@@ -558,6 +559,8 @@ class LiveMenu(unittest.TestCase):
             (run.BUSY_REVISION, media.PRIVATE_MEDIUM, "0"*64),
             (run.INCOMPLETE_REVISION, "media-07", run.LOCAL_MEDIA_SHA),
             (run.INCOMPLETE_REVISION, media.PRIVATE_MEDIUM, "0"*64),
+            (run.REGISTRATION_REVISION, media.PRIVATE_MEDIUM, run.LOCAL_MEDIA_SHA),
+            (run.REGISTRATION_REVISION, media.CURRENT_MEDIUM, run.LOCAL_MEDIA_SHA),
             (run.PUBLICATION_REVISION, media.PRIVATE_MEDIUM, run.LOCAL_MEDIA_SHA),
             (run.PUBLICATION_REVISION, media.CURRENT_MEDIUM, run.LOCAL_MEDIA_SHA),
             (run.HANDOFF_REVISION, media.PRIVATE_MEDIUM, run.LOCAL_MEDIA_SHA),

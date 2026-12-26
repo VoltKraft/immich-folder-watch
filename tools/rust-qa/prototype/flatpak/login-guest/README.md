@@ -117,7 +117,10 @@ unreviewed packages or a different runtime.
 
 ### Private x64 packages
 
-Use [1e7ddbf0](../../../../../docs/rust/local-1e7ddbf0.md#linux-x64-package) for the current checks.
+Use `239ac522` for the current checks. Match the private x64 application
+to OSTree commit `b0b0ac23d62b9c16768345584766b5e80b8da477a36c998a8c0b09b9487f8f4c`.
+The [1e7ddbf0 preflights](../../../../../docs/rust/local-1e7ddbf0.md#fedora-guest-preparation)
+used their own application and preparation directory.
 Keep [089b679d](../../../../../docs/rust/local-089b679d.md#linux-x64-package),
 [04b07ae3](../../../../../docs/rust/local-04b07ae3.md#linux-x64-package),
 [45924d7e](../../../../../docs/rust/local-45924d7e.md#fedora-login-inputs),
@@ -146,7 +149,7 @@ qa=tools/rust-qa/prototype/flatpak/login-guest
 rev=00ef48f4fca976135323ff8f360a69aab3244cb1
 original="artifacts/rust/prototype/$rev/local-1214/checks/login-guest-prepare-01"
 out="$IFW_LOGIN_PACKAGE_ROOT/checks/login-guest-prepare-01"
-candidate=1e7ddbf0afe509286597cd4ccfcfa2b820c5948f
+candidate=239ac522b75e520faef213caf4c8eb60f67006d4
 mkdir -m 700 "$out" "$out/bundles" &&
   cp --reflink=auto "$original/Fedora-Workstation-Live-45-1.4.x86_64.iso" \
     "$original/Fedora-Workstation-45-1.4-x86_64-CHECKSUM" "$out/" &&
@@ -160,7 +163,7 @@ env HOME="$out" TMPDIR="$out" python3 -IB "$qa/launch.py" --revision "$candidate
 
 Check the regenerated `runtime-receipt.json` against the pinned
 SHA-256 `4c749c8ccb76b941edf1a6ca440be45e0fa87eee83556b611a44b7bc12cedfbb`.
-Inspect `preflight-1e7ddbf0-01` and `preflight-logout-upload-1e7ddbf0-01`
+Inspect `preflight-239ac522-01` and `preflight-logout-upload-239ac522-01`
 for a fresh run. The earlier pair at `45924d7e` used attempt 02. Use the selected
 revision prefix for each earlier control.
 Both must have the same application, signed runtimes and original

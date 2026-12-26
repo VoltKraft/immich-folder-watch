@@ -1,5 +1,20 @@
 # Project Status
 
+## GNOME menu at 239ac522
+
+The [tray shutdown check](rust/acceptance.md#gnome-menu-and-shutdown-at-239ac522)
+passed. The first menu run left the icon visible in the same Shell
+after Flatpak removal. Repeat independently and check the isolated
+Fedora guest. The three guest preflights passed.
+
+## Installed Windows pair at 239ac522
+
+The [native pair](rust/acceptance.md#installed-windows-pair-at-239ac522)
+passed the advertisement check and seven installer stages. Repeat
+the separate WPF profile trial with the localized observer. The
+[diagnostic editor](rust/acceptance.md#windows-diagnostic-build-at-239ac522)
+matched on both builds and still needs guest execution.
+
 ## Offline reconstruction at 239ac522
 
 The [x64 replay](rust/acceptance.md#windows-x64-offline-build-at-239ac522)
@@ -22,8 +37,7 @@ remain open by decision.
 ## Corrected x64 package on December 26
 
 The [Windows x64 MSI](rust/candidate-artifacts.md#windows-x64-at-239ac522)
-passed repeated generation and readback. Test the original 0.2.2858
-predecessor and corrected 0.2.2862 successor on the disconnected VM.
+passed repeated generation and readback.
 All four packages at the earlier revision now have build records,
 including [experimental Linux ARM64](rust/candidate-artifacts.md#experimental-linux-arm64-at-ac066754).
 The earlier pair remains excluded.
