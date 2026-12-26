@@ -145,6 +145,9 @@ def observer_files(job, trial, output, *, contrast=False, compare_albums=False, 
     if trial == 'prototype-msi':
         names = {name: HERE/name for name in ('prototype_msi_user.py', 'prototype_msi_user.ps1',
                                               'prototype_msi_events.py', 'prototype_msi_event_read.ps1')}
+        if 'prototype_msi_reboot.py' in service_inputs:
+            for name in ('prototype_msi_reboot_user.py', 'msi_resume_console.ps1'):
+                names[name] = HERE/name
         if 'legacy-service.msi' in service_inputs:
             for name in ('service_migration.py', 'service_migration.ps1'):
                 names[name] = HERE/name
@@ -380,7 +383,7 @@ def manifest(inputs, files):
                 packageSha256=inputs['packageSha256'],
                 packageExecutables={n: inputs['files']['app/' + n] for n in PACKAGE_FILES if n.endswith('.exe')},
                 files=files, **{key: inputs[key] for key in
-                                ('checkpointReturn','contrast','portableUpdate','runtimeControl','msiSystemUcrt','firstStartControl','batchControl','clockControl','albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl','hotJournalControl','logTargetControl',
+                                ('checkpointReturn','contrast','portableUpdate','runtimeControl','msiSystemUcrt','msiReboot','msiRebootSessionSha256','firstStartControl','batchControl','clockControl','albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl','hotJournalControl','logTargetControl',
                                  'photoSha256','consumerSha256','installedProfile','rustCutover','serviceProfileGuards','serviceRdpGuard','wpfRdpGuard','checkUploadNewReplacement','ntfsInputs','unlinkWorkspace','smbWorkspace','etwControllerSha256','folderSessionSha256') if key in inputs})
 
 
@@ -546,7 +549,14 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
             consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
             hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, minor_shortcut_starts=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target_control=None, prototype_events=None, service_reference=None, service_successor=None, service_portable=None, connected_service=False, service_profile_guards=False, service_rdp_guard=False, check_login_peer=False, check_upload_new_replacement=False, ntfs_inputs=None, check_encoded_inventory=False, prototype_event_update=None, prototype_candidate=None,
             check_cleanup_permissions=False, unlink_workspace=None, smb_workspace=None, wpf_rdp_guard=False, contrast=False,
-            snapshot_files=None, clock_control=None, system_ucrt=False):
+            snapshot_files=None, clock_control=None, system_ucrt=False, prototype_reboot=False):
+    if prototype_reboot and (trial != 'prototype-msi' or mode != 'encrypted-local'
+                             or not prototype_candidate or len(prototype_candidate) != 4
+                             or snapshot_files is not None or not console_login or service_rdp_guard
+                             or connected_service or wpf_rdp_guard or service_reference or service_successor
+                             or service_portable or prototype_events or prototype_event_update or prototype_msi
+                             or runtime_control or portable_update or cutover or msi or system_ucrt):
+        raise ValueError('The MSI restart requires a fresh, disconnected, encrypted x64 UCRT trial.')
     if system_ucrt and (trial != 'three-folders' or mode != 'encrypted-local' or runtime_control or portable_update
                         or snapshot_files is not None):
         raise ValueError('The system UCRT trial needs a fresh encrypted desktop and only the candidate package.')
@@ -626,7 +636,10 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         if not system_msi:
             runpy.run_path(str(HERE/'runtime_disc.py'))['stage_seed'](seed, prototype_candidate[4])
         msi_inputs = runpy.run_path(str(HERE/'prototype_msi_disc.py'))['stage_candidate'](
-            root, seed, receipt, *prototype_candidate[:4], system_ucrt=system_msi)
+            root, seed, receipt, *prototype_candidate[:4], system_ucrt=system_msi,
+            **({'reboot': True} if prototype_reboot else {}))
+        if prototype_reboot != ('prototype_msi_reboot.py' in msi_inputs):
+            raise ValueError('The protected MSI restart observer does not match the trial.')
         # Bind the desktop observation to the exact pair validated during staging.
         labels = runpy.run_path(str(HERE/'candidate_msi_pair.py'))['verify_pair'](seed/'prototype-msi')
     if prototype_event_update:
@@ -667,6 +680,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         if trial == 'guided-repeat':
             (seed/'repeat-import').touch()
     standard_seed(seed, python)
+    if prototype_reboot:
+        reboot_session = runpy.run_path(str(HERE/'msi_resume_host.py'))['stage'](seed)
     if trial == 'folder-scope':
         if snapshot_files is not None:
             raise ValueError('Folder scope requires its own fresh login medium.')
@@ -745,6 +760,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
     if prototype_candidate:
         if system_msi:
             inputs['msiSystemUcrt'] = True
+        if prototype_reboot:
+            inputs.update(msiReboot=True, msiRebootSessionSha256=reboot_session)
         inputs['candidateImages'] = {key: {k: v for k, v in build['files'].items() if k.endswith('.exe')}
                                      for key, build in labels.items()}
     if prototype_event_update:
@@ -1126,7 +1143,11 @@ def validate_result(inputs, desktop, result):
         runpy.run_path(str(HERE/script))['verify'](inputs, desktop, result)
         return
     if inputs['trial'] == 'prototype-msi':
+        if inputs.get('msiReboot', False) is not ('prototype_msi_reboot.py' in inputs['msiBuildInputs']):
+            raise ValueError('Unexpected MSI restart mode.')
         script = 'prototype_msi_events.py' if 'shipping.msi' in inputs['msiBuildInputs'] else 'prototype_msi_user.py'
+        if inputs.get('msiReboot'):
+            script = 'prototype_msi_reboot_user.py'
         runpy.run_path(str(HERE/script))['verify'](inputs, desktop, result)
     if inputs['trial'] == 'desktop-consumer':
         observer = runpy.run_path(str(REPO/'tools/rust-qa/desktop-consumer/windows_trial.py'))
@@ -1636,6 +1657,12 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                  minTmpfsFree=shutil.disk_usage(root).free, maxDiskAllocated=0)
     display = inputs['trial'] == 'product-display'
     use_rdp = bool(inputs.get('serviceRdpGuard') or inputs.get('wpfRdpGuard') or display)
+    reboot = None
+    if inputs.get('msiReboot'):
+        if not (encrypted and iso and console_login and not use_rdp and inputs['trial'] == 'prototype-msi'
+                and inputs.get('msiSystemUcrt') is True and 'prototype_msi_reboot.py' in inputs['msiBuildInputs']):
+            raise ValueError('Unexpected MSI reboot guest configuration.')
+        reboot = runpy.run_path(str(HERE/'msi_resume_host.py'))
     if use_rdp:
         stats['network'] = 'restrict=on, loopback RDP only'
     started = time.monotonic()
@@ -1733,7 +1760,19 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                         raise RuntimeError('The independent resource monitor stopped or reached its reserve.')
                 # serial_records replays the complete COM1 stream on each poll.
                 signout_seen = False
-                for phase, details in serial_records(root, inputs['trial']):
+                records = serial_records(root, inputs['trial'])
+                if reboot and stop is None and not exited(pid):
+                    if not stats.get('reloginRequested') and (root/'enter-standard-login').exists():
+                        raise ValueError('Early MSI sign-in marker.')
+                    records = list(records)
+                    monitor.call('query-status')  # Drain RESET events before checking the two logins.
+                    try:
+                        reboot['poll'](output, inputs, stats, records)
+                    except (AssertionError, KeyError, TypeError, ValueError, RuntimeError) as error:
+                        stats['productObserverError'] = str(error) or 'Rejected the MSI restart evidence.'
+                        stop = shutdown_guest()
+                        continue
+                for phase, details in records:
                     if inputs['trial'] == 'session-end':
                         if phase == b'RELOGIN':
                             if signout_seen or 'desktop' not in stats:
@@ -1930,6 +1969,8 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                         write_json(output/'tray-restart-failure.json', failure)
                         stats['trayRestartAccepted'] = False
                     if phase == b'RESULT' and result is None and 'rdpError' not in stats:
+                        if reboot and stop is not None:
+                            continue
                         if check_language and 'buildLanguageAccepted' not in stats:
                             raise RuntimeError('Missing the build and language observation after Windows sign-in.')
                         if check_tray and 'trayRestartAccepted' not in stats:
@@ -2042,9 +2083,15 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                 # Submit the disposable password only after the operator observes
                 # this account's secure login field. It never enters a receipt.
                 unlock = root/'enter-standard-login'
+                if reboot and unlock.exists() and (stop is not None or not stats.get('reloginRequested')):
+                    raise ValueError('Unexpected MSI sign-in request outside the verified restart.')
                 if console_login and stats.get('reloginRequested') and unlock.is_file():
+                    if reboot:
+                        reboot['confirm_login'](stats, unlock)
                     unlock.unlink()
                     send_standard_login(monitor, console_login)
+                    if reboot:
+                        stats['msiReboot']['loginSent'] = True
                 if iso is not None and (elapsed < 9 or (root/'continue-setup').exists()):
                     key = 'spc' if elapsed<9 else 'ret'
                     (root/'continue-setup').unlink(missing_ok=True)
@@ -2062,7 +2109,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
         finally:
             early.close()
         stats['elapsedSeconds'] = round(time.monotonic()-started,1)
-        if not stats.get('uiResultAccepted') and 'productBudgetAccepted' not in stats:
+        if not reboot and not stats.get('uiResultAccepted') and 'productBudgetAccepted' not in stats:
             try:
                 for phase, details in serial_records(root, inputs['trial']):
                     if phase == b'READY' and (inputs['trial'] != 'session-end' or 'desktop' not in stats):
@@ -2133,6 +2180,8 @@ def main():
     controls.add_argument('--prototype-ucrt-inputs', dest='prototype_candidate_inputs', nargs=4, type=Path,
                           metavar=('OLD_MSI','OLD_BUILD','NEW_MSI','NEW_BUILD'),
                           help='Exercise a pinned LLVM-MinGW x64 MSI pair with the Windows system UCRT.')
+    parser.add_argument('--prototype-reboot', action='store_true',
+                        help='Observe one 3010 upgrade and confirmed restart with --prototype-ucrt-inputs.')
     controls.add_argument('--prototype-event-update-inputs', nargs=7, type=Path,
                           metavar=('OLD_MSI','OLD_RECEIPT','WIX','UTIL','DLL','COMPILER','VC_REDIST'),
                           help='Update and repair the existing private event-log MSI from the verified x64 package.')
@@ -2242,6 +2291,9 @@ def main():
         args.service_successor_inputs = [*(Path(p) for p in paths), pin]
     if bool(args.prototype_msi_inputs or args.prototype_candidate_inputs or args.prototype_event_update_inputs or args.prototype_event_log_inputs or args.service_reference or args.service_successor_inputs or args.service_portable_inputs) != (args.trial == 'prototype-msi'):
         parser.error('Select the prototype or reference MSI inputs for --trial prototype-msi.')
+    if args.prototype_reboot and (args.trial != 'prototype-msi' or not args.prototype_candidate_inputs
+                                  or len(args.prototype_candidate_inputs) != 4):
+        parser.error('Use --prototype-reboot with --trial prototype-msi and --prototype-ucrt-inputs.')
     if args.prototype_candidate_inputs and args.storage != 'encrypted-local':
         parser.error('The candidate MSI verification requires --storage encrypted-local.')
     if args.system_ucrt and args.storage != 'encrypted-local':
@@ -2297,7 +2349,7 @@ def main():
     output = args.output.resolve()
     output.mkdir(parents=True,exist_ok=False)
     # Use keys common to German and US layouts for the disposable account's second console sign-in.
-    console_login = secrets.token_hex(18) + 'Af91' if args.portable_update_from or args.service_rdp_guard or args.wpf_rdp_guard or args.trial == 'product-display' else None
+    console_login = secrets.token_hex(18) + 'Af91' if args.prototype_reboot or args.portable_update_from or args.service_rdp_guard or args.wpf_rdp_guard or args.trial == 'product-display' else None
     stats = {'completed':False, 'storage':args.storage, 'trial':args.trial, 'ramMiB':args.guest_ram_mib}
     try:
         with tempfile.TemporaryDirectory(dir=TMP,prefix='ifw-de-') as name:
@@ -2365,6 +2417,7 @@ def main():
                              args.membership_control,args.rollback_control,args.connection_control,args.hot_journal_control,
                              args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client,args.check_login_connection,args.minor_shortcut_starts,check_tray_restart=args.check_tray_restart,check_build_language=args.check_build_language,check_realtime_history=args.check_realtime_history,log_target_control=args.log_target_control,prototype_events=args.prototype_event_log_inputs,service_reference=args.service_reference,service_successor=args.service_successor_inputs,service_portable=args.service_portable_inputs,connected_service=args.connected_service,service_profile_guards=args.service_profile_guards,service_rdp_guard=args.service_rdp_guard,check_login_peer=args.check_portable_login_peer,check_upload_new_replacement=args.check_upload_new_replacement,ntfs_inputs=args.upload_new_ntfs_inputs,check_encoded_inventory=args.check_encoded_inventory,prototype_event_update=args.prototype_event_update_inputs,
                              prototype_candidate=args.prototype_candidate_inputs, system_ucrt=args.system_ucrt,
+                             prototype_reboot=args.prototype_reboot,
                              check_cleanup_permissions=args.check_cleanup_permissions, unlink_workspace=args.unlink_workspace,
                              smb_workspace=args.smb_workspace, wpf_rdp_guard=args.wpf_rdp_guard, contrast=args.contrast)
             if args.checkpoint_iso:

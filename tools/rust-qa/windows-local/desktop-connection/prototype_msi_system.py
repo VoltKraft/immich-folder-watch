@@ -335,12 +335,18 @@ def main():
         except UnicodeDecodeError as error:
             former_error_byte = identity[error.start]
         volume = evidence_disk()
-        shutil.copyfile(STATE/'started.json', volume/'started.json')
-        protected_result('preflight', dict(actorSid=sid, utf8Mode=sys.flags.utf8_mode,
+        reboot = (HERE/'prototype_msi_reboot.py').is_file()
+        prefix = 'resume-' if reboot and (STATE/'resume-started.json').is_file() else ''
+        started = prefix + 'started.json'
+        shutil.copyfile(STATE/started, volume/started)
+        protected_result(prefix+'preflight', dict(actorSid=sid, utf8Mode=sys.flags.utf8_mode,
                                            previousUtf8ErrorByte=former_error_byte,
                                            programW6432Present=bool(os.environ.get('ProgramW6432')),
                                            nativeProgramFiles=str(BIN.parent)), volume)
-        if (HERE/'service-portable.json').is_file():
+        if reboot:
+            import runpy
+            runpy.run_path(str(HERE/'prototype_msi_reboot.py'))['run'](globals(), volume, resume=bool(prefix))
+        elif (HERE/'service-portable.json').is_file():
             import runpy
             runpy.run_path(str(HERE/'service_migration_portable.py'))['system_trial'](globals(),volume)
         elif (HERE/'service-successor.json').is_file():

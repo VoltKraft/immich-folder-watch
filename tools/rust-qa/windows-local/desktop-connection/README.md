@@ -1790,6 +1790,33 @@ Passing the offline pair checks only qualifies the inputs. Verify the
 advertisement, seven installed stages and retained profile separately
 for each direct transition. Keep the 3.0.4 WPF product family separate.
 
+#### Restart after an upgrade
+
+Use a new disconnected x64 guest for this optional diagnostic after
+the ordinary seven-stage check. Use the same command with the original
+0.2.2526 and 0.2.2862 UCRT inputs, a new output directory and
+`--prototype-reboot`. Load the checked observer disc once when
+`desktop-ready.json` arrives. The [installer observer](prototype_msi_reboot.py)
+holds the old installed `REVISION.txt` open for reading during upgrade
+after the editor and worker have quit. Both MSIs remain unchanged.
+
+The [host](msi_resume_host.py) records the first transfer and actual
+installer status in `native-com1-before.json`. Only a successful upgrade
+requiring restart (3010) qualifies. Keep other results as diagnostics.
+Never force a restart or change the Windows pending file queue.
+After a guest reset, wait for `relogin-requested.json` and follow the
+[standard login checks](session_end.md) in this guest. Confirm the
+test account and its password field on the isolated console before
+creating the one empty `enter-standard-login` marker. Stop if the
+account, guest, disk or expected login state differs.
+
+After shutdown run `python3 -IB "$vm/prototype_msi_disc.py" "$output"`.
+The [reader](prototype_msi_reboot_verify.py) matches the two console
+reports to the protected installer logs, cabinet contents, runtime,
+single guest reset and second boot. Check the original database, first
+mapping, one further transfer and final removal. Retain the report
+separately from ordinary maintenance and the client simulations.
+
 #### Earlier WiX pair
 
 Use the [candidate checklist](../../../../docs/rust/candidate-checks.md#repeat-the-private-msi-upgrade)

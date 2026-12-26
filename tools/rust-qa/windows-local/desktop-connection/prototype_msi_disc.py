@@ -151,7 +151,7 @@ def verify_system_ucrt(directory):
         assert receipt['systemUcrtSha256'] == runtime['dllSha256']
 
 
-def stage_candidate(root, seed, receipt, old, old_build, new, new_build, *, system_ucrt=False):
+def stage_candidate(root, seed, receipt, old, old_build, new, new_build, *, system_ucrt=False, reboot=False):
     directory = seed/'prototype-msi'
     directory.mkdir()
     for name, source in [('old.msi', old), ('old-build.json', old_build),
@@ -163,6 +163,10 @@ def stage_candidate(root, seed, receipt, old, old_build, new, new_build, *, syst
     pair['verify_payload'](builds['new'], receipt)
     for build in builds.values():
         verify_sdk(build)
+    if reboot:
+        runpy.run_path(str(HERE/'prototype_msi_reboot.py'))['require_pair'](builds)
+        for name in ('prototype_msi_reboot.py', 'cutover_events.py'):
+            shutil.copyfile(HERE/name, directory/name)
     if script := INSTALLATION_CHECKS.get(builds['new'].get('revision')):
         shutil.copyfile(HERE/script, directory/INSTALLED_CHECK)
     if 'processGuard' in builds['new']:
@@ -178,6 +182,8 @@ def stage_candidate(root, seed, receipt, old, old_build, new, new_build, *, syst
 
 
 def trial_stages(media):
+    if 'prototype_msi_reboot.py' in media:
+        return ('install', 'upgrade', 'uninstall')
     if 'candidate_msi_pair.py' in media and 'upload_new_stop.py' in media:
         return GUARDED_STAGES
     return UPDATE_STAGES if 'old.msi' in media else STAGES
@@ -208,9 +214,10 @@ def retrieve(root, output, required):
     update = 'old.msi' in inputs
     old_results = ('prototype.msi', 'build.json') if update else BUILD_RESULTS
     new_results = old_results if candidate else BUILD_RESULTS
+    resume = ['resume-started.json', 'resume-preflight.json', 'resume.json'] if trial.get('msiReboot') else []
     for name in [*(f'old/{item}' for item in old_results), *(f'new/{item}' for item in new_results),
                  *(stage+suffix for stage in trial_stages(inputs) for suffix in ('.log', '.json')),
-                 'error.txt', 'runtime.json', 'started.json', 'preflight.json', *(['BOUND.ID'] if update else [])]:
+                 'error.txt', 'runtime.json', 'started.json', 'preflight.json', *resume, *(['BOUND.ID'] if update else [])]:
         target = destination/name
         target.parent.mkdir(exist_ok=True)
         result = subprocess.run(['mcopy', '-i', local_disk, '::'+name, target], capture_output=True)
@@ -353,6 +360,9 @@ def verify_advertisement(record, build):
 
 def verify_native_outputs(directory, inputs):
     """Match the returned media with the exact source inputs and Installed Product records."""
+    if inputs.get('msiReboot') or 'prototype_msi_reboot.py' in inputs['msiBuildInputs']:
+        return runpy.run_path(str(HERE/'prototype_msi_reboot_verify.py'))['verify_native_outputs'](
+            directory, inputs, globals())
     start = json.loads((directory/'started.json').read_bytes())
     assert start['userSid'] == 'S-1-5-18'
     assert start['scriptSha256'] == inputs['msiBuildInputs']['prototype_msi_system.py']
@@ -490,6 +500,8 @@ def verify_shortcut_installation(generation, build):
 def verify_trial(output):
     import fcntl
     inputs = json.loads((output/'inputs.json').read_bytes())
+    if inputs.get('msiReboot') or 'prototype_msi_reboot.py' in inputs['msiBuildInputs']:
+        return runpy.run_path(str(HERE/'prototype_msi_reboot_verify.py'))['verify_trial'](output, globals())
     installation = json.loads((output/'installation.json').read_bytes())
     native = output/'native-com1-result.json'
     result = json.loads(native.read_bytes())
