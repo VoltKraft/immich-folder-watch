@@ -99,6 +99,7 @@ umask 077
 vm=tools/rust-qa/windows-local/desktop-connection
 # Set these only on the prepared local QA host.
 export IFW_TEST_PWSH="$(command -v pwsh)"
+export IFW_TEST_RUSTC="$PWD/artifacts/rust/toolchain/bin/rustc"
 export IFW_ENCRYPTED_SNAPSHOT_TEST=1
 export IFW_RESERVE_TEST_TMPFS="$reserve_tmpfs"
 python3 -B -m unittest discover -s "$vm" -p 'test_*.py' -v
@@ -108,6 +109,15 @@ Expect no errors or failures. Record each skipped test as unexecuted.
 With the optional variables unset, the same discovery command runs
 the available host checks. No run of this suite qualifies a Windows
 installation or an interactive desktop trial.
+
+The [restart simulation](test_upgrade_reboot.py) compiles the upgrade
+client's result handling on Linux with synthetic installer and registration
+responses. It checks full exit values before the host can truncate them.
+For WPF, 1641 and 3010 require a registered successor and removal of
+the predecessor. The historical minor update instead reports a required
+restart and stops before accepting the installed files. Keep the clean
+install observer strict. Record any actual reboot and the post-restart
+installation state separately in the disconnected guest.
 
 The low-space test can also run alone on Linux x64 with Python 3.13
 under `/usr`, Bubblewrap and permission to create user namespaces.
