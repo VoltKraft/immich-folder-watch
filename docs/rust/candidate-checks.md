@@ -6,6 +6,15 @@ Keep the two original package generations and check each receipt
 against its own Git revision before the local upgrade test. The
 following WiX and MSVC instructions apply only to historical builds.
 
+For [239ac522](acceptance.md#package-checks-at-239ac522), use the
+0.2.2862 selection for the Linux replay. Use a fresh disconnected x64
+guest for the [clean installation](../../tools/rust-qa/windows-local/desktop-connection/README.md#install-the-successor-on-a-clean-system).
+Keep the [restart](../../tools/rust-qa/windows-local/desktop-connection/README.md#restart-after-an-upgrade),
+standalone 0.1.4 and WPF trials separate. The [Windows Core worker](../../tools/rust-qa/windows-local/core-worker/README.md)
+can use private tmpfs staging and an encrypted disposable system disk.
+Check every job's exit and the shutdown evidence, including interrupted
+attempts. A successful disc preflight qualifies only the inputs.
+
 ## Historical Windows inputs
 
 Before rebuilding the private WiX SDK, [verify the nine retained files](wix-candidate-rebuild.md#verify-the-retained-windows-notices).

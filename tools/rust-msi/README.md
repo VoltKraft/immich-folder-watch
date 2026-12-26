@@ -23,6 +23,7 @@ cargo build --release --frozen
 cd ../rust-qa/prototype/msi
 python3 -IB -m unittest discover -s . -p 'test_rust_readback.py'
 python3 -IB -m unittest discover -s . -p 'test_linux.py'
+python3 -IB -m unittest discover -s linux -p 'test_rebuild.py'
 ```
 
 Unit tests use synthetic files. Never install their output.

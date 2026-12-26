@@ -133,9 +133,10 @@ paired with their own revisions and tools.
 ## Verify the offline x64 rebuild
 
 Use [rebuild.py](rebuild.py) from a later observer checkout with the
-[private x64 pins](../../../../../docs/rust/candidate-artifacts.md#windows-x64-at-ac066754).
-The default product remains `2858`. For `239ac522` pass `--product 2862`
-to both commands. Use the same selection throughout.
+[current private x64 pins](../../../../../docs/rust/candidate-artifacts.md#windows-x64-at-239ac522).
+Pass `--product 2862` to both commands for `239ac522`. Keep the old
+default `2858` only for [historical inputs](../../../../../docs/rust/candidate-artifacts.md#windows-x64-at-ac066754).
+Use the same selection throughout.
 
 | Selection | Product | First parent | Private MSI version |
 | --- | --- | --- | --- |
@@ -154,7 +155,7 @@ directory. Keep all original inputs read-only.
 set -euo pipefail
 umask 077
 observer="$PWD/tools/rust-qa/prototype/msi/linux"
-product=2858
+product=2862
 python3 -IB -m unittest discover -s "$observer" -p test_rebuild.py
 python3 -IB "$observer/rebuild.py" "$full" "$original" "$kit" --product "$product" --preflight
 ```
