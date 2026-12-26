@@ -123,7 +123,8 @@ with 0.2.2862. All 36 focused offline tests passed. The
 The standalone 0.1.4 predecessor requires its own test.
 The [restart simulation](../../tools/rust-qa/windows-local/desktop-connection/test_upgrade_reboot.py)
 at `b0914244` passed three tests with 14 simulated results covering
-0, 1603, 1641 and 3010. Actual reboot outcomes remain open.
+0, 1603, 1641 and 3010. The [separate native trial](#restart-after-the-direct-upgrade)
+verified 3010. No automatic 1641 restart was exercised.
 
 The workflow review found no automatic invocation of Visual Studio
 Build Tools or WiX for the new Rust candidate. The Windows target names
@@ -581,6 +582,36 @@ matched the verification and audit digests. No restart was required.
 | Native result | `c6d1c8ac92db22f11b0493a2d805096730c00032a213cb67f0fc2e9ef4fc136a` |
 | Verification | `70bba84e0eebda2d450b66ac84095e761ee4b55e7343698deb5e39b2da8bd3b0` |
 | Audit | `c66bfd4e22321052ea6533fe779d9cfb7e81d46d6528044930c5ed404b9ddaa2` |
+
+## Restart after the direct upgrade
+
+The [separate restart trial](../../tools/rust-qa/windows-local/desktop-connection/README.md#restart-after-an-upgrade)
+at observer `7333fa2f` used the same original 0.2.2526 and 0.2.2862
+installers in a fresh disconnected x64 guest with 3072 MiB. Installation
+returned zero. After the first transfer and normal Quit, the observer
+held the installed revision file open for reading. The unchanged
+successor returned 3010 under `/norestart`. The client log, registered
+product and installer transaction matched. The test recorded four
+installer-related queue entries and no 1025 event. It does not establish
+which file caused the restart request.
+
+The guest restarted once. The second console used the same standard
+account and a later boot time. Before launching the updated product,
+the reader checked the installed files, export, shortcut, event provider,
+unchanged system UCRT and absence of pending installation work. The
+database, first mapping and configuration survived. The second transfer
+added exactly one original and removal returned zero. Two independent
+readbacks matched both initial login records, the two console results,
+protected logs and shutdown. No queue edits or forced installer actions
+were used. The ordinary seven-stage check remains separate.
+
+| Private result | SHA-256 |
+| --- | --- |
+| First console | `b0564171ae80f47f2757075d25f9b22457e64c9496b0f7a10480c47578a89588` |
+| Second console | `45237bfdab974ac3635d854c18fc9a6c810de4994681bf7c7eefd400ee2c52a5` |
+| Guest record | `172ad4fec69aa6fd518bd5ab10bbe1da5035136457a4df7d54370c65e9fd65ea` |
+| Verification | `807601de39a754245fd5cc3c4fa55fe1f3b308e643bf41eff731bc92829d573e` |
+| Audit | `fd4afffabd39e0628cc0f5abeba79a4cdfb60c4d3fd5b4d9b9da72ea6cca12d0` |
 
 ## Windows diagnostic build at 239ac522
 

@@ -30,8 +30,9 @@ checked both MSI families and the historical Notebook receipts.
 The [Windows checkpoint return](rust/acceptance.md#windows-console-handover-at-239ac522)
 preserved transfer and repair state through two WPF starts. The
 [direct WiX to Rust MSI upgrade](rust/acceptance.md#direct-upgrade-from-022526)
-passed all seven stages without a restart. The 0.1.4 predecessor,
-actual restart cases and hosted checks remain open.
+passed all seven stages without a restart. The [separate 3010 trial](rust/acceptance.md#restart-after-the-direct-upgrade)
+passed one real guest restart, the retained transfer and a new upload.
+The 0.1.4 predecessor and hosted checks remain open.
 
 ## Linux x64 at 239ac522
 
