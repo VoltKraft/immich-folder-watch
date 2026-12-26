@@ -38,15 +38,72 @@ targets meet the build requirement. No ARM64 runtime result is claimed.
 | --- | --- | --- |
 | RI-AC01 and RI-AC02 | [Windows x64](candidate-artifacts.md#windows-x64-at-239ac522), [Windows ARM64](candidate-artifacts.md#experimental-windows-arm64-at-239ac522), [Linux x64](candidate-artifacts.md#linux-x64-at-239ac522) and [Linux ARM64](candidate-artifacts.md#experimental-linux-arm64-at-239ac522) built at the same commit. | Complete the parity and stage exit checks. |
 | RI-AC03 and RI-AC04 | [Linux worker recovery](#linux-worker-recovery-at-239ac522), [writable handovers](#linux-writable-handovers-at-239ac522) and [WPF return](#installed-wpf-profile-at-239ac522). | Complete the native storage, interrupted migration, power loss and boundary comparisons. |
-| RI-AC05 and RI-AC06 | [Fedora login, logout](#fedora-login-and-logout), [menu refresh](#fedora-menu) and [eleven Xwayland limits](#installed-linux-performance-at-239ac522). | Compare the [host menu timeouts](#gnome-menu-and-shutdown-at-239ac522) with a fresh Shell. Repeat [Windows contrast](#windows-console-handover-at-239ac522). Check the remaining x64 sessions, accessibility, rendering and Windows resource limits. |
-| RI-AC07 | Job Notebook compiled on both x64 platforms. | Verify the two installed desktop sessions and their independent profiles. |
-| RI-AC08 | [Windows x64 replay](#windows-x64-offline-build-at-239ac522), [Linux x64 replay](candidate-artifacts.md#linux-x64-at-239ac522), [Windows upgrade pair](#installed-windows-pair-at-239ac522) and separate WPF rollback passed. | Finish installed Flatpak update, rollback and profile comparisons. |
+| RI-AC05 and RI-AC06 | [119 GNOME cases](#gnome-desktop-at-239ac522), [Fedora login, logout](#fedora-login-and-logout), [menu refresh](#fedora-menu) and [eleven Xwayland limits](#installed-linux-performance-at-239ac522). | Retain the [host menu timeouts](#gnome-menu-and-shutdown-at-239ac522). Repeat [Windows contrast](#windows-console-handover-at-239ac522). Check the remaining Windows x64 sessions, accessibility, rendering and resource limits. |
+| RI-AC07 | Job Notebook compiled on both x64 platforms and passed the [GNOME trial](#gnome-desktop-at-239ac522). | Verify the Windows desktop session and independent profiles. |
+| RI-AC08 | [Windows x64 replay](#windows-x64-offline-build-at-239ac522), [Linux x64 replay](candidate-artifacts.md#linux-x64-at-239ac522), [Windows upgrade pair](#installed-windows-pair-at-239ac522), separate WPF rollback and [signed Flatpak rollback](#ordinary-flatpak-update-at-239ac522) passed. | Complete the remaining transition checks and the Linux return after deletion and repair. |
 | RI-AC09 | [Four portable inventories](candidate-artifacts.md#four-package-comparisons-at-239ac522), [installer supplements](msi-rust-supplement-239ac522.md) and [three writer caches](windows-tooling-review.md#writer-inputs-at-239ac522). | Complete source, notice, access and distribution checks. Preserve earlier operator obligations separately. |
 | RI-AC10 | Independent packaging review checked the two installer layouts, workflow guards and source directions. The three added import suites passed locally at `b98da4a5` with the two writer suites (40 tests) and 43 workflow checks. | Repeat hosted checks on the selected source. Keep [both proxy findings](#linux-digest-proxy-findings) open. Complete independent migration and integration reviews and reconcile the draft PR. |
 
 The Windows import used real package bytes inside locally constructed
 ZIPs with synthetic service metadata. No hosted package import or
 distribution is recorded for this revision.
+
+## GNOME desktop at 239ac522
+
+The [seven groups](local-1e7ddbf0.md#gnome-x64-desktop-results)
+ran with the new x64 images and isolated synthetic profiles.
+The reader verified all 119 distinct cases and checked the ten
+rollback sessions separately. The signed direct trial recorded three
+uploads and the signed upgrade recorded four. The local group covered
+[Job Notebook](../../tools/rust-qa/desktop-consumer/README.md), English
+and German screen reader input, composition, scaling, device recovery
+and mount behavior. The album failure case verified the translated
+reports and recovery without an inotify watch on the inbox.
+
+| Private group | Cases | Verification SHA-256 |
+| --- | ---: | --- |
+| Local desktop | 67 | `4579e6fef181a761e8d67402e35d0b151e02be54affc926b4c60db52bf64e9d3` |
+| Stock portal | 1 | `b29f95d67e313667c6dde19d523920914bfba3aae1ec460b8454567902368c4b` |
+| Locking | 1 | `9eedd8063080269a86c8cc2148ce42a47ac0799cd62c20cc1c976a6b258d1798` |
+| Isolated servers | 31 | `5af427de8852c4c109872a331e659b51e7e64883b7f08e63ef7307688c1f4c0d` |
+| Installed desktop | 8 | `b2938c19d474a4b5db227d6685292a75210c584682cc66c3313ab43f57a89911` |
+| Installed service | 8 | `7d855f0920a05d3e65f89232e9891cd59551fdd29e779466c0526b4d43dab3b6` |
+| Signed transitions and retired portal | 3 | `1e9c7ac1f5293a8c6a44e2b29949624a8c17d74fadcc4beee208470ab6a9ddcf` |
+| Combined | 119 | `dbb40fe71e25bba3c51e30d3433c5a8c5f9a64df212379ed0d0d36059f1c3d91` |
+
+The service group included the fresh Shell control. The export watch
+returned `ENOSPC`. The app opened, survived repair, retained its profile
+and disappeared from the new Shell after removal. The separate
+[host live trials](#gnome-menu-and-shutdown-at-239ac522) remain failed.
+The [Fedora guest](#fedora-menu) supplies live refresh evidence.
+The fresh Shell result SHA-256 is
+`f5e99e08c987d39fce906350eb7518aaa1a38f2520a0d535aab02fc9301ad88a`.
+
+## Ordinary Flatpak update at 239ac522
+
+The additional [installed profile trial](../../tools/rust-qa/prototype/shipping-handover/README.md#update-the-installed-rust-profile-a-second-time)
+selected `--recover-ordinary-update` with the signed `e2845a6c`
+predecessor and the new x64 Flatpak. The ordinary package update
+ran before the helper had started its update. The new worker and
+helper refused the unconfirmed handover. Signed rollback restored
+the predecessor and its trust policy. It found two unchanged originals.
+The confirmed update and return to 3.0.4 preserved four mappings.
+
+The first observer archive omitted `gnome_desktop.py`. The dialog
+reader failed when importing `role_matches`. The second attempt in
+a fresh namespace included the original module in the archived
+selection. All 44 paths were unique and the role check passed
+directly from the ZIP. Both product packages stayed unchanged.
+The reader checked this branch separately from the signed interruption
+in the 119 cases. It rejected nine altered historical controls.
+
+| Private result | SHA-256 |
+| --- | --- |
+| First incomplete result | `cd0ea05b41c9709a1f2806734cf33a65a1e092bec6b49ea013b4197e7d083dd9` |
+| Second inputs | `ff92135bc9f28e8212fb9446889032e6a50602e84164e11e67e2e3e3f9d63482` |
+| Second observer ZIP | `073c9acd86377b820d6840cb3020448001139d25c1603d5d2b6142adf9374a7d` |
+| Second result | `4cb87047c7df23027eb2bcfa1d93bd0a063e3fb33bc877a0940b71af81cbf341` |
+| Verification | `8c9afd94b7e51334f9b479f5b7aac6d5244ae2c9ecb83b00e748654261f0f86c` |
 
 ## Integration checks for 239ac522
 

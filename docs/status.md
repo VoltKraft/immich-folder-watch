@@ -14,6 +14,15 @@ Continue the x64 checks and independent reviews. The
 [two Linux proxy findings](rust/acceptance.md#linux-digest-proxy-findings)
 remain open by decision. The formal release gate remains open.
 
+## GNOME desktop at 239ac522
+
+The [119 desktop cases](rust/acceptance.md#gnome-desktop-at-239ac522)
+passed, including Job Notebook, three signed transitions and the
+fresh Shell menu control. Use the isolated Fedora result for live
+refresh. Keep the failed host observations below.
+The [ordinary update rollback](rust/acceptance.md#ordinary-flatpak-update-at-239ac522)
+also passed with four mappings after restoring a missing observer module.
+
 ## Integration review for 239ac522
 
 The [migration and build review](rust/acceptance.md#integration-checks-for-239ac522)

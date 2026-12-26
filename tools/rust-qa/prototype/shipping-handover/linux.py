@@ -144,7 +144,8 @@ def run(args):
                               (QA / 'gui', '/gui-qa')]
             test_sources += [HERE / name for name in ('import_profile.py', 'import_flush.py', 'import_desktop.py',
                                                      'guided_import.py', 'import_pointer.py', 'flatpak_import_advice.py')]
-            test_sources.append(HERE.parent / 'flatpak/gnome_trial.py')
+            # The installed dialog uses gnome_trial.control, which imports role_matches lazily.
+            test_sources += [HERE.parent / 'flatpak/gnome_trial.py', HERE.parent / 'gnome_desktop.py']
             test_sources += [QA / 'gui/desktop_input.py', QA / 'gui/native.py']
     if args.retired_yaml_control:
         reader_pins['retiredYamlControl'] = True
