@@ -147,6 +147,12 @@ class SessionEnd(unittest.TestCase):
         self.assertIn(candidate.SEPARATION_EDIT, pins)
         self.assertIn(candidate.HANDOFF_EDIT, pins)
         self.assertIn(candidate.PUBLICATION_EDIT, pins)
+        self.assertIn(candidate.RUST_2862, pins)
+        trial.check_package(candidate.RUST_2862, candidate.RUST_2862_PACKAGE, candidate.RUST_2862_PAIR)
+        for name in candidate.RUST_2862_PAIR:
+            with self.subTest(mixed_rust=name), self.assertRaises(ValueError):
+                trial.check_package(candidate.RUST_2862, candidate.RUST_2862_PACKAGE,
+                                    {**candidate.RUST_2862_PAIR, name: candidate.RUST_MSI_PAIR[name]})
         for name in candidate.PUBLICATION_PAIR:
             with self.subTest(mixed_publication=name), self.assertRaises(ValueError):
                 trial.check_package(candidate.PUBLICATION_EDIT, candidate.PUBLICATION_PACKAGE,

@@ -39,7 +39,8 @@ class SnapshotExtra(unittest.TestCase):
                           current.STOP_CONTROL, current.STOP_FIX, current.REVISION, current.LOCAL_RECOVERY,
                           current.QUEUED_EDIT, current.COMMIT_EDIT, current.MAPPING_EDIT, current.INCOMPLETE_EDIT,
                           current.BATCH_EDIT, current.PARENT_EDIT, current.CLOSE_EDIT, current.NTFS_EDIT,
-                          current.WAL_EDIT, current.SEPARATION_EDIT, current.HANDOFF_EDIT, current.PUBLICATION_EDIT})
+                          current.WAL_EDIT, current.SEPARATION_EDIT, current.HANDOFF_EDIT, current.PUBLICATION_EDIT,
+                          current.RUST_2862})
         for trial in batch.EXTRA_OBSERVERS:
             observer = install.product_observer(trial)
             check = observer['check_package']
@@ -152,7 +153,8 @@ class SnapshotExtra(unittest.TestCase):
                 device.diagnostic(revision)
 
     def test_local_diagnostic_cannot_use_the_hosted_receipt_or_another_builder(self):
-        for revision, prefix in ((current.LOCAL_RECOVERY, 'LOCAL'), (current.QUEUED_EDIT, 'EDIT'),
+        for revision, prefix in ((current.RUST_2862, 'RUST_2862'),
+                                 (current.LOCAL_RECOVERY, 'LOCAL'), (current.QUEUED_EDIT, 'EDIT'),
                                  (current.COMMIT_EDIT, 'COMMIT'), (current.MAPPING_EDIT, 'MAPPING'),
                                  (current.INCOMPLETE_EDIT, 'INCOMPLETE'), (current.BATCH_EDIT, 'BATCH'),
                                  (current.PARENT_EDIT, 'PARENT'), (current.CLOSE_EDIT, 'CLOSE'),

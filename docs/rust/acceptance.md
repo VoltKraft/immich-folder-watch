@@ -27,6 +27,22 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Windows diagnostic build at 239ac522
+
+Two independent LLVM-MinGW builds produced the same diagnostic editor
+and compiler record. The comparison covered 162 compiler units, 39
+unchanged native objects and 43,464 archive entries. The separate
+diagnostic image adds three imports. Keep the ordinary editor from
+the portable ZIP for the control and the ordinary worker for all cases.
+The [guest procedure](../../tools/rust-qa/windows-device-recovery/README.md)
+still requires the disconnected x64 guest.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Diagnostic editor | `ffa678d7d7e6d098ce4d108f3f4396855167782613a2278dd6f9222120174fc6` |
+| Compiler receipt | `ff1885f2d15a2258670d1158a72957d9a486b6bbb50376e7f2384347030d6b27` |
+| Comparison | `95699ae92964b6611efd3a23c65fbd107f01a4776072e9d9dff02e436f0dd76a` |
+
 ## Windows x64 offline build at 239ac522
 
 The [source kit](candidate-artifacts.md#windows-x64-at-239ac522)

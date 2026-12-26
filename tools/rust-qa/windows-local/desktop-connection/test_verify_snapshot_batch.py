@@ -242,7 +242,7 @@ class ReplayTests(unittest.TestCase):
             check(pin)
             with self.assertRaisesRegex(ValueError, 'inventory'):
                 check(dict(pin, packageSha256='0'*64))
-        for revision in (pair.STOP_CONTROL, pair.BATCH_EDIT, pair.PARENT_EDIT, pair.CLOSE_EDIT, pair.NTFS_EDIT,
+        for revision in (pair.RUST_2862, pair.STOP_CONTROL, pair.BATCH_EDIT, pair.PARENT_EDIT, pair.CLOSE_EDIT, pair.NTFS_EDIT,
                          pair.WAL_EDIT, pair.SEPARATION_EDIT, pair.HANDOFF_EDIT, pair.PUBLICATION_EDIT):
             with self.assertRaisesRegex(ValueError, 'inventory'):
                 check(dict(revision=revision, packageSha256=pair.PACKAGES[revision][0]))
@@ -271,7 +271,8 @@ class ReplayTests(unittest.TestCase):
                 check(revision, package)
         files.update(observer['PARENT_SOURCES'])
         check(pair.PARENT_EDIT, pair.PARENT_PACKAGE)
-        for revision, package in ((pair.PUBLICATION_EDIT, pair.PUBLICATION_PACKAGE),
+        for revision, package in ((pair.RUST_2862, pair.RUST_2862_PACKAGE),
+                                  (pair.PUBLICATION_EDIT, pair.PUBLICATION_PACKAGE),
                                   (pair.HANDOFF_EDIT, pair.HANDOFF_PACKAGE),
                                   (pair.SEPARATION_EDIT, pair.SEPARATION_PACKAGE),
                                   (pair.WAL_EDIT, pair.WAL_PACKAGE), (pair.NTFS_EDIT, pair.NTFS_PACKAGE),
@@ -317,7 +318,8 @@ class ReplayTests(unittest.TestCase):
             check(pair.PARENT_EDIT, pair.PARENT_PACKAGE, previous)
             check(pair.CLOSE_EDIT, pair.CLOSE_PACKAGE, replay.digest(install.HERE/name))
             check(pair.NTFS_EDIT, pair.NTFS_PACKAGE, replay.digest(install.HERE/name))
-            for revision, package in ((pair.PUBLICATION_EDIT, pair.PUBLICATION_PACKAGE),
+            for revision, package in ((pair.RUST_2862, pair.RUST_2862_PACKAGE),
+                                      (pair.PUBLICATION_EDIT, pair.PUBLICATION_PACKAGE),
                                       (pair.HANDOFF_EDIT, pair.HANDOFF_PACKAGE),
                                       (pair.SEPARATION_EDIT, pair.SEPARATION_PACKAGE),
                                       (pair.WAL_EDIT, pair.WAL_PACKAGE), (pair.NTFS_EDIT, pair.NTFS_PACKAGE),
@@ -328,6 +330,12 @@ class ReplayTests(unittest.TestCase):
                     check(revision, package, previous)
             with self.assertRaisesRegex(ValueError, 'inventory'):
                 check(pair.PARENT_EDIT, pair.PARENT_PACKAGE, '0'*64)
+
+    def test_rust_msi_package_uses_all_ntfs_edit_controls(self):
+        trial = replay.batch.ntfs
+        self.assertEqual(trial.RUST_2862, replay.batch.candidate_pair.RUST_2862)
+        self.assertEqual(trial.edit_scripts(trial.RUST_2862), trial.BATCH_SCRIPTS)
+        self.assertIn('upload_batch_overlap.py', trial.edit_scripts(trial.RUST_2862))
 
     def test_batch_edit_checks_each_offline_observer_and_retry(self):
         batch = replay.batch
