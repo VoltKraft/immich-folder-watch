@@ -1,7 +1,11 @@
 # Private Rust candidate artifacts
 
 “Private” denotes intended QA use throughout this record.
-[Review the actual access history](candidate-access-e2845a6c.md).
+For `239ac522`, use the [four local inventories](#four-package-comparisons-at-239ac522),
+[Windows build inputs](windows-tooling-review.md) and
+[current acceptance matrix](acceptance.md#package-checks-at-239ac522).
+No hosted transfer of these packages is recorded. Keep the
+[historical access review](candidate-access-e2845a6c.md) for earlier uploads.
 Signed-in readers may be able to download artifacts from public repositories.
 
 Exclude the private packages at `d20952e9` after the
@@ -12,9 +16,10 @@ failed [batch comparison](local-98cc6afe.md#overlapping-batch-failures),
 [incomplete inventory](local-0e273981.md#incomplete-owner-inventory),
 [busy lookup](local-38ed921d.md#lost-edits-while-reading-or-reassigning-a-mapping)
 and [earlier edit controls](local-20c5c34d.md#edits-after-an-earlier-upload)
-separate. Release requires all four packages on one revision and
-the [reconstruction and access evidence](recovery-9694c2ee.md).
-The hosted downloads below are historical.
+separate. Release requires four packages on one revision, offline
+reconstruction on both x64 platforms and access evidence for actual
+transfers. The [earlier reconstruction](recovery-9694c2ee.md) and
+hosted downloads below are historical.
 
 ## Linux x64 at 239ac522
 

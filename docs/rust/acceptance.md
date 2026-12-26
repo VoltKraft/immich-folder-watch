@@ -118,8 +118,10 @@ predecessor and restart coverage.
 
 At `09bcea4b` the [pair reader](../../tools/rust-qa/windows-local/desktop-connection/README.md#test-the-two-private-x64-candidate-installers)
 accepted the original 0.1.4 and 0.2.2526 records for direct comparison
-with 0.2.2862. All 36 focused offline tests passed. Neither direct
-upgrade has run. The [restart simulation](../../tools/rust-qa/windows-local/desktop-connection/test_upgrade_reboot.py)
+with 0.2.2862. All 36 focused offline tests passed. The
+[direct upgrade from 0.2.2526](#direct-upgrade-from-022526) passed.
+The standalone 0.1.4 predecessor requires its own test.
+The [restart simulation](../../tools/rust-qa/windows-local/desktop-connection/test_upgrade_reboot.py)
 at `b0914244` passed three tests with 14 simulated results covering
 0, 1603, 1641 and 3010. Actual reboot outcomes remain open.
 
@@ -501,6 +503,30 @@ and destroyed the key. Test migration from the WPF profile separately.
 | Guest record | `0f63944b5ecd386976b526f66aaa90f2a88353bdcf0fcad4c97fd2d855bb2fc5` |
 | Native result | `a5ee979b4857778a0dd75a2962dc0f09301934f3821b8f57f9910d9211c73c94` |
 | Verification | `316971a041e8e0df39bdb5728bfc9b559437f880d4caf76576f621120f858061` |
+
+## Direct upgrade from 0.2.2526
+
+The disconnected local Server 2025 x64 guest (3072 MiB) took the
+original WiX package at `e2845a6c` directly to the Rust MSI at
+`239ac522` with observer `09bcea4b`. Both packages used the system
+UCRT. The guest had no separate VC++ redistributable. Windows read
+back the successor advertisement before installation. Both cabinets
+matched all twelve files each. Installation and repair returned zero.
+While running, the editor and worker each prevented upgrade (1603).
+The subsequent upgrade, repair and removal returned zero. The reader
+verified the installed export after upgrade and repair, three distinct
+upload digests and cleanup. An independent replay on a private copy
+matched the verification and audit digests. No restart was required.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Predecessor MSI | `ea46cf2f49b6ba6db53ab561aaaa81f4d3d0571d4f0177fcb2d274a463755eff` |
+| Successor MSI | `34c296b611f10e4cd5551d2b04776bc1ab99b871397ab57d5f800da540f0e41a` |
+| Advertisement script | `c614b74b1a2f637bb2d498c151501e4c01b619f089ae08d358c4e1a185b6402e` |
+| Guest record | `d8f8603390c69fcf50e302356350c4c286d0cdff4403015b507c535d41ca0641` |
+| Native result | `c6d1c8ac92db22f11b0493a2d805096730c00032a213cb67f0fc2e9ef4fc136a` |
+| Verification | `70bba84e0eebda2d450b66ac84095e761ee4b55e7343698deb5e39b2da8bd3b0` |
+| Audit | `c66bfd4e22321052ea6533fe779d9cfb7e81d46d6528044930c5ed404b9ddaa2` |
 
 ## Windows diagnostic build at 239ac522
 

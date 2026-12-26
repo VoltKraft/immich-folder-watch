@@ -29,8 +29,9 @@ The [migration and build review](rust/acceptance.md#integration-checks-for-239ac
 checked both MSI families and the historical Notebook receipts.
 The [Windows checkpoint return](rust/acceptance.md#windows-console-handover-at-239ac522)
 preserved transfer and repair state through two WPF starts. The
-direct predecessor upgrades, actual restart cases and hosted checks
-remain open.
+[direct WiX to Rust MSI upgrade](rust/acceptance.md#direct-upgrade-from-022526)
+passed all seven stages without a restart. The 0.1.4 predecessor,
+actual restart cases and hosted checks remain open.
 
 ## Linux x64 at 239ac522
 
