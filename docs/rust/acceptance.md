@@ -42,7 +42,7 @@ targets meet the build requirement. No ARM64 runtime result is claimed.
 | RI-AC07 | Passed. Job Notebook ran on [GNOME](#gnome-desktop-at-239ac522) and [Windows x64](#windows-job-notebook-at-239ac522) alongside the ordinary product. The [crate boundary review](#desktop-reuse-at-239ac522) passed. | Repeat if the selected desktop or shared crates change. |
 | RI-AC08 | [Windows x64 replay](#windows-x64-offline-build-at-239ac522), [Linux x64 replay](candidate-artifacts.md#linux-x64-at-239ac522), [Windows upgrade pair](#installed-windows-pair-at-239ac522), separate WPF rollback, [signed Flatpak rollback](#ordinary-flatpak-update-at-239ac522) and [Linux writable return](#linux-writable-handovers-at-239ac522) passed. | Complete the remaining Windows transitions and distinguish installed maintenance from portable worker tests. |
 | RI-AC09 | [Four portable inventories](candidate-artifacts.md#four-package-comparisons-at-239ac522), [installer supplements](msi-rust-supplement-239ac522.md) and [three writer caches](windows-tooling-review.md#writer-inputs-at-239ac522). | Complete source, notice, access and distribution checks. Preserve earlier operator obligations separately. |
-| RI-AC10 | Independent packaging review checked the two installer layouts, workflow guards and source directions. The three added import suites passed locally at `b98da4a5` with the two writer suites (40 tests) and 43 workflow checks. | Repeat hosted checks on the selected source. Keep [both proxy findings](#linux-digest-proxy-findings) open. Complete independent migration and integration reviews and reconcile the draft PR. |
+| RI-AC10 | Independent packaging review checked the two installer layouts, workflow guards and source directions. The three added import suites passed locally at `b98da4a5` with the two writer suites (40 tests) and 43 workflow checks. [Hosted checks at f4ddaad9](#hosted-checks-at-f4ddaad9) finished. | Keep [both proxy findings](#linux-digest-proxy-findings) open. Complete independent migration and integration reviews and reconcile the draft PR. |
 
 The Windows import used real package bytes inside locally constructed
 ZIPs with synthetic service metadata. No hosted package import or
@@ -58,7 +58,7 @@ does not close a stage.
 | Contract | Current observations | Qualification |
 | --- | --- | --- |
 | PAR-01 and PAR-03 | [Linux worker](#linux-worker-recovery-at-239ac522), [GNOME profiles](#gnome-desktop-at-239ac522), [Windows transfers](#additional-windows-checks-at-239ac522) and [three folder modes](#three-windows-folder-modes-at-239ac522) | Verify scope changes and manual scan after an external edit. |
-| PAR-02 and PAR-04 | [Album and successor trials](#linux-import-and-profile-checks-at-239ac522), [WPF return](#windows-console-handover-at-239ac522), [NTFS interruptions](#windows-recovery-at-239ac522), [paired desktops](#paired-desktops-at-239ac522) and [Core inventory, restart and clocks](#windows-core-at-239ac522) | Repeat the ext4 interruption tests on this package. |
+| PAR-02 and PAR-04 | [Album and successor trials](#linux-import-and-profile-checks-at-239ac522), [WPF return](#windows-console-handover-at-239ac522), [NTFS interruptions](#windows-recovery-at-239ac522), [ext4 recovery](#ext4-power-loss-at-239ac522), [paired desktops](#paired-desktops-at-239ac522) and [Core inventory, restart and clocks](#windows-core-at-239ac522) | Keep worker recovery separate from installed migration. |
 | PAR-05 | [HTTP reference comparison](#linux-import-and-profile-checks-at-239ac522), [40 transport exceptions](#permission-decisions-at-239ac522) and [synthetic services](#windows-desktop-at-239ac522) | Keep [both proxy findings](#linux-digest-proxy-findings) open. |
 | PAR-06 and PAR-07 | [GNOME](#gnome-desktop-at-239ac522), [Windows controls](#windows-desktop-at-239ac522), [contrast](#windows-console-handover-at-239ac522), [input and scaling](#additional-windows-checks-at-239ac522) | Both [Windows performance comparisons](#windows-performance-at-239ac522) failed. |
 | PAR-08 | [Login and logout](#fedora-login-and-logout), [Windows sessions](#windows-desktop-at-239ac522), [two sessions with WPF](#wpf-and-rust-in-two-sessions-at-239ac522), [service migration](#windows-service-migration-at-239ac522) and [Job Notebook](#desktop-reuse-at-239ac522) | Keep portable migration separate from installer maintenance. |
@@ -160,6 +160,33 @@ observer runs used Python 3.15. Hosted Python 3.13 execution, the
 Dependabot schedule and the draft PR checks are separate. The existing
 Rust CodeQL source inventory excludes the build-only writer workspace.
 Keep the [two proxy findings](#linux-digest-proxy-findings) open.
+
+### Hosted checks at f4ddaad9
+
+The [63-commit update](https://github.com/VoltKraft/immich-folder-watch/compare/3f704e5f...f4ddaad9)
+reached `rewrite/rust` and [draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46)
+at `f4ddaad9e144a1cc6cdf5f9004fccf3cb55f6dc0`. Its Rust tree matches
+`239ac522`. The PR description still refers to earlier checks.
+
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/52012151223),
+[native feasibility](https://github.com/VoltKraft/immich-folder-watch/actions/runs/52012145479),
+[realtime transport](https://github.com/VoltKraft/immich-folder-watch/actions/runs/52012145450)
+and [both Linux desktop jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/52012145295)
+passed. The x64 feasibility job exercised the Linux MSI writer.
+The [private Windows workflow](https://github.com/VoltKraft/immich-folder-watch/actions/runs/52012145335)
+skipped on the public repository. It supplies no package evidence.
+
+Both [CodeQL reports](https://github.com/VoltKraft/immich-folder-watch/actions/runs/52012151212)
+matched their archive digests, SARIF hashes, Rust and YAML source
+trees, 254 source hashes and coverage tables. Each ran 40 queries
+and 20 security rules with zero analysis errors. Windows passed.
+Linux failed on the two existing `rust/weak-sensitive-data-hashing`
+results at lines 28 and 29 of `digest_proxy.rs`. Both remain open.
+
+| Target | Download SHA-256 | SARIF SHA-256 |
+| --- | --- | --- |
+| Linux x64 | `448564d2eaa145cf4f060767fb2a74e9d7eb0c9c62f1f84a4a7e9aa287f40d5e` | `2ffef2aa660ada77d8e75f6a0a5965b0d5c2c91747f380beea5bd07b2c7bd576` |
+| Windows x64 | `078ee60ebe7b5733c545add786e52f2c05617624958d4c8e4518f6dc281292d3` | `429edac3b3348f9370de84c0ecf3f594086ddfa8a83759c026d61d60d540fa3d` |
 
 ## Linux import and profile checks at 239ac522
 
@@ -832,6 +859,27 @@ encrypted disk and scratch area and destroyed the key.
 | Native result | `573e8ff739d8cf695afce08e8f27a49c955759210d8476047d84d55203de8d1f` |
 | Desktop report | `e1cf084b47887aed20fd4b86fd23d99a30887c2bdbfccd2d4c94a580ac728963` |
 | Verification | `79a22eac3bc1d862fd8399960576a44a773bacee520266719b026a23d30f0952` |
+
+## ext4 power loss at 239ac522
+
+Both [offline ext4 trials](../../tools/rust-qa/prototype/shipping-handover/powercut-linux/README.md)
+passed with the original Linux x64 worker, the retained signed .NET
+3.0.4 profile and a 1536 MiB guest. Across six distinct boots the
+host cut power four times. Each trial interrupted the acknowledged
+import. The second interruption followed a confirmed upload checkpoint
+in one trial and server acceptance before delivery of the response in
+the other.
+
+In the lost-response case the retry matched the existing server ID.
+Both final scans reported two unchanged originals and zero repeat
+uploads. Two independent reads of the retained results matched.
+These are worker recovery checks on separate ext4 volumes.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Acknowledged checkpoint | `a4df51fe220b5e4b12031d6cbe7a7ff47ba2be50bf59590522851a6ed258bb16` |
+| Response withheld | `6a399380e93a29a276838b573a96561a8657ed2a93f6ece4d783f90db9f48534` |
+| Combined verification | `f122ac4629e1304cfd66117fe49aec7f19e4ea357fef899f01ecbe760fc0f95e` |
 
 ## Linux worker recovery at 239ac522
 
@@ -5767,6 +5815,9 @@ original report is
 [Windows x64 compiler archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896577).
 
 #### Linux Digest proxy findings
+
+At [f4ddaad9](#hosted-checks-at-f4ddaad9), the two downloaded
+reports matched the checked source and the Linux findings persisted.
 
 At [3f704e5f](local-da922da4.md#hosted-checks-at-3f704e5f), both
 reports matched the 254 source files. Windows passed and Linux

@@ -50,9 +50,16 @@ The [clean installation](rust/acceptance.md#clean-installation-of-022862)
 passed downgrade refusal, repair, removal and the full upgrade pair.
 The [standalone 0.1.4 trial](rust/acceptance.md#direct-upgrade-from-014)
 passed all seven stages with the historical runtime present.
-Hosted checks remain open.
+The [hosted checks at f4ddaad9](rust/acceptance.md#hosted-checks-at-f4ddaad9)
+passed CI, feasibility, realtime transport and both Linux desktop
+jobs. The private installer workflow skipped. The two Linux
+findings still block CodeQL. The draft PR description is stale.
 
 ## Linux x64 at 239ac522
+
+Both [ext4 power loss trials](rust/acceptance.md#ext4-power-loss-at-239ac522)
+passed across six boots and four interruptions, including one lost
+upload response. Both final inventories reported two unchanged files.
 
 The [signed snapshots and successor checks](rust/acceptance.md#linux-import-and-profile-checks-at-239ac522)
 passed with the extracted worker. The HTTP comparison covered 704 cases
