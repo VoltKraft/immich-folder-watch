@@ -5,8 +5,9 @@ brings the migration into RW-01 through RW-07. The licensing review
 supports a Linux build using LLVM-MinGW and a separate Rust packaging
 tool. No per-seat fee, revenue threshold or commercial-use restriction
 was found in the selected open-source terms. This is a tooling choice.
-The [first implementation](../../tools/rust-msi/README.md) has passed
-diagnostic checks. Native package validation and distribution review remain open.
+The [implementation](../../tools/rust-msi/README.md) produced both
+Windows packages on Linux. The [x64 installation and upgrade](acceptance.md#installed-windows-pair-at-239ac522)
+passed. Migration and distribution review remain separate.
 
 ## Why change now
 
@@ -75,6 +76,35 @@ All 43 external names, versions and archive digests matched the metadata
 trial. The Linux normal and build graph has 25 external packages.
 The writer also declares time and uuid directly for fixed timestamps
 and package identity. Keep the original license files with the sources.
+
+### Writer inputs at 239ac522
+
+The x64 build, experimental ARM64 build and offline x64 replay used
+separate writer caches. In each cache all 43 crate names, versions
+and archive digests matched the committed lockfile. Their manifest
+license expressions and all 87 reviewed license and copyright files
+matched the metadata trial. The 25 active dependencies account for
+52 of those files, including `encoding_rs-0.8.44/LICENSE-WHATWG`.
+
+To select that graph, run the following in `tools/rust-msi` with
+the product's offline inputs. Count each external name and version once.
+
+```sh
+cargo tree --frozen --target x86_64-unknown-linux-gnu -e normal,build --prefix none
+```
+
+For each reviewed file read the bytes directly from its locked crate.
+Sort by `name-version/relative-path` and hash the UTF-8 manifest of
+lowercase SHA-256, two spaces, path and LF per line. The separate
+review manifest identifies the file selection. These checks cover
+the build tool. The [installed files](msi-rust-supplement-239ac522.md)
+have their own inventory.
+
+| Private comparison | SHA-256 |
+| --- | --- |
+| All-target metadata trial | `a91003a24ad07d5f1185240cf844cd42bb45bee266b66c403dee7c06fa573760` |
+| Active files | `30a89ef93a9ea115e67f0caa7570c6870d1623b19893f968654311b3f307c22c` |
+| All reviewed files | `b825df9cb9e954f16e212f3b4992136cb21465f946b87fd36afd744b38641ab3` |
 
 ## Build and verification checklist
 

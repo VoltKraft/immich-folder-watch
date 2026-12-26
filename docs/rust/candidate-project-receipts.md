@@ -1,7 +1,8 @@
 # Verify candidate source downloads and their availability
 
-**The current operator still needs independent access and delivery
-records.** The checks below establish what the preserved ZIPs contain
+Keep access and delivery records for actual transfers. The
+[external recipient trial](../project.md#external-recipient-test)
+was waived. The checks below establish what the preserved ZIPs contain
 and what the service listed. They cannot establish who had access,
 the terms of a transfer, who built the programs or a right to redistribute
 anything. Keep the underlying downloads, account records and reports private.
@@ -217,8 +218,9 @@ Keep contracts and personal information outside it.
 
 ## Verify a new private candidate
 
-Prepare the [physical MSI comparison](#check-the-installed-files-against-the-msi)
-on the observer first. Use only authorized original downloads and an independently trusted
+For Linux-built Windows installers prepare the [Rust MSI observer](#rust-msi-downloads)
+first. For older WiX products prepare the [historical MSI comparison](#check-the-installed-files-against-the-msi).
+Use only authorized original downloads and an independently trusted
 manifest for the complete product revision. Obtain both
 fresh [Actions listings](candidate-access-e2845a6c.md#retention-for-new-candidate-runs)
 and verify attempt, source, permissions and available periods separately.
@@ -353,6 +355,9 @@ recipient. Do not add files to earlier downloads.
 
 ### Match the Microsoft files in the delivered kit
 
+This comparison covers earlier kits with WiX inputs. For a Linux-built
+Rust MSI go to [Rust MSI downloads](#rust-msi-downloads).
+
 Use a disconnected Linux x64 observer with Python 3.13, Git, unzip
 and at least 2 GiB free. Use the absolute paths to the eight matching
 crates under `downloads`, the original windows-rs TAR under `windows_rs`
@@ -398,6 +403,37 @@ delivery requires longer availability. Recheck the
 A correct link cannot establish access or repair an earlier omission.
 
 ## Verify both MSI downloads and the x64 recipe
+
+### Rust MSI downloads
+
+Use the [current source directions](../../tools/rust-qa/prototype/offline/candidate-project.md)
+and a trusted Linux x64 observer with the product's full history.
+Use Python 3.13 or later, `msiinfo` and `7z`. During the
+[full import](#verify-a-new-private-candidate), workflows invoking
+`prototype/msi/linux.py` select the [Rust reader](../../tools/rust-qa/prototype/offline/candidate_rust_msi.py).
+Compare each linked download with the matching final ZIP. Both must
+contain identical copies of `prototype.msi`, `companion.zip`,
+`build.json`, `SOURCE.txt`, `LICENSE` and the five-entry `SHA256SUMS`.
+The original payload, project and both stages must belong to one run.
+Check the version against the first-parent count. Verify the writer
+source hashes against Git. An imported writer digest identifies the
+recorded executable. It cannot establish how that executable was built.
+
+At `239ac522` the local test used both actual installer pairs with
+synthetic service metadata. It supplied no hosted downloads. Keep
+the original early project README intact. Its WiX instructions are
+obsolete for this product. Use the [Linux recipe](../../tools/rust-qa/prototype/msi/linux/README.md#verify-the-offline-x64-rebuild)
+with `--product 2862` and a separate [writer cache](windows-tooling-review.md#writer-inputs-at-239ac522).
+Only 20 of the 43 locked archive hashes occur in the 486 application
+inputs. The other 23 include `msi`, `cab` and `cfb`. Preserve the
+complete verified cache and its registry index for offline use.
+Keep the [native installation](acceptance.md#installed-windows-pair-at-239ac522)
+separate from both import and reconstruction.
+
+### Historical WiX downloads
+
+The remaining procedures in this section apply to the earlier WiX
+workflow with `candidate_msi_source.py stage`.
 
 For products including `dabdd611` the [Windows workflow](../../.github/workflows/rust-candidate-windows.yaml)
 stages `SOURCE.txt` and the committed `LICENSE` next to each MSI before

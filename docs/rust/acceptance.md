@@ -27,6 +27,35 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Linux worker recovery at 239ac522
+
+The [extracted x64 worker](candidate-artifacts.md#linux-x64-at-239ac522)
+ran 49 observations with synthetic profiles and loopback only. The
+[SQLite checks](../../tools/rust-qa/prototype/README.md#sqlite-files-at-watcher-shutdown)
+covered 19 closes and ten exports. The observer saw all three busy
+checkpoint locks and checked six recovery copies. Each of five displaced
+export pairs refused four subsequent attempts.
+
+Two runs of the [publication checks](local-1e7ddbf0.md#linux-x64-worker)
+matched all four original cases and six metadata controls each.
+Both reproduced the [known limitation](local-44fb4fa4.md#edits-after-a-successful-upload).
+A later edit can remain unsynchronized when the file size stays the
+same and the original modification time is restored.
+
+The first two isolated setups lacked the system linker symlink and
+the public CA bundle respectively. The third exposed both read-only.
+The worker and test sources stayed unchanged. Retain the failed
+attempts separately. The 23-file evidence manifest verified.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Close | `586828f63bed9a7a2f29dafc22c6a62846389d589d764f375bc77c28b9577312` |
+| Export | `b56ff0872dd132fad81fb76497df6438a1613c06509af4ae77fc46fa178e3adb` |
+| Publication, each run | `fd102f4a8551951517977dbdaf4c9cd25e67a25526d69343f4e6bc9510d69893` |
+| Metadata, each run | `371550c270e7d6002b2cc885dbf96cf868ed86a1236b7536d52dc53133e88b55` |
+| Verification | `8efe675822d686eb4da32ac77769b6c9ee17999c05dfdc7a2e5a34c04962b997` |
+| Evidence manifest | `1b7ca91cd8924d14c82309d6e7567701759548e68c65ac22a76b7caa3aed580e` |
+
 ## GNOME menu and shutdown at 239ac522
 
 The [shutdown trial](../../tools/rust-qa/prototype/README.md#sqlite-files-at-watcher-shutdown)

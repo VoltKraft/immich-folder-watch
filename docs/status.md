@@ -1,5 +1,13 @@
 # Project Status
 
+## Worker and writer checks at 239ac522
+
+The [49 worker observations](rust/acceptance.md#linux-worker-recovery-at-239ac522)
+matched the earlier controls, including the same-size edit limitation.
+The [writer input review](rust/windows-tooling-review.md#writer-inputs-at-239ac522)
+matched all three caches. Use the [Rust MSI instructions](rust/candidate-project-receipts.md#rust-msi-downloads)
+for this product and keep its original early README intact.
+
 ## GNOME menu at 239ac522
 
 The [tray shutdown check](rust/acceptance.md#gnome-menu-and-shutdown-at-239ac522)
