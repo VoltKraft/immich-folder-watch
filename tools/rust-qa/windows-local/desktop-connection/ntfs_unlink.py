@@ -331,8 +331,9 @@ def workspace_receipt(archive, expected, revision, job=None):
         manifest = json.loads(kit.read('build.json'))
         compiler = kit.read('compiler.jsonl')
         rows = workspace['harnesses'](compiler)
+        workspace['workspace_target'](manifest, rows)
         if (len(kit.namelist()) != len(set(kit.namelist())) or manifest['suite'] != 'workspace'
-                or manifest['target'] != workspace['TARGET'] or manifest['revision'] != revision
+                or manifest['revision'] != revision
                 or manifest['lockSha256'] != digest(workspace['LOCKS']['workspace'])
                 or hashlib.sha256(compiler).hexdigest() != manifest['compilerSha256']
                 or set(rows) != set(manifest['binaries'])):

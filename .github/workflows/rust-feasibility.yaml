@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/rust-feasibility.yaml'
       - 'rust/**'
+      - 'tools/rust-msi/**'
       - 'tools/rust-qa/**'
       - '!tools/rust-qa/windows-warm-window/dwm_transitions.py'
       - '!tools/rust-qa/windows-warm-window/test_dwm_transitions.py'
@@ -25,6 +26,11 @@ on:
       - 'src/ImmichFolderWatch.App.Linux/Platform/**'
       - 'src/ImmichFolderWatch.Tests.Core/**'
   workflow_dispatch:
+    inputs:
+      historical_tools:
+        description: I have verified tool rights for this private historical Windows replay
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -42,16 +48,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - runner: ubuntu-24.04
-            target: x86_64-unknown-linux-gnu
-            arch: x64
-          - runner: ubuntu-24.04-arm
-            target: aarch64-unknown-linux-gnu
-            arch: arm64
-          - runner: windows-11-arm
-            target: aarch64-pc-windows-msvc
-            arch: arm64
+        # Automatic assessments remain native on both Linux architectures.
+        include: >-
+          ${{ fromJSON(github.event_name == 'workflow_dispatch' && github.event.repository.visibility == 'private' && inputs.historical_tools
+            && '[{"runner":"windows-11-arm","target":"aarch64-pc-windows-msvc","arch":"arm64"}]'
+            || '[{"runner":"ubuntu-24.04","target":"x86_64-unknown-linux-gnu","arch":"x64"},
+                 {"runner":"ubuntu-24.04-arm","target":"aarch64-unknown-linux-gnu","arch":"arm64"}]') }}
     env:
       NATIVE_TARGET: ${{ matrix.target }}
     steps:
@@ -83,6 +85,24 @@ jobs:
           export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH"
           export CARGO_HOME="$PWD/artifacts/rust/cargo-home"
           python3 tools/rust-qa/test-native.py "$NATIVE_TARGET" --fetch-sources
+
+      - name: Check the locked Linux MSI writer and readback controls
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        shell: bash
+        run: |
+          export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH"
+          export CARGO_HOME="$RUNNER_TEMP/msi-cargo-home"
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/msi-writer"
+          manifest=tools/rust-msi/Cargo.toml
+          cargo fetch --locked --manifest-path "$manifest"
+          cargo check --frozen --all-targets --manifest-path "$manifest"
+          cargo test --frozen --manifest-path "$manifest"
+          python=( "$RUNNER_TOOL_CACHE"/Python/3.13.*/x64/bin/python3.13 )
+          test "${#python[@]}" = 1 && test -x "$python" || exit 1
+          for suite in test_linux.py test_rust_readback.py; do
+            test -s "tools/rust-qa/prototype/msi/$suite"
+            "$python" -IB -m unittest discover -s tools/rust-qa/prototype/msi -p "$suite"
+          done
 
       - name: Exercise the workspace and release probes with the native ARM64 C compiler
         if: runner.os == 'Windows'

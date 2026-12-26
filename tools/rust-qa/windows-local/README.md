@@ -2,9 +2,9 @@
 
 For `rewrite/rust` and its draft PR, run Windows x64 tests in a disposable
 copy of the local Windows Server 2025 Desktop Experience guest. Use the
-configured display snapshot and a synthetic user profile. GitHub compiles
-the x64 inputs. Native Windows ARM64 and both Linux suites run in Actions.
-Retain the full source revision, original input ZIP, its Actions SHA-256,
+configured display snapshot and a synthetic user profile. Build new
+workspace inputs on Linux x64 with LLVM-MinGW. Retain the full source
+revision, original input ZIP, its independently recorded SHA-256,
 guest result and logs together. Use a fresh output directory for each trial.
 
 On December 4 the host reported Btrfs checksum failures in the retained
@@ -109,10 +109,32 @@ Exercise the resulting package on the local Windows guest for runtime evidence.
 
 ## Workspace and network
 
-Download the original artifact ZIP without extracting or repacking it.
+For new workspace tests use a private Linux x64 checkout prepared as for
+the [Windows product](../../../.github/workflows/rust-candidate-windows.yaml).
+Keep the reviewed workspace vendor tree, hyper-util archive, Rust toolchain
+and verified `llvm.tar.xz` and `x86_64.tar.xz` together. Use Python 3.13
+or later, a fresh absolute work path without spaces or commas, and an
+absent private output ZIP outside it. Run from the repository root.
+
+```bash
+mkdir -m 700 "$work"
+bash tools/rust-qa/prototype/offline/windows/gnullvm_build.sh \
+  "$inputs" "$work" x64 "$PWD" workspace
+zip -qj "$archive" "$work/workspace/"*
+sha256sum "$archive"
+```
+
+Keep the archive private. Carry the digest separately to the local VM and
+use the first guest command below with this ZIP. The Linux source review
+checks the host graph and vendor files. The two Cargo streams identify
+the test executables and optimized Windows snapshot reader separately.
+The host builds without running the Windows code. Check the guest result
+for `x86_64-pc-windows-gnullvm` and the selected revision.
+
+For earlier MSVC inputs download the original ZIP without extracting or repacking it.
 Take the digest from the artifact metadata for the same run and revision.
-Check out that revision in the guest. The [build workflow](../../../.github/workflows/rust-windows-x64-build.yaml)
-produces the following inputs. Run these commands inside the guest.
+Check out that revision in the guest. The historical [build workflow](../../../.github/workflows/rust-windows-x64-build.yaml)
+produced the following inputs. Run these commands inside the guest.
 
 | Artifact prefix | Guest command |
 | --- | --- |

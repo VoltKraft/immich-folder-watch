@@ -11,7 +11,21 @@ both Windows targets. The reader verified all twelve payload files,
 the guard and 104 columns on each. Four Rust and ten Python checks
 passed. Do not install these diagnostics. Build new private products
 from clean commits and check the x64 upgrade in the disconnected VM.
-Finish the workflow and test transitions before another push.
+The first local installer checkpoint is `9d5307ff`. Its x64 build
+is the intended predecessor for a fresh upgrade pair. Keep it confined
+to that role. The successor also rejects a different product code
+with the same numeric version. Comparing the two diagnostic databases
+on each architecture showed changes only to the newer version range
+and its message. Both cabinets and process guards stayed identical.
+
+The private Windows candidate workflow now runs both package builds
+on Linux. Automatic feasibility checks include the writer tests.
+Historical Windows build jobs require a separate private dispatch
+with tool rights confirmed. Check the workflow guards before pushing.
+The [LLVM-MinGW test path](rust/windows-gnullvm.md#regular-private-packages)
+compiled Job Notebook, 43 workspace test harnesses and the optimized
+snapshot reader from da922da4 inputs. The host checked the Notebook
+link and guest staging. Native execution remains open.
 
 The [Japanese input and mixed DPI checks](rust/local-da922da4.md#japanese-text-entry-and-virtual-monitors)
 passed. Both guests shut down and the guest slot is free. The nine

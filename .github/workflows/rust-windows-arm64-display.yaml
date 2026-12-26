@@ -1,36 +1,12 @@
 name: Rust Windows ARM64 source display
 
 on:
-  push:
-    branches: [rewrite/rust]
-    paths:
-      - '.github/workflows/rust-windows-arm64-display.yaml'
-      - 'tools/rust-qa/windows-display/**'
-      - 'tools/rust-qa/windows-text/**'
-      - 'tools/rust-qa/windows-desktop/**'
-      - 'tools/rust-qa/windows-warm-window/**'
-      - 'tools/rust-qa/windows-launcher/retained_subject.py'
-      - 'tools/rust-qa/windows-launcher/local_build.py'
-      - 'tools/rust-qa/yaml/restore.py'
-      - 'tools/rust-qa/windows-launcher/window_quit.py'
-      - 'tools/rust-qa/windows-launcher/window-quit.ps1'
-      - 'tools/rust-qa/windows-launcher/window-quit-keys.ps1'
-      - 'tools/rust-qa/windows-launcher/test_window_quit.py'
-      - 'tools/rust-qa/observe-windows-input.ps1'
-      - 'tools/rust-qa/windows-reader/Keyboard.cs'
-      - 'tools/rust-qa/windows-inventory/**'
-      - 'tools/rust-qa/gui/**'
-      - 'tools/rust-qa/kit_sources.py'
-      - 'tools/rust-qa/kit-sources.json'
-      - 'tools/rust-qa/kit_samples.py'
-      - 'tools/rust-qa/kit-keysym.rs'
-      - 'tools/rust-qa/prototype/offline/libc_ioctl_trial.rs'
-      - 'tools/rust-qa/build-gui-probe.py'
-      - 'tools/rust-qa/combined-profile/sources.py'
-      - 'rust/toolchain-inputs.json'
-      - '!**/*.md'
   workflow_dispatch:
     inputs:
+      historical_tools:
+        description: I have verified tool rights for this private historical Windows replay
+        type: boolean
+        default: false
       selection_artifact:
         description: Optional original ARM64 display artifact ID for the filename selection trial
         required: false
@@ -45,7 +21,7 @@ permissions:
 
 jobs:
   observe:
-    if: github.ref == 'refs/heads/rewrite/rust'
+    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private' && github.event_name == 'workflow_dispatch' && inputs.historical_tools
     permissions:
       contents: read
       actions: read
@@ -87,18 +63,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SELECTION_ARTIFACT: ${{ inputs.selection_artifact }}
-          PREVIOUS_HEAD: ${{ github.event.before }}
           COMPARE_RESOURCES: ${{ inputs.compare_resources }}
         run: |
           $id = $env:SELECTION_ARTIFACT
-          if ($env:PREVIOUS_HEAD -match '^[0-9a-f]{40}$' -and $env:PREVIOUS_HEAD -notmatch '^0+$') {
-            $requests = @(git log --format='%(trailers:key=Selection-Artifact,valueonly)' "${env:PREVIOUS_HEAD}..${env:GITHUB_SHA}" | Where-Object { $_ } | Sort-Object -Unique)
-            if ($LASTEXITCODE -or $requests.Count -gt 1) { throw 'Expected at most one archived selection subject in this push' }
-            if ($requests.Count) { $id = $requests[0] }
-            $comparisons = @(git log --format='%(trailers:key=Measure-ARM64-Resources,valueonly)' "${env:PREVIOUS_HEAD}..${env:GITHUB_SHA}" | Where-Object { $_ } | Sort-Object -Unique)
-            if ($LASTEXITCODE -or ($comparisons | Where-Object { $_ -cne 'true' })) { throw 'Invalid ARM64 resource comparison request' }
-            if ($comparisons.Count) { $env:COMPARE_RESOURCES = 'true' }
-          }
           if ($env:COMPARE_RESOURCES -eq 'true') { 'resources=true' >> $env:GITHUB_OUTPUT }
           if ($id) {
             if ($id -notmatch '^[1-9][0-9]{0,18}$') { throw 'Expected a numeric display artifact ID' }

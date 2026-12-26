@@ -10,6 +10,11 @@ case "${3:-both}" in
     both) arches=(x86_64 aarch64) ;;
     *) exit 2 ;;
 esac
+case "${5:-product}" in
+    product) roles=(worker desktop) ;;
+    notebook|workspace) [[ $3 == x64 ]] || exit 2; roles=("$5") ;;
+    *) exit 2 ;;
+esac
 export PATH="$root/artifacts/rust/toolchain/bin:$PATH"
 host=$(dirname "$(command -v cargo)")
 root=${4:-$root}
@@ -44,9 +49,25 @@ for arch in "${arches[@]}"; do
     export "CC_$key=$cc" "AR_$key=$work/llvm/bin/$arch-w64-mingw32-ar"
     export "CARGO_TARGET_${key^^}_LINKER=$cc"
     flags="--sysroot=$work/sysroot -Cdebuginfo=0 --remap-path-prefix=$root=/ifw/source --remap-path-prefix=$work/target=/ifw/cargo-target"
-    for role in worker desktop; do
+    if [[ ${roles[0]} == workspace ]]; then
+        cd "$root"
+        # Build tests and the release snapshot reader. No test programs run on the host.
+        exec env -i PATH="$PATH" HOME="$HOME" LC_ALL=C.UTF-8 CARGO_NET_OFFLINE=true \
+            CARGO_HOME="$CARGO_HOME" CARGO_TARGET_DIR="$CARGO_TARGET_DIR" CARGO_BUILD_JOBS=2 \
+            CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 \
+            "CC_$key=$cc" "AR_$key=$work/llvm/bin/$arch-w64-mingw32-ar" \
+            "CARGO_TARGET_${key^^}_LINKER=$cc" \
+            "CARGO_TARGET_${key^^}_RUSTFLAGS=$flags -Clink-arg=-Wl,-s,--no-insert-timestamp,--build-id=none" \
+            "${CROSS_PYTHON:-python3}" -IB tools/rust-qa/windows-local/workspace.py build-llvm "$inputs" "$work"
+    fi
+    for role in "${roles[@]}"; do
         out="$work/$arch-$role"
-        mkdir "$out"
+        if [[ $role == notebook ]]; then
+            out="$work"
+            export CARGO_BUILD_JOBS=2
+        else
+            mkdir "$out"
+        fi
         export "CARGO_TARGET_${key^^}_RUSTFLAGS=$flags"
         args=(--frozen --target "$target" --release --message-format=json-render-diagnostics)
         cd "$root"
@@ -67,8 +88,13 @@ for arch in "${arches[@]}"; do
                 args+=(--config "source.reviewed-workspace.directory=\"$work/vendor\"")
             fi
         else
-            args+=(--manifest-path rust/desktop/Cargo.toml --bin immich-folder-watch
-                   --config 'source.crates-io.replace-with="reviewed-gui"'
+            if [[ $role == notebook ]]; then
+                python3 -IB tools/rust-qa/desktop-consumer/graph.py "$target" --registry "$registry" > "$out/graph.json"
+                args+=(--manifest-path tools/rust-qa/desktop-consumer/Cargo.toml --bin job-notebook)
+            else
+                args+=(--manifest-path rust/desktop/Cargo.toml --bin immich-folder-watch)
+            fi
+            args+=(--config 'source.crates-io.replace-with="reviewed-gui"'
                    --config "source.reviewed-gui.directory=\"$registry\"")
         fi
         echo "Compiling $role for $target"

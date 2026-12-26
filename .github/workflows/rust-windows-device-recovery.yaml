@@ -1,12 +1,12 @@
 name: Compile Windows device recovery fixture
 
 on:
-  push:
-    branches: [rewrite/rust]
-    paths:
-      - '.github/workflows/rust-windows-device-recovery.yaml'
-      - 'tools/rust-qa/windows-device-recovery/build.py'
-      - 'tools/rust-qa/windows-device-recovery/device_qa.rs'
+  workflow_dispatch:
+    inputs:
+      historical_tools:
+        description: I have verified tool rights for this private historical Windows replay
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,7 +15,7 @@ permissions:
 # Anyone signed in with read access can download them. Fail closed on missing visibility.
 jobs:
   compile:
-    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private'
+    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private' && github.event_name == 'workflow_dispatch' && inputs.historical_tools
     runs-on: windows-2025
     timeout-minutes: 60
     env:

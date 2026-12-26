@@ -18,6 +18,8 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools/rust-qa"))
 from windows_short_names import observations as short_name_observations
 TARGET = "x86_64-pc-windows-msvc"
+LLVM_TARGET = "x86_64-pc-windows-gnullvm"
+LINUX_HOST = "x86_64-unknown-linux-gnu"
 LOCKS = {"workspace": ROOT / "rust/Cargo.lock", "gui": ROOT / "tools/rust-qa/gui/Cargo.lock",
          "yaml": ROOT / "tools/rust-qa/yaml/Cargo.lock"}
 
@@ -108,15 +110,52 @@ def gui_test_sources():
     return {path.relative_to(ROOT).as_posix(): digest(path) for path in sorted(files) if path != LOCKS["gui"]}
 
 
-def build_harnesses(output, suite, command, env=None, *, graph=None, directory=None, executable=None, project=ROOT, renderer=None):
+def llvm_inputs():
+    compiler = runpy.run_path(str(ROOT / "tools/rust-qa/prototype/gnullvm.py"))
+    pins = compiler["PINS"]
+    return dict(host=LINUX_HOST, toolchainSha256=pins["llvm"], stdSha256=pins["std"]["x86_64"],
+                linkerSha256=compiler["probe"].LLD)
+
+
+def workspace_target(manifest, rows):
+    """An old native receipt and a cross-build have distinct paths, hosts and tool evidence."""
+    target = manifest["target"]
+    version = manifest.get("rustc", "").splitlines()
+    if (target == TARGET and "gnullvm" not in manifest and "host: " + LINUX_HOST not in version
+            and all(LLVM_TARGET not in entry["original"] for entry in rows.values())):
+        return TARGET
+    commit = json.loads((ROOT / "rust/toolchain-inputs.json").read_bytes())["commit"]
+    if (target != LLVM_TARGET or manifest.get("suite") != "workspace" or manifest.get("gnullvm") != llvm_inputs()
+            or "host: " + LINUX_HOST not in version or "commit-hash: " + commit not in version
+            or not rows or any(f"/{target}/debug/" not in entry["original"] for entry in rows.values())
+            or not manifest.get("snapshotReader", {}).get("original", "").endswith(
+                f"/{target}/release/examples/snapshot_rows.exe")):
+        raise ValueError("Unexpected Windows workspace compiler, target or output path")
+    return target
+
+
+def check_llvm_image(path):
+    reader = runpy.run_path(str(ROOT / "tools/rust-qa/windows-imports/formats.py"))
+    libraries = {dll.lower() for dll in reader["pe_imports"](path, reader["AMD64"])}
+    if (not any(name.startswith("api-ms-win-crt-") for name in libraries)
+            or any(name.startswith(("vcruntime", "msvcp", "msvcrt")) for name in libraries)):
+        raise ValueError("Unexpected Windows workspace runtime imports")
+
+
+def build_harnesses(output, suite, command, env=None, *, graph=None, directory=None, executable=None,
+                    project=ROOT, renderer=None, llvm=False):
     output.mkdir(parents=True, exist_ok=False)
     originals = gui_test_sources() if suite == "gui" else None
+    target = LLVM_TARGET if llvm else TARGET
+    target_args = ["--target", target] if llvm else []
     if suite == "workspace":
-        subprocess.run([sys.executable, "-B", ROOT / "tools/rust-qa/workspace_sources.py", TARGET, "--fetch",
+        # The source-tree review is for the compiler host. Cargo's streams identify the cross-target.
+        source_args = [LINUX_HOST] if llvm else [TARGET, "--fetch"]
+        subprocess.run([sys.executable, "-B", ROOT / "tools/rust-qa/workspace_sources.py", *source_args,
                         "--output", output / "workspace-sources.json"], env=env, check=True, stdout=subprocess.DEVNULL)
     compiler = output / "compiler.jsonl"
     with compiler.open("xb") as log:
-        subprocess.run([*command, "--no-run", "--message-format=json-render-diagnostics"],
+        subprocess.run([*command, *target_args, "--no-run", "--message-format=json-render-diagnostics"],
                        cwd=LOCKS[suite].parent, env=env, stdout=log, check=True)
     binaries = harnesses(compiler.read_bytes())
     if suite == "gui":
@@ -124,9 +163,11 @@ def build_harnesses(output, suite, command, env=None, *, graph=None, directory=N
     for name, row in binaries.items():
         source = Path(row["original"])
         shutil.copyfile(source, output / name)
+        if llvm:
+            check_llvm_image(output / name)
         row["sha256"] = digest(output / name)
     receipt = {"revision": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
-               "target": TARGET, "rustc": subprocess.check_output(["rustc", "-vV"], text=True),
+               "target": target, "rustc": subprocess.check_output(["rustc", "-vV"], text=True, env=env),
                "suite": suite, "lockSha256": digest(LOCKS[suite]), "compilerSha256": digest(compiler),
                "binaries": binaries}
     if suite == "workspace":
@@ -141,7 +182,7 @@ def build_harnesses(output, suite, command, env=None, *, graph=None, directory=N
         receipt["applyPeer"] = {"program": apply_program(compiler.read_bytes()), "sources": apply_sources()}
         reader_stream = output / "snapshot-compiler.jsonl"
         with reader_stream.open("xb") as log:
-            subprocess.run(["cargo", "build", "--frozen", "--release", "-p", "ifw-persistence",
+            subprocess.run(["cargo", "build", "--frozen", "--release", *target_args, "-p", "ifw-persistence",
                             "--example", "snapshot_rows", "--message-format=json-render-diagnostics"],
                            cwd=LOCKS[suite].parent, env=env, stdout=log, check=True)
         original = snapshot_executable(reader_stream.read_bytes())
@@ -149,6 +190,10 @@ def build_harnesses(output, suite, command, env=None, *, graph=None, directory=N
         shutil.copyfile(original, reader)
         receipt["snapshotReader"] = {"original": original, "sha256": digest(reader),
                                      "compilerSha256": digest(reader_stream)}
+        if llvm:
+            check_llvm_image(reader)
+            receipt["gnullvm"] = llvm_inputs()
+            workspace_target(receipt, binaries)
     if suite == "gui":
         from gui import windows_build
         if gui_test_sources() != originals:
@@ -179,6 +224,23 @@ def build(output):
     build_harnesses(output, "workspace", ["cargo", "test", "--workspace", "--all-targets", "--frozen"], env)
 
 
+def build_llvm(inputs, work):
+    """Run only from the offline Linux branch of gnullvm_build.sh."""
+    pins = llvm_inputs()
+    compiler = str(work / "llvm/bin/x86_64-w64-mingw32-clang")
+    if (os.environ.get("CARGO_NET_OFFLINE") != "true" or os.environ.get("CARGO_TARGET_DIR") != str(work / "target")
+            or os.environ.get("CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER") != compiler
+            or os.environ.get("CC_x86_64_pc_windows_gnullvm") != compiler
+            or digest(inputs / "llvm.tar.xz") != pins["toolchainSha256"]
+            or digest(inputs / "x86_64.tar.xz") != pins["stdSha256"]
+            or digest(work / "llvm/bin/lld") != pins["linkerSha256"]):
+        raise ValueError("Expected the pinned GNU LLVM workspace environment")
+    subprocess.run([sys.executable, ROOT / "tools/rust-qa/check-toolchain.py", LINUX_HOST], check=True)
+    subprocess.run(["git", "diff", "--quiet", "HEAD", "--", "rust", "tools/rust-qa/yaml"], cwd=ROOT, check=True)
+    build_harnesses(work / "workspace", "workspace",
+                    ["cargo", "test", "--workspace", "--all-targets", "--frozen"], llvm=True)
+
+
 def require_guest():
     native_architecture = runpy.run_path(str(ROOT / "tools/rust-qa/check-toolchain.py"))["native_architecture"]
     if os.environ.get("GITHUB_ACTIONS") or sys.platform != "win32" or native_architecture() != "x86_64":
@@ -189,7 +251,7 @@ def run(archive, expected, output, suite="workspace", disposable_windows_user=Fa
     require_guest()
     expected = expected.removeprefix("sha256:")
     if not re.fullmatch("[0-9a-f]{64}", expected) or digest(archive) != expected:
-        raise ValueError("The archive differs from the supplied Actions digest")
+        raise ValueError("The archive differs from the supplied digest")
     output.mkdir(parents=True, exist_ok=False)
     with TemporaryDirectory(prefix="ifw-workspace-") as tmp, ZipFile(archive) as kit:
         root = Path(tmp)
@@ -197,13 +259,15 @@ def run(archive, expected, output, suite="workspace", disposable_windows_user=Fa
         stream = kit.read("compiler.jsonl")
         rows = harnesses(stream)
         extra = []
+        target = workspace_target(manifest, rows) if suite == "workspace" else TARGET
         if suite == "workspace":
             from workspace_sources import MANIFEST_SHA256, mapping_hashes, yaml_hashes
             import workspace_http
             source_receipt = kit.read("workspace-sources.json")
             review = json.loads(source_receipt)
             if (hashlib.sha256(source_receipt).hexdigest() != manifest["workspaceSourcesSha256"]
-                    or review["lockSha256"] != digest(LOCKS[suite]) or review["target"] != TARGET
+                    or review["lockSha256"] != digest(LOCKS[suite])
+                    or review["target"] != (LINUX_HOST if target == LLVM_TARGET else TARGET)
                     or review["filteredSourceManifestSha256"] != MANIFEST_SHA256 or review["yamlInputs"] != yaml_hashes()
                     or review["mappingInputs"] != mapping_hashes()
                     or review["httpInputs"] != {p.relative_to(ROOT).as_posix(): digest(p) for p in workspace_http.sources()}):
@@ -213,6 +277,8 @@ def run(archive, expected, output, suite="workspace", disposable_windows_user=Fa
             reader = root / "snapshot_rows.exe"
             with kit.open(reader.name) as src, reader.open("xb") as dst:
                 shutil.copyfileobj(src, dst)
+            if target == LLVM_TARGET:
+                check_llvm_image(reader)
             if manifest["snapshotReader"] != {"original": snapshot_executable(reader_stream), "sha256": digest(reader),
                                               "compilerSha256": hashlib.sha256(reader_stream).hexdigest()}:
                 raise ValueError("The archived snapshot reader differs from its release compiler receipt")
@@ -240,7 +306,7 @@ def run(archive, expected, output, suite="workspace", disposable_windows_user=Fa
                     or manifest["testSources"] != gui_test_sources()):
                 raise ValueError("The GUI graph or native test sources differ from the compiler inputs")
         checkout = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-        if (manifest["target"] != TARGET or not re.fullmatch("[0-9a-f]{40}", manifest["revision"])
+        if (manifest["target"] != target or not re.fullmatch("[0-9a-f]{40}", manifest["revision"])
                 or manifest["revision"] != checkout
                 or hashlib.sha256(stream).hexdigest() != manifest["compilerSha256"]
                 or manifest.get("suite", "workspace") != suite or manifest["lockSha256"] != digest(LOCKS[suite])
@@ -255,6 +321,8 @@ def run(archive, expected, output, suite="workspace", disposable_windows_user=Fa
                 shutil.copyfileobj(src, dst)
             if digest(root / name) != entry["sha256"]:
                 raise ValueError("The archived test binary does not match its receipt")
+            if target == LLVM_TARGET:
+                check_llvm_image(root / name)
         peer_program = None
         if suite == "workspace" and ("applyPeer" in manifest or any(row["target"] == "native_http" for row in rows.values())):
             program = apply_program(stream)
@@ -262,7 +330,7 @@ def run(archive, expected, output, suite="workspace", disposable_windows_user=Fa
                 raise ValueError("Application TLS sources differ from the native compiler checkout")
             peer_program = program, manifest["binaries"][program]["sha256"]
         result = exercise(root, output, rows, suite=suite, revision=manifest["revision"], expected=expected,
-                          target=TARGET, project=ROOT, peer_program=peer_program,
+                          target=target, project=ROOT, peer_program=peer_program,
                           disposable_windows_user=disposable_windows_user)
         (output / "result.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     return 0 if result["passed"] else 1
@@ -340,6 +408,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_subparsers(dest="mode", required=True)
     modes.add_parser("build").add_argument("output", type=Path)
+    cross = modes.add_parser("build-llvm", help="internal mode of gnullvm_build.sh workspace")
+    cross.add_argument("inputs", type=Path)
+    cross.add_argument("work", type=Path)
     guest = modes.add_parser("run")
     guest.add_argument("archive", type=Path)
     guest.add_argument("sha256")
@@ -350,5 +421,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.mode == "build":
         build(args.output.resolve())
+    elif args.mode == "build-llvm":
+        build_llvm(args.inputs.resolve(), args.work.resolve())
     else:
         sys.exit(run(args.archive, args.sha256, args.output.resolve(), args.suite, args.disposable_windows_user))

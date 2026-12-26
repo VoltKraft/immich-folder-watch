@@ -122,9 +122,7 @@ def consumer_build(controls, pin, hashes):
         if folder.is_symlink() or path.is_symlink() or not path.is_file() or install.bootstrap.digest(path) != checksum:
             raise ValueError('Unexpected independent desktop input: ' + name)
     compiler = json.loads((folder/'compiler.json').read_bytes())
-    if (compiler['revision'] != pin['revision'] or compiler['target'] != 'x86_64-pc-windows-msvc'
-            or compiler['dependencies']['root'] != 'job-notebook' or compiler['executableSha256'] != notebook):
-        raise ValueError('Different Job Notebook compiler receipt.')
+    install.check_consumer(compiler, pin, folder/'job-notebook.exe')
     return notebook
 
 

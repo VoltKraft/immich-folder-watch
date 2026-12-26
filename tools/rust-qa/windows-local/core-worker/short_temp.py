@@ -254,9 +254,11 @@ def host():
             folder = Path(tmp)/'disc'
             folder.mkdir()
             receipt = json.loads(z.read('build.json'))
-            if receipt['revision'] != args.revision or receipt['target'] != workspace['TARGET']:
+            if receipt['revision'] != args.revision:
                 raise ValueError('Compiler target or revision mismatch.')
             if args.worker_only:
+                if receipt['target'] != workspace['TARGET']:
+                    raise ValueError('Expected the original native worker.')
                 name = 'immich-folder-watch-worker.exe'
                 program = folder/name
                 expected = receipt['sha256']
@@ -266,6 +268,7 @@ def host():
                         or receipt['compilerSha256'] != hashlib.sha256(compiler).hexdigest()):
                     raise ValueError('Application test compiler stream mismatch.')
                 harnesses = workspace['harnesses'](compiler)
+                workspace['workspace_target'](receipt, harnesses)
                 name, = [name for name, row in harnesses.items()
                          if row['kind'] == ['lib'] and row['target'] == 'immich_folder_watch']
                 program = folder/'app-tests.exe'

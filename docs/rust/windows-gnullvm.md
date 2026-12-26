@@ -15,12 +15,21 @@ target change from the original application graphs is the corresponding
 windows-rs import crate where used. Both locks stay fixed.
 
 The [starter](../../tools/rust-qa/prototype/msi/rebuild-imports.md#starter-for-llvm-mingw-packages),
-event resource and process guard retain their native Windows targets.
-The MSI receipt separates these from `applicationTarget`. Check the
+event resource and process guard retain their Windows ABI. The
+[Linux support build](../../tools/rust-qa/prototype/msi/linux/README.md)
+uses Rust target metadata, generated imports and the Rust linker.
+The installer receipt records the actual Linux build separately from
+the compatibility records and `applicationTarget`. Check the
 [installed notices](../../tools/rust-qa/prototype/msi/inventory.md)
 including the [MinGW terms](mingw-rights.md) on both architectures.
 For local x64 acceptance use the [system UCRT control](../../tools/rust-qa/windows-local/desktop-connection/README.md#portable-start-on-a-fresh-windows-desktop).
 Do not execute the product on hosted Windows.
+
+Build [Job Notebook](../../tools/rust-qa/desktop-consumer/README.md)
+and the [Windows workspace tests](../../tools/rust-qa/windows-local/README.md#workspace-and-network)
+on Linux for x64. Keep the workspace archive private and verify its
+SHA-256 before using it in a fresh local VM. A compile-only job
+cannot establish a native pass.
 
 For the [paired packages at 35097ab0](candidate-35097ab0.md)
 compare [the license observations](msi-llvm-review.md) with the

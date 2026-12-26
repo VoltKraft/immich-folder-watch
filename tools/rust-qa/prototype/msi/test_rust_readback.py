@@ -27,7 +27,7 @@ class Readback(unittest.TestCase):
             'Property': [dict(Property=k, Value=v) for k, v in properties.items()],
             'Upgrade': [dict(ActionProperty='IFW_' + name, UpgradeCode=family, VersionMin=low, VersionMax=high,
                              Attributes=attr) for name, family, low, high, attr in [
-                                 ('PREVIOUS', main, '', '0.2.7', '1'), ('NEWER', main, '0.2.7', '', '2'),
+                                 ('PREVIOUS', main, '', '0.2.7', '1'), ('NEWER', main, '0.2.7', '', '258'),
                                  ('OTHER_ARCH', other, '0.0.0', '', '258')]],
             'InstallExecuteSequence': sequence,
             'Binary': [dict(Name='IfwProcessGuard', Data='Binary.IfwProcessGuard')],
@@ -50,6 +50,7 @@ class Readback(unittest.TestCase):
                 ('InstallExecuteSequence', 2, 'Condition', ''),
                 ('InstallExecuteSequence', 3, 'Condition', 'Installed'),
                 ('Upgrade', 1, 'VersionMin', '0.2.6'),
+                ('Upgrade', 1, 'Attributes', '2'),
                 ('Upgrade', 2, 'Attributes', '1'),
                 ('Binary', 0, 'Data', 'Other'), ('Media', 0, 'Cabinet', 'external.cab')]:
             rows = deepcopy(self.rows)

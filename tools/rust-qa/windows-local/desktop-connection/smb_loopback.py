@@ -58,8 +58,9 @@ def stage(job, archive, expected, revision, files):
         build = json.loads(kit.read('build.json'))
         compiler = kit.read('compiler.jsonl')
         rows = workspace['harnesses'](compiler)
+        workspace['workspace_target'](build, rows)
         require(len(kit.namelist()) == len(set(kit.namelist())) and build['suite'] == 'workspace'
-                and build['revision'] == revision and build['target'] == workspace['TARGET']
+                and build['revision'] == revision
                 and build['lockSha256'] == digest(workspace['LOCKS']['workspace'])
                 and build['compilerSha256'] == hashlib.sha256(compiler).hexdigest()
                 and set(rows) == set(build['binaries']), 'Different x64 workspace compiler receipt')

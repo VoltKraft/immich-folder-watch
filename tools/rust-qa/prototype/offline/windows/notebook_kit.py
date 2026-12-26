@@ -78,7 +78,7 @@ def tree(path, record):
     return sha(raw)
 
 
-def selected_sources(project, graph, units, manifest, vendor, stream):
+def selected_sources(project, graph, units, manifest, vendor, stream, *, compiler_root=PROJECT):
     lock = project / CONSUMER / 'Cargo.lock'
     check(book.probe.sha(lock) == LOCK, 'Different Notebook lock')
     rows = {r['name'] + ' v' + r['version']: r for r in tomllib.loads(lock.read_text())['package']}
@@ -108,7 +108,7 @@ def selected_sources(project, graph, units, manifest, vendor, stream):
                 check(name in ('egui', 'epaint', 'unicode-bidi'), 'Unexpected patched dependency')
                 folder = Path('tools/rust-qa/gui/artifacts/text') / name
             record = dict(tree=tree(project / folder, source), archive=profile['archiveSha256'])
-        expected.add(str(PROJECT / folder / 'Cargo.toml'))
+        expected.add(str(compiler_root / folder / 'Cargo.toml'))
         paths = ['repository/LICENSE'] if package == ROOT else manifest['packages'][package]['notices']
         result[package] = dict(record, source=folder.as_posix(), notices=paths)
     check(actual == expected and ROOT in result, 'Unexpected compiled manifest set')

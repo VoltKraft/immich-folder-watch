@@ -184,11 +184,12 @@ def main():
     records = verify(args.revision, manifest, args.archives, [json.loads(p.read_bytes()) for p in args.listings],
                      require_unexpired=args.require_unexpired, manifest_sha256=args.manifest_sha256)
     definition = workflow(args.revision)
-    modern = b'notebook_sources.py windows' in definition
+    llvm = b'offline/windows/notebook_build.py ' in definition
+    modern = llvm or b'notebook_sources.py windows' in definition
     if modern or args.notebook_report:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import notebook_receipt
-        notebooks = notebook_receipt.check(args.archives, records, args.revision, modern,
+        notebooks = notebook_receipt.check(args.archives, records, args.revision, modern, llvm=llvm,
                                            windows_notices=b'--windows-cache ' in definition)
     if PROJECT in records or args.project_report:
         sys.path.insert(0, str(Path(__file__).resolve().parent))

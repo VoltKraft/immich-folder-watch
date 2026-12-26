@@ -50,12 +50,11 @@ The [Linux](../../../.github/workflows/rust-candidate-linux.yaml) and
 jobs also compile the separate x64 programs at the exact package revision.
 Use `desktop-consumer-linux-x64-<commit>` or
 `desktop-consumer-windows-x64-<commit>` from the same run as the product.
-For the updated private candidate workflows, keep SOURCE.txt and the
-[standalone notices](../../../docs/rust/notebook-downloads.md) with each
-copy. On Windows check [the MSVC notice archive](../../../docs/rust/notebook-downloads.md#use-a-clean-project)
-against a fresh recipient build. Follow the source link while it works. Keep the matching ZIP and
-the separately verified digest. The other Windows GUI workflow and
-historical two-file downloads have different contents.
+Keep SOURCE.txt and the notices with each copy. The Windows LLVM-MinGW
+build includes its own one-commit project pack. For earlier Windows copies
+check [the MSVC notice archive](../../../docs/rust/notebook-downloads.md#use-a-clean-project)
+against a fresh recipient build. Follow the historical source link while
+it works. Keep the matching ZIP and the separately verified digest.
 
 Check the executable hash in the compiler record before restoring executable
 permission on a downloaded Linux copy. A native Linux checkout can add
@@ -89,7 +88,33 @@ setting, then quit the notebook and check the product separately.
 
 ### Repeat the Windows compiler check
 
-For new Windows x64 builds, [the native driver](../gui/prototype_build.py)
+Use the Linux x64 host, pinned Rust compiler and reviewed GUI and workspace
+sources from the [Windows build](../../../.github/workflows/rust-candidate-windows.yaml).
+Keep the verified `llvm.tar.xz` and `x86_64.tar.xz` inputs from
+`gnullvm.py fetch x64`. Complete the portable x64 build and comparison
+first. Run the following in a fresh checkout of its commit with Python
+3.13 or later. Use fresh private work and output directories. Leave
+`/tmp/ifw-<commit>-x64` free for the build.
+
+```bash
+python3 -IB tools/rust-qa/prototype/offline/windows/notebook_build.py \
+  "$(git rev-parse HEAD)" "$inputs" "$work" "$portable_zip" "$output"
+```
+
+The [driver](../prototype/offline/windows/notebook_build.py) verifies both
+product images and their compiler receipts, then compiles Job Notebook
+for `x86_64-pc-windows-gnullvm`. It checks actual Cargo units, sources,
+features, notices and native objects against the pair and repeats the
+final link. Check `compiler.json` against the portable ZIP digest and the
+Notebook executable. Retain the complete output including `project/`,
+`third-party-notices.zip`, runtime credits and the guide. External inputs
+remain separate. This private build establishes neither redistribution
+rights nor a successful native trial. Run the program only in the local
+Windows x64 VM.
+
+### Historical Windows MSVC builds
+
+For earlier Windows x64 builds, [the native driver](../gui/prototype_build.py)
 uses the pinned Rust linker and remaps checkout, vendor and target
 directories for both applications. It checks paths, timestamps and debug
 records before staging. Keep the [historical receipts and alternative
@@ -104,7 +129,7 @@ Cargo can include the path of a local dependency outside this workspace
 in its metadata. Record any comparison using a fixed Cargo root separately
 from the two-path check below.
 
-**Pending on Windows.** Use two clean checkouts of the same program
+For historical evidence only, use two clean checkouts of the same program
 commit in different short paths on the isolated Windows x64 VM. Use
 PowerShell 7, Git Bash, Python 3.13 available as `python` and `python3`,
 an authorized Visual Studio C++ toolset and SDK. Allow the pinned toolchain

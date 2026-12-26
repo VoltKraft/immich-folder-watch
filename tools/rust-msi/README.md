@@ -39,6 +39,8 @@ files under `files/`. The process guard is a separate Binary stream.
 The cabinet uses MSZIP, File keys and fixed timestamps. The database
 defines a per-machine installation with an advertised shortcut, a
 registered event source and separate architecture families. It checks
+for [equal or newer versions](https://learn.microsoft.com/en-us/windows/win32/msi/upgrade-table)
+to prevent another product code sharing the same installation. It checks
 for active processes before validation and removes the previous version
 inside the [installation transaction](https://learn.microsoft.com/en-us/windows/win32/msi/removeexistingproducts-action).
 

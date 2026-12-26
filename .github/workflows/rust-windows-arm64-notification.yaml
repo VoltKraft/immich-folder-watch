@@ -1,19 +1,17 @@
 name: Rust Windows ARM64 notification on a fresh console
 
 on:
-  push:
-    branches: [rewrite/rust]
-    paths:
-      - '.github/workflows/rust-windows-arm64-notification.yaml'
-      - 'tools/rust-qa/windows-services/**'
-      - '!tools/rust-qa/windows-services/*.md'
-      - 'tools/rust-qa/gui/src/windows_tray_shell.rs'
-      - 'tools/rust-qa/gui/src/tray-icon.argb'
-      - 'tools/rust-qa/windows-desktop/**'
-      - 'rust/toolchain-inputs.json'
   workflow_dispatch:
+    inputs:
+      historical_tools:
+        description: I have verified tool rights for this private historical Windows replay
+        type: boolean
+        default: false
   workflow_call:
     inputs:
+      historical_tools:
+        type: boolean
+        required: true
       wait_eligible:
         type: boolean
         default: false
@@ -29,7 +27,7 @@ permissions:
 
 jobs:
   observe:
-    if: github.ref == 'refs/heads/rewrite/rust' && (!inputs.after_quiet_app || inputs.wait_eligible) && (!inputs.show_desktop || (inputs.wait_eligible && !inputs.after_quiet_app))
+    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private' && github.event_name == 'workflow_dispatch' && inputs.historical_tools && (!inputs.after_quiet_app || inputs.wait_eligible) && (!inputs.show_desktop || (inputs.wait_eligible && !inputs.after_quiet_app))
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(inputs.show_desktop && '{"include":[{"policy":"permitted","artifact":"rust-show-desktop-arm64"}]}' || inputs.after_quiet_app && '{"include":[{"policy":"permitted","artifact":"rust-after-quiet-app-arm64"}]}' || inputs.wait_eligible && '{"include":[{"policy":"permitted","artifact":"rust-eligible-console-arm64"}]}' || '{"include":[{"policy":"original","artifact":"rust-fresh-console-arm64"},{"policy":"permitted","artifact":"rust-permitted-console-arm64"}]}') }}

@@ -1,12 +1,12 @@
 name: Record the original Windows x64 package link inputs
 
 on:
-  push:
-    branches: [rewrite/rust]
-    paths:
-      - '.github/workflows/rust-windows-x64-reference-link.yaml'
   workflow_dispatch:
     inputs:
+      historical_tools:
+        description: I have verified tool rights for this private historical Windows replay
+        type: boolean
+        default: false
       reference:
         description: Archived Windows x64 package
         type: choice
@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   compile:
-    if: github.ref == 'refs/heads/rewrite/rust'
+    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private' && github.event_name == 'workflow_dispatch' && inputs.historical_tools
     runs-on: windows-2025
     timeout-minutes: 45
     strategy:
@@ -28,7 +28,7 @@ jobs:
         role: [desktop, worker]
     env:
       NATIVE_TARGET: x86_64-pc-windows-msvc
-      REFERENCE: ${{ github.event_name == 'push' && '0caf8165' || inputs.reference }}
+      REFERENCE: ${{ inputs.reference }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

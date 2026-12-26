@@ -23,8 +23,8 @@ AdminUISequence AdminExecuteSequence AdvtExecuteSequence'''.split())
 # Normalized invariant fields include the schema, all actions and their conditions,
 # registration, short names, destination directories and component identities.
 FIXED = {
-    'x64': '393e3b8fc2670d9d6b1438732930ec2f1aad1266d57b07616da042d9fb3b2665',
-    'arm64': '012bb77d217c9030f9e8342531e5173aafa2ea64e0bd4f523aeea39bae138982',
+    'x64': '07bbcd41a1ef0d3e0c561da4bc4d5eabd33f5764d62178b33723909ba3dd2960',
+    'arm64': 'bff91fec4a608c0112859e58bbcfb2f41da63d1cdadc7f1e59a85083c471940a',
 }
 
 
@@ -56,7 +56,7 @@ def check_product(rows, fields, arch, version, product_code, package_code):
     require(set(upgrades) == set(properties['SecureCustomProperties']['Value'].split(';')),
             'Unprotected upgrade detection')
     for name, code, minimum, maximum, attributes in [
-            ('IFW_PREVIOUS', family, '', version, '1'), ('IFW_NEWER', family, version, '', '2'),
+            ('IFW_PREVIOUS', family, '', version, '1'), ('IFW_NEWER', family, version, '', '258'),
             ('IFW_OTHER_ARCH', opposite, '0.0.0', '', '258')]:
         row = upgrades[name]
         require((row['UpgradeCode'], row['VersionMin'], row['VersionMax'], row['Attributes']) ==

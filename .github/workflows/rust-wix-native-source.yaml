@@ -1,20 +1,19 @@
 name: Private WiX 6.0.2 native source check
 
 on:
-  push:
-    branches: [rewrite/rust]
-    paths:
-      - '.github/workflows/rust-wix-native-source.yaml'
-      - 'tools/rust-qa/prototype/msi/wix_native_probe.py'
-      - 'tools/rust-qa/prototype/msi/wix_native_probe_test.py'
   workflow_dispatch:
+    inputs:
+      historical_tools:
+        description: I have verified tool rights for this private historical Windows replay
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   compile:
-    if: github.ref == 'refs/heads/rewrite/rust'
+    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private' && github.event_name == 'workflow_dispatch' && inputs.historical_tools
     runs-on: windows-2025
     timeout-minutes: 20
     strategy:

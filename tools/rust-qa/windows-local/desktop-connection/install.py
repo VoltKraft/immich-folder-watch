@@ -471,6 +471,32 @@ def standard_seed(seed, python):
     shutil.copyfile(CORE / 'finish.ps1', seed / 'finish.ps1')
 
 
+def check_consumer(compiler, pin, image):
+    """Keep the original MSVC receipt separate from the paired, replayed LLVM build."""
+    digest = bootstrap.digest(image)
+    graph = compiler['dependencies']
+    if (compiler['revision'] != pin['revision'] or graph['root'] != 'job-notebook'
+            or compiler['executableSha256'] != digest):
+        raise ValueError('Different Job Notebook compiler receipt.')
+    target = compiler['target']
+    if (target == 'x86_64-pc-windows-msvc' and graph.get('target', target) == target
+            and 'gnullvm' not in compiler and 'format' not in compiler):
+        return
+    if target != 'x86_64-pc-windows-gnullvm' or compiler.get('format') != 'ifw-notebook-gnullvm-v1':
+        raise ValueError('Unexpected Job Notebook compiler target.')
+    llvm = runpy.run_path(str(QA/'gnullvm.py'))
+    link = compiler['gnullvm']
+    units = compiler['compilerUnits']
+    if (compiler['packageSha256'] != pin['packageSha256'] or compiler['files']['job-notebook.exe'] != digest
+            or graph['target'] != target or units['target'] != target or units['binary'] != 'job-notebook.exe'
+            or units['rootPackage'] != 'job-notebook v0.0.0' or compiler['registryReceiptSha256'] != llvm['GUI']
+            or link['toolchainSha256'] != llvm['PINS']['llvm'] or link['linkerSha256'] != llvm['probe'].LLD
+            or link['stdSha256'] != llvm['PINS']['std']['x86_64'] or link['replaySha256'] != digest
+            or link['archiveEntriesChecked'] <= 0 or link['retained'] <= 0
+            or link['imports'] != llvm['probe'].inspect_image(image, 0x8664, 'desktop')['imports']):
+        raise ValueError('Different paired GNU LLVM Notebook build.')
+
+
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
             consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
             hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, minor_shortcut_starts=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target_control=None, prototype_events=None, service_reference=None, service_successor=None, service_portable=None, connected_service=False, service_profile_guards=False, service_rdp_guard=False, check_login_peer=False, check_upload_new_replacement=False, ntfs_inputs=None, check_encoded_inventory=False, prototype_event_update=None, prototype_candidate=None,
@@ -710,14 +736,10 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
             inputs[key]['checkTrayRestart'] = True
     if consumer_build:
         compiler = json.loads((consumer_build/'compiler.json').read_bytes())
-        if (compiler['revision'] != inputs['revision'] or compiler['target'] != 'x86_64-pc-windows-msvc'
-                or compiler['dependencies']['root'] != 'job-notebook'):
-            raise ValueError('The desktop consumer was not compiled for the selected revision and target.')
         destination = (job if portable_update else app)/'job-notebook.exe'
         shutil.copyfile(consumer_build/destination.name, destination)
+        check_consumer(compiler, inputs, destination)
         inputs['consumerSha256'] = files[destination.relative_to(job).as_posix()] = bootstrap.digest(destination)
-        if compiler['executableSha256'] != inputs['consumerSha256']:
-            raise ValueError('The independent desktop differs from its compiler receipt.')
         shutil.copyfile(consumer_build/'compiler.json', output/'consumer-compiler.json')
     if album_control or inventory_control:
         key, dirname, pair = (('syncInventoryControl', 'sync-inventory-control', inventory_control)

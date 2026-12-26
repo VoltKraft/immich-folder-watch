@@ -1,29 +1,12 @@
 name: Compile Windows x64 YAML inputs for the local VM
 
 on:
-  push:
-    branches: [rewrite/rust]
-    paths:
-      - '.github/workflows/rust-windows-x64-yaml-build.yaml'
-      - '.gitattributes'
-      - 'global.json'
-      - 'Directory.Build.*'
-      - 'NuGet.Config'
-      - 'src/ImmichFolderWatch.Core/**'
-      - 'tools/rust-qa/windows-local/workspace.py'
-      - 'tools/rust-qa/windows-local/storage.py'
-      - 'tools/rust-qa/storage/evidence.py'
-      - 'tools/rust-qa/realtime/guest.py'
-      - 'tools/rust-qa/windows-performance/build.py'
-      - 'rust/toolchain-inputs.json'
-      - 'tools/rust-qa/windows-local/yaml_guest.py'
-      - 'rust/tests/fixtures/legacy/windows/**'
-      - 'tools/rust-qa/yaml/**'
-      - 'tools/rust-qa/check-toolchain.py'
-      - 'tools/rust-qa/install-toolchain.sh'
-      - 'tools/rust-qa/enter-windows-build.ps1'
-      - '!**/*.md'
   workflow_dispatch:
+    inputs:
+      historical_tools:
+        description: I have verified tool rights for this private historical Windows replay
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -32,7 +15,7 @@ permissions:
 # Anyone signed in with read access can download them. Fail closed on missing visibility.
 jobs:
   compile:
-    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private'
+    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private' && github.event_name == 'workflow_dispatch' && inputs.historical_tools
     runs-on: windows-2025
     timeout-minutes: 35
     steps:

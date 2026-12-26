@@ -1,10 +1,12 @@
 name: Rust Windows ARM64 notification with Show Desktop
 
 on:
-  push:
-    branches: [rewrite/rust]
-    paths: ['.github/workflows/rust-windows-arm64-show-desktop.yaml']
   workflow_dispatch:
+    inputs:
+      historical_tools:
+        description: I have verified tool rights for this private historical Windows replay
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -12,8 +14,9 @@ permissions:
 jobs:
   show_desktop:
     name: Check the physical banner after exposing the original Explorer desktop
-    if: github.ref == 'refs/heads/rewrite/rust'
+    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private' && github.event_name == 'workflow_dispatch' && inputs.historical_tools
     uses: ./.github/workflows/rust-windows-arm64-notification.yaml
     with:
+      historical_tools: ${{ inputs.historical_tools }}
       wait_eligible: true
       show_desktop: true

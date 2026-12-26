@@ -189,7 +189,7 @@ def fixture_filter(revision):
         cwd=ROOT, env=dict(os.environ, GIT_ALLOW_PROTOCOL='', GIT_NO_LAZY_FETCH='1')))
 
 
-def check(directory, records, revision, modern, *, windows_notices=False):
+def check(directory, records, revision, modern, *, windows_notices=False, llvm=False):
     """Use authenticated candidate_receipt records. Verify new supplements only on the matching workflows."""
     import candidate_packs
 
@@ -208,6 +208,12 @@ def check(directory, records, revision, modern, *, windows_notices=False):
             raw = archive.read(receipt)
             compiler = json.loads(raw)
             image = archive.read(binary)
+            if platform == 'windows' and llvm:
+                require(modern and not windows_notices, 'Conflicting Windows Notebook profiles')
+                reader = runpy.run_path(str(Path(__file__).parent / 'windows/notebook_download.py'))
+                report[platform] = reader['verify'](archive, directory, records, revision, compiler, image,
+                                                     lock, local, font)
+                continue
             verify(compiler, image, platform, revision, modern, lock, local, font, toolchain)
             extra = {}
             units, packages = None, None

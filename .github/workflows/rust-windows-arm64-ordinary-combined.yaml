@@ -1,44 +1,19 @@
 name: Ordinary Rust editor and combined profile on native Windows ARM64
 
 on:
-  push:
-    branches: [rewrite/rust]
-    paths:
-      - '.github/workflows/rust-windows-arm64-ordinary-combined.yaml'
-      - '.gitattributes'
-      - 'rust/**'
-      - 'tools/rust-qa/combined-profile/**'
-      - '!tools/rust-qa/combined-profile/ordinary/**'
-      - 'tools/rust-qa/combined-profile/ordinary/run.py'
-      - 'tools/rust-qa/combined-profile/ordinary/profile.json'
-      - 'tools/rust-qa/combined-profile/ordinary/native_linux.py'
-      - 'tools/rust-qa/combined-profile/ordinary/windows/windows_compiler.py'
-      - 'tools/rust-qa/combined-profile/ordinary/windows/cargo_witness.py'
-      - 'tools/rust-qa/combined-profile/ordinary/windows/source_index.py'
-      - 'tools/rust-qa/combined-profile/ordinary/windows/native_arm64.py'
-      - 'tools/rust-qa/combined-profile/ordinary/windows/arm64_editor.py'
-      - 'tools/rust-qa/combined-profile/ordinary/windows/arm64-source-index.json'
-      - 'tools/rust-qa/gui/**'
-      - 'tools/rust-qa/kit_sources.py'
-      - 'tools/rust-qa/kit-sources.json'
-      - 'tools/rust-qa/kit_samples.py'
-      - 'tools/rust-qa/kit-keysym.rs'
-      - 'tools/rust-qa/prototype/offline/libc_ioctl_trial.rs'
-      - 'tools/rust-qa/realtime/**'
-      - 'tools/rust-qa/native-notice-input.py'
-      - 'tools/rust-qa/windows-warm-window/**'
-      - 'tools/rust-qa/windows-desktop/**'
-      - 'tools/rust-qa/enter-windows-build.ps1'
-      - 'tools/rust-qa/install-toolchain.sh'
-      - '!**/*.md'
   workflow_dispatch:
+    inputs:
+      historical_tools:
+        description: I have verified tool rights for this private historical Windows replay
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   observe:
-    if: github.ref == 'refs/heads/rewrite/rust'
+    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private' && github.event_name == 'workflow_dispatch' && inputs.historical_tools
     runs-on: windows-11-arm
     timeout-minutes: 90
     env:

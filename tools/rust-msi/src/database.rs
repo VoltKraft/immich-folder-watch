@@ -109,7 +109,7 @@ fn properties(db: &mut Database, product: &Product) -> io::Result<()> {
         product.version,
         Null,
         Null,
-        2,
+        258, // Detect equal versions with another ProductCode as well as newer builds.
         Null,
         "IFW_NEWER"
     );
@@ -139,7 +139,7 @@ fn properties(db: &mut Database, product: &Product) -> io::Result<()> {
         db,
         "LaunchCondition",
         "Installed OR NOT IFW_NEWER",
-        "A newer Rust prototype is already installed."
+        "The same or a newer Rust prototype is already installed."
     );
     row!(
         db,

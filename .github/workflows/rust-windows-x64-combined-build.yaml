@@ -1,45 +1,12 @@
 name: Compile Windows x64 combined profile for the local VM
 
 on:
-  push:
-    branches: [rewrite/rust]
-    paths:
-      - '.github/workflows/rust-windows-x64-combined-build.yaml'
-      - '.github/workflows/rust-windows-x64-gui-build.yaml'
-      - '.github/workflows/rust-windows-x64-tray-build.yaml'
-      - '.gitattributes'
-      - 'rust/**'
-      - 'tools/rust-qa/combined-profile/**'
-      - '!tools/rust-qa/combined-profile/ordinary/**'
-      - 'tools/rust-qa/combined-profile/ordinary/run.py'
-      - 'tools/rust-qa/combined-profile/ordinary/profile.json'
-      - 'tools/rust-qa/combined-profile/ordinary/native_linux.py'
-      - 'tools/rust-qa/combined-profile/ordinary/windows/windows_compiler.py'
-      - 'tools/rust-qa/combined-profile/ordinary/windows/cargo_witness.py'
-      - 'tools/rust-qa/combined-profile/ordinary/windows/source_index.py'
-      - 'tools/rust-qa/combined-profile/ordinary/windows/compile_x64.py'
-      - 'tools/rust-qa/combined-profile/ordinary/windows/source-index.json'
-      - 'tools/rust-qa/windows-local/combined.py'
-      - 'tools/rust-qa/windows-local/ordinary_combined_guest.py'
-      - 'tools/rust-qa/gui/**'
-      - 'tools/rust-qa/kit_sources.py'
-      - 'tools/rust-qa/kit-sources.json'
-      - 'tools/rust-qa/kit_samples.py'
-      - 'tools/rust-qa/kit-keysym.rs'
-      - 'tools/rust-qa/prototype/offline/libc_ioctl_trial.rs'
-      - 'tools/rust-qa/realtime/**'
-      - 'tools/rust-qa/storage/**'
-      - 'tools/rust-qa/yaml/**'
-      - 'tools/rust-qa/linux-services/Cargo.*'
-      - 'tools/rust-qa/windows-services/Cargo.*'
-      - 'tools/rust-qa/portal-dialog/Cargo.*'
-      - 'tools/rust-qa/performance/worker/Cargo.*'
-      - 'tools/rust-qa/audit-graph.py'
-      - 'tools/rust-qa/install-toolchain.sh'
-      - 'tools/rust-qa/enter-windows-build.ps1'
-      - 'tools/rust-qa/check-toolchain.py'
-      - '!**/*.md'
   workflow_dispatch:
+    inputs:
+      historical_tools:
+        description: I have verified tool rights for this private historical Windows replay
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -48,7 +15,7 @@ permissions:
 # Anyone signed in with read access can download them. Fail closed on missing visibility.
 jobs:
   compile:
-    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private'
+    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private' && github.event_name == 'workflow_dispatch' && inputs.historical_tools
     runs-on: windows-2025
     timeout-minutes: 70
     env:

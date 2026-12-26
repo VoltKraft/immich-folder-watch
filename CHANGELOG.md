@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Private Windows x64 and experimental ARM64 installers can be built on Linux with LLVM-MinGW, Rust MSI and Rust CAB. The build compares two copies and checks each embedded file against its input.
+- Linux can cross-compile Job Notebook and the x64 workspace tests for the local Windows VM. Historical Windows compiler jobs require an explicit private workflow run.
 - Linux can rebuild and compare the two Windows installer support DLLs for experimental ARM64 as well as x64.
 - The source review now compares historical download windows, tests a filtered base64 archive and checks WiX source texts against both MSI build records.
 - Both private MSI packages have separate SPDX assessments for the editor, worker, notice archive and intact installer. The checks verify each selection against the matching cabinet and embedded installer action.

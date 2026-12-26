@@ -76,17 +76,17 @@ trial. The Linux normal and build graph has 25 external packages.
 The writer also declares time and uuid directly for fixed timestamps
 and package identity. Keep the original license files with the sources.
 
-## Implementation and verification checklist
+## Build and verification checklist
 
 1. Review the [Windows workflow](../../.github/workflows/rust-candidate-windows.yaml)
-   and active CI triggers before the next push. Move Job Notebook and
-   the required Windows test binaries to verified Linux cross-builds.
-   Update receipt readers such as [the guest installer](../../tools/rust-qa/windows-local/desktop-connection/install.py)
+   and active CI triggers before the next push. The new Job Notebook and
+   workspace paths cross-compile on Linux. Use receipt readers such as
+   [the guest installer](../../tools/rust-qa/windows-local/desktop-connection/install.py)
    to check the selected target, sources, revision and executables.
    Retain the historical readers and public upload restrictions.
-2. Write a Linux-only generator using [MSI tables and streams](https://docs.rs/msi/0.11.1/msi/struct.Package.html)
-   and [CAB writing](https://docs.rs/cab/latest/cab/). Start with MSZIP
-   or uncompressed data. LZX support is read-only. Derive the
+2. Verify the Linux generator using [MSI tables and streams](https://docs.rs/msi/0.11.1/msi/struct.Package.html)
+   and [CAB writing](https://docs.rs/cab/latest/cab/). The writer uses MSZIP.
+   LZX support is read-only. Derive the
    [database](https://learn.microsoft.com/en-us/windows/win32/msi/database-tables)
    from the product requirements. Preserve component identity, upgrade
    and downgrade rules, the [Rust process guard and event resource](msi-operator-obligations.md#regular-packaging).

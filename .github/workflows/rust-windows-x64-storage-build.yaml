@@ -1,63 +1,12 @@
 name: Compile Windows x64 storage inputs for the local VM
 
 on:
-  push:
-    branches: [rewrite/rust]
-    paths:
-      - '.github/workflows/rust-windows-x64-storage-build.yaml'
-      - '.gitattributes'
-      - 'global.json'
-      - 'Directory.Build.*'
-      - 'NuGet.Config'
-      - 'src/ImmichFolderWatch.Core/**'
-      - 'src/ImmichFolderWatch.Immich/**'
-      - 'src/ImmichFolderWatch.App.Shared/**'
-      - 'src/ImmichFolderWatch.App.Linux/Platform/**'
-      - 'src/ImmichFolderWatch.Tests.Core/**'
-      - 'rust/Cargo.toml'
-      - 'rust/Cargo.lock'
-      - 'rust/.cargo/config.toml'
-      - 'rust/audit/yaml-text-profiles.json'
-      - 'rust/toolchain-inputs.json'
-      - 'rust/crates/ifw-legacy/**'
-      - 'rust/crates/ifw-persistence/**'
-      - 'rust/crates/safe-fs/**'
-      - 'rust/crates/*/Cargo.toml'
-      - 'rust/crates/ifw-http/src/**'
-      - 'rust/crates/ifw-immich/src/**'
-      - 'rust/apps/immich-folder-watch/Cargo.toml'
-      - 'rust/apps/immich-folder-watch/src/**'
-      - 'rust/apps/immich-folder-watch/examples/storage_startup.rs'
-      - 'rust/tests/fixtures/legacy/windows/**'
-      - 'rust/tests/fixtures/legacy/linux/sqlite/*.sql'
-      - 'rust/tests/fixtures/legacy/linux/sqlite/*.legacy-schema-cases.json'
-      - 'tools/rust-qa/storage/**'
-      - 'tools/rust-qa/windows-local/storage.py'
-      - 'tools/rust-qa/windows-performance/native.py'
-      - 'tools/RustCompatibilityOracle/verify_activity.py'
-      - 'tools/RustCompatibilityOracle/verify_rollback.py'
-      - 'tools/rust-qa/workspace_sources.py'
-      - 'tools/rust-qa/kit_sources.py'
-      - 'tools/rust-qa/kit-sources.json'
-      - 'tools/rust-qa/kit_samples.py'
-      - 'tools/rust-qa/kit-keysym.rs'
-      - 'tools/rust-qa/prototype/offline/libc_ioctl_trial.rs'
-      - 'tools/rust-qa/workspace_http.py'
-      - 'tools/rust-qa/workspace-http/**'
-      - 'tools/rust-qa/realtime/inputs.json'
-      - 'tools/rust-qa/realtime/hyper_util_source.py'
-      - 'tools/rust-qa/realtime/hyper-util-connect.patch'
-      - 'tools/rust-qa/yaml/**'
-      - 'tools/rust-qa/check-toolchain.py'
-      - 'tools/rust-qa/install-toolchain.sh'
-      - 'tools/rust-qa/enter-windows-build.ps1'
-      - 'tools/rust-qa/legacy/InvariantUppercaseProfile.cs'
-      - 'tools/rust-qa/legacy/casing_profiles.py'
-      - 'tools/rust-qa/legacy-invariant/managed-invariant-10.0.12.tsv'
-      - 'tools/rust-qa/legacy/casing/unicode-15.1.0.tsv'
-      - 'tools/rust-qa/legacy/licenses/Unicode-LICENSE.txt'
-      - '!**/*.md'
   workflow_dispatch:
+    inputs:
+      historical_tools:
+        description: I have verified tool rights for this private historical Windows replay
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -66,7 +15,7 @@ permissions:
 # Anyone signed in with read access can download them. Fail closed on missing visibility.
 jobs:
   compile:
-    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private'
+    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private' && github.event_name == 'workflow_dispatch' && inputs.historical_tools
     runs-on: windows-2025
     timeout-minutes: 35
     steps:

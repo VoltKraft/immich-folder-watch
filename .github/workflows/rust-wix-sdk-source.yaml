@@ -1,33 +1,19 @@
 name: WiX 6.0.2 private SDK compilation
 
 on:
-  push:
-    branches: [rewrite/rust]
-    paths:
-      - '.github/workflows/rust-wix-sdk-source.yaml'
-      - 'tools/rust-qa/prototype/msi/wix_native_probe.py'
-      - 'tools/rust-qa/prototype/msi/wix_header_trial.py'
-      - 'tools/rust-qa/prototype/msi/wix_mask_review.py'
-      - 'tools/rust-qa/prototype/msi/wix_edited_texts.py'
-      - 'tools/rust-qa/prototype/msi/wix_reference_terms.py'
-      - 'tools/rust-qa/prototype/msi/wix_upstream.py'
-      - 'tools/rust-qa/prototype/msi/wix-cli-reference.json'
-      - 'tools/rust-qa/prototype/msi/wix_locale_trial.py'
-      - 'tools/rust-qa/prototype/msi/wix_burn*.py'
-      - 'tools/rust-qa/prototype/msi/wix_sdk_*.py'
-      - 'tools/rust-qa/prototype/msi/wix_microsoft*.py'
-      - 'tools/rust-qa/prototype/msi/wix_sdk_refs.cs'
-      - 'tools/rust-qa/prototype/msi/wix_framework_probe.py'
-      - 'tools/rust-qa/prototype/msi/wix_source_probe.py'
-      - 'tools/rust-qa/prototype/msi/wix_license.py'
   workflow_dispatch:
+    inputs:
+      historical_tools:
+        description: I have verified tool rights for this private historical Windows replay
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   compile:
-    if: github.ref == 'refs/heads/rewrite/rust'
+    if: github.ref == 'refs/heads/rewrite/rust' && github.event.repository.visibility == 'private' && github.event_name == 'workflow_dispatch' && inputs.historical_tools
     strategy:
       fail-fast: false
       matrix:
