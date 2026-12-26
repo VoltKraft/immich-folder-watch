@@ -38,7 +38,7 @@ targets meet the build requirement. No ARM64 runtime result is claimed.
 | --- | --- | --- |
 | RI-AC01 and RI-AC02 | [Windows x64](candidate-artifacts.md#windows-x64-at-239ac522), [Windows ARM64](candidate-artifacts.md#experimental-windows-arm64-at-239ac522), [Linux x64](candidate-artifacts.md#linux-x64-at-239ac522) and [Linux ARM64](candidate-artifacts.md#experimental-linux-arm64-at-239ac522) built at the same commit. | Complete the parity and stage exit checks. |
 | RI-AC03 and RI-AC04 | [Linux worker recovery](#linux-worker-recovery-at-239ac522), [writable handovers](#linux-writable-handovers-at-239ac522), [WPF return](#installed-wpf-profile-at-239ac522) and [Windows recovery after space exhaustion and power loss](#windows-recovery-at-239ac522). | Complete the native storage and boundary comparisons. |
-| RI-AC05 and RI-AC06 | [119 GNOME cases](#gnome-desktop-at-239ac522), [Fedora login, logout](#fedora-login-and-logout), [menu refresh](#fedora-menu), [eleven Xwayland limits](#installed-linux-performance-at-239ac522), [Windows contrast](#windows-console-handover-at-239ac522) and [22 Windows trials](#windows-desktop-at-239ac522). | Retain the [host menu timeouts](#gnome-menu-and-shutdown-at-239ac522). Check Windows x64 composition, display changes, resource limits and remaining session coverage. |
+| RI-AC05 and RI-AC06 | [119 GNOME cases](#gnome-desktop-at-239ac522), [Fedora login, logout](#fedora-login-and-logout), [menu refresh](#fedora-menu), [eleven Xwayland limits](#installed-linux-performance-at-239ac522), [Windows contrast](#windows-console-handover-at-239ac522), [22 Windows trials](#windows-desktop-at-239ac522) and [composition and scaling](#additional-windows-checks-at-239ac522). | [Windows idle Close and Open failed](#windows-performance-at-239ac522). Retain the [host menu timeouts](#gnome-menu-and-shutdown-at-239ac522). Check the remaining session coverage. |
 | RI-AC07 | Passed. Job Notebook ran on [GNOME](#gnome-desktop-at-239ac522) and [Windows x64](#windows-job-notebook-at-239ac522) alongside the ordinary product. The [crate boundary review](#desktop-reuse-at-239ac522) passed. | Repeat if the selected desktop or shared crates change. |
 | RI-AC08 | [Windows x64 replay](#windows-x64-offline-build-at-239ac522), [Linux x64 replay](candidate-artifacts.md#linux-x64-at-239ac522), [Windows upgrade pair](#installed-windows-pair-at-239ac522), separate WPF rollback, [signed Flatpak rollback](#ordinary-flatpak-update-at-239ac522) and [Linux writable return](#linux-writable-handovers-at-239ac522) passed. | Complete the remaining Windows transitions and distinguish installed maintenance from portable worker tests. |
 | RI-AC09 | [Four portable inventories](candidate-artifacts.md#four-package-comparisons-at-239ac522), [installer supplements](msi-rust-supplement-239ac522.md) and [three writer caches](windows-tooling-review.md#writer-inputs-at-239ac522). | Complete source, notice, access and distribution checks. Preserve earlier operator obligations separately. |
@@ -276,6 +276,58 @@ its scratch area. The ordinary portable package remained unchanged.
 | Base installation | `340904354db07784c1cc6c136259c248e9bdd543ef100e5b417bf3b4007d8516` |
 | Host report | `481dfd385e28e9777642ccc333950efe3bb1ac1f2e6962b92aa822a3c09a2d92` |
 | Verification | `79385e3a6529b9843d60a069f5c20cb168e83b7a2f792680fb698edf54a44537` |
+
+## Additional Windows checks at 239ac522
+
+Four separate x64 guests used observer `95127b04`, 3072 MiB each
+and the same portable archive. The host matched the native result,
+installation and input digests again after each verification.
+
+* The Japanese input method composed and saved `Albumあ`. The original
+  keyboard layout, language list and capability were restored.
+* The isolated remote desktop exercise retained the draft and keyboard
+  focus at 96 and 192 DPI with unchanged configuration.
+* On NTFS, nine test groups, seven album cases, nine file name cases,
+  the media profile checks and eight transfer cases passed.
+* The guest-local encrypted SMB 3.1.1 share exercised the handle tests,
+  remote profile refusal and local replacement after a remote backup.
+  The share, temporary adapter, profiles and scratch area were removed.
+
+Both filesystem trials used the x64 LLVM-MinGW workspace ZIP
+`728f39e4db5357f185ee242b90ef8ebd1269b8ca0a99bc9f740d85f5b8cdb28f`.
+The display result covers a virtual desktop. The SMB test had no
+external peer.
+
+| Private result | Native SHA-256 | Verification SHA-256 |
+| --- | --- | --- |
+| Japanese composition | `6cc30f2a79cac911c0f212564dd6350cdb4697528bcf5ac45aa60e29dd22068d` | `16cadb98017a354fe96013a5db5a40e7dae14aaaf60bea2df72abd94c9b6f28e` |
+| Display | `17a130461982498ab9a35eba1b78fc4cbb6adeca88b75879b4d01ba958ed1b6c` | `4dd00ca8e9ef03d065263665e7b2a666512109b8624f6cdddbdab0db859452ae` |
+| NTFS | `81de727021ba96eb040ea300e68c0a458a872bd829c70fc0fdea9ab1ef0e7da1` | `8f1794ad27deffede074e45f7702998d680144bff5d0156f511e27df6394c8cd` |
+| SMB | `c1adc14f58d3abe2c16c773a0313b85cdb4f05d4833a84ecb87aef31cef5ec77` | `d0a43b32976b615a436b86b59cd8742e424e2b595b0284802fda17a943783398` |
+
+## Windows performance at 239ac522
+
+The first [paired comparison](../../tools/rust-qa/windows-performance/metrics.py)
+used a 3072 MiB guest and failed two of eleven limits against the installed WPF reference.
+Each value below is the median of three trials. The 95th percentile
+of eight measured transitions selects the slowest in each trial.
+
+| Transition | Rust p95 in ms | Maximum in ms | Result |
+| --- | ---: | ---: | --- |
+| Idle Close | 26.9799 | 24.387 | Failed |
+| Idle Open | 31.2530 | 27.662 | Failed |
+| Scan Close | 20.6475 | 49.906 | Passed |
+| Scan Open | 36.6122 | 41.029 | Passed |
+
+Startup, CPU, working set and presentation rates passed. Each idle
+Open trial exceeded the limit. Both individual slow idle Close
+requests arrived within one millisecond after a DXGI presentation.
+The timing alone does not establish a cause. The Rust source tree
+matches `da922da4`, but the executable hashes differ. Preserve this
+failure separately from any repeat or instrumented comparison.
+
+Native SHA-256 `0826258411ae225606793cc7ab99c111e779b5dc6d7f693a000cce109669b285`.
+Host SHA-256 `4b4f04ebe7b1293778cdfa9300d8075be8bee2c5cd322673c78829d434c73b3e`.
 
 ## Desktop reuse at 239ac522
 

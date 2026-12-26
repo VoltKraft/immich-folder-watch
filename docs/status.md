@@ -49,6 +49,11 @@ and correctly retained the server original.
 
 ## Windows console at 239ac522
 
+The [Windows performance comparison](rust/acceptance.md#windows-performance-at-239ac522)
+failed idle Close and Open. The other nine limits passed. The separate
+[Japanese composition, display, NTFS and local SMB checks](rust/acceptance.md#additional-windows-checks-at-239ac522)
+passed.
+
 The [space and power loss checks](rust/acceptance.md#windows-recovery-at-239ac522)
 passed. The two checkpoint interruptions preserved the completed import
 and transfer. After a lost server response the repeated body received
