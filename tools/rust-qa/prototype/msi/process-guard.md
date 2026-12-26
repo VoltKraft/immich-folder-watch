@@ -1,6 +1,6 @@
 # Process check in the private Rust MSI
 
-[The candidate builder](candidate.py) embeds [one Rust action](process_guard.rs)
+The [Linux package builder](linux/README.md) embeds [one Rust action](process_guard.rs)
 in the MSI Binary table. For maintenance and detected updates the execute
 sequence runs it before the refusal condition and InstallValidate. The
 64-bit Windows Installer ABI is `UINT WINAPI IfwObserveProcesses(MSIHANDLE)`.
@@ -17,8 +17,21 @@ The snapshot cannot prevent a launch after enumeration.
 
 ## Build and verification
 
-Follow the [native candidate instructions](README.md#compile-a-current-x64-and-experimental-arm64-pair)
-with the pinned Rust toolchain for the target. [The compiler](process_guard.py)
+For the [Rust MSI and CAB build](linux/README.md#prepare-each-payload),
+use the generated [named imports](named_imports.py) for both x64 and
+experimental ARM64. The guard imports five functions from `kernel32.dll`
+and `MsiSetPropertyW` by name from `msi.dll`. The current build needs
+neither Windows SDK import library. The [payload check](linux_payload.py)
+calls [verify_guard](process_guard.py) with the architecture and
+compiler record. Compare the embedded Binary stream, the guard digest
+and generated import hashes with that same build. Repeat the blocking
+and retry cases on the disconnected Windows x64 VM.
+
+### Historical Windows SDK build
+
+For historical receipts with SDK import hashes, use the
+[earlier candidate builder](candidate.py) at the recorded revision
+with its pinned Rust toolchain for the target. [The compiler](process_guard.py)
 builds one optimized Rust object in each of two temporary directories. It links
 each DLL with the corresponding Rust distribution's COFF linker, no entry
 point, no default libraries and just the Windows SDK 10.0.26100.0 import

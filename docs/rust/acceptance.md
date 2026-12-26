@@ -37,8 +37,8 @@ targets meet the build requirement. No ARM64 runtime result is claimed.
 | Criteria | Current evidence | Remaining work |
 | --- | --- | --- |
 | RI-AC01 and RI-AC02 | [Windows x64](candidate-artifacts.md#windows-x64-at-239ac522), [Windows ARM64](candidate-artifacts.md#experimental-windows-arm64-at-239ac522), [Linux x64](candidate-artifacts.md#linux-x64-at-239ac522) and [Linux ARM64](candidate-artifacts.md#experimental-linux-arm64-at-239ac522) built at the same commit. | Complete the parity and stage exit checks. |
-| RI-AC03 and RI-AC04 | [Linux worker recovery](#linux-worker-recovery-at-239ac522) and [WPF return](#installed-wpf-profile-at-239ac522). | Complete the native storage, interrupted migration, power loss and boundary comparisons. |
-| RI-AC05 and RI-AC06 | [Fedora login, logout](#fedora-login-and-logout) and [menu refresh](#fedora-menu). | Reconcile both [host menu timeouts](#gnome-menu-and-shutdown-at-239ac522) and the [Windows contrast failure](#windows-console-handover-at-239ac522). Check the remaining x64 sessions, accessibility, rendering and resource limits. |
+| RI-AC03 and RI-AC04 | [Linux worker recovery](#linux-worker-recovery-at-239ac522), [writable handovers](#linux-writable-handovers-at-239ac522) and [WPF return](#installed-wpf-profile-at-239ac522). | Complete the native storage, interrupted migration, power loss and boundary comparisons. |
+| RI-AC05 and RI-AC06 | [Fedora login, logout](#fedora-login-and-logout), [menu refresh](#fedora-menu) and [eleven Xwayland limits](#installed-linux-performance-at-239ac522). | Compare the [host menu timeouts](#gnome-menu-and-shutdown-at-239ac522) with a fresh Shell. Repeat [Windows contrast](#windows-console-handover-at-239ac522). Check the remaining x64 sessions, accessibility, rendering and Windows resource limits. |
 | RI-AC07 | Job Notebook compiled on both x64 platforms. | Verify the two installed desktop sessions and their independent profiles. |
 | RI-AC08 | [Windows x64 replay](#windows-x64-offline-build-at-239ac522), [Linux x64 replay](candidate-artifacts.md#linux-x64-at-239ac522), [Windows upgrade pair](#installed-windows-pair-at-239ac522) and separate WPF rollback passed. | Finish installed Flatpak update, rollback and profile comparisons. |
 | RI-AC09 | [Four portable inventories](candidate-artifacts.md#four-package-comparisons-at-239ac522), [installer supplements](msi-rust-supplement-239ac522.md) and [three writer caches](windows-tooling-review.md#writer-inputs-at-239ac522). | Complete source, notice, access and distribution checks. Preserve earlier operator obligations separately. |
@@ -47,6 +47,66 @@ targets meet the build requirement. No ARM64 runtime result is claimed.
 The Windows import used real package bytes inside locally constructed
 ZIPs with synthetic service metadata. No hosted package import or
 distribution is recorded for this revision.
+
+## Linux writable handovers at 239ac522
+
+Three [writable profile trials](../../tools/rust-qa/prototype/shipping-handover/README.md#import-into-a-writable-gnome-profile-and-return-to-net)
+passed with the signed 3.0.4 reference and the current x64 inputs.
+All 58 observer tests passed. Two independent reads of the same
+records gave identical results.
+
+- Import recovered an interrupted rename. It retained the occupied
+  destination, refused a changed donor and returned both mappings
+  to the shipping application. The mapping counts were 1, 2 and 2.
+- The installed trial refused an unguarded copy, preserved the donor
+  and showed guidance in English and German. The signed, portable
+  Rust and returned signed sessions retained 1, 2 and 3 mappings.
+- The shared profile retained its writer lock and rejected the missing
+  lock. The second mapping depended on the returned 16,512-byte WAL.
+  The shipping application reopened both mappings without another upload.
+
+These trials are separate from a signed-origin Flatpak deployment
+update and rollback. The reader checked the recorded transient WAL
+size and row continuity. The WAL no longer existed for a second hash.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Import | `59e3d95216ff28f2822cd30b28d8803788e3d2cc650dd7c734f7f084c88fbd9e` |
+| Installed | `e3537e38384829014767e92981de41547e613b4328c5c3cf393fa44fef661bb0` |
+| Shared profile | `d65eb076ef9025cf0117ce4b24bca18712169143cf3c610a955207516bd3535a` |
+| Review | `f1c6641aac13ae0525d8e343e53a06d92c6cc5cdd07f6cb6b0dbb509e64e87e1` |
+| Review manifest | `e93a0a9e8ec9a817cff64186d68d3ae3136f1ddff99131c287241ba567cbdd0f` |
+
+## Installed Linux performance at 239ac522
+
+The [same-host comparison](../../tools/rust-qa/performance/product/README.md)
+at observer `b4dfe43b` passed all eleven limits. GNOME Shell 51.2
+provided an isolated Xwayland display. The signed 3.0.4 Flatpak
+established a fresh baseline. Both installed applications completed
+three trials with two recursive 100,000-file scans per trial on tmpfs.
+The portable control and instrumented smoke test passed separately.
+The review recomputed the limits and outcomes from the raw trials and
+verified the evidence manifest. These timings apply only to Xwayland
+and the measured software renderer.
+
+| Metric | Rust | Limit |
+| --- | ---: | ---: |
+| Startup (ms) | 290.820 | 1301.223 |
+| Close during scan, p95 (ms) | 8.982 | 23.391 |
+| Show during scan, p95 (ms) | 9.974 | 30.418 |
+| Visible CPU (% of one core) | 0.133 | 1.667 |
+| Hidden CPU (% of one core) | 0.133 | 1.800 |
+| Visible median RSS (MiB) | 140.297 | 252.338 |
+| Hidden median RSS (MiB) | 140.297 | 253.963 |
+| Visible and hidden render passes per second, each | 0 | 0.067 |
+| Visible and hidden damage rectangles per second, each | 0 | 0.067 |
+
+| Private result | SHA-256 |
+| --- | --- |
+| Inputs | `f0962d234b3f7ee929ea72677aa23497a4593062fdeb18ffe7f0031078e6fb6f` |
+| Reference limits | `ba17c43d60dea7bac3335ef87cdf2212fe6cf471a06aee3ba71632493a78ec04` |
+| Pair | `c22a85fe8ac58dd4e82e741ff7f96298016ecdb771af9fb4dfffdc5c47a00963` |
+| Evidence manifest | `8a85600467156d08c3d49ff97ef42b99e969d109ef38d2dbb79043cd35e393ec` |
 
 ## Windows console handover at 239ac522
 
@@ -183,6 +243,17 @@ showed no mapped icon after installation. The initial watch probe
 succeeded again. A later watch failure in the session bus log
 concerned another directory. It does not explain either Shell timeout.
 
+The third, instrumented trial timed out after installation. Both
+the driver and Shell saw the new desktop file, but no menu entry
+appeared in 20 seconds. The export directory watch failed with
+`ENOSPC` before Shell startup and after the timeout. The Shell had
+one inotify descriptor with no watch entries at both observations.
+No installed-change signal arrived. These measurements establish
+unavailable watches in this trial only. The offline reader needed
+a local variable rename to read the preserved diagnostic records.
+Use the [fresh Shell control](../../tools/rust-qa/prototype/flatpak/README.md)
+and keep the [live Fedora refresh](#fedora-menu) independent.
+
 | Private result | SHA-256 |
 | --- | --- |
 | Shutdown verification | `44bfe6d3c9e4d812c79db5f11b503b6feee49e513e284a1e5665594acdb50c61` |
@@ -191,6 +262,9 @@ concerned another directory. It does not explain either Shell timeout.
 | Grid after removal | `6a7cca9c5b524732ff98771b3a87b8237512f017589b0339bb42eb338d47bc6a` |
 | Second menu result | `85025c5e54072b9e443fef095d130a3dd917a694afe9a452c18a06fa283dd661` |
 | Grid after installation | `8b8d0f3e143c992a29d826456d58aae63486c49d9671ea7d569edecaa8080507` |
+| Diagnostic inputs | `f28837c3b9700813a86445a2697e62e9bfa262b70a706bd6da5db4a9dc219440` |
+| Diagnostic result | `bcefc74ff6bc6e1321362031bf89b994f25cf6b6baf26f825b201f4e8d4492c1` |
+| Watch observations | `17b91f33831e27635492d40d97dd7a12c848f56d5036f63769f65276ac5e19b9` |
 
 The menu, login and logout-during-upload guest preflights passed.
 All 93 reader tests passed with the six historical archives. The

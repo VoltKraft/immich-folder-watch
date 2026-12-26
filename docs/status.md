@@ -14,6 +14,13 @@ Continue the x64 checks and independent reviews. The
 [two Linux proxy findings](rust/acceptance.md#linux-digest-proxy-findings)
 remain open by decision. The formal release gate remains open.
 
+## Linux x64 at 239ac522
+
+The [installed Xwayland comparison](rust/acceptance.md#installed-linux-performance-at-239ac522)
+passed all eleven limits. The [writable handovers](rust/acceptance.md#linux-writable-handovers-at-239ac522)
+passed import recovery, installed guidance and shared-profile return.
+Check signed-origin deployment changes separately.
+
 ## Windows console at 239ac522
 
 The [console group](rust/acceptance.md#windows-console-handover-at-239ac522)
@@ -28,6 +35,9 @@ passed. The late file transferred once after logout during an upload.
 The [menu guest](rust/acceptance.md#fedora-menu) also passed. Keep the
 [two host menu failures](rust/acceptance.md#gnome-menu-and-shutdown-at-239ac522)
 open. The first timed out after removal and the second after installation.
+The third, instrumented run saw the installed export and no Shell
+watches. Both attempts to register the test watch returned `ENOSPC`.
+Keep the fresh Shell comparison separate.
 
 ## Installed WPF profile at 239ac522
 
