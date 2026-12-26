@@ -1889,6 +1889,19 @@ older remote backup and cleanup in `native-com1-result.json`. The portable
 executable hashes bind this workspace evidence to the package revision.
 Desktop transfers and the separate local NTFS trial have their own results.
 
+### Verify the advertisement without assigning the product
+
+For the x64 successor at `239ac522` use the ordinary private candidate
+pair on a fresh disconnected guest. Before installing either product,
+the SYSTEM observer asks [Windows Installer](https://learn.microsoft.com/en-us/windows/win32/api/msi/nf-msi-msiadvertiseproductw)
+to write an advertisement script to its private working directory.
+The observer reads the script with the Windows Installer API. It never
+runs the script or requests machine or user assignment. Check the
+product code, version, name, language, package filename and selected
+MSI digest in the first stage. Require an empty product list and no
+installed directory or shortcut before continuing. Only the script
+size, digest and product information leave the disposable working disk.
+
 ### Rehearse WPF rollback with the Linux-built Rust installer
 
 Use the [GNU LLVM client](../../prototype/msi/wpf/README.md) from

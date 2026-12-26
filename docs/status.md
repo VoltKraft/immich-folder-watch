@@ -1,5 +1,16 @@
 # Project Status
 
+## Corrected installer source at 239ac522
+
+The corrected product commit is `239ac522b75e520faef213caf4c8eb60f67006d4`
+with first-parent count 2862. All five Rust writer tests, Clippy and
+817 MSI checks passed. The two products from `ac066754` have a
+[database and cabinet review](rust/msi-rust-schema-ac066754.md)
+and [supplemental notice decisions](rust/msi-rust-notices-ac066754.md).
+Check the new products against their own files. The [advertisement
+script check](../tools/rust-qa/windows-local/desktop-connection/README.md#verify-the-advertisement-without-assigning-the-product)
+still requires the corrected x64 installer and the local VM.
+
 ## Correcting the advertised Windows installation
 
 Exclude `ac066754` after the [advertising sequence review](rust/acceptance.md#windows-installer-advertising-at-ac066754).

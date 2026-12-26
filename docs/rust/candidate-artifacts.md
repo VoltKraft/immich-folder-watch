@@ -94,7 +94,8 @@ the guard and twelve installed files. No ARM64 runtime was exercised.
 ### Windows comparisons at ac066754
 
 The [installed file comparison](msi-rust-ac066754.md) records the
-remaining decisions for the two programs, notice archives and installers.
+remaining decisions for both programs and installers. A [supplemental
+review](msi-rust-notices-ac066754.md) covers the original notice archives.
 The [advertising sequence defect](acceptance.md#windows-installer-advertising-at-ac066754)
 excludes this pair from candidate selection.
 

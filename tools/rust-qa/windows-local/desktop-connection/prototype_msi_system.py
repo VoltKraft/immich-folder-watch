@@ -194,6 +194,40 @@ def observe_ucrt():
     return dict(systemDll=str(dll), dllSha256=sha(dll), vcInstalled=False, registry=registry)
 
 
+def advertising_script(build):
+    """Run ADVERTISE into a new private script, without assigning the product."""
+    from ctypes import wintypes as w
+    package = STATE/'new/prototype.msi'
+    script = STATE/'advertisement.aas'
+    assert not script.exists() and sha(package) == build['sha256']
+    installer = ctypes.WinDLL(str(SYSTEM/'msi.dll'))
+    advertise = installer.MsiAdvertiseProductW
+    advertise.argtypes = [w.LPCWSTR, w.LPCWSTR, w.LPCWSTR, w.WORD]
+    advertise.restype = w.UINT
+    info = installer.MsiGetProductInfoFromScriptW
+    info.argtypes = [w.LPCWSTR, w.LPWSTR, ctypes.POINTER(w.WORD), ctypes.POINTER(w.DWORD),
+                     w.LPWSTR, ctypes.POINTER(w.DWORD), w.LPWSTR, ctypes.POINTER(w.DWORD)]
+    info.restype = w.UINT
+    status = advertise(str(package), str(script), None, 1033)
+    if status:
+        raise OSError(status, 'Windows Installer could not create the advertisement script')
+    code = ctypes.create_unicode_buffer(39)
+    name = ctypes.create_unicode_buffer(256)
+    filename = ctypes.create_unicode_buffer(260)
+    language, version = w.WORD(), w.DWORD()
+    length, size = w.DWORD(len(name)), w.DWORD(len(filename))
+    status = info(str(script), code, ctypes.byref(language), ctypes.byref(version),
+                  name, ctypes.byref(length), filename, ctypes.byref(size))
+    if status:
+        raise OSError(status, 'Cannot read back the advertisement script')
+    record = dict(productCode=code.value, language=language.value, version=version.value,
+                  productName=name.value, package=filename.value, scriptBytes=script.stat().st_size,
+                  scriptSha256=sha(script), msiSha256=sha(package))
+    assert record['productCode'] == build['productCode'] and record['scriptBytes'] > 0
+    assert not products() and not BIN.exists() and not LINK.exists()
+    return record
+
+
 def exercise(volume, *, update=False):
     candidate = (HERE/'candidate_msi_pair.py').is_file()
     if candidate:
@@ -236,6 +270,8 @@ def exercise(volume, *, update=False):
         op, version = {'install':('/i','old'), 'repair':('/fa','old'), 'blocked':('/i','new'), 'blocked-worker':('/i','new'),
                        'upgrade':('/i','new'), 'repair-update':('/fa','new'), 'uninstall':('/x','new')}[stage]
         detail = {'stage': stage, 'before': products(), 'msiSha256': facts[version]['sha256'], 'actorSid': 'S-1-5-18'}
+        if stage == 'install' and candidate and facts['new']['revision'] == '239ac522b75e520faef213caf4c8eb60f67006d4':
+            detail['advertisement'] = advertising_script(facts['new'])
         if stage in ('repair', 'repair-update'):
             damaged = BIN/'immich-folder-watch-worker.exe'
             assert sha(damaged) == facts[version]['files'][damaged.name]

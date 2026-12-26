@@ -72,10 +72,10 @@ individual SPDX ranges or their comments.
 
 | Record | Work needed before entering a new conclusion |
 | --- | --- |
-| `third-party-notices.zip` | Apply the earlier individual excerpt decisions to the new stored offsets or assess the ranges anew. Check the 46 factual labels separately. Include the current guide, manifest and portable SPDX document in the scope. |
+| `third-party-notices.zip` | The [new range review](msi-rust-notices-ac066754.md) resolves the intact accompanying archives for both products. Keep the 46 factual labels separate. Preserve the original companions. |
 | `immich-folder-watch.exe` | Reconcile the [28 / 26 editor terms](msi-editor-decision.md) with the current source, registry and direct and indirect library selections. Relative to the historical x64 compiler receipt, `src/app.rs`, `src/controller/log_portal.rs`, `src/graphics.rs` and `src/language.rs` changed. |
 | `immich-folder-watch-worker.exe` | Recheck the [20 / 19 worker terms](msi-worker-decision.md) against the current worker and shared sources. Match the separate header-omission control for 13 / 21 compiled members. Twelve x64 ring object hashes differ from the historical cabinet receipt. |
-| Installer package | Verify the new database authoring and sequence against the Rust writer. Recompute the aggregate from the twelve actual files and guard after the three file decisions. The earlier 46 / 47 terms describe the WiX products. |
+| Installer package | The [database and cabinet review](msi-rust-schema-ac066754.md) identified an invalid advertising action. Recheck the corrected products and recompute the aggregate from all twelve files and the guard. The earlier 46 / 47 terms describe the WiX products. |
 
 For an exact [historical replay](msi-decisions-e2845a6c.md), the local
 comparison lacked the [paired transfer and decision ZIP](candidate-artifacts.md#named-imports-at-e2845a6c),

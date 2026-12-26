@@ -338,6 +338,17 @@ def verify_installed_check(row, build, media):
     assert row['installedCheck'] == expected
 
 
+def verify_advertisement(record, build):
+    major, minor, patch = (int(value) for value in build['version'].split('.'))
+    if (record['productCode'] != build['productCode'] or record['language'] != 1033
+            or record['version'] != (major << 24 | minor << 16 | patch)
+            or record['productName'] != 'Immich Folder Watch Rust Prototype (x64)'
+            or PureWindowsPath(record['package']).name.lower() != 'prototype.msi'
+            or record['scriptBytes'] <= 0 or not re.fullmatch('[a-f0-9]{64}', record['scriptSha256'])
+            or record['msiSha256'] != build['sha256']):
+        raise ValueError('Different advertisement script')
+
+
 def verify_native_outputs(directory, inputs):
     """Match the returned media with the exact source inputs and Installed Product records."""
     start = json.loads((directory/'started.json').read_bytes())
@@ -418,6 +429,8 @@ def verify_native_outputs(directory, inputs):
         refused = stage in ('blocked', 'blocked-worker')
         active = None if stage == 'uninstall' else ('old' if refused else package)
         row = stages[stage] = json.loads((directory/(stage+'.json')).read_bytes())
+        if stage == 'install' and builds['new']['revision'] == '239ac522b75e520faef213caf4c8eb60f67006d4':
+            verify_advertisement(row['advertisement'], builds['new'])
         after = {active: registrations[active]} if active else {}
         assert row['stage'] == stage and row['msiSha256'] == builds[package]['sha256'] and row['actorSid'] == 'S-1-5-18'
         assert (row['before'], row['after']) == (before, after)

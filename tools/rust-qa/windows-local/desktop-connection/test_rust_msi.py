@@ -37,6 +37,18 @@ def receipt(revision):
 
 
 class LinuxWriter(unittest.TestCase):
+    def test_advertisement_identifies_the_actual_successor(self):
+        build = dict(version='0.2.2862', productCode='product', sha256='ab'*32)
+        row = dict(productCode='product', language=1033, version=2*65536 + 2862,
+                   productName='Immich Folder Watch Rust Prototype (x64)', package='prototype.msi',
+                   scriptBytes=500, scriptSha256='cd'*32, msiSha256=build['sha256'])
+        disc.verify_advertisement(row, build)
+        for key, wrong in [('productCode', 'other'), ('language', 0), ('version', 2862),
+                           ('productName', 'other'), ('package', 'old.msi'), ('scriptBytes', 0),
+                           ('scriptSha256', 'short'), ('msiSha256', 'ef'*32)]:
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'advertisement'):
+                disc.verify_advertisement({**row, key: wrong}, build)
+
     def test_require_the_independently_pinned_observation_for_each_generation(self):
         for revision in disc.RUST_DATABASES:
             original = receipt(revision)
