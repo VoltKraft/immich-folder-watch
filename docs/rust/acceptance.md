@@ -76,6 +76,35 @@ encrypted disk and scratch area and destroyed the key.
 
 ## Linux worker recovery at 239ac522
 
+The private inventory run completed all 80 cases in 17 groups with
+zero diagnostics. A separate audit compared the reports and their
+ordered start and exit records, 1,570 input files, 1,025 observer
+files and all 34 primary container commands. The primary containers
+used read-only inputs and no network. The periodic controls forced a
+watch refusal in two transient services only. The largest database
+held 320,000 mappings and occupied 259,747,840 bytes. Historical NTFS
+controls remain separate from this Linux execution.
+
+Two additional Linux comparisons stopped the worker during download
+date repair. Both preserved the inode and left one pending repair.
+For the excluded selection the export retained that repair and the
+original 3.0.4 assemblies restored it once across two starts. With
+the selection enabled the export had no pending repair and both
+starts reported zero restorations. Both seals matched. The source
+files remained unchanged during the .NET reads and writes. This
+tested process interruption on Linux. Guest power loss is separate.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Selected worker inputs | `5078f6d5b1ebb2d62ef3ead19cc8da832966bb40b78c0d531b4537e8cfc51f55` |
+| 80 reports | `a3b9f128930b0cb295d312cbb98cbc88213ccf6bada717e269f5c9535ba65777` |
+| Aggregate checksums | `10aea200350c7e7d4b937824fe7deedec95606ded227f5e05c800e6768e2f4f4` |
+| Service log | `1069750d4c01505c1cfa929877485da3f1180f3eb0fea9ee61667c6cd83d826b` |
+| Excluded repair | `0d116d74099dc277bce378645427719053db18e43ea9a53bd43f9268f61d3b38` |
+| Selected repair | `ce52f5ee71dc4639bf7ed3c5cc263f0b0cbf11d0b59f48087e6667fda4f6a34e` |
+
+### SQLite shutdown and publication
+
 The [extracted x64 worker](candidate-artifacts.md#linux-x64-at-239ac522)
 ran 49 observations with synthetic profiles and loopback only. The
 [SQLite checks](../../tools/rust-qa/prototype/README.md#sqlite-files-at-watcher-shutdown)

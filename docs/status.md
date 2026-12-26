@@ -30,7 +30,9 @@ separate from the [ordinary 0.2.2862 MSI](rust/acceptance.md#installed-windows-p
 
 ## Worker and writer checks at 239ac522
 
-The [49 worker observations](rust/acceptance.md#linux-worker-recovery-at-239ac522)
+The [80 worker cases](rust/acceptance.md#linux-worker-recovery-at-239ac522)
+and both returns to .NET after interrupted repair passed. The
+[49 further observations](rust/acceptance.md#sqlite-shutdown-and-publication)
 matched the earlier controls, including the same-size edit limitation.
 The [writer input review](rust/windows-tooling-review.md#writer-inputs-at-239ac522)
 matched all three caches. Use the [Rust MSI instructions](rust/candidate-project-receipts.md#rust-msi-downloads)
