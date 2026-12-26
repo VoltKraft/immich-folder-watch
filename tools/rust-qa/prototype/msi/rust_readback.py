@@ -23,8 +23,8 @@ AdminUISequence AdminExecuteSequence AdvtExecuteSequence'''.split())
 # Normalized invariant fields include the schema, all actions and their conditions,
 # registration, short names, destination directories and component identities.
 FIXED = {
-    'x64': '07bbcd41a1ef0d3e0c561da4bc4d5eabd33f5764d62178b33723909ba3dd2960',
-    'arm64': 'bff91fec4a608c0112859e58bbcfb2f41da63d1cdadc7f1e59a85083c471940a',
+    'x64': '14e589576b1123b9556829d5640951a38d7d262c731fa546c826f37a3088132f',
+    'arm64': 'd735201e14d670e189cfa063d7e8939d7ae707a215f97e794feb93fada6e8dcb',
 }
 
 
@@ -36,6 +36,19 @@ def unique(rows, key):
     result = {row[key]: row for row in rows}
     require(len(rows) == len(result), f'Duplicate {key} value')
     return result
+
+
+def check_advertising(rows):
+    # Windows Installer limits the advertised installation to a subset of standard actions.
+    expected = {'CostInitialize': 800, 'CostFinalize': 1000, 'InstallValidate': 1400,
+                'InstallInitialize': 1500, 'CreateShortcuts': 4500, 'PublishFeatures': 6300,
+                'PublishProduct': 6400, 'InstallFinalize': 6600}
+    advertised = unique(rows['AdvtExecuteSequence'], 'Action')
+    require(advertised == {name: dict(Action=name, Sequence=str(position), Condition='')
+                           for name, position in expected.items()}, 'Invalid advertised sequence')
+    registration = unique(rows['InstallExecuteSequence'], 'Action').get('RegisterProduct')
+    require(registration == dict(Action='RegisterProduct', Sequence='6100', Condition=''),
+            'Invalid product registration')
 
 
 def check_product(rows, fields, arch, version, product_code, package_code):
@@ -144,6 +157,7 @@ def verify(stage: Path, msi: Path, arch: str, version: str, product_code: str, p
     require(len(columns) == len(rows['_Columns']) == len(rows['_Validation']) == 104
             and columns == {(r['Table'], r['Column']) for r in rows['_Validation']}, 'Incomplete validation schema')
     check_product(rows, summary(msi), arch, version, product_code, package_code)
+    check_advertising(rows)
     installed = check_payload(rows, contents, stage, arch)
     fixed = normalized(rows)
     require(fixed == FIXED[arch], 'Unexpected invariant database fields: ' + fixed)

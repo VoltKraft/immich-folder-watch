@@ -93,6 +93,11 @@ the guard and twelve installed files. No ARM64 runtime was exercised.
 
 ### Windows comparisons at ac066754
 
+The [installed file comparison](msi-rust-ac066754.md) records the
+remaining decisions for the two programs, notice archives and installers.
+The [advertising sequence defect](acceptance.md#windows-installer-advertising-at-ac066754)
+excludes this pair from candidate selection.
+
 The x64 kit has 500 entries including its manifest, 14 projected
 archives and the original portable receipt. Both compiler ZIP digests
 and the package digest matched. An independent comparison across both

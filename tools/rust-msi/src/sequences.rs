@@ -26,9 +26,10 @@ const BEGIN: &[Step] = &[
     action("InstallInitialize", 1500),
 ];
 const END: &[Step] = &[action("InstallFinalize", 6600)];
+const SHORTCUT: &[Step] = &[action("CreateShortcuts", 4500)];
+// AdvtExecuteSequence shares the shortcut and publication steps but excludes RegisterProduct.
+const REGISTER: &[Step] = &[action("RegisterProduct", 6100)];
 const PUBLISH: &[Step] = &[
-    action("CreateShortcuts", 4500),
-    action("RegisterProduct", 6100),
     action("PublishFeatures", 6300),
     action("PublishProduct", 6400),
 ];
@@ -83,7 +84,9 @@ pub(super) fn populate(db: &mut Database) -> io::Result<()> {
     sequence(
         db,
         "InstallExecuteSequence",
-        &[SEARCH, COST, BEGIN, INSTALL, PUBLISH, END],
+        &[
+            SEARCH, COST, BEGIN, INSTALL, SHORTCUT, REGISTER, PUBLISH, END,
+        ],
     )?;
     sequence(db, "InstallUISequence", &[SEARCH, COST, UI])?;
     sequence(db, "AdminUISequence", &[COST, UI])?;
@@ -106,6 +109,7 @@ pub(super) fn populate(db: &mut Database) -> io::Result<()> {
         &[
             &[action("CostInitialize", 800), action("CostFinalize", 1000)],
             BEGIN,
+            SHORTCUT,
             PUBLISH,
             END,
         ],

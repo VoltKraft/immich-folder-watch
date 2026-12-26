@@ -100,6 +100,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Private Rust Windows installers now register the product only during installation. Advertising an installation no longer includes the unsupported registration step.
+
 - On Windows with software graphics, the Rust editor combines redraws immediately after reopening from the tray. Typing and clicks can still trigger an earlier update.
 - The Rust editor now shows “Initial scan” while checking watched folders for the first time, reducing redraws when no transfer or other operation is active.
 - The Windows Rust editor now checks for an Open request before processing background window updates and leaves time for input after slow software rendering.

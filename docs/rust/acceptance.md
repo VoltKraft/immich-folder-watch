@@ -27,6 +27,78 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Windows Installer advertising at ac066754
+
+The [Windows Installer specification](https://learn.microsoft.com/en-us/windows/win32/msi/advtexecutesequence-table)
+excludes `RegisterProduct` from `AdvtExecuteSequence`. Both 0.2.2858
+products and the earlier Rust writer used the installation step there.
+Exclude these products from release selection. The successful native
+installation, maintenance and removal checks did not exercise ADVERTISE.
+
+The [corrected writer](../../tools/rust-msi/src/sequences.rs) keeps
+registration at 6100 in `InstallExecuteSequence`. A Rust regression test
+reads both databases. The [external reader](../../tools/rust-qa/prototype/msi/rust_readback.py)
+requires the eight selected advertising actions in order. It also
+requires registration during installation. The new invariant hashes
+were derived by deleting exactly that one advertising row from the two
+actual databases. Both diagnostic builds matched the predicted hashes.
+With the same inputs and identifiers the only changed streams were
+`!AdvtExecuteSequence` and `!_StringPool`. All remaining rows, the
+summary, cabinet and embedded guard matched. The diagnostics were never
+installed. Build new packages and repeat the native tests.
+
+## Windows x64 offline build at ac066754
+
+The [independent reconstruction](../../tools/rust-qa/prototype/msi/linux/README.md)
+at observer `8742ffb2` used the 500-entry kit and separate network-isolated
+builds of the programs and installer writer. Both executables and
+linker replays matched. The ZIP used the original compiler receipts
+and notices. Keep the regenerated receipts separate due to different
+build paths. The original and rebuilt [MSI, portable ZIP and companion](candidate-artifacts.md#windows-x64-at-ac066754)
+matched byte for byte. The independent database readback checked all
+twelve installed files, 20 tables, 104 columns and 27 streams. Only
+the host writer digest differed between the two installer receipts.
+This replay also reproduced the advertising defect above.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Rebuilt writer | `e8275423f52dff95bf5040217a80f83f008c9b9144e3e16cf66a2950227729a8` |
+| New build record | `9e135543267c6f1751d81a27b5eaf743f69f0102844640a6c093754291e90a13` |
+| Reconstruction check | `beb1749d0dc36cb58ff9b44d06417e01ce5cb6091f1217de6ab64b9f6f9d6e96` |
+| Job Notebook archive | `510fb88b467877dccb46578c4d2a9d0c2384bbb91888593ec1bb73f6a0b90c3a` |
+| Workspace test archive | `e787b2da253fe2bacf4cfb1059118877d6bdaecb6175599ef342a494f35868a1` |
+| Test build record | `457a3df58b04d0715ce3552c6d32aca335a99801f423a674cd848c4684ff85b4` |
+
+Both test archives passed readback, including 43 workspace test
+executables and the snapshot reader. Eleven desktop groups and nine
+Core jobs passed host preflight only. At observer `9472ee36` all
+816 MSI tests passed. All twelve initially skipped desktop checks
+and eight offline checks passed in separate runs with the required
+PowerShell parser, storage fixtures, isolated namespace and original
+crate archives. This accounts for 370 desktop and 620 offline tests.
+
+## Linux x64 offline build at ac066754
+
+The [private x64 package](candidate-artifacts.md#linux-x64-at-ac066754)
+was rebuilt locally without network access. The comparison covered
+486 source inputs. All twelve output files, fifteen review files,
+the project pack and both audit summaries matched. The comparison
+SHA-256 was `d57a2a89e520c9bbd9d350c1c1aa5f02173d5f597b6bd02a764933583c96af01`.
+
+The separate Wayland XML edit appeared in the rebuilt editor and
+Job Notebook. The checks matched 290 and 286 compiler units respectively.
+The relink report SHA-256 was
+`418747f569e28a933a72434d3c5ddf20fc854813bf6484171ca397b3f91fbe40`.
+Keep the changed executables out of installation tests. This was an
+operator replay. GNOME, Flatpak lifecycle and license review remain open.
+
+The original supplemental wrapper waited for 120 GiB of free disk
+and 12 GiB of available memory. Only the idle wrapper was stopped.
+The preserved retry changed the two thresholds to 80 and 8 GiB,
+matching the other phases. All four separate import comparisons and
+the final independent check passed. The retry manifest SHA-256 was
+`215a19e950b813a2ff7c7ba9d704fca2b8808fa28856d5660b2fc34fac8f100b`.
+
 ## Native Windows installer at ac066754
 
 Both [Windows package builds](candidate-artifacts.md#windows-x64-at-ac066754)

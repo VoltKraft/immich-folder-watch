@@ -76,6 +76,43 @@ fn deterministic_packages() {
 }
 
 #[test]
+fn registration_is_install_only() {
+    let fixture = Fixture::new("advertise");
+    for arch in ["x64", "arm64"] {
+        let product = Product::new(arch, "0.2.1", CODE, PACKAGE).unwrap();
+        let mut package = Package::open(Cursor::new(build(&product, &fixture.0).unwrap())).unwrap();
+        let mut actions = |name| {
+            let rows = package.select_rows(msi::Select::table(name)).unwrap();
+            let mut steps = rows
+                .map(|row| {
+                    (
+                        row["Sequence"].as_int().unwrap(),
+                        row["Action"].as_str().unwrap().to_owned(),
+                    )
+                })
+                .collect::<Vec<_>>();
+            steps.sort();
+            steps
+        };
+        assert_eq!(
+            actions("AdvtExecuteSequence"),
+            [
+                (800, "CostInitialize"),
+                (1000, "CostFinalize"),
+                (1400, "InstallValidate"),
+                (1500, "InstallInitialize"),
+                (4500, "CreateShortcuts"),
+                (6300, "PublishFeatures"),
+                (6400, "PublishProduct"),
+                (6600, "InstallFinalize"),
+            ]
+            .map(|(position, action)| (position, action.to_owned()))
+        );
+        assert!(actions("InstallExecuteSequence").contains(&(6100, "RegisterProduct".to_owned())));
+    }
+}
+
+#[test]
 fn reject_manifest_changes() {
     let fixture = Fixture::new("manifest");
     let path = fixture.0.join("files.tsv");

@@ -1,5 +1,15 @@
 # Project Status
 
+## Correcting the advertised Windows installation
+
+Exclude `ac066754` after the [advertising sequence review](rust/acceptance.md#windows-installer-advertising-at-ac066754).
+The [Windows x64 reconstruction](rust/acceptance.md#windows-x64-offline-build-at-ac066754)
+matched, including the defect. Both corrected diagnostic builds
+passed. The WPF rehearsal on the earlier package tests migration only.
+Build all four packages from a single corrected revision. The owner
+reaffirmed [Digest compatibility](rust/acceptance.md#linux-digest-proxy-findings)
+on December 26. Both CodeQL findings remain open and block acceptance.
+
 ## Native Rust MSI upgrade on December 26, 2026
 
 Both [Windows targets](rust/candidate-artifacts.md#windows-x64-at-ac066754)
@@ -7,7 +17,8 @@ built successfully on Linux at `ac066754`. The [seven native x64 stages](rust/ac
 passed, including repair, two live refusal cases and removal. The
 offline VM shut down and released its slot. The [Linux x64 Flatpak](rust/candidate-artifacts.md#linux-x64-at-ac066754)
 built from the same commit. The [private WPF rehearsal inputs](rust/candidate-artifacts.md#wpf-rollback-inputs-at-ac066754)
-passed the Linux checks. Linux ARM64, the x64 source replays,
+passed the Linux checks. The [Linux x64 offline replay](rust/acceptance.md#linux-x64-offline-build-at-ac066754)
+matched all twelve outputs. Linux ARM64, the Windows x64 source replay,
 WPF rollback, the remaining native checks and final package decisions
 are still open. Keep the two [Linux proxy findings](rust/acceptance.md#linux-digest-proxy-findings)
 separate. No release candidate or publication is approved.

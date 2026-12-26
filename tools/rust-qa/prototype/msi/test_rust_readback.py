@@ -38,6 +38,19 @@ class Readback(unittest.TestCase):
     def check(self, rows, fields):
         rb.check_product(rows, fields, 'x64', '0.2.7', 'product', 'pkg')
 
+    def test_advertisement_excludes_registration(self):
+        registration = dict(Action='RegisterProduct', Sequence='6100', Condition='')
+        steps = [('CostInitialize', 800), ('CostFinalize', 1000), ('InstallValidate', 1400),
+                 ('InstallInitialize', 1500), ('CreateShortcuts', 4500), ('PublishFeatures', 6300),
+                 ('PublishProduct', 6400), ('InstallFinalize', 6600)]
+        advertised = [dict(Action=name, Condition='', Sequence=str(n)) for name, n in steps]
+        rows = dict(AdvtExecuteSequence=advertised, InstallExecuteSequence=[registration])
+        rb.check_advertising(rows)
+        with self.assertRaisesRegex(ValueError, 'advertised'):
+            rb.check_advertising(dict(rows, AdvtExecuteSequence=advertised + [registration]))
+        with self.assertRaisesRegex(ValueError, 'registration'):
+            rb.check_advertising(dict(rows, InstallExecuteSequence=[]))
+
     def test_summary_is_closed_and_matches_the_target(self):
         self.check(self.rows, self.fields)
         for key in ('7', '9', '12', '13', '6'):

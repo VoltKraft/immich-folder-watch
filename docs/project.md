@@ -143,7 +143,8 @@ when a test needs it. The usual allocation is 2 GiB. Keep the host memory
 reserve in place and record the actual guest allocation with each run.
 
 On November 29 the user selected continued compatibility with Linux HTTP
-Digest proxies offering MD5 or SHA-256. Both CodeQL password-hashing
+Digest proxies offering MD5 or SHA-256. On December 26 the user reaffirmed
+this choice and explicitly kept both findings open. Both CodeQL password-hashing
 findings for the protocol response remain open for candidate acceptance.
 The Rust CodeQL gate continues to fail on reported findings.
 [Decision and evidence](rust/acceptance.md#linux-digest-proxy-findings).
