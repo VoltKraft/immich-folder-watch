@@ -16,6 +16,13 @@ separate. Release requires all four packages on one revision and
 the [reconstruction and access evidence](recovery-9694c2ee.md).
 The hosted downloads below are historical.
 
+## New Windows builds
+
+Use the [Linux Rust installer driver](../../tools/rust-qa/prototype/msi/linux/README.md)
+for both targets. Keep the exact project, portable archive, helper
+inputs, installer, companion and matching receipts together privately.
+The WiX recipes below apply to their historical packages only.
+
 ## Local Windows x64 package at da922da4
 
 The [portable ZIP and source kit](local-da922da4.md) passed their

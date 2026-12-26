@@ -61,6 +61,21 @@ def check_reference(revision, arch, source):
             and re.fullmatch('[a-f0-9]{64}', source['sha256']), 'Invalid native source reference')
 
 
+def helper_directions(revision, *, payload):
+    """Keep earlier downloads reproducible against their own candidate workflow."""
+    import candidate_receipt
+    if b'msi/linux_support.py' in candidate_receipt.workflow(revision):
+        return """See tools/rust-qa/prototype/msi/linux/README.md. Rebuild the three helpers
+with linux_support.py and the installer with linux.py and tools/rust-msi.
+The helper records reproduce the old Windows metadata for compatibility.
+The Linux tool hashes and repeated links are recorded in build.json.
+Obtain the matching dependency sources and Rust tools separately."""
+    if payload:
+        return """Obtain required dependency sources and authorized tools separately. For modified WiX
+see docs/rust/wix-candidate-rebuild.md. No SDK or runtime rights are granted."""
+    return 'Use separately authorized Windows tools. No SDK or runtime rights are granted.'
+
+
 def payload_evidence(revision, arch, source, read):
     """Keep instructions with the loose DLLs even when downloaded without the installer."""
     check_reference(revision, arch, source)
@@ -88,8 +103,7 @@ Keep tools/rust-qa/prototype/msi/process_guard.rs, process_guard.py and named_im
 and tools/rust-qa/platform-logs/Messages.mc and build_message_dll.py with their inputs.
 For the editor, worker and starter keep the README.md, LICENSE and third-party-notices.zip
 inside immich-folder-watch-windows-{arch}.zip. Keep all notices with the programs.
-Obtain required dependency sources and authorized tools separately. For modified WiX
-see docs/rust/wix-candidate-rebuild.md. No SDK or runtime rights are granted.
+{helper_directions(revision, payload=True)}
 
 Installer DLLs and compiler records (SHA-256)
 """
@@ -146,7 +160,7 @@ steps. See tools/rust-qa/prototype/msi/README.md for the guard and event DLL.
 For the starter and guard keep tools/rust-qa/prototype/msi/named_imports.py.
 For the message resource keep tools/rust-qa/platform-logs/build_message_dll.py
 and Messages.mc. The three helpers use the Rust linker.
-Use separately authorized Windows tools. No SDK or runtime rights are granted.
+{helper_directions(revision, payload=False)}
 
 Keep these texts with both windows-support-{arch} and windows-compiler-{arch}.
 The compiler download additionally contains the LLVM-MinGW editor and worker.

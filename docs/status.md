@@ -1,14 +1,17 @@
 # Project Status
 
-## Windows tooling decision on December 26, 2026
+## Linux installer writer on December 26, 2026
 
 The [license review](rust/windows-tooling-review.md) supports the
 [earlier migration](project.md#windows-tooling-for-the-first-rust-release).
-The next implementation step is to isolate a Linux Rust package
-generator and replace remaining Visual Studio invocations for new
-Rust builds and required tests. Check active CI triggers before
-another push. No new dependency or workflow has been installed.
-No MSI or release candidate is available for this revision.
+The [isolated Rust writer](../tools/rust-msi/README.md) and
+[Linux build driver](../tools/rust-qa/prototype/msi/linux/README.md)
+passed diagnostic double builds using the earlier 1e7ddbf0 inputs on
+both Windows targets. The reader verified all twelve payload files,
+the guard and 104 columns on each. Four Rust and ten Python checks
+passed. Do not install these diagnostics. Build new private products
+from clean commits and check the x64 upgrade in the disconnected VM.
+Finish the workflow and test transitions before another push.
 
 The [Japanese input and mixed DPI checks](rust/local-da922da4.md#japanese-text-entry-and-virtual-monitors)
 passed. Both guests shut down and the guest slot is free. The nine

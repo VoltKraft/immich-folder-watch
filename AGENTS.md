@@ -112,6 +112,11 @@ in all three regular kits. Reject retained originals
 and verify the projected vendor trees, target notices and XML feature
 guard. Keep historical kits and license decisions separate. Check
 installed notices and Linux relink materials before distribution.
+For new Rust installers use the [Linux driver](tools/rust-qa/prototype/msi/linux/README.md)
+and [Rust writer](tools/rust-msi/README.md) with the locked dependencies.
+Repeat both Windows builds, compare both independent database and CAB
+readbacks and keep x64 installation on the disconnected local VM.
+The following WiX build instructions apply to historical replay only.
 For [WiX source builds](docs/rust/wix-framework-probe.md), distinguish
 managed compilation, the [compile-only helper comparison](docs/rust/wix-framework-probe.md#observed-helper-builds)
 and [SDK assembly](docs/rust/wix-sdk-build.md) from the
@@ -121,7 +126,7 @@ obligations separately. Do not install the synthetic fixtures.
 Keep Windows x64 execution on the local VM. Retain only the JSON
 receipts for WiX compilation in Actions. Check both [SDK layouts](docs/rust/wix-sdk-build.md#full-and-reduced-sdk-checks)
 and [host versions](docs/rust/wix-host-rights.md) separately. Use only
-the pinned reduced SDK with `--private` for new installer builds.
+the pinned reduced SDK with `--private` for historical WiX comparisons.
 Check the [modified generator](docs/rust/wix-sdk-build.md#private-database-generator)
 before binding and [compare the validation fields and residual text](docs/rust/wix-readback.md)
 on both products. Keep the original SDK receipts with their own revisions.

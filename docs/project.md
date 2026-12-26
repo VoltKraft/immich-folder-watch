@@ -176,8 +176,8 @@ boundaries remain unchanged. This decision applies only to the Rust rewrite.
 
 On 2026-12-26 the owner moved the toolchain change forward subject
 to a positive license review. The [review](rust/windows-tooling-review.md)
-supports that choice. It supersedes the December 25 deferral. Report
-the review and close the current tests before implementation.
+supports that choice. After the report the owner directed implementation
+before the first release. This supersedes the December 25 deferral.
 
 Keep the [existing LLVM-MinGW builds](rust/windows-gnullvm.md#regular-private-packages)
 for the editor and worker. Replace remaining proprietary build steps

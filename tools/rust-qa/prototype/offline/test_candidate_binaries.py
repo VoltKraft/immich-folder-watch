@@ -103,6 +103,23 @@ class WindowsBinaries(unittest.TestCase):
     def check(self):
         return binaries.check(self.home, self.records, REVISION)
 
+    def test_linux_builds_name_the_actual_tools_and_distinguish_compatibility_records(self):
+        root = self.inputs('arm64')
+        for describe in (binaries.evidence, binaries.payload_evidence):
+            def directions():
+                return describe(REVISION, 'arm64', self.source, lambda path: (root / path).read_bytes())['SOURCE.txt']
+
+            self.workflow.return_value = b'candidate_binaries.py payload'
+            old = directions()
+            self.assertIn(b'No SDK or runtime rights', old)
+            self.workflow.return_value += b' tools/rust-qa/prototype/msi/linux_support.py'
+            text = directions()
+            self.assertIn(b'linux_support.py', text)
+            self.assertIn(b'compatibility', text)
+            self.assertNotIn(b'WiX', text)
+            self.workflow.return_value = b'candidate_binaries.py payload'
+            self.assertEqual(directions(), old)
+
     def test_loose_dll_directions_follow_the_candidate_workflow(self):
         self.workflow.return_value = b'candidate_binaries.py payload'
         for arch in binaries.LABELS:

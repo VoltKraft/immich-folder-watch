@@ -1,0 +1,14 @@
+[package]
+name = "ifw-msi"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+
+[dependencies]
+cab = "=0.6.0"
+msi = "=0.11.1"
+time = "=0.3.55"
+uuid = "=1.30.0"
+
+[workspace]

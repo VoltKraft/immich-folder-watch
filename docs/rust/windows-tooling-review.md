@@ -5,8 +5,8 @@ brings the migration into RW-01 through RW-07. The licensing review
 supports a Linux build using LLVM-MinGW and a separate Rust packaging
 tool. No per-seat fee, revenue threshold or commercial-use restriction
 was found in the selected open-source terms. This is a tooling choice.
-The first implementation, package validation and distribution review
-are still pending.
+The [first implementation](../../tools/rust-msi/README.md) has passed
+diagnostic checks. Native package validation and distribution review remain open.
 
 ## Why change now
 
@@ -67,7 +67,16 @@ Generating an archive alone does not put its contents under MIT.
 Provide the matching generator and scripts needed to build and install
 the program with the [AGPL source](https://spdx.org/licenses/AGPL-3.0-only.html).
 
-## Implementation and proof still required
+## Integrated generator
+
+The [writer lockfile](../../tools/rust-msi/Cargo.lock) has SHA-256
+`c99b2d110921ba0d25fb20e1a442d90e8a5b0a1d12c7db7c6f0ea7c8a1c50d30`.
+All 43 external names, versions and archive digests matched the metadata
+trial. The Linux normal and build graph has 25 external packages.
+The writer also declares time and uuid directly for fixed timestamps
+and package identity. Keep the original license files with the sources.
+
+## Implementation and verification checklist
 
 1. Review the [Windows workflow](../../.github/workflows/rust-candidate-windows.yaml)
    and active CI triggers before the next push. Move Job Notebook and

@@ -27,6 +27,14 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Linux Rust installer transition
+
+The [new writer](../../tools/rust-msi/README.md) produced byte-identical
+pairs from historical x64 and experimental ARM64 inputs. Independent
+database, guard and cabinet checks passed for those diagnostics only.
+RI-AC02 and RI-AC08 still require the selected product builds and
+the native x64 installation, recovery and reconstruction evidence.
+
 ## Windows desktop checks at da922da4
 
 The [ordinary Windows comparison](local-da922da4.md#windows-resource-comparison)
