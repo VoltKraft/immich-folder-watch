@@ -27,6 +27,32 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Installed WPF profile at 239ac522
+
+The [private 3.0.5 rehearsal](candidate-artifacts.md#wpf-rollback-inputs-at-239ac522)
+ran on a fresh disconnected Windows Server 2025 x64 guest with
+3,072 MiB at observer `928ef3e5`. It used the original 3.0.4 WPF
+installer and a separate trial MSI containing the 0.2.2862 cabinet
+and guard. The trial does not change the candidate's product identity.
+
+The wrong-package and running-WPF attempts returned 1. The requested
+rollback returned 1603 and restored the original WPF file and product
+registration. The next upgrade committed with exit zero. The guarded
+import preserved the original profile. After the second transfer the
+reopened German editor reported two unchanged files and zero uploaded,
+downloaded, pending or failed. The downgrade returned 1603 with the
+source lock still held. Returning to WPF succeeded. It uploaded a
+third file, then reopened with all three mappings and no new upload.
+The host verified the guest result, acknowledged shutdown, removed the
+encrypted disk and scratch area and destroyed the key.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Guest record | `ad3fedd705e4f9bd8e33d41d60661c235bfe2a959f36de3c0c2b7626eecc6e0e` |
+| Native result | `573e8ff739d8cf695afce08e8f27a49c955759210d8476047d84d55203de8d1f` |
+| Desktop report | `e1cf084b47887aed20fd4b86fd23d99a30887c2bdbfccd2d4c94a580ac728963` |
+| Verification | `79a22eac3bc1d862fd8399960576a44a773bacee520266719b026a23d30f0952` |
+
 ## Linux worker recovery at 239ac522
 
 The [extracted x64 worker](candidate-artifacts.md#linux-x64-at-239ac522)
@@ -89,6 +115,42 @@ three private preparation records below precede guest execution.
 | Menu | `8912cd2597ee4dcb8b58a4a85226607c3c323d5e0affe4b3bb53a6ace633a26f` |
 | Login | `d8d6f8bf04bd9d25e75f55ca89d07b2f37709281637d7c5d7e0b2a61ac6acd5d` |
 | Logout during upload | `6a98a6f80c885f840e483889840b831463e1da21b43d9888a85e5b47104aa97f` |
+
+### Fedora menu
+
+The separate Fedora guest used the same Linux x64 build and the exact
+host menu inputs. GNOME Shell 51.2 refreshed its grid during installation,
+repair and removal. The observer invoked the Shell icon, recorded two
+editor sessions and one transfer and verified the retained profile.
+After removal the same Shell reported no entry, desktop file, icon
+or application window. Both media inventories matched across 46,067
+entries. This leaves the first host timeout unexplained.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Guest inputs | `2889eb2a958f36992d5d7d84ef0f072d942dc35f8c5752a027f9b2dfdbb82623` |
+| Menu report | `13302ca5a1a2ce0dae4ae111fd24a012cc37f7c96c63ebcc0836e3aa113a87b8` |
+| Verification | `54869100dcb42b3d4598d21f9ee6e9de531eea16b362e6c10f2027023a02b5da` |
+
+### Fedora login and logout
+
+The [two isolated Fedora trials](../../tools/rust-qa/prototype/flatpak/login-guest/README.md#private-x64-packages)
+used the original x64 Flatpak and guest driver `00ef48f4`. Both
+verified their inputs and guest reports. In the first, the application
+started in the second GDM session. Opening it reused the same owner.
+The test saw one upload and two original downloads.
+
+The second guest logged out during a held upload. The saved mapping
+survived logout. The third session transferred the late file, and
+the following restart sent nothing. The two recorded names were
+`held.png` and `late.png`. Both guest runs kept the local GDM
+greeter check separate from the editor activation checks.
+
+| Private result | Login | Logout during upload |
+| --- | --- | --- |
+| Inputs | `a018d7aadb96f36ed4c0f6e3fd25d1ccfb2bb2c29dec9e67e7c692febf51a4c2` | `ddf5e9fa9fb1c50e04ad7a1e0b4a1e8c0e1b128f3bfd3abc6faa6a53e9063f69` |
+| Events | `da4b08487ccea216c79961c1a9eba48f9ce4fa74650f393c1299d4d2fd4bb51a` | `5fb8429ce52e2fa0a06ad559dbc6c2bcfb87cda23db05891bafe25d92e04f619` |
+| Verification | `0f31f93a222038b8c33007a4b3116254dd551b40471027837f1c2d9fd5fa14e2` | `8cff39c199e0b9b8e8d61f1c0cad3ea1330e0e9b6779ebd506fffe3e142e45ad` |
 
 ## Installed Windows pair at 239ac522
 

@@ -1,5 +1,19 @@
 # Project Status
 
+## Installed Flatpak at 239ac522
+
+The [Fedora login and logout tests](rust/acceptance.md#fedora-login-and-logout)
+passed. The late file transferred once after logout during an upload.
+The [menu guest](rust/acceptance.md#fedora-menu) also passed. Keep the
+first host menu failure open pending a separate comparison.
+
+## Installed WPF profile at 239ac522
+
+The [disconnected rehearsal](rust/acceptance.md#installed-wpf-profile-at-239ac522)
+passed rollback, upgrade, guarded import, downgrade refusal and
+return to 3.0.4 with three mappings. Its private successor is
+separate from the [ordinary 0.2.2862 MSI](rust/acceptance.md#installed-windows-pair-at-239ac522).
+
 ## Worker and writer checks at 239ac522
 
 The [49 worker observations](rust/acceptance.md#linux-worker-recovery-at-239ac522)
@@ -12,14 +26,13 @@ for this product and keep its original early README intact.
 
 The [tray shutdown check](rust/acceptance.md#gnome-menu-and-shutdown-at-239ac522)
 passed. The first menu run left the icon visible in the same Shell
-after Flatpak removal. Repeat independently and check the isolated
-Fedora guest. The three guest preflights passed.
+after Flatpak removal. The [Fedora guest](rust/acceptance.md#fedora-menu)
+removed it and retained the profile. Repeat the host trial independently.
 
 ## Installed Windows pair at 239ac522
 
 The [native pair](rust/acceptance.md#installed-windows-pair-at-239ac522)
-passed the advertisement check and seven installer stages. Repeat
-the separate WPF profile trial with the localized observer. The
+passed the advertisement check and seven installer stages. The
 [diagnostic editor](rust/acceptance.md#windows-diagnostic-build-at-239ac522)
 matched on both builds and still needs guest execution.
 
