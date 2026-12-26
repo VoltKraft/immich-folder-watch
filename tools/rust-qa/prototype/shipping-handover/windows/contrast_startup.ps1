@@ -19,9 +19,12 @@ try {
     $title=$heading.Current.Name
     $window=$proc.MainWindowHandle
     Activate-Product @($env:IFW_IMPORT_QUIT,'Quit') -window $window
+    $workArea=[Windows.Forms.Screen]::FromHandle($window).WorkingArea
+    Place-ContrastWindow $window $workArea
     Start-Sleep -Milliseconds 1050
     Assert-ContrastWindow $window before -requireFocus
-    $control=Measure-Element $title label startup
+    $cropDeadline=(Get-Date).AddSeconds(6)
+    $control=Measure-Element $title label startup $window
     Assert-ContrastWindow $window after -requireFocus
     Write-Result 'startup' @{pid=$proc.Id;hwnd=$proc.MainWindowHandle.ToInt64();controls=@{label=$control}}
     # Wait for the first layout and pointer hover to settle. Dispatch only once.

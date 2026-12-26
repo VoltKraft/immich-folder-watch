@@ -84,6 +84,21 @@ public class NativeEditor {
 }
 public class ContrastCrop {
     public static string Describe(System.IntPtr app,System.IntPtr process) {return "original="+app+" held="+process;}
+    public struct Rect {public int Left,Top,Right,Bottom;}
+    public static Rect Frame;
+    public static int Moves, Samples, Block;
+    public static Rect Bounds(System.IntPtr app) {return Frame;}
+    public static bool Move(System.IntPtr app,int x,int y) {
+        Moves++;
+        Frame.Right+=x-Frame.Left;Frame.Bottom+=y-Frame.Top;
+        Frame.Left=x;Frame.Top=y;
+        return app==(System.IntPtr)11;
+    }
+    public static string Obstruction(System.IntPtr app,int x,int y) {
+        Samples++;
+        if(app!=(System.IntPtr)11 || x<140 || x>235 || y<657 || y>676)throw new System.Exception("Wrong point");
+        return Block-- > 0 ? "root=38 owner=8" : null;
+    }
 }
 '@
 """ + functions + r"""
@@ -134,6 +149,29 @@ $script:next=11
 try {Assert-ContrastWindow $window after -requireFocus;throw 'Accepted background capture'}
 catch {if($_.Exception.Message -notlike 'Contrast phase=restored step=after *'){throw}}
 if($focus.Requests -ne $before -or $button.Requests -ne 2){throw 'Input after changed editor'}
+[NativeEditor]::Active=$true
+$workArea=[pscustomobject]@{Left=0;Top=0;Right=1024;Bottom=720;Width=1024;Height=720}
+[ContrastCrop]::Frame=[ContrastCrop+Rect]@{Left=35;Top=103;Right=855;Bottom=733}
+Place-ContrastWindow $window $workArea
+Place-ContrastWindow $window $workArea
+if([ContrastCrop]::Moves -ne 1 -or [ContrastCrop]::Frame.Top -ne 90 -or
+   [ContrastCrop]::Frame.Left -ne 35){throw 'Unexpected move'}
+$key='disabled';$name='Save changes'
+$bounds=@(140,657,96,20)
+$snapshot=@{rect='fixed';name=$name;enabled=$false}
+$node=[pscustomobject]@{Current=@{ProcessId=7;Name=$name;IsOffscreen=$false;IsEnabled=$false;BoundingRectangle='fixed'}}
+[ContrastCrop]::Block=2
+Assert-ClearCrop $window $node $snapshot $bounds $key (Get-Date).AddSeconds(6)
+if([ContrastCrop]::Samples -ne 11){throw 'Not all nine samples were checked after obstruction'}
+foreach($after in @($true,$false)){
+    [ContrastCrop]::Block=1
+    $deadline=if($after){(Get-Date).AddSeconds(6)}else{(Get-Date).AddSeconds(-1)}
+    try {Assert-ClearCrop $window $node $snapshot $bounds $key $deadline -afterCopy:$after;throw 'Accepted obscured sample'}
+    catch {if($_.Exception.Message -notlike 'Occluded restored/disabled *root=38 owner=8*'){throw}}
+}
+$node.Current.BoundingRectangle='moved'
+try {Assert-ClearCrop $window $node $snapshot $bounds $key (Get-Date);throw 'Accepted moved control'}
+catch {if($_.Exception.Message -notlike 'Changed contrast control disabled *'){throw}}
 """
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)/'focus.ps1'

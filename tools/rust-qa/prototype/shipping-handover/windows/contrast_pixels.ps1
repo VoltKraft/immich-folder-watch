@@ -1,4 +1,5 @@
 Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName System.Windows.Forms
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -23,8 +24,24 @@ public static class ContrastCrop {
             IsWindow(app),IsWindowVisible(app),IsIconic(app),GetAncestor(app,2),owner,thread,front,active,
             WaitForSingleObject(process,0));
     }
-    public static bool Owned(IntPtr app,int x,int y) {
-        return GetAncestor(WindowFromPoint(new Point {X=x,Y=y}),2)==app;
+    [StructLayout(LayoutKind.Sequential)] public struct Rect {public int Left,Top,Right,Bottom;}
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr app,out Rect rect);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr app,IntPtr after,int x,int y,int w,int h,uint flags);
+    public static Rect Bounds(IntPtr app) {
+        Rect r;
+        if(!GetWindowRect(app,out r))throw new InvalidOperationException("Missing contrast window bounds");
+        return r;
+    }
+    public static bool Move(IntPtr app,int x,int y) {
+        // SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE
+        return SetWindowPos(app,IntPtr.Zero,x,y,0,0,0x15);
+    }
+    public static string Obstruction(IntPtr app,int x,int y) {
+        IntPtr root=GetAncestor(WindowFromPoint(new Point {X=x,Y=y}),2);
+        if(root==app)return null;
+        uint owner;
+        GetWindowThreadProcessId(root,out owner);
+        return String.Format("point={0},{1} root={2} owner={3}",x,y,root,owner);
     }
 }
 '@
@@ -79,12 +96,52 @@ function Activate-Product([string[]]$names=@('Connection'),[IntPtr]$window=$proc
     } until((Get-Date) -ge $limit)
     throw "The ordinary test editor did not return to the foreground (focus $request)"
 }
+function Place-ContrastWindow([IntPtr]$window,$work) {
+    Assert-ContrastWindow $window placement -requireFocus
+    $r=[ContrastCrop]::Bounds($window)
+    $width=$r.Right-$r.Left
+    $height=$r.Bottom-$r.Top
+    if($width -le 0 -or $height -le 0 -or $width -gt $work.Width -or $height -gt $work.Height){
+        throw "Contrast window cannot fit work area $work without resizing"
+    }
+    $left=[Math]::Max($work.Left,[Math]::Min($r.Left,$work.Right-$width))
+    $top=[Math]::Max($work.Top,[Math]::Min($r.Top,$work.Bottom-$height))
+    if($left -eq $r.Left -and $top -eq $r.Top){return}
+    if(-not [ContrastCrop]::Move($window,$left,$top)){throw 'Failed to place the contrast window'}
+    Assert-ContrastWindow $window moved -requireFocus
+    $after=[ContrastCrop]::Bounds($window)
+    if($after.Left -ne $left -or $after.Top -ne $top -or
+       $after.Right-$left -ne $width -or $after.Bottom-$top -ne $height){throw 'Unexpected contrast window placement'}
+}
+function Assert-ClearCrop([IntPtr]$window,$node,$snapshot,[int[]]$bounds,$key,$deadline,[switch]$afterCopy) {
+    $x,$y,$w,$h=$bounds
+    do {
+        Assert-ContrastWindow $window "crop-$key" -requireFocus
+        $live=$node.Current
+        if($live.ProcessId -ne $proc.Id -or $live.IsOffscreen -or $live.Name -cne $snapshot.name -or
+           $live.IsEnabled -ne $snapshot.enabled -or -not $snapshot.rect.Equals($live.BoundingRectangle)){
+            throw "Changed contrast control $key in $phase"
+        }
+        $blocked=$null
+        :grid foreach($i in @(0,[int]($w/2),($w-1))){
+            foreach($j in @(0,[int]($h/2),($h-1))){
+                $blocked=[ContrastCrop]::Obstruction($window,$x+$i,$y+$j)
+                if($blocked){break grid}
+            }
+        }
+        if(-not $blocked){return}
+        if($afterCopy -or (Get-Date) -ge $deadline){
+            throw "Occluded $phase/$key afterCopy=$afterCopy hwnd=$window rect=$x,$y,$w,$h $blocked work=$workArea"
+        }
+        Start-Sleep -Milliseconds 150
+    } while($true)
+}
 function Write-Result([string]$name,$item) {
     $base=Join-Path $dir $name
     [IO.File]::WriteAllText(($base+'.tmp'),($item | ConvertTo-Json -Compress -Depth 6),[Text.UTF8Encoding]::new($false))
     [IO.File]::Move(($base+'.tmp'),($base+'.json'))
 }
-function Measure-Element([string]$name,[string]$key,[string]$phase) {
+function Measure-Element([string]$name,[string]$key,[string]$phase,[IntPtr]$window) {
     $node=Find-Control $name
     $v=$node.Current
     if($v.Name -cne $name -or $v.ProcessId -ne $proc.Id -or $v.IsOffscreen){throw "Missing exact visible $name"}
@@ -94,15 +151,13 @@ function Measure-Element([string]$name,[string]$key,[string]$phase) {
     $w=[int][Math]::Floor($rect.Right)-$x-1
     $h=[int][Math]::Floor($rect.Bottom)-$y-1
     if($w -lt 7 -or $w -gt 512 -or $h -lt 6 -or $h -gt 96){throw "Unexpected bounds $w x $h of $name"}
-    foreach($i in @(0,[int]($w/2),($w-1))){
-        foreach($j in @(0,[int]($h/2),($h-1))){
-            if(-not [ContrastCrop]::Owned($proc.MainWindowHandle,$x+$i,$y+$j)){throw "Occluded crop for $name"}
-        }
-    }
+    $snapshot=@{rect=$rect;name=$name;enabled=$v.IsEnabled}
+    Assert-ClearCrop $window $node $snapshot @($x,$y,$w,$h) $key $cropDeadline
     $bmp=[Drawing.Bitmap]::new($w,$h,[Drawing.Imaging.PixelFormat]::Format24bppRgb)
     try{
         $g=[Drawing.Graphics]::FromImage($bmp)
         try{$g.CopyFromScreen($x,$y,0,0,$bmp.Size,[Drawing.CopyPixelOperation]::SourceCopy)}finally{$g.Dispose()}
+        Assert-ClearCrop $window $node $snapshot @($x,$y,$w,$h) $key $cropDeadline -afterCopy
         $bmp.Save((Join-Path $dir ($phase+'-'+$key+'.bmp')),[Drawing.Imaging.ImageFormat]::Bmp)
     }finally{$bmp.Dispose()}
     return @{name=$name;enabled=$v.IsEnabled;kind=$v.ControlType.ProgrammaticName;rect=@($x,$y,$w,$h)}

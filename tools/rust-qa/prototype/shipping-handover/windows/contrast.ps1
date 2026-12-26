@@ -3,6 +3,8 @@ try{
     $null=Find-Control 'Connection'
     $original=$proc.MainWindowHandle
     Activate-Product -window $original
+    $workArea=[Windows.Forms.Screen]::FromHandle($original).WorkingArea
+    Place-ContrastWindow $original $workArea
     Click-Control 'Connection'
     $null=Find-Control 'Immich API URL'
     Assert-ContrastWindow $original ready -requireFocus
@@ -28,9 +30,10 @@ try{
         Start-Sleep -Milliseconds 1050
         Assert-ContrastWindow $original before -requireFocus
         $items=@{}
-        $items.label=Measure-Element 'Immich API URL' label $phase
-        $items.tab=Measure-Element 'Connection' tab $phase
-        $items.disabled=Measure-Element 'Save changes' disabled $phase
+        $cropDeadline=(Get-Date).AddSeconds(6)
+        $items.label=Measure-Element 'Immich API URL' label $phase $original
+        $items.tab=Measure-Element 'Connection' tab $phase $original
+        $items.disabled=Measure-Element 'Save changes' disabled $phase $original
         Assert-ContrastWindow $original after -requireFocus
         if($items.disabled.enabled){throw 'Expected the unchanged editor to disable Save changes'}
         if($phase -eq 'dark'){
