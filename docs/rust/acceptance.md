@@ -57,7 +57,7 @@ does not close a stage.
 
 | Contract | Current observations | Qualification |
 | --- | --- | --- |
-| PAR-01 and PAR-03 | [Linux worker](#linux-worker-recovery-at-239ac522), [GNOME profiles](#gnome-desktop-at-239ac522), [Windows transfers](#additional-windows-checks-at-239ac522) and [three folder modes](#three-windows-folder-modes-at-239ac522) | Verify scope changes and manual scan after an external edit. |
+| PAR-01 and PAR-03 | [Linux worker](#linux-worker-recovery-at-239ac522), [GNOME profiles](#gnome-desktop-at-239ac522), [Windows transfers](#additional-windows-checks-at-239ac522), [folder scope and external edits](#windows-folder-scope-at-239ac522) and [three folder modes](#three-windows-folder-modes-at-239ac522) | Retain the two failed Windows observer attempts separately. |
 | PAR-02 and PAR-04 | [Album and successor trials](#linux-import-and-profile-checks-at-239ac522), [WPF return](#windows-console-handover-at-239ac522), [NTFS interruptions](#windows-recovery-at-239ac522), [ext4 recovery](#ext4-power-loss-at-239ac522), [paired desktops](#paired-desktops-at-239ac522) and [Core inventory, restart and clocks](#windows-core-at-239ac522) | Keep worker recovery separate from installed migration. |
 | PAR-05 | [HTTP reference comparison](#linux-import-and-profile-checks-at-239ac522), [40 transport exceptions](#permission-decisions-at-239ac522) and [synthetic services](#windows-desktop-at-239ac522) | Keep [both proxy findings](#linux-digest-proxy-findings) open. |
 | PAR-06 and PAR-07 | [GNOME](#gnome-desktop-at-239ac522), [Windows controls](#windows-desktop-at-239ac522), [contrast](#windows-console-handover-at-239ac522), [input and scaling](#additional-windows-checks-at-239ac522) | Both [Windows performance comparisons](#windows-performance-at-239ac522) failed. |
@@ -429,6 +429,22 @@ actions after checking the exact button, process and foreground
 window. All 14 local tests passed, including unavailable and
 misidentified controls for both actions.
 
+The third fresh 3072 MiB guest passed with observer `332f8fe7`
+and the unchanged portable package. The first profile uploaded
+two root files and left the pre-existing nested file local. With
+subfolders explicitly enabled, it uploaded one new child before
+Quit and another after reopening. The second profile made no
+requests during stale scan refusal or reload. The explicit scan
+sent one original. Restart retained the mapping without a repeat
+upload. Both processes exited 0. The independent replay matched
+all five phases twice and confirmed cleanup of the guest and peer.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Native result | `4e10a92712d45ffd8405427ae05c79d3425d084f9be92f7e804984af3c861486` |
+| Server record | `d3b573a582b4c5612c36216d36a7cd2d4d440532a74e86b5dbe1aafce1dd5c65` |
+| Combined verification | `9dfa7947e9845da82c0ec15db949972f47ab5e5572c2e4f0d6025b64e5f61ffb` |
+
 ## Three Windows folder modes at 239ac522
 
 The [three-folder comparison](../../tools/rust-qa/windows-local/desktop-connection/README.md#three-folder-modes)
@@ -652,6 +668,36 @@ why the observer was waiting.
 | Native result | `31ead49dd4eaf912e10e62e4fa627f1ade6e5ad01e59c349fad571e59bfe6ef5` |
 | Verification | `2808f1fe03e53c2e02ed65824588693f2021f6aa17ba6b1321388e5b61d3b72c` |
 | Three-report comparison | `451284cf55950c20346684f37ed07d816d415f6fe00047dd3fdc0fc05a688b99` |
+
+### Windows thread counters at 239ac522
+
+The 3072 MiB diagnostic guest measured the same applications with
+thread and process counters around each request. The additional
+observer passed 109 negative controls before use. The original
+serial data reproduced the report after shutdown. The run is
+ineligible for acceptance.
+
+| Transition | Rust p95 in ms | Diagnostic limit in ms |
+| --- | ---: | ---: |
+| Idle Close | 28.2136 | 26.293 |
+| Idle Open | 28.3689 | 31.643 |
+| Scan Close | 19.6209 | 44.808 |
+| Scan Open | 35.8609 | 36.187 |
+
+Between-poll intervals occupied 80.0% of the three selected Rust
+idle Close responses and 43.1% for WPF. Two of these Rust responses
+measured 41.89 and 45.48 million editor process cycles. The window
+thread accounted for 10.96 and 7.14 million respectively. The worker
+counter stayed at zero. The editor process includes the window thread.
+These counters cannot identify the other threads, assign the gaps
+to rendering or convert cycles to elapsed time. The 53 selected
+Rust scan Open responses spent 52.9% of their time between polls.
+Keep both ordinary budget failures open.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Native result | `25d239d3d45888d90fd49aabde1ac1c292fb17f6ea3e56e6c3a7eb02da6ad692` |
+| Verification | `7017bcbcace5062fae79e47827189bb2749f50efe5af6b7ba3cb8060e34364e5` |
 
 ## Desktop reuse at 239ac522
 

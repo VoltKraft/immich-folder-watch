@@ -90,10 +90,15 @@ and correctly retained the server original.
 
 ## Windows console at 239ac522
 
-The [second folder scope attempt](rust/acceptance.md#windows-folder-scope-at-239ac522)
-identified a pointer failure at Save and apply. The peer ended before
-server startup on both attempts. All 14 observer tests passed with
-UI Automation for the footer actions. Repeat both profiles on a fresh guest.
+The [third folder scope attempt](rust/acceptance.md#windows-folder-scope-at-239ac522)
+passed both profiles, including the stale manual scan and restart.
+The first two attempts ended before server startup. All 14 observer
+tests passed with UI Automation for the footer actions.
+
+The [thread counter diagnostic](rust/acceptance.md#windows-thread-counters-at-239ac522)
+recorded idle Close above its comparison limit and extra editor work
+outside the window thread. The measurements do not identify a cause.
+Both regular Windows performance failures remain open.
 
 The [two-session WPF trial](rust/acceptance.md#wpf-and-rust-in-two-sessions-at-239ac522)
 passed both directions under one standard account. The second writer
