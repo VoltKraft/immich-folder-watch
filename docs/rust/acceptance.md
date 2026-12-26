@@ -58,7 +58,7 @@ does not close a stage.
 | Contract | Current observations | Qualification |
 | --- | --- | --- |
 | PAR-01 and PAR-03 | [Linux worker](#linux-worker-recovery-at-239ac522), [GNOME profiles](#gnome-desktop-at-239ac522), [Windows transfers](#additional-windows-checks-at-239ac522) and [three folder modes](#three-windows-folder-modes-at-239ac522) | Verify scope changes and manual scan after an external edit. |
-| PAR-02 and PAR-04 | [Album and successor trials](#linux-import-and-profile-checks-at-239ac522), [WPF return](#windows-console-handover-at-239ac522), [NTFS interruptions](#windows-recovery-at-239ac522) and [Core inventory, restart and clocks](#windows-core-at-239ac522) | Verify the cross-desktop exchange. |
+| PAR-02 and PAR-04 | [Album and successor trials](#linux-import-and-profile-checks-at-239ac522), [WPF return](#windows-console-handover-at-239ac522), [NTFS interruptions](#windows-recovery-at-239ac522), [paired desktops](#paired-desktops-at-239ac522) and [Core inventory, restart and clocks](#windows-core-at-239ac522) | Repeat the ext4 interruption tests on this package. |
 | PAR-05 | [HTTP reference comparison](#linux-import-and-profile-checks-at-239ac522) and [synthetic services](#windows-desktop-at-239ac522) | Separate transport exceptions from HTTP replies. Keep [both proxy findings](#linux-digest-proxy-findings) open. |
 | PAR-06 and PAR-07 | [GNOME](#gnome-desktop-at-239ac522), [Windows controls](#windows-desktop-at-239ac522), [contrast](#windows-console-handover-at-239ac522), [input and scaling](#additional-windows-checks-at-239ac522) | Both [Windows performance comparisons](#windows-performance-at-239ac522) failed. |
 | PAR-08 | [Login and logout](#fedora-login-and-logout), [Windows sessions](#windows-desktop-at-239ac522), [two sessions with WPF](#wpf-and-rust-in-two-sessions-at-239ac522), [service migration](#windows-service-migration-at-239ac522) and [Job Notebook](#desktop-reuse-at-239ac522) | Keep portable migration separate from installer maintenance. |
@@ -323,6 +323,27 @@ and the measured software renderer.
 | Reference limits | `ba17c43d60dea7bac3335ef87cdf2212fe6cf471a06aee3ba71632493a78ec04` |
 | Pair | `c22a85fe8ac58dd4e82e741ff7f96298016ecdb771af9fb4dfffdc5c47a00963` |
 | Evidence manifest | `8a85600467156d08c3d49ff97ef42b99e969d109ef38d2dbb79043cd35e393ec` |
+
+## Paired desktops at 239ac522
+
+The [Windows and GNOME exchange](../../tools/rust-qa/prototype/README.md#exchange-photos-between-gnome-and-windows)
+passed on the first attempt with both x64 portable packages, observer
+`95127b04`, a 3072 MiB Windows guest and an isolated Immich server.
+The [reader](../../tools/rust-qa/prototype/paired_desktops.py) matched
+all three original digests, asset IDs, album membership and local mappings.
+GNOME downloaded the first Windows photo, uploaded its own and received
+the second Windows photo. The excluded child remained local on NTFS.
+
+Both editors reopened with all three originals unchanged and zero
+repeated transfers. The Windows invalid-ID permission probe was counted
+separately. Both processes exited 0. Shutdown, scratch removal and
+cleanup of the three types of Compose resources passed.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Windows observation | `8d6399737de4c17dc561af382da2888b5856e468f1683847fc3cddcad7c822ba` |
+| Server record | `fff898ec1f74f6e50e3893c75872c23d679775385d02bb71bdf0ab9bd943def1` |
+| Combined verification | `fdeb4f688857c5786221b59b7e6f87591be000e3c37b231ca7fd101c89784160` |
 
 ## Windows folder scope at 239ac522
 

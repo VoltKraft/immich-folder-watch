@@ -35,6 +35,10 @@ also passed with four mappings after restoring a missing observer module.
 
 ## Integration review for 239ac522
 
+The [paired desktop trial](rust/acceptance.md#paired-desktops-at-239ac522)
+passed with all three originals and their album memberships preserved.
+Neither desktop repeated a transfer after restart.
+
 The [migration and build review](rust/acceptance.md#integration-checks-for-239ac522)
 checked both MSI families and the historical Notebook receipts.
 The [Windows checkpoint return](rust/acceptance.md#windows-console-handover-at-239ac522)
