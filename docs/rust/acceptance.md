@@ -87,6 +87,32 @@ local D-Bus session the editor waited for both commands, with either
 one finishing first, then reported the window failure and exited with
 status 1. This covers the failure path only.
 
+### Native preparation and GNOME checks at 55eead68
+
+Observer `f4729067` verified sixteen selected GNOME cases from the
+first x64 package. They include rapid Close and Open, queued Restart
+and Quit, the busy main thread, restoration without a tray, pausing
+during a check, replacement of the notification service and
+[Job Notebook](../../tools/rust-qa/desktop-consumer/README.md).
+The desktop case read menu revision 1 in English. The same owner
+signalled revision 2 for the root and returned the German menu at
+revision 2. A separate [SQLite trial](../../tools/rust-qa/prototype/gnome_quit_check.md)
+observed one watcher start, one stop, refusal of restart with missing
+companions and one unchanged mapping after recovery. Keep the
+sixteen cases separate from the complete GNOME run.
+
+Windows observer `85b4758e` verified eleven Desktop Experience
+input groups and nine Server Core media groups. These ran on the
+build host without starting the Windows programs. Keep the new
+results separate from the [previous desktop trials](#windows-desktop-at-239ac522).
+
+| Private result | SHA-256 |
+| --- | --- |
+| GNOME selected cases | `58a97832222585e835a9438d2f5eeb9c423c1ec1313080b8b35be0df75269008` |
+| GNOME SQLite recovery | `816a14392210849943b75918211f83a98c0cc134f6bbc77e9bd4f92ccd613904` |
+| Windows desktop inputs | `9be9ff0eede98b6f0bbbd4caabee7d2e40d15bf9c19ab20e1d41898bd1507d1b` |
+| Windows Core media | `8052bd2fd117d7adb7758f79e5d1760fb4c1ac16bc8157b1c18c1e8533b316eb` |
+
 ### Linux worker recovery at 55eead68
 
 The host returned `ENOSPC` while registering the first inotify watch

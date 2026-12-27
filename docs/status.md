@@ -12,6 +12,9 @@ and both independent Flatpak reads agreed. The Linux editor passed
 both startup failure cases. The [worker checks](rust/acceptance.md#linux-worker-recovery-at-55eead68)
 passed with a separate UID after the host exhausted its inotify
 capacity. Both Linux relinks and the four import comparisons passed.
+The [native checks](rust/acceptance.md#native-preparation-and-gnome-checks-at-55eead68)
+include sixteen GNOME cases, a separate SQLite recovery run and
+twenty Windows input groups. The latter cover media preparation only.
 Complete the experimental Linux ARM64 build, native x64 trials and
 remaining acceptance checks below.
 
