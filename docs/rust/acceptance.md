@@ -38,7 +38,8 @@ targets meet the build requirement. No ARM64 runtime result is claimed.
 | --- | --- | --- |
 | RI-AC01 and RI-AC02 | [Windows x64](candidate-artifacts.md#windows-x64-at-239ac522), [Windows ARM64](candidate-artifacts.md#experimental-windows-arm64-at-239ac522), [Linux x64](candidate-artifacts.md#linux-x64-at-239ac522) and [Linux ARM64](candidate-artifacts.md#experimental-linux-arm64-at-239ac522) built at the same commit. | Complete the parity and stage exit checks. |
 | RI-AC03 and RI-AC04 | [Linux worker recovery](#linux-worker-recovery-at-239ac522), [writable handovers](#linux-writable-handovers-at-239ac522), [WPF return](#installed-wpf-profile-at-239ac522) and [Windows recovery after space exhaustion and power loss](#windows-recovery-at-239ac522). | Resolve [different Unicode rules during migration](#unicode-migration-at-239ac522). Complete the native storage and boundary comparisons. |
-| RI-AC05 and RI-AC06 | [119 GNOME cases](#gnome-desktop-at-239ac522), [Fedora login, logout](#fedora-login-and-logout), [menu refresh](#fedora-menu), [eleven Xwayland limits](#installed-linux-performance-at-239ac522), [Windows contrast](#windows-console-handover-at-239ac522), [22 Windows trials](#windows-desktop-at-239ac522) and [composition and scaling](#additional-windows-checks-at-239ac522). | [Windows idle and scan transitions failed in separate trials](#windows-performance-at-239ac522). Retain the [host menu timeouts](#gnome-menu-and-shutdown-at-239ac522). Check the remaining session coverage. |
+| RI-AC05 | [GNOME sessions](#gnome-desktop-at-239ac522), [Fedora login and logout](#fedora-login-and-logout), [two Windows sessions](#wpf-and-rust-in-two-sessions-at-239ac522), [Explorer login after relocation](#windows-portable-login-at-239ac522) and [Windows desktop trials](#windows-desktop-at-239ac522) passed. | Keep the [Plasma panel trials](local-d20952e9.md#plasma-x11-panel) with their earlier revision. Review supervision, queue bounds and database ownership at integration. |
+| RI-AC06 | [119 GNOME cases](#gnome-desktop-at-239ac522), [menu refresh](#fedora-menu), [eleven Xwayland limits](#installed-linux-performance-at-239ac522), [Windows contrast](#windows-console-handover-at-239ac522) and [composition and scaling](#additional-windows-checks-at-239ac522). | [Windows idle and scan transitions failed in separate trials](#windows-performance-at-239ac522). Retain the [host menu timeouts](#gnome-menu-and-shutdown-at-239ac522). |
 | RI-AC07 | Passed. Job Notebook ran on [GNOME](#gnome-desktop-at-239ac522) and [Windows x64](#windows-job-notebook-at-239ac522) alongside the ordinary product. The [crate boundary review](#desktop-reuse-at-239ac522) passed. | Repeat if the selected desktop or shared crates change. |
 | RI-AC08 | Passed for these four private packages. The [package and rollback review](#package-and-rollback-review-at-239ac522) matched both portable workers to the installed files and checked the two returns to the shipping application. | Repeat on replacement packages. The [Unicode migration issue](#unicode-migration-at-239ac522) remains open under RI-AC03. |
 | RI-AC09 | [Four portable inventories](candidate-artifacts.md#four-package-comparisons-at-239ac522), [installer supplements](msi-rust-supplement-239ac522.md) and [three writer caches](windows-tooling-review.md#writer-inputs-at-239ac522). | Complete source, notice, access and distribution checks. Preserve earlier operator obligations separately. |
@@ -602,6 +603,38 @@ reads agreed. Native SHA-256
 `4321033d5231f3b4326869ae1c8fb33dc063f392e77adc227f773d14ef5d9979`.
 Verification SHA-256
 `b52cd6ecdb119b8f3892fa90ab4fe168482e486313d4f29b12df026cceae2da5`.
+
+## Windows portable login at 239ac522
+
+The [portable update](../../tools/rust-qa/windows-local/desktop-connection/README.md#updating-the-portable-directory-with-login-startup-enabled)
+from `0caf8165` ran on a fresh disconnected Server 2025 x64 guest
+with 3072 MiB and observer `95127b04`. The previous editor and two
+worker starts used the installed legacy runtime. The six relocated
+editor and worker starts used the system UCRT. The two starter
+aliases and Job Notebook passed.
+
+After sign-out, Explorer started the relocated editor in the next
+standard-user session. It retained the original profile, all five
+asset IDs and the transfer time. The same test account received
+one new photo in the upload album. Totals moved from three uploads
+and two downloads to four uploads and two downloads. The independent
+[server reader](../../tools/rust-qa/prototype/shipping-handover/windows/portable_login_peer.py)
+confirmed the transition. The three permission cases passed.
+The changed endpoint received no connection before explicit key entry.
+
+The two offline reads agreed on all eight phases. No retry was
+required. The guest shut down normally. The supervisor removed its
+encrypted disk and destroyed the key. The isolated test service
+retained no containers, volumes or networks. This portable trial
+does not cover delivery of a worker entry to the installed Event Log
+provider.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Native login result | `6f4749b07718f8ba23350c67bdc1d0df21af9a106890cedb93e6fad4a0b48c10` |
+| Login server | `49aedee070f7ca9b0e378ce16710bf81085766e026e248181f230149946234af` |
+| Permission and URL cases | `95074521197e09abc110e51432b1ee3b2be6d3b78333afe356ba292bc4644a70` |
+| Verification | `d0437fbbb3a0579af50b83c4c33a98dad40f2b77d1231ce6e38ee0283c495623` |
 
 ## Windows Core at 239ac522
 

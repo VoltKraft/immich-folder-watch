@@ -127,6 +127,9 @@ Both regular Windows performance failures remain open.
 The [two-session WPF trial](rust/acceptance.md#wpf-and-rust-in-two-sessions-at-239ac522)
 passed both directions under one standard account. The second writer
 was refused and the history survived the return to WPF.
+The [portable Windows update](rust/acceptance.md#windows-portable-login-at-239ac522)
+from `0caf8165` passed a fresh Explorer login after relocation.
+Five mappings survived and one new upload added a sixth.
 The [portable migration from service 1.6.3](rust/acceptance.md#windows-service-migration-at-239ac522)
 passed both writer locks, login repair and one upload. There was
 no installed service successor in that test.
