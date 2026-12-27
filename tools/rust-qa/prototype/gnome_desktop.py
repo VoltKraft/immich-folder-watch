@@ -109,6 +109,53 @@ def wait_for(callback, description, timeout=18):
     raise RuntimeError(f'Timed out waiting for {description}')
 
 
+def observe_menu_change(bus, call, owner, select, Gio, GLib):
+    """Match the reopened editor's language switch to its own DBusMenu signal and layout."""
+    menu, = call(owner, '/StatusNotifierItem', 'org.freedesktop.DBus.Properties', 'Get',
+                 GLib.Variant('(ss)', ('org.kde.StatusNotifierItem', 'Menu')))
+    assert menu == '/StatusNotifierItem/Menu'
+    interface = 'com.canonical.dbusmenu'
+
+    def layout(labels):
+        revision, root = call(owner, menu, interface, 'GetLayout',
+                              GLib.Variant('(iias)', (0, 1, ['label', 'enabled', 'visible'])))
+        assert root[0] == 0 and len(root[2]) == len(labels)
+        for expected, (item, properties, children) in enumerate(root[2], 1):
+            assert item == expected and not children
+            assert properties['enabled'] is True and properties['visible'] is True
+            assert properties['label'] == labels[item - 1]
+        return revision
+
+    signals = []
+
+    def changed(connection, sender, path, iface, name, parameters):
+        # Check outside the callback so a failure reaches the test runner.
+        signals.append((sender, path, iface, name, parameters))
+
+    def received():
+        context = GLib.MainContext.default()
+        while context.pending():
+            context.iteration(False)
+        return signals
+
+    subscription = bus.signal_subscribe(owner, interface, 'LayoutUpdated', menu, None,
+                                        Gio.DBusSignalFlags.NONE, changed)
+    try:
+        before = layout(['Open GUI', 'Restart', 'Quit'])
+        select('Language', 'Deutsch')
+        (sender, path, iface, name, arguments), = wait_for(received, 'tray menu language signal', 5)
+        assert (sender, path, iface, name) == (owner, menu, interface, 'LayoutUpdated')
+        assert arguments.get_type_string() == '(ui)'
+        revision, parent = arguments.unpack()
+        assert parent == 0 and revision == (before + 1) % (1 << 32)
+        after = layout(['GUI öffnen', 'Neustart', 'Beenden'])
+        assert after == revision
+        return dict(path=menu, englishRevision=before, signalRevision=revision,
+                    parent=parent, germanRevision=after)
+    finally:
+        bus.signal_unsubscribe(subscription)
+
+
 def child_processes(parent, proc):
     # The per-thread children file requires CONFIG_PROC_CHILDREN or
     # CONFIG_CHECKPOINT_RESTORE. Minimal kernels still expose PPid in status.
@@ -1565,7 +1612,13 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         completed_notice = wait_for(lambda: notification(app.pid), 'completed scan notification from the editor')
 
         click('Settings')
-        select('Language', 'Deutsch')
+        if check_tray:
+            # The first editor exited before the bidirectional scan.
+            menu_tip = Tooltip(bus, app.pid)
+            stack.callback(menu_tip.close)
+            tray['menuLanguage'] = observe_menu_change(bus, call, menu_tip.owner, select, Gio, GLib)
+        else:
+            select('Language', 'Deutsch')
         click('Übersicht')
         german_scan = wait_for(lambda: completed_scan(de), 'last completed scan after switching to German')
         snapshot('bidirectionalGerman')

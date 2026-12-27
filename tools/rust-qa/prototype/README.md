@@ -2624,6 +2624,12 @@ For background tray status, add `--check-tray` to the GNOME desktop trial.
 It observes the application's StatusNotifierItem while the editor is closed,
 holds an upload to inspect the queue, and compares the completed time with
 the persistent account clock.
+After the first editor quits, identify the replacement by its process
+and bus owner. Compare its English menu with the three enabled, visible
+German entries after the language change. The root `LayoutUpdated`
+signal must come from this editor and carry the revision returned by
+`GetLayout`. Check `hiddenTrayStatus.menuLanguage` in the new result.
+Older runs recorded only the tooltip and transfer checks.
 
 ## Unavailable originals in a one-file download batch
 

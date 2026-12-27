@@ -27,6 +27,26 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Private build inputs at 55eead68
+
+The private product on `rewrite/rust` is
+`55eead6822509b025979cf925052a50540d51928`, tree
+`8e41ae1ff1ea16717f74ccab73cbed91a27779b2`, first-parent count 2930.
+The early project pack came from a local depth-one fetch. Its SHA-256
+is `aef75b9d093c3a655f36024ee3995fde3bbcd7cdba9236fd1a6c31a2a4417b94`.
+A separate checkout verified all 486 cached inputs and reconstructed
+the 14 modified archives. The originals TAR matched
+`bd05c9b9f8aaf95576fc3deca72cd9af89f0216c3c742c225a97bfa39d92de4a`.
+All 15 source review outputs matched the control apart from the
+separate revision and source receipt. This establishes local input
+reconstruction only. Package and native checks must use the new bytes.
+
+The [GNOME desktop trial](../../tools/rust-qa/prototype/gnome_desktop.py)
+adds a menu language check after the first editor quits. Eight observer
+tests passed, including rejection of a missing signal, a different
+sender, stale labels and a revision mismatch. Keep the older tooltip
+results separate from a live menu language change.
+
 ## Desktop queue review after 239ac522
 
 RI-AC05 remains open. The local Linux editor now waits for the ordinary

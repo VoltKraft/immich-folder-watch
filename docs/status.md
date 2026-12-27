@@ -1,5 +1,12 @@
 # Project Status
 
+## Private build inputs at 55eead68
+
+The [next package checks](rust/acceptance.md#private-build-inputs-at-55eead68)
+use the desktop corrections below. Keep the product fixed at first-parent
+count 2930. Record newer test code separately. The GNOME tray observer
+now checks the signal and menu revision during a language change.
+
 ## Desktop changes after 239ac522
 
 The [desktop queue review](rust/acceptance.md#desktop-queue-review-after-239ac522)

@@ -4,11 +4,78 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 
 from unittest.mock import patch
 
-from gnome_desktop import desktop_worker_pids, role_matches, temporary_desktop
+from gnome_desktop import desktop_worker_pids, observe_menu_change, role_matches, temporary_desktop
+
+
+class TrayLanguage(unittest.TestCase):
+    owner = ':1.23'
+    menu = '/StatusNotifierItem/Menu'
+    interface = 'com.canonical.dbusmenu'
+
+    def observe(self, *, sender=owner, parent=0, signal=2, after=2, before=1,
+                labels=('GUI öffnen', 'Neustart', 'Beenden'), enabled=True, emit=True):
+        queued = []
+        subscribed = []
+        selected = []
+
+        def subscribe(*args):
+            self.assertEqual(args[:-1], (self.owner, self.interface, 'LayoutUpdated', self.menu, None, 0))
+            subscribed.append(args[-1])
+            return 17
+
+        def unsubscribe(number):
+            self.assertEqual(number, 17)
+            subscribed.pop()
+
+        def select(name, value):
+            self.assertEqual((name, value), ('Language', 'Deutsch'))
+            selected.append(value)
+            if emit:
+                args = SimpleNamespace(get_type_string=lambda: '(ui)', unpack=lambda: (signal, parent))
+                queued.append(lambda: subscribed[0](bus, sender, self.menu, self.interface, 'LayoutUpdated', args))
+
+        def call(name, path, interface, method, params):
+            self.assertEqual(name, self.owner)
+            if method == 'Get':
+                self.assertEqual((path, interface, params), ('/StatusNotifierItem', 'org.freedesktop.DBus.Properties',
+                                 ('(ss)', ('org.kde.StatusNotifierItem', 'Menu'))))
+                return (self.menu,)
+            self.assertEqual((path, interface, method, params), (self.menu, self.interface, 'GetLayout',
+                             ('(iias)', (0, 1, ['label', 'enabled', 'visible']))))
+            entries = labels if selected else ('Open GUI', 'Restart', 'Quit')
+            children = [(i, dict(label=label, visible=True, enabled=enabled or not selected), [])
+                        for i, label in enumerate(entries, 1)]
+            return after if selected else before, (0, {}, children)
+
+        bus = SimpleNamespace(signal_subscribe=subscribe, signal_unsubscribe=unsubscribe)
+        context = SimpleNamespace(pending=lambda: bool(queued), iteration=lambda block: queued.pop(0)())
+        glib = SimpleNamespace(Variant=lambda *args: args, MainContext=SimpleNamespace(default=lambda: context))
+        gio = SimpleNamespace(DBusSignalFlags=SimpleNamespace(NONE=0))
+        try:
+            return observe_menu_change(bus, call, self.owner, select, gio, glib)
+        finally:
+            self.assertFalse(subscribed)
+
+    def test_change_matches_the_emitted_revision_including_wrap(self):
+        for before, after in ((1, 2), (2**32 - 1, 0)):
+            self.assertEqual(self.observe(before=before, signal=after, after=after),
+                             dict(path=self.menu, englishRevision=before, signalRevision=after,
+                                  parent=0, germanRevision=after))
+
+    def test_rejects_an_unrelated_signal_or_inconsistent_layout(self):
+        for change in (dict(sender=':1.9'), dict(parent=1), dict(signal=1, after=1), dict(after=3),
+                       dict(labels=('Open GUI', 'Restart', 'Quit')), dict(enabled=False)):
+            with self.subTest(change=change), self.assertRaises(AssertionError):
+                self.observe(**change)
+
+    def test_changed_properties_alone_do_not_prove_delivery(self):
+        with patch('gnome_desktop.time.monotonic', side_effect=[0, 6]), self.assertRaisesRegex(RuntimeError, 'signal'):
+            self.observe(emit=False)
 
 
 class PrivateDesktopCleanup(unittest.TestCase):
