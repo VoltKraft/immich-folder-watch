@@ -15,6 +15,9 @@ capacity. Both Linux relinks and the four import comparisons passed.
 The [native checks](rust/acceptance.md#native-preparation-and-gnome-checks-at-55eead68)
 include sixteen GNOME cases, a separate SQLite recovery run and
 twenty Windows input groups. The latter cover media preparation only.
+The separate [Windows watcher test](rust/acceptance.md#unexpected-windows-watcher-exit-at-55eead68)
+passed on the offline VM. The same editor showed the failure and
+restarted watching. Both uploads were recorded exactly once.
 Complete the experimental Linux ARM64 build, native x64 trials and
 remaining acceptance checks below.
 

@@ -113,6 +113,24 @@ results separate from the [previous desktop trials](#windows-desktop-at-239ac522
 | Windows desktop inputs | `9be9ff0eede98b6f0bbbd4caabee7d2e40d15bf9c19ab20e1d41898bd1507d1b` |
 | Windows Core media | `8052bd2fd117d7adb7758f79e5d1760fb4c1ac16bc8157b1c18c1e8533b316eb` |
 
+### Unexpected Windows watcher exit at 55eead68
+
+Observer `bb779e01` ran the [watcher exit test](../../tools/rust-qa/windows-local/desktop-connection/README.md#restart-after-an-unexpected-watcher-exit)
+on a fresh disconnected Windows Server 2025 x64 Desktop Experience
+guest with 3072 MiB of RAM and encrypted local storage. The test
+account had standard privileges. After the first mapping committed,
+the observer verified the original watch child, terminated it and
+observed exit code `0xffffffff` under **Sync error**. The editor
+offered **Start watching**. The same window started a different
+watcher. The peer received each test image once. Both mappings
+and the final account clock survived Quit. Settings stayed unchanged.
+The host verified both guest receipts and removed the temporary disk.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Installation report | `b220ce2cc562ebdbb3c5398ac7c952a0fd84c73f6562bdea7ecd56656ac7770f` |
+| Native COM1 report | `de683185ebf39db49a6ff422f86039d58a837b09a45664150ec9d2c8dd938b01` |
+
 ### Linux worker recovery at 55eead68
 
 The host returned `ENOSPC` while registering the first inotify watch
