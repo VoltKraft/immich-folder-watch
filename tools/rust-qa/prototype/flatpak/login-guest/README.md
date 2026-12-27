@@ -1,6 +1,6 @@
 # Fedora Workstation login check
 
-Use the [private x64 package at `1e7ddbf0`](#private-x64-packages)
+Use the [private x64 package at `55eead68`](#private-x64-packages)
 for the local login and upload shutdown checks. Retain the
 [`e2845a6c` procedure](../../../../../docs/rust/candidate-checks.md#gnome-at-e2845a6c)
 for that package.
@@ -117,8 +117,10 @@ unreviewed packages or a different runtime.
 
 ### Private x64 packages
 
-Use `239ac522` for the current checks. Match the private x64 application
-to OSTree commit `b0b0ac23d62b9c16768345584766b5e80b8da477a36c998a8c0b09b9487f8f4c`.
+Use `55eead68` for the current checks. Match the private x64 application
+to OSTree commit `07c19bfdd5742ad16f528ab7ac3e83a8997e3cb76aaa2ff3819c83d655152d51`.
+Keep the [two completed trials at `239ac522`](../../../../../docs/rust/acceptance.md#fedora-login-and-logout)
+with their original package and guest reports.
 The [1e7ddbf0 preflights](../../../../../docs/rust/local-1e7ddbf0.md#fedora-guest-preparation)
 used their own application and preparation directory.
 Keep [089b679d](../../../../../docs/rust/local-089b679d.md#linux-x64-package),
@@ -149,7 +151,7 @@ qa=tools/rust-qa/prototype/flatpak/login-guest
 rev=00ef48f4fca976135323ff8f360a69aab3244cb1
 original="artifacts/rust/prototype/$rev/local-1214/checks/login-guest-prepare-01"
 out="$IFW_LOGIN_PACKAGE_ROOT/checks/login-guest-prepare-01"
-candidate=239ac522b75e520faef213caf4c8eb60f67006d4
+candidate=55eead6822509b025979cf925052a50540d51928
 mkdir -m 700 "$out" "$out/bundles" &&
   cp --reflink=auto "$original/Fedora-Workstation-Live-45-1.4.x86_64.iso" \
     "$original/Fedora-Workstation-45-1.4-x86_64-CHECKSUM" "$out/" &&
@@ -163,15 +165,21 @@ env HOME="$out" TMPDIR="$out" python3 -IB "$qa/launch.py" --revision "$candidate
 
 Check the regenerated `runtime-receipt.json` against the pinned
 SHA-256 `4c749c8ccb76b941edf1a6ca440be45e0fa87eee83556b611a44b7bc12cedfbb`.
-Inspect `preflight-239ac522-01` and `preflight-logout-upload-239ac522-01`
+Inspect `preflight-55eead68-01` and `preflight-logout-upload-55eead68-01`
 for a fresh run. The earlier pair at `45924d7e` used attempt 02. Use the selected
 revision prefix for each earlier control.
 Both must have the same application, signed runtimes and original
 observer revision. Only the latter should have `logoutUpload=true`
 and the four extra observer inputs from `d0e8d92e`. Both leave
-`verified=false`. When the guest slot is free, run each launch separately
-with the same exported root, candidate and arguments, adding `--launch`
-and using the normal host home. Preserve both sets of results.
+`verified=false`. When the guest slot is free, use the normal host home
+and keep the exported root and candidate from the private preflights.
+Run each launch separately and preserve both sets of results.
+
+```sh
+python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 1 --launch
+# Check the first result and confirm the guest slot and host reserves again.
+python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 1 --logout-upload --launch
+```
 
 ## One disposable boot
 
@@ -315,7 +323,7 @@ without the original upload parser. A closed ping alone cannot distinguish
 an orderly stop from a terminated process.
 The ordinary two-session transfer with real Immich remains a separate test.
 
-After the ordinary preparation above, select unused attempt numbers and
+For the historical `e2845a6c` trial below, select unused attempt numbers and
 run from the project root. Retain the original values of `qa` and `out`.
 Check that the preflight contains the expected signed inputs and
 `logoutUpload=true`. Reserve the same exclusive guest slot and host

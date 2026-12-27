@@ -515,6 +515,13 @@ class Login(unittest.TestCase):
             with self.assertRaises(ValueError):
                 sources.package_record(other, fresh, bundle.stat().st_size)
 
+    def test_private_candidate_receipts_match_menu_selection(self):
+        for revision in sources.PRIVATE_REVISIONS:
+            with self.subTest(revision=revision):
+                receipt, bundle = sources.PACKAGES[revision]
+                self.assertEqual(receipt, sources.menu.PACKAGES[revision][1])
+                self.assertNotEqual(receipt, bundle)
+
     def test_private_candidate_directories_and_boot_image(self):
         revision = sources.LOCAL_REVISION
         with tempfile.TemporaryDirectory() as work, patch.dict(os.environ, IFW_LOGIN_PACKAGE_ROOT=work):
@@ -525,7 +532,8 @@ class Login(unittest.TestCase):
             for candidate in (revision, sources.RECOVERY_REVISION, sources.MAPPING_REVISION, sources.BUSY_REVISION,
                               sources.INCOMPLETE_REVISION, sources.BATCH_REVISION, sources.PROFILE_REVISION,
                               sources.WAL_REVISION, sources.SEPARATION_REVISION,
-                              sources.HANDOFF_REVISION, sources.PUBLICATION_REVISION, sources.REGISTRATION_REVISION):
+                              sources.HANDOFF_REVISION, sources.PUBLICATION_REVISION, sources.REGISTRATION_REVISION,
+                              sources.STATUS_REVISION):
                 with self.subTest(candidate=candidate):
                     self.assertEqual(launch.work_area(candidate), area)
                     self.assertEqual(sources.package_directory(candidate), root/"flatpak")
@@ -552,7 +560,13 @@ class Login(unittest.TestCase):
         self.assertIn(revision, sources.PRIVATE_REVISIONS)
         path, pin = sources.package(revision)
         self.assertEqual(path.parent, sources.private_root()/"flatpak")
-        if revision == sources.REGISTRATION_REVISION:
+        if revision == sources.STATUS_REVISION:
+            self.assertEqual(pin["commit"], "07c19bfdd5742ad16f528ab7ac3e83a8997e3cb76aaa2ff3819c83d655152d51")
+            self.assertEqual(pin["images"], {
+                "immich-folder-watch": "e33d3eeb256f0857cc6a6d088de48fe6636235e119e87f84ba14b2acb4a98ee2",
+                "immich-folder-watch-worker": "819ed3d664515f5e4de32de65ff45c0deca91dd49e24745aca9616cc7640804d",
+            })
+        elif revision == sources.REGISTRATION_REVISION:
             self.assertEqual(pin["commit"], "b0b0ac23d62b9c16768345584766b5e80b8da477a36c998a8c0b09b9487f8f4c")
             self.assertEqual(pin["images"], {
                 "immich-folder-watch": "10afbfd3031a8b9d2ded6992a765ce20f287a6bb047622f783bebd690da7181c",
