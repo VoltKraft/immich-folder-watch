@@ -8,8 +8,10 @@ import unittest
 from unittest import mock
 
 import clock_notifications as candidate
+import candidate_pair as pins
 import device_recovery as trial
 import install
+import snapshot_batch
 
 
 def frame(handle, before, after):
@@ -92,6 +94,40 @@ class DeviceRecovery(unittest.TestCase):
             at[key] = value
             with self.subTest(key=key), self.assertRaises(ValueError):
                 install.validate_result(inputs, desktop, bad)
+
+    def test_local_diagnostic_follows_the_original_editor_and_builder(self):
+        revision = pins.RUST_2930
+        self.assertEqual(snapshot_batch.DEVICE_COMPILERS[revision], trial.RUST_2930_RECEIPT)
+        self.assertNotEqual(trial.RUST_2930_RECEIPT, trial.RUST_2862_RECEIPT)
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            image = root/trial.GUI
+            image.write_bytes(b'local diagnostic')
+            qa = trial.HERE.parents[1]/'windows-device-recovery'
+            record = dict(fixture='windows-device-recovery-gnullvm-local-v1', revision=revision,
+                          observerRevision=revision, target='x86_64-pc-windows-gnullvm',
+                          lockSha256='a64064e5eab61ad723b6e8c3cbca368b66778bf16bd898b1179a0e039030398f',
+                          registryReceiptSha256='adbbb53211d380ec9862c22434c06ee02b643b6d570b44ae47f0f453bdd9c1f7',
+                          qaSha256={n: trial.digest(qa/n) for n in ('build.py', 'device_qa.rs', 'filtered.py')},
+                          executableSha256=trial.digest(image), gnullvm={'replaySha256': trial.digest(image)},
+                          originalEditorSha256=pins.RUST_2930_PAIR[trial.GUI],
+                          originalCompilerSha256=trial.RUST_2930_COMPILER,
+                          localBuilderSha256=trial.RUST_2930_BUILDER)
+            receipt = root/'compiler.json'
+            for key, value in [(None, None), ('localBuilderSha256', trial.RUST_2862_BUILDER),
+                               ('originalCompilerSha256', trial.RUST_2862_COMPILER),
+                               ('originalEditorSha256', pins.RUST_2862_PAIR[trial.GUI])]:
+                receipt.write_text(json.dumps({**record, **({key: value} if key else {})}))
+                checksum = trial.digest(receipt)
+                with self.subTest(field=key), mock.patch.object(trial, 'RUST_2930_RECEIPT', checksum), \
+                        mock.patch.dict(os.environ, IFW_QA_DEVICE_INPUT=name, IFW_QA_DEVICE_COMPILER_SHA256=checksum):
+                    if key is None:
+                        self.assertEqual(trial.diagnostic(revision), (receipt, image, record))
+                        with self.assertRaisesRegex(ValueError, 'filtered diagnostic receipt'):
+                            trial.diagnostic(pins.RUST_2862)
+                    else:
+                        with self.assertRaises(ValueError):
+                            trial.diagnostic(revision)
 
     def test_separate_compiler_and_payload_pins(self):
         with tempfile.TemporaryDirectory() as name:

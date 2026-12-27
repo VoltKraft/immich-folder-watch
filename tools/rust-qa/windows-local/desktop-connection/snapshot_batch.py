@@ -31,6 +31,7 @@ CONTROLS = {
 }
 PRESEAL = ('build-language', 'offline-connection')
 DEVICE_COMPILERS = {
+    candidate_pair.RUST_2930: device_recovery.RUST_2930_RECEIPT,
     candidate_pair.RUST_2862: device_recovery.RUST_2862_RECEIPT,
     candidate_pair.PUBLICATION_EDIT: device_recovery.PUBLICATION_RECEIPT,
     candidate_pair.HANDOFF_EDIT: device_recovery.HANDOFF_RECEIPT,

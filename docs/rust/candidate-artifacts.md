@@ -46,6 +46,26 @@ for the independent comparisons.
 | Writer | `0d3c31d623338da432b1b54238aab9d9539b03cacad7143435f978e7f9ca80d9` |
 | Database | `14e589576b1123b9556829d5640951a38d7d262c731fa546c826f37a3088132f` |
 
+### Offline Windows x64 replay at 55eead68
+
+Observer `9b0abae5` selected product 2930 from full history and verified
+a separate one-commit source checkout. Both rebuilt executables
+matched the originals byte for byte. The fresh compiler receipts
+differed. The [assembler](../../tools/rust-qa/prototype/msi/linux/rebuild.py)
+used the verified original receipts and notices with the rebuilt
+programs. The portable ZIP, message library, process guard, MSI
+and companion were byte-identical to their respective originals.
+The host writer used 43 locked crates. Only its digest changed in
+the new installer receipt. The original files remain separate.
+
+| Private result | SHA-256 |
+| --- | --- |
+| New desktop compiler receipt | `201319f4ef06ab1ab351cd918421183004767eb71ec4381b9a4ec67ebf148eca` |
+| New worker compiler receipt | `74794ccfe0edf01db5f9a79404719e42f0e38ba68c2e6b0db0360713a73dfaf6` |
+| New writer | `60eed7a7e5e417595541f5b829dc589b3c2394f030298122bfe570949d3139ac` |
+| New installer receipt | `34a48bfbb44415e6130cd4c30f3176bb92528fe491d3e07b60e5efa227dcb7ad` |
+| Verification report | `891a482f55d9d4139b3207067aef45631a3630ebf04ffb56333ede2353a8e87f` |
+
 ## Experimental Windows ARM64 at 55eead68
 
 The private 0.2.2930 build used the same product tree as

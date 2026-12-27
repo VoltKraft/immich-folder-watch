@@ -14,9 +14,15 @@ REVISIONS = (PINS['DISCONNECT'], PINS['SESSION_MONITOR'], PINS['DIRECTORY_RECHEC
              PINS['RUNTIME_CREDITS'], PINS['DIVISION'], PINS['TEXT'], PINS['REVISION'], PINS['LOCAL_RECOVERY'],
              PINS['QUEUED_EDIT'], PINS['COMMIT_EDIT'], PINS['MAPPING_EDIT'], PINS['INCOMPLETE_EDIT'],
              PINS['BATCH_EDIT'], PINS['PARENT_EDIT'], PINS['CLOSE_EDIT'], PINS['NTFS_EDIT'], PINS['WAL_EDIT'],
-             PINS['SEPARATION_EDIT'], PINS['HANDOFF_EDIT'], PINS['PUBLICATION_EDIT'], PINS['RUST_2862'])
+             PINS['SEPARATION_EDIT'], PINS['HANDOFF_EDIT'], PINS['PUBLICATION_EDIT'], PINS['RUST_2862'],
+             PINS['RUST_2930'])
 GUI, WORKER = 'immich-folder-watch.exe', 'immich-folder-watch-worker.exe'
 # Replay each archived console disc only with its original three package lists.
+RUST_2862_SOURCES = {
+    'candidate_pair.py': 'd9363aa01f698641006da12e187f9e231fe4ccef233862faa7a021cf355c664c',
+    'session_end.py': '71d5da847554da2054f7d7c0bffafbbe6ac494d9ec0464cd4cfe91d261d4ff9f',
+    'session_end.ps1': '462814503d4369a854ef40047cba410c6d37c67410907e1ae17554e2d1ee1055',
+}
 HANDOFF_SOURCES = {
     'candidate_pair.py': '96474142e883d35e0ede4935b31d52d47a70b2d0b9e477c284c3f8b3a25e1484',
     'session_end.py': 'dd4ac1b352e12faca06f16f5213f113bef77e6f0a1cd6649212de49bf5a3ffc0',
@@ -68,7 +74,8 @@ def stage(job):
 
 def reviewed_hashes(revision, package, files):
     expected = {name: sha256(data).hexdigest() for name, data in observer_sources().items()}
-    archived = {(PINS['HANDOFF_EDIT'], PINS['HANDOFF_PACKAGE']): HANDOFF_SOURCES,
+    archived = {(PINS['RUST_2862'], PINS['RUST_2862_PACKAGE']): RUST_2862_SOURCES,
+                (PINS['HANDOFF_EDIT'], PINS['HANDOFF_PACKAGE']): HANDOFF_SOURCES,
                 (PINS['PARENT_EDIT'], PINS['PARENT_PACKAGE']): PARENT_SOURCES,
                 (PINS['BATCH_EDIT'], PINS['BATCH_PACKAGE']): BATCH_SOURCES}.get((revision, package))
     if archived and all(files.get(name) == digest for name, digest in archived.items()):

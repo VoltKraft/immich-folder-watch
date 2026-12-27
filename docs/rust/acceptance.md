@@ -59,6 +59,17 @@ accepted the original 0.2.2862 and 0.2.2930 inputs and passed 51 tests
 across six modules. Repeat the [native upgrade](../../tools/rust-qa/windows-local/desktop-connection/README.md#restart-after-an-upgrade)
 separately after the ordinary guest checks.
 
+The [offline x64 replay](candidate-artifacts.md#offline-windows-x64-replay-at-55eead68)
+reproduced the Windows package. Two independent builds of the separate
+graphics diagnostic agreed on the binary and compiler receipt. Both
+used the 162 expected compiler units. Each link checked 43,464 archive
+entries and 39 original native objects. The [device reader](../../tools/rust-qa/windows-local/desktop-connection/device_recovery.py)
+accepted both builds and both historical controls and rejected all
+four mismatched revision selections. The NTFS input check reproduced
+`1e9589dbe6236c45e36b71ac0aa7b0c5918469c616423fc9c2c2742e545cb410`.
+All 69 selected desktop tests passed. These checks cover guest inputs
+and replay only.
+
 The first Linux x64 build passed all 20 native input checks.
 The [startup exit test](../../tools/rust-qa/prototype/desktop_startup_exit.py)
 used the extracted editor and two synthetic startup commands without a

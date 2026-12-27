@@ -404,6 +404,14 @@ python3 -B "$vm/immich_snapshot.py" "$windows_iso" "$python_zip" "${inputs[@]}" 
 python3 -B "$vm/immich_snapshot_verify.py" "${inputs[@]}" "${cases[@]}"
 ```
 
+For [55eead68](../../../../docs/rust/candidate-artifacts.md#windows-x64-at-55eead68)
+use the separate diagnostic compiler receipt with SHA-256
+`dce8d528c77dfcc75461a7e2d2e4e0014ca2abac4aa453defc84674b8143ae36`.
+Check both the original editor and the [diagnostic](device_recovery.py).
+Regenerate the in-place input report for that ZIP. Require all batch
+scripts for NTFS and the matching session-end observer. Archived
+helpers are eligible only with the products they tested.
+
 For the full batch use all inputs in the table. Set `private_checks`
 to this revision's private test directory and `clip_dir` to the folder
 containing the clip and `video.json`. Export both diagnostic variables.

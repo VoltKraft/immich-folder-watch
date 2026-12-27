@@ -130,6 +130,18 @@ class SessionEnd(unittest.TestCase):
             with self.subTest(revision=revision), self.assertRaisesRegex(ValueError, 'Changed session observer'):
                 trial.verify(dict(inputs, files={**inputs['files'], **trial.HANDOFF_SOURCES}), desktop, report)
 
+    def test_2862_console_lists_require_the_original_pair_and_all_three_sources(self):
+        inputs, desktop, report = example(candidate.RUST_2862)
+        archived = {**inputs['files'], **trial.RUST_2862_SOURCES}
+        trial.verify(dict(inputs, files=archived), desktop, report)
+        for name in trial.RUST_2862_SOURCES:
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'Changed session observer'):
+                mixed = {**archived, name: inputs['files'][name]}
+                trial.verify(dict(inputs, files=mixed), desktop, report)
+        inputs, desktop, report = example(candidate.RUST_2930)
+        with self.assertRaisesRegex(ValueError, 'Changed session observer'):
+            trial.verify(dict(inputs, files={**inputs['files'], **trial.RUST_2862_SOURCES}), desktop, report)
+
     def test_both_logins_must_use_the_same_reviewed_pair(self):
         source = (trial.HERE/'session_end.ps1').read_text('ascii')
         pins = dict(re.findall(r"'([a-f0-9]{40})' = '([a-f0-9]{64})'", source))
@@ -148,6 +160,11 @@ class SessionEnd(unittest.TestCase):
         self.assertIn(candidate.HANDOFF_EDIT, pins)
         self.assertIn(candidate.PUBLICATION_EDIT, pins)
         self.assertIn(candidate.RUST_2862, pins)
+        self.assertIn(candidate.RUST_2930, pins)
+        for name in candidate.RUST_2930_PAIR:
+            with self.subTest(mixed_2930=name), self.assertRaises(ValueError):
+                trial.check_package(candidate.RUST_2930, candidate.RUST_2930_PACKAGE,
+                                    {**candidate.RUST_2930_PAIR, name: candidate.RUST_2862_PAIR[name]})
         trial.check_package(candidate.RUST_2862, candidate.RUST_2862_PACKAGE, candidate.RUST_2862_PAIR)
         for name in candidate.RUST_2862_PAIR:
             with self.subTest(mixed_rust=name), self.assertRaises(ValueError):

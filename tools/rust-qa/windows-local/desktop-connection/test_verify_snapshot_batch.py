@@ -243,8 +243,9 @@ class ReplayTests(unittest.TestCase):
             check(pin)
             with self.assertRaisesRegex(ValueError, 'inventory'):
                 check(dict(pin, packageSha256='0'*64))
-        for revision in (pair.RUST_2862, pair.STOP_CONTROL, pair.BATCH_EDIT, pair.PARENT_EDIT, pair.CLOSE_EDIT, pair.NTFS_EDIT,
-                         pair.WAL_EDIT, pair.SEPARATION_EDIT, pair.HANDOFF_EDIT, pair.PUBLICATION_EDIT):
+        for revision in (pair.RUST_2930, pair.RUST_2862, pair.STOP_CONTROL, pair.BATCH_EDIT, pair.PARENT_EDIT,
+                         pair.CLOSE_EDIT, pair.NTFS_EDIT, pair.WAL_EDIT, pair.SEPARATION_EDIT, pair.HANDOFF_EDIT,
+                         pair.PUBLICATION_EDIT):
             with self.assertRaisesRegex(ValueError, 'inventory'):
                 check(dict(revision=revision, packageSha256=pair.PACKAGES[revision][0]))
         with self.assertRaisesRegex(ValueError, 'inventory'):
@@ -272,7 +273,8 @@ class ReplayTests(unittest.TestCase):
                 check(revision, package)
         files.update(observer['PARENT_SOURCES'])
         check(pair.PARENT_EDIT, pair.PARENT_PACKAGE)
-        for revision, package in ((pair.RUST_2862, pair.RUST_2862_PACKAGE),
+        for revision, package in ((pair.RUST_2930, pair.RUST_2930_PACKAGE),
+                                  (pair.RUST_2862, pair.RUST_2862_PACKAGE),
                                   (pair.PUBLICATION_EDIT, pair.PUBLICATION_PACKAGE),
                                   (pair.HANDOFF_EDIT, pair.HANDOFF_PACKAGE),
                                   (pair.SEPARATION_EDIT, pair.SEPARATION_PACKAGE),
@@ -289,6 +291,14 @@ class ReplayTests(unittest.TestCase):
                                   (pair.PUBLICATION_EDIT, pair.HANDOFF_PACKAGE)):
             with self.assertRaisesRegex(ValueError, 'inventory'):
                 check(revision, package)
+        files.update(observer['RUST_2862_SOURCES'])
+        check(pair.RUST_2862, pair.RUST_2862_PACKAGE)
+        for revision, package in ((pair.RUST_2862, pair.RUST_2930_PACKAGE),
+                                  (pair.RUST_2930, pair.RUST_2930_PACKAGE),
+                                  (pair.RUST_2930, pair.RUST_2862_PACKAGE)):
+            with self.assertRaisesRegex(ValueError, 'inventory'):
+                check(revision, package)
+        files.update(observer['HANDOFF_SOURCES'])
         files['session_end_guest.py'] = '0'*64
         with self.assertRaisesRegex(ValueError, 'inventory'):
             check(pair.HANDOFF_EDIT, pair.HANDOFF_PACKAGE)
@@ -301,13 +311,19 @@ class ReplayTests(unittest.TestCase):
 
     def test_parent_dvd_observers_are_tied_to_the_exact_archive(self):
         pair = replay.batch.candidate_pair
+        # Keep the archive checks independent of a new diagnostic build.
+        self.enterContext(patch.dict(replay.batch.DEVICE_COMPILERS, {pair.RUST_2930: '3'*64}))
+        archived_2862 = {
+            'clock-notifications': 'd9363aa01f698641006da12e187f9e231fe4ccef233862faa7a021cf355c664c',
+            'device-recovery': '1600362d4d932134c5657a5e6031fb25f497b7af8b2f31c0b1b40749c79d4f2b',
+        }
         for trial, name, previous in (
                 ('clock-notifications', 'candidate_pair.py', 'f170856660dd8630df3a9a9553d79f5f657cfb71c3bfa3c9474405d92d4df039'),
                 ('device-recovery', 'device_recovery.py', 'e9948604eeef2ffc7c9c82e4454e759370f1e527b517acf93f95bacdd6c26027')):
-            def check(revision, package, selected):
+            def check(revision, package, selected, *, staged_hash=None):
                 pin = dict(revision=revision, packageSha256=package)
                 hashes = {**pair.PACKAGES[revision][1], 'REVISION.txt': '1'*64}
-                staged = {name: replay.digest(install.HERE/name)}
+                staged = {name: staged_hash or replay.digest(install.HERE/name)}
                 if trial == 'device-recovery':
                     staged['device-compiler.json'] = replay.batch.DEVICE_COMPILERS[revision]
                 observer = {'stage': lambda folder, **kwargs: staged, 'RECEIPT': 'device-compiler.json',
@@ -319,7 +335,15 @@ class ReplayTests(unittest.TestCase):
             check(pair.PARENT_EDIT, pair.PARENT_PACKAGE, previous)
             check(pair.CLOSE_EDIT, pair.CLOSE_PACKAGE, replay.digest(install.HERE/name))
             check(pair.NTFS_EDIT, pair.NTFS_PACKAGE, replay.digest(install.HERE/name))
-            for revision, package in ((pair.RUST_2862, pair.RUST_2862_PACKAGE),
+            check(pair.RUST_2930, pair.RUST_2930_PACKAGE, replay.digest(install.HERE/name))
+            check(pair.RUST_2862, pair.RUST_2862_PACKAGE, archived_2862[trial], staged_hash='4'*64)
+            for revision, package in ((pair.RUST_2862, pair.RUST_2930_PACKAGE),
+                                      (pair.RUST_2930, pair.RUST_2930_PACKAGE),
+                                      (pair.PARENT_EDIT, pair.PARENT_PACKAGE)):
+                with self.subTest(trial=trial, revision=revision), self.assertRaisesRegex(ValueError, 'inventory'):
+                    check(revision, package, archived_2862[trial], staged_hash='4'*64)
+            for revision, package in ((pair.RUST_2930, pair.RUST_2930_PACKAGE),
+                                      (pair.RUST_2862, pair.RUST_2862_PACKAGE),
                                       (pair.PUBLICATION_EDIT, pair.PUBLICATION_PACKAGE),
                                       (pair.HANDOFF_EDIT, pair.HANDOFF_PACKAGE),
                                       (pair.SEPARATION_EDIT, pair.SEPARATION_PACKAGE),
@@ -334,9 +358,11 @@ class ReplayTests(unittest.TestCase):
 
     def test_rust_msi_package_uses_all_ntfs_edit_controls(self):
         trial = replay.batch.ntfs
-        self.assertEqual(trial.RUST_2862, replay.batch.candidate_pair.RUST_2862)
-        self.assertEqual(trial.edit_scripts(trial.RUST_2862), trial.BATCH_SCRIPTS)
-        self.assertIn('upload_batch_overlap.py', trial.edit_scripts(trial.RUST_2862))
+        for name in ('RUST_2862', 'RUST_2930'):
+            revision = getattr(replay.batch.candidate_pair, name)
+            self.assertEqual(getattr(trial, name), revision)
+            self.assertEqual(trial.edit_scripts(revision), trial.BATCH_SCRIPTS)
+            self.assertIn('upload_batch_overlap.py', trial.edit_scripts(revision))
 
     def test_batch_edit_checks_each_offline_observer_and_retry(self):
         batch = replay.batch

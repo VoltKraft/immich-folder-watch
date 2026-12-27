@@ -112,14 +112,20 @@ def extra_inventory(inputs, child, pin, hashes, ntfs_inputs, controls=install.RE
             params['revision'] = pin['revision']
         with tempfile.TemporaryDirectory() as tmp:
             expected.update(install.product_observer(trial)['stage'](Path(tmp), **params))
-        # Only the original d20952e9 DVD used these archived observers with this pair.
-        previous = {'clock-notifications': ('candidate_pair.py',
-                    'f170856660dd8630df3a9a9553d79f5f657cfb71c3bfa3c9474405d92d4df039'),
-                    'device-recovery': ('device_recovery.py',
-                    'e9948604eeef2ffc7c9c82e4454e759370f1e527b517acf93f95bacdd6c26027')}
+        # Match each archived observer only to its original DVD and portable package.
         pair = batch.candidate_pair
-        if trial in previous and pin['revision'] == pair.PARENT_EDIT and pin['packageSha256'] == pair.PARENT_PACKAGE:
-            name, archived = previous[trial]
+        previous = {
+            (pair.PARENT_EDIT, pair.PARENT_PACKAGE, 'clock-notifications'):
+                ('candidate_pair.py', 'f170856660dd8630df3a9a9553d79f5f657cfb71c3bfa3c9474405d92d4df039'),
+            (pair.PARENT_EDIT, pair.PARENT_PACKAGE, 'device-recovery'):
+                ('device_recovery.py', 'e9948604eeef2ffc7c9c82e4454e759370f1e527b517acf93f95bacdd6c26027'),
+            (pair.RUST_2862, pair.RUST_2862_PACKAGE, 'clock-notifications'):
+                ('candidate_pair.py', 'd9363aa01f698641006da12e187f9e231fe4ccef233862faa7a021cf355c664c'),
+            (pair.RUST_2862, pair.RUST_2862_PACKAGE, 'device-recovery'):
+                ('device_recovery.py', '1600362d4d932134c5657a5e6031fb25f497b7af8b2f31c0b1b40749c79d4f2b'),
+        }.get((pin['revision'], pin['packageSha256'], trial))
+        if previous:
+            name, archived = previous
             if inputs['files'].get(name) == archived:
                 expected[name] = archived
         observer = {}
@@ -146,7 +152,9 @@ def extra_inventory(inputs, child, pin, hashes, ntfs_inputs, controls=install.RE
         incomplete = '4e667804ffbc32de17aa67f47d7191fe5771b6aa0cf0af9353aedf55e8554896'
         overlap = 'c137be880e51543ab8a94c023a975f2419c6debb1d0e041143ca359b55f0632d'
         parent = '51e66438413222df4508688b3f7dfd4afb7d914b2ac804fda0117d935038cc6c'
-        allowed = {batch.ntfs.RUST_2862: (),
+        rust_2862 = '1f5fa91dc92fecf443cf202b72023d8e846b1de1d68c23e267ac4998b3aa5727'
+        allowed = {batch.ntfs.RUST_2930: (),
+                   batch.ntfs.RUST_2862: (rust_2862,) if pin['packageSha256'] == batch.candidate_pair.RUST_2862_PACKAGE else (),
                    batch.ntfs.PUBLICATION_EDIT: (),
                    batch.ntfs.HANDOFF_EDIT: (),
                    batch.ntfs.SEPARATION_EDIT: (),

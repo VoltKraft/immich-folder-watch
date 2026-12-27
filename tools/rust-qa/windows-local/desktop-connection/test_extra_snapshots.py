@@ -313,6 +313,16 @@ class ExtraSnapshots(unittest.TestCase):
         with patch.object(install.bootstrap, 'ISO_SHA', replay.digest(self.package)):
             self.check_in_place_media_and_replay()
 
+    def test_rust_2930_media_and_replay(self):
+        self.pin, self.hashes = archive(self.package, self.receipt, batch.candidate_pair.RUST_2930)
+        with patch.object(install.bootstrap, 'ISO_SHA', replay.digest(self.package)):
+            self.check_in_place_media_and_replay()
+
+    def test_rust_2862_media_and_replay(self):
+        self.pin, self.hashes = archive(self.package, self.receipt, batch.candidate_pair.RUST_2862)
+        with patch.object(install.bootstrap, 'ISO_SHA', replay.digest(self.package)):
+            self.check_in_place_media_and_replay()
+
     def test_download_publication_media_and_replay(self):
         self.assertEqual(ntfs.PUBLICATION_EDIT, batch.candidate_pair.PUBLICATION_EDIT)
         self.pin, self.hashes = archive(self.package, self.receipt, ntfs.PUBLICATION_EDIT)
@@ -481,7 +491,8 @@ class ExtraSnapshots(unittest.TestCase):
             inputs = self.prepare(ntfs.MODE, (kit, receipt))
         self.check_ntfs_result(inputs)
         parent = self.pin['revision'] in (ntfs.PARENT_EDIT, ntfs.CLOSE_EDIT, ntfs.NTFS_EDIT,
-                                          ntfs.WAL_EDIT, ntfs.SEPARATION_EDIT, ntfs.HANDOFF_EDIT, ntfs.PUBLICATION_EDIT)
+                                          ntfs.WAL_EDIT, ntfs.SEPARATION_EDIT, ntfs.HANDOFF_EDIT, ntfs.PUBLICATION_EDIT,
+                                          ntfs.RUST_2862, ntfs.RUST_2930)
         overlap = parent or self.pin['revision'] == ntfs.BATCH_EDIT
         owner = overlap or self.pin['revision'] == ntfs.INCOMPLETE_EDIT
         mapping = owner or self.pin['revision'] == ntfs.MAPPING_EDIT
@@ -516,6 +527,7 @@ class ExtraSnapshots(unittest.TestCase):
             else:
                 replay.extra_inventory(old, {}, self.pin, self.hashes, (kit, receipt))
         archived_parent = '51e66438413222df4508688b3f7dfd4afb7d914b2ac804fda0117d935038cc6c'
+        archived_2862 = '1f5fa91dc92fecf443cf202b72023d8e846b1de1d68c23e267ac4998b3aa5727'
         for helper, reject in [('14359d70d8150e165084fd8a021386f624197dfaee1b618a558701d0e6bfbca9', queued),
                                ('2941e02cdf0630baa1fdef917dc8b8a42f74c81a69a3d05fa781ea94c56586e2', commit),
                                ('d59da62004fef1d5a94d7eb2a173e373e9f4909ad33ba3d362537989e67bc372', mapping),
@@ -523,6 +535,7 @@ class ExtraSnapshots(unittest.TestCase):
                                ('4e667804ffbc32de17aa67f47d7191fe5771b6aa0cf0af9353aedf55e8554896', overlap),
                                ('c137be880e51543ab8a94c023a975f2419c6debb1d0e041143ca359b55f0632d', parent),
                                (archived_parent, True),
+                               (archived_2862, True),
                                ('0'*64, True)]:
             old = deepcopy(inputs)
             old['files']['upload_new_in_place.py'] = helper
@@ -531,6 +544,9 @@ class ExtraSnapshots(unittest.TestCase):
             if helper == archived_parent and self.pin['revision'] == ntfs.PARENT_EDIT:
                 # The synthetic ZIP is accepted only when pinned as the exact parent package.
                 with patch.object(batch.candidate_pair, 'PARENT_PACKAGE', self.pin['packageSha256']):
+                    replay.extra_inventory(old, {}, self.pin, self.hashes, (kit, receipt))
+            if helper == archived_2862 and self.pin['revision'] == ntfs.RUST_2862:
+                with patch.object(batch.candidate_pair, 'RUST_2862_PACKAGE', self.pin['packageSha256']):
                     replay.extra_inventory(old, {}, self.pin, self.hashes, (kit, receipt))
             if reject:
                 with self.assertRaisesRegex(ValueError, 'inventory'):
@@ -560,7 +576,8 @@ class ExtraSnapshots(unittest.TestCase):
         desktop = dict(fs='NTFS', label='IFWDesktop', user='ifw-ui', administrator=False, session=1,
                        explorer=1, preparationMediumAbsent=True, logonCleanup=True)
         overlap = self.pin['revision'] in (ntfs.BATCH_EDIT, ntfs.PARENT_EDIT, ntfs.CLOSE_EDIT, ntfs.NTFS_EDIT,
-                                           ntfs.WAL_EDIT, ntfs.SEPARATION_EDIT, ntfs.HANDOFF_EDIT, ntfs.PUBLICATION_EDIT)
+                                           ntfs.WAL_EDIT, ntfs.SEPARATION_EDIT, ntfs.HANDOFF_EDIT, ntfs.PUBLICATION_EDIT,
+                                           ntfs.RUST_2862, ntfs.RUST_2930)
         if overlap or self.pin['revision'] in (ntfs.QUEUED_EDIT, ntfs.COMMIT_EDIT, ntfs.MAPPING_EDIT, ntfs.INCOMPLETE_EDIT):
             with self.assertRaisesRegex(ValueError, 'queued uploadNew'):
                 install.validate_result(inputs, desktop, report)
