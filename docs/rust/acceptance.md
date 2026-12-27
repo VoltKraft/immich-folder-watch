@@ -222,6 +222,21 @@ not resolve [ambiguous Unicode filters](#unicode-migration-at-239ac522).
 
 ### Linux worker recovery at 55eead68
 
+The extracted x64 worker passed all 63 schema cases. Describe, scan
+and import each exercised seven variants under three conditions
+covering ordinary databases, quiescent WAL and committed WAL.
+All 42 expected refusals occurred. An independent reader verified
+139 database snapshots. In the ten read or refusal cases where
+only shared memory changed, a separate read using SQLite 3.54.1
+reproduced the exact SHM contents on disposable copies. The database
+and WAL bytes in those copies were unchanged.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Schema verification | `1120ce2ab899e06d2544bda3d711612ad0f661ddd2e77713aedd3f0e2a65797e` |
+| SQLite control | `0a2a64457632a1eec22707f0c91bda5b5fc5bf2dcb9907a58741ac6b3e29ba5e` |
+| Evidence manifest | `954ea0c7a04a50376bc4925ea7abc05d596d380163cffd278cadcb87e7a1ad4d` |
+
 The host returned `ENOSPC` while registering the first inotify watch
 before the worker launched. A local container with a separate test UID,
 read-only inputs and loopback only registered both control directories.
