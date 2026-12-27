@@ -268,6 +268,39 @@ three signed cases have their own queue.
 | Alias retry | `448909402486e3d18a3c7c8cb4ea823ba43d2383655bf24c4fc1a200cfed9807` |
 | First 100 cases | `be5530a589f481fa56efeeec064435088040c4ac0d61568806d3c6545a413d26` |
 
+### Desktop reuse at 55eead68
+
+The [Job Notebook graph](../../tools/rust-qa/desktop-consumer/graph.py)
+matched all 35 first-party inputs against Git on both targets. All 369
+external lock identities also occur in the editor lock. The compiler
+records matched all six program images. Notebook added no external
+features to the editor and worker pair.
+
+| Target | Notebook packages / units | Editor | Worker |
+| --- | ---: | ---: | ---: |
+| Linux x64 | 235 / 286 | 237 / 290 | 149 / 169 |
+| Windows x64 GNU LLVM | 138 / 155 | 142 / 162 | 148 / 168 |
+
+Neither worker included a renderer. The same 172 source files as in
+the [earlier review](#desktop-reuse-at-239ac522) had no egui, eframe,
+epaint or wgpu references. Independent review covered 13 more files,
+including the Linux presentation adapter and the Windows winit tray
+adapter. The shared [menu change](../../rust/desktop-tray/src/linux/menu.rs)
+now returns an asynchronous result. The product awaits that result
+in its [status adapter](../../rust/desktop/src/platform_linux/status.rs).
+Use the [product language trial](#native-preparation-and-gnome-checks-at-55eead68)
+to check dynamic labels. Notebook uses fixed labels.
+
+On GNOME Shell 51.2 the product stayed running when Notebook quit.
+Notebook completed 40 batches while hidden with a sum of squares
+of 22140. RI-AC07 still requires both applications together on the
+local Windows x64 guest.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Source and compiler comparison | `4e70fd79e716ec8b3c779db64b8c0fe4593f2f69465c738d48e02a7c57bd4b5a` |
+| GNOME Notebook result | `abaf73f272295bac5581aba8acd413cc9d534212c10b7db813bbb9232a9935fa` |
+
 ### Native preparation and GNOME checks at 55eead68
 
 Observer `f4729067` verified sixteen selected GNOME cases from the
