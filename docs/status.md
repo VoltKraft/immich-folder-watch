@@ -9,8 +9,10 @@ passed verification. The standalone Linux x64 rebuild reproduced
 both archives. All [15 snapshot imports](rust/acceptance.md#linux-profile-imports-at-55eead68)
 and both successor checks passed. The [four Windows programs](rust/candidate-artifacts.md#windows-program-ranges-at-55eead68)
 retained all 84 reviewed byte ranges, including 62 at new positions.
-Complete the remaining native x64 checks and independent reviews.
-Windows performance, ambiguous Unicode imports, license conclusions and
+The [Windows performance comparison](rust/acceptance.md#windows-performance-at-55eead68)
+passed all eleven limits on a fresh offline guest after an interrupted
+setup. Complete the remaining native x64 checks and independent reviews.
+Ambiguous Unicode imports, license conclusions and
 the two [Linux proxy findings](rust/acceptance.md#linux-digest-proxy-findings)
 remain open.
 
@@ -39,8 +41,8 @@ The [desktop queue review](rust/acceptance.md#desktop-queue-review-after-239ac52
 found an early editor exit on window failure and lost desktop commands
 under load. Local Linux tests passed after correction. The four private
 packages below predate these changes. Use the new set above for
-native x64 acceptance before selecting a candidate. The Unicode import
-decision, Windows performance and release checks below remain open.
+native x64 acceptance before selecting a candidate. The earlier Windows
+performance failures below apply to the previous product.
 
 ## Four packages at 239ac522
 

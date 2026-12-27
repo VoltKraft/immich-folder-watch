@@ -41,9 +41,54 @@ distinguishes build evidence from native acceptance.
 
 The [source and package comparison](candidate-artifacts.md#four-package-comparisons-at-55eead68)
 and [offline index](candidate-artifacts.md#offline-index-at-55eead68)
-preserve the open license conclusions. Complete the x64 trials,
-including installation, rollback and performance, against this pair.
+preserve the open license conclusions. The [Windows performance comparison](#windows-performance-at-55eead68)
+passed. Complete the other x64 trials, including installation,
+rollback and Linux performance, against this pair.
 The previous RI-AC07 and RI-AC08 results apply to their original builds.
+
+## Windows performance at 55eead68
+
+The [paired comparison](../../tools/rust-qa/windows-performance/metrics.py)
+passed all eleven limits. A fresh offline Windows Server 2025 x64
+guest with 3072 MiB of RAM ran the installed WPF 3.0.4 reference
+and then the portable Rust pair as a standard user. The private
+runner pinned the new pair in memory. It retained the original
+observers, workload and rules. Each application completed three trials
+with two qualified passes of 100,000 files in 100 directories each.
+The four transition values are medians of the three trial p95 values.
+
+| Metric | WPF 3.0.4 | Rust 0.2.2930 | Maximum |
+| --- | ---: | ---: | ---: |
+| Startup (ms) | 1476.6943 | 369.0520 | 1772.034 |
+| Idle Close (ms) | 12.7516 | 14.8670 | 22.752 |
+| Idle Open (ms) | 15.4340 | 23.4802 | 25.434 |
+| Scan Close (ms) | 40.3653 | 21.4251 | 50.366 |
+| Scan Open (ms) | 33.8630 | 37.6986 | 43.863 |
+| Hidden CPU (% of one core) | 4.2503 | 0.3110 | 5.251 |
+| Visible CPU (% of one core) | 3.6270 | 0.1037 | 4.627 |
+| Hidden working set (MiB) | 126.7695 | 72.0859 | 139.447 |
+| Visible working set (MiB) | 129.1523 | 74.3516 | 142.068 |
+| Hidden presentations per second | 0 | 0 | 0.067 |
+| Visible presentations per second | 0.0663 | 0 | 0.134 |
+
+The first launch ended with status 143 before a desktop receipt
+or performance result. Its last resource sample was at 904 seconds.
+The disposable guest files were removed after confirming the guest
+had stopped. The input record, events, samples and log were retained.
+The completed trial used a separate local service and a fresh guest.
+Both launches required one Return at the Windows Setup boot menu.
+The completed guest shut down normally. The storage counters were
+unchanged and the verifier reproduced the report after cleanup.
+The [earlier failures](#windows-performance-at-239ac522) remain
+specific to the previous pair. This comparison does not isolate a
+cause for the difference between builds.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Native result | `e9ba0e38a0177580937dba7916d45ee61ae3707cc3a247eee36624b1fd673575` |
+| Host result | `01b05dff4bf62802485c1d06db5af3a84ab62d5ffcdd43e2c8d3ce410bbf7bc9` |
+| Installation | `409c8ba737202059b0bb9414431a34fdf3c38c488af31b1e00ba737d93e3ea25` |
+| Verified report | `90db0e2e32d7fe44d9bc05e6c1f480eba5f68c7f478a78bb152af58d468d23ab` |
 
 ## Private build inputs at 55eead68
 
