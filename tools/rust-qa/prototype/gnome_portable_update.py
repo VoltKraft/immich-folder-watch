@@ -377,6 +377,43 @@ def generated_service(unit, work, executable, wait_for):
             unit_dir.rmdir()
 
 
+def disable_login_once(app, log, entry):
+    """Wait for the old editor to confirm each asynchronous login change."""
+    from import_desktop import Atspi, GLib, check_alive, nodes, wait_for
+
+    pid = app.pid
+
+    def ready(checked):
+        check_alive(app, log)
+        assert app.pid == pid
+        if (checked and not entry.is_file()) or (not checked and entry.exists()):
+            return None
+        try:
+            matches = [node for node in nodes(pid) if node.get_role_name() == 'check box'
+                       and node.get_name() == START_AT_LOGIN and node.get_process_id() == pid]
+            if len(matches) != 1:
+                return None
+            box, = matches
+            state = box.get_state_set()
+            if (state.contains(Atspi.StateType.CHECKED) == checked
+                    and state.contains(Atspi.StateType.ENABLED)
+                    and Atspi.Action.get_n_actions(box) == 1
+                    and Atspi.Action.get_action_name(box, 0) == 'click'):
+                return box
+        except GLib.Error:
+            # AccessKit removes Click while the old editor is still writing.
+            return None
+
+    box = wait_for(lambda: ready(True), 10, 'Old editor did not confirm enabling login startup')
+    check_alive(app, log)
+    assert app.pid == pid and entry.is_file()
+    # A failed reply can follow an accepted click. Never retry the action.
+    assert Atspi.Action.do_action(box, 0)
+    wait_for(lambda: ready(False), 10, 'Old editor did not confirm disabling login startup')
+    check_alive(app, log)
+    assert app.pid == pid and not entry.exists()
+
+
 def session(args):
     sys.path[:0] = [str(QA/'prototype/shipping-handover'), str(QA/'gui'), str(QA/'performance'), str(QA/'gui/flatpak')]
     from import_desktop import Atspi, check_alive, checked_start, control_in, holds_file, nodes, start_shell, wait_for, watcher_pid
@@ -532,8 +569,7 @@ def session(args):
             wait_for(entry.is_file, 10, 'Missing old login entry')
             if args.old_running:
                 # Opt out in the old editor, then open the update with the same profile.
-                button(previous, baseline, START_AT_LOGIN, 'check box')
-                wait_for(lambda: not entry.exists(), 10, 'Login entry still present after disabling startup')
+                disable_login_once(previous, baseline, entry)
                 subprocess.run([new, *explicit], check=True, timeout=15, capture_output=True)
                 assert previous.poll() is None and watcher_pid(previous, old.with_name(NAME+'-worker')) == initial['workerPid']
                 check = control_in(previous, baseline, START_AT_LOGIN, 'check box')

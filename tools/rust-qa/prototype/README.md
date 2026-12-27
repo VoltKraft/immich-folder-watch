@@ -903,7 +903,11 @@ python3 -B tools/rust-qa/prototype/gnome_portable_update.py \
   "$previous_archive" "$updated_archive" --output "$new_directory" --old-running
 ```
 
-The old editor first disables login startup. Opening the new copy must keep it
+Before disabling login startup, wait for the old editor to show the checked,
+enabled control with its click action available again. The desktop entry can
+appear before the editor confirms the change. Click once and require the
+unchecked control in the same process and the removal of the entry.
+Opening the new copy must keep startup
 disabled and preserve the original watcher. The trial then enables startup
 again to check the folder change and the next background launch.
 
