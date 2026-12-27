@@ -234,6 +234,40 @@ not include a physical click or a display manager login.
 | Fedora result | `72f78716b9e1f95c912599cdc3929149afd8f05cd8f5a28a200ecc4fb87ab17f` |
 | Fedora review | `6efe37b5bc7360a8858d41cee29046a1d7c3464046c7347e36f495b0e7e8e19b` |
 
+### GNOME desktop at 55eead68
+
+The first queue verified 67 local cases and both portal cases.
+It stopped with status 3 after the container group returned 1.
+The first group of 31 has no successful aggregate receipt.
+Keep that failure and the following checks separate.
+
+* An independent read verified 26 cases against 582 original files.
+  The logs recorded removal of the resources of 27 Compose projects,
+  including the failed alias attempt.
+* Four watch cases passed their separate user preflights and runs.
+  The historical reader compared the observer with the product copy
+  of `gnome_desktop.py`. A separate reader checked both hashes and
+  matched the staged file to observer `f4729067`. All four reports
+  then passed their case checks without rerunning the programs.
+* The [alias trial](../../tools/rust-qa/prototype/README.md) stopped in
+  the old `20c5c34d` editor before starting the new one. The desktop
+  entry appeared while the checkbox still lacked its click action.
+  Observer `9d3438ad` waited for the entry and the enabled, checked
+  control in that process, clicked once and required both confirmations
+  of the change. Four unit tests and the separate retry passed.
+
+Two reads confirmed the same 100 distinct cases against the 119
+historical names. The remaining eight installed, eight service and
+three signed cases have their own queue.
+
+| Private result | SHA-256 |
+| --- | --- |
+| First queue log | `553af22e42468431bdf0fddb8c8d42d6544d910800728651c3e7cd28cc0f870f` |
+| 26 container cases | `3b1ea0ac5331b8acd08894eab8d3d5f7f7b14dc97ca3122f0074f4c2a5bcd0a4` |
+| Four watch cases | `3f46b5d6330ab6a9249994fcf82b1df3a5f06184778da1c16ff2f03189069dde` |
+| Alias retry | `448909402486e3d18a3c7c8cb4ea823ba43d2383655bf24c4fc1a200cfed9807` |
+| First 100 cases | `be5530a589f481fa56efeeec064435088040c4ac0d61568806d3c6545a413d26` |
+
 ### Native preparation and GNOME checks at 55eead68
 
 Observer `f4729067` verified sixteen selected GNOME cases from the

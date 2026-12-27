@@ -24,6 +24,9 @@ The [host GNOME menu check](rust/acceptance.md#gnome-menu-at-55eead68)
 timed out after the export watch returned error 28. The separate
 Fedora guest passed live refresh, activation, repair and removal
 in the same Shell process with one transfer and a retained profile.
+The [GNOME review](rust/acceptance.md#gnome-desktop-at-55eead68)
+confirmed 100 distinct cases, including four offline rechecks
+and one alias retry. Check the separate 19-case queue next.
 The [new filter comparison](rust/acceptance.md#filter-selection-at-55eead68)
 showed that using the .NET loader's lists can change which file is
 omitted. Ambiguous Unicode imports, license conclusions and
