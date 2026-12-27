@@ -213,12 +213,26 @@ The [Fedora guest selector](../../tools/rust-qa/prototype/flatpak/menu-guest/REA
 matched the host inputs to the original x64 Flatpak receipt and
 the fifteen guest sources to the product. All 32 offline tests
 passed on the host. A sandboxed run had denied a local socket write.
-The guest requires separate media verification and execution.
+The guest preflight and launch each checked all 27 seed files.
+The private launch helper required 60 GiB free instead of 70 GiB
+for about 14 GiB of temporary data. The guest retained three CPUs
+and 4 GiB of RAM.
+
+On Fedora, the same GNOME Shell 51.2 process saw the icon appear
+after installation and disappear after removal. The export watch
+returned zero. Shell activation before and after repair used the
+same Flatpak commit and program hashes. There was one transfer.
+The database digest stayed unchanged through repair and the profile
+survived removal. This used `AppIcon.activate(1)`. The trial did
+not include a physical click or a display manager login.
 
 | Private result | SHA-256 |
 | --- | --- |
 | Host inputs | `38ff8700d94a658a57d88940c9cdeeb866b5436e68415d14a4dabbde7aaf9244` |
 | Host failure review | `4baafb3976e3c45cc7d537d5fd8f9624434ab4fb8bce9da4efc68ca56d137cd2` |
+| Fedora preparation | `077371bc32635fcb282227ac9bcfccf2417f1e39da2c8693fc49877b640c9201` |
+| Fedora result | `72f78716b9e1f95c912599cdc3929149afd8f05cd8f5a28a200ecc4fb87ab17f` |
+| Fedora review | `6efe37b5bc7360a8858d41cee29046a1d7c3464046c7347e36f495b0e7e8e19b` |
 
 ### Native preparation and GNOME checks at 55eead68
 

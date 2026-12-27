@@ -21,8 +21,9 @@ passed, including the three expected refusals. The [separate WPF return](rust/ac
 preserved all three mappings with no repeat upload. Complete the
 remaining native x64 checks and independent reviews.
 The [host GNOME menu check](rust/acceptance.md#gnome-menu-at-55eead68)
-timed out after the export watch returned error 28. Check live
-refresh on the same Shell in a separate Fedora guest.
+timed out after the export watch returned error 28. The separate
+Fedora guest passed live refresh, activation, repair and removal
+in the same Shell process with one transfer and a retained profile.
 The [new filter comparison](rust/acceptance.md#filter-selection-at-55eead68)
 showed that using the .NET loader's lists can change which file is
 omitted. Ambiguous Unicode imports, license conclusions and
