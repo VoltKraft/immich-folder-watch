@@ -16,7 +16,9 @@ The [four Windows programs](rust/candidate-artifacts.md#windows-program-ranges-a
 retained all 84 reviewed byte ranges, including 62 at new positions.
 The [Windows performance comparison](rust/acceptance.md#windows-performance-at-55eead68)
 passed all eleven limits on a fresh offline guest after an interrupted
-setup. Complete the remaining native x64 checks and independent reviews.
+setup. All eleven [Windows MSI steps](rust/acceptance.md#windows-msi-at-55eead68)
+passed, including the three expected refusals. Complete the remaining
+native x64 checks and independent reviews.
 The [new filter comparison](rust/acceptance.md#filter-selection-at-55eead68)
 showed that using the .NET loader's lists can change which file is
 omitted. Ambiguous Unicode imports, license conclusions and

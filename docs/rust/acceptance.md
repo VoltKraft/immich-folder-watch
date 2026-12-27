@@ -34,7 +34,7 @@ distinguishes build evidence from native acceptance.
 
 | Target | Verified package evidence | Native coverage |
 | --- | --- | --- |
-| [Windows x64](candidate-artifacts.md#windows-x64-at-55eead68) | Repeated portable and MSI writes, offline rebuild | [Watcher recovery](#unexpected-windows-watcher-exit-at-55eead68) passed. Twenty other input groups passed media checks only. |
+| [Windows x64](candidate-artifacts.md#windows-x64-at-55eead68) | Repeated portable and MSI writes, offline rebuild | [MSI maintenance](#windows-msi-at-55eead68) and [watcher recovery](#unexpected-windows-watcher-exit-at-55eead68) passed. Keep the separate twenty media checks distinct. |
 | [Linux x64](candidate-artifacts.md#linux-x64-at-55eead68) | Two builds, Flatpak imports, standalone rebuild and both relinks | [Selected GNOME cases](#native-preparation-and-gnome-checks-at-55eead68), [signed snapshots](#linux-profile-imports-at-55eead68) and [worker recovery](#linux-worker-recovery-at-55eead68) passed. |
 | [Windows ARM64](candidate-artifacts.md#experimental-windows-arm64-at-55eead68) | Experimental build and readback passed | Optional, not run |
 | [Linux ARM64](candidate-artifacts.md#experimental-linux-arm64-at-55eead68) | Experimental build and two imports passed | Optional, not run |
@@ -42,9 +42,35 @@ distinguishes build evidence from native acceptance.
 The [source and package comparison](candidate-artifacts.md#four-package-comparisons-at-55eead68)
 and [offline index](candidate-artifacts.md#offline-index-at-55eead68)
 preserve the open license conclusions. The [Windows performance comparison](#windows-performance-at-55eead68)
-passed. Complete the other x64 trials, including installation,
+passed. Complete the other x64 trials, including Flatpak maintenance,
 rollback and Linux performance, against this pair.
 The previous RI-AC07 and RI-AC08 results apply to their original builds.
+
+## Windows MSI at 55eead68
+
+Observer `bb779e01` ran the [clean installation](../../tools/rust-qa/windows-local/desktop-connection/README.md#install-the-successor-on-a-clean-system)
+and upgrade sequence on a fresh disconnected Windows Server 2025 x64
+guest with 3072 MiB of RAM and the system UCRT. The two original MSI
+packages were 0.2.2862 and 0.2.2930. The reader checked all twelve
+cabinet files per package and the [advertisement script](../../tools/rust-qa/windows-local/desktop-connection/README.md#verify-the-advertisement-without-assigning-the-product).
+
+| Sequence | Returned zero | Expected refusal with 1603 |
+| --- | --- | --- |
+| Clean system | Direct installation of 0.2.2930, repair, removal | Downgrade to 0.2.2862 |
+| Upgrade | Installation of 0.2.2862, repair, upgrade to 0.2.2930, repair, removal | Busy editor and busy worker in separate attempts |
+
+The offline reader verified three uploads. The audit repeated after
+the guest stopped and the temporary disk was released. The separate
+[WPF trial](candidate-artifacts.md#wpf-rollback-inputs-at-55eead68)
+used observer `f44c6cf1` for the fifteen media inputs and twelve
+cabinet files. Its preflight alone does not establish a return to WPF.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Installation | `700b4b62e4e9576c55596b4f7931a12dc6c135f0c5cddbb1585f754843727928` |
+| Native result | `9cc67651a090b7114c3b545f54c7bdf93d412ed67461194815911505b5a11bbd` |
+| MSI verification | `4cba6bc95bf32bbc3e1712f8474d1e1554feee06d3755a89fbb08bbb4853ea3d` |
+| Separate WPF preflight | `bcb2349edb3f4381b662712f04a86064acd1ace5c6a13150ae6971f4e935fcb5` |
 
 ## Windows performance at 55eead68
 
