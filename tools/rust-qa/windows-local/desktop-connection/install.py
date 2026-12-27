@@ -31,7 +31,7 @@ GIB = 1024**3
 MIB = 1024**2
 DEFAULT_GUEST_RAM_MIB = 2048
 RDP_ADAPTER_MAC = '52:54:00:49:46:57'
-PINNED_OBSERVERS = ('clock-notifications', 'album-names', 'device-recovery', 'no-tray', 'ntfs-unchanged', 'pipe-loss', 'session-end', 'folder-scope')
+PINNED_OBSERVERS = ('clock-notifications', 'album-names', 'device-recovery', 'no-tray', 'ntfs-unchanged', 'pipe-loss', 'session-end', 'folder-scope', 'watch-exit')
 PRODUCT_UI = ('screen-reader', 'product-ime', 'product-display', *PINNED_OBSERVERS)
 IME_CAB = 'Microsoft-Windows-LanguageFeatures-Basic-ja-jp-Package~31bf3856ad364e35~amd64~~.cab'
 IME_BYTES = 60_590_466
@@ -384,7 +384,7 @@ def manifest(inputs, files):
                 packageExecutables={n: inputs['files']['app/' + n] for n in PACKAGE_FILES if n.endswith('.exe')},
                 files=files, **{key: inputs[key] for key in
                                 ('checkpointReturn','contrast','portableUpdate','runtimeControl','msiSystemUcrt','msiClean','msiReboot','msiRebootSessionSha256','firstStartControl','batchControl','clockControl','albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl','hotJournalControl','logTargetControl',
-                                 'photoSha256','consumerSha256','installedProfile','rustCutover','serviceProfileGuards','serviceRdpGuard','wpfRdpGuard','checkUploadNewReplacement','ntfsInputs','unlinkWorkspace','smbWorkspace','etwControllerSha256','folderSessionSha256') if key in inputs})
+                                 'photoSha256','consumerSha256','installedProfile','rustCutover','serviceProfileGuards','serviceRdpGuard','wpfRdpGuard','checkUploadNewReplacement','ntfsInputs','unlinkWorkspace','smbWorkspace','etwControllerSha256','folderSessionSha256','watchExitSessionSha256') if key in inputs})
 
 
 def read_worker_control(selection, package, receipt_file):
@@ -572,6 +572,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         raise ValueError('SMB requires the isolated encrypted-local desktop without a network adapter.')
     if trial in (*PRODUCT_UI, 'paired-desktops') and (mode != 'encrypted-local' or service_rdp_guard or connected_service):
         raise ValueError('Use a standalone encrypted-local product desktop trial.')
+    if trial == 'watch-exit' and (snapshot_files is not None or console_login):
+        raise ValueError('Watch exit requires a fresh, disconnected, automatic test console.')
     if clock_control is not None and trial != 'clock-notifications':
         raise ValueError('The clock worker requires its own trial.')
     if trial == 'session-end' and snapshot_files is None:
@@ -692,6 +694,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         if snapshot_files is not None:
             raise ValueError('Folder scope requires its own fresh login medium.')
         folder_session = product_observer(trial)['stage_session'](seed)
+    if trial == 'watch-exit':
+        watch_session = product_observer(trial)['stage_session'](seed)
     if smb_workspace:
         (seed/'smb-loopback').touch()
     if snapshot_files is None:
@@ -734,6 +738,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
                   nativeImports=imports)
     if trial == 'folder-scope':
         inputs['folderSessionSha256'] = folder_session
+    if trial == 'watch-exit':
+        inputs['watchExitSessionSha256'] = watch_session
     if trial == 'clock-notifications':
         inputs['clockControl'] = product_observer(trial)['CONTROL']
     if contrast:

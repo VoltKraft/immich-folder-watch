@@ -449,6 +449,26 @@ evidence, including the small originals required by replay. The guest
 copy of the shared video and the temporary keys expire with the scratch
 directory. A prepared disc alone cannot qualify a native trial.
 
+## Restart after an unexpected watcher exit
+
+Use the [watcher exit trial](watch_exit.py) on a fresh encrypted-local
+test console without a network adapter. Supply the original portable ZIP
+and its matching receipt. The trial uses a private loopback peer and a
+separate copy of the login script. Keep the observer revision for replay.
+
+```bash
+vm=tools/rust-qa/windows-local/desktop-connection
+python3 -B "$vm/install.py" "$windows_iso" "$python_zip" "$windows_package" \
+  "$windows_receipt" "$new_evidence" --trial watch-exit --storage encrypted-local --guest-ram-mib 3072
+python3 -IB "$vm/watch_exit.py" --verify "$new_evidence" "$windows_package" "$windows_receipt" --ram 3072
+```
+
+After the first mapping commits, the [console observer](watch_exit.ps1)
+checks the exact watcher, profile, parent and desktop before stopping
+that child. Verify the visible error and exit code, then restart watching
+in the same window. Require a different worker, two distinct committed
+mappings, one upload per file and the original settings.
+
 ## Watching the isolated desktop
 
 After the standard account confirms that the credential medium is gone,

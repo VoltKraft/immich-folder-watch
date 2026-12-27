@@ -47,6 +47,20 @@ tests passed, including rejection of a missing signal, a different
 sender, stale labels and a revision mismatch. Keep the older tooltip
 results separate from a live menu language change.
 
+The [Windows x64 build](candidate-artifacts.md#windows-x64-at-55eead68)
+passed the package and source kit checks. Seven offline replay tests,
+six Windows input tests and 84 selected desktop observer tests passed.
+The [watcher exit trial](../../tools/rust-qa/windows-local/desktop-connection/README.md#restart-after-an-unexpected-watcher-exit)
+still requires the disconnected x64 guest.
+
+The first Linux x64 build passed all 20 native input checks.
+The [startup exit test](../../tools/rust-qa/prototype/desktop_startup_exit.py)
+used the extracted editor and two synthetic startup commands without a
+display. The sandboxed attempt lacked the first marker. On a private
+local D-Bus session the editor waited for both commands, with either
+one finishing first, then reported the window failure and exited with
+status 1. This covers the failure path only.
+
 ## Desktop queue review after 239ac522
 
 RI-AC05 remains open. The local Linux editor now waits for the ordinary

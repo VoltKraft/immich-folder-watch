@@ -6,6 +6,9 @@ The [next package checks](rust/acceptance.md#private-build-inputs-at-55eead68)
 use the desktop corrections below. Keep the product fixed at first-parent
 count 2930. Record newer test code separately. The GNOME tray observer
 now checks the signal and menu revision during a language change.
+The [Windows x64 package](rust/candidate-artifacts.md#windows-x64-at-55eead68)
+passed the source kit check. The first Linux x64 editor passed the two
+startup failure cases. Keep native installation and repeat builds separate.
 
 ## Desktop changes after 239ac522
 
