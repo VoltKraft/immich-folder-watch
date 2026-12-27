@@ -1,5 +1,5 @@
 //! Separate WPF 3.0.4 migration rehearsal. Never ship this database.
-//! The caller authenticates the exact 239ac522 x64 MSI and checks every change.
+//! The caller authenticates the exact 55eead68 x64 MSI and checks every change.
 //! The WPF executable is held by the bound client throughout the transaction.
 #![forbid(unsafe_code)]
 
@@ -8,7 +8,7 @@ use std::fs::{self, File};
 use std::io::{self, Cursor, Write};
 use uuid::Uuid;
 
-const SOURCE: &str = "34c296b611f10e4cd5551d2b04776bc1ab99b871397ab57d5f800da540f0e41a";
+const SOURCE: &str = "822b32190f066393737042d21202a3510afa72ab3b15262a9cccc8fbbef755c2";
 const FAMILY: &str = "{F82E51D6-6D61-4A5D-B8AA-9D84A5D0D57D}";
 const NAME: &str = "Immich Folder Watch Rust Successor Trial (x64)";
 const DIRECTORY: &str = "IFWSUCC|Immich Folder Watch Rust Successor";
@@ -34,7 +34,7 @@ fn change(
 
 fn product(db: &mut Db) -> io::Result<()> {
     db.summary_info_mut()
-        .set_uuid(Uuid::from_u128(0x2b7a7a32bcfc5d8088b6b397d16de8e2));
+        .set_uuid(Uuid::from_u128(0x63067d6a6e2f5c22bf2bb297bef8a741));
     db.summary_info_mut().set_subject(NAME);
     for (name, value) in [
         ("ProductCode", "{49CDD0D7-6CB8-57BF-9755-A302B1363355}"),
@@ -200,7 +200,7 @@ fn main() -> io::Result<()> {
     child.stdin.take().unwrap().write_all(&bytes)?;
     let result = child.wait_with_output()?;
     if !result.status.success() || result.stdout != format!("{SOURCE}  -\n").as_bytes() {
-        return Err(io::Error::other("Expected the pinned 239ac522 x64 MSI"));
+        return Err(io::Error::other("Expected the pinned 55eead68 x64 MSI"));
     }
     let mut db = Package::open(Cursor::new(bytes))?;
     product(&mut db)?;

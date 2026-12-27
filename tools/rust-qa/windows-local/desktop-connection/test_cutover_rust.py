@@ -49,29 +49,40 @@ class TestRustCutover(unittest.TestCase):
     def test_corrected_installer_uses_the_portable_manifest_and_trial_package_code(self):
         files = {
             'LICENSE': '8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef',
-            'README.md': '4ed5046e091b7dc11934a59b3c9a18c03cc6d08cc7a944ba3dc74201f8982047',
-            'REVISION.txt': '05aaac8d094c05a2cdc6a4fdc9880020335ddb83b7c0dcc3094299eaee8701dc',
-            'SHA256SUMS': '61091ceaabb706f677a290100136d8c5efc3d9e503e61d8aeae453e74da35920',
-            'Start-Immich-Folder-Watch-compiler.json': '075120f060c5c1bce102bd1fdc3a94c6557e515171ffcf3e3fadc0adcdeee52f',
+            'README.md': 'a2bb5dbaa9b72bb4cb6fdbd8e9f9d2b35e37531b51f71dd003e782ed0d093820',
+            'REVISION.txt': 'a311a144872b489b0328638ef50f6f1d66747e6b4d5ddf6f3533e5cb1a1aa8eb',
+            'SHA256SUMS': 'fc06d27a4418423994e85b8c8d22ddd3e3580d248527cccbc120881e11bc72ad',
+            'Start-Immich-Folder-Watch-compiler.json': 'e45b35954bf8fb6d7d8c58f9a6a76c142c60290b5b56b16baa2fca3c953fe29d',
             'Start-Immich-Folder-Watch.exe': 'a127a2c0b5aba15f8ae0750ab5a6b1dbc04b574147aeaaf0901be00c652a29b7',
-            'immich-folder-watch-compiler.json': '0d41c8a8e76315c7251c81198fc7af12092c2f7732a43e79a168ce187469b450',
-            'immich-folder-watch-worker-compiler.json': '4af518aa938f7d43d7c5f3e51de3d7d80b7eec20d754fa6f464fdf2624280248',
-            'immich-folder-watch-worker.exe': '386142b29966f40da79ead825a757a2bc61d2c302dca7c49556ebcc9f4e6f230',
-            'immich-folder-watch.exe': '4f00c8c4b456a8bc6c3340c6a1299689ad2e14d3d0db73ce85a0b4fd9970fd76',
-            'third-party-notices.zip': '3a3e962986266fe0c8bdcc5914d67e54da8841b46885d10523919dbb773e0937',
+            'immich-folder-watch-compiler.json': 'b390b4cf255793e6413f18bb4bde959aad432264f2a3dd35debf0abc3cf9557a',
+            'immich-folder-watch-worker-compiler.json': '4343c5d0c09a67dba47a6744b119da4454a42fcbe67f9f4c360b57b3cbdb6cc7',
+            'immich-folder-watch-worker.exe': '7afa856261cb995b83141252e27178cc489ea3d354a19b257e424bb541e6a2ca',
+            'immich-folder-watch.exe': '54190168df73f93850fa99316e91ceeeca04a029eedef042d4766c81d9ae5df8',
+            'third-party-notices.zip': '001b2b4bab10dccc57426bb361943ded2acee7a284765c2e939ee97f044a2012',
         }
         record = trial.description(files)
         self.assertEqual(record['files'], files)
-        self.assertEqual(record['revision'], candidate_pair.RUST_2862)
-        self.assertEqual(record['archiveSha256'], candidate_pair.RUST_2862_PACKAGE)
-        for name, digest in candidate_pair.RUST_2862_PAIR.items():
+        self.assertEqual(record['revision'], candidate_pair.RUST_2930)
+        self.assertEqual(record['archiveSha256'], candidate_pair.RUST_2930_PACKAGE)
+        for name, digest in candidate_pair.RUST_2930_PAIR.items():
             self.assertEqual(files[name], digest)
         source = ast.parse((trial.BUILDER/'wpf_trial.py').read_text())
         pins = {node.targets[0].id: node.value.value for node in source.body
                 if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant)}
         self.assertEqual(record['packageCode'], pins['PACKAGE'])
         self.assertEqual(record['sha256'], pins['TRIAL'])
-        self.assertEqual(pins['ORIGINAL'], candidate_msi_pair.RUST_2862['new.msi'])
+        self.assertEqual(pins['ORIGINAL'], candidate_msi_pair.RUST_2930['new.msi'])
+        seal = ast.parse((trial.BUILDER/'seal_client.py').read_text())
+        sealed = {node.targets[0].id: node.value.value for node in seal.body
+                  if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant)}
+        self.assertEqual(sealed['TRIAL_REVISION'], record['revision'])
+        self.assertEqual(sealed['TRIAL_PACKAGE'], record['archiveSha256'])
+        writer = (trial.BUILDER.parents[2]/'rust-msi/examples/wpf_trial.rs').read_text()
+        self.assertIn(f'"{pins["ORIGINAL"]}"', writer)
+        code = record['packageCode'].strip('{}').replace('-', '').lower()
+        self.assertIn(f'Uuid::from_u128(0x{code})', writer)
+        self.assertNotEqual(record['packageCode'], '{2B7A7A32-BCFC-5D80-88B6-B397D16DE8E2}')
+        self.assertNotEqual(record['packageCode'], '{24DD6108-EEFB-5ADE-94F5-AA5FF458263C}')
         for name in files:
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'Different x64 portable files'):
                 trial.description({**files, name: '00'*32})

@@ -11,13 +11,13 @@ HERE = Path(__file__).resolve().parent
 BUILDER = HERE.parents[3]/'tools/rust-qa/prototype/msi'
 SUPPORT = runpy.run_path(str(HERE/'prototype_msi_disc.py'))
 SHA = SUPPORT['sha']
-REVISION = '239ac522b75e520faef213caf4c8eb60f67006d4'
-ARCHIVE = '94f63bcc3bc5864d9ec65c0ff467477224023ec5e85a78f5057a50311abfd92d'
-TRIAL = '4f88479eaf0d88cd652d000a86f8ba78310c1594e6e65969ae698d1ec4f5d4ac'
+REVISION = '55eead6822509b025979cf925052a50540d51928'
+ARCHIVE = '1a9085e61a6e612aa52be6d1f48f4cdef9da4b6a8556ad2ea36d47b00f60573f'
+TRIAL = '844e14049fff390943a1180d3b7dc03a7585048d912888aedf0ee477a8d00ecc'
 PRODUCT = '{49CDD0D7-6CB8-57BF-9755-A302B1363355}'
 UPGRADE = 'immich-folder-watch-upgrade.exe'
-CLIENT = '7349bd3ed1c8b0f45a0ff1efcb71af1eb33de4269958a4b8c479472fe4a4c03b'
-RECEIPT = 'aae0f4c7cc9cc3b6372b4be5f5d6c2a599f1bd6dc668a8542f1539454b013c51'
+CLIENT = '1455e8503cc2bbe0aba2371d7205290015bb8940898f26b559476e14009aad89'
+RECEIPT = '0f8033a83b865081543424156cab63a41de55aedae15b02990d9508576cc9a36'
 EVENT = dict(name='ImmichFolderWatchMessages.dll',
              sha256='1570b4fb61b2e627c206789240e999ca5ec71793af364b0447265e36aae0eb54')
 PINS = {'new.zip': ARCHIVE, 'successor.msi': TRIAL, UPGRADE: CLIENT, 'client-build.json': RECEIPT,
@@ -26,10 +26,10 @@ PINS = {'new.zip': ARCHIVE, 'successor.msi': TRIAL, UPGRADE: CLIENT, 'client-bui
 
 def description(files):
     actual = hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
-    if actual != '04bad0bb2468125fb11e87aab89a9e63bd266e8d09b12c464429a8ce4aa248d1':
+    if actual != 'c20c1e86da34f1b6a7b7fb83f479a90193641d2a8f4661615d7a8cd515883f87':
         raise ValueError('Different x64 portable files')
     return dict(revision=REVISION, archiveSha256=ARCHIVE, version='3.0.5', productCode=PRODUCT,
-                packageCode='{2B7A7A32-BCFC-5D80-88B6-B397D16DE8E2}', sha256=TRIAL, repeatedSha256=TRIAL,
+                packageCode='{63067D6A-6E2F-5C22-BF2B-B297BEF8A741}', sha256=TRIAL, repeatedSha256=TRIAL,
                 clientSha256=CLIENT, compilerReceiptSha256=RECEIPT, files=files, eventMessages=EVENT,
                 distributionApproved=False)
 

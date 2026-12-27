@@ -2018,7 +2018,7 @@ Desktop transfers and the separate local NTFS trial have their own results.
 
 ### Verify the advertisement without assigning the product
 
-For the x64 successor at `239ac522` use the ordinary private candidate
+For the x64 successor at `55eead68` use the ordinary private candidate
 pair on a fresh disconnected guest. Before installing either product,
 the SYSTEM observer asks [Windows Installer](https://learn.microsoft.com/en-us/windows/win32/api/msi/nf-msi-msiadvertiseproductw)
 to write an advertisement script to its private working directory.
@@ -2032,14 +2032,16 @@ size, digest and product information leave the disposable working disk.
 ### Rehearse WPF rollback with the Linux-built Rust installer
 
 Use the [GNU LLVM client](../../prototype/msi/wpf/README.md) from
-`239ac522`, the original Windows x64 portable ZIP and its matching
+`55eead68`, the original Windows x64 portable ZIP and its matching
 receipt. The [separate test writer](../../../rust-msi/examples/wpf_trial.rs)
 accepts only the x64 MSI from that revision. Run it twice on Linux with
 the reviewed Cargo cache. Keep the two outputs in a fresh private
 directory. Set the checked msitools paths as for the
 [original writer](../../prototype/msi/linux/README.md).
-The historical rehearsal at `ac066754` uses the observer and example
-at `9472ee36`. Keep its distinct package code and compiler receipt.
+For [239ac522](../../../../docs/rust/candidate-artifacts.md#wpf-rollback-inputs-at-239ac522)
+use the corrected observer at `928ef3e5`. The rehearsal at `ac066754`
+uses the observer and example at `9472ee36`. Keep each trial's
+package code, file list and compiler receipt with its original pair.
 
 ```bash
 export CARGO_TARGET_DIR="$private_target"

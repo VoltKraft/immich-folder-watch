@@ -68,6 +68,27 @@ the new installer receipt. The original files remain separate.
 | New installer receipt | `34a48bfbb44415e6130cd4c30f3176bb92528fe491d3e07b60e5efa227dcb7ad` |
 | Verification report | `891a482f55d9d4139b3207067aef45631a3630ebf04ffb56333ede2353a8e87f` |
 
+### WPF rollback inputs at 55eead68
+
+The [private 3.0.5 rehearsal](../../tools/rust-qa/windows-local/desktop-connection/README.md#rehearse-wpf-rollback-with-the-linux-built-rust-installer)
+uses the 0.2.2930 x64 cabinet and guard. Two writes matched and
+the writer refused the 0.2.2862 MSI. The independent reader checked
+20 tables and 104 columns. The new trial package code is
+`{63067D6A-6E2F-5C22-BF2B-B297BEF8A741}`.
+The GNU LLVM client used 168 compiler units and 55 archive inputs.
+Two independent relinks reproduced the executable. Eleven tests
+passed for the client and the selection of the test media.
+Keep this trial separate from the ordinary candidate. These input
+checks do not establish native rollback.
+
+| Private input | SHA-256 |
+| --- | --- |
+| Eleven-file list | `c20c1e86da34f1b6a7b7fb83f479a90193641d2a8f4661615d7a8cd515883f87` |
+| Test MSI | `844e14049fff390943a1180d3b7dc03a7585048d912888aedf0ee477a8d00ecc` |
+| Readback | `81fec3da7f255e1a0d09262b1d0739fecfbfadfc93d62feedd65c79e3ccd58c7` |
+| Client | `1455e8503cc2bbe0aba2371d7205290015bb8940898f26b559476e14009aad89` |
+| Client receipt | `0f8033a83b865081543424156cab63a41de55aedae15b02990d9508576cc9a36` |
+
 ## Experimental Windows ARM64 at 55eead68
 
 The private 0.2.2930 build used the same product tree as
