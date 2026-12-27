@@ -63,7 +63,8 @@ The offline reader verified three uploads. The audit repeated after
 the guest stopped and the temporary disk was released. The separate
 [WPF trial](candidate-artifacts.md#wpf-rollback-inputs-at-55eead68)
 used observer `f44c6cf1` for the fifteen media inputs and twelve
-cabinet files. Its preflight alone does not establish a return to WPF.
+cabinet files. The [native return to WPF](#installed-wpf-return-at-55eead68)
+ran in a second guest after this preflight.
 
 | Private result | SHA-256 |
 | --- | --- |
@@ -71,6 +72,30 @@ cabinet files. Its preflight alone does not establish a return to WPF.
 | Native result | `9cc67651a090b7114c3b545f54c7bdf93d412ed67461194815911505b5a11bbd` |
 | MSI verification | `4cba6bc95bf32bbc3e1712f8474d1e1554feee06d3755a89fbb08bbb4853ea3d` |
 | Separate WPF preflight | `bcb2349edb3f4381b662712f04a86064acd1ace5c6a13150ae6971f4e935fcb5` |
+
+### Installed WPF return at 55eead68
+
+Observer `f44c6cf1` verified the [separate 3.0.5 trial](candidate-artifacts.md#wpf-rollback-inputs-at-55eead68)
+on a fresh disconnected Windows Server 2025 x64 guest with 3072 MiB.
+The installed binaries matched the x64 product. The package code and
+version belong only to the trial.
+
+The test checked installer rollback and refusal to import while the
+shipping MSI was installed. The standard user then confirmed the
+displayed source and destination once. Reopening the Rust editor
+used the same profile without another prompt. Both displayed scan
+counts matched the worker. A direct downgrade returned 1603.
+After removal, reinstalling WPF 3.0.4 succeeded. WPF opened the two
+existing mappings, uploaded a third file and retained all three
+on the next launch without another upload. The independent audit
+repeated after shutdown and cleanup. The test used synthetic data
+and does not resolve differing Unicode selections during migration.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Native result | `b72b3cc47d305070c697145021fb622f9ee466a8eca541a88fa79b358e458e3b` |
+| Host result | `ae59bf337c9048cf4f757b13e056b95efe80bcb97e1e16d7a4e36bb6490187b5` |
+| WPF verification | `e4d21df7e0932138e1fb2e267fe991ff3d4681761a2083c19815ddd20bd9d39e` |
 
 ## Windows performance at 55eead68
 
