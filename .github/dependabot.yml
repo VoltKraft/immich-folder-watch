@@ -46,3 +46,17 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: chore(deps)
+
+  - package-ecosystem: cargo
+    directories:
+      - /rust
+      - /tools/rust-msi
+    target-branch: rewrite/rust
+    schedule:
+      interval: weekly
+      day: monday
+      time: "08:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(deps)

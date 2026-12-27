@@ -1,0 +1,14 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "ifw-config-validation-assessment"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "AGPL-3.0-only"
+publish = false
+
+[dependencies]
+ifw-yaml-assessment = { path = "../yaml" }
+serde_json = { version = "=1.0.154", default-features = false, features = ["std"] }

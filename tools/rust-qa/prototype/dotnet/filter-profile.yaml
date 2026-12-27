@@ -1,0 +1,30 @@
+immich:
+  allowInsecureHttp: true
+  serverApiUrl: http://127.0.0.1:1/api
+  apiKey: synthetic-prototype-test-key
+watch:
+  sources:
+  - path: ../../synthetic-media
+    albumName: ""
+    includeSubdirectories: true
+    extensions:
+    - .jpg
+    excludeDirectories:
+    - Trips/??
+    excludeFileNames:
+    - ??.jpg
+    syncMode: uploadAll
+    deleteAfterUpload: false
+  transferOrder: newestFirst
+  batchIntervalSeconds: 5
+  maxBatchSize: 25
+  fileReadyTimeoutSeconds: 2
+retry:
+  maxAttempts: 1
+  baseDelayMilliseconds: 500
+logging:
+  level: Information
+  target: eventLog
+  logDirectory: logs
+localization:
+  language: auto

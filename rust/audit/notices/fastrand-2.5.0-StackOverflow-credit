@@ -1,0 +1,16 @@
+fastrand 2.5.0 identifies an adaptation in its Rust multiplication helper.
+
+Original answer by craigster0 to “Getting the high part of 64 bit integer multiplication”
+https://stackoverflow.com/users/643888/craigster0
+https://stackoverflow.com/a/28904636
+
+Revision 1, 6 March 2015
+https://stackoverflow.com/revisions/28904636/1
+
+Stack Overflow lists this revision under Creative Commons
+Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0).
+https://creativecommons.org/licenses/by-sa/3.0/
+
+The fastrand authors adapted the calculation for Rust and changed the carry handling.
+https://github.com/smol-rs/fastrand/commit/18761a2d57410937df6e8d4c10dd7969ba03cf65
+https://github.com/smol-rs/fastrand/blob/7a1cc2c69ebde6cb3442809213db3fe19a2cb0ba/src/lib.rs#L236-L245

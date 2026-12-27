@@ -1,0 +1,13 @@
+[
+  "tools/rust-qa/prototype/shipping-handover/windows/fresh_guided.py",
+  "tools/rust-qa/prototype/shipping-handover/windows/guided_import.py",
+  "tools/rust-qa/prototype/shipping-handover/windows/guided_import.ps1",
+  "tools/rust-qa/prototype/shipping-handover/windows/import_trial.py",
+  "tools/rust-qa/prototype/shipping-handover/windows/launch_controls.ps1",
+  "tools/rust-qa/prototype/shipping-handover/windows/quit.ps1",
+  "tools/rust-qa/prototype/windows_guest.py",
+  "tools/rust-qa/prototype/windows_editor.py",
+  "tools/rust-qa/prototype/worker_flow.py",
+  "tools/rust-qa/windows-msi-interop/reverse/quit-source.ps1",
+  "packaging/windows/Test-InstalledUpgrade.ps1"
+]

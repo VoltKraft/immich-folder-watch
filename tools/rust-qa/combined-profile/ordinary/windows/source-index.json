@@ -1,0 +1,15 @@
+{
+  "format": "ifw-ordinary-x64-selection-v1",
+  "selection": {
+    "Cargo.lock": "54f73072849370229a28dae1b31c595660902563be976f7284e6745bc06519c6",
+    "Cargo.toml": "af9f4035f57e9b05213d78b3d6607b8bbcb1f1f4d24d32e5771ddea6c522bc50",
+    "additional-notices.zip": "ef50978f97f0f125d96274376a3114ccc8325f836481aacf029e1e565750b64c",
+    "cpu-source.zip": "c0011081357dc9aed16f9597eea26780db4a9c879a6344e569bf78e8e886d131",
+    "integrated-sources.json": "46af35736f0749c4e74d6ce2975eb1f79d670487233a0307721ca054d4ffb8d2",
+    "project-sources.json": "cb00777e0c3cb50cd721f2115331e061790e055324595c8c455e77dad6ff64e2",
+    "x86_64-pc-windows-msvc.json": "d105b63baaa9d554c91d68be4d83d10351a04fe4812ce52771e9fe1db727e7ff"
+  },
+  "selectionReceiptSha256": "95d550f5ae8e4ebeed31867a132e892b9477b80fbad47799cdca977635e4b741",
+  "selectionSource": "5076c06d7559d3fa3f8d232b0f2024686d83ee26",
+  "target": "x86_64-pc-windows-msvc"
+}

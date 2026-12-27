@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <Package Name="Immich Folder Watch Rust Prototype (x64)" Manufacturer="VoltKraft"
+           Version="$(var.Version)" ProductCode="$(var.ProductCode)"
+           UpgradeCode="5CC2816A-E16B-505C-9063-12526ABF607F" Language="1033"
+           Scope="perMachine" InstallerVersion="500">
+    <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="A newer Rust prototype is already installed." />
+    <Media Id="1" Cabinet="prototype.cab" EmbedCab="yes" />
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="DisableShutdown" />
+    <util:CloseApplication Id="ObserveEditor" Target="immich-folder-watch.exe"
+                           CloseMessage="no" EndSessionMessage="no" PromptToContinue="no" RebootPrompt="no"
+                           Property="IFW_PROTOTYPE_EDITOR_OPEN" />
+    <util:CloseApplication Id="ObserveWorker" Target="immich-folder-watch-worker.exe"
+                           CloseMessage="no" EndSessionMessage="no" PromptToContinue="no" RebootPrompt="no"
+                           Property="IFW_PROTOTYPE_WORKER_OPEN" />
+    <CustomAction Id="RefuseActivePrototype" Error="Quit the Rust prototype in every session before changing this installation." />
+    <InstallExecuteSequence>
+      <Custom Action="override Wix4CloseApplications_$(sys.BUILDARCHSHORT)" Before="RefuseActivePrototype"
+              Condition="Installed OR WIX_UPGRADE_DETECTED" />
+      <Custom Action="RefuseActivePrototype" Before="InstallValidate"
+              Condition="(Installed OR WIX_UPGRADE_DETECTED) AND (IFW_PROTOTYPE_EDITOR_OPEN OR IFW_PROTOTYPE_WORKER_OPEN)" />
+    </InstallExecuteSequence>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLDIR" Name="Immich Folder Watch Rust Prototype" />
+    </StandardDirectory>
+    <Feature Id="Main" Title="Immich Folder Watch Rust Prototype" Level="1">
+      <ComponentGroupRef Id="PortableFiles" />
+    </Feature>
+  </Package>
+  <Fragment>
+    <ComponentGroup Id="PortableFiles" Directory="INSTALLDIR">
+      <Component Id="Starter" Guid="*">
+        <File Source="$(var.Payload)\Start-Immich-Folder-Watch.exe" KeyPath="yes">
+          <Shortcut Id="PrototypeStartMenu" Directory="ProgramMenuFolder" Name="Immich Folder Watch Rust Prototype"
+                    Advertise="yes" WorkingDirectory="INSTALLDIR" />
+        </File>
+      </Component>
+      <Component Id="Editor" Guid="*"><File Source="$(var.Payload)\immich-folder-watch.exe" KeyPath="yes" /></Component>
+      <Component Id="Worker" Guid="*"><File Source="$(var.Payload)\immich-folder-watch-worker.exe" KeyPath="yes" /></Component>
+      <Component Id="StarterProof" Guid="*"><File Source="$(var.Payload)\Start-Immich-Folder-Watch-compiler.json" KeyPath="yes" /></Component>
+      <Component Id="EditorProof" Guid="*"><File Source="$(var.Payload)\immich-folder-watch-compiler.json" KeyPath="yes" /></Component>
+      <Component Id="WorkerProof" Guid="*"><File Source="$(var.Payload)\immich-folder-watch-worker-compiler.json" KeyPath="yes" /></Component>
+      <Component Id="License" Guid="*"><File Source="$(var.Payload)\LICENSE" KeyPath="yes" /></Component>
+      <Component Id="Notices" Guid="*"><File Source="$(var.Payload)\third-party-notices.zip" KeyPath="yes" /></Component>
+      <Component Id="Guide" Guid="*"><File Source="$(var.Payload)\README.md" KeyPath="yes" /></Component>
+      <Component Id="Revision" Guid="*"><File Source="$(var.Payload)\REVISION.txt" KeyPath="yes" /></Component>
+      <Component Id="Checksums" Guid="*"><File Source="$(var.Payload)\SHA256SUMS" KeyPath="yes" /></Component>
+    </ComponentGroup>
+  </Fragment>
+</Wix>

@@ -1,0 +1,50 @@
+--- a/tools/rust-qa/prototype/msi/wix_framework_probe.py
++++ b/tools/rust-qa/prototype/msi/wix_framework_probe.py
+@@ -73,3 +73,3 @@
+         refs.append(path)
+-    expected = WINDOWS_LOCAL_SHA if sys.platform == 'win32' else LOCAL_SHA
++    expected = WINDOWS_LOCAL_SHA
+     require(sha(json.dumps(digests, sort_keys=True).encode()) == expected, 'Unexpected SDK support files')
+--- a/tools/rust-qa/prototype/msi/wix_sdk_build.py
++++ b/tools/rust-qa/prototype/msi/wix_sdk_build.py
+@@ -4,3 +4,3 @@
+ import os
+-from pathlib import Path
++from pathlib import Path, PureWindowsPath
+ import struct
+@@ -157,3 +157,5 @@
+         if group.startswith('net472/'):
+-            apply_bindings(folder / 'wix.exe.config', metadata, changed)
++            config = folder / 'wix.exe.config'
++            apply_bindings(config, metadata, changed)
++            config.write_bytes(config.read_bytes().replace(b'\r\n', b'\n').replace(b'\n', b'\r\n'))
+         report[group] = dict(count=len(metadata), newerLocalVersions=changed,
+@@ -167,5 +169,6 @@
+     compiler_sha = WINDOWS_CSC_SHA if sys.platform == 'win32' else front.CSC_SHA
+-    support_sha = framework.WINDOWS_LOCAL_SHA if sys.platform == 'win32' else framework.LOCAL_SHA
++    support_sha = framework.WINDOWS_LOCAL_SHA
+     require(sha(compiler.read_bytes()) == compiler_sha, 'Unexpected Roslyn compiler')
+-    fx = framework.references(root, downloads, sdk)
++    support = sdk6 / 'sdk/10.0.401'
++    fx = framework.references(root, downloads, support)
+     std = [root / 'standard/netstandard.dll']
+@@ -180,3 +183,3 @@
+     libraries.extend(core / f'System.Security.Cryptography.{name}.dll' for name in ('Pkcs', 'ProtectedData'))
+-    tools472 = sdk / 'Sdks/Microsoft.NET.Sdk/tools/net472'
++    tools472 = support / 'Sdks/Microsoft.NET.Sdk/tools/net472'
+     updates = [tools472 / f'System.{name}.dll' for name in ('Collections.Immutable', 'Reflection.Metadata', 'IO.Pipelines')]
+@@ -206,3 +209,3 @@
+             name = Path(project).name
+-            files = sorted(p.relative_to(root) for p in (root / project).rglob('*.cs'))
++            files = sorted((p.relative_to(root) for p in (root / project).rglob('*.cs')), key=PureWindowsPath)
+             require(files, 'Missing C# sources for ' + project)
+@@ -210,3 +213,3 @@
+             if project == TASKS:
+-                files.extend(sorted(p.relative_to(root) for p in (root / BASE).rglob('*.cs')))
++                files.extend(sorted((p.relative_to(root) for p in (root / BASE).rglob('*.cs')), key=PureWindowsPath))
+                 build = build472 if target == 'net472' else core
+@@ -221,2 +224,4 @@
+                 output = folder / (name + '.dll')
++                if name == 'wix' and target == 'net6.0':
++                    extra = ['-win32manifest:default.manifest']
+                 if arch_specific:

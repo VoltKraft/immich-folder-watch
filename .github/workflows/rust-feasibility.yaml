@@ -1,0 +1,248 @@
+name: Rust native feasibility
+
+on:
+  push:
+    branches: [rewrite/rust]
+    paths:
+      - '.github/workflows/rust-feasibility.yaml'
+      - 'rust/**'
+      - 'tools/rust-msi/**'
+      - 'tools/rust-qa/**'
+      - '!tools/rust-qa/windows-warm-window/dwm_transitions.py'
+      - '!tools/rust-qa/windows-warm-window/test_dwm_transitions.py'
+      - '!tools/rust-qa/windows-warm-window/dwm-transitions.md'
+      - '!tools/rust-qa/windows-frame-cost/frame*ready*'
+      - '!tools/rust-qa/windows-frame-cost/test_frame_ready.py'
+      - '!tools/rust-qa/windows-cpu-paint/**'
+      - '!tools/rust-qa/windows-msi-interop/**'
+      - 'tools/RustCompatibilityOracle/verify_activity.py'
+      - 'tools/RustCompatibilityOracle/verify_rollback.py'
+      - 'global.json'
+      - 'NuGet.Config'
+      - 'Directory.Build.*'
+      - 'src/ImmichFolderWatch.Core/**'
+      - 'src/ImmichFolderWatch.Immich/**'
+      - 'src/ImmichFolderWatch.App.Shared/**'
+      - 'src/ImmichFolderWatch.App.Linux/Platform/**'
+      - 'src/ImmichFolderWatch.Tests.Core/**'
+  workflow_dispatch:
+    inputs:
+      historical_tools:
+        description: I have verified tool rights for this private historical Windows replay
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-feasibility-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  feasibility:
+    if: github.ref == 'refs/heads/rewrite/rust'
+    name: Native (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # Automatic assessments remain native on both Linux architectures.
+        include: >-
+          ${{ fromJSON(github.event_name == 'workflow_dispatch' && github.event.repository.visibility == 'private' && inputs.historical_tools
+            && '[{"runner":"windows-11-arm","target":"aarch64-pc-windows-msvc","arch":"arm64"}]'
+            || '[{"runner":"ubuntu-24.04","target":"x86_64-unknown-linux-gnu","arch":"x64"},
+                 {"runner":"ubuntu-24.04-arm","target":"aarch64-unknown-linux-gnu","arch":"arm64"}]') }}
+    env:
+      NATIVE_TARGET: ${{ matrix.target }}
+    steps:
+      - name: Checkout feasibility sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # The watch comparison hashes the original shipping worker.
+
+      - name: Install the checksum-pinned compiler and tools in the checkout
+        id: pinned
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p "artifacts/rust/feasibility/$NATIVE_TARGET"
+          bash tools/rust-qa/install-toolchain.sh "$NATIVE_TARGET" 2>&1 | tee "artifacts/rust/feasibility/$NATIVE_TARGET/install.log"
+
+      - name: Select the native development-only compatibility oracle SDK
+        id: oracle
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.401
+          architecture: ${{ matrix.arch }}
+
+      - name: Exercise the workspace and release probes on native Linux
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH"
+          export CARGO_HOME="$PWD/artifacts/rust/cargo-home"
+          python3 tools/rust-qa/test-native.py "$NATIVE_TARGET" --fetch-sources
+
+      - name: Check the locked Linux MSI writer and readback controls
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        shell: bash
+        run: |
+          export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH"
+          export CARGO_HOME="$RUNNER_TEMP/msi-cargo-home"
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/msi-writer"
+          manifest=tools/rust-msi/Cargo.toml
+          cargo fetch --locked --manifest-path "$manifest"
+          export CARGO_NET_OFFLINE=true
+          cargo fmt --all --manifest-path "$manifest" --check
+          cargo check --frozen --all-targets --manifest-path "$manifest"
+          cargo clippy --frozen --all-targets --manifest-path "$manifest" -- -D warnings
+          cargo test --frozen --manifest-path "$manifest"
+          python=( "$RUNNER_TOOL_CACHE"/Python/3.13.*/x64/bin/python3.13 )
+          test "${#python[@]}" = 1 && test -x "$python" || exit 1
+          for suite in test_linux.py test_rust_readback.py; do
+            test -s "tools/rust-qa/prototype/msi/$suite"
+            "$python" -IB -m unittest discover -s tools/rust-qa/prototype/msi -p "$suite"
+          done
+          test -s tools/rust-qa/prototype/msi/linux/test_rebuild.py
+          "$python" -IB -m unittest discover -s tools/rust-qa/prototype/msi/linux -p test_rebuild.py
+          for suite in test_candidate_rust_msi.py test_candidate_packs.py test_candidate_windows_kit.py; do
+            test -s "tools/rust-qa/prototype/offline/$suite"
+            "$python" -IB -m unittest discover -s tools/rust-qa/prototype/offline -p "$suite"
+          done
+          # Only the Linux simulation calls rustc. Native installation and restart tests stay on the VM.
+          export IFW_TEST_RUSTC="$PWD/artifacts/rust/toolchain/bin/rustc"
+          test -x "$IFW_TEST_RUSTC"
+          observers=tools/rust-qa/windows-local
+          test -s "$observers/test_llvm_inputs.py"
+          "$python" -IB -m unittest discover -s "$observers" -p test_llvm_inputs.py
+          for suite in test_candidate_msi_pair.py test_rust_msi.py test_system_ucrt.py \
+                       test_prototype_msi_worker.py test_prototype_msi_event_update.py \
+                       test_cutover_rust.py test_cutover_rust_guest.py test_upgrade_reboot.py \
+                       test_prototype_msi_reboot.py test_msi_resume_host.py test_prototype_msi_clean.py \
+                       test_device_recovery.py test_product_observers.py; do
+            test -s "$observers/desktop-connection/$suite"
+            "$python" -IB -m unittest discover -s "$observers/desktop-connection" -p "$suite"
+          done
+
+      - name: Exercise the workspace and release probes with the native ARM64 C compiler
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          IFW_RUST_REQUIRE_WINDOWS_SHORT_NAME: '1'
+        run: |
+          . ./tools/rust-qa/enter-windows-build.ps1 -Architecture arm64
+          $rustc = Join-Path $env:GITHUB_WORKSPACE 'artifacts\rust\toolchain\bin\rustc.exe'
+          if (-not (Test-Path -LiteralPath $rustc -PathType Leaf)) {
+            $git = (Get-Command git.exe -CommandType Application | Select-Object -First 1).Source
+            $bash = Join-Path (Split-Path (Split-Path $git -Parent) -Parent) 'bin\bash.exe'
+            $retryLog = Join-Path $env:GITHUB_WORKSPACE "artifacts\rust\feasibility\$env:NATIVE_TARGET\install-retry.log"
+            Write-Host "Missing checkout compiler at $rustc. Retrying the pinned installer with $bash."
+            & $bash tools/rust-qa/install-toolchain.sh $env:NATIVE_TARGET 2>&1 | Tee-Object -FilePath $retryLog
+            if ($LASTEXITCODE -ne 0) { throw "Pinned Rust installer retry exited $LASTEXITCODE." }
+          }
+          if (-not (Test-Path -LiteralPath $rustc -PathType Leaf)) { throw "Missing pinned compiler: $rustc" }
+          $selected = (Get-Command rustc.exe -CommandType Application | Select-Object -First 1).Source
+          Write-Host "Selected native compiler: $selected"
+          if ($selected -ine $rustc) { throw "Expected the checkout compiler at $rustc." }
+          $env:CARGO_HOME = "$env:GITHUB_WORKSPACE/artifacts/rust/cargo-home"
+          python -B tools/rust-qa/test-native.py $env:NATIVE_TARGET --fetch-sources
+          exit $LASTEXITCODE
+
+      - name: Build and exercise the writer for standard-user Windows desktops
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          python3 tools/rust-qa/instance/run.py "$NATIVE_TARGET" --keep-windows-build \
+            --output "artifacts/rust/desktop-writer/$NATIVE_TARGET"
+
+      - name: Retain the tested Windows writer and development identity oracle
+        if: ${{ github.event.repository.visibility == 'private' && runner.os == 'Windows' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-desktop-writer-${{ matrix.target }}-${{ github.sha }}
+          path: artifacts/rust/desktop-writer/${{ matrix.target }}/writer/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Exercise handle-bound operations over an actual loopback SMB share
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:GITHUB_WORKSPACE\artifacts\rust\toolchain\bin;$env:PATH"
+          ./tools/rust-qa/test-windows-smb.ps1 -Target $env:NATIVE_TARGET
+
+      - name: Observe bounded native watch events and complete synthetic rescans
+        if: ${{ !cancelled() && steps.pinned.outcome == 'success' }}
+        shell: bash
+        run: python3 tools/rust-qa/watch-events/run.py "$NATIVE_TARGET"
+
+      - name: Retain native watch results
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() && steps.pinned.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-watch-events-${{ matrix.target }}-${{ github.sha }}
+          path: |
+            artifacts/rust/watch-events/${{ matrix.target }}/result.json
+            artifacts/rust/watch-events/${{ matrix.target }}/evidence.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Retain native observations
+        if: ${{ github.event.repository.visibility == 'private' && always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-feasibility-${{ matrix.target }}-${{ github.sha }}
+          path: artifacts/rust/feasibility/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Recover Windows databases and observe ordinary access on the private FAT volume
+        id: recovery
+        if: ${{ !cancelled() && runner.os == 'Windows' && steps.pinned.outcome == 'success' && steps.oracle.outcome == 'success' }}
+        shell: bash
+        env:
+          NUGET_PACKAGES: ${{ github.workspace }}/artifacts/rust/assessment-nuget
+        run: |
+          export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH"
+          export CARGO_HOME="$PWD/artifacts/rust/storage-cargo-home"
+          cargo fetch --locked --manifest-path tools/rust-qa/storage-faults/Cargo.toml
+          python3 -B tools/rust-qa/storage-faults/run.py "$NATIVE_TARGET" --windows-vhd --windows-provider \
+            --cargo-home artifacts/rust/storage-cargo-home --output "artifacts/rust/storage-faults/$NATIVE_TARGET"
+
+      - name: Retain the full Windows recovery evidence
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() && (steps.recovery.outcome == 'success' || steps.recovery.outcome == 'failure') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-recovery-${{ matrix.target }}-${{ github.sha }}
+          path: |
+            artifacts/rust/storage-faults/${{ matrix.target }}/
+            !artifacts/rust/storage-faults/${{ matrix.target }}/build/**
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Compare product storage with the shipping store and restart the worker
+        id: activity
+        if: ${{ !cancelled() && steps.pinned.outcome == 'success' && steps.oracle.outcome == 'success' }}
+        shell: bash
+        env:
+          NUGET_PACKAGES: ${{ github.workspace }}/artifacts/rust/assessment-nuget
+        run: |
+          export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH"
+          options=(--worker-activity --product-albums --product-repairs --product-backup --product-initialization --product-clock --product-mappings)
+          if [[ "$RUNNER_OS" == Linux ]]; then options+=(--repair-codec); fi
+          python3 -B tools/rust-qa/storage/run.py "$NATIVE_TARGET" "${options[@]}" \
+            --output "artifacts/rust/worker-backup-native/$NATIVE_TARGET"
+
+      - name: Retain the worker, Rust backup and original recovery evidence
+        if: ${{ github.event.repository.visibility == 'private' && !cancelled() && (steps.activity.outcome == 'success' || steps.activity.outcome == 'failure') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-worker-backup-${{ matrix.target }}-${{ github.sha }}
+          path: artifacts/rust/worker-backup-native/${{ matrix.target }}/
+          # The verified source manifest includes rust/.cargo/config.toml.
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14

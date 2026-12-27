@@ -1,0 +1,47 @@
+[package]
+name = "ifw-http"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+realtime = ["dep:serde", "dep:futures-util", "dep:tokio-tungstenite"]
+
+[dependencies]
+base64 = { version = "=0.23.1", default-features = false, features = ["alloc"] }
+brotli-decompressor = { version = "=6.4.2", default-features = false, features = ["std"] }
+flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
+ifw-immich = { path = "../ifw-immich" }
+ifw-legacy = { path = "../ifw-legacy" }
+futures-util = { version = "=0.3.34", optional = true, default-features = false, features = ["sink", "std"] }
+hyper = { version = "=1.12.0", default-features = false, features = ["client", "http1"] }
+hyper-util = { version = "=0.1.21", default-features = false, features = ["tokio"] }
+reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "=1.0.229", optional = true, default-features = false, features = ["std", "derive"] }
+serde_json = { version = "=1.0.154", default-features = false, features = ["std"] }
+sha2 = { version = "=0.11.1", default-features = false }
+tokio = { version = "=1.54.1", default-features = false, features = ["rt", "macros", "time", "sync", "net"] }
+tokio-tungstenite = { version = "=0.30.0", optional = true, default-features = false, features = ["handshake"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = { version = "=0.2.191", default-features = false }
+md-5 = { version = "=0.11.0", default-features = false }
+percent-encoding = { version = "=2.3.2", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.61.2", default-features = false, features = [
+    "Win32_Networking_WinHttp",
+    "Win32_Networking_WinSock",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_System_Time",
+] }
+
+[dev-dependencies]
+tokio = { version = "=1.54.1", default-features = false, features = ["io-util"] }
+
+[lints.rust]
+unsafe_code = "deny"

@@ -1,0 +1,44 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "ifw-realtime-probe"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "AGPL-3.0-only"
+publish = false
+
+[lib]
+name = "ifw_windows_proxy_settings"
+path = "../../../rust/crates/ifw-http/src/windows_settings.rs"
+test = false
+doctest = false
+
+[patch.crates-io]
+hyper-util = { path = "../../../artifacts/rust/realtime-sources/hyper-util" }
+
+[dependencies]
+ifw-http = { path = "../../../rust/crates/ifw-http", features = ["realtime"] }
+ifw-immich = { path = "../../../rust/crates/ifw-immich" }
+futures-util = { version = "=0.3.34", default-features = false, features = ["sink", "std"] }
+reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "=1.0.229", default-features = false, features = ["std", "derive"] }
+serde_json = { version = "=1.0.154", default-features = false, features = ["std"] }
+tokio = { version = "=1.54.1", default-features = false, features = ["rt", "macros", "time", "sync", "net"] }
+tokio-tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.61.2", default-features = false, features = [
+    "Win32_Networking_WinHttp",
+    "Win32_Networking_WinSock",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+] }
+
+[dev-dependencies]
+tokio = { version = "=1.54.1", default-features = false, features = ["io-util"] }
+
+[lints.rust]
+unsafe_code = "deny"

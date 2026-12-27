@@ -1,0 +1,163 @@
+--- a/tools/rust-qa/yaml/prepare.py
++++ b/tools/rust-qa/yaml/prepare.py
+@@ -42,8 +42,18 @@
+                    if packages[node["id"]]["source"]], key=lambda entry: entry["name"])
+
+
++# Private e2845a6c replay. The Cargo lock still identifies upstream.
++def recipient_sha(name: str, checksum: str) -> str:
++    """Authenticate the replacement archive separately from the lock identity."""
++    if name != "base64-0.23.1":
++        return checksum
++    if checksum != "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5":
++        raise ValueError("Wrong upstream base64 lock")
++    return "2f882cd974de201e9015dfef84513ac3eb3c240c377b983fb08dee23352d9a2b"
++
++
+ def source_files(archive: Path, name: str, checksum: str) -> tuple[dict[str, bytes], list[dict]]:
+-    if file_digest(archive) != checksum:
++    if archive.is_symlink() or file_digest(archive) != recipient_sha(name, checksum):
+         raise ValueError("original archive checksum mismatch")
+     files, changes = {}, []
+     with tarfile.open(archive, "r:gz") as stream:
+@@ -60,20 +70,18 @@
+             if relative in files or any(change["path"] == relative for change in changes):
+                 raise ValueError("duplicate archive member")
+             data = stream.extractfile(member).read()
+-            if name == "base64-0.23.1" and relative == "icon_CLion.svg":
+-                changes.append({"path": relative, "action": "removed-non-build-promotional-image",
+-                                "original_sha256": digest(data)})
+-                continue
+-            if name == "base64-0.23.1" and relative == "README.md":
+-                if data.count(PROMOTION) != 1:
+-                    raise ValueError("expected exact promotional README block not found")
+-                filtered = data.replace(PROMOTION, b"")
+-                changes.append({"path": relative, "action": "removed-promotional-reference",
+-                                "original_sha256": digest(data), "filtered_sha256": digest(filtered)})
+-                data = filtered
+             files[relative] = data
+-    if name == "base64-0.23.1" and len(changes) != 2:
+-        raise ValueError("incomplete audited base64 filter")
++    if name == "base64-0.23.1":
++        if file_digest(HERE / "inputs.json") != "6b72c432d9c9330d4c72d1c46bb26c764374423fca24a30a57ee3bd69769de7f":
++            raise ValueError("Different YAML source review")
++        pins = json.loads((HERE / "inputs.json").read_bytes())["packages"]
++        review, = (p for p in pins if p["name"] + "-" + p["version"] == name)
++        tree = digest(canonical({path: digest(data) for path, data in files.items()}))
++        if (tree != "1d1ab85ec3be094c4f0aeb79301b51a72f40f98ab8493cdc015f8e7822bce475"
++                or tree != review["filtered_tree_sha256"] or checksum != review["archive_sha256"]
++                or "icon_CLion.svg" in files or PROMOTION in files["README.md"]):
++            raise ValueError("Different base64 compiler files")
++        changes = review["source_filter"]
+     return files, sorted(changes, key=lambda entry: entry["path"])
+
+
+--- a/tools/rust-qa/combined-profile/sources.py
++++ b/tools/rust-qa/combined-profile/sources.py
+@@ -102,7 +102,7 @@
+     prefix = f"{name}-{version}"
+     filename = prefix + ".crate"
+     kit_sources.require(re.fullmatch(r"[a-zA-Z0-9_.+-]+", filename), "Invalid Cargo archive name")
+-    accepted = {checksum}
++    accepted = {yaml_prepare.recipient_sha(prefix, checksum)}
+     if prefix in kit_sources.PINS:
+         kit_sources.require(checksum == kit_sources.PINS[prefix], f"Different upstream lock: {filename}")
+         accepted.add(kit_sources.DERIVED[prefix])
+@@ -111,8 +111,8 @@
+         kit_sources.require(not existing.is_symlink() and sha256(existing) in accepted,
+                             f"Changed original archive: {filename}")
+         return False
+-    if not fetch:
+-        raise FileNotFoundError(f"Missing original archive: {filename}")
++    if not fetch or checksum not in accepted:
++        raise FileNotFoundError(f"Missing reviewed archive: {filename}")
+     with TemporaryDirectory(dir=cache) as directory:
+         staged = Path(directory) / filename
+         public_archive(name, staged, checksum)
+--- a/tools/rust-qa/gui/startup/vendor.py
++++ b/tools/rust-qa/gui/startup/vendor.py
+@@ -87,9 +87,10 @@
+         projected = key in kit_sources.PINS and ("zbus-lockstep", "0.5.2") not in selected
+         if projected and (checksum != kit_sources.PINS[key] or expected["transformations"] != kit_sources.changes(key)):
+             raise ValueError(f"Different projected compiler receipt for {key}")
++        digest = kit_sources.DERIVED[key] if projected else yaml_prepare.recipient_sha(key, checksum)
+         if (root.is_symlink() or not root.is_dir() or archive.is_symlink()
+                 or record["package"] != checksum or checksum != expected["originalSha256"]
+-                or sha256(archive) != (kit_sources.DERIVED[key] if projected else checksum)):
++                or sha256(archive) != digest):
+             raise ValueError(f"The supplied compiler source or reviewed archive differs for {key}")
+         hashes = {}
+         for entry in root.rglob("*"):
+--- a/tools/rust-qa/combined-profile/source_notices.py
++++ b/tools/rust-qa/combined-profile/source_notices.py
+@@ -9,7 +9,7 @@
+ import tarfile
+
+ from graphs import audit, fingerprint
+-from sources import kit_sources, HYPER_KEY, HYPER_ROOT, hyper_tree, hyper_util_source, local_caches, source_profile
++from sources import yaml_prepare, kit_sources, HYPER_KEY, HYPER_ROOT, hyper_tree, hyper_util_source, local_caches, source_profile
+
+
+ ORIGINAL_INVENTORY = "244bec73e64cb8702e4c8a409c1d5f985160f173b11ea601a17c0ae027a456ca"
+@@ -54,6 +54,8 @@
+             raise ValueError(f"Unknown kit projection: {name}")
+         raw = kit_sources.archive(prefix, raw)
+         digest = projection["archiveSha256"]
++    else:
++        digest = yaml_prepare.recipient_sha(prefix, digest)
+     if len(raw) > 64 * 1024 * 1024 or sha(raw) != digest:
+         raise ValueError(f"Original archive mismatch: {name}")
+     with tarfile.open(fileobj=io.BytesIO(raw), mode="r|gz") as archive:
+--- a/tools/rust-qa/audit-graph.py
++++ b/tools/rust-qa/audit-graph.py
+@@ -58,6 +58,11 @@
+     if verify_unpacked:
+         from storage.evidence import verify_archive
+         verify_archive(archive, root, expected)
++    elif root.name == "base64-0.23.1":
++        from sources import yaml_prepare
++        if (registry.parts[-3:] != ("registry", "src", "reviewed") or archive.is_symlink()
++                or sha256(archive) != yaml_prepare.recipient_sha(root.name, expected)):
++            raise ValueError("Unexpected base64 recipient archive")
+     elif (digest := sha256(archive)) != expected:
+         from kit_sources import DERIVED, PINS
+         # The corrected GUI verifies the directory and its transformations
+--- a/tools/rust-qa/prototype/build_linux.py
++++ b/tools/rust-qa/prototype/build_linux.py
+@@ -32,14 +32,34 @@
+     subprocess.run(args, cwd=cwd, env=env, check=True)
+
+
++def stage_recipient_readers(source):
++    """Restore only the five authenticated Python readers lost during git archive."""
++    readers = {
++        'audit-graph.py': '2555014d81090f4ce590edca8ab3337f6bbfd95159d3ae53fcf32b93c42d3a68',
++        'combined-profile/source_notices.py': '4de1f5a7c6d7f7bfe2853fc3874db2cda5f07a3e96c4d708296b4fce6664a129',
++        'combined-profile/sources.py': '926b3564fd12ad8acf0b8a1a6a3130e1539499504a6bce350f3c42d0f986b223',
++        'gui/startup/vendor.py': 'a24b7bedc9fc009f914ca30f39b34cd7f18b5808cef77a118346b3b74f87d84d',
++        'yaml/prepare.py': '39eafa9ff05a4508bfe3bd7ce103b8c7dbe563e24e98b0629c28f52652942733',
++    }
++    for relative, expected in readers.items():
++        path = Path('tools/rust-qa') / relative
++        raw = (ROOT / path).read_bytes()
++        if hashlib.sha256(raw).hexdigest() != expected:
++            raise ValueError(f'Unexpected recipient reader: {relative}')
++        (source / path).write_bytes(raw)
++
++
+ def stage_source(revision, source, work):
+     archive = work / 'source.tar'
+     with archive.open('wb') as data:
+         subprocess.run(['git', 'archive', '--format=tar', revision], cwd=ROOT, stdout=data, check=True)
+     with tarfile.open(archive) as data:
+         data.extractall(source, filter='data')
+-    # Only generated third-party inputs are supplied outside the Git archive.
+-    # Their archived validators authenticate the actual files below before Cargo runs.
++    if (revision != 'e2845a6cfe4b4f342c2170cfa41317ab2933a243'
++            or sha(archive) != 'aab4f285ef1b49e7c6ea249b545df9b15a9c5ff55fa5663998b9ea92b653c141'):
++        raise ValueError('Use the exact original e2845a6c archive')
++    stage_recipient_readers(source)
++    # The receipt retains the original Git archive digest. Record the patch separately.
+     qa_gui = Path('tools/rust-qa/gui/artifacts')
+     shutil.copytree(ROOT / qa_gui, source / qa_gui, symlinks=True)
+     cache = source / 'artifacts/rust'

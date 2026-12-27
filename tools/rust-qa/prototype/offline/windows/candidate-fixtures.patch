@@ -1,0 +1,52 @@
+--- a/tools/rust-qa/yaml/prepare.py
++++ b/tools/rust-qa/yaml/prepare.py
+@@ -53,2 +53,17 @@
+
++def fixture_checksum(name, checksum):
++    pins = {
++        "libloading-0.8.9": ("d7c4b02199fee7c5d21a5ae7d8cfa79a6ef5bb2fc834d6e9058e89c825efdc55",
++                             "4f06b19588878c9163d2d59674bedcb14b5f82728c4999f364032849ae425661"),
++        "wit-bindgen-0.57.1": ("1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e",
++                               "a5cb12cb6f294bab7deb574cc2a0e2b3ed2f7818b29adedc0134e27407cd0ad0"),
++    }
++    if name not in pins:
++        return checksum
++    original, reduced = pins[name]
++    if checksum != original:
++        raise ValueError("Wrong fixture lock " + name)
++    return reduced
++
++
+ def matches_archive(name: str, checksum: str, actual: str) -> bool:
+@@ -57,3 +72,3 @@
+         return checksum == actual == BASE64_ORIGINAL or is_filtered(name, checksum, actual)
+-    return checksum == actual and actual != BASE64_FILTERED
++    return fixture_checksum(name, checksum) == actual and actual != BASE64_FILTERED
+
+@@ -80,3 +95,3 @@
+     projected = is_filtered(name, checksum, actual)
+-    if not projected and (actual != checksum or actual == BASE64_FILTERED):
++    if not projected and (actual != fixture_checksum(name, checksum) or actual == BASE64_FILTERED):
+         raise ValueError("original archive checksum mismatch")
+--- a/tools/rust-qa/combined-profile/sources.py
++++ b/tools/rust-qa/combined-profile/sources.py
+@@ -104,4 +104,5 @@
+     kit_sources.require(re.fullmatch(r"[a-zA-Z0-9_.+-]+", filename), "Invalid Cargo archive name")
+-    accepted = {checksum}
+-    kit_sources.require(yaml_prepare.matches_archive(prefix, checksum, checksum),
++    fixture = yaml_prepare.fixture_checksum(prefix, checksum)
++    accepted = {fixture}
++    kit_sources.require(yaml_prepare.matches_archive(prefix, checksum, fixture),
+                         f"Different upstream lock: {filename}")
+@@ -117,3 +118,3 @@
+         return False
+-    if not fetch:
++    if not fetch or checksum != fixture:
+         raise FileNotFoundError(f"Missing original archive: {filename}")
+--- a/tools/rust-qa/audit-graph.py
++++ b/tools/rust-qa/audit-graph.py
+@@ -61,3 +61,3 @@
+         verify_archive(archive, root, expected)
+-    elif package["name"] == "base64" and registry.parts[-3:] == ("registry", "src", "reviewed"):
++    elif package["name"] in ("base64", "libloading", "wit-bindgen") and registry.parts[-3:] == ("registry", "src", "reviewed"):
+         base64 = runpy.run_path(str(Path(__file__).with_name("yaml") / "prepare.py"))

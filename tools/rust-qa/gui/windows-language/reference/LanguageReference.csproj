@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <UseAppHost>false</UseAppHost>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <DebugType>none</DebugType>
+    <EnableWindowsTargeting>false</EnableWindowsTargeting>
+    <RestoreSources>$(MSBuildThisFileDirectory)</RestoreSources>
+    <NuGetAudit>false</NuGetAudit>
+    <ReferenceRoot>$(MSBuildThisFileDirectory)../../../../../src</ReferenceRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(ReferenceRoot)/ImmichFolderWatch.Core/Installation/InstallationPaths.cs" />
+    <Compile Include="$(ReferenceRoot)/ImmichFolderWatch.App.Shared/Services/LocalizationService.cs" />
+    <Compile Include="$(ReferenceRoot)/ImmichFolderWatch.App.Shared/Resources/Strings.Designer.cs" />
+  </ItemGroup>
+</Project>

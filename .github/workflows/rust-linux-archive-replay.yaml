@@ -1,0 +1,135 @@
+name: Reconstruct Linux x64 from filtered archived sources
+
+on:
+  push:
+    branches: [rewrite/rust]
+    paths:
+      - '.github/workflows/rust-linux-archive-replay.yaml'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  reconstruct:
+    if: github.ref == 'refs/heads/rewrite/rust'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      REVISION: e2845a6cfe4b4f342c2170cfa41317ab2933a243
+      OUT: artifacts/rust/candidate
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Fetch the original x64 input archive from run 50667456778 and reviewed preparation and rebuild files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17382729170/zip" > inputs.zip
+          echo 'fe4bdb4ef1df4b534fafa38f502ac096e3231ebaeda6a87cf8018693dba9c6d4  inputs.zip' | sha256sum --strict --check
+          observer=f6ce0b79d273bb1fb6c2184d42cec4617347fc8d
+          for name in base64_projection.py base64-recipient.patch; do
+            gh api -H 'Accept: application/vnd.github.raw+json' \
+              "repos/$GITHUB_REPOSITORY/contents/tools/rust-qa/prototype/offline/$name?ref=$observer" > "$name"
+          done
+          mkdir windows
+          for name in rebuild_filtered.sh fixture_projection.py windows/fixture_archives.py windows/fixture-recipient.patch windows/recipient_inventory.patch linux-fixtures.patch; do
+            gh api -H 'Accept: application/vnd.github.raw+json' \
+              "repos/$GITHUB_REPOSITORY/contents/tools/rust-qa/prototype/offline/$name?ref=$GITHUB_SHA" > "$name"
+          done
+          sha256sum --strict --check - <<'FILTER'
+          68efa7796ee9fc54bc8448587a1dd99af9cda5d0fc33de1842c185ffd15c4f63  rebuild_filtered.sh
+          ccb5e0432fd96fa150cf9fa9b83fafadbca44c7fdea029eea249fceab1b56af1  fixture_projection.py
+          227a539abcaf562023c1ab4a133d5d4e3f550c12614aa73fa9dca524a7ba5ef3  windows/fixture_archives.py
+          02104fd6c7c377111972a0f5d6a73b2e492a83b0e8f622b3ec26953b13765e40  windows/fixture-recipient.patch
+          dd82a11e80a49694b783d100849b6a2c8bb6478f3bd230d970b04de3e9871ac2  windows/recipient_inventory.patch
+          b18b9a5a4c0f7c932a1668508a0afb9f92e71dccdea7ff3dc0bb3cd19193c353  linux-fixtures.patch
+          6baaf8565525760f607c9917fb75206192dc5334ee189a40d0387bb2f0d899cd  base64_projection.py
+          f94e459327b1ad9375db34792a3a1cdeb6578f651a668cd2db325d1f9aab142b  base64-recipient.patch
+          FILTER
+
+      - name: Restore one Git commit and stage only the filtered crate and font caches
+        run: |
+          test "$PWD" = "$GITHUB_WORKSPACE"
+          test -z "$(ls -A)"
+          kit="$RUNNER_TEMP/inputs/candidate"
+          unzip -q "$RUNNER_TEMP/inputs.zip" 'candidate/*' combined-profile/runs/candidate/inventory.json -d "$RUNNER_TEMP/inputs"
+          (cd "$kit" && sha256sum --strict --check --ignore-missing SHA256SUMS)
+          mkdir "$RUNNER_TEMP/producer"
+          cd "$RUNNER_TEMP/producer"
+          git init --quiet --template=
+          printf '%s\n' "$REVISION" > .git/shallow
+          git index-pack --stdin < "$kit/project.pack"
+          git checkout --quiet --detach "$REVISION"
+          git fsck --full --no-dangling
+          git diff --exit-code HEAD
+          # Keep the original archive and filter program outside the offline build.
+          helper="$RUNNER_TEMP/filter"
+          mkdir -p "$helper/prototype/offline"
+          cp "$RUNNER_TEMP/base64_projection.py" "$helper/prototype/offline/"
+          cp tools/rust-qa/{kit_sources.py,kit-sources.json} "$helper/"
+          ln -s "$PWD/tools/rust-qa/yaml" "$helper/"
+          /usr/bin/python3 -IB "$helper/prototype/offline/base64_projection.py" "$kit/originals.tar" \
+            "$RUNNER_TEMP/inputs/combined-profile/runs/candidate/inventory.json" "$RUNNER_TEMP/projected.tar" \
+            > "$RUNNER_TEMP/projection.json"
+          echo "ea33fe3cb60640bcd7306bb6c80e68868c318432c08007b9696402f51d90513e  $RUNNER_TEMP/projected.tar" | sha256sum --strict --check
+          mkdir "$RUNNER_TEMP/recipient"
+          dest="$RUNNER_TEMP/recipient"
+          /usr/bin/python3 -IB "$RUNNER_TEMP/fixture_projection.py" "$RUNNER_TEMP/projected.tar" \
+            "$dest/projected.tar" > "$RUNNER_TEMP/reduction.json"
+          echo "bd05c9b9f8aaf95576fc3deca72cd9af89f0216c3c742c225a97bfa39d92de4a  $dest/projected.tar" | sha256sum --strict --check
+          cp LICENSE "$kit/project.pack" "$RUNNER_TEMP"/{base64-recipient.patch,linux-fixtures.patch} "$dest/"
+          cp "$RUNNER_TEMP"/windows/{fixture-recipient.patch,recipient_inventory.patch} "$dest/"
+          cp "$kit/native-packages.txt" "$RUNNER_TEMP/recipient/native-x86_64.txt"
+
+      - name: Install native build tools
+        id: setup
+        run: |
+          cd "$RUNNER_TEMP/producer"
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          # Replay uses only Ubuntu packages. Unrelated runner feeds can reject index requests.
+          ubuntu_sources=/etc/apt/sources.list.d/ubuntu.sources
+          test -s "$ubuntu_sources"
+          ubuntu_only=(-o "Dir::Etc::sourcelist=$ubuntu_sources" -o Dir::Etc::sourceparts=-)
+          sudo apt-get "${ubuntu_only[@]}" update
+          sudo apt-get "${ubuntu_only[@]}" install --yes --no-install-recommends build-essential binutils pkg-config \
+            bubblewrap flatpak ostree desktop-file-utils python3-gi gir1.2-glib-2.0 gir1.2-gdkpixbuf-2.0 librsvg2-common
+          /usr/bin/python3 -B - <<'PYTHON'
+          import gi
+          gi.require_version('GdkPixbuf', '2.0')
+          from gi.repository import GdkPixbuf
+          icon = 'packaging/flatpak/icons/scalable/apps/io.github.voltkraft.immich-folder-watch.svg'
+          GdkPixbuf.Pixbuf.new_from_file(icon)
+          PYTHON
+          curl --fail --location --proto '=https' --proto-redir '=https' --retry 3 \
+            --output "$RUNNER_TEMP/rust.tar.xz" https://static.rust-lang.org/dist/2026-11-12/rust-1.100.0-x86_64-unknown-linux-gnu.tar.xz
+          bash tools/rust-qa/hosted-linux-namespace.sh prepare
+
+      - name: Run the standalone rebuild with filtered inputs in an empty workspace
+        run: |
+          test "$PWD" = "$GITHUB_WORKSPACE"
+          bash "$RUNNER_TEMP/rebuild_filtered.sh" "$RUNNER_TEMP/recipient" "$RUNNER_TEMP/rust.tar.xz"
+
+      - name: Remove the private namespace helper
+        if: always() && steps.setup.outcome != 'skipped'
+        run: bash "$RUNNER_TEMP/producer/tools/rust-qa/hosted-linux-namespace.sh" cleanup
+
+      - name: Compare all three results with the original package and its archived manifest
+        run: |
+          output="$PWD/$OUT"
+          kit="$RUNNER_TEMP/inputs/candidate"
+          cd "$output"
+          sha256sum --strict --check - <<'SUMS'
+          3dbf1289448fd81513c9a674582526973a0a8cace5555c10b3078ecc4952dd08  portable/immich-folder-watch-linux-x64.tar.gz
+          33452c892a73844b012d4e565f8b6dace97222bf3f5dec8f62c200431a7b4bb8  flatpak/build.json
+          307239585e618e20ad6657d302e8837bb1495e55fcb9dd705c0526fb10346713  flatpak/immich-folder-watch.flatpak
+          SUMS
+
+          cd "$(mktemp -d)"
+          ln -s "$output"/{portable,flatpak} .
+          ln -s "$kit"/{project.pack,originals.tar,native-packages.txt,SHA256SUMS} .
+          sha256sum --strict --check SHA256SUMS
+          echo "Verified original Linux x64 package, Flatpak, receipt and modified Wayland relink"
