@@ -12,6 +12,9 @@ separate from the corrected pair.
 
 The [independent inventory replay](rust/candidate-artifacts.md#independent-spdx-and-compiler-replay)
 matched all eight compiler records and validated eight SPDX documents.
+The [program comparison](rust/candidate-artifacts.md#cargo-records-by-program-at-239ac522)
+matched all 912 open Cargo entries, including 56 with reconstructed
+sources. Package conclusions and distribution review remain open.
 Continue the x64 checks and independent reviews. The
 [two Linux proxy findings](rust/acceptance.md#linux-digest-proxy-findings)
 remain open by decision. The formal release gate remains open.

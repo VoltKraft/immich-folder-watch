@@ -189,6 +189,41 @@ zero messages. File-level conclusions and distribution remain open.
 Two executions produced the same private report, SHA-256
 `ae2d195d95a3737901236294ffbbe74aac33de2c2493298a923caa8b2394856f`.
 
+### Cargo records by program at 239ac522
+
+The private comparison joined every Cargo package with
+`licenseConcluded=NOASSERTION` to its notice manifest and the
+corresponding compiler records. It checked the set of compilation
+targets for each package in each program, including host tools.
+Each row counts a name and version once per destination. A compiler
+record alone cannot establish that the linker retained the code.
+
+| Target | Editor only | Worker only | Both | Total | Of which reconstructed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Linux x64 | 148 | 78 | 38 | 264 | 16 |
+| Linux ARM64 | 148 | 77 | 38 | 263 | 16 |
+| Windows x64 | 79 | 88 | 26 | 193 | 11 |
+| Windows ARM64 | 78 | 87 | 27 | 192 | 11 |
+
+Across all targets 856 entries used the original crate checksum
+directly. The remaining 56 used the verified reconstruction in
+`sourceInfo`. Of those, 38 had the separate archive projections
+described [above](#four-package-comparisons-at-239ac522).
+The other 18 cover egui, epaint, hyper-util and unicode-bidi on
+all four targets and accesskit_unix on Linux. For these five crates,
+the original archive identity alone misses the recorded changes.
+
+For 260 distinct keys the upstream digest matched a record in the
+[historical worksheet](cargo-notice-review-07e3a7ef.md). The reader
+also matched the [eight regular decisions](cargo-regular-2.md) to
+the upstream, modified archive and compiler tree digests. It kept the
+[libm change](source-kit-trial.md) separate. The original SPDX
+documents and source decisions remain unchanged. The 94 other
+open package entries are outside this Cargo comparison.
+
+Two reads produced SHA-256
+`2a87b0635ecc33c62f84b9e95580eca1364c68f72dc8bf5c126b99f3f17586e6`.
+
 ### Linux x64 native objects at 239ac522
 
 For both the worker and editor, all 26 nonempty, file-backed allocated
