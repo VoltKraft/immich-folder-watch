@@ -2507,6 +2507,27 @@ On the local Windows guest use `windows_media.py` with the original
 GUI and worker compiler archives, `--desktop-only --direct-proxy`
 and `--filter-entry fixed`. Use `--filter-entry old` on `c4c56a7`.
 
+For the [seven Unicode filter cases](../../../docs/rust/acceptance.md#unicode-migration-at-239ac522),
+use [the selection comparison](unicode_selection.py) with the extracted
+Linux x64 worker and the private two-line JSON report from the signed
+3.0.4 filter. Run as an ordinary user in an isolated network namespace
+with only loopback, a working CA bundle, read-only inputs and a fresh
+temporary home. Keep `worker_flow.py` next to the script.
+
+```sh
+python3 -IB tools/rust-qa/prototype/unicode_selection.py WORKER SIGNED_JSONL
+```
+
+The script checks the reference digest and both modes before starting
+the worker. It saves three drafts per case using the raw lists, the
+lists returned by the .NET loader with ICU and its lists in invariant
+mode. Each draft gets two scans with a separate synthetic peer and
+profile. Compare the uploads with the SQLite rows. For each .NET mode
+`originalDiffers` and `normalizedDiffers` compare the respective Rust
+uploads with the same recorded .NET filter result. A successful command
+can report differences. This diagnostic does not read a .NET YAML file,
+infer its original environment or approve a migration.
+
 Run `python3 -IB tools/rust-qa/prototype/unicode_filters.py WORKER` on each
 native x64 worker. It opens the [shipping YAML](dotnet/filter-profile.yaml)
 and saves a loopback test endpoint through the ordinary settings interface.

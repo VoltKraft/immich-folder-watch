@@ -357,6 +357,9 @@ On the local Windows x64 VM compare the ordinary editor with the separate
 [device recovery fixture](tools/rust-qa/windows-device-recovery/README.md).
 Check CPU retry and device loss with the editor both visible and hidden.
 
+For [Unicode filter migration](docs/rust/acceptance.md#filter-selection-at-55eead68),
+compare the raw lists and both .NET loader results on separate profiles.
+Keep Save and scan observations separate from direct YAML imports.
 For changes to scan counts, switch between English and German after a
 completed scan. Check the last scan under its own heading before a new
 report arrives. Repeat the [pending failure and recovery](tools/rust-qa/prototype/gnome_album_poll.py)

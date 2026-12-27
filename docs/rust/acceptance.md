@@ -220,6 +220,50 @@ not resolve [ambiguous Unicode filters](#unicode-migration-at-239ac522).
 | Successor imports | `67b3617e4bc214517000c48697045c37e85aaf266fc40ab8eba7d5421a520791` |
 | Successor WAL | `484eaf108a9fa4538afb7a303bd03e50456de1ac8da2e583bc1f855d3d446574` |
 
+### Linux profile and permission checks at 55eead68
+
+The host registered three of four watch probes before returning
+`ENOSPC`. The [profile checks](../../tools/rust-qa/prototype/README.md#protect-private-profiles)
+ran under UID 65531 in a separate container with only loopback.
+The worker refused 15 conflicting folders and three saved actions
+without sending any request. A later log claim stopped the watcher
+and preserved the external log. A delayed Apply refused the conflict
+and kept the old settings. All eight album cases passed.
+
+The [permission replay](../../tools/rust-qa/prototype/permission_oracle.py)
+matched all 704 recorded HTTP cases. The peer received 8,628 requests
+and the reader checked 7,040 permission rows. The display totals were
+224 passed, 216 failed and 264 warnings as expected for the supplied
+responses. The 40 synthetic transport exceptions are outside this HTTP
+comparison. The three reports matched the previous results after
+substitution of the worker digest only. The verification report
+reproduced with SHA-256
+`b4e18e9f496ee0d94e531d22ee86f8e34ce09f74df4c15fdfd5d92e8f99c0543`.
+
+### Filter selection at 55eead68
+
+The [selection comparison](../../tools/rust-qa/prototype/unicode_selection.py)
+replayed the [seven cases](#unicode-migration-at-239ac522) twice with
+the new Linux x64 worker. Each run made 21 fresh profiles and 42
+scans. Both reports matched. The seven raw settings produced the
+same uploads as the previous worker. An independent check compared
+each input and result with the original signed filter records.
+
+| Signed 3.0.4 reference | Rust differs using raw lists (case numbers) | Rust differs using the loader's lists |
+| --- | --- | --- |
+| Host ICU | 3, 5, 7 | 4, 5 |
+| Managed invariant | 5 | 5 |
+
+With the ICU loader's normalized extension `.ꟓ`, the worker selected
+`photo.ꟓ` but omitted `photo.꟒`. The reference selected both. In case
+7 the ICU loader collapsed two exclusions to one. Passing that list
+to the worker allowed an upload that the original two entries prevented.
+Normalization alone cannot resolve the migration decision. These
+are Rust Save and scan observations against recorded .NET results.
+They do not exercise a direct YAML import or identify a donor's rules.
+The SHA-256 of both reports is
+`3f24a8f641e89d007b948c7e7582f2affc98ad9a69e138256de3c3a2b758682a`.
+
 ### Linux worker recovery at 55eead68
 
 The extracted x64 worker passed all 63 schema cases. Describe, scan
@@ -236,6 +280,20 @@ and WAL bytes in those copies were unchanged.
 | Schema verification | `1120ce2ab899e06d2544bda3d711612ad0f661ddd2e77713aedd3f0e2a65797e` |
 | SQLite control | `0a2a64457632a1eec22707f0c91bda5b5fc5bf2dcb9907a58741ac6b3e29ba5e` |
 | Evidence manifest | `954ea0c7a04a50376bc4925ea7abc05d596d380163cffd278cadcb87e7a1ad4d` |
+
+The separate Linux worker run completed 80 cases in 17 groups with
+zero diagnostics. After the service exited the audit matched the
+ordered phase and command records, 1,570 inputs and 34 primary
+container commands. Those containers used read-only inputs and no
+external network. The periodic controls forced watch refusal in two
+temporary services. The largest database held 320,000 mappings and
+occupied 259,747,840 bytes. Historical NTFS inputs remain controls.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Verified worker reports | `cdf82cfe274e7ef025a518984b4538340dc792a0ddd0be486bb0024678aab000` |
+| Aggregate manifest | `ef029c2e447b3d01aed6d477d33e88d250fcde04c9914d821ed842a75153deb7` |
+| Service log | `005a11bcb5b050c738829f55ca2249db5bfe71f99125574cc067ea963a5fdf91` |
 
 The host returned `ENOSPC` while registering the first inotify watch
 before the worker launched. A local container with a separate test UID,
