@@ -70,6 +70,15 @@ four mismatched revision selections. The NTFS input check reproduced
 All 69 selected desktop tests passed. These checks cover guest inputs
 and replay only.
 
+The [Windows notice comparison](candidate-artifacts.md#windows-notice-comparison-at-55eead68)
+reproduced both archives and seven reports. The separate Windows
+x64 [Job Notebook](../../tools/rust-qa/desktop-consumer/README.md)
+build matched 155 compiler units. The workspace archive contains 43
+test programs. Both matched the original product and toolchain inputs.
+Their combined verification manifest has SHA-256
+`e52b8ce894fa599ebfdc86b3216a0d1f38ecab23590463db090ce6a9ce3d6fc5`.
+Guest execution remains separate.
+
 The first Linux x64 build passed all 20 native input checks.
 The [startup exit test](../../tools/rust-qa/prototype/desktop_startup_exit.py)
 used the extracted editor and two synthetic startup commands without a

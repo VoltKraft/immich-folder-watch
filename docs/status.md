@@ -11,8 +11,9 @@ reproduced the executables and installer. Both [Linux x64 builds](rust/candidate
 and both independent Flatpak reads agreed. The Linux editor passed
 both startup failure cases. The [worker checks](rust/acceptance.md#linux-worker-recovery-at-55eead68)
 passed with a separate UID after the host exhausted its inotify
-capacity. Complete the Linux relink, experimental Linux ARM64 build,
-native x64 trials and remaining acceptance checks below.
+capacity. Both Linux relinks and the four import comparisons passed.
+Complete the experimental Linux ARM64 build, native x64 trials and
+remaining acceptance checks below.
 
 ## Desktop changes after 239ac522
 

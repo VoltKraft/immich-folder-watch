@@ -85,6 +85,30 @@ application or installer was executed.
 | Writer | `9b2f9008c98071021b72db2ff70f356839954a54208aaa51112db7c3bbfa3e86` |
 | Database | `d735201e14d670e189cfa063d7e8939d7ae707a215f97e794feb93fada6e8dcb` |
 
+## Windows notice comparison at 55eead68
+
+The independent Windows comparison checked each original database
+(20 tables, 104 columns and 27 streams), its cabinet, the embedded
+guard and the companion ZIP. Each of the twelve cabinet files matched
+the eleven portable files plus the event library. All five fonts on
+each target matched the original sources. Regenerating both notice
+archives from the corresponding source selections reproduced the
+original ZIPs. The two targets share 1,129 source excerpts and 17
+reference texts.
+
+| Target | Source crates | Byte ranges | Notice ZIP SHA-256 |
+| --- | ---: | ---: | --- |
+| x64 | 247 | 1,579 | `001b2b4bab10dccc57426bb361943ded2acee7a284765c2e939ee97f044a2012` |
+| ARM64 | 246 | 1,576 | `6b803aa7a18181fb16221c9e8611a2d5c228babb4751a93922adbaa0f49adfad` |
+
+Relative to 0.2.2862, only `NOTICE.txt`, `manifest.json` and
+`portable.spdx.json` changed in each notice ZIP. All seven comparison
+reports reproduced, including the coverage summary with SHA-256
+`b3d3fa72b5509b594443cd1f76a9f699e85543994299842c55b40c6fb0c32c61`.
+The original installer records retain `NOASSERTION` for the worker,
+editor and notice ZIP on both targets. File conclusions and permission
+to distribute remain separate from this comparison.
+
 ## Linux x64 at 55eead68
 
 The [independent reader](../../tools/rust-qa/prototype/flatpak/inventory.md#run-on-linux)
@@ -105,6 +129,14 @@ report with SHA-256
 `6009a17b5825a71f0b88c3fe95da945282bcf5157749f9f510c6fd429b2123ce`.
 The 271 open SPDX records still need review.
 
+The private relink changed the Plasma protocol XML in a separate
+checkout. The marker reached both the editor and Job Notebook.
+The comparison matched 290 and 286 compiler units respectively.
+Both original program hashes stayed fixed. Neither modified binary ran.
+The separate import comparison verified the two MSVC import libraries
+and both license files. The only supplemental summary difference
+was the `microsoftImports` record.
+
 | Private result | SHA-256 |
 | --- | --- |
 | Portable TAR | `cda7e99958a3f368952fcaa8c76f840131a8df6e4d39db553680849ed6e2d02a` |
@@ -112,6 +144,9 @@ The 271 open SPDX records still need review.
 | Flatpak | `7b62c54ccea099f4ad49da845bb574e05df45c52cdb4502ed4d5b1e89400b4d9` |
 | OSTree commit | `07c19bfdd5742ad16f528ab7ac3e83a8997e3cb76aaa2ff3819c83d655152d51` |
 | Independent report | `2f38165c6c00310ab0dec9f1862cb2424fd562729a0421e18faa95908f7d89ab` |
+| Repeat comparison | `7a4c3f11e8dd08d910388348605ae581dffc37d7fe905c1b0f575c9c03bad275` |
+| Relink report | `57b5bbd7431ec0c5f8f8390b8a7ab74b84dea17e53c6083260c401a835d416fd` |
+| Import comparison | `742d5492d6eea7c863aa52587a75b8ca8ebd67fac3e95467c8588f73518cd11f` |
 
 ## Linux x64 at 239ac522
 
