@@ -115,6 +115,10 @@ tests passed with UI Automation for the footer actions.
 The [thread counter diagnostic](rust/acceptance.md#windows-thread-counters-at-239ac522)
 recorded idle Close above its comparison limit and extra editor work
 outside the window thread. The measurements do not identify a cause.
+The [second listener](rust/acceptance.md#independent-window-events-at-239ac522)
+confirmed that the window was already hidden 15 to 18 ms before
+the ordinary reading in two of the three slowest Rust idle cases.
+All 120 paired events reproduced. This run used additional instrumentation.
 Both regular Windows performance failures remain open.
 
 The [two-session WPF trial](rust/acceptance.md#wpf-and-rust-in-two-sessions-at-239ac522)

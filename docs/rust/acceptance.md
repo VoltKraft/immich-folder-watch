@@ -850,6 +850,47 @@ delay to the software renderer. Retain the existing limits.
 | Native result | `25d239d3d45888d90fd49aabde1ac1c292fb17f6ea3e56e6c3a7eb02da6ad692` |
 | Verification | `7017bcbcace5062fae79e47827189bb2749f50efe5af6b7ba3cb8060e34364e5` |
 
+### Independent window events at 239ac522
+
+A separate 3072 MiB Windows guest ran both applications with a second
+event listener on its own thread in the standard desktop observer.
+It checked the original window, process and owning thread and timed
+the visibility check on event delivery. Ten portable tests passed
+before the run. The two listeners matched all 120 transitions across
+six trials, including 24 calibration requests. The serial report
+reproduced after shutdown and a second reader checked every event
+against the original request and the recorded window state.
+
+The table shows each trial's slowest measured Rust idle Close.
+Each time starts at the original request. The independent reading
+is an upper bound on when the window was hidden. Scheduling and
+callback dispatch can delay that reading too.
+
+| Trial | Ordinary acknowledgement in ms | Independently hidden by ms | Difference in ms |
+| --- | ---: | ---: | ---: |
+| 1 | 20.1256 | 20.0431 | 0.0825 |
+| 2 | 18.5816 | 3.1470 | 15.4346 |
+| 3 | 21.9459 | 3.9340 | 18.0119 |
+
+Across all 24 measured Close requests per application the independent
+check confirmed the hidden window at least 5 ms earlier in 19 Rust
+and 12 WPF cases. The last two rows show substantial delay after the
+window had disappeared. The first leaves the cause unresolved.
+These observations cannot identify the exact hide time or determine
+what happened in the two earlier uninstrumented trials.
+
+All eleven comparisons were within this diagnostic run's limits.
+The [ordinary failures](#windows-performance-at-239ac522) remain open.
+The extra thread can affect scheduling. Keep the original thresholds
+and compare both products again on the selected release revision.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Observer selection | `659629ff86e6241316fa8afbaac34419760b6f712ac118b494df1d4e15f20244` |
+| Native result | `8b0b74f7c03ce5529ca70d51ce481d6bd3b3aec0ced30afba0f8fbb7c819008f` |
+| Verification | `68b1185c13a203a52274cc15a68634396a3c9433f6e3b89849d0987b45b36b56` |
+| Event comparison | `727076a76d0a7326e7617c48c74b463e168f0e690c71828bb67f8cfb19b60c08` |
+
 ## Desktop reuse at 239ac522
 
 The independent review matched the three image hashes on each
