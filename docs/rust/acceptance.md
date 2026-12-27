@@ -27,6 +27,24 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Package checks at 55eead68
+
+All four private package builds passed for 0.2.2930. The table
+distinguishes build evidence from native acceptance.
+
+| Target | Verified package evidence | Native coverage |
+| --- | --- | --- |
+| [Windows x64](candidate-artifacts.md#windows-x64-at-55eead68) | Repeated portable and MSI writes, offline rebuild | [Watcher recovery](#unexpected-windows-watcher-exit-at-55eead68) passed. Twenty other input groups passed media checks only. |
+| [Linux x64](candidate-artifacts.md#linux-x64-at-55eead68) | Two builds, Flatpak imports and both relinks | [Selected GNOME cases](#native-preparation-and-gnome-checks-at-55eead68) and [worker recovery](#linux-worker-recovery-at-55eead68) passed. |
+| [Windows ARM64](candidate-artifacts.md#experimental-windows-arm64-at-55eead68) | Experimental build and readback passed | Optional, not run |
+| [Linux ARM64](candidate-artifacts.md#experimental-linux-arm64-at-55eead68) | Experimental build and two imports passed | Optional, not run |
+
+The [source and package comparison](candidate-artifacts.md#four-package-comparisons-at-55eead68)
+and [offline index](candidate-artifacts.md#offline-index-at-55eead68)
+preserve the open license conclusions. Complete the x64 trials,
+including installation, rollback and performance, against this pair.
+The previous RI-AC07 and RI-AC08 results apply to their original builds.
+
 ## Private build inputs at 55eead68
 
 The private product on `rewrite/rust` is
@@ -51,7 +69,7 @@ The [Windows x64 build](candidate-artifacts.md#windows-x64-at-55eead68)
 passed the package and source kit checks. Seven offline replay tests,
 six Windows input tests and 84 selected desktop observer tests passed.
 The [watcher exit trial](../../tools/rust-qa/windows-local/desktop-connection/README.md#restart-after-an-unexpected-watcher-exit)
-still requires the disconnected x64 guest.
+subsequently [passed on the disconnected x64 guest](#unexpected-windows-watcher-exit-at-55eead68).
 
 The [experimental Windows ARM64 package](candidate-artifacts.md#experimental-windows-arm64-at-55eead68)
 passed the required build and readback. The x64 restart observer

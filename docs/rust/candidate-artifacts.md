@@ -1,9 +1,11 @@
 # Private Rust candidate artifacts
 
 “Private” denotes intended QA use throughout this record.
-For `239ac522`, use the [four local inventories](#four-package-comparisons-at-239ac522),
+For `55eead68`, use the [four local inventories](#four-package-comparisons-at-55eead68)
+and [acceptance matrix](acceptance.md#package-checks-at-55eead68).
+Keep the [previous inventories](#four-package-comparisons-at-239ac522),
 [Windows build inputs](windows-tooling-review.md) and
-[current acceptance matrix](acceptance.md#package-checks-at-239ac522).
+[earlier matrix](acceptance.md#package-checks-at-239ac522) with `239ac522`.
 No hosted transfer of these packages is recorded. Keep the
 [historical access review](candidate-access-e2845a6c.md) for earlier uploads.
 Signed-in readers may be able to download artifacts from public repositories.
@@ -147,6 +149,71 @@ was the `microsoftImports` record.
 | Repeat comparison | `7a4c3f11e8dd08d910388348605ae581dffc37d7fe905c1b0f575c9c03bad275` |
 | Relink report | `57b5bbd7431ec0c5f8f8390b8a7ab74b84dea17e53c6083260c401a835d416fd` |
 | Import comparison | `742d5492d6eea7c863aa52587a75b8ca8ebd67fac3e95467c8588f73518cd11f` |
+
+## Experimental Linux ARM64 at 55eead68
+
+The private build used QEMU user mode 11.1.4 and the original project
+pack. The source and cache checks passed. Both imports identified the
+same aarch64 application and OSTree commit. The independent reader
+verified all sixteen files and the five fonts. This completes the
+experimental ARM64 build requirement. No native ARM64 runtime test
+was performed.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Portable TAR | `cced7eaf5c89b518558de1c60326f4d983d0af12ffe7564e5fbd43f37e9dee97` |
+| Flatpak receipt | `897b362a23cddd208ca21ce16a455be905d529d97e81b2a8051888eb9aa8fcb0` |
+| Flatpak | `df29780c2cc6b4d005a320b5e316bb5a988cd0d80a472175376d60b93be447b0` |
+| OSTree commit | `b774095b437974870f1dfac55a888b2717ee3fa598feddd25ee6d914fe6e6db6` |
+| Strict report | `d9f0549894272f9686636413bd58f312f7488a669acbe66981303a1dc2f2c0fd` |
+| Verification manifest | `010c70e73f6f062507f3f343d231d5ad05e3cc444447c1f151cac985cb0c3bc8` |
+
+## Four package comparisons at 55eead68
+
+The local comparison checked 486 common inputs, 2,016 files and
+2,768 source ranges. A second run reproduced the package and
+source reports. The table counts a shared component once per
+target. The separate source review tracks 269 distinct Cargo
+name and version pairs with open decisions across those targets.
+The [Windows comparison](#windows-notice-comparison-at-55eead68)
+records each original MSI separately.
+
+| Target | Original texts | Cargo packages | SPDX packages | Relationships | Open package conclusions |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Linux x64 | 1,937 | 343 | 457 | 503 | 271 |
+| Linux ARM64 | 1,934 | 342 | 456 | 501 | 270 |
+| Windows x64 | 1,646 | 258 | 309 | 361 | 234 |
+| Windows ARM64 | 1,642 | 257 | 306 | 360 | 231 |
+
+The technical reports preserve open licensing decisions. Their SHA-256
+values are `4ce14b57f7a36312f75d901c21ddfc06c82630bf9ef006598cd53632f4050dd2`
+for the combined comparison and
+`387243af96f523bd7657851face9af645a5c96d90aea69afa5859aa65cd02fb7`
+for the source comparison.
+
+### Offline index at 55eead68
+
+The private index reader checked 160 inputs, 110 native compiler
+files and 148 exported files. All 20 negative controls passed.
+The four inventories contain 7,159 original texts, 1,528 SPDX package
+records and 1,725 relationships. Of those package records, 1,006 still
+have `NOASSERTION` as their license conclusion. The index includes
+the technical MSI reports for this product. It grants no distribution
+approval.
+
+The first local preflight stopped before writing the index. The
+private runner then required 9 GiB of available host memory instead
+of 10 GiB. VM reserves and performance thresholds were unchanged.
+The reader reproduced all four expected digests. The separate Linux
+x64 archive passed its initial archive and extraction checks.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Export manifest | `e019bdae103168318b826f932ba63c197fcae21658a78a0a3a2ce391c220dc84` |
+| Package index | `a674acd2fcdd9fa659f945430daf5abfc237e82df64d0c7bbd1e6b91350e01ee` |
+| Source index | `7435b539149d833d7177e4e5f7afcdc729cf2b042f3c3b5f75a2fb920adbbc70` |
+| Windows inputs | `3c94fe2c4d844aecef7ebcaf019b83515572fca5cb32ea36ca19bbba62486738` |
+| Linux x64 source TAR | `6c9d07f0cc5e052feee6a799066a834e27e3a8d2a12c79e5f988456a865446f7` |
 
 ## Linux x64 at 239ac522
 

@@ -1,5 +1,16 @@
 # Project Status
 
+## Four packages at 55eead68
+
+All four [package builds](rust/acceptance.md#package-checks-at-55eead68)
+passed at 0.2.2930, including [experimental Linux ARM64](rust/candidate-artifacts.md#experimental-linux-arm64-at-55eead68).
+The [offline index](rust/candidate-artifacts.md#offline-index-at-55eead68)
+passed verification. Complete the Linux x64 rebuild from the standalone
+archive, the remaining native x64 checks and the independent reviews.
+Windows performance, ambiguous Unicode imports, license conclusions and
+the two [Linux proxy findings](rust/acceptance.md#linux-digest-proxy-findings)
+remain open.
+
 ## Private build inputs at 55eead68
 
 The [next package checks](rust/acceptance.md#private-build-inputs-at-55eead68)
@@ -18,21 +29,19 @@ twenty Windows input groups. The latter cover media preparation only.
 The separate [Windows watcher test](rust/acceptance.md#unexpected-windows-watcher-exit-at-55eead68)
 passed on the offline VM. The same editor showed the failure and
 restarted watching. Both uploads were recorded exactly once.
-Complete the experimental Linux ARM64 build, native x64 trials and
-remaining acceptance checks below.
 
 ## Desktop changes after 239ac522
 
 The [desktop queue review](rust/acceptance.md#desktop-queue-review-after-239ac522)
 found an early editor exit on window failure and lost desktop commands
 under load. Local Linux tests passed after correction. The four private
-packages below predate these changes. Build a matching set and repeat
+packages below predate these changes. Use the new set above for
 native x64 acceptance before selecting a candidate. The Unicode import
 decision, Windows performance and release checks below remain open.
 
 ## Four packages at 239ac522
 
-The [current acceptance matrix](rust/acceptance.md#package-checks-at-239ac522)
+The [previous acceptance matrix](rust/acceptance.md#package-checks-at-239ac522)
 covers both x64 packages and both experimental ARM64 builds. All four
 use the same product commit, first-parent count 2862. The Windows
 packages use LLVM-MinGW and the Linux Rust MSI and CAB writer.
