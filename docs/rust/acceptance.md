@@ -35,7 +35,7 @@ distinguishes build evidence from native acceptance.
 | Target | Verified package evidence | Native coverage |
 | --- | --- | --- |
 | [Windows x64](candidate-artifacts.md#windows-x64-at-55eead68) | Repeated portable and MSI writes, offline rebuild | [MSI maintenance](#windows-msi-at-55eead68) and [watcher recovery](#unexpected-windows-watcher-exit-at-55eead68) passed. Keep the separate twenty media checks distinct. |
-| [Linux x64](candidate-artifacts.md#linux-x64-at-55eead68) | Two builds, Flatpak imports, standalone rebuild and both relinks | [Selected GNOME cases](#native-preparation-and-gnome-checks-at-55eead68), [signed snapshots](#linux-profile-imports-at-55eead68) and [worker recovery](#linux-worker-recovery-at-55eead68) passed. |
+| [Linux x64](candidate-artifacts.md#linux-x64-at-55eead68) | Two builds, Flatpak imports, standalone rebuild and both relinks | [119 GNOME cases](#gnome-desktop-at-55eead68), [Fedora menu](#gnome-menu-at-55eead68), [signed snapshots](#linux-profile-imports-at-55eead68) and [worker recovery](#linux-worker-recovery-at-55eead68) passed. |
 | [Windows ARM64](candidate-artifacts.md#experimental-windows-arm64-at-55eead68) | Experimental build and readback passed | Optional, not run |
 | [Linux ARM64](candidate-artifacts.md#experimental-linux-arm64-at-55eead68) | Experimental build and two imports passed | Optional, not run |
 
@@ -256,9 +256,15 @@ Keep that failure and the following checks separate.
   control in that process, clicked once and required both confirmations
   of the change. Four unit tests and the separate retry passed.
 
-Two reads confirmed the same 100 distinct cases against the 119
-historical names. The remaining eight installed, eight service and
-three signed cases have their own queue.
+Two reads confirmed the same 100 distinct cases. A separate queue
+verified eight installed cases, eight service cases and three signed
+cases. These included a repeated warning, interrupted transfers in
+both modes, a fresh Shell menu, a retired portal grant and direct
+and installed handovers. The service trials used eight separate
+Compose projects. Both the queue and its reader returned zero.
+Two final reads matched the complete set of 119 historical names
+without omissions or duplicates. The live grid and ordinary update
+trials are separate.
 
 | Private result | SHA-256 |
 | --- | --- |
@@ -267,6 +273,32 @@ three signed cases have their own queue.
 | Four watch cases | `3f46b5d6330ab6a9249994fcf82b1df3a5f06184778da1c16ff2f03189069dde` |
 | Alias retry | `448909402486e3d18a3c7c8cb4ea823ba43d2383655bf24c4fc1a200cfed9807` |
 | First 100 cases | `be5530a589f481fa56efeeec064435088040c4ac0d61568806d3c6545a413d26` |
+| Remaining 19 cases | `2b7400aefd6b27d3546b2cc3c98a34e740b392b260a7fa166ce7da1aab7f2045` |
+| All 119 cases | `4cdc132b3a6c698cc1d9823b19f053e509b97eaa5b5763ac86af0412d5c07720` |
+
+### Ordinary Flatpak update at 55eead68
+
+The [ordinary update trial](../../tools/rust-qa/prototype/shipping-handover/README.md#update-the-installed-rust-profile-a-second-time)
+ran separately from the 119 cases. The unconfirmed update from
+`e2845a6c` to `55eead68` refused the scan. Signed rollback returned
+to the predecessor commit and trust policy. The restored installation
+had a new inode. The reader checked its new file identity against the
+witness record. Both originals were unchanged with zero uploads,
+downloads, failures or pending work at that point. The confirmed
+update and return to 3.0.4 preserved four mappings over six desktop
+sessions. The reader also rejected nine altered historical controls.
+
+The private harness used the bounded handover settings of more than
+8 GiB available at start and at least 5.55 GiB throughout, replacing
+the earlier 10.5 GiB start check. The service had a 2 GiB limit and
+no swap. Its measured peak was 1,353,015,296 bytes. The 130 samples
+recorded a host minimum of 8,789,434,368 bytes available.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Installed trial | `0aa656b6bb6698d95465864b177a42092add900b1fbeab988d80811ecdf92604` |
+| Verification | `975fafcaf2591ccf11832df125276a56ef2f906fe5fd4bcd4b79af83e4f2a445` |
+| Resources | `6ff35be16d79cfc28e8e5a9c29977309e633441714b65900ac8b968d03d0bdbc` |
 
 ### Desktop reuse at 55eead68
 

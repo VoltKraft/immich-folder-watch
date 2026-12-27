@@ -25,9 +25,11 @@ timed out after the export watch returned error 28. The separate
 Fedora guest passed live refresh, activation, repair and removal
 in the same Shell process with one transfer and a retained profile.
 The [GNOME review](rust/acceptance.md#gnome-desktop-at-55eead68)
-confirmed 100 distinct cases, including four offline rechecks
-and one alias retry. The eight installed cases also passed.
-Finish the eight service and three signed cases in the separate queue.
+confirmed all 119 cases, including four offline rechecks and one
+alias retry. The first container group failure remains recorded.
+The [ordinary Flatpak update](rust/acceptance.md#ordinary-flatpak-update-at-55eead68)
+also passed. The rollback preserved both originals. Four mappings
+survived the confirmed update and return to 3.0.4.
 The [desktop reuse review](rust/acceptance.md#desktop-reuse-at-55eead68)
 matched all six programs and 35 shared and Notebook inputs.
 Run Job Notebook alongside the product on Windows x64.
