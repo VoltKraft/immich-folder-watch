@@ -283,10 +283,14 @@ fn close_editor_window(
     ctx: &egui::Context,
     lifecycle: &mut DesktopLifecycle,
     recreate: bool,
+    tray_available: bool,
 ) -> Option<HostCommand> {
     if lifecycle.shutdown() != Shutdown::Running {
         return None;
     }
+    // The host can disappear while the command queue is full. Recheck
+    // its actual registration before taking away the taskbar entry.
+    lifecycle.tray_result(tray_available);
     if !recreate && lifecycle.tray() != TrayAvailability::Available {
         // A taskbar restore has no matching Open command. Keep the retained
         // editor logically visible so logs and Settings resume on restore.
@@ -304,7 +308,7 @@ fn taskbar_restore_needs_no_activation_after_a_trayless_close() {
     let (control, _commands) = Control::channel();
     let (mut lifecycle, _) = initial_window(false, false, &control);
     let close = ctx.run_logic(&RawInput::default(), |ctx| {
-        assert_eq!(close_editor_window(ctx, &mut lifecycle, false), None);
+        assert_eq!(close_editor_window(ctx, &mut lifecycle, false, false), None);
     });
     assert_eq!(
         close.viewport_commands[&ViewportId::ROOT],
@@ -314,10 +318,40 @@ fn taskbar_restore_needs_no_activation_after_a_trayless_close() {
     assert_eq!(lifecycle.tray_result(true), None);
     assert_eq!(lifecycle.window_intent(), WindowIntent::Visible);
     assert_eq!(
-        close_editor_window(&ctx, &mut lifecycle, false),
+        close_editor_window(&ctx, &mut lifecycle, false, true),
         Some(HostCommand::Hide)
     );
     assert_eq!(lifecycle.window_intent(), WindowIntent::HiddenByUser);
+}
+
+#[test]
+fn a_lost_tray_update_cannot_hide_a_retained_editor_off_the_taskbar() {
+    use egui::{Context, RawInput, ViewportCommand as Window, ViewportId};
+
+    let (control, commands) = Control::channel();
+    let (mut lifecycle, _) = initial_window(false, true, &control);
+    for _ in 0..Control::CAPACITY {
+        control.send(Command::Open).unwrap();
+    }
+    assert!(matches!(
+        control.send(Command::TrayStatusChanged),
+        Err(std::sync::mpsc::TrySendError::Full(_))
+    ));
+    assert_eq!(commands.try_iter().count(), Control::CAPACITY);
+    let ctx = Context::default();
+    let result = ctx.run_logic(&RawInput::default(), |ctx| {
+        assert_eq!(close_editor_window(ctx, &mut lifecycle, false, false), None);
+    });
+    assert_eq!(
+        result.viewport_commands[&ViewportId::ROOT],
+        [Window::Minimized(true)]
+    );
+    assert_eq!(lifecycle.tray(), TrayAvailability::Unavailable);
+    assert_eq!(lifecycle.window_intent(), WindowIntent::Visible);
+    assert_eq!(
+        close_editor_window(&ctx, &mut lifecycle, false, true),
+        Some(HostCommand::Hide)
+    );
 }
 
 #[test]
@@ -362,7 +396,7 @@ fn logic_only_close_keeps_the_editor_alive_until_hide_or_quit_is_authorized() {
         let close = ctx.run_logic(&input, |ctx| {
             assert!(intercept_native_close(ctx, false, lifecycle.shutdown()));
             assert_eq!(
-                close_editor_window(ctx, &mut lifecycle, true),
+                close_editor_window(ctx, &mut lifecycle, true, false),
                 Some(HostCommand::Hide)
             );
         });
@@ -376,7 +410,7 @@ fn logic_only_close_keeps_the_editor_alive_until_hide_or_quit_is_authorized() {
         assert_eq!(lifecycle.request_quit(), Some(HostCommand::StopBackground));
         let draining = ctx.run_logic(&input, |ctx| {
             assert!(intercept_native_close(ctx, false, lifecycle.shutdown()));
-            assert_eq!(close_editor_window(ctx, &mut lifecycle, false), None);
+            assert_eq!(close_editor_window(ctx, &mut lifecycle, false, false), None);
         });
         assert_eq!(draining.viewport_commands[&root], [Window::CancelClose]);
         assert_eq!(
@@ -1700,7 +1734,13 @@ impl App {
             // The caller hides the HWND immediately. A deferred Visible(false)
             // would also wake the renderer after that hide.
             self.leave_editor();
-            if close_editor_window(ctx, &mut self.lifecycle, false) == Some(HostCommand::Hide) {
+            if close_editor_window(
+                ctx,
+                &mut self.lifecycle,
+                false,
+                self.desktop.primary.tray_available(),
+            ) == Some(HostCommand::Hide)
+            {
                 self.desktop.control.set_hidden(true);
                 return true;
             }
@@ -1734,6 +1774,23 @@ impl App {
         self.graphics_notice = true;
         self.add_log("Graphics device lost".into());
         !self.suspended
+    }
+
+    /// There is no window left to confirm Quit or service a pending restart.
+    /// Keep the profile reservation and drain the bounded worker channels
+    /// before the caller returns the original window error.
+    pub(crate) fn drain_after_window_failure(&mut self, ctx: &egui::Context) {
+        self.suspended = true;
+        self.after_watch = None;
+        let command = self.lifecycle.request_quit();
+        self.host(ctx, command);
+        while self.lifecycle.shutdown() != Shutdown::Finished {
+            self.receive(ctx);
+            if self.lifecycle.shutdown() != Shutdown::Finished {
+                // A disconnected controller may have exited without a wake.
+                std::thread::park_timeout(Duration::from_millis(100));
+            }
+        }
     }
 
     pub(crate) fn wait_hidden(&mut self, ctx: &egui::Context) -> bool {
@@ -1840,7 +1897,12 @@ impl App {
                 if self.lifecycle.shutdown() == Shutdown::Running {
                     self.leave_editor();
                 }
-                close_editor_window(ctx, &mut self.lifecycle, self.recreate_on_hide)
+                close_editor_window(
+                    ctx,
+                    &mut self.lifecycle,
+                    self.recreate_on_hide,
+                    self.desktop.primary.tray_available(),
+                )
             }
             Command::Quit if self.dirty => {
                 self.key_display = KeyDisplay::Hidden;

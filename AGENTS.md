@@ -340,6 +340,8 @@ when the replacement device returns different function addresses.
 Keep the original observer results and check the matching one- or two-loss build.
 Check [first device creation](tools/rust-qa/prototype/gnome_first_device.md)
 with one refused request and with both requests refused.
+For terminal window errors, [hold both startup workers](tools/rust-qa/prototype/gnome_first_device.md#startup-exit-without-a-display)
+and verify child completion in both orders on Linux.
 Check the draft, keyboard focus, new surface, original watcher and Quit.
 Repeat with `--outage`, `--second-loss` and both [confirmed import](tools/rust-qa/prototype/gnome_graphics_import.py)
 outcomes. Verify the original owner while waiting and one import on completion.

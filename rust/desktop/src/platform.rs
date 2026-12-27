@@ -61,8 +61,10 @@ pub(crate) trait EditorWake: Send + Sync {
 }
 
 impl Control {
+    pub(crate) const CAPACITY: usize = 32;
+
     pub(crate) fn channel() -> (Self, Receiver<Command>) {
-        let (send, commands) = mpsc::sync_channel(32);
+        let (send, commands) = mpsc::sync_channel(Self::CAPACITY);
         (
             Self {
                 send,
@@ -124,6 +126,22 @@ impl Control {
         self.wake_editor(result.is_ok() && command.opens_editor());
         result
     }
+
+    // The single notification listener awaits each accepted click before
+    // taking another. Only the full-queue path needs a blocking sender.
+    // Keep both the desktop thread and the D-Bus executor free to drain.
+    #[cfg(target_os = "linux")]
+    pub(crate) async fn notification_action(&self, command: Command) {
+        if let Err(TrySendError::Full(command)) = self.send(command) {
+            let sender = self.send.clone();
+            if blocking::unblock(move || sender.send(command))
+                .await
+                .is_ok()
+            {
+                self.notify();
+            }
+        }
+    }
 }
 #[cfg(target_os = "linux")]
 use crate::platform_linux as native;
@@ -154,6 +172,48 @@ impl Desktop {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_notification_click_waits_behind_queued_commands_and_wakes_the_editor() {
+        use futures_lite::future;
+
+        for action in [Command::OpenConnection, Command::OpenOverview] {
+            let (control, commands) = Control::channel();
+            let surface = Arc::new(Surface::default());
+            control.attach(surface.clone());
+            for _ in 0..Control::CAPACITY {
+                control.send(Command::Open).unwrap();
+            }
+            future::block_on(async {
+                let mut click = std::pin::pin!(control.notification_action(action));
+                assert!(future::poll_once(&mut click).await.is_none());
+                assert_eq!(commands.try_recv(), Ok(Command::Open));
+                click.await;
+            });
+            let mut expected = vec![Command::Open; Control::CAPACITY - 1];
+            expected.push(action);
+            assert_eq!(commands.try_iter().collect::<Vec<_>>(), expected);
+            assert!(surface.0.lock().unwrap().ends_with(&[false, false]));
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_waiting_notification_is_released_when_the_editor_exits() {
+        use futures_lite::future;
+
+        let (control, commands) = Control::channel();
+        for _ in 0..Control::CAPACITY {
+            control.send(Command::Open).unwrap();
+        }
+        future::block_on(async {
+            let mut click = std::pin::pin!(control.notification_action(Command::OpenOverview));
+            assert!(future::poll_once(&mut click).await.is_none());
+            drop(commands);
+            click.await;
+        });
+    }
 
     #[derive(Default)]
     struct Surface(Mutex<Vec<bool>>);

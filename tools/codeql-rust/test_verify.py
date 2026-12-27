@@ -50,6 +50,7 @@ LINUX_ONLY = {
     "rust/desktop/src/platform_linux/menu.rs",
     "rust/desktop/src/platform_linux/notices.rs",
     "rust/desktop/src/platform_linux/notices/portal.rs",
+    "rust/desktop/src/platform_linux/status.rs",
     "rust/desktop/src/session_monitor.rs",
     "rust/desktop-tray/src/linux.rs",
     "rust/desktop-tray/src/linux/menu.rs",

@@ -55,3 +55,21 @@ on the same watcher and a normal Quit with the edit discarded. The
 original configuration digest must match after exit. The test checks
 one software retry. It cannot establish a switch from a physical GPU,
 Windows DX12 recovery or the behavior of a permanently unavailable ICD.
+
+## Startup exit without a display
+
+On Linux run the [startup exit observer](desktop_startup_exit.py)
+with the editor path as its only argument.
+
+```sh
+python3 -IB tools/rust-qa/prototype/desktop_startup_exit.py "$replacement/immich-folder-watch"
+```
+
+The observer copies the editor to a temporary directory with a synthetic
+worker. The private D-Bus session has no display. Release Describe first
+and then Updates, then repeat in reverse order. The observer waits
+for the first child to exit using a Linux process descriptor before
+releasing the second. Both children must retain
+the editor as their parent through release. The editor must report its
+original event loop error and exit 1. This checks terminal shutdown
+separately from Vulkan recovery with the packaged worker.

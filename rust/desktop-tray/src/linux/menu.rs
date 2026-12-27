@@ -159,17 +159,8 @@ impl Menu {
     ) -> zbus::Result<()>;
 }
 
-/// Notify connected hosts after the application changes its labels.
-pub fn layout_changed(bus: &zbus::Connection, revision: u32) {
-    let conn = bus.clone();
-    bus.executor()
-        .spawn(
-            async move {
-                if let Ok(emitter) = SignalEmitter::new(&conn, PATH) {
-                    let _ = Menu::layout_updated(&emitter, revision, 0).await;
-                }
-            },
-            "tray language change",
-        )
-        .detach();
+/// Let the caller serialize label changes with its other tray signals.
+pub async fn layout_changed(bus: &zbus::Connection, revision: u32) -> zbus::Result<()> {
+    let emitter = SignalEmitter::new(bus, PATH)?;
+    Menu::layout_updated(&emitter, revision, 0).await
 }

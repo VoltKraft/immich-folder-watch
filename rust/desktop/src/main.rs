@@ -207,7 +207,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let surface_config = options.wgpu_options.surface;
         let state = app.clone();
         #[cfg(windows)]
-        let activation = windows.activation()?;
+        let activation = windows
+            .activation()
+            .inspect_err(|_| app.borrow_mut().drain_after_window_failure(&initial))?;
         #[cfg(windows)]
         let wake = activation.clone();
         let outcome = windows.run_with_close(
@@ -265,7 +267,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 retry = app.borrow_mut().graphics_lost(true, false);
                 continue;
             }
-            Err(error) => return Err(error.into()),
+            Err(error) => {
+                app.borrow_mut().drain_after_window_failure(&initial);
+                return Err(error.into());
+            }
             Ok(graphics::Outcome::Closed) => {}
         }
         retry = false;

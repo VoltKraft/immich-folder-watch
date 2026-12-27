@@ -55,6 +55,7 @@ CFG_SKIPPED = {
         "desktop/src/platform_linux/menu.rs",
         "desktop/src/platform_linux/notices.rs",
         "desktop/src/platform_linux/notices/portal.rs",
+        "desktop/src/platform_linux/status.rs",
         "desktop/src/session_monitor.rs",
         "desktop-tray/src/linux.rs",
         "desktop-tray/src/linux/menu.rs",

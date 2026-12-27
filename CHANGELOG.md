@@ -100,6 +100,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The Rust editor waits for its workers before exiting after a terminal window error. If the tray disappears while commands are queued, closing a retained window keeps it accessible from the taskbar.
+- On Linux the Rust editor preserves notification clicks when its command queue fills. A slow desktop bus or a hidden editor no longer accumulates tray signal tasks or folder label replies.
 - Private Rust Windows installers now register the product only during installation. Advertising an installation no longer includes the unsupported registration step.
 
 - On Windows with software graphics, the Rust editor combines redraws immediately after reopening from the tray. Typing and clicks can still trigger an earlier update.

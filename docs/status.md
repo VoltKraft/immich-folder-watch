@@ -1,5 +1,14 @@
 # Project Status
 
+## Desktop changes after 239ac522
+
+The [desktop queue review](rust/acceptance.md#desktop-queue-review-after-239ac522)
+found an early editor exit on window failure and lost desktop commands
+under load. Local Linux tests passed after correction. The four private
+packages below predate these changes. Build a matching set and repeat
+native x64 acceptance before selecting a candidate. The Unicode import
+decision, Windows performance and release checks below remain open.
+
 ## Four packages at 239ac522
 
 The [current acceptance matrix](rust/acceptance.md#package-checks-at-239ac522)

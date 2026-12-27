@@ -8,7 +8,7 @@ use std::{
     ffi::OsStr,
     os::unix::ffi::OsStrExt,
     path::{Component, Path, PathBuf},
-    sync::mpsc,
+    sync::{Arc, OnceLock},
     time::Duration,
 };
 use zbus::Connection;
@@ -20,47 +20,57 @@ const TIMEOUT: Duration = Duration::from_secs(3);
 #[derive(Default)]
 pub(crate) struct FolderLabels {
     started: bool,
-    labels: HashMap<String, Option<String>>,
-    updates: Option<mpsc::Receiver<(String, Option<String>)>>,
+    // Each distinct grant owns one result slot for the lifetime of this draft.
+    // A hidden editor needs neither a queue of results nor a frame to drain it.
+    labels: HashMap<String, Arc<OnceLock<String>>>,
 }
 
 impl FolderLabels {
     pub(crate) fn update<'a>(&mut self, paths: impl Iterator<Item = &'a str>, control: &Control) {
-        if !self.started {
-            self.started = true;
-            if let Some(runtime) = std::env::var_os("XDG_RUNTIME_DIR") {
-                let mount = PathBuf::from(runtime).join("doc");
-                for path in paths.filter(|p| grant(Path::new(p), &mount).is_some()) {
-                    self.labels.insert(path.to_owned(), None);
-                }
-                if !self.labels.is_empty() {
-                    let paths = self.labels.keys().cloned().collect::<Vec<_>>();
-                    let (send, receive) = mpsc::channel();
-                    self.updates = Some(receive);
-                    let control = control.clone();
-                    std::thread::spawn(move || {
-                        future::block_on(async {
-                            let Some((bus, owner)) = deadline(documents(&mount)).await else {
-                                return;
-                            };
-                            for path in paths {
-                                let text =
-                                    deadline(resolve(&mount, Path::new(&path), &bus, &owner)).await;
-                                // Sending for each item also lets an obsolete draft retire this task.
-                                if send.send((path, text)).is_err() {
-                                    break;
-                                }
-                                control.notify();
-                            }
-                        });
-                    });
-                }
-            }
+        if self.started {
+            return;
         }
-        if let Some(updates) = &self.updates {
-            for (path, label) in updates.try_iter() {
-                self.labels.insert(path, label);
-            }
+        self.started = true;
+        let Some(runtime) = std::env::var_os("XDG_RUNTIME_DIR") else {
+            return;
+        };
+        let mount = PathBuf::from(runtime).join("doc");
+        self.register(paths, &mount);
+        if self.labels.is_empty() {
+            return;
+        }
+        let paths = self
+            .labels
+            .iter()
+            .map(|(path, slot)| (path.clone(), Arc::downgrade(slot)))
+            .collect::<Vec<_>>();
+        let control = control.clone();
+        std::thread::spawn(move || {
+            future::block_on(async {
+                let Some((bus, owner)) = deadline(documents(&mount)).await else {
+                    return;
+                };
+                for (path, slot) in paths {
+                    if slot.strong_count() == 0 {
+                        break;
+                    }
+                    let text = deadline(resolve(&mount, Path::new(&path), &bus, &owner)).await;
+                    let Some(slot) = slot.upgrade() else {
+                        break;
+                    };
+                    if let Some(text) = text
+                        && slot.set(text).is_ok()
+                    {
+                        control.notify();
+                    }
+                }
+            });
+        });
+    }
+
+    fn register<'a>(&mut self, paths: impl Iterator<Item = &'a str>, mount: &Path) {
+        for path in paths.filter(|p| grant(Path::new(p), mount).is_some()) {
+            self.labels.entry(path.to_owned()).or_default();
         }
     }
 
@@ -68,7 +78,7 @@ impl FolderLabels {
     pub(crate) fn display<'a>(&'a self, path: &'a str) -> Option<&'a str> {
         self.labels
             .get(path)
-            .map(|label| label.as_deref().unwrap_or(path))
+            .map(|label| label.get().map_or(path, String::as_str))
     }
 
     /// Format the overview from the current sources, keeping the worker's original diagnostic.
@@ -79,7 +89,7 @@ impl FolderLabels {
     ) -> Cow<'m, str> {
         let mut roots: Vec<_> = paths
             .filter_map(|path| {
-                let display = self.labels.get(path)?.as_deref()?;
+                let display = self.labels.get(path)?.get()?.as_str();
                 let access = path.trim_end_matches(['/', '\\']);
                 (display != path && !access.is_empty())
                     .then(|| (access, display.trim_end_matches(['/', '\\'])))
@@ -238,13 +248,39 @@ mod tests {
     use super::*;
 
     #[test]
+    fn each_draft_owns_one_result_per_grant_even_without_another_frame() {
+        let mount = Path::new("/private/doc");
+        let grant = "/private/doc/id/Photos";
+        let mut labels = FolderLabels::default();
+        labels.register([grant, "/local/Photos", grant].into_iter(), mount);
+        assert_eq!(labels.labels.len(), 1);
+        assert_eq!(labels.display("/local/Photos"), None);
+        let pending = Arc::downgrade(&labels.labels[grant]);
+        let in_flight = pending.upgrade().unwrap();
+        labels = FolderLabels::default();
+        labels.register([grant].into_iter(), mount);
+        in_flight.set("/old/Photos".into()).unwrap();
+        drop(in_flight);
+        assert!(pending.upgrade().is_none());
+        assert_eq!(labels.display(grant), Some(grant));
+        labels.labels[grant].set("/new/Photos".into()).unwrap();
+        assert_eq!(labels.display(grant), Some("/new/Photos"));
+    }
+
+    #[test]
     fn sync_error_uses_complete_current_roots_and_never_rescans_host_text() {
         let parent = "/private/doc/id/Pictures";
         let nested = "/private/doc/id/Pictures/旅行";
         let labels = FolderLabels {
             labels: HashMap::from([
-                (parent.into(), Some("/mnt/Photos".into())),
-                (nested.into(), Some("/private/doc/id/Pictures/Host".into())),
+                (
+                    parent.into(),
+                    Arc::new(OnceLock::from("/mnt/Photos".to_owned())),
+                ),
+                (
+                    nested.into(),
+                    Arc::new(OnceLock::from("/private/doc/id/Pictures/Host".to_owned())),
+                ),
             ]),
             ..Default::default()
         };
@@ -270,9 +306,11 @@ mod tests {
         let grant = "/private/doc/id/";
         let error = "path='/private/doc/id' or\u{00a0}/private/doc/id/photo.jpg";
         let mut labels = FolderLabels::default();
-        labels.labels.insert(grant.into(), None);
+        labels.labels.insert(grant.into(), Arc::default());
+        assert_eq!(labels.display(grant), Some(grant));
         assert_eq!(labels.sync_error(error, [grant].into_iter()), error);
-        labels.labels.insert(grant.into(), Some("/".into()));
+        labels.labels[grant].set("/".into()).unwrap();
+        assert_eq!(labels.display(grant), Some("/"));
         assert_eq!(
             labels.sync_error(error, [grant].into_iter()),
             "path='/' or\u{00a0}/photo.jpg"

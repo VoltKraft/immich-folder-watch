@@ -27,6 +27,46 @@ NTFS. The [desktop results](local-38ed921d.md#linux-worker-and-desktop)
 include GNOME accessibility and graphics recovery. Installed resource
 measurements, native guest trials and the release matrix remain open.
 
+## Desktop queue review after 239ac522
+
+RI-AC05 remains open. The local Linux editor now waits for the ordinary
+shutdown to finish on a terminal window error. It cancels deferred
+restart and processes worker events without accepting new UI commands.
+The [startup exit check](../../tools/rust-qa/prototype/gnome_first_device.md#startup-exit-without-a-display)
+reproduced an early exit before the correction. With the correction,
+holding either Describe or Updates until the other completed kept
+the editor alive. Both test children retained their original parent.
+The observer used a Linux process descriptor to confirm the first exit.
+Both runs reported the window initialization error and exit 1.
+These were local debug builds with synthetic workers on a private
+bus. They do not establish device recovery or Windows behavior.
+
+The 32-command queue now makes the Linux notification listener wait
+for space on an accepted click. Closing a retained window rechecks
+tray registration. The Linux tray has one sender with one pending
+tooltip flag and the latest menu revision. Each distinct portal
+folder in a draft has one result slot. Tests covered a full queue,
+receiver exit, taskbar restore, 10,000 tray revisions including a
+separate wrap check, and discarding a draft before another frame.
+
+Linux x64 passed 147 desktop tests and eight Job Notebook tests, plus
+the private D-Bus and mount namespace tests separately. The sandbox
+could not bind the private bus. The private rerun passed despite an
+inotify warning for the system service directory. Both lifecycle tests,
+42 recovery tests, 65 storage worker tests, formatting and Clippy
+passed. The isolated tray crate used 96 entries matching the
+desktop lock and has no standalone tests. The consumer graph matched
+the reviewed features on all four targets. The coverage reader test
+passed with the new Linux-only source. All 43 workflow guard tests
+and eight graphics observer tests passed. Frozen Cargo checks covered
+the editor and test sources for both Windows GNU LLVM targets on
+Linux. Hosted analysis, packaging and native execution are still due.
+
+Repeat GNOME and Plasma tray interaction, Job Notebook, Windows
+worker failure and restart in the same editor, graphics and shutdown
+tests on the replacement builds. The package results below apply to
+the earlier product only.
+
 ## Package checks at 239ac522
 
 The private product is `239ac522b75e520faef213caf4c8eb60f67006d4`

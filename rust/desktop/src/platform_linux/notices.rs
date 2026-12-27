@@ -167,7 +167,7 @@ async fn observe(
                                 .await
                                 .is_ok_and(|owner| owner == *sender)
                         {
-                            let _ = control.send(command);
+                            control.notification_action(command).await;
                         }
                     }
                     _ => {}

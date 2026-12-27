@@ -18,6 +18,7 @@ use zbus::{
 pub(crate) mod appearance;
 mod menu;
 mod notices;
+mod status;
 const APP_PATH: &str = "/io/github/voltkraft/ImmichFolderWatch/Prototype";
 const INTERFACE: &str = "org.freedesktop.Application";
 const FLATPAK_ID: &str = "io.github.voltkraft.immich-folder-watch";
@@ -165,6 +166,7 @@ pub(crate) struct Primary {
     _appearance_monitor: Option<appearance::Monitor>,
     watcher: Watcher,
     notices: notices::Notices,
+    status: status::Status,
     _connection: Connection,
 }
 impl Primary {
@@ -175,18 +177,7 @@ impl Primary {
         }
         *tooltip = text;
         drop(tooltip);
-        let bus = self._connection.clone();
-        self._connection
-            .executor()
-            .spawn(
-                async move {
-                    if let Ok(emitter) = SignalEmitter::new(&bus, ITEM_PATH) {
-                        let _ = Item::new_tool_tip(&emitter).await;
-                    }
-                },
-                "tray tooltip change",
-            )
-            .detach();
+        self.status.tooltip_changed();
     }
     pub(crate) fn notify(&self, notice: crate::notifications::Notice, german: bool) {
         self.notices.send(notice, german);
@@ -205,7 +196,9 @@ impl Primary {
         if state.1 != german {
             state.0 = state.0.wrapping_add(1);
             state.1 = german;
-            dbusmenu::layout_changed(&self._connection, state.0);
+            let revision = state.0;
+            drop(state);
+            self.status.layout_changed(revision);
         }
     }
     pub(crate) fn tray_available(&self) -> bool {
@@ -306,6 +299,7 @@ async fn election(
         _appearance_monitor: appearance_monitor,
         watcher,
         notices,
+        status: status::Status::start(&connection),
         _connection: connection,
     }))
 }
