@@ -241,8 +241,16 @@ python3 -IB "$qa/run.py" --fedora-cloud --medium "$medium" --media-sha256 "$medi
 
 ### Private x64 packages
 
-For `239ac522` use the command below. Compare all 15 drivers with that
-revision. The live host input record has SHA-256
+For `55eead68` use the command below. Compare all 15 guest drivers
+with that revision. The host trial used observer `f4729067`.
+The change to `gnome_desktop.py` is separate from the menu helpers.
+The host input record has SHA-256
+`38ff8700d94a658a57d88940c9cdeeb866b5436e68415d14a4dabbde7aaf9244`.
+The host could not register its export watch. Keep the failed live
+refresh separate from the independent trial in the Fedora guest.
+
+For `239ac522` use that revision and its own 15 drivers.
+The live host input record has SHA-256
 `ad0e1ba100b2184bbf78953d86345ccfd6ddadd39d0fac10fad0b82fba03ebf5`.
 The first host trial registered its watch but timed out after uninstall.
 Keep that result separate from the guest and any later host trials.
@@ -310,7 +318,7 @@ number. Keep the same environment and arguments for the separate
 umask 077
 export IFW_MENU_PACKAGE_ROOT="${IFW_MENU_PACKAGE_ROOT:?}"
 qa=tools/rust-qa/prototype/flatpak/menu-guest
-revision=239ac522b75e520faef213caf4c8eb60f67006d4
+revision=55eead6822509b025979cf925052a50540d51928
 medium=media-09
 media_sha256=d7ce72b841b99d1ded35d637d93f712e226b29144499de0b8cea6a964796e0cc
 python3 -IB "$qa/run.py" --fedora-cloud --medium "$medium" --media-sha256 "$media_sha256" \

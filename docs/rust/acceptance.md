@@ -201,6 +201,25 @@ local D-Bus session the editor waited for both commands, with either
 one finishing first, then reported the window failure and exited with
 status 1. This covers the failure path only.
 
+### GNOME menu at 55eead68
+
+The private host trial using observer `f4729067` returned status 1.
+The export watch reported error 28 and GNOME timed out waiting for
+the installed icon. The wrapper verified the record of this failure.
+Live refresh remains unverified on this host. The independent desktop
+groups omit this live grid check.
+
+The [Fedora guest selector](../../tools/rust-qa/prototype/flatpak/menu-guest/README.md#private-x64-packages)
+matched the host inputs to the original x64 Flatpak receipt and
+the fifteen guest sources to the product. All 32 offline tests
+passed on the host. A sandboxed run had denied a local socket write.
+The guest requires separate media verification and execution.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Host inputs | `38ff8700d94a658a57d88940c9cdeeb866b5436e68415d14a4dabbde7aaf9244` |
+| Host failure review | `4baafb3976e3c45cc7d537d5fd8f9624434ab4fb8bce9da4efc68ca56d137cd2` |
+
 ### Native preparation and GNOME checks at 55eead68
 
 Observer `f4729067` verified sixteen selected GNOME cases from the
