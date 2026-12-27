@@ -35,7 +35,7 @@ distinguishes build evidence from native acceptance.
 | Target | Verified package evidence | Native coverage |
 | --- | --- | --- |
 | [Windows x64](candidate-artifacts.md#windows-x64-at-55eead68) | Repeated portable and MSI writes, offline rebuild | [Watcher recovery](#unexpected-windows-watcher-exit-at-55eead68) passed. Twenty other input groups passed media checks only. |
-| [Linux x64](candidate-artifacts.md#linux-x64-at-55eead68) | Two builds, Flatpak imports and both relinks | [Selected GNOME cases](#native-preparation-and-gnome-checks-at-55eead68) and [worker recovery](#linux-worker-recovery-at-55eead68) passed. |
+| [Linux x64](candidate-artifacts.md#linux-x64-at-55eead68) | Two builds, Flatpak imports, standalone rebuild and both relinks | [Selected GNOME cases](#native-preparation-and-gnome-checks-at-55eead68), [signed snapshots](#linux-profile-imports-at-55eead68) and [worker recovery](#linux-worker-recovery-at-55eead68) passed. |
 | [Windows ARM64](candidate-artifacts.md#experimental-windows-arm64-at-55eead68) | Experimental build and readback passed | Optional, not run |
 | [Linux ARM64](candidate-artifacts.md#experimental-linux-arm64-at-55eead68) | Experimental build and two imports passed | Optional, not run |
 
@@ -148,6 +148,32 @@ The host verified both guest receipts and removed the temporary disk.
 | --- | --- |
 | Installation report | `b220ce2cc562ebdbb3c5398ac7c952a0fd84c73f6562bdea7ecd56656ac7770f` |
 | Native COM1 report | `de683185ebf39db49a6ff422f86039d58a837b09a45664150ec9d2c8dd938b01` |
+
+### Linux profile imports at 55eead68
+
+Observer `089cf846` checked the [signed x64 snapshots](../../tools/rust-qa/prototype/shipping-handover/README.md#import-the-archived-signed-worker-profiles)
+with the extracted worker in an isolated Linux namespace. Two selection
+tests covered eight inputs. Default, custom and manual import each
+passed five snapshots and refused a live database missing its shared
+memory index. The report matched the earlier run after replacing
+only the worker digest.
+
+The separate successor trial covered an in-place donor edit and a
+replaced directory. Both paths remained reserved during interruption.
+The worker refused failed retirement, registry and destination flushes.
+An independent settings save and sibling startup succeeded.
+The WAL fixture invalidated the stale offer. After fresh confirmation
+the four tables contained four sync entries, two account records,
+one timestamp repair and two owned albums with matching row IDs.
+The first Rust copy and the donor family remained unchanged. Selection
+identifiers and the WAL digest belong to each run. These trials do
+not resolve [ambiguous Unicode filters](#unicode-migration-at-239ac522).
+
+| Private result | SHA-256 |
+| --- | --- |
+| Archived imports | `22549405c31c4887fad640ceff96009eda1e026faffae7f986cb273b54583a05` |
+| Successor imports | `67b3617e4bc214517000c48697045c37e85aaf266fc40ab8eba7d5421a520791` |
+| Successor WAL | `484eaf108a9fa4538afb7a303bd03e50456de1ac8da2e583bc1f855d3d446574` |
 
 ### Linux worker recovery at 55eead68
 

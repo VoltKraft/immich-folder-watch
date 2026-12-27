@@ -5,8 +5,11 @@
 All four [package builds](rust/acceptance.md#package-checks-at-55eead68)
 passed at 0.2.2930, including [experimental Linux ARM64](rust/candidate-artifacts.md#experimental-linux-arm64-at-55eead68).
 The [offline index](rust/candidate-artifacts.md#offline-index-at-55eead68)
-passed verification. Complete the Linux x64 rebuild from the standalone
-archive, the remaining native x64 checks and the independent reviews.
+passed verification. The standalone Linux x64 rebuild reproduced
+both archives. All [15 snapshot imports](rust/acceptance.md#linux-profile-imports-at-55eead68)
+and both successor checks passed. The [four Windows programs](rust/candidate-artifacts.md#windows-program-ranges-at-55eead68)
+retained all 84 reviewed byte ranges, including 62 at new positions.
+Complete the remaining native x64 checks and independent reviews.
 Windows performance, ambiguous Unicode imports, license conclusions and
 the two [Linux proxy findings](rust/acceptance.md#linux-digest-proxy-findings)
 remain open.

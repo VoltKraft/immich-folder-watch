@@ -191,6 +191,33 @@ for the combined comparison and
 `387243af96f523bd7657851face9af645a5c96d90aea69afa5859aa65cd02fb7`
 for the source comparison.
 
+### Windows program ranges at 55eead68
+
+The private comparison used the 0.2.2930 portable files, cabinets,
+four link maps and their input archives. A second run reproduced all
+twelve reports and the summary. All 84 ranges retained the titles,
+lengths and bytes in the [0.2.2862 review](msi-rust-programs-239ac522.md).
+Use the new one-based inclusive offsets for this pair.
+
+| Target and file | Target libraries | With direct Rust code | Ranges moved since 239ac522 |
+| --- | ---: | ---: | ---: |
+| x64 editor | 127 | 74 | 19 of 19 |
+| x64 worker | 128 | 66 | 5 of 23 |
+| Experimental ARM64 editor | 127 | 72 | 19 of 19 |
+| Experimental ARM64 worker | 130 | 64 | 19 of 23 |
+
+The 12 changed x64 and 20 ARM64 ring objects retained all 257 and
+232 non-debug sections respectively. The six SQLite sections in each
+worker moved by 88,368 bytes on x64 and 115,160 bytes on ARM64.
+Neither worker matched a complete table in the 78-table decoder
+comparison. The earlier x64 match at offset 21,938 was absent.
+
+The summary SHA-256 is
+`2ac66bdf3a179d17f31c5127f41fa911130ab28fd10a9d474bb5a95cf32f42be`.
+The manifest SHA-256 is
+`2e8a8d871de8befe1af75471d03bbc8bf734ee2be8bf12163576cdeba476792d`.
+These comparisons leave the 0.2.2930 file conclusions open.
+
 ### Offline index at 55eead68
 
 The private index reader checked 160 inputs, 110 native compiler
@@ -214,6 +241,20 @@ x64 archive passed its initial archive and extraction checks.
 | Source index | `7435b539149d833d7177e4e5f7afcdc729cf2b042f3c3b5f75a2fb920adbbc70` |
 | Windows inputs | `3c94fe2c4d844aecef7ebcaf019b83515572fca5cb32ea36ca19bbba62486738` |
 | Linux x64 source TAR | `6c9d07f0cc5e052feee6a799066a834e27e3a8d2a12c79e5f988456a865446f7` |
+
+The [offline rebuild](../../tools/rust-qa/prototype/offline/rebuild.py)
+started with an empty Cargo target directory. All eight portable
+members matched. Direct byte comparisons of the portable TAR and
+Flatpak against the [original outputs](#linux-x64-at-55eead68) passed.
+The [example edit](../../tools/rust-qa/prototype/offline/relink.py)
+in Plasma's `blur.xml` reached the relinked editor and was absent
+from the original. The report lists 290 compiler units. The worker
+was unchanged. The Job Notebook relink above used a separate checkout.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Standalone rebuild | `861550d77da19aabdf794ef076655a8ff2c382f0eb1e163a8b3b8dae1a249760` |
+| Standalone editor relink | `368a669040f5ff149d4f2b3a02dd2ad624390ae0a3d7316d1f1099b0d0e2c34e` |
 
 ## Linux x64 at 239ac522
 
