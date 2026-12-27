@@ -78,6 +78,32 @@ local D-Bus session the editor waited for both commands, with either
 one finishing first, then reported the window failure and exited with
 status 1. This covers the failure path only.
 
+### Linux worker recovery at 55eead68
+
+The host returned `ENOSPC` while registering the first inotify watch
+before the worker launched. A local container with a separate test UID,
+read-only inputs and loopback only registered both control directories.
+It ran the extracted [Linux x64](candidate-artifacts.md#linux-x64-at-55eead68)
+worker and the original scripts from the product commit.
+
+Both [interrupted backups](../../tools/rust-qa/prototype/worker_wal_close.py)
+remained unpublished. Reads failed until recovery, the account clock
+returned and each retry uploaded once. The [queue](../../tools/rust-qa/prototype/dotnet_export_queue.py)
+refused export after HTTP 503. Recovery received 201 and restart
+preserved the sync time without another transfer. All four
+[date repair edits](../../tools/rust-qa/prototype/interrupted_download_repair.py)
+passed twice. The startup and edit reports matched their earlier
+controls after substituting only the worker digest. The seven distinct
+cases yielded eleven observations, summary SHA-256
+`676df74bec0cb8207bbd1990b393c676d6febb79bffd4aee3d7fa522fe81dcc8`.
+
+All twelve [overlapping batch cases](../../tools/rust-qa/prototype/upload_batch_overlap.py)
+registered two watches under the separate UID. Across both orderings,
+18 originals produced 18 uploads and 18 mappings. Restart preserved
+the mappings and checkpoints without new transfers or failures.
+The report SHA-256 is
+`b5130592512c43f074c0e9e8b8428cc225ddc1649c18b79f23a8bb6a320aa21e`.
+
 ## Desktop queue review after 239ac522
 
 RI-AC05 remains open. The local Linux editor now waits for the ordinary

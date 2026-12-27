@@ -17,6 +17,10 @@ ROOT = Path(__file__).resolve().parents[4]
 PINS = runpy.run_path(str(ROOT / 'tools/tests/linux_replay_pins.py'))
 # Private builds have no Actions run, outer ZIP or service receipt.
 LOCAL_OUTPUTS = {
+    '55eead6822509b025979cf925052a50540d51928': (
+        'cda7e99958a3f368952fcaa8c76f840131a8df6e4d39db553680849ed6e2d02a',
+        '86b15ce8456c415ec9ce179b4798575a55acef9116d062942a43b02a29655ebd',
+        '7b62c54ccea099f4ad49da845bb574e05df45c52cdb4502ed4d5b1e89400b4d9'),
     '239ac522b75e520faef213caf4c8eb60f67006d4': (
         '4568d3db1499fa158cc40fa754a79b794909a539683853a0215f12acd31eeab7',
         '4c0d17fd05ff5f035cebbda1bffbf0889cd31955a4ae0f5516ccb46751562380',

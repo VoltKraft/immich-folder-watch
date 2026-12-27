@@ -8,15 +8,17 @@ readelf. It leaves the checkout and both archives unchanged.
 
 ## Run on Linux
 
-For the [private 239ac522 builds](../../../../docs/rust/candidate-artifacts.md#linux-x64-at-239ac522),
+For the [private 55eead68 builds](../../../../docs/rust/candidate-artifacts.md#linux-x64-at-55eead68),
 point `build` at a directory containing `portable/` and `flatpak/`.
 Use each build directory separately. The verifier checks the three
 local hashes before parsing, rejects critical import diagnostics
-and refuses the Actions route for this revision.
+and refuses the Actions route for either private revision. For
+[239ac522](../../../../docs/rust/candidate-artifacts.md#linux-x64-at-239ac522)
+use its own full commit and build directory.
 
 ```sh
 python3 -IB tools/rust-qa/prototype/flatpak/verify_inventory.py \
-  --revision 239ac522b75e520faef213caf4c8eb60f67006d4 --rebuilt "$build"
+  --revision 55eead6822509b025979cf925052a50540d51928 --rebuilt "$build"
 ```
 
 ### Historical Actions archives

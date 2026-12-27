@@ -50,19 +50,22 @@ class RebuiltTests(unittest.TestCase):
             audit.verify(self.out, self.revision)
 
     def test_local_revision_requires_direct_files_and_strict_import(self):
-        revision = '239ac522b75e520faef213caf4c8eb60f67006d4'
-        self.assertIn(revision, audit.LOCAL_OUTPUTS)
+        revisions = ('239ac522b75e520faef213caf4c8eb60f67006d4', '55eead6822509b025979cf925052a50540d51928')
+        for pair in zip(*(audit.LOCAL_OUTPUTS[r] for r in revisions), strict=True):
+            self.assertNotEqual(*pair)
         self.assertTrue(audit.LOCAL_OUTPUTS.keys().isdisjoint(audit.PINS['OUTPUTS']))
         self.assertTrue(audit.LOCAL_OUTPUTS.keys().isdisjoint(audit.PINS['INPUTS']))
-        with self.assertRaisesRegex(ValueError, 'requires --rebuilt'):
-            audit.verify(self.out, revision)
-        with self.assertRaisesRegex(ValueError, 'independent replay pins'):
-            audit.verify(self.out, revision, rebuilt=True)
         digests = tuple(map(audit.sha, self.payload))
-        self.enterContext(mock.patch.dict(audit.LOCAL_OUTPUTS, {revision: digests}))
-        with mock.patch.object(audit, 'verify_payload') as verify:
-            audit.verify(self.out, revision, rebuilt=True)
-            verify.assert_called_once_with(revision, *self.payload, reject_critical=True)
+        for revision in revisions:
+            with self.subTest(revision=revision):
+                with self.assertRaisesRegex(ValueError, 'requires --rebuilt'):
+                    audit.verify(self.out, revision)
+                with self.assertRaisesRegex(ValueError, 'independent replay pins'):
+                    audit.verify(self.out, revision, rebuilt=True)
+                with mock.patch.dict(audit.LOCAL_OUTPUTS, {revision: digests}), \
+                        mock.patch.object(audit, 'verify_payload') as verify:
+                    audit.verify(self.out, revision, rebuilt=True)
+                    verify.assert_called_once_with(revision, *self.payload, reject_critical=True)
 
     def test_all_three_pins_checked_before_parsing(self):
         with mock.patch.object(audit, 'verify_payload') as verify:

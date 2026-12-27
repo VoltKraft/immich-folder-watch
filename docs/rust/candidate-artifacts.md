@@ -85,6 +85,34 @@ application or installer was executed.
 | Writer | `9b2f9008c98071021b72db2ff70f356839954a54208aaa51112db7c3bbfa3e86` |
 | Database | `d735201e14d670e189cfa063d7e8939d7ae707a215f97e794feb93fada6e8dcb` |
 
+## Linux x64 at 55eead68
+
+The [independent reader](../../tools/rust-qa/prototype/flatpak/inventory.md#run-on-linux)
+imported the first Flatpak into a temporary OSTree repository.
+All 16 files matched the expected contents. The notice check covered
+343 Cargo packages, 457 SPDX packages, 1,937 original notices and five
+fonts. All 16 reader tests passed with the archived controls enabled.
+The first three attempts with a 296 MiB address space limit stopped
+before a complete import. With more memory the product reader and the
+later reader with the three private output pins agreed byte for byte.
+No application was installed during these checks.
+
+The second x64 build reproduced the portable archive, Flatpak and
+receipt. All twelve main comparisons and fifteen review files matched.
+The separate import of the second bundle reproduced the report below.
+The offline source check used all 486 inputs and regenerated the audit
+report with SHA-256
+`6009a17b5825a71f0b88c3fe95da945282bcf5157749f9f510c6fd429b2123ce`.
+The 271 open SPDX records still need review.
+
+| Private result | SHA-256 |
+| --- | --- |
+| Portable TAR | `cda7e99958a3f368952fcaa8c76f840131a8df6e4d39db553680849ed6e2d02a` |
+| Flatpak receipt | `86b15ce8456c415ec9ce179b4798575a55acef9116d062942a43b02a29655ebd` |
+| Flatpak | `7b62c54ccea099f4ad49da845bb574e05df45c52cdb4502ed4d5b1e89400b4d9` |
+| OSTree commit | `07c19bfdd5742ad16f528ab7ac3e83a8997e3cb76aaa2ff3819c83d655152d51` |
+| Independent report | `2f38165c6c00310ab0dec9f1862cb2424fd562729a0421e18faa95908f7d89ab` |
+
 ## Linux x64 at 239ac522
 
 Two private offline builds on December 26 used separate one-commit
