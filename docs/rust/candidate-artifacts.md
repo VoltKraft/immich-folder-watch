@@ -21,6 +21,31 @@ reconstruction on both x64 platforms and access evidence for actual
 transfers. The [earlier reconstruction](recovery-9694c2ee.md) and
 hosted downloads below are historical.
 
+## Windows x64 at 55eead68
+
+The private 0.2.2930 build used the [frozen product](acceptance.md#private-build-inputs-at-55eead68).
+Both portable writes matched, as did the MSI writes. The eleven ZIP
+files and the event message library matched the installed file list
+in the MSI readback. The editor and worker matched the original
+GNU LLVM outputs. Each of the three support files had two Linux links.
+The portable notice ZIP contained 1,649 entries. The separate kit
+check verified all 500 regular files and the 14 modified archives.
+These are build checks. Use the [offline replay](../../tools/rust-qa/prototype/msi/linux/README.md#verify-the-offline-x64-rebuild)
+and [native observer](../../tools/rust-qa/windows-local/desktop-connection/prototype_msi_installed_2930.ps1)
+for the independent comparisons.
+
+| Private input | SHA-256 |
+| --- | --- |
+| Portable ZIP | `1a9085e61a6e612aa52be6d1f48f4cdef9da4b6a8556ad2ea36d47b00f60573f` |
+| Portable receipt | `c3deb5c9073d3a8ec6f85ecfd2812c436dd5bd5e1c563f6805474e732c8f55dd` |
+| Source TAR | `8a95bf88634e57b6c673240d9ff1d8ad66e7e514cbf5349d7c5fb0ed9df69114` |
+| Kit manifest | `c8603ba753637613d717dfaf5e6a825611e481c80da923dc50273eca80e5a0ed` |
+| MSI | `822b32190f066393737042d21202a3510afa72ab3b15262a9cccc8fbbef755c2` |
+| Installer receipt | `d65c9a53a0efcdf01aa96809ecd4a59df6443539d97921b20d4cd6138a18fd3e` |
+| Companion | `0ac0771d35969c193bcf2bec3ee14ecc562e924f377e8fc5d0d8df3cea871136` |
+| Writer | `0d3c31d623338da432b1b54238aab9d9539b03cacad7143435f978e7f9ca80d9` |
+| Database | `14e589576b1123b9556829d5640951a38d7d262c731fa546c826f37a3088132f` |
+
 ## Linux x64 at 239ac522
 
 Two private offline builds on December 26 used separate one-commit

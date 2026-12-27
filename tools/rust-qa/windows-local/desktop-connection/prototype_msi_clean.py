@@ -1,4 +1,4 @@
-"""Opt-in clean 2862 install, downgrade check, repair and removal before the normal UCRT pair."""
+"""Opt-in clean install, downgrade check, repair and removal before a pinned UCRT upgrade."""
 import hashlib
 import json
 import re
@@ -16,8 +16,13 @@ PAIR = {
     'new': ('239ac522b75e520faef213caf4c8eb60f67006d4', '0.2.2862',
             '34c296b611f10e4cd5551d2b04776bc1ab99b871397ab57d5f800da540f0e41a'),
 }
-# The original 2526 LaunchCondition rejects WIX_DOWNGRADE_DETECTED.
+RUST_PAIR = {
+    'old': PAIR['new'],
+    'new': ('55eead6822509b025979cf925052a50540d51928', '0.2.2930',
+            '822b32190f066393737042d21202a3510afa72ab3b15262a9cccc8fbbef755c2'),
+}
 REFUSAL = 'A newer Rust prototype is already installed.'
+RUST_REFUSAL = 'The same or a newer Rust prototype is already installed.'
 STEPS = (('clean-install', '/i', 'new', 0), ('clean-downgrade', '/i', 'old', 1603),
          ('clean-repair', '/fa', 'new', 0), ('clean-uninstall', '/x', 'new', 0))
 WORKER = 'immich-folder-watch-worker.exe'
@@ -25,12 +30,22 @@ WORKER = 'immich-folder-watch-worker.exe'
 
 def require_pair(builds):
     # Both callers first authenticate each MSI and its original build.json with candidate_msi_pair.
-    for key, identity in PAIR.items():
+    selected = RUST_PAIR if builds['old']['revision'] == RUST_PAIR['old'][0] else PAIR
+    for key, identity in selected.items():
         row = builds[key]
         if ((row['revision'], row['version'], row['sha256']) != identity
                 or row['upgradeCode'] != '5cc2816a-e16b-505c-9063-12526abf607f'
                 or row['applicationTarget'] != 'x86_64-pc-windows-gnullvm'):
-            raise ValueError('Expected the original 2526 to 2862 system UCRT pair.')
+            raise ValueError('Expected a pinned clean system UCRT pair.')
+
+
+def downgrade_condition(old):
+    # The predecessor runs its own LaunchCondition during a downgrade.
+    if old['revision'] == RUST_PAIR['old'][0]:
+        return RUST_REFUSAL, 'IFW_NEWER'
+    if old['revision'] == PAIR['old'][0]:
+        return REFUSAL, 'WIX_DOWNGRADE_DETECTED'
+    raise ValueError('Unexpected downgrade installer.')
 
 
 def outputs():
@@ -71,7 +86,8 @@ def run(api, volume, facts, events, resource, runtime):
             raise RuntimeError(f'{stage} returned {status.returncode}.')
         if stage == 'clean-downgrade':
             data = log.read_bytes()
-            assert any(REFUSAL.encode(enc) in data for enc in ('utf-16le', 'ascii'))
+            refusal, _ = downgrade_condition(facts['old'])
+            assert any(refusal.encode(enc) in data for enc in ('utf-16le', 'ascii'))
         after = api['products']()
         active = stage != 'clean-uninstall'
         assert set(after) == ({'new'} if active else set())
@@ -94,7 +110,8 @@ def verify_log(log, stage, build, code, new_code):
     fields = dict(re.findall(r'(?m)^Property\(S\): (\w+) = ([^\r\n]*)\r?$', text))
     assert fields['ProductCode'] == build['productCode'] and fields['ProductVersion'] == build['version']
     if stage == 'clean-downgrade':
-        assert REFUSAL in text and fields['WIX_DOWNGRADE_DETECTED'] == new_code
+        refusal, property_name = downgrade_condition(build)
+        assert refusal in text and fields[property_name] == new_code
     if stage == 'clean-repair':
         assert fields['REINSTALL'] == 'ALL' and fields['REINSTALLMODE'] == 'a'
     if stage == 'clean-uninstall':

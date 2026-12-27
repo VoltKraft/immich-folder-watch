@@ -278,7 +278,8 @@ def exercise(volume, *, update=False):
         detail = {'stage': stage, 'before': products(), 'msiSha256': facts[version]['sha256'], 'actorSid': 'S-1-5-18'}
         if stage == 'install' and clean_digest is not None:
             detail['cleanSha256'] = clean_digest
-        if stage == 'install' and candidate and facts['new']['revision'] == '239ac522b75e520faef213caf4c8eb60f67006d4':
+        if stage == 'install' and candidate and facts['new']['revision'] in (
+                '239ac522b75e520faef213caf4c8eb60f67006d4', '55eead6822509b025979cf925052a50540d51928'):
             detail['advertisement'] = advertising_script(facts['new'])
         if stage in ('repair', 'repair-update'):
             damaged = BIN/'immich-folder-watch-worker.exe'

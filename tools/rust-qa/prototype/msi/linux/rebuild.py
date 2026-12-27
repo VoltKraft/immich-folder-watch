@@ -72,6 +72,16 @@ PRODUCTS = {
         receipt='83648c4ae27e27c8551fc8d6af5a7a55b1cca8d5ab543e449142b04088b15772',
         companion='8f0bb1922b14799bf941fa95f30d33de414ae7f88718197a132a5d60bd358d97',
         installer=installers.RUST_2862),
+    '2930': Product(
+        revision=programs.RUST_2930,
+        tree='8e41ae1ff1ea16717f74ccab73cbed91a27779b2',
+        parent='2af0792066fa7f18e2946ed6884b9c20a639dc40',
+        count=2930,
+        kit='8a95bf88634e57b6c673240d9ff1d8ad66e7e514cbf5349d7c5fb0ed9df69114',
+        manifest='c8603ba753637613d717dfaf5e6a825611e481c80da923dc50273eca80e5a0ed',
+        receipt='c3deb5c9073d3a8ec6f85ecfd2812c436dd5bd5e1c563f6805474e732c8f55dd',
+        companion='0ac0771d35969c193bcf2bec3ee14ecc562e924f377e8fc5d0d8df3cea871136',
+        installer=installers.RUST_2930),
 }
 
 

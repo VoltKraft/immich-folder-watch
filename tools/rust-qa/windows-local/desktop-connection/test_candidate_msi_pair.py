@@ -268,7 +268,7 @@ class CandidateInputs(unittest.TestCase):
                 facts.update(version='0.1.4', revision='170eb55a178f121aa570d42730b572cfc4bf9093')
             else:
                 facts.update(target='x86_64-pc-windows-msvc')
-            if name in ('e2845a6c', '9d5307ff', 'ac066754', '239ac522'):
+            if name in ('e2845a6c', '9d5307ff', 'ac066754', '239ac522', '55eead68'):
                 facts.update(applicationTarget='x86_64-pc-windows-gnullvm')
             return payload, json.dumps(facts).encode()
 
@@ -287,14 +287,14 @@ class CandidateInputs(unittest.TestCase):
                        ('56a25007', '07e3a7ef'), ('07e3a7ef', '0caf8165'), ('0caf8165', 'af03720d'), ('af03720d', 'c77a5a00'),
                        ('c77a5a00', '35097ab0'), ('35097ab0', '6860e960'), ('6860e960', 'e2845a6c')]
         permitted = set(transitions) | {('standalone', new) for _, new in transitions}
-        rust = [('9d5307ff', 'ac066754'), ('ac066754', '239ac522')]
+        rust = [('9d5307ff', 'ac066754'), ('ac066754', '239ac522'), ('239ac522', '55eead68')]
         permitted.update(rust)
-        permitted.update({('standalone', '239ac522'), ('e2845a6c', '239ac522')})
+        permitted.update({('standalone', '239ac522'), ('e2845a6c', '239ac522'), ('standalone', '55eead68')})
         with ExitStack() as stack:
             stack.enter_context(patch.dict(pair.STANDALONE, pins('old', 'standalone')))
             for binding, (old, new) in zip(pair.UPGRADES, transitions, strict=True):
                 stack.enter_context(patch.dict(binding, pins('old', old) | pins('new', new)))
-            for binding, (old, new) in zip((pair.RUST_2858, pair.RUST_2862), rust, strict=True):
+            for binding, (old, new) in zip((pair.RUST_2858, pair.RUST_2862, pair.RUST_2930), rust, strict=True):
                 stack.enter_context(patch.dict(binding, pins('old', old) | pins('new', new)))
             versions = {name for choice in permitted for name in choice}
             for old in versions:
@@ -307,7 +307,7 @@ class CandidateInputs(unittest.TestCase):
                         if (old, new) in permitted:
                             builds = pair.verify_pair(self.root, inputs=inputs)
                             self.assertEqual(builds['new']['revision'], new)
-                            if new == '239ac522':
+                            if new in ('239ac522', '55eead68'):
                                 self.check_corrected_pair(builds, system_ucrt=old != 'standalone')
                         else:
                             with self.assertRaisesRegex(ValueError, r'(old|new)\.msi'):

@@ -1,5 +1,6 @@
 """Portable controls for the distinction between an original product and a replay."""
 import json
+from itertools import pairwise, permutations
 from pathlib import Path
 import tempfile
 import unittest
@@ -26,21 +27,20 @@ class OfflineReplay(unittest.TestCase):
                     check.history(product, self.home, shallow=False)
 
     def test_reject_other_commit_before_reading_any_archive(self):
-        old = check.PRODUCTS['2858']
-        other = check.PRODUCTS['2862']
-        for selected, actual in ((old, other), (other, old)):
+        for selected, actual in permutations(check.PRODUCTS.values(), 2):
             identity = actual.revision + '\n' + actual.tree
             with patch.object(check, 'git', side_effect=['false', identity]), self.assertRaisesRegex(
                     ValueError, 'Different product commit'):
                 check.original(selected, self.home, self.home, self.home)
 
     def test_candidate_pairs_and_source_kits_cannot_be_interchanged(self):
-        first, second = check.PRODUCTS['2858'], check.PRODUCTS['2862']
-        self.assertEqual(second.installer['old.msi'], first.linked['prototype.msi'])
-        self.assertEqual(second.installer['old-build.json'], first.installer['new-build.json'])
-        for field in ('kit', 'manifest', 'receipt', 'companion', 'portable'):
-            self.assertNotEqual(getattr(first, field), getattr(second, field))
-        for product, wrong in ((first, second), (second, first)):
+        products = sorted(check.PRODUCTS.values(), key=lambda p: p.count)
+        for first, second in pairwise(products):
+            self.assertEqual(second.installer['old.msi'], first.linked['prototype.msi'])
+            self.assertEqual(second.installer['old-build.json'], first.installer['new-build.json'])
+        for product, wrong in permutations(products, 2):
+            for field in ('kit', 'manifest', 'receipt', 'companion', 'portable'):
+                self.assertNotEqual(getattr(product, field), getattr(wrong, field))
             with self.assertRaises(ValueError):
                 check.programs.check_package(product.revision, wrong.portable, product.images)
             with self.assertRaises(ValueError):

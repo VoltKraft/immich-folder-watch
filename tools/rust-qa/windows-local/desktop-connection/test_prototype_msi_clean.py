@@ -75,7 +75,8 @@ class CleanInstallation(unittest.TestCase):
         fields = dict(ProductCode=version, ProductVersion=self.builds[version]['version'])
         if version == 'old':
             self.assertTrue(self.reg)
-            fields['WIX_DOWNGRADE_DETECTED'] = 'new'
+            rust = self.builds['old']['version'] == '0.2.2862'
+            fields['IFW_NEWER' if rust else 'WIX_DOWNGRADE_DETECTED'] = 'new'
             code = 1603
         elif op == '/x':
             fields['REMOVE'] = 'ALL'
@@ -93,16 +94,16 @@ class CleanInstallation(unittest.TestCase):
             self.message.write_text('resource')
             (self.bin/clean.WORKER).write_text('worker')
             self.reg = dict(new=dict(name='Immich Folder Watch Rust Prototype (x64)',
-                                     productCode='new', version='0.2.2862'))
+                                     productCode='new', version=self.builds['new']['version']))
         body = ''.join(f'Property(S): {k} = {v}\r\n' for k,v in fields.items())
         if code:
-            body += clean.REFUSAL + '\r\n'
+            body += (clean.RUST_REFUSAL if rust else clean.REFUSAL) + '\r\n'
         log.write_bytes((body + f'MSI (c) [time]: MainEngineThread is returning {code}\r\n').encode('utf-16le'))
         return Mock(returncode=code)
 
     def exercise(self):
         self.media = self.stage(clean=True)
-        proof = dict(scriptSha256=self.media[disc.INSTALLED_CHECK], productCode='new', versionString='0.2.2862',
+        proof = dict(scriptSha256=self.media[disc.INSTALLED_CHECK], productCode='new', versionString=self.builds['new']['version'],
                      message='All twelve installed files match the verified build receipt.', msiExportMatched=True)
         def record(stage, row, volume):
             for area in (self.state, volume):
@@ -135,6 +136,21 @@ class CleanInstallation(unittest.TestCase):
         self.install['cleanSha256'] = 'different'
         with self.assertRaises(AssertionError):
             self.verify()
+
+    def test_rust_predecessor_requires_its_own_downgrade_condition(self):
+        previous = self.builds['old'].copy()
+        for key, (revision, version, digest) in clean.RUST_PAIR.items():
+            self.builds[key].update(revision=revision, version=version, sha256=digest)
+        with self.assertRaises(ValueError):
+            clean.require_pair({**self.builds, 'old': previous})
+        self.exercise()
+        self.assertEqual(self.verify()['returnCodes']['clean-downgrade'], 1603)
+        log = self.volume/'clean-downgrade.log'
+        raw = log.read_text(encoding='utf-16le')
+        for field, wrong in [('IFW_NEWER', 'WIX_DOWNGRADE_DETECTED'), (clean.RUST_REFUSAL, clean.REFUSAL)]:
+            log.write_text(raw.replace(field, wrong), encoding='utf-16le')
+            with self.subTest(field=field), self.assertRaises((AssertionError, KeyError)):
+                clean.verify_log(log, 'clean-downgrade', self.builds['old'], 1603, 'new')
 
     def test_evidence_keeps_the_installed_version_and_checks_the_downgrade_reason(self):
         self.exercise()

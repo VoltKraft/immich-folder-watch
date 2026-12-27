@@ -133,8 +133,9 @@ paired with their own revisions and tools.
 ## Verify the offline x64 rebuild
 
 Use [rebuild.py](rebuild.py) from a later observer checkout with the
-[current private x64 pins](../../../../../docs/rust/candidate-artifacts.md#windows-x64-at-239ac522).
-Pass `--product 2862` to both commands for `239ac522`. Keep the old
+[private x64 pins](../../../../../docs/rust/candidate-artifacts.md#windows-x64-at-55eead68).
+Pass `--product 2930` to both commands for `55eead68` or `--product 2862`
+for [239ac522](../../../../../docs/rust/candidate-artifacts.md#windows-x64-at-239ac522). Keep the old
 default `2858` only for [historical inputs](../../../../../docs/rust/candidate-artifacts.md#windows-x64-at-ac066754).
 Use the same selection throughout.
 
@@ -142,6 +143,7 @@ Use the same selection throughout.
 | --- | --- | --- | --- |
 | `2858` | `ac066754` | `9d5307ff` | `0.2.2858` |
 | `2862` | `239ac522` | `9472ee36` | `0.2.2862` |
+| `2930` | `55eead68` | `2af07920` | `0.2.2930` |
 
 Pass the full, clean product checkout as `full`, the original
 offline work directory as `original`, and the separately extracted
@@ -155,7 +157,7 @@ directory. Keep all original inputs read-only.
 set -euo pipefail
 umask 077
 observer="$PWD/tools/rust-qa/prototype/msi/linux"
-product=2862
+product=2930
 python3 -IB -m unittest discover -s "$observer" -p test_rebuild.py
 python3 -IB "$observer/rebuild.py" "$full" "$original" "$kit" --product "$product" --preflight
 ```

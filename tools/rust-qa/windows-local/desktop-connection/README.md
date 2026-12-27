@@ -1766,6 +1766,13 @@ IDs and the account time survive the final repair and uninstall.
 
 ### Test the two private x64 candidate installers
 
+For [55eead68](../../../../docs/rust/candidate-artifacts.md#windows-x64-at-55eead68)
+use the original 0.2.2862 and 0.2.2930 work directories in the UCRT
+command below. The [installed checks](prototype_msi_installed_2930.ps1)
+bind the new MSI, receipt, product code, writer and database.
+Use a separate fresh guest for the direct 0.1.4 comparison with
+`--prototype-candidate-inputs` and its archived VC++ redistributable.
+
 For the [corrected pair](../../../../docs/rust/candidate-artifacts.md#windows-x64-at-239ac522)
 use the original 0.2.2858 and 0.2.2862 directories from the Linux driver.
 Keep the earlier 0.2.2857 to 0.2.2858 comparison historical. Stage the original
@@ -1803,6 +1810,11 @@ advertisement, seven installed stages and retained profile separately
 for each direct transition. Keep the 3.0.4 WPF product family separate.
 
 #### Install the successor on a clean system
+
+For 0.2.2862 to 0.2.2930 add `--prototype-clean` to the UCRT command
+above. Verify that 0.2.2862 refuses the downgrade with status 1603,
+the successor product code in `IFW_NEWER` and the matching message.
+The earlier WiX predecessor uses `WIX_DOWNGRADE_DETECTED` instead.
 
 Use the 0.2.2526 and 0.2.2862 pair with `--prototype-ucrt-inputs`,
 `--prototype-clean`, `--storage encrypted-local` and a new output
