@@ -163,8 +163,14 @@ def verify_before(inputs, desktop, result):
     """Validate the initial standard-account record before the host accepts a restart."""
     system = runpy.run_path(str(HERE/'prototype_msi_reboot.py'))
     verify_phase(inputs, desktop, result, False)
-    assert result['restartRequired'] is True and result['generation']['revision'] == system['OLD']
-    assert inputs['revision'] == system['NEW']
+    old, new = result['generation']['revision'], inputs['revision']
+    assert result['restartRequired'] is True and new in system['PREDECESSORS']
+    assert old == system['PREDECESSORS'][new]
+    for which, stage, revision in [('old', 'install', old), ('new', 'upgrade', new)]:
+        version, digest = system['INSTALLERS'][revision]
+        record = result['stages'][stage]
+        assert record['msiSha256'] == inputs['msiBuildInputs'][which+'.msi'] == digest
+        assert record['after'][which]['version'] == version
     system['require_restart'](result['stages']['upgrade'])
 
 

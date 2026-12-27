@@ -26,7 +26,8 @@ def verify_observers(inputs, api):
     core = ('prototype_msi_events.py', 'prototype_msi_event_read.ps1')
     protected = {n: HERE/n for n in ('prototype_msi_reboot.py', 'cutover_events.py',
                  'candidate_msi_pair.py', 'prototype_msi_system.py', 'prototype_msi_launch.ps1', *core)}
-    protected['prototype_msi_installed.ps1'] = HERE/api['INSTALLATION_CHECKS'][SYSTEM['NEW']]
+    assert inputs['revision'] in SYSTEM['PREDECESSORS']
+    protected['prototype_msi_installed.ps1'] = HERE/api['INSTALLATION_CHECKS'][inputs['revision']]
     protected.update({n: qa/n for n in ('worker_flow.py', 'upload_new_stop.py')})
     observer = {n: HERE/n for n in ('prototype_msi_user.py', 'prototype_msi_user.ps1',
                 'prototype_msi_reboot_user.py', 'msi_resume_console.ps1', *core)}

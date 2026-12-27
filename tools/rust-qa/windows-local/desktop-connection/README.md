@@ -1859,11 +1859,13 @@ Previous upgrade receipts cannot establish a clean successor install.
 
 Use a new disconnected x64 guest for this optional diagnostic after
 the ordinary seven-stage check. Use the same command with the original
-0.2.2526 and 0.2.2862 UCRT inputs, a new output directory and
+0.2.2862 and 0.2.2930 UCRT inputs, a new output directory and
 `--prototype-reboot`. Load the checked observer disc once when
 `desktop-ready.json` arrives. The [installer observer](prototype_msi_reboot.py)
 holds the old installed `REVISION.txt` open for reading during upgrade
 after the editor and worker have quit. Both MSIs remain unchanged.
+For the earlier comparison use the original 0.2.2526 and 0.2.2862
+pair. Keep each guest report with its own observer revision.
 
 The [host](msi_resume_host.py) records the first transfer and actual
 installer status in `native-com1-before.json`. Only a successful upgrade

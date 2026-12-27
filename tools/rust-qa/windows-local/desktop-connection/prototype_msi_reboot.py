@@ -16,6 +16,15 @@ if not __debug__:
 
 OLD = 'e2845a6cfe4b4f342c2170cfa41317ab2933a243'
 NEW = '239ac522b75e520faef213caf4c8eb60f67006d4'
+RUST_2930 = '55eead6822509b025979cf925052a50540d51928'
+# Only these two directed upgrades may request a reboot. Both the SYSTEM
+# task and the host also authenticate the complete media with candidate_msi_pair.
+PREDECESSORS = {NEW: OLD, RUST_2930: NEW}
+INSTALLERS = {
+    OLD: ('0.2.2526', 'ea46cf2f49b6ba6db53ab561aaaa81f4d3d0571d4f0177fcb2d274a463755eff'),
+    NEW: ('0.2.2862', '34c296b611f10e4cd5551d2b04776bc1ab99b871397ab57d5f800da540f0e41a'),
+    RUST_2930: ('0.2.2930', '822b32190f066393737042d21202a3510afa72ab3b15262a9cccc8fbbef755c2'),
+}
 FAMILY = '5cc2816a-e16b-505c-9063-12526abf607f'
 REVISION = 'REVISION.txt'
 SYSTEM = 'S-1-5-18'
@@ -23,11 +32,13 @@ SYSTEM = 'S-1-5-18'
 
 def require_pair(builds):
     """Call only after verification of the full MSI and receipt hashes."""
-    for name, revision, version in [('old', OLD, '0.2.2526'), ('new', NEW, '0.2.2862')]:
-        row = builds[name]
-        if (row['revision'] != revision or row['upgradeCode'] != FAMILY or row['version'] != version
+    old, new = builds['old']['revision'], builds['new']['revision']
+    if new not in PREDECESSORS or old != PREDECESSORS[new]:
+        raise ValueError('The reboot trial requires 2526 to 2862 or 2862 to 2930.')
+    for row in (builds['old'], builds['new']):
+        if ((row['version'], row.get('sha256')) != INSTALLERS[row['revision']] or row['upgradeCode'] != FAMILY
                 or row.get('applicationTarget') != 'x86_64-pc-windows-gnullvm'):
-            raise ValueError('The reboot trial requires the exact 2526 to 2862 system UCRT pair.')
+            raise ValueError('Expected the pinned system UCRT installer.')
     if any(builds['old'][k] == builds['new'][k] for k in ('productCode', 'packageCode')):
         raise ValueError('The upgrade identities must differ.')
     if builds['old']['files'][REVISION] == builds['new']['files'][REVISION]:

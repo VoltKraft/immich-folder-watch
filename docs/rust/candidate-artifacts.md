@@ -46,6 +46,25 @@ for the independent comparisons.
 | Writer | `0d3c31d623338da432b1b54238aab9d9539b03cacad7143435f978e7f9ca80d9` |
 | Database | `14e589576b1123b9556829d5640951a38d7d262c731fa546c826f37a3088132f` |
 
+## Experimental Windows ARM64 at 55eead68
+
+The private 0.2.2930 build used the same product tree as
+[Windows x64](#windows-x64-at-55eead68). Both ARM64 portable writes
+matched and both MSI writes matched. Readback identified eleven
+portable files and the additional event message library. The editor
+and worker matched the GNU LLVM outputs. Each support file had two
+Linux links. The notice ZIP contained 1,645 entries. No ARM64
+application or installer was executed.
+
+| Private input | SHA-256 |
+| --- | --- |
+| Portable ZIP | `c1272d55856c78f1939815ac37daa35f62998a6911060efe46242d9616f51077` |
+| MSI | `382c23805fd928c5fbe9155946dc20a75ccf0d087c230dbcafbc6fb3244fd8a2` |
+| Installer receipt | `b46e94c60dc194909bc57e784a649b3c42ea53ff267192351813ba3402ebd5e0` |
+| Companion | `249a723ce5926294fb9d1531c42694610ff31ee172876cb2ac7d4fd9d6216add` |
+| Writer | `9b2f9008c98071021b72db2ff70f356839954a54208aaa51112db7c3bbfa3e86` |
+| Database | `d735201e14d670e189cfa063d7e8939d7ae707a215f97e794feb93fada6e8dcb` |
+
 ## Linux x64 at 239ac522
 
 Two private offline builds on December 26 used separate one-commit

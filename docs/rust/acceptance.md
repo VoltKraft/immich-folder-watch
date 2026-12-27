@@ -53,6 +53,12 @@ six Windows input tests and 84 selected desktop observer tests passed.
 The [watcher exit trial](../../tools/rust-qa/windows-local/desktop-connection/README.md#restart-after-an-unexpected-watcher-exit)
 still requires the disconnected x64 guest.
 
+The [experimental Windows ARM64 package](candidate-artifacts.md#experimental-windows-arm64-at-55eead68)
+passed the required build and readback. The x64 restart observer
+accepted the original 0.2.2862 and 0.2.2930 inputs and passed 51 tests
+across six modules. Repeat the [native upgrade](../../tools/rust-qa/windows-local/desktop-connection/README.md#restart-after-an-upgrade)
+separately after the ordinary guest checks.
+
 The first Linux x64 build passed all 20 native input checks.
 The [startup exit test](../../tools/rust-qa/prototype/desktop_startup_exit.py)
 used the extracted editor and two synthetic startup commands without a
